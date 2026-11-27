@@ -65,15 +65,22 @@ strong {
 }
 
 /* a link reads in the text's colour, its underline saying it is one (DESIGN.md, Link): muted, and under the pointer
- * the accent, twice as thick; never an arrow */
-a {
+ * the accent, twice as thick; never an arrow. The words of the line that folds a role's description read as one */
+a,
+.fold-words {
   color: var(--text);
   text-decoration-color: var(--muted);
   text-underline-offset: var(--nudge);
   transition: text-decoration-color var(--quick);
 }
 
-a:hover {
+/* the underline the browser gives a link alone */
+.fold-words {
+  text-decoration-line: underline;
+}
+
+a:hover,
+.fold-line:hover .fold-words {
   text-decoration-color: var(--accent);
   text-decoration-thickness: var(--underline-hover);
 }
@@ -525,6 +532,7 @@ a.tag[aria-current] .tag-mark {
 
 @media (prefers-reduced-motion: reduce) {
   a,
+  .fold-words,
   .session,
   .window,
   .way-chip,
@@ -1513,17 +1521,6 @@ a.tile-title:focus-visible {
   width: var(--cell-3);
   color: var(--accent);
   text-indent: 0;
-}
-
-.fold-words {
-  text-decoration: underline var(--muted);
-  text-underline-offset: var(--nudge);
-  transition: text-decoration-color var(--quick);
-}
-
-.fold-line:hover .fold-words {
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: var(--underline-hover);
 }
 
 .fold:not([open]) .fold-open,

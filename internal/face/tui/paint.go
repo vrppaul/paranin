@@ -143,9 +143,11 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindButton:   buttonStyle(colour, fewColours),
 			// bold in the accent, as the page draws it (DESIGN.md, Position)
 			kindFoldMark: plain.Foreground(colour(look.ColourAccent)).Bold(true),
-			// in the accent, as the page draws it (DESIGN.md, Position); underlined too where the terminal shows few
-			// colours, which may show no accent apart from the text
-			kindFilter: plain.Foreground(colour(look.ColourAccent)).Underline(fewColours),
+			// in the accent small text takes, as the page draws it (DESIGN.md, Position); underlined too where the
+			// terminal shows few colours, which may show no accent apart from the text
+			kindFilter:       plain.Foreground(colour(look.ColourAccentText)).Underline(fewColours),
+			kindFilterStrong: plain.Foreground(colour(look.ColourAccentText)).Underline(fewColours).Bold(true),
+			kindFilteredOut:  plain.Foreground(colour(look.ColourEdge)).Faint(noColours),
 			// each kind of word in code in its own hue (DESIGN.md, Article)
 			kindCodeKeyword:  plain.Foreground(colour(look.ColourCodeKeyword)),
 			kindCodeString:   plain.Foreground(colour(look.ColourCodeString)),
@@ -246,7 +248,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.swatches
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindPassed, kindWarned, kindFailed, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindBar, kindEmphasis,
-		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindFilter, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil

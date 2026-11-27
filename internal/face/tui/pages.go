@@ -61,8 +61,8 @@ func buffersOf(documents []document.Document) map[document.Page][]tab {
 }
 
 // viewTabsOf are the views of tabs among documents, each as the tab it filters shows it, by the view's page: under the
-// tab's title, in the tab's place among its page's, holding the view's blocks. A view of a tab no buffer holds stands
-// nowhere.
+// tab's title, in the tab's place among its page's, holding the view's blocks as a section of its page shows them.
+// compose makes a view of a tab its page holds alone.
 func viewTabsOf(documents []document.Document, buffers map[document.Page][]tab) map[document.Page]tab {
 	views := map[document.Page]tab{}
 	for _, held := range documents {
@@ -72,12 +72,8 @@ func viewTabsOf(documents []document.Document, buffers map[document.Page][]tab) 
 		}
 		filtered, _ := view.Unfiltered()
 		whole, _ := filtered.Whole()
-		found := slices.IndexFunc(buffers[whole], func(shown tab) bool { return shown.slug == filtered.Tab })
-		if found < 0 {
-			continue
-		}
-		shown := buffers[whole][found]
-		shown.body, shown.view = titledSection{blocks: held.Blocks}, view
+		shown := buffers[whole][slices.IndexFunc(buffers[whole], func(shown tab) bool { return shown.slug == filtered.Tab })]
+		shown.body, shown.view = sectionBody(whole.Kind, held.Blocks), view
 		views[view] = shown
 	}
 	return views
@@ -113,7 +109,8 @@ func placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
 // in the tab's window (viewed). The blog's session reads one language, as a reader of the web stays in a language's
 // folder, so a page of the blog in another takes the other window there too.
 func (model Model) showing(page document.Page) Model {
-	if filtered, isFiltered := page.Unfiltered(); isFiltered && isTabView(page) {
+	if isTabView(page) {
+		filtered, _ := page.Unfiltered()
 		return model.viewed(filtered, page)
 	}
 	if _, viewed := model.viewing[page]; viewed {
@@ -136,7 +133,8 @@ func (model Model) showing(page document.Page) Model {
 }
 
 // viewed is the model showing a tab of the site's page in its window as a view of it, filtered by a word, or whole
-// where the view is none, the tab chosen: the reader's place in it, and the descriptions they opened, kept.
+// where the view is none, the tab chosen: the reader's place in it, and the descriptions they opened, kept, and the
+// link the keys stand on in sight, which lines the view adds or takes away above it would move.
 func (model Model) viewed(filtered, view document.Page) Model {
 	model = model.kept()
 	model.viewing = maps.Clone(model.viewing)
@@ -147,7 +145,7 @@ func (model Model) viewed(filtered, view document.Page) Model {
 	model.sitePage, _ = filtered.Whole()
 	model.inBlog = false
 	model = model.windowed()
-	return model.choose(model.tabShowing(filtered))
+	return model.choose(model.tabShowing(filtered)).withLinksInSight()
 }
 
 // switchedTo is the model showing a session as its reader left it, as tmux switches a client to a session: the site's

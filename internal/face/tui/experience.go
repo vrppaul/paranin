@@ -67,7 +67,7 @@ func (grid experienceGrid) partsWidth() int {
 
 // experience lays out the experience as the page's (DESIGN.md, The TUI): its head; its roles, parted by a quiet rule
 // with a row of nothing either side, the career's bar beside each in the page's margin, the rows between two roles
-// too, so the bars meet as one, a role a view filters out standing whole, past; then its end. The head's links and
+// too, so the bars meet as one, a role a view leaves out standing whole, set apart; then its end. The head's links and
 // each role's are the keys' stops, in reading order.
 func (layout layout) experience(experience document.Experience) linkedLines {
 	grid := experienceGridOf(layout.width, periodWidthOf(experience.Roles))
@@ -75,7 +75,7 @@ func (layout layout) experience(experience document.Experience) linkedLines {
 	for index, role := range experience.Roles {
 		rows := layout.roleRows(role, grid)
 		if role.FilteredOut {
-			rows = pastLines(rows)
+			rows = filteredOutLines(rows)
 		}
 		if index > 0 {
 			rows = slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines(), rows)
@@ -129,7 +129,7 @@ func (layout layout) usedTechnologies(technologies []document.UsedTechnology) []
 	column := labelColumn(names)
 	lines := []line{}
 	for _, used := range technologies {
-		lead := append(line{gapRun(0)}, wordRuns(layout.technologyWords(used.Technology, kindStrong))...)
+		lead := append(line{gapRun(0)}, wordRuns(layout.technologyWords(used.Technology, kindStrong, kindFilterStrong))...)
 		lead = append(lead, gapRun(column-runsWidth(lead)))
 		lines = append(lines, layout.continued(lead, layout.words(used.Used, kindMuted), column)...)
 	}
@@ -153,17 +153,18 @@ func (layout layout) roleRows(role document.Entry, grid experienceGrid) []line {
 	return besideLines(besideLines(dates, grid.roleColumn, words), grid.sideColumn, inSide.technologiesInColumn(role))
 }
 
-// pastLines are lines every run of which reads as past, as a role a view filters out stands.
-func pastLines(lines []line) []line {
-	past := make([]line, 0, len(lines))
+// filteredOutLines are a role's lines as a view that leaves the role out shows them: every run of them of the kind
+// that says so, its highlights cleared, as the page clears them.
+func filteredOutLines(lines []line) []line {
+	filteredOut := make([]line, 0, len(lines))
 	for _, shown := range lines {
 		runs := slices.Clone(shown)
 		for index := range runs {
-			runs[index].kind = kindPast
+			runs[index].kind, runs[index].highlighted = kindFilteredOut, false
 		}
-		past = append(past, runs)
+		filteredOut = append(filteredOut, runs)
 	}
-	return past
+	return filteredOut
 }
 
 // datesKind is how a role's dates read (DESIGN.md, Entry): the role still held's bold, an ended one's muted.
@@ -272,7 +273,7 @@ func (layout layout) roleTechnologies(role document.Entry) [][]word {
 	case document.NamedTechnologies:
 		named := make([][]word, 0, len(technologies.List))
 		for _, technology := range technologies.List {
-			named = append(named, layout.technologyWords(technology, kindText))
+			named = append(named, layout.technologyWords(technology, kindText, kindFilter))
 		}
 		return named
 	case document.TechnologiesToFill:
@@ -282,11 +283,11 @@ func (layout layout) roleTechnologies(role document.Entry) [][]word {
 }
 
 // technologyWords are a technology's name as words of a kind, a link to the experience filtered by it, in the head and
-// beside a role alike, the one a view is filtered by of a kind of its own; one that filters nothing leads to no page,
-// which has no address, so it stands as its name.
-func (layout layout) technologyWords(technology document.Technology, shown kind) []word {
+// beside a role alike, the one a view is filtered by of the filter's kind there; one that filters nothing leads to no
+// page, which has no address, so it stands as its name.
+func (layout layout) technologyWords(technology document.Technology, shown, filtered kind) []word {
 	if technology.Current {
-		shown = kindFilter
+		shown = filtered
 	}
 	name := document.Link{Target: technology.View, Spans: []document.Span{document.Text{Text: technology.Name}}}
 	return layout.words([]document.Span{name}, shown)

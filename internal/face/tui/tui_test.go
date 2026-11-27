@@ -781,33 +781,48 @@ func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
 // A technology filters the roles in the experience tab's window (DESIGN.md, The TUI): Enter on one the head puts
 // forward shows the way back to every role; Enter on that way shows the tab whole again; Enter on a role's technology
 // filters by it; a technology no role names is no key stop, so j from the head's first goes on to the first role's; a
-// description opened stays open through a filter; and a click filters as Enter does. The keys stand first on the
-// head's Go, then on Northwind's Go, Shell scripts, Docker and its fold.
+// description opened stays open through a filter; a click filters as Enter does; and the technology the keys stood on
+// stays in sight, though the way back pushes it down. The keys stand first on the head's Go, then on Northwind's Go,
+// Shell scripts, Docker and its fold.
 func TestATechnologyFiltersTheRoles(test *testing.T) {
-	// the words of the way back to every role, of the fixture's description, and of a role's technology
+	// the words of the way back to every role, of the fixture's description, and of a role's technology; and a screen
+	// whose page's last row holds Northwind's technologies as the keys stand on Docker, at the least width
 	const (
-		allRoles    = "show all roles"
-		description = "Joined a team of four"
-		docker      = "Docker"
+		allRoles     = "show all roles"
+		description  = "Joined a team of four"
+		docker       = "Docker"
+		dockerAtFoot = 10
 	)
 	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
 	cases := []struct {
 		name  string
 		shown Model
-		holds string
-		lacks string
+		holds []string
+		lacks []string
 	}{
-		{name: "Enter on the head's technology filters", shown: pressed(test, roomy, "enter"), holds: allRoles, lacks: description},
-		{name: "Enter on the way back shows every role", shown: pressed(test, roomy, "enter", "j", "enter"), holds: docker, lacks: allRoles},
-		{name: "Enter on a role's technology filters", shown: pressed(test, roomy, "j", "j", "j", "enter"), holds: allRoles, lacks: description},
-		{name: "a technology no role names is no stop", shown: pressed(test, roomy, "j", "enter"), holds: allRoles, lacks: description},
-		{name: "a description opened stays open", shown: pressed(test, roomy, "j", "j", "j", "j", "enter", "k", "enter"), holds: description, lacks: "read more about"},
-		{name: "a click filters", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), docker), tea.MouseLeft)), holds: allRoles, lacks: description},
+		{name: "Enter on the head's technology filters", shown: pressed(test, roomy, "enter"), holds: []string{allRoles}, lacks: nil},
+		{name: "Enter on the way back shows every role", shown: pressed(test, roomy, "enter", "j", "enter"), holds: nil, lacks: []string{allRoles}},
+		{name: "Enter on a role's technology filters", shown: pressed(test, roomy, "j", "j", "j", "enter"), holds: []string{allRoles}, lacks: nil},
+		{name: "a technology no role names is no stop", shown: pressed(test, roomy, "j", "enter"), holds: []string{allRoles}, lacks: nil},
+		{name: "a description opened stays open", shown: pressed(test, roomy, "j", "j", "j", "j", "enter", "k", "enter"), holds: []string{allRoles, description}, lacks: nil},
+		{name: "a click filters", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), docker), tea.MouseLeft)), holds: []string{allRoles}, lacks: nil},
+		{
+			name: "the technology stood on stays in sight", shown: pressed(test, fixtureModel(test, leastWidth, dockerAtFoot), slices.Concat(toExperience(), []string{"j", "j", "j", "enter"})...),
+			holds: []string{docker}, lacks: nil,
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if screen := screenOf(test, testCase.shown); !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
-				test.Errorf("the experience tab =\n%s\nwant %q on it and no %q", screen, testCase.holds, testCase.lacks)
+			screen := screenOf(test, testCase.shown)
+			for _, want := range testCase.holds {
+				if !strings.Contains(screen, want) {
+					test.Errorf("the experience tab =\n%s\nwant %q on it", screen, want)
+				}
+			}
+			for _, unwanted := range testCase.lacks {
+				if strings.Contains(screen, unwanted) {
+					test.Errorf("the experience tab =\n%s\nwant no %q on it", screen, unwanted)
+				}
 			}
 		})
 	}

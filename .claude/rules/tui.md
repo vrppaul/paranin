@@ -10,8 +10,8 @@ The rules for Go are in `.claude/rules/go.md`.
 - A tab is laid out once for a size, and painted once for a theme, a terminal's colours and the search, the frame around it and the window of keys with it.
 - On the blog's list a key chooses which group's painted name stands beside the painted rows, as it chooses the rows.
 - A key press chooses which painted lines show, fades the page's last two, and writes where the page stands (ruler, scrollbar) and the command line as typed, with the menu of what Tab goes round for it.
-- Nothing else is laid out or painted for a key, but for the search, a buffer shown, and a role's fold.
-- Enter or a click on a role's fold lays out and paints its tab, once: one press the reader means, no cost a held key repeats beyond it.
+- Nothing else is laid out or painted for a key, but for the search, a buffer shown, a role's fold and a technology.
+- Enter or a click on a role's fold or a technology lays out and paints its tab, once: one press the reader means, no cost a held key repeats beyond it.
 - A key that changes what the search line holds, or opens or leaves it, paints the chosen tab's page again; a search confirmed or taken away paints every tab again, once.
 - n and N, naming another match, paint again only the lines of the match named before and of the one named now.
 - On a tab with links, the blog's list and the résumé's first screen, projects and experience, j, k or a move that takes the page from the link chosen, choosing another, paint again only the lines of the link left and of the one chosen.

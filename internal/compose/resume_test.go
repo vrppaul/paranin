@@ -116,15 +116,10 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	}
 }
 
-// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): under the site's word, the mail and each
-// profile by its name; then, where a project has a page of its own, under the site's word, the way to every project
-// and each such project as a pane, in the profile's order; no projects where none has a page.
+// The experience ends with the mail, the profiles and the projects with a page, none where none has (ExperienceEnd).
 func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing.T) {
-	contact := document.Contact{
-		Title:    []document.Span{document.Text{Text: "contact"}},
-		Mail:     document.Mail{Address: "mira@example.test"},
-		Profiles: []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}}},
-	}
+	contact := document.Contact{Title: []document.Span{document.Text{Text: "contact"}}, Mail: document.Mail{Address: "mira@example.test"}}
+	profiles := []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}}}
 	panes := &document.ProjectPanes{
 		Title: []document.Span{document.Text{Text: "projects"}},
 		All:   document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: []document.Span{document.Text{Text: "all projects"}}},
@@ -144,8 +139,8 @@ func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing
 		snapshot *content.Snapshot
 		want     document.ExperienceEnd
 	}{
-		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: document.ExperienceEnd{Contact: contact, Projects: panes, Blog: nil}},
-		{name: "no project with a page", snapshot: withNoProjectPage(test), want: document.ExperienceEnd{Contact: contact, Projects: nil, Blog: nil}},
+		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: panes, Blog: nil}},
+		{name: "no project with a page", snapshot: withNoProjectPage(test), want: document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: nil, Blog: nil}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -421,31 +416,41 @@ func TestAProjectsHeadSaysEachWayToInstallTheProject(test *testing.T) {
 	}
 }
 
-// Where a project's page leads its reader at its end: the other projects, the way to them all, the author's mail
+// Where a project's page leads its reader at its end: the other projects and the author's mail
 type pageEnd struct {
-	others      []document.OtherProject
-	allProjects document.Link
-	mail        document.Mail
+	others  *document.ProjectPanes
+	contact document.Contact
 }
 
-// A project's page ends where its reader goes next (DESIGN.md, ProjectEnd): the other project with a page of its own,
-// the project itself left out, by its name, its tagline, its stack and its page; the way to the résumé's projects tab;
-// and the author's mail.
+// A project's page ends with the other projects with a page, none where there are none, and the mail (ProjectEnd).
 func TestAProjectsPageEndsWhereItsReaderGoesNext(test *testing.T) {
-	pages := DocumentsOf(SiteOf(Prepare(fixtures.WithTwoProjectPages(test)), publicOnTheDay()).Pages)
-	project := fixtures.DocumentOf(test, pages, document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}).Head.Project
-	want := pageEnd{
-		others: []document.OtherProject{{
-			Name:    []document.Span{document.Text{Text: "tame-tool"}},
-			Tagline: []document.Span{document.Text{Text: "Tames files."}},
-			Stack:   []string{"Go"},
-			Page:    document.Page{Kind: document.PageProject, Slug: "tame-tool", Tab: ""},
-		}},
-		allProjects: document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: []document.Span{document.Text{Text: "all projects"}}},
-		mail:        document.Mail{Address: "mira@example.test"},
+	tidyTool := document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}
+	tame := document.OtherProject{
+		Name: []document.Span{document.Text{Text: "tame-tool"}}, Tagline: []document.Span{document.Text{Text: "Tames files."}},
+		Stack: []string{"Go"}, Page: document.Page{Kind: document.PageProject, Slug: "tame-tool", Tab: ""},
 	}
-	if got := (pageEnd{others: project.Others, allProjects: project.AllProjects, mail: project.Mail}); !reflect.DeepEqual(got, want) {
-		test.Errorf("tidy-tool's page ends with %+v, want %+v", got, want)
+	others := &document.ProjectPanes{
+		Title: []document.Span{document.Text{Text: "Other projects"}},
+		All:   document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: []document.Span{document.Text{Text: "all projects"}}},
+		List:  []document.OtherProject{tame},
+	}
+	contact := document.Contact{Title: []document.Span{document.Text{Text: "contact"}}, Mail: document.Mail{Address: "mira@example.test"}}
+	cases := []struct {
+		name     string
+		snapshot *content.Snapshot
+		want     pageEnd
+	}{
+		{name: "another project with a page", snapshot: fixtures.WithTwoProjectPages(test), want: pageEnd{others: others, contact: contact}},
+		{name: "no other", snapshot: fixtures.LoadedContent(test), want: pageEnd{others: nil, contact: contact}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			pages := DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages)
+			project := fixtures.DocumentOf(test, pages, tidyTool).Head.Project
+			if got := (pageEnd{others: project.Others, contact: project.Contact}); !reflect.DeepEqual(got, testCase.want) {
+				test.Errorf("tidy-tool's page ends with %+v, want %+v", got, testCase.want)
+			}
+		})
 	}
 }
 
@@ -671,10 +676,10 @@ type seenLatestPost struct {
 	page  document.Page
 }
 
-// The résumé's first screen and its experience end with the blog's latest posts out in the site's language as its
-// reader reads the site, three at most, newest first, after the blog's name and the way to its list: never a draft, an
-// unlisted post or one that comes later than its reader; none where no post is out (DESIGN.md, LatestPosts and
-// ExperienceEnd).
+// The résumé's first screen ends with the blog's latest posts out in the site's language as its reader reads the site,
+// three at most, newest first, each by its day and its title alone, after the blog's name and the way to its list:
+// never a draft, an unlisted post or one that comes later than its reader; none where no post is out (DESIGN.md,
+// LatestPosts).
 func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: content.StatusPublished, published: earliest, tags: "reading"},
@@ -711,9 +716,6 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 			if got := seenLatestOf(resume.Head.Latest); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the first screen's latest posts = %+v, want %+v", got, testCase.want)
 			}
-			if got := seenLatestOf(experienceOf(test, resume).End.Blog); !reflect.DeepEqual(got, testCase.want) {
-				test.Errorf("the experience's latest posts = %+v, want %+v", got, testCase.want)
-			}
 		})
 	}
 }
@@ -725,16 +727,12 @@ func seenLatestOf(latest *document.LatestPosts) *seenLatest {
 	}
 	seen := &seenLatest{title: document.PlainText(latest.Title), all: document.PlainText(latest.All.Spans), list: latest.All.Target, posts: []seenLatestPost{}}
 	for _, post := range latest.Posts {
-		// a latest post is one out, by its readiness
-		out, _ := post.Readiness.(document.PostOut)
-		seen.posts = append(seen.posts, seenLatestPost{out: out.Published.Format(time.RFC3339), title: document.PlainText(post.Title), page: out.Page})
+		seen.posts = append(seen.posts, seenLatestPost{out: post.Out.Published.Format(time.RFC3339), title: document.PlainText(post.Title), page: post.Out.Page})
 	}
 	return seen
 }
 
-// The blog's latest posts are the newest its list by year names, each as the list names it, whole: its lead, where it
-// stands in its series and its tags, which the experience's end shows of it; and the blog's line, which it shows over
-// them (DESIGN.md, ExperienceEnd).
+// The latest posts are the list's newest tiles, which the experience ends with under a line of its own (ExperienceEnd).
 func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	resume := fixtures.DocumentOf(test, DocumentsOf(site.Pages), document.PageOf(document.PageResume))
@@ -743,14 +741,24 @@ func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
 		group, _ := document.GroupOf(block)
 		listed = append(listed, group.Posts.List...)
 	}
-	want := &document.LatestPosts{
-		Title: []document.Span{document.Text{Text: "blog"}},
-		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: []document.Span{document.Text{Text: "all posts"}}},
-		Line:  []document.Span{document.Text{Text: "What the writer reads, and how."}},
-		Posts: listed,
+	latest := resume.Head.Latest
+	if got := latest.Listed(); !reflect.DeepEqual(got, listed) {
+		test.Errorf("the latest posts = %+v, want the list's %+v", got, listed)
 	}
-	if got := resume.Head.Latest; !reflect.DeepEqual(got, want) {
-		test.Errorf("the latest posts = %+v, want %+v", got, want)
+	want := &document.EndBlog{Line: []document.Span{document.Gap{Text: "[what the writer learns, in the blog]"}}, Latest: *latest}
+	if got := experienceOf(test, resume).End.Blog; !reflect.DeepEqual(got, want) {
+		test.Errorf("the experience ends with the blog %+v, want %+v", got, want)
+	}
+}
+
+// With no post out the experience ends with no blog (DESIGN.md, ExperienceEnd).
+func TestTheExperienceEndsWithNoBlogWhereNoPostIsOut(test *testing.T) {
+	// a day before the fixture's post comes out, when no post is out yet
+	const beforeAnyPost = "2026-01-01T00:00+00:00"
+	reader := Audience{At: fixtures.MomentOf(test, beforeAnyPost), Drafts: false}
+	resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), reader).Pages), document.PageOf(document.PageResume))
+	if blog := experienceOf(test, resume).End.Blog; blog != nil {
+		test.Errorf("the experience ends with the blog %+v, want none", blog)
 	}
 }
 

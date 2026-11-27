@@ -79,14 +79,20 @@ func (location *Location) Parts() []string {
 	return slices.DeleteFunc([]string{location.BasedIn, location.WorksFrom}, func(part string) bool { return part == "" })
 }
 
-// LatestPosts are the blog's latest posts as the résumé hints at the blog, under its first screen (DESIGN.md,
-// LatestPosts) and at the experience's end (ExperienceEnd), no part of the résumé, which a text face leaves out: the
-// blog's name, the way to its list, its line, and its latest posts out, newest first, as its list by year names them.
+// LatestPosts are the blog's name, the way to its list and its newest posts: a hint a text face leaves out.
 type LatestPosts struct {
 	Title []Span
 	All   Link
-	Line  []Span
-	Posts []ListedPost
+	Posts []LatestPost
+}
+
+// Listed are the latest posts as the blog's list names them, for a face that draws them as its tiles.
+func (latest LatestPosts) Listed() []ListedPost {
+	listed := make([]ListedPost, 0, len(latest.Posts))
+	for _, post := range latest.Posts {
+		listed = append(listed, ListedPost{Readiness: post.Out, PostTile: post.PostTile})
+	}
+	return listed
 }
 
 // Previewed is whether a link's preview shows the page, its address and its card (DESIGN.md, Social cards): every page

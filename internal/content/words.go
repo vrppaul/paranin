@@ -16,8 +16,9 @@ import (
 // Word is one of the site's own words, which the faces show beside the facts: the title of a section of the
 // résumé or of the index, the greeting before the author's name, the label of a way to reach the author, of what
 // gets a project or of what tells about it, the words of the links to its newest release and to its history, the
-// heading over a project's other projects and the way to them all, the word over the author's own projects where the
-// experience ends, the word over where to write to the author, the
+// heading over a project's other projects and the way to them all, the name of the experience end's row of projects,
+// which a language may write otherwise than the projects' tab's title, and the line over its blog, the word over where
+// to write to the author, the
 // end of what still goes on, how long a skill was used where it was used on the side or is still being learnt, the gap
 // a role's technologies stand as where no skill names its company, the way back to every role from the experience
 // filtered by a technology, the title of the TUI's health report, or a word of
@@ -55,7 +56,8 @@ const (
 	WordLicence
 	WordOtherProjects
 	WordAllProjects
-	WordOwnProjects
+	WordEndProjects
+	WordEndBlogLine
 	WordContact
 	WordPresent
 	WordSide
@@ -199,7 +201,8 @@ func wordKeys() map[Word]string {
 		WordLicence:            "licence",
 		WordOtherProjects:      "other_projects",
 		WordAllProjects:        "all_projects",
-		WordOwnProjects:        "own_projects",
+		WordEndProjects:        "end_projects",
+		WordEndBlogLine:        "end_blog_line",
 		WordContact:            "contact",
 		WordPresent:            "present",
 		WordSide:               "side",

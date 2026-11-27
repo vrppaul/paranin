@@ -11,13 +11,23 @@ type Posts struct {
 	List  []ListedPost
 }
 
-// ListedPost is a post as the blog's list names it: whether it is out or still to come; its title, and its lead, none
-// for a part to come; where it stands in its series, the series' title where its group does not name it, and the
-// series' name; and its tags.
+// ListedPost is a post as the blog's list names it: whether it is out or still to come, and what its tile says.
 type ListedPost struct {
 	Readiness Readiness
-	Title     []Span
-	Lead      []Span
+	PostTile
+}
+
+// LatestPost is a post out as the blog's latest name it: when it came out and its page, and what its tile says.
+type LatestPost struct {
+	Out PostOut
+	PostTile
+}
+
+// PostTile is what a post's tile says of it (DESIGN.md, Tile).
+type PostTile struct {
+	Title []Span
+	// Lead is none for a part to come
+	Lead []Span
 	// Part is its place in its series, in the site's words: "part 6"; none outside a series
 	Part []Span
 	// Series is its series' title where the group it stands in is no series' own; none in its series' group or
@@ -70,15 +80,8 @@ func (head Head) Tags() []string {
 
 // InItsSeriesGroup is whether a post stands in its own series' group, which names the series, so its part alone says
 // where it stands, set into its tile's top edge.
-func (post ListedPost) InItsSeriesGroup() bool {
-	return len(post.Part) > 0 && len(post.Series) == 0
-}
-
-// TitleAlone is the post as a small tile names it (DESIGN.md, LatestPosts): whether it is out, and its title, with no
-// lead, place in a series or tags.
-func (post ListedPost) TitleAlone() ListedPost {
-	outside := Anchor{Page: PageOf(PageNone), Name: ""}
-	return ListedPost{Readiness: post.Readiness, Title: post.Title, Lead: nil, Part: nil, Series: nil, SeriesGroup: outside, Tags: nil}
+func (tile PostTile) InItsSeriesGroup() bool {
+	return len(tile.Part) > 0 && len(tile.Series) == 0
 }
 
 // Readiness is whether a post the list names is out, to read at its page, or a part of a series still to come.

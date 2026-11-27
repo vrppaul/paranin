@@ -91,8 +91,7 @@ func TestTheWholeExperienceFiltersNothing(test *testing.T) {
 	}
 }
 
-// A view of the experience filtered by a technology ends where the whole tab does: the filter keeps where its reader
-// goes next.
+// A view of the experience filtered by a technology ends as the whole tab does.
 func TestAViewOfTheExperienceEndsAsTheWholeTab(test *testing.T) {
 	resume := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages[0]
 	whole := as[document.Experience](test, fixtures.DocumentOf(test, resume.Tabs, experienceTab()).Blocks[0]).End

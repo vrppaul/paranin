@@ -367,10 +367,10 @@ func handSeriesModel(test *testing.T, height int) Model {
 		head.Post = postPlaces[slug]
 		documents = append(documents, document.Document{Head: head, Blocks: nil})
 		out := document.PostOut{Page: page, Published: time.Date(2026, time.November, len(handPostSlugs())-index, 0, 0, 0, 0, time.UTC)}
-		listed = append(listed, document.ListedPost{
-			Readiness: out, Title: textOf("The " + slug + " post"), Lead: nil, Part: nil, Series: nil,
+		listed = append(listed, document.ListedPost{Readiness: out, PostTile: document.PostTile{
+			Title: textOf("The " + slug + " post"), Lead: nil, Part: nil, Series: nil,
 			SeriesGroup: document.Anchor{Page: bySeries, Name: seriesOf[slug]}, Tags: nil,
-		})
+		}})
 	}
 	byYear := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}, textOf("blog")), Blocks: []document.Block{
 		document.Section{Title: textOf(olderYear), Name: "", Blocks: []document.Block{document.Posts{Line: nil, Count: textOf("five"), List: listed}}},
@@ -546,7 +546,7 @@ func handBlogModel(test *testing.T, width, height int) Model {
 			year = newerYear
 		}
 		out := document.PostOut{Page: page, Published: time.Date(2026, time.November, index+1, 0, 0, 0, 0, time.UTC)}
-		years[year] = append(years[year], document.ListedPost{Readiness: out, Title: textOf("The " + slug + " post"), Lead: nil, Part: nil, Series: nil, Tags: nil})
+		years[year] = append(years[year], document.ListedPost{Readiness: out, PostTile: document.PostTile{Title: textOf("The " + slug + " post"), Lead: nil, Part: nil, Series: nil, Tags: nil}})
 	}
 	for _, year := range []string{newerYear, olderYear} {
 		posts := document.Posts{Line: nil, Count: textOf("posts of " + year), List: years[year]}

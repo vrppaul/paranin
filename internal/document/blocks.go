@@ -179,29 +179,34 @@ type Experience struct {
 	End   ExperienceEnd
 }
 
-// ExperienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), which a face that writes the
-// ways and the projects in sections of their own leaves out: the ways to reach the author; the projects with a page of
-// their own, none where no project has one; and the blog's latest posts, none where no post is out.
+// ExperienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), which a text face leaves out.
 type ExperienceEnd struct {
-	Contact  Contact
-	Projects *ProjectPanes
-	Blog     *LatestPosts
-}
-
-// Contact is the ways to reach the author as the experience's end names them, under the site's word for them: the
-// mail, then the author's profiles, each a link by its name.
-type Contact struct {
-	Title    []Span
-	Mail     Mail
+	Contact Contact
+	// Profiles are the author's profiles, each a link by its name
 	Profiles []Link
+	// Projects are the projects with a page of their own; none where no project has one
+	Projects *ProjectPanes
+	// Blog is the blog's latest posts; none where no post is out
+	Blog *EndBlog
 }
 
-// ProjectPanes are the projects with a page of their own as the experience's end names them, under the site's word for
-// them: the way to every project, then each a pane, in the profile's order.
+// Contact is the author's mail under the site's word for it, which a page's end gives its reader to write to.
+type Contact struct {
+	Title []Span
+	Mail  Mail
+}
+
+// ProjectPanes are projects with a page of their own as panes, under the site's word and the way to every project.
 type ProjectPanes struct {
 	Title []Span
 	All   Link
 	List  []OtherProject
+}
+
+// EndBlog is the blog's latest posts under the line that leads the experience's reader to them.
+type EndBlog struct {
+	Line   []Span
+	Latest LatestPosts
 }
 
 // ExperienceHead is what the author's experience opens with (DESIGN.md, ExperienceHead): its line, the one thing a

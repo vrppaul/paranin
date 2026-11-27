@@ -16,7 +16,8 @@ changelog: changelog
 licence: licence
 other_projects: Other projects
 all_projects: all projects
-own_projects: projects
+end_projects: projects
+end_blog_line: "[what the writer learns, in the blog]"
 contact: contact
 present: present
 side: on the side

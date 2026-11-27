@@ -71,12 +71,12 @@ func (layout layout) projectEnd(head document.Head) []line {
 		return nil
 	}
 	others := []line{}
-	if len(project.Others) > 0 {
-		lead := line{plainRun(project.Labels.Others, kindStrong), gapRun(headingGap)}
-		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{project.AllProjects}, kindText), 0), blankLines(), layout.otherTiles(project.Others))
+	if panes := project.Others; panes != nil {
+		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}
+		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List))
 	}
-	mail := document.Link{Target: project.Mail, Spans: []document.Span{document.Text{Text: project.Mail.Address}}}
-	mailLines := []line{mailRuns(wordRuns(layout.valueWords([]document.Span{mail})), project.Mail)}
+	contact := project.Contact
+	mailLines := []line{mailRuns(wordRuns(layout.valueWords([]document.Span{contact.MailLink()})), contact.Mail)}
 	return stacked(stacked([]line{quietRule(0, layout.width)}, others), mailLines)
 }
 

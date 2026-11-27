@@ -130,9 +130,6 @@ const othersHeadingID = "other-projects"
 // The id of the blog's name over its latest posts under the résumé's first screen, which names their part (ownID)
 const latestHeadingID = "latest-posts"
 
-// The class of the name of each row the experience ends with, a heading in the heading's style
-const endTitleClasses = "end-title"
-
 // A clip as the page draws it (DESIGN.md, Clip): the mark before the word that plays it; and its length, in minutes and
 // seconds, m:ss, as no other part of the page writes a length
 const (
@@ -150,6 +147,9 @@ const (
 
 // The class of a role's company, its heading on the experience tab, in the heading's style
 const companyClasses = "position-company"
+
+// The class of the name of each row the experience ends with, a heading in the heading's style
+const endTitleClasses = "end-title"
 
 // What opens the id of what a clip shows, which names its player (clipShowsID)
 const clipShowsMark = "clip-"

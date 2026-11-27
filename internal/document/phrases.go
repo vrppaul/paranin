@@ -131,11 +131,11 @@ func projectPhrases(phrases []string, project *Project) []string {
 // and tagline, not what it is made of, which its own page says; and the author's mail. Not the site's word for contact
 // over the mail, which a face leaves out where the mail's place says it.
 func endPhrases(phrases []string, project Project) []string {
-	if len(project.Others) > 0 {
-		phrases = spanPhrases(textPhrase(phrases, project.Labels.Others), []Span{project.AllProjects})
-		phrases = listingPhrases(phrases, project.OtherListings())
+	if others := project.Others; others != nil {
+		phrases = spanPhrases(spanPhrases(phrases, others.Title), []Span{others.All})
+		phrases = listingPhrases(phrases, others.Listings())
 	}
-	return textPhrase(phrases, project.Mail.Address)
+	return textPhrase(phrases, project.Contact.Mail.Address)
 }
 
 func factPhrases(phrases []string, facts []Fact) []string {
@@ -146,8 +146,7 @@ func factPhrases(phrases []string, facts []Fact) []string {
 }
 
 // experiencePhrases are what the experience says: its head's line, each technology it puts forward and how long it was
-// used, the way back to every role, then each role. Not its end, which a text face leaves out: its ways and its
-// projects stand in the résumé's own sections, and the blog's latest posts are a hint of the blog.
+// used, the way back to every role, then each role; not its end, whose ways and projects have sections of their own.
 func experiencePhrases(phrases []string, experience Experience) []string {
 	head := experience.Head
 	phrases = spanPhrases(phrases, head.Line)

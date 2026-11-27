@@ -89,24 +89,22 @@ func HeadOf(page document.Page, title []document.Span) document.Head {
 	}
 }
 
-// RolesAlone is an experience a test builds by hand: its roles under a head that holds nothing, before an end that
-// leads nowhere but to an empty mailbox.
+// RolesAlone is an experience a test builds by hand: its roles alone, under an empty head, before an empty end.
 func RolesAlone(roles ...document.Entry) document.Experience {
 	return document.Experience{
 		Head:  document.ExperienceHead{Line: nil, Technologies: nil, AllRoles: nil},
 		Roles: roles,
-		End:   document.ExperienceEnd{Contact: document.Contact{Title: nil, Mail: document.Mail{Address: ""}, Profiles: nil}, Projects: nil, Blog: nil},
+		End:   document.ExperienceEnd{Contact: document.Contact{Title: nil, Mail: document.Mail{Address: ""}}, Profiles: nil, Projects: nil, Blog: nil},
 	}
 }
 
-// LatestPost is a post out as the résumé's latest posts name it, for a test that hands them by hand: by its slug, which
-// titles it too, out a number of days before the tests' day, with a lead, and in no series.
-func LatestPost(slug string, daysBefore int) document.ListedPost {
-	return document.ListedPost{
-		Readiness: document.PostOut{Page: document.PostPage(slug), Published: Day().AddDate(0, 0, -daysBefore)},
-		Title:     []document.Span{document.Text{Text: slug}}, Lead: []document.Span{document.Text{Text: "About " + slug + "."}},
-		Part: nil, Series: nil, SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil,
+// LatestPost is a post out a test hands the résumé's latest posts: titled by its slug, out days before the tests' day.
+func LatestPost(slug string, daysBefore int) document.LatestPost {
+	tile := document.PostTile{
+		Title: []document.Span{document.Text{Text: slug}}, Lead: nil, Part: nil, Series: nil,
+		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil,
 	}
+	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
 }
 
 // TabPhrases are the phrases of a document a face that shows it tab by tab (document.TabsOf) must show, as the page

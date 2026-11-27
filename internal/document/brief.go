@@ -39,8 +39,7 @@ func (briefed *Briefed) OtherWays() []Fact {
 	return briefed.Ways[1:]
 }
 
-// ProfilesOf are the ways to the author's profiles, the ways whose value is one link to an address outside the site,
-// in their order, each a link by the way's label: not the mail, nor a command to run.
+// ProfilesOf are the ways that are one link outside the site, the author's profiles, each a link by the way's label.
 func ProfilesOf(ways []Fact) []Link {
 	profiles := []Link{}
 	for _, way := range ways {

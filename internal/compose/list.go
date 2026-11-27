@@ -235,19 +235,23 @@ func (read blog) seriesNewestFirst() []content.Series {
 	return out
 }
 
-// listedOutside is a post as a group that is no series' own names it: when it came out, its title, its lead, its
-// tags, and its part, its series' title and its series' name where it is a part of one.
+// listedOutside is a post as a group that is no series' own names it: when it came out, and its tile there.
 func (read blog) listedOutside(post content.Post, words content.Words) document.ListedPost {
-	listed := listedPost(post)
+	return document.ListedPost{Readiness: postOut(post), PostTile: read.tileOutside(post, words)}
+}
+
+// tileOutside is what a post's tile says in a group that is no series' own, its series' too where it is a part of one.
+func (read blog) tileOutside(post content.Post, words content.Words) document.PostTile {
+	tile := postTile(post)
 	series, inSeries := read.seriesOf[post.Slug]
 	if !inSeries {
-		return listed
+		return tile
 	}
 	parts := read.partsOf(series, read.audience.lists)
 	index := slices.IndexFunc(parts, func(part listedPart) bool { return part.post != nil && part.post.Slug == post.Slug })
-	listed.Part = textSpans(words.Phrase(content.PhrasePart, strconv.Itoa(partNumber(index))))
-	listed.Series, listed.SeriesGroup = textSpans(series.Title), read.seriesGroup(series)
-	return listed
+	tile.Part = textSpans(words.Phrase(content.PhrasePart, strconv.Itoa(partNumber(index))))
+	tile.Series, tile.SeriesGroup = textSpans(series.Title), read.seriesGroup(series)
+	return tile
 }
 
 // seriesGroup is the group of a series on the blog's list by series, in the blog's language.
@@ -260,44 +264,39 @@ func (read blog) seriesGroup(series content.Series) document.Anchor {
 func partInItsGroup(part listedPart, number int, group document.Anchor, words content.Words) document.ListedPost {
 	partWords := textSpans(words.Phrase(content.PhrasePart, strconv.Itoa(number)))
 	if part.post == nil {
-		return document.ListedPost{
-			Readiness: document.ComingPart{Coming: textSpans(words.Text(content.WordSoon))},
-			Title:     textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil,
-		}
+		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil}
+		return document.ListedPost{Readiness: document.ComingPart{Coming: textSpans(words.Text(content.WordSoon))}, PostTile: toCome}
 	}
-	listed := listedPost(*part.post)
-	listed.Part, listed.SeriesGroup = partWords, group
-	return listed
+	tile := postTile(*part.post)
+	tile.Part, tile.SeriesGroup = partWords, group
+	return document.ListedPost{Readiness: postOut(*part.post), PostTile: tile}
 }
 
-// latestPosts are the blog's latest posts as the résumé names them, under its first screen and at its experience's end
-// (DESIGN.md, LatestPosts and ExperienceEnd): the blog's name, the way to its list by year and its line, in its words,
-// then the latest posts its lists name, newest first, each as its list by year names it; none where the lists name
-// none.
+// latestPosts are the résumé's hint at the blog, its newest posts out (DESIGN.md, LatestPosts); none where none is.
 func (read blog) latestPosts() *document.LatestPosts {
 	if len(read.newest) == 0 {
 		return nil
 	}
 	words := read.words
-	posts := make([]document.ListedPost, 0, look.LatestPosts)
+	posts := make([]document.LatestPost, 0, look.LatestPosts)
 	for _, post := range read.newest[:min(look.LatestPosts, len(read.newest))] {
-		posts = append(posts, read.listedOutside(post, words))
+		posts = append(posts, document.LatestPost{Out: postOut(post), PostTile: read.tileOutside(post, words)})
 	}
 	list := document.PageOf(document.PageBlog).InLanguage(words.Translation())
 	return &document.LatestPosts{
 		Title: textSpans(words.Text(content.WordBlog)),
 		All:   document.Link{Target: list, Spans: textSpans(words.Text(content.WordAllPosts))},
-		Line:  textSpans(words.Text(content.WordBlogLine)),
 		Posts: posts,
 	}
 }
 
-// listedPost is a post out as a list names it, in no series: its page, when it came out, its title, its lead and its
-// tags.
-func listedPost(post content.Post) document.ListedPost {
+// postOut is a post out: its page, and when it came out.
+func postOut(post content.Post) document.PostOut {
+	return document.PostOut{Page: postPage(post), Published: post.Published.At()}
+}
+
+// postTile is what a post's tile says of it in no series: its title, its lead and its tags.
+func postTile(post content.Post) document.PostTile {
 	outside := document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}
-	return document.ListedPost{
-		Readiness: document.PostOut{Page: postPage(post), Published: post.Published.At()},
-		Title:     textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags),
-	}
+	return document.PostTile{Title: textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags)}
 }

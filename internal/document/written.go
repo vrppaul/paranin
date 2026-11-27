@@ -52,7 +52,7 @@ func writtenBlock(block Block) (Block, bool) {
 // writtenExperience is the experience with each technology put forward and each role's point that is only a gap left
 // out.
 func writtenExperience(experience Experience) Experience {
-	experience.Head.Technologies = slices.DeleteFunc(slices.Clone(experience.Head.Technologies), func(technology Technology) bool { return !written(technology.Used) })
+	experience.Head.Technologies = slices.DeleteFunc(slices.Clone(experience.Head.Technologies), func(used UsedTechnology) bool { return !written(used.Used) })
 	experience.Roles = slices.Clone(experience.Roles)
 	for roleIndex, role := range experience.Roles {
 		experience.Roles[roleIndex].Points = writtenPoints(role.Points)

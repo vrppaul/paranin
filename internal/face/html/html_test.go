@@ -48,6 +48,17 @@ func TestEveryPageReadsAsItsGoldenMarkup(test *testing.T) {
 	}
 }
 
+// A tab filtered by a technology is drawn as the tab, in its window, each role that did not work with the technology
+// marked, the technology marked as the page shown wherever it stands, and the way back to every role beside the
+// technologies put forward; no address of its own, no record and no preview. It is held to its golden file, named by
+// the filter, since the tab's path holds a query; the script that marks a technology under the pointer runs over it.
+func TestAFilteredTabReadsAsItsGoldenMarkup(test *testing.T) {
+	resume := composedOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Pages, document.PageOf(document.PageResume))
+	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+	view := fixtures.DocumentOf(test, resume.Views, experience.FilteredBy("docker"))
+	golden.Match(test, "filtered/experience-docker.html", lined(fixtureWriter(test).View(resume.Document, view)))
+}
+
 // Every phrase of a document's tabs as written, all but a fact or a point that is only a gap, reaches one of its pages,
 // its opening's or a tab's, as HTML writes text: the facts a browser shows are the facts the written tabs hold.
 func TestEveryPhraseReachesThePage(test *testing.T) {
@@ -666,7 +677,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		{Spans: []document.Span{document.Gap{Text: "[What was built]"}}},
 		{Spans: []document.Span{document.Text{Text: "Owned "}, document.Gap{Text: "[service]"}}},
 	}
-	role.Technologies = []document.Span{document.Gap{Text: "[technologies]"}}
+	role.TechnologiesToFill = []document.Span{document.Gap{Text: "[technologies]"}}
 	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{fixtures.RolesAlone(role)}}
 	firstScreen := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "")
 	workTab := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "work")

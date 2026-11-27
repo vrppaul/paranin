@@ -134,6 +134,21 @@ func TestAFilteredListReadsAsItsGoldenText(test *testing.T) {
 	}
 }
 
+// A tab filtered by a technology is written as the tab, its manual named as the résumé's, with the technology's name
+// under the tab's title and the roles that worked with it alone, as a filtered list keeps its posts; in each format,
+// it is held to its golden file, named by the filter, since the tab's path holds a query.
+func TestAFilteredTabReadsAsItsGoldenText(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	views := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Pages[0].Views
+	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+	for _, written := range formats() {
+		file := "filtered/experience-docker" + path.Ext(routes.Path(experience, written.format))
+		test.Run(file, func(test *testing.T) {
+			golden.Match(test, file, written.write(fixtures.DocumentOf(test, views, experience.FilteredBy("docker")), fixtures.Site(snapshot), ownManual(test)))
+		})
+	}
+}
+
 // The index is what an agent reads first, llms.txt: markdown as llmstxt.org lays it out, a title, a quote of what
 // the site is, and each page listed under its section. It is held to its golden file too.
 func TestTheIndexReadsAsItsGoldenText(test *testing.T) {

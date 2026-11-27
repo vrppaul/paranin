@@ -72,8 +72,17 @@ func PostPage(slug string) Page {
 }
 
 // TagFilter is the blog's list by year filtered by a tag (docs/FOUNDATION.md §5.4, Series, tags and lists).
+//
+//wrapper:names the blog's filtered list, built in this one place
 func TagFilter(tag string) Page {
-	return Page{Kind: PageBlog, Slug: "", Tab: "", Filter: tag, Revision: "", Translation: Untranslated}
+	return PageOf(PageBlog).FilteredBy(tag)
+}
+
+// FilteredBy is a view of the page filtered by a word: a tag of the blog's list, a technology's slug of the experience
+// tab.
+func (page Page) FilteredBy(filter string) Page {
+	page.Filter = filter
+	return page
 }
 
 // OlderVersion is the older version of the post a page is, in its language, by its revision's name (docs/FOUNDATION.md

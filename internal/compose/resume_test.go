@@ -105,10 +105,11 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	head := experience.Head
 	want := document.ExperienceHead{
 		Line: []document.Span{document.Text{Text: "Ships tools a team "}, document.Highlight{Spans: []document.Span{document.Text{Text: "leans on"}}}, document.Text{Text: " every day."}},
-		Technologies: []document.Technology{
-			{Name: "Go", Used: []document.Span{document.Text{Text: "3y"}}},
-			{Name: "Rust", Used: []document.Span{document.Text{Text: "still learning"}}},
+		Technologies: []document.UsedTechnology{
+			{Technology: experienceTechnology("Go", "go"), Used: []document.Span{document.Text{Text: "3y"}}},
+			{Technology: experienceTechnology("Rust", "rust"), Used: []document.Span{document.Text{Text: "still learning"}}},
 		},
+		AllRoles: nil,
 	}
 	if !reflect.DeepEqual(head, want) {
 		test.Errorf("the experience's head = %+v, want %+v", head, want)
@@ -133,20 +134,45 @@ func TestEachRoleKeepsItsPeriod(test *testing.T) {
 }
 
 // A role's technologies are the skills whose sources name its company, in the profile's order of groups and skills,
-// a skill still being learnt among them; where no skill's sources name it, the site's gap still to fill.
+// a skill still being learnt among them, each leading to the experience's tab filtered by its slug; where no skill's
+// sources name it, the site's gap still to fill.
 func TestARolesTechnologiesAreTheSkillsItsCompanyIsASourceOf(test *testing.T) {
 	_, sections := document.SectionsOf(Resume(fixtures.LoadedContent(test), nil, nil).Blocks)
-	got := map[string][]document.Span{}
+	got := map[string]roleTechnologies{}
 	for _, role := range document.BriefOf(sections).Roles {
-		got[document.PlainText(role.Title)] = role.Technologies
+		got[document.PlainText(role.Title)] = roleTechnologies{named: role.Technologies, toFill: role.TechnologiesToFill}
 	}
-	want := map[string][]document.Span{
-		"Northwind": {document.Text{Text: "Shell scripts for the build machines"}, document.Text{Text: "Docker"}},
-		"Southwind": {document.Gap{Text: "[technologies]"}},
+	want := map[string]roleTechnologies{
+		"Northwind": {
+			named: []document.Technology{
+				experienceTechnology("Go", "go"), experienceTechnology("Shell scripts for the build machines", "shell-scripts-for-the-build-machines"),
+				experienceTechnology("Docker", "docker"),
+			},
+			toFill: nil,
+		},
+		"Southwind": {named: []document.Technology{}, toFill: []document.Span{document.Gap{Text: "[technologies]"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
-		test.Errorf("technologies by company = %q, want %q", got, want)
+		test.Errorf("technologies by company = %+v, want %+v", got, want)
 	}
+}
+
+// roleTechnologies are what a role worked with: the technologies it names, and the gap still to fill where it names
+// none.
+type roleTechnologies struct {
+	named  []document.Technology
+	toFill []document.Span
+}
+
+// experienceTechnology is a technology by its name, leading to the experience's tab filtered by its slug, as the
+// whole tab names it, current nowhere.
+func experienceTechnology(name, slug string) document.Technology {
+	return document.Technology{Name: name, View: experienceTab().FilteredBy(slug), Current: false}
+}
+
+// experienceTab is the fixture's experience tab, by its title's slug.
+func experienceTab() document.Page {
+	return document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
 }
 
 // Every link of the résumé and of a project's page leads where the profile says: a face writes the address, but

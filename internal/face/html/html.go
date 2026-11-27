@@ -285,6 +285,10 @@ const (
 	widgetAltPart  = "widget-alt"
 )
 
+// A technology the experience names as the site's script finds it (web/src/controllers/technologies.ts), which marks
+// every link to one under the pointer: the part each link is
+const technologyPart = "technology"
+
 // PageWriter writes the pages of one snapshot, from what is the same on each, worked out once: how it writes text
 // inside a block, each link by its path from the root; what each includes to run the site's script, the frame round
 // each, whose site writes their addresses, the cards the pages name, and the day they are drawn on, which the résumé's
@@ -407,16 +411,30 @@ func NewPageWriter(site routes.Site, build *assets.Build, cards *assets.Cards, c
 func (writer PageWriter) Page(composed document.Document, record compose.Record, shown string) string {
 	head := composed.Head
 	tabs := document.TabsOf(composed)
-	page, title := head.Page, head.Title
-	var main templ.Component
 	if tab, isTab := tabNamed(tabs.Rest, shown); isTab {
-		page = document.Page{Kind: head.Page.Kind, Slug: head.Page.Slug, Tab: tab.Slug, Filter: "", Revision: "", Translation: head.Page.Translation}
-		title = joinedTitle(tab.Title, dash, head.Title)
-		main = writer.tabPart(head.Page.Kind, tab.Title, document.WrittenBlocks(tab.Blocks))
-	} else {
-		main = writer.openingPart(composed, tabs.Opening)
+		tabHead := head
+		tabHead.Page, tabHead.Title = document.TabPage(head.Page, tab.Title), tab.Title
+		return writer.tabPage(composed, tabs, document.Document{Head: tabHead, Blocks: tab.Blocks}, record)
 	}
-	return rendered(writer.page(head.Language, writer.metadataOf(head, page, title, record), main, writer.footOf(head, page, tabs, document.PlacesOf(composed))))
+	main := writer.openingPart(composed, tabs.Opening)
+	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), main, writer.footOf(head, head.Page, tabs, document.PlacesOf(composed))))
+}
+
+// View writes a document as a page of HTML showing a view of one of its tabs filtered by a word (compose.Composed's
+// Views), as Page shows the tab, the view's blocks its main part. A view has no address of its own, so its head names
+// none, and it carries no record.
+func (writer PageWriter) View(composed, view document.Document) string {
+	return writer.tabPage(composed, document.TabsOf(composed), view, nil)
+}
+
+// tabPage writes a document, parted into tabs, as a page of HTML showing one of them, or a view of one, under its own
+// head, titled by its title and its page's, since two pages may hold tabs of one title; its record as linked data where
+// it has one, the tab as its main part, as a reader of the finished work sees it, then the foot line.
+func (writer PageWriter) tabPage(composed document.Document, tabs document.Tabs, shown document.Document, record compose.Record) string {
+	head := shown.Head
+	title := joinedTitle(head.Title, dash, composed.Head.Title)
+	main := writer.tabPart(head.Page.Kind, head.Title, document.WrittenBlocks(shown.Blocks))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, title, record), main, writer.footOf(composed.Head, head.Page, tabs, document.PlacesOf(composed))))
 }
 
 // joinedTitle is a title a page says of itself made of two, a mark between them.
@@ -442,10 +460,10 @@ func rendered(component templ.Component) string {
 	return builder.String()
 }
 
-// metadataOf is what a page of a head says of itself, the page shown under a title: its document's whole or a tab,
-// with its record.
-func (writer PageWriter) metadataOf(head document.Head, shown document.Page, title []document.Span, record compose.Record) pageMetadata {
-	site := writer.frame.site
+// metadataOf is what the page of a head says of itself under a title: a document's whole, a tab or a view of one, with
+// its record.
+func (writer PageWriter) metadataOf(head document.Head, title []document.Span, record compose.Record) pageMetadata {
+	site, shown := writer.frame.site, head.Page
 	url := site.Address(shown, routes.FormatChosen)
 	words := document.PlainText(title)
 	card := writer.cardOf(head, words)

@@ -31,7 +31,7 @@ Ships tools a team **leans on** every day.
 
 04/2023 – present
 
-Shell scripts for the build machines · Docker
+Go · Shell scripts for the build machines · Docker
 
 - Kept the **queue** moving
 

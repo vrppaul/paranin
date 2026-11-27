@@ -755,7 +755,8 @@ templ (writer PageWriter) experience(experience document.Experience, depth int) 
 
 // experienceHead is what the experience opens with (DESIGN.md, ExperienceHead): the line the author wants a reader to
 // keep, across the dates' and the positions' columns; level with it, in the technologies' column, each technology he
-// puts forward and how long he has used it.
+// puts forward and how long he has used it; under them, on a view filtered by a technology, the way back to every
+// role (DESIGN.md, Position).
 templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
 	<div class="experience-head">
 		if len(head.Line) > 0 {
@@ -765,20 +766,46 @@ templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
 		}
 		if len(head.Technologies) > 0 {
 			<dl class="experience-technologies">
-				for _, technology := range head.Technologies {
-					@factRow(technology.Name, writer.spans(technology.Used))
+				for _, used := range head.Technologies {
+					<dt>
+						@technologyLink(used.Technology)
+					</dt>
+					<dd>
+						@writer.spans(used.Used)
+					</dd>
 				}
 			</dl>
+		}
+		if head.AllRoles != nil {
+			<p class="experience-all">
+				@writer.span(*head.AllRoles)
+			</p>
 		}
 	</div>
 }
 
-// position is a role as a row of the experience's grid (DESIGN.md, Position): its dates, marked where it still goes on;
-// its company as its heading, its title, its points and the fold of its description; then what it worked with, a
-// technology a line, each with the dot that joins them on a phone after it but the last. The bar on its side is the
+// technologyLink is a technology the experience names as the link to the experience filtered by it (DESIGN.md,
+// Position), named by its slug for the script that marks it wherever the page names it under the pointer; the page
+// shown where the view shown is filtered by it.
+templ technologyLink(technology document.Technology) {
+	<a
+		class="technology"
+		href={ routes.Reference(technology.View, routes.FormatChosen) }
+		data-part={ technologyPart }
+		data-technology={ technology.View.Filter }
+		if technology.Current {
+			aria-current={ currentPage }
+		}
+	>{ technology.Name }</a>
+}
+
+// position is a role as a row of the experience's grid (DESIGN.md, Position), marked where a view of the experience
+// filters it out: its dates, marked where it still goes on; its company as its heading, its title, its points and the
+// fold of its description; then what it worked with, a technology a line, each a link to the experience filtered by it
+// with the dot that joins them on a phone after it but the last, or the gap still to fill. The bar on its side is the
 // stylesheet's.
 templ (writer PageWriter) position(role document.Entry, depth int) {
-	<article class={ "position", templ.KV("position-now", role.Period.GoesOn()) }>
+	<article class={ "position", templ.KV("position-now", role.Period.GoesOn()), templ.KV("position-out", role.FilteredOut) }>
 		<p class="position-when">
 			@month(role.Period.Start)
 			@text(rangeDash)
@@ -798,14 +825,19 @@ templ (writer PageWriter) position(role document.Entry, depth int) {
 				@writer.fold(role)
 			}
 		</div>
-		if len(role.Technologies) > 0 {
+		if len(role.Technologies) > 0 || len(role.TechnologiesToFill) > 0 {
 			<ul class="position-technologies">
 				for index, technology := range role.Technologies {
 					<li>
-						@writer.span(technology)
+						@technologyLink(technology)
 						if index < len(role.Technologies)-1 {
 							<span class="position-joint" aria-hidden="true">{ partEnd }</span>
 						}
+					</li>
+				}
+				if len(role.TechnologiesToFill) > 0 {
+					<li>
+						@writer.spans(role.TechnologiesToFill)
 					</li>
 				}
 			</ul>

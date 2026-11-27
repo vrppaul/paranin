@@ -3,7 +3,8 @@
 # and of what gets a project and tells about it, the links to its newest release and its history, the heading over
 # a project's other projects and the way to them all, the word over where to write to the author, the end of what
 # still goes on, how long a skill was used where the profile says `side` or `learning`, the gap a role's technologies
-# stand as where no skill's sources name its company, filled by naming it there, the title of the TUI's health
+# stand as where no skill's sources name its company, filled by naming it there, the way back to every role from the
+# experience filtered by a technology, the title of the TUI's health
 # report, and the page's frame: the name of its theme button, which is pressed while the page is dark, a command's
 # button that copies it: the word on it, the word it turns to once it has, its name and what the toast says then; the
 # first screen's button that writes to the author, in the author's own voice, as the site speaks; what ssh and curl
@@ -52,6 +53,7 @@ present: present
 side: side
 learning: learning
 technologies_to_fill: "[technologies]"
+all_roles: show all roles
 resume: Résumé
 health: health
 dark_theme: Dark theme

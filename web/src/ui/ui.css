@@ -1419,6 +1419,29 @@ a.tile-title:focus-visible {
   white-space: nowrap;
 }
 
+/* the way back to every role on a view filtered by a technology, a row under the technologies put forward */
+.experience-all {
+  grid-column: technologies;
+  margin: var(--row) 0 0;
+}
+
+/* a technology the experience names, a link that filters the roles by it (DESIGN.md, Position): its words alone at
+ * rest, the Link's underline under the pointer; in the accent where the page is filtered by it, and wherever the page
+ * names it while the pointer is on one of its links (web/src/controllers/technologies.ts) */
+.technology {
+  color: inherit;
+  text-decoration-line: none;
+}
+
+.technology:hover {
+  text-decoration-line: underline;
+}
+
+.technology[aria-current],
+.technology[data-pointed] {
+  color: var(--accent);
+}
+
 /* a role (DESIGN.md, Position) as a row of the grid, a quiet hairline over each but the first: its dates muted, on the
  * company's line; the company in the heading's style, the title under it muted, its points a row under them; what it
  * worked with in the technologies' column, a technology a line in the lead's style, top level with the company */
@@ -1500,6 +1523,14 @@ a.tile-title:focus-visible {
   background: var(--accent);
 }
 
+/* a role a view filtered by a technology leaves out, every word of it in the edge's colour and no result in the tint;
+ * its bar on the career line stays */
+.position-out,
+.position-out :not(.technology[data-pointed]) {
+  background: none;
+  color: var(--edge);
+}
+
 /* the line that folds a role's description away (DESIGN.md, Position), half a row under its points, in their grid: its
  * mark bold in the accent where a point has its dash, its words bold, underlined as a link is, the underline the
  * accent's under the pointer; each mark and words shown in the state they name */
@@ -1564,6 +1595,11 @@ a.tile-title:focus-visible {
   .experience-head {
     row-gap: var(--row);
     padding-bottom: var(--row);
+  }
+
+  /* the head's row gap stands the way back a row under the technologies */
+  .experience-all {
+    margin-top: 0;
   }
 
   .experience-line {

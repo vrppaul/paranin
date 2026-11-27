@@ -280,21 +280,25 @@ func ownPath(page document.Page, format Format) string {
 	return ""
 }
 
-// The key of the query the blog's list filtered by a tag is written in, /blog?tag=payments (docs/FOUNDATION.md §5.4,
-// Series, tags and lists), and the mark that opens a query
+// The keys of the query a filtered view is written in: the blog's list filtered by a tag, /blog?tag=payments
+// (docs/FOUNDATION.md §5.4, Series, tags and lists), and the experience tab by a technology,
+// /experience?technology=python (DESIGN.md, Position); and the mark that opens a query
 const (
-	tagKey     = "tag"
-	queryStart = "?"
+	tagKey        = "tag"
+	technologyKey = "technology"
+	queryStart    = "?"
 )
 
-// filterKey is the key of the query a filtered view of a page of a kind is written in; none for a kind no filter is
-// read on. exhaustive holds the switch to every kind.
+// filterKey is the key of the query a filtered view of a page of a kind is written in: a tab of the résumé's, which
+// the experience's alone has; none for a kind no filter is read on. exhaustive holds the switch to every kind.
 func filterKey(kind document.PageKind) string {
 	switch kind {
 	case document.PageBlog:
 		return tagKey
-	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth,
-		document.PageSkills, document.PagePost, document.PageBlogSeries:
+	case document.PageResume:
+		return technologyKey
+	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills,
+		document.PagePost, document.PageBlogSeries:
 	}
 	return ""
 }
@@ -327,17 +331,39 @@ func Asked(path, rawQuery string) string {
 	return path + queryStart + rawQuery
 }
 
-// Requested is the address a request for a path with a query reaches its page by, as Path writes it: on the blog's
-// list by year, in any language and format, the list filtered by the tag its query names; every other key, and the
-// query of any other path, passed over, as a link's tracking words are. A query that names a tag twice is read with
-// its tags alone, an address Path never writes, so it reaches no page.
-func (site Site) Requested(path string, query url.Values) string {
-	tags, isNamed := query[tagKey]
-	_, own := site.LanguageFolderOf(path)
-	if !isNamed || !slices.ContainsFunc(Formats(), func(format Format) bool { return ownPath(document.PageOf(document.PageBlog), format) == own }) {
+// Filtered are the pages a reader filters, by each path they are served at, in every format, where a request's query
+// names a filter.
+type Filtered map[string]document.Page
+
+// FilteredOf are pages a reader filters, by their paths.
+func FilteredOf(pages []document.Page) Filtered {
+	filtered := Filtered{}
+	for _, page := range pages {
+		for _, format := range Formats() {
+			if path := Path(page, format); path != "" {
+				filtered[path] = page
+			}
+		}
+	}
+	return filtered
+}
+
+// Requested is the address a request for a path with a query reaches its page by, as Path writes it: on a page a
+// reader filters, its view by the filter its query names, under the key the page's kind reads it by, /blog?tag=go,
+// which no page has where the filter matches nothing; every other key, and the query of any other path, passed over,
+// as a link's tracking words are. A query that names a filter twice is read with its filters alone, an address Path
+// never writes, so it reaches no page.
+func (filtered Filtered) Requested(path string, query url.Values) string {
+	page, isFiltered := filtered[path]
+	if !isFiltered {
 		return path
 	}
-	return path + queryStart + url.Values{tagKey: tags}.Encode()
+	key := filterKey(page.Kind)
+	filters, isNamed := query[key]
+	if !isNamed {
+		return path
+	}
+	return path + queryStart + url.Values{key: filters}.Encode()
 }
 
 // NumberPath is where a post's number reaches it in a language (D26), which answers by sending the reader on to the

@@ -113,6 +113,22 @@ func (site Site) Served() []document.Document {
 	return site.served
 }
 
+// Filterable are the pages a reader filters, whether or not a filter matches anything: the blog's list by year in every
+// language, by a tag, and each tab that has a view, by what its views are filtered by.
+func (site Site) Filterable() []document.Page {
+	pages := []document.Page{}
+	for _, blog := range site.Blogs() {
+		pages = append(pages, document.PageOf(document.PageBlog).InLanguage(blog.Frame.Translation))
+	}
+	for _, composed := range site.Pages {
+		for _, view := range composed.Views {
+			tab, _ := view.Head.Page.Unfiltered()
+			pages = append(pages, tab)
+		}
+	}
+	return pages
+}
+
 // Frames are the frame of every language, by the translation its pages are in, document.Untranslated the site's own.
 func (site Site) Frames() map[string]Frame {
 	frames := make(map[string]Frame, len(site.Translations)+1)
@@ -155,11 +171,12 @@ func DocumentsOf(pages []Composed) []document.Document {
 	return documents
 }
 
-// ownPages are the documents of the index, the résumé and each project's page, with each tab of the résumé alone.
+// ownPages are the documents of the index, the résumé and each project's page, with each tab of the résumé alone and
+// each view of a tab.
 func (site Site) ownPages() []document.Document {
 	pages := []document.Document{site.Index}
 	for _, page := range site.Pages {
-		pages = append(pages, page.PageAndTabs()...)
+		pages = append(append(pages, page.PageAndTabs()...), page.Views...)
 	}
 	return pages
 }

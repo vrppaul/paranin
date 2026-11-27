@@ -177,16 +177,16 @@ func (around frame) sessionsOf(page document.Page) []session {
 	return sessions
 }
 
-// footOf is the foot line of a page showing one of its document's tabs: every tab a window, the opening at the page's
-// own address, the page whole to read in a terminal and as markdown, and its command line going to the page's own
-// places too.
+// footOf is the foot line of a page showing one of its document's tabs, or a view of one, in the tab's window: every
+// tab a window, the opening at the page's own address, the page whole to read in a terminal and as markdown, and its
+// command line going to the page's own places too.
 func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs document.Tabs, own []document.Place) footLine {
+	shownTab, _ := shown.Unfiltered()
 	whole := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: "", Filter: "", Revision: "", Translation: shown.Translation}
 	around := writer.frame
-	windows := []window{around.windowOf(firstWindowNumber, tabs.Opening.Slug, whole, shown)}
+	windows := []window{around.windowOf(firstWindowNumber, tabs.Opening.Slug, whole, shownTab)}
 	for _, tab := range tabs.Rest {
-		page := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: tab.Slug, Filter: "", Revision: "", Translation: shown.Translation}
-		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, page, shown))
+		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, document.TabPage(whole, tab.Title), shownTab))
 	}
 	return footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)
 }

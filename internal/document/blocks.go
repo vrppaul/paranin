@@ -179,40 +179,69 @@ type Experience struct {
 }
 
 // ExperienceHead is what the author's experience opens with (DESIGN.md, ExperienceHead): its line, the one thing a
-// reader should keep of it, none where the profile writes none; and the technologies it puts forward.
+// reader should keep of it, none where the profile writes none; the technologies it puts forward; and, on a view of
+// the experience filtered by a technology, the way back to every role.
 type ExperienceHead struct {
 	Line         []Span
-	Technologies []Technology
+	Technologies []UsedTechnology
+	// AllRoles leads to the experience unfiltered; none where it is shown so
+	AllRoles *Link
 }
 
-// Technology is a technology the experience puts forward: its name, and how long it was used, as the skills' list
-// writes a duration.
+// Technology is a technology the experience names, in its head or beside a role (DESIGN.md, Position): its name, the
+// view of the experience filtered by it, which the name leads to, and whether that view is the one shown.
 type Technology struct {
-	Name string
-	Used []Span
+	Name    string
+	View    Page
+	Current bool
+}
+
+// UsedTechnology is a technology the experience puts forward, and how long it was used, as the skills' list writes a
+// duration.
+type UsedTechnology struct {
+	Technology Technology
+	Used       []Span
 }
 
 // TechnologyFacts are the technologies put forward as a face that lists them among facts writes them: each labelled by
 // its name, its value how long it was used.
 func (head ExperienceHead) TechnologyFacts() []Fact {
 	facts := make([]Fact, 0, len(head.Technologies))
-	for _, technology := range head.Technologies {
-		facts = append(facts, Fact{Label: technology.Name, Value: technology.Used})
+	for _, used := range head.Technologies {
+		facts = append(facts, Fact{Label: used.Technology.Name, Value: used.Used})
 	}
 	return facts
 }
 
 // Entry is a role, work for an employer or a client, over a span of time, with what came of it: the technologies it
-// was done with, its points, and its description, paragraphs that tell it at length.
+// was done with, its points, and its description, paragraphs that tell it at length; and whether a view of the
+// experience filters it out.
 type Entry struct {
 	Period   Period
 	Title    []Span
 	Subtitle []Span
-	// Technologies are each a span a face joins and never breaks: a name as text, or the one gap still to fill where
-	// the profile names none
-	Technologies []Span
-	Points       []Point
-	Description  []Paragraph
+	// Technologies are what the role worked with, in the profile's order; none where the profile names none
+	Technologies []Technology
+	// TechnologiesToFill is the gap still to fill where the profile names no technology the role worked with; none
+	// where it names one
+	TechnologiesToFill []Span
+	Points             []Point
+	Description        []Paragraph
+	// FilteredOut is whether the experience is shown filtered by a technology the role did not work with
+	FilteredOut bool
+}
+
+// TechnologyNames are what the role worked with as a face that writes them as words joins them, never breaking one:
+// each technology's name, or the gap still to fill where the profile names none.
+func (entry Entry) TechnologyNames() []Span {
+	if len(entry.Technologies) == 0 {
+		return entry.TechnologiesToFill
+	}
+	names := make([]Span, 0, len(entry.Technologies))
+	for _, technology := range entry.Technologies {
+		names = append(names, Text{Text: technology.Name})
+	}
+	return names
 }
 
 // Point is one thing an entry or a project's section holds up.

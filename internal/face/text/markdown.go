@@ -406,12 +406,15 @@ func (writer markdownWriter) fact(fact document.Fact) string {
 	return writer.text(fact.Label) + labelEnd + writer.spans(fact.Value)
 }
 
-// experience writes the experience's line, then the technologies it puts forward as a list of facts, then each role.
+// experience writes the experience's line, then the technologies it puts forward as a list of facts, then each role
+// but those a view of it filters out, as a filtered list writes only the posts it keeps.
 func (writer markdownWriter) experience(chunks []string, experience document.Experience, depth int) []string {
 	chunks = appendLine(chunks, writer.spans(experience.Head.Line))
 	chunks = appendChunk(chunks, writer.facts(experience.Head.TechnologyFacts()))
 	for _, role := range experience.Roles {
-		chunks = writer.entry(chunks, role, depth)
+		if !role.FilteredOut {
+			chunks = writer.entry(chunks, role, depth)
+		}
 	}
 	return chunks
 }
@@ -421,7 +424,7 @@ func (writer markdownWriter) experience(chunks []string, experience document.Exp
 func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth int) []string {
 	chunks = appendChunk(chunks, heading(depth, joined(dash, writer.spans(entry.Title), writer.spans(entry.Subtitle))))
 	chunks = appendLine(chunks, writer.text(periodText(entry.Period)))
-	chunks = appendChunk(appendLine(chunks, writer.parts(entry.Technologies)), writer.points(entry.Points))
+	chunks = appendChunk(appendLine(chunks, writer.parts(entry.TechnologyNames())), writer.points(entry.Points))
 	for _, passage := range entry.Description {
 		chunks = appendLine(chunks, writer.spans(passage.Spans))
 	}

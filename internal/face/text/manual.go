@@ -373,12 +373,14 @@ func (writer manualWriter) listedAddress(target document.Target) string {
 	return writer.siteAddress(target)
 }
 
-// experience writes the experience's line, then the technologies it puts forward as facts, then each role, a blank line
-// before each part it has.
+// experience writes the experience's line, then the technologies it puts forward as facts, then each role but those a
+// view of it filters out, as a filtered list writes only the posts it keeps, a blank line before each part it has.
 func (writer manualWriter) experience(indent int, experience document.Experience) []string {
 	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, experience.Head.TechnologyFacts())}
 	for _, role := range experience.Roles {
-		parts = append(parts, writer.entry(indent, role))
+		if !role.FilteredOut {
+			parts = append(parts, writer.entry(indent, role))
+		}
 	}
 	lines := []string{}
 	for _, part := range parts {
@@ -394,7 +396,7 @@ func (writer manualWriter) experience(indent int, experience document.Experience
 func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
-	lines = append(lines, paragraph(indent+sectionIndent, 0, writer.partWords(entry.Technologies))...)
+	lines = append(lines, paragraph(indent+sectionIndent, 0, writer.partWords(entry.TechnologyNames()))...)
 	lines = append(lines, writer.bullets(indent+sectionIndent, entry.Points)...)
 	for _, passage := range entry.Description {
 		lines = append(append(lines, ""), paragraph(indent+sectionIndent, 0, writer.words(passage.Spans))...)

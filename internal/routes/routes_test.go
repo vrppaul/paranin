@@ -57,6 +57,9 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 		{name: "the list filtered by a tag as a manual", target: document.TagFilter("go"), format: FormatManual, want: "https://example.test/blog.txt?tag=go"},
 		{name: "the list filtered by a tag as the reader asks", target: document.TagFilter("go"), format: FormatChosen, want: "https://example.test/blog?tag=go"},
 		{name: "a filtered list in no format", target: document.TagFilter("go"), format: 0, want: ""},
+		{name: "a tab filtered by a technology as the reader asks", target: resumeTab.FilteredBy("llm-agents"), format: FormatChosen, want: "https://example.test/experience?technology=llm-agents"},
+		{name: "a tab filtered by a technology in markdown", target: resumeTab.FilteredBy("llm-agents"), format: FormatMarkdown, want: "https://example.test/experience.md?technology=llm-agents"},
+		{name: "a page of a kind no filter is read on, filtered", target: project.FilteredBy("go"), format: FormatChosen, want: ""},
 		{name: "no page", target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, format: FormatMarkdown, want: ""},
 		{name: "a post's picture, in any format", target: document.File{Page: post, Name: "margin.png"}, format: FormatManual, want: "https://example.test/blog/reading-slowly/margin.png"},
 		{name: "a project's clip, in any format", target: document.File{Page: project, Name: "tidying.mp4"}, format: FormatManual, want: "https://example.test/p/tidy-tool/tidying.mp4"},
@@ -221,10 +224,14 @@ func TestABlogsNameIsItsListsOrInItsFolder(test *testing.T) {
 	}
 }
 
-// A request reaches the blog's list filtered by the tag its query names, in each format, at the address Path writes;
-// every other key passes over, as does a query of any other path. A query naming a tag twice reaches an address of its
-// tags alone, which no page has.
+// A request reaches a page's view filtered by what its query names, under the key the page's kind reads, in each
+// format, at the address Path writes: the blog's list's by a tag, the experience tab's by a technology; every other
+// key passes over, as does a query of a page no reader filters. A query naming a filter twice reaches an address of
+// its filters alone, which no page has.
 func TestARequestsQueryNamesTheFilterOfTheList(test *testing.T) {
+	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+	list := document.PageOf(document.PageBlog)
+	filtered := FilteredOf([]document.Page{list, list.InLanguage("ru"), experience})
 	cases := []struct {
 		name  string
 		path  string
@@ -241,10 +248,16 @@ func TestARequestsQueryNamesTheFilterOfTheList(test *testing.T) {
 		{name: "a tag of the list in a language", path: "/ru/blog", query: url.Values{"tag": {"go"}}, want: Path(document.TagFilter("go").InLanguage("ru"), FormatChosen)},
 		{name: "a tag in a language the site is not translated into", path: "/de/blog", query: url.Values{"tag": {"go"}}, want: "/de/blog"},
 		{name: "a tag of the résumé", path: "/", query: url.Values{"tag": {"go"}}, want: "/"},
+		{name: "a technology", path: "/experience", query: url.Values{"technology": {"go"}}, want: Path(experience.FilteredBy("go"), FormatChosen)},
+		{name: "a technology in markdown", path: "/experience.md", query: url.Values{"technology": {"go"}}, want: "/experience.md?technology=go"},
+		{name: "a technology no role names", path: "/experience", query: url.Values{"technology": {"cobol"}}, want: "/experience?technology=cobol"},
+		{name: "a tag of the experience", path: "/experience", query: url.Values{"tag": {"go"}}, want: "/experience"},
+		{name: "a technology of a tab no view filters", path: "/projects", query: url.Values{"technology": {"go"}}, want: "/projects"},
+		{name: "a technology of the résumé whole", path: "/", query: url.Values{"technology": {"go"}}, want: "/"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := testedSite().Requested(testCase.path, testCase.query); got != testCase.want {
+			if got := filtered.Requested(testCase.path, testCase.query); got != testCase.want {
 				test.Errorf("Requested(%q, %v) = %q, want %q", testCase.path, testCase.query, got, testCase.want)
 			}
 		})

@@ -208,7 +208,8 @@ type Server struct {
 
 // drawing is every page of one snapshot, drawn, by the path it is served at, every file of its build and every picture
 // of its posts served; where a path sends the reader on to, by the path: a post's number, and its current version's
-// day; the page of an address of no page in each language; and the site's addresses, which read a request's path.
+// day; the page of an address of no page in each language; the site's addresses, which read a request's path; and the
+// pages a reader filters, which read a request's query.
 type drawing struct {
 	served answers
 	moved  map[string]move
@@ -216,6 +217,7 @@ type drawing struct {
 	// folder (compose.Frame.Translation)
 	notFound map[string]byFormat[missingFormat]
 	site     routes.Site
+	filtered routes.Filtered
 }
 
 // notFoundAt is the page of no page for a path asked for: in the language whose folder opens it, the site's own where
@@ -366,7 +368,7 @@ func (server *Server) servePage(writer http.ResponseWriter, request *http.Reques
 		http.Redirect(writer, request, moved.location, moved.status)
 		return
 	}
-	status, sent := drawn.served.answerTo(writer.Header(), request, drawn.site.Requested(path, request.URL.Query()), drawn.notFoundAt(path))
+	status, sent := drawn.served.answerTo(writer.Header(), request, drawn.filtered.Requested(path, request.URL.Query()), drawn.notFoundAt(path))
 	send(writer, request, status, sent)
 }
 
@@ -640,8 +642,13 @@ func draw(snapshot *release.Snapshot, prepared *compose.Prepared, audience compo
 	for _, composed := range composition.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the
 		// tab an address shows inside its page
+		written := textWriter{site: addresses, manual: frame.Manual}
 		for _, shown := range composed.PageAndTabs() {
-			served.serveEveryFormat(shown, pageWriter.Page(composed.Document, composed.Record, shown.Head.Page.Tab), textWriter{site: addresses, manual: frame.Manual})
+			served.serveEveryFormat(shown, pageWriter.Page(composed.Document, composed.Record, shown.Head.Page.Tab), written)
+		}
+		// a view of a tab is drawn as a request first asks for it: there is one for each technology, and few are read
+		for _, view := range composed.Views {
+			served.serveLater(laterPageOf(view, written, func() string { return pageWriter.View(composed.Document, view) }))
 		}
 	}
 	served.serveProjectFiles(composition.ProjectFiles)
@@ -651,7 +658,7 @@ func draw(snapshot *release.Snapshot, prepared *compose.Prepared, audience compo
 		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, audience.At), textWriter{site: addresses, manual: blog.Frame.Manual})
 		notFound[blog.Frame.Translation] = missing.choice(blog.Frame)
 	}
-	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses}, composition.Until
+	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(composition.Filterable())}, composition.Until
 }
 
 // missingDrawing is what the page of no page is drawn from in any language: the site, the status the host answers

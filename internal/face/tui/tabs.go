@@ -417,10 +417,10 @@ func (layout layout) block(block document.Block, indent int) []line {
 }
 
 // experience lays out the experience at an indent, plainly, until its tab is drawn on a capture of its own: its line,
-// the technologies it puts forward as facts, then each role, their periods in one column as wide as the widest; a row
-// of nothing between two.
+// the technologies it puts forward, then each role, their periods in one column as wide as the widest; a row of
+// nothing between two.
 func (layout layout) experience(experience document.Experience, indent int) []line {
-	lines := stacked(layout.fill(layout.words(experience.Head.Line, kindText), indent), layout.facts(experience.Head.TechnologyFacts(), indent, kindMuted))
+	lines := stacked(layout.fill(layout.words(experience.Head.Line, kindText), indent), layout.usedTechnologies(experience.Head.Technologies, indent))
 	periodWidth := periodWidthOf(experience.Roles)
 	for _, role := range experience.Roles {
 		lines = stacked(lines, layout.entry(role, indent, periodWidth))
@@ -450,11 +450,48 @@ func (layout layout) entry(entry document.Entry, indent, periodWidth int) []line
 // entryBody is what stands under an entry's title at an indent: its technologies in a row, as a project's stack; its
 // points; then its description, each of its paragraphs a row of nothing below what stands before it.
 func (layout layout) entryBody(entry document.Entry, indent int) []line {
-	lines := slices.Concat(layout.fill(faintParts(entry.Technologies), indent), layout.points(entry.Points, indent))
+	lines := slices.Concat(layout.fill(layout.roleTechnologies(entry), indent), layout.points(entry.Points, indent))
 	for _, passage := range entry.Description {
 		lines = stacked(lines, layout.fill(layout.words(passage.Spans, kindText), indent))
 	}
 	return lines
+}
+
+// usedTechnologies lays out the technologies an experience puts forward at an indent, as facts stand: each name, muted,
+// a link to the experience filtered by it, and how long it was used in a column after the widest name.
+func (layout layout) usedTechnologies(technologies []document.UsedTechnology, indent int) []line {
+	names := make([]string, 0, len(technologies))
+	for _, used := range technologies {
+		names = append(names, used.Technology.Name)
+	}
+	column := labelColumn(names)
+	lines := []line{}
+	for _, used := range technologies {
+		lead := append(line{gapRun(indent)}, layout.technologyWord(used.Technology, kindMuted).runs...)
+		lead = append(lead, gapRun(indent+column-runsWidth(lead)))
+		lines = append(lines, layout.continued(lead, layout.valueWords(used.Used), indent+column)...)
+	}
+	return lines
+}
+
+// roleTechnologies are what a role worked with in a row, faint, as a project's stack: each technology a link to the
+// experience filtered by it, or the gap still to fill where the profile names none.
+func (layout layout) roleTechnologies(entry document.Entry) []word {
+	if len(entry.Technologies) == 0 {
+		return faintParts(entry.TechnologiesToFill)
+	}
+	groups := make([][]word, 0, len(entry.Technologies))
+	for _, technology := range entry.Technologies {
+		groups = append(groups, []word{layout.technologyWord(technology, kindFaint)})
+	}
+	return faintlyMarked(groups)
+}
+
+// technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it.
+func (layout layout) technologyWord(technology document.Technology, shown kind) word {
+	linked := plainRun(technology.Name, shown)
+	linked.address = layout.site.Address(technology.View, routes.FormatChosen)
+	return word{runs: []run{linked}, highlightBefore: false, spaceBefore: kindText}
 }
 
 // periodWidthOf is how wide the widest period of roles is.

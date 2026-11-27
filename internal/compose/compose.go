@@ -20,22 +20,25 @@ import (
 const listSeparator = ", "
 
 // Composed is a page a person reads, as compose makes it: its document, its tabs past the opening, each a document
-// alone, and its record, made together so none is ever without the others.
+// alone, the views of its tabs, and its record, made together so none is ever without the others.
 type Composed struct {
 	Document document.Document
 	Tabs     []document.Document
-	Record   Record
+	// Views are its tabs filtered by a word, each a view of a tab, which a reader opens from the tab and no index lists:
+	// the experience's by each technology it names
+	Views  []document.Document
+	Record Record
 }
 
 // pagesOf are the pages a snapshot makes for a person to read, each with its record: the résumé, naming the blog's feed
 // as the blog reads it, so a feed reader handed the site's address finds it, and ending its first screen with the
 // blog's latest posts; then the page of each project that has one. The site's index lists them.
 func pagesOf(snapshot *content.Snapshot, read blog) []Composed {
-	profile := snapshot.Profile
-	pages := []Composed{composedPage(Resume(snapshot, read.feedLinks(noSeries), read.latestPosts()), personRecord(profile))}
+	profile, words := snapshot.Profile, snapshot.Own.Words
+	pages := []Composed{composedPage(Resume(snapshot, read.feedLinks(noSeries), read.latestPosts()), personRecord(profile), words)}
 	author := authorOf(profile.Person)
 	for _, project := range projectsWithPages(profile.Projects.List) {
-		pages = append(pages, composedPage(projectDocument(project, profile, snapshot.Own.Words), workRecord(project, author)))
+		pages = append(pages, composedPage(projectDocument(project, profile, words), workRecord(project, author), words))
 	}
 	return pages
 }
@@ -45,9 +48,10 @@ func (composed Composed) PageAndTabs() []document.Document {
 	return slices.Concat([]document.Document{composed.Document}, composed.Tabs)
 }
 
-// composedPage is a page of a document and its record, with the document's tabs.
-func composedPage(composed document.Document, record Record) Composed {
-	return Composed{Document: composed, Tabs: tabDocuments(composed), Record: record}
+// composedPage is a page of a document and its record, with the document's tabs and their views, in the site's words.
+func composedPage(composed document.Document, record Record, words content.Words) Composed {
+	tabs := tabDocuments(composed)
+	return Composed{Document: composed, Tabs: tabs, Views: viewsOf(tabs, words), Record: record}
 }
 
 // tabDocuments are a document's tabs past its opening (document.TabsOf), in their order, each a document of the tab
@@ -96,11 +100,12 @@ func projectsWithPages(projects []content.Project) []content.Project {
 func Resume(snapshot *content.Snapshot, feeds []document.Link, latest *document.LatestPosts) document.Document {
 	profile, words := snapshot.Profile, snapshot.Own.Words
 	titles := resumeTitlesOf(words)
+	tabs := workTabsOf(titles)
 	return document.Document{
-		Head: resumeHead(profile, words, workTabsOf(titles), feeds, latest),
+		Head: resumeHead(profile, words, tabs, feeds, latest),
 		Blocks: []document.Block{
 			aboutSection(profile, words, titles.about),
-			experienceSection(profile.Experience, profile.SkillGroups, words, titles.experience),
+			experienceSection(profile.Experience, profile.SkillGroups, words, titles.experience, tabs.experience),
 			projectsSection(profile.Projects, titles.projects),
 		},
 	}
@@ -267,18 +272,22 @@ func ways(person content.Person, site content.Site, words content.Words) []docum
 }
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
-// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with.
-func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span) document.Section {
-	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words)}
+// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with. Each
+// technology leads to the experience's tab filtered by it.
+func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page) document.Section {
+	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words, tab), AllRoles: nil}
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
+		technologies := technologiesOf(role.Company, groups, tab)
 		roles = append(roles, document.Entry{
-			Period:       periodOf(role.Start, role.End, words),
-			Title:        markedSpans(role.Company),
-			Subtitle:     markedSpans(role.Title),
-			Technologies: technologiesOf(role.Company, groups, words),
-			Points:       points(role.Bullets),
-			Description:  paragraphs(role.Description),
+			Period:             periodOf(role.Start, role.End, words),
+			Title:              markedSpans(role.Company),
+			Subtitle:           markedSpans(role.Title),
+			Technologies:       technologies,
+			TechnologiesToFill: technologiesToFill(technologies, words),
+			Points:             points(role.Bullets),
+			Description:        paragraphs(role.Description),
+			FilteredOut:        false,
 		})
 	}
 	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles}}}
@@ -286,35 +295,46 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 
 // technologiesOf are the skills whose sources name a company, each by its name, in the profile's order of groups and
 // skills, a skill still being learnt among them: a skill's sources are the one place the profile says where it was
-// used, a role or anything else. Where none names it, the site's gap still to fill, which naming it there fills.
-func technologiesOf(company string, groups []content.SkillGroup, words content.Words) []document.Span {
+// used, a role or anything else.
+func technologiesOf(company string, groups []content.SkillGroup, tab document.Page) []document.Technology {
 	named := plainText(company)
-	technologies := []document.Span{}
+	technologies := []document.Technology{}
 	for _, group := range groups {
 		for _, skill := range group.Skills {
 			if slices.ContainsFunc(skill.Sources, func(source string) bool { return plainText(source) == named }) {
-				technologies = append(technologies, document.Text{Text: skill.Name})
+				technologies = append(technologies, technologyOf(skill.Name, tab))
 			}
 		}
-	}
-	if len(technologies) == 0 {
-		return []document.Span{document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
 	}
 	return technologies
 }
 
+// technologiesToFill is the site's gap still to fill where a role names no technology, which naming one in a skill's
+// sources fills; none where it names one.
+func technologiesToFill(technologies []document.Technology, words content.Words) []document.Span {
+	if len(technologies) > 0 {
+		return nil
+	}
+	return []document.Span{document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
+}
+
+// technologyOf is a technology by its name, leading to the experience's tab filtered by it, by its name's slug.
+func technologyOf(name string, tab document.Page) document.Technology {
+	return document.Technology{Name: name, View: tab.FilteredBy(document.SlugOf(name)), Current: false}
+}
+
 // putForward are the skills of names the groups list as technologies, each by its name and how long it was used, as
 // the skills' list writes it; the check holds every name to a skill of a group.
-func putForward(names []string, groups []content.SkillGroup, words content.Words) []document.Technology {
+func putForward(names []string, groups []content.SkillGroup, words content.Words, tab document.Page) []document.UsedTechnology {
 	durations := map[string]content.Duration{}
 	for _, group := range groups {
 		for _, skill := range group.Skills {
 			durations[skill.Name] = skill.Duration
 		}
 	}
-	technologies := make([]document.Technology, 0, len(names))
+	technologies := make([]document.UsedTechnology, 0, len(names))
 	for _, name := range names {
-		technologies = append(technologies, document.Technology{Name: name, Used: durationSpans(durations[name], words)})
+		technologies = append(technologies, document.UsedTechnology{Technology: technologyOf(name, tab), Used: durationSpans(durations[name], words)})
 	}
 	return technologies
 }

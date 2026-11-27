@@ -27,7 +27,7 @@ EXPERIENCE
        Rust   still learning
 
        Northwind — Senior Engineer                           04/2023 – present
-              Shell scripts for the build machines · Docker
+              Go · Shell scripts for the build machines · Docker
               - Kept the queue moving
 
               Joined a team of four that ran a message queue for every

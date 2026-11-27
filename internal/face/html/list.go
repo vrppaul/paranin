@@ -36,7 +36,7 @@ func (writer PageWriter) List(composed document.Document) string {
 	windows := around.blogWindowsOf(around.listWords.BlogWindows(page, document.PageOf(document.PageNone)), page)
 	foot := footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(page), windows, page, document.PlacesOf(composed))
 	main := writer.listMain(head, around.groupingsOf(around.groupings, page), composed.Blocks)
-	return rendered(writer.page(head.Language, writer.metadataOf(head, page, around.listTitle(head), nil), main, foot))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, around.listTitle(head), nil), main, foot))
 }
 
 // listTitle is the title the blog's list says of itself, so no two lists share one: the blog's name, with the filter

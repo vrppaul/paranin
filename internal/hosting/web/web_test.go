@@ -80,6 +80,14 @@ func TestEveryPageIsServedAtItsAddress(test *testing.T) {
 		},
 		{name: "the list, its other keys passed over", path: "/blog.md?ref=feed", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "## 2026"},
 		{
+			name: "the experience filtered by a technology", path: "/experience.md?technology=docker", status: http.StatusOK,
+			contentType: "text/markdown; charset=utf-8", holds: "## Northwind",
+		},
+		{
+			name: "the experience filtered, chosen", path: "/experience?technology=docker", status: http.StatusOK, contentType: "text/html; charset=utf-8",
+			holds: `<a href="/experience">show all roles</a>`,
+		},
+		{
 			name: "the blog's feed", path: "/blog.atom", status: http.StatusOK, contentType: "application/atom+xml; charset=utf-8",
 			holds: `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">`,
 		},
@@ -288,6 +296,8 @@ func TestEveryFormatOfAPageNamesItsCanonicalAddress(test *testing.T) {
 		{name: "a filtered list in markdown, a part of the list and no copy of it", path: "/blog.md?tag=reading", accept: "", want: ""},
 		{name: "a filtered list as a manual", path: "/blog.txt?tag=reading", accept: "", want: ""},
 		{name: "a filtered list in a browser", path: "/blog?tag=terminals", accept: "text/html", want: ""},
+		{name: "a tab filtered by a technology in a browser", path: "/experience?technology=docker", accept: "text/html", want: ""},
+		{name: "a tab filtered by a technology in markdown", path: "/experience.md?technology=docker", accept: "", want: ""},
 		{name: "an unlisted post in a browser", path: unlistedPostPath, accept: "text/html", want: ""},
 		{name: "an unlisted post in markdown", path: unlistedPostPath + ".md", accept: "", want: ""},
 		{name: "an unlisted post as a manual", path: unlistedPostPath + ".txt", accept: "", want: ""},
@@ -318,6 +328,9 @@ func TestAPageOfNoIndexIsSentForNoSearchEngineToIndex(test *testing.T) {
 		{name: "filtered by a tag, in a browser", path: "/blog?tag=reading", accept: "text/html", want: "noindex"},
 		{name: "filtered, in markdown", path: "/blog.md?tag=terminals", accept: "", want: "noindex"},
 		{name: "filtered, as a manual", path: "/blog.txt?tag=terminals", accept: "", want: "noindex"},
+		{name: "a tab filtered by a technology, in a browser", path: "/experience?technology=docker", accept: "text/html", want: "noindex"},
+		{name: "a tab filtered by a technology, as a manual", path: "/experience.txt?technology=docker", accept: "", want: "noindex"},
+		{name: "the tab", path: "/experience", accept: "text/html", want: ""},
 		{name: "the list", path: "/blog", accept: "text/html", want: ""},
 		{name: "the list in markdown", path: "/blog.md", accept: "", want: ""},
 		{name: "a post", path: "/blog/reading-slowly", accept: "text/html", want: ""},
@@ -493,6 +506,10 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 			holds: `404 Not Found: "/blog?tag=nothing"`,
 		},
 		{name: "the list filtered by no tag", path: "/blog.md?tag=", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/blog.md?tag="`},
+		{
+			name: "the experience filtered by a technology it names nowhere", path: "/experience?technology=cobol", accept: "text/plain", userAgent: "",
+			contentType: plain, holds: `404 Not Found: "/experience?technology=cobol"`,
+		},
 		{
 			name: "the list filtered by a tag twice", path: "/blog?tag=reading&tag=terminals", accept: "text/plain", userAgent: "", contentType: plain,
 			holds: `404 Not Found: "/blog?tag=reading&tag=terminals"`,

@@ -145,11 +145,15 @@ func factPhrases(phrases []string, facts []Fact) []string {
 }
 
 // experiencePhrases are what the experience says: its head's line, each technology it puts forward and how long it was
-// used, then each role.
+// used, the way back to every role, then each role.
 func experiencePhrases(phrases []string, experience Experience) []string {
-	phrases = spanPhrases(phrases, experience.Head.Line)
-	for _, technology := range experience.Head.Technologies {
-		phrases = spanPhrases(textPhrase(phrases, technology.Name), technology.Used)
+	head := experience.Head
+	phrases = spanPhrases(phrases, head.Line)
+	for _, used := range head.Technologies {
+		phrases = spanPhrases(textPhrase(phrases, used.Technology.Name), used.Used)
+	}
+	if head.AllRoles != nil {
+		phrases = spanPhrases(phrases, head.AllRoles.Spans)
 	}
 	for _, role := range experience.Roles {
 		phrases = entryPhrases(phrases, role)
@@ -160,7 +164,7 @@ func experiencePhrases(phrases []string, experience Experience) []string {
 func entryPhrases(phrases []string, entry Entry) []string {
 	// a period's start is a known month, each face's to write
 	phrases = monthPhrase(phrases, entry.Period.End)
-	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.Technologies)
+	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.TechnologyNames())
 	phrases = pointPhrases(phrases, entry.Points)
 	for _, paragraph := range entry.Description {
 		phrases = spanPhrases(phrases, paragraph.Spans)

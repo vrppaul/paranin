@@ -15,7 +15,7 @@ const noDay = "0001-01-01"
 // The site names each page a search engine may index once, by the day its text last changed: a post its current
 // version's, a list the latest current version's day among the posts it names, the résumé, a project's page and their
 // tabs none; never a page no browser reads at an address of its own, as the index, an unlisted post, a draft, an older
-// version or a filtered list.
+// version, a filtered list or a filtered tab.
 func TestTheSiteNamesEachPageIndexedByItsDay(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "fresh", id: 3, status: "published", published: "2026-11-11T09:00+01:00", tags: ""},
@@ -46,6 +46,7 @@ func TestTheSiteNamesEachPageIndexedByItsDay(test *testing.T) {
 		{name: "a draft its author reads", path: "/blog/notes-on-tools", want: nil},
 		{name: "an older version", path: "/blog/reading-slowly/2026-11-10", want: nil},
 		{name: "a filtered list", path: "/blog?tag=reading", want: nil},
+		{name: "a tab filtered by a technology", path: "/experience?technology=docker", want: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

@@ -186,7 +186,7 @@ func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs do
 	around := writer.frame
 	windows := []window{around.windowOf(firstWindowNumber, tabs.Opening.Slug, whole, shownTab)}
 	for _, tab := range tabs.Rest {
-		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, document.TabPage(whole, tab.Title), shownTab))
+		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, whole.InTab(tab.Slug), shownTab))
 	}
 	return footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)
 }

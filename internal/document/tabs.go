@@ -76,8 +76,15 @@ func tabOf(title []Span, blocks []Block) Tab {
 }
 
 // TabPage is the page a page's tab is, under the title of the section it shows, as TabsOf names it.
+//
+//wrapper:names the tab a section's title gives, where its slug is not at hand
 func TabPage(page Page, title []Span) Page {
-	page.Tab = tabSlug(title)
+	return page.InTab(tabSlug(title))
+}
+
+// InTab is the page showing one of its tabs alone, by the tab's slug (Tab.Slug).
+func (page Page) InTab(slug string) Page {
+	page.Tab = slug
 	return page
 }
 

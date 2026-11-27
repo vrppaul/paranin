@@ -69,7 +69,7 @@ func tabDocuments(composed document.Document) []document.Document {
 // description and feeds of its page's head.
 func tabHead(head document.Head, tab document.Tab) document.Head {
 	return document.Head{
-		Page:        document.TabPage(head.Page, tab.Title),
+		Page:        head.Page.InTab(tab.Slug),
 		Number:      0,
 		Language:    head.Language,
 		Greeting:    "",

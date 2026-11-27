@@ -413,7 +413,7 @@ func (writer PageWriter) Page(composed document.Document, record compose.Record,
 	tabs := document.TabsOf(composed)
 	if tab, isTab := tabNamed(tabs.Rest, shown); isTab {
 		tabHead := head
-		tabHead.Page, tabHead.Title = document.TabPage(head.Page, tab.Title), tab.Title
+		tabHead.Page, tabHead.Title = head.Page.InTab(tab.Slug), tab.Title
 		return writer.tabPage(composed, tabs, document.Document{Head: tabHead, Blocks: tab.Blocks}, record)
 	}
 	main := writer.openingPart(composed, tabs.Opening)

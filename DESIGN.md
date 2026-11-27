@@ -805,6 +805,13 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   what it is, what gets it and what tells about it, then its sections and their sides, each side under its section's
   words, then its end; one window. A Clip, which a cell cannot hold, is drawn as a picture is: what it shows in
   `text`, its address in `faint`, both links to it.
+- The projects tab as the page's ProjectList (owner, 2026-11-27): the featured projects as the blog's list lays its
+  tiles, as many in a row as hold one, their edges shared; in each the name bold, a link to its page, its line under
+  it, its description `muted` and what it is made of `faint` at its foot, the name alone bold, since a cell has no size
+  to set it apart. The auxiliary ones in rows of their own under them on the same grid, edges shared, saying their
+  name, bold, and their line alone. The told ones in words under a `quiet` rule. j and k go from featured tile to
+  featured tile, the tab opening on the first; Enter or a click opens the project's page in the TUI. An auxiliary tile
+  leads out of the TUI by its name's link alone, which the terminal's own click follows, as the first screen's GitHub.
 - Code in a line stands in `text` on `sunk`; a block of it in a `quiet` frame, its language in the edge, coloured as
   the page's. A line wider than the frame goes on under itself, never cut: each row it goes on in opens with `↪ ` in
   `faint`, as Neovim's showbreak marks it. A command is a box in a `muted` hairline with its label in the top edge,

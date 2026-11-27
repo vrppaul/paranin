@@ -1351,7 +1351,8 @@ a.tile-title:focus-visible {
 }
 
 /* the experience tab (DESIGN.md, Layout): one grid from its head to its foot, the dates' column, three cells, the
- * positions', three rows of air, then the technologies', in the shares a project's page has */
+ * positions', three rows of air, then the technologies', in the shares a project's page has; the technologies' never
+ * narrower than its widest row, a technology put forward and its length, each whole */
 .experience {
   display: grid;
   grid-template-columns:
@@ -1359,7 +1360,7 @@ a.tile-title:focus-visible {
     [when-end] var(--cell-3)
     [positions-start] minmax(0, var(--project-text))
     [positions-end] var(--row-3)
-    [technologies-start] minmax(0, var(--project-side))
+    [technologies-start] minmax(min-content, var(--project-side))
     [technologies-end];
 }
 
@@ -1383,7 +1384,7 @@ a.tile-title:focus-visible {
 .experience-technologies {
   display: grid;
   grid-column: technologies;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: max-content max-content;
   column-gap: var(--cell-3);
   margin: 0;
 }

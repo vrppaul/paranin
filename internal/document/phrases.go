@@ -59,14 +59,8 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
 	case Facts:
 		return factPhrases(phrases, typed.List)
-	case ExperienceHead:
-		phrases = spanPhrases(phrases, typed.Line)
-		for _, technology := range typed.Technologies {
-			phrases = spanPhrases(textPhrase(phrases, technology.Name), technology.Used)
-		}
-		return phrases
-	case Entry:
-		return entryPhrases(phrases, typed)
+	case Experience:
+		return experiencePhrases(phrases, typed)
 	case Points:
 		return pointPhrases(phrases, typed.List)
 	case Side:
@@ -146,6 +140,19 @@ func endPhrases(phrases []string, project Project) []string {
 func factPhrases(phrases []string, facts []Fact) []string {
 	for _, fact := range facts {
 		phrases = spanPhrases(textPhrase(phrases, fact.Label), fact.Value)
+	}
+	return phrases
+}
+
+// experiencePhrases are what the experience says: its head's line, each technology it puts forward and how long it was
+// used, then each role.
+func experiencePhrases(phrases []string, experience Experience) []string {
+	phrases = spanPhrases(phrases, experience.Head.Line)
+	for _, technology := range experience.Head.Technologies {
+		phrases = spanPhrases(textPhrase(phrases, technology.Name), technology.Used)
+	}
+	for _, role := range experience.Roles {
+		phrases = entryPhrases(phrases, role)
 	}
 	return phrases
 }

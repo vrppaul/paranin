@@ -251,10 +251,8 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
-	case document.ExperienceHead:
-		return trimBlank(writer.blocks(typed.Blocks(), indent))
-	case document.Entry:
-		return writer.entry(indent, typed)
+	case document.Experience:
+		return writer.experience(indent, typed)
 	case document.Points:
 		return writer.bullets(indent, typed.List)
 	case document.Side:
@@ -375,6 +373,22 @@ func (writer manualWriter) listedAddress(target document.Target) string {
 		return outside.URL
 	}
 	return writer.siteAddress(target)
+}
+
+// experience writes the experience's line, then the technologies it puts forward as facts, then each role, a blank line
+// before each part it has.
+func (writer manualWriter) experience(indent int, experience document.Experience) []string {
+	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, experience.Head.TechnologyFacts())}
+	for _, role := range experience.Roles {
+		parts = append(parts, writer.entry(indent, role))
+	}
+	lines := []string{}
+	for _, part := range parts {
+		if len(part) > 0 {
+			lines = append(append(lines, ""), part...)
+		}
+	}
+	return trimBlank(lines)
 }
 
 // entry writes an entry's title and subtitle with its period at the right, its technologies in a line under them, then

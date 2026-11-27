@@ -214,10 +214,8 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 		return appendChunk(chunks, writer.widget(typed))
 	case document.Facts:
 		return writer.factsBlock(chunks, typed)
-	case document.ExperienceHead:
-		return writer.blocks(chunks, typed.Blocks(), depth)
-	case document.Entry:
-		return writer.entry(chunks, typed, depth)
+	case document.Experience:
+		return writer.experience(chunks, typed, depth)
 	case document.Points:
 		return appendChunk(chunks, writer.points(typed.List))
 	case document.Side:
@@ -406,6 +404,16 @@ func (writer markdownWriter) facts(facts []document.Fact) string {
 // fact writes a fact as its label and its value.
 func (writer markdownWriter) fact(fact document.Fact) string {
 	return writer.text(fact.Label) + labelEnd + writer.spans(fact.Value)
+}
+
+// experience writes the experience's line, then the technologies it puts forward as a list of facts, then each role.
+func (writer markdownWriter) experience(chunks []string, experience document.Experience, depth int) []string {
+	chunks = appendLine(chunks, writer.spans(experience.Head.Line))
+	chunks = appendChunk(chunks, writer.facts(experience.Head.TechnologyFacts()))
+	for _, role := range experience.Roles {
+		chunks = writer.entry(chunks, role, depth)
+	}
+	return chunks
 }
 
 // entry writes an entry under its title and subtitle, its period in a line, its technologies in another, then its

@@ -266,15 +266,13 @@ func ways(person content.Person, site content.Site, words content.Words) []docum
 	return append(list, document.Fact{Label: words.Text(content.WordSSH), Value: []document.Span{document.Code{Text: sshCommand(site.SSHHost, anyUser)}}})
 }
 
-// experienceSection is the author's work under its title: its head, where the profile writes its line or puts any skill
-// forward, each by its name and how long it was used; then each role, with the technologies it worked with.
+// experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
+// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with.
 func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span) document.Section {
-	blocks := make([]document.Block, 0, len(experience.Roles)+1)
-	if experience.Line != "" || len(experience.PutForward) > 0 {
-		blocks = append(blocks, document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words)})
-	}
+	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words)}
+	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
-		blocks = append(blocks, document.Entry{
+		roles = append(roles, document.Entry{
 			Period:       periodOf(role.Start, role.End, words),
 			Title:        markedSpans(role.Company),
 			Subtitle:     markedSpans(role.Title),
@@ -283,7 +281,7 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 			Description:  paragraphs(role.Description),
 		})
 	}
-	return document.Section{Title: title, Name: "", Blocks: blocks}
+	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles}}}
 }
 
 // technologiesOf are the skills whose sources name a company, each by its name, in the profile's order of groups and

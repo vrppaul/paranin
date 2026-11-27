@@ -90,18 +90,19 @@ func TestTheAboutSectionHoldsTheSummaryTheFactsAndTheWays(test *testing.T) {
 	}
 }
 
-// The experience opens with its head, its line and the skills it puts forward, each by its name and how long it was
-// used, in the profile's order, as the skills' list writes a duration; its roles come after.
+// The experience section holds one experience, which opens with its head, its line and the skills it puts forward,
+// each by its name and how long it was used, in the profile's order, as the skills' list writes a duration; its roles
+// come after.
 func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
-	experience := sectionTitled(test, Resume(fixtures.LoadedContent(test), nil, nil), "Experience").Blocks
-	got := make([]string, 0, len(experience))
-	for _, block := range experience {
-		got = append(got, fmt.Sprintf("%T", block))
+	blocks := sectionTitled(test, Resume(fixtures.LoadedContent(test), nil, nil), "Experience").Blocks
+	if len(blocks) != 1 {
+		test.Fatalf("the experience section holds %d blocks, want one experience", len(blocks))
 	}
-	if want := []string{"document.ExperienceHead", "document.Entry", "document.Entry"}; !slices.Equal(got, want) {
-		test.Fatalf("the experience section holds %q, want %q", got, want)
+	experience := as[document.Experience](test, blocks[0])
+	if len(experience.Roles) != 2 {
+		test.Errorf("the experience holds %d roles, want the profile's 2", len(experience.Roles))
 	}
-	head := as[document.ExperienceHead](test, experience[0])
+	head := experience.Head
 	want := document.ExperienceHead{
 		Line: []document.Span{document.Text{Text: "Ships tools a team "}, document.Highlight{Spans: []document.Span{document.Text{Text: "leans on"}}}, document.Text{Text: " every day."}},
 		Technologies: []document.Technology{

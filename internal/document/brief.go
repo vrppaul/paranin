@@ -73,12 +73,12 @@ func SectionsOf(blocks []Block) ([]Block, []Section) {
 	return others, sections
 }
 
-// rolesOf is the roles sections hold, their entries, in order.
+// rolesOf is the roles sections hold, each experience's, in order.
 func rolesOf(sections []Section) []Entry {
 	roles := []Entry{}
 	for block := range sectionBlocks(sections) {
-		if entry, isEntry := block.(Entry); isEntry {
-			roles = append(roles, entry)
+		if experience, isExperience := block.(Experience); isExperience {
+			roles = append(roles, experience.Roles...)
 		}
 	}
 	return roles

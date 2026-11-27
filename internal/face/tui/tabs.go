@@ -364,22 +364,20 @@ func (layout layout) titleRows(title string) []line {
 	return nil
 }
 
-// blocks lays out blocks at an indent, a blank line between each two, the periods of the entries among them in one
-// column, as wide as the widest of them.
+// blocks lays out blocks at an indent, a blank line between each two.
 func (layout layout) blocks(blocks []document.Block, indent int) []line {
-	periodWidth := periodWidthOf(blocks)
 	lines := []line{}
 	for index, block := range blocks {
 		if index > 0 {
 			lines = append(lines, blankLines()...)
 		}
-		lines = append(lines, layout.block(block, indent, periodWidth)...)
+		lines = append(lines, layout.block(block, indent)...)
 	}
 	return lines
 }
 
-// block lays out a block at an indent, an entry's period in a column of a width.
-func (layout layout) block(block document.Block, indent, periodWidth int) []line {
+// block lays out a block at an indent.
+func (layout layout) block(block document.Block, indent int) []line {
 	switch typed := block.(type) {
 	case document.Section:
 		title := layout.fill(layout.words(typed.Title, kindStrong), indent)
@@ -392,10 +390,8 @@ func (layout layout) block(block document.Block, indent, periodWidth int) []line
 		return codeLines(typed.Text(), indent+nestIndent)
 	case document.Facts:
 		return layout.factBlock(typed.List, indent)
-	case document.ExperienceHead:
-		return layout.blocks(typed.Blocks(), indent)
-	case document.Entry:
-		return layout.entry(typed, indent, periodWidth)
+	case document.Experience:
+		return layout.experience(typed, indent)
 	case document.Points:
 		return layout.points(typed.List, indent)
 	case document.Side:
@@ -419,6 +415,18 @@ func (layout layout) block(block document.Block, indent, periodWidth int) []line
 		// a post's and the blog's list's alone, which post.go and list.go lay out
 	}
 	return nil
+}
+
+// experience lays out the experience at an indent, plainly, until its tab is drawn on a capture of its own: its line,
+// the technologies it puts forward as facts, then each role, their periods in one column as wide as the widest; a row
+// of nothing between two.
+func (layout layout) experience(experience document.Experience, indent int) []line {
+	lines := stacked(layout.fill(layout.words(experience.Head.Line, kindText), indent), layout.facts(experience.Head.TechnologyFacts(), indent, kindMuted))
+	periodWidth := periodWidthOf(experience.Roles)
+	for _, role := range experience.Roles {
+		lines = stacked(lines, layout.entry(role, indent, periodWidth))
+	}
+	return lines
 }
 
 // entry lays out an entry: its period in a column of a width, the widest period of those laid out with it, the one
@@ -450,13 +458,11 @@ func (layout layout) entryBody(entry document.Entry, indent int) []line {
 	return lines
 }
 
-// periodWidthOf is how wide the widest period of the entries among blocks is.
-func periodWidthOf(blocks []document.Block) int {
+// periodWidthOf is how wide the widest period of roles is.
+func periodWidthOf(roles []document.Entry) int {
 	width := 0
-	for _, block := range blocks {
-		if entry, isEntry := block.(document.Entry); isEntry {
-			width = max(width, textWidth(periodText(entry.Period)))
-		}
+	for _, role := range roles {
+		width = max(width, textWidth(periodText(role.Period)))
 	}
 	return width
 }

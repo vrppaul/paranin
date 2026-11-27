@@ -740,11 +740,16 @@ templ linkHere(name string, words templ.Component) {
 	</a>
 }
 
-// blockList is blocks one after another, each standing as it would where it stood alone: the experience's head drawn
-// as its blocks (document.ExperienceHead.Blocks).
-templ (writer PageWriter) blockList(blocks []document.Block, depth int) {
-	for _, block := range blocks {
-		@writer.block(block, depth)
+// experience is the experience's line, the technologies it puts forward as facts, then each role.
+templ (writer PageWriter) experience(experience document.Experience, depth int) {
+	if len(experience.Head.Line) > 0 {
+		@writer.paragraph(document.Paragraph{Spans: experience.Head.Line})
+	}
+	if len(experience.Head.Technologies) > 0 {
+		@writer.facts(experience.Head.TechnologyFacts())
+	}
+	for _, role := range experience.Roles {
+		@writer.entry(role, depth)
 	}
 }
 

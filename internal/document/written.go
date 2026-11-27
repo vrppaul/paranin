@@ -7,9 +7,9 @@ import (
 
 // WrittenBlocks are blocks as a reader of the finished work sees them: a fact, a point, a paragraph of a role's
 // description, a role's technologies, the experience's or the projects' line or a technology put forward that holds
-// nothing but gaps still to fill is left out until its author fills it, and a list of facts or of points or the
-// experience's head left with none goes with it; a gap among written words stays. A face that keeps the author's
-// notes, as the text faces do, draws the blocks whole. The blocks it is handed keep everything they had.
+// nothing but gaps still to fill is left out until its author fills it, and a list of facts or of points left with
+// none goes with it; a gap among written words stays. A face that keeps the author's notes, as the text faces do, draws
+// the blocks whole. The blocks it is handed keep everything they had.
 func WrittenBlocks(blocks []Block) []Block {
 	kept := make([]Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -21,7 +21,7 @@ func WrittenBlocks(blocks []Block) []Block {
 }
 
 // writtenBlock is a block with its facts, points, paragraphs, lines and technologies that are only gaps left out; not
-// shown at all where it is a list of facts or of points or the experience's head left with none.
+// shown at all where it is a list of facts or of points left with none.
 func writtenBlock(block Block) (Block, bool) {
 	switch typed := block.(type) {
 	case Section:
@@ -30,14 +30,8 @@ func writtenBlock(block Block) (Block, bool) {
 	case Facts:
 		typed.List = WrittenFacts(typed.List)
 		return typed, len(typed.List) > 0
-	case ExperienceHead:
-		if !written(typed.Line) {
-			typed.Line = nil
-		}
-		typed.Technologies = slices.DeleteFunc(slices.Clone(typed.Technologies), func(technology Technology) bool { return !written(technology.Used) })
-		return typed, len(typed.Line) > 0 || len(typed.Technologies) > 0
-	case Entry:
-		return writtenRole(typed), true
+	case Experience:
+		return writtenExperience(typed), true
 	case Points:
 		typed.List = writtenPoints(typed.List)
 		return typed, len(typed.List) > 0
@@ -57,6 +51,20 @@ func writtenBlock(block Block) (Block, bool) {
 	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Side, Clip, Contents, Checks, Skills, Posts:
 	}
 	return block, true
+}
+
+// writtenExperience is the experience with its head's line and each technology put forward that is only a gap left out,
+// and each role as writtenRole leaves it.
+func writtenExperience(experience Experience) Experience {
+	if !written(experience.Head.Line) {
+		experience.Head.Line = nil
+	}
+	experience.Head.Technologies = slices.DeleteFunc(slices.Clone(experience.Head.Technologies), func(technology Technology) bool { return !written(technology.Used) })
+	experience.Roles = slices.Clone(experience.Roles)
+	for roleIndex, role := range experience.Roles {
+		experience.Roles[roleIndex] = writtenRole(role)
+	}
+	return experience
 }
 
 // writtenRole is a role with its technologies, points and paragraphs of its description that are only gaps left out.

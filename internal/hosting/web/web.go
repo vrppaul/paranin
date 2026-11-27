@@ -10,20 +10,21 @@
 // that asks for it, and the manual for whoever asks for plain text and a terminal's client, `curl` among them; the
 // index at llms.txt, sent as plain text, as a name ending in .txt promises. A post served is drawn whole in every
 // format, each of its older versions at its revision's address, and its number sends the reader on to its address; so
-// is the blog's list, in each of its groupings and filtered by each tag, at the address the request's query names
-// (routes.Requested). The blog's feeds, its own and each series', are drawn with the pages, in Atom, each post's body
-// as the HTML face draws it for a feed reader, and served at the path routes writes for each, for a reader to poll and
-// ask again; so are robots.txt and the sitemap, at the paths a crawler asks for them by, whatever the request asks.
-// Each format of a page names in a Link header the address the page is known by, the one where the reader chooses, so a
-// search engine counts its markdown and its manual as the page; a filtered list and an older version name none, and
-// tell a search engine not to index them. A path with a slash at its end sends its reader on to the path without it,
-// where that is served, so a search engine counts one address. Any other address is answered with the page of no
-// page, in text or in HTML, chosen as a page's format is: drawn for each request, since it quotes the address asked
-// for, in the chosen format alone. Every answer, a refusal net/http writes among them, tells a browser not to guess
-// its type and to load nothing but the site's own files, so markup slipped into a page runs no script but the site's
-// own; a post's picture, to load and run nothing at all. Where the site has an IndexNow key, it serves the key's file
-// at the site's root, as plain text whatever the request asks: a search engine reads it to trust what IndexNow is told
-// of the site.
+// is the blog's list, in each of its groupings and filtered by each tag, and the experience's tab filtered by each
+// technology a role names, at the address the request's query names (routes.Filtered). The blog's feeds, its own and
+// each series', are drawn with the pages, in Atom, each post's body as the HTML face draws it for a feed reader, and
+// served at the path routes writes for each, for a reader to poll and ask again; so are robots.txt and the sitemap, at
+// the paths a crawler asks for them by, whatever the request asks. Each format of a page names in a Link header the
+// address the page is known by, the one where the reader chooses, so a search engine counts its markdown and its
+// manual as the page; a page no search engine indexes names none and tells one so (document.Head's Indexed): a
+// filtered list or tab, an older version and an unlisted post. A path with a slash at its end sends its reader on to
+// the path without it, where that is served, so a search engine counts one address. Any other address is answered
+// with the page of no page, in text or in HTML, chosen as a page's format is: drawn for each request, since it quotes
+// the address asked for, in the chosen format alone. Every answer, a refusal net/http writes among them, tells a
+// browser not to guess its type and to load nothing but the site's own files, so markup slipped into a page runs no
+// script but the site's own; a post's picture, to load and run nothing at all. Where the site has an IndexNow key, it
+// serves the key's file at the site's root, as plain text whatever the request asks: a search engine reads it to trust
+// what IndexNow is told of the site.
 package web
 
 import (

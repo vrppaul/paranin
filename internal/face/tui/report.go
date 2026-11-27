@@ -108,7 +108,7 @@ func tallyWords(checks []document.Check) []word {
 			continue
 		}
 		mark := plainRun(placeMark+space, kindMuted)
-		words = append(words, word{runs: []run{mark, counted}, highlightBefore: false, spaceBefore: kindText})
+		words = append(words, word{runs: []run{mark, counted}, spaceBefore: gapRun(spaceWidth)})
 	}
 	return words
 }

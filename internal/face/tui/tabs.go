@@ -495,7 +495,7 @@ func (layout layout) roleTechnologies(entry document.Entry) []word {
 func (layout layout) technologyWord(technology document.Technology, shown kind) word {
 	linked := plainRun(technology.Name, shown)
 	linked.address = layout.site.Address(technology.View, routes.FormatChosen)
-	return word{runs: []run{linked}, highlightBefore: false, spaceBefore: kindText}
+	return word{runs: []run{linked}, spaceBefore: gapRun(spaceWidth)}
 }
 
 // periodWidthOf is how wide the widest period of roles is.
@@ -663,7 +663,7 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 func commandRows(command string, width int) []line {
 	words := []word{}
 	for written := range strings.FieldsSeq(command) {
-		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}}, highlightBefore: false, spaceBefore: kindCode})
+		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}}, spaceBefore: plainRun(space, kindCode)})
 	}
 	prompt := line{plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth)}
 	return packed(prompt, line{plainRun(codeGoesOnMark, kindFaint)}, words, width)

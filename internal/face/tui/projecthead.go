@@ -56,9 +56,9 @@ func (layout layout) projectAbout(project document.Project) []line {
 // about a project, a name of more than one word among them.
 func wholeWord(words []word) word {
 	if len(words) == 0 {
-		return word{runs: nil, highlightBefore: false, spaceBefore: kindText}
+		return word{runs: nil, spaceBefore: gapRun(spaceWidth)}
 	}
-	return word{runs: wordRuns(words), highlightBefore: words[0].highlightBefore, spaceBefore: words[0].spaceBefore}
+	return word{runs: wordRuns(words), spaceBefore: words[0].spaceBefore}
 }
 
 // projectEnd lays out where a project's reader goes next, after its sections, in one column (DESIGN.md, ProjectEnd),
@@ -140,11 +140,11 @@ func (layout layout) repositoryWords(repository *document.Repository) []word {
 	link := run{text: written, kind: kindText, highlighted: false, address: layout.site.Address(repository.Address, routes.FormatChosen), copied: written, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}
 	_, owner, name, parted := repository.Parts()
 	if !parted {
-		return []word{{runs: []run{link}, highlightBefore: false, spaceBefore: kindText}}
+		return []word{{runs: []run{link}, spaceBefore: gapRun(spaceWidth)}}
 	}
 	return []word{
-		{runs: []run{retold(link, owner, kindOwner)}, highlightBefore: false, spaceBefore: kindText},
-		{runs: []run{retold(link, document.RepositoryPathMark, kindFaint)}, highlightBefore: false, spaceBefore: kindText},
-		{runs: []run{retold(link, name, kindRepository)}, highlightBefore: false, spaceBefore: kindText},
+		{runs: []run{retold(link, owner, kindOwner)}, spaceBefore: gapRun(spaceWidth)},
+		{runs: []run{retold(link, document.RepositoryPathMark, kindFaint)}, spaceBefore: gapRun(spaceWidth)},
+		{runs: []run{retold(link, name, kindRepository)}, spaceBefore: gapRun(spaceWidth)},
 	}
 }

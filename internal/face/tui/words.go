@@ -140,13 +140,12 @@ func (piece run) opensPage() bool {
 // line is one line of a tab, the runs it is made of; every line a layout makes opens with its indent.
 type line []run
 
-// word is text no line breaks inside: its runs; whether the space before it lay in a highlight, which the space between
-// it and the word before keeps; and the kind of that space, the text's but inside words shown as one, as a filter
-// chosen, reversed whole, which may break at its spaces.
+// word is text no line breaks inside: its runs, and the space between it and the word before, a run of its own: of the
+// text's kind but inside words shown as one, as a filter chosen, reversed whole, which may break at its spaces; and
+// highlighted where the space lay in a highlight.
 type word struct {
-	runs            []run
-	highlightBefore bool
-	spaceBefore     kind
+	runs        []run
+	spaceBefore run
 }
 
 // words are the words of spans read as a kind of text: marks become runs of their own kind, a link carries its
@@ -163,7 +162,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, highlightBefore: false, spaceBefore: kindText}}
+	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: gapRun(spaceWidth)}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -179,7 +178,7 @@ func textWords(text string, base kind) []word {
 
 // wordOf is a text as one word of a kind, which no line breaks inside, its spaces and all: a check's cell, a count.
 func wordOf(text string, shown kind) word {
-	return word{runs: []run{plainRun(text, shown)}, highlightBefore: false, spaceBefore: kindText}
+	return word{runs: []run{plainRun(text, shown)}, spaceBefore: gapRun(spaceWidth)}
 }
 
 // wordReader gathers words from spans read one by one: a word goes on until a space ends it.
@@ -244,7 +243,7 @@ func (reader *wordReader) letters(text string, form run) {
 	for _, letter := range text {
 		if unicode.IsSpace(letter) {
 			reader.end()
-			reader.current.highlightBefore = form.highlighted
+			reader.current.spaceBefore.highlighted = form.highlighted
 			continue
 		}
 		reader.keep(string(letter), form)
@@ -266,7 +265,7 @@ func (reader *wordReader) end() {
 	if len(reader.current.runs) > 0 {
 		reader.words = append(reader.words, reader.current)
 	}
-	reader.current = word{runs: nil, highlightBefore: false, spaceBefore: kindText}
+	reader.current = word{runs: nil, spaceBefore: gapRun(spaceWidth)}
 }
 
 func (reader *wordReader) done() []word {
@@ -323,7 +322,7 @@ type packing struct {
 func (packing *packing) add(next word) {
 	width := wordsWidth([]word{next})
 	if packing.holdsWord && packing.used+spaceWidth+width <= packing.width {
-		packing.current = append(append(packing.current, spaceRun(next)), next.runs...)
+		packing.current = append(append(packing.current, next.spaceBefore), next.runs...)
 		packing.used += spaceWidth + width
 		return
 	}
@@ -357,8 +356,8 @@ func (packing *packing) open() {
 // at least the word's first letter, as the screen shows it, though that letter be wider than the width, so the rest
 // is always narrower than the word.
 func cutWord(whole word, width int) (word, word) {
-	piece := word{runs: nil, highlightBefore: whole.highlightBefore, spaceBefore: whole.spaceBefore}
-	rest := word{runs: nil, highlightBefore: false, spaceBefore: kindText}
+	piece := word{runs: nil, spaceBefore: whole.spaceBefore}
+	rest := word{runs: nil, spaceBefore: gapRun(spaceWidth)}
 	used := 0
 	for _, part := range whole.runs {
 		partWidth := textWidth(part.text)
@@ -386,17 +385,12 @@ func cutWord(whole word, width int) (word, word) {
 	return piece, rest
 }
 
-// spaceRun is the space before a word, highlighted where the space was.
-func spaceRun(next word) run {
-	return run{text: space, kind: next.spaceBefore, highlighted: next.highlightBefore, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}
-}
-
 // wordRuns are words laid in one line, a space between each two.
 func wordRuns(words []word) line {
 	runs := line{}
 	for index, next := range words {
 		if index > 0 {
-			runs = append(runs, spaceRun(next))
+			runs = append(runs, next.spaceBefore)
 		}
 		runs = append(runs, next.runs...)
 	}

@@ -472,22 +472,39 @@ func TestALinkALineBreaksIsOneLink(test *testing.T) {
 	}
 }
 
-// On a screen too short for the first screen's links, the résumé still opens at its top, the greeting in sight, and the
-// first j brings the link the keys stand on in sight, the first kind of work, which Enter then follows.
-func TestAShortScreenOpensAtItsTopAndBringsTheFirstLinkInSight(test *testing.T) {
+// On a screen too short for the first screen's links the résumé still opens at its top, the greeting in sight, and the
+// link the keys stand on, the first kind of work, under it: k leaves the page at its top; the first j, or Enter, brings
+// the link in sight and follows nothing; Enter then follows it.
+func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T) {
+	// the greeting, at the page's top, and the headline, which holds the links
+	const (
+		greeting = "Hello, my name is"
+		headline = "Builds small tools that last."
+	)
+	cases := []struct {
+		name   string
+		keys   []string
+		holds  string
+		footer string
+	}{
+		{name: "the screen opens at its top", keys: nil, holds: greeting, footer: resumeOpened},
+		{name: "k leaves it at its top", keys: []string{"k"}, holds: greeting, footer: resumeOpened},
+		{name: "j brings the link in sight", keys: []string{"j"}, holds: headline, footer: resumeOpened},
+		{name: "Enter brings the link in sight", keys: []string{"enter"}, holds: headline, footer: resumeOpened},
+		{name: "j, then Enter follows it", keys: []string{"j", "enter"}, holds: experienceTop, footer: experienceChosen},
+		{name: "Enter, then Enter follows it", keys: []string{"enter", "enter"}, holds: experienceTop, footer: experienceChosen},
+	}
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	// the terminal says its size as the session opens, as an SSH session's does
 	sized, _ := New(drawing, "", leastWidth, leastHeight, fixtures.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: leastHeight})
 	opened := as[Model](test, sized)
-	if screen := screenOf(test, opened); !strings.Contains(screen, "Hello, my name is") {
-		test.Errorf("the first screen =\n%s\nwant it at its top, the greeting in sight", screen)
-	}
-	stepped := pressed(test, opened, "j")
-	if screen := screenOf(test, stepped); !strings.Contains(screen, "Builds small tools that last.") {
-		test.Errorf("after j the screen =\n%s\nwant the headline in sight", screen)
-	}
-	if footer := footerOf(screenOf(test, pressed(test, stepped, "enter"))); !strings.Contains(footer, experienceChosen) {
-		test.Errorf("after j and Enter the footer = %q, want %q", footer, experienceChosen)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			screen := screenOf(test, pressed(test, opened, testCase.keys...))
+			if footer := footerOf(screen); !strings.Contains(screen, testCase.holds) || !strings.Contains(footer, testCase.footer) {
+				test.Errorf("after %q the screen =\n%s\nwant %q on it and %q in the footer", testCase.keys, screen, testCase.holds, testCase.footer)
+			}
+		})
 	}
 }
 

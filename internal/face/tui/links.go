@@ -277,17 +277,21 @@ func (model Model) upward() (Model, tea.Cmd) {
 	return model.movedBy(backwardStep), nil
 }
 
-// movedBy is the model a step on or back: on a tab with links a link, or the link the keys stand on brought in sight
-// where it shows not, as the first screen's below a short screen's last row; else a line.
+// movedBy is the model a step on or back: on a tab with links a link; where the link the keys stand on shows not, as
+// the first screen's under a short screen's last row, that link brought in sight by a step toward it, and a line
+// scrolled by a step away; on any other tab a line.
 func (model Model) movedBy(step int) Model {
-	pointed := model.pointedLink(model.chosen)
+	pointed, scroll := model.pointedLink(model.chosen), model.positions[model.chosen].scroll
+	// a link out of sight lies under the page where it starts below its top, else above it
+	linkBelow, stepDown := pointed.top >= scroll, step > 0
 	switch {
-	case model.walksLinks() && !model.inSight(model.chosen, pointed):
-		return model.scrolledTo(model.scrollShowing(model.chosen, pointed))
-	case model.walksLinks():
+	case !model.walksLinks():
+	case model.inSight(model.chosen, pointed):
 		return model.toLink(model.linkStoodOn(model.chosen) + step)
+	case linkBelow == stepDown:
+		return model.scrolledTo(model.scrollShowing(model.chosen, pointed))
 	}
-	return model.scrolledTo(model.positions[model.chosen].scroll + step)
+	return model.scrolledTo(scroll + step)
 }
 
 // toLink has the keys stand on a link of the chosen tab, by its place in reading order, and the page scrolled to show
@@ -406,10 +410,15 @@ func (model Model) scrollShowing(place int, link laidLink) int {
 }
 
 // followLink is Enter's: on a tab with links the page the link the keys stand on opens, as the page's link leads: on
-// the blog's list a grouping's list or a tag's, shown in the list's window, or a tile's post, beside the list.
+// the blog's list a grouping's list or a tag's, shown in the list's window, or a tile's post, beside the list. A link
+// out of sight is brought in sight and followed by the Enter after, so no link is followed unseen.
 func (model Model) followLink() (Model, tea.Cmd) {
-	if !model.walksLinks() {
+	pointed := model.pointedLink(model.chosen)
+	switch {
+	case !model.walksLinks():
 		return model, nil
+	case !model.inSight(model.chosen, pointed):
+		return model.scrolledTo(model.scrollShowing(model.chosen, pointed)), nil
 	}
-	return model.showing(model.pointedLink(model.chosen).page), nil
+	return model.showing(pointed.page), nil
 }

@@ -842,6 +842,14 @@ func TestALinkCarriesItsAddress(test *testing.T) {
 		{name: "the headline's words for a kind of work", model: fixtureModel(test, commonWidth, tallHeight), address: "https://example.test/projects"},
 		{name: "a featured project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://example.test/p/tidy-tool"},
 		{name: "an auxiliary project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://github.test/mira/trim"},
+		{
+			name: "a technology put forward, to the experience filtered by it", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "2"),
+			address: "https://example.test/experience?technology=go",
+		},
+		{
+			name: "a role's technology, to the experience filtered by it", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "2"),
+			address: "https://example.test/experience?technology=docker",
+		},
 		{name: "a post's picture", model: openedModel(test, "blog/1", commonWidth, tallHeight), address: "https://example.test/blog/reading-slowly/margin.png"},
 		{name: "a post's link to a heading", model: openedModel(test, "blog/1", commonWidth, tallHeight), address: "https://example.test/blog/reading-slowly#what-a-reader-keeps"},
 	}
@@ -851,6 +859,19 @@ func TestALinkCarriesItsAddress(test *testing.T) {
 				test.Errorf("the screen links no %q", testCase.address)
 			}
 		})
+	}
+}
+
+// A technology put forward that no role names filters nothing, so it stands as its name and links nowhere.
+func TestATechnologyNoRoleNamesLinksNowhere(test *testing.T) {
+	const (
+		// the fixture's technology put forward that no role names, and the address its view would take
+		name    = "Rust"
+		address = "https://example.test/experience?technology=rust"
+	)
+	view := pressed(test, fixtureModel(test, commonWidth, tallHeight), "2").View().Content
+	if !strings.Contains(ansi.Strip(view), name) || strings.Contains(view, ansi.SetHyperlink(address)) {
+		test.Errorf("the experience =\n%s\nwant %q as words, linking no %q", ansi.Strip(view), name, address)
 	}
 }
 

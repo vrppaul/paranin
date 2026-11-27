@@ -1426,8 +1426,8 @@ a.tile-title:focus-visible {
 }
 
 /* a technology the experience names, a link that filters the roles by it (DESIGN.md, Position): its words alone at
- * rest, the Link's underline under the pointer; in the accent where the page is filtered by it, and wherever the page
- * names it while the pointer is on one of its links (web/src/controllers/technologies.ts) */
+ * rest, the Link's underline under the pointer; in the accent text takes where the page is filtered by it, and
+ * wherever the page names it while the pointer is on one of its links (web/src/controllers/technologies.ts) */
 .technology {
   color: inherit;
   text-decoration-line: none;
@@ -1439,7 +1439,7 @@ a.tile-title:focus-visible {
 
 .technology[aria-current],
 .technology[data-pointed] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 /* a role (DESIGN.md, Position) as a row of the grid, a quiet hairline over each but the first: its dates muted, on the

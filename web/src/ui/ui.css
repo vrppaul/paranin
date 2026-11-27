@@ -1449,20 +1449,32 @@ a.tile-title:focus-visible {
   color: var(--accent-text);
 }
 
-/* a role (DESIGN.md, Position) as a row of the grid, a quiet hairline over each but the first: its dates muted, on the
- * company's line; the company in the heading's style, the title under it muted, its points a row under them; what it
- * worked with in the technologies' column, a technology a line in the lead's style, top level with the company */
-.position {
-  position: relative;
+/* a row of the experience's grid, a role or a row of its end, a quiet hairline over each that follows another */
+.experience-row {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: start;
-  padding-block: var(--row) var(--row-2);
 }
 
-.position + .position {
+.experience-row + .experience-row {
   border-top: var(--hairline) solid var(--quiet);
+}
+
+/* a row's name in the heading's style: a role's company, a row of the end's name */
+.experience-heading {
+  margin: 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-line);
+}
+
+/* a role (DESIGN.md, Position): its dates muted, on the company's line; the title under the company muted, its points a
+ * row under them; what it worked with in the technologies' column, a technology a line in the lead's style, top level
+ * with the company */
+.position {
+  position: relative;
+  padding-block: var(--row) var(--row-2);
 }
 
 .position-when {
@@ -1485,12 +1497,6 @@ a.tile-title:focus-visible {
 
 .position-body > * {
   margin: 0;
-}
-
-.position-company {
-  font-size: var(--type-heading-size);
-  font-weight: var(--type-heading-weight);
-  line-height: var(--type-heading-line);
 }
 
 .position-title {
@@ -1602,18 +1608,12 @@ a.tile-title:focus-visible {
   margin: 0;
 }
 
-/* where the experience's reader goes next (DESIGN.md, ExperienceEnd): rows of its grid, each under a quiet hairline,
- * two rows of air above and below; a row's name bold in the heading's style in the dates' column, the way to more half
- * a row under it, its parts across the other columns */
+/* a row of where the experience's reader goes next (DESIGN.md, ExperienceEnd), two rows of air above and below */
 .experience-end {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: start;
   padding-block: var(--row-2);
-  border-top: var(--hairline) solid var(--quiet);
 }
 
+/* a row's name in the dates' column, the way to more half a row under it */
 .end-name {
   display: grid;
   grid-column: when;
@@ -1621,19 +1621,11 @@ a.tile-title:focus-visible {
   row-gap: var(--row-half);
 }
 
-.end-title {
-  margin: 0;
-  font-size: var(--type-heading-size);
-  font-weight: var(--type-heading-weight);
-  line-height: var(--type-heading-line);
-}
-
 .end-more {
   margin: 0;
 }
 
-/* the mail in the positions' column, the profiles a row under it; the button in the technologies' column, its top
- * level with the mail's */
+/* the mail and the profiles a row under it in the positions' column; the button level with the mail */
 .end-contact {
   display: grid;
   grid-column: positions;
@@ -1646,14 +1638,13 @@ a.tile-title:focus-visible {
   justify-self: start;
 }
 
-/* the projects' panes and the latest posts' tiles across both columns, in places of their own (.end-panes, below) */
+/* the panes and the tiles across both columns, as many in a row as the grid of tiles below sets */
 .end-panes,
 .end-posts {
   grid-column: positions-start / technologies-end;
 }
 
-/* the blog's line muted, held to the measure, a row over the tiles, which stand half a row lower for the days set into
- * their edge (.tiles) */
+/* the line over the latest posts, muted, a row over their tiles */
 .end-line {
   max-width: var(--measure);
   margin: 0 0 var(--row);
@@ -2990,8 +2981,8 @@ a.pick-row:hover {
   border-left-color: transparent;
 }
 
-/* a pane or a tile with nothing set into its edge stands its words a row from its top: the projects at the experience's
- * end, a project's other projects, and the projects' tiles on their tab */
+/* a pane or a tile with nothing set into its edge stands its words a row from its top: the panes of projects, and the
+ * projects' tiles on their tab */
 .end-panes > .pane,
 .project-end > .tile-grid > .pane,
 .featured-project,
@@ -3606,9 +3597,7 @@ a.tile-title::after {
   }
 }
 
-/* the projects' panes and the latest posts' tiles at the experience's end (DESIGN.md, ExperienceEnd): as many in a row
- * as hold a tile each, as the grid of tiles stands them, but no more than the projects' tab and the first screen stand
- * in a row, so the tiles' edges meet the panes' above them and a project's name stays whole */
+/* the experience end's panes and tiles as many in a row as hold one, three at most, so a project's name stays whole */
 .experience-end > .end-panes {
   grid-template-columns: repeat(auto-fill, minmax(max(min(var(--tile), 100%), 100% / var(--featured-projects)), 1fr));
 }

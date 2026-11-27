@@ -145,11 +145,11 @@ const (
 	foldOpenMark = "−"
 )
 
-// The class of a role's company, its heading on the experience tab, in the heading's style
-const companyClasses = "position-company"
-
-// The class of the name of each row the experience ends with, a heading in the heading's style
-const endTitleClasses = "end-title"
+// The classes of a row's name on the experience tab, in the heading's style: an end's row's, and a role's company's
+const (
+	rowHeadingClasses = "experience-heading"
+	companyClasses    = "experience-heading position-company"
+)
 
 // What opens the id of what a clip shows, which names its player (clipShowsID)
 const clipShowsMark = "clip-"

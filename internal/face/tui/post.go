@@ -149,7 +149,7 @@ func (layout layout) post(post document.Document) laidTab {
 		lines = slices.Concat(lines, make([]line, partRows), shiftedLines(footed.panes(*place, shape.sourcesBeside()), shape.articleStart()))
 	}
 	shift := (layout.width - width) / sides
-	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, groups: nil, split: 0, sections: body.headings, outline: noOutline()}
+	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline()}
 	if shape == outlinedPost {
 		outlined := layout
 		outlined.width = outlineHang + look.Rail

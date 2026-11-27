@@ -71,7 +71,10 @@ func (layout layout) about(opening briefOpening) laidTab {
 	}
 	lines = stacked(stacked(lines, layout.career(opening.career)), parts.lead)
 	// the lead's are the only links to a page of the site above the latest posts
-	return linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines)}, layout.latestPosts(opening.head.Latest)))
+	laid := linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines)}, layout.latestPosts(opening.head.Latest)))
+	// the name comes first, though a short screen shows no link under it
+	laid.opensAtTop = true
+	return laid
 }
 
 // latestPosts lays out the blog's latest posts under the résumé's career's line (DESIGN.md, The TUI): the blog's name

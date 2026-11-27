@@ -636,6 +636,17 @@ func TestTheListOpensAtItsTopAndASearchShowsItsTilesDate(test *testing.T) {
 	}
 }
 
+// The list opens with the tile the keys stand on in sight: on a screen whose page shows the list's head and no more, it
+// opens scrolled down to its first tile, as the terminal says its size.
+func TestTheListOpensWithItsFirstTileInSight(test *testing.T) {
+	// a screen so short that the list's head fills its page
+	const headOnlyHeight = 10
+	sized, _ := openedModel(test, "blog", leastWidth, headOnlyHeight).Update(tea.WindowSizeMsg{Width: leastWidth, Height: headOnlyHeight})
+	if screen := screenOf(test, as[Model](test, sized)); !strings.Contains(screen, "Reading slowly") {
+		test.Errorf("opened by blog the screen =\n%s\nwant the first tile, %q, in sight", screen, "Reading slowly")
+	}
+}
+
 // The terminals the keys walk the blog's list on: the least a terminal opens at, and a roomy one, wide enough for the
 // groups' names' column
 const (

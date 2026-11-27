@@ -371,13 +371,13 @@ func (model Model) linksSeen() []bool {
 	return seen
 }
 
-// withLinksInSight is the model after a resize with each tab whose link the keys stand on showed before it, as seen
-// says, and is out of sight now scrolled as little as shows it whole; a tab whose link shows stays where it stands, and
-// one whose link never showed, as the first screen's below a short screen's last row, at its top as it opens.
+// withLinksInSight is the model laid out anew with each tab whose link the keys stand on is out of sight scrolled as
+// little as shows it whole; a tab whose link shows stays where it stands, and so does one that opens at its top while
+// its link has not shown, as seen says, as the first screen's under a short screen's last row.
 func (model Model) withLinksInSight(seen []bool) Model {
 	model.positions = slices.Clone(model.positions)
-	for place := range model.tabs {
-		if pointed := model.pointedLink(place); seen[place] && !model.inSight(place, pointed) {
+	for place, laid := range model.laid {
+		if pointed := model.pointedLink(place); len(laid.links) > 0 && !model.inSight(place, pointed) && (seen[place] || !laid.opensAtTop) {
 			model.positions[place].scroll = model.scrollShowing(place, pointed)
 		}
 	}

@@ -812,6 +812,19 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   name, bold, and their line alone. The told ones in words under a `quiet` rule. j and k go from featured tile to
   featured tile, the tab opening on the first; Enter or a click opens the project's page in the TUI. An auxiliary tile
   leads out of the TUI by its name's link alone, which the terminal's own click follows, as the first screen's GitHub.
+- The experience tab as the page's (owner, 2026-11-27). On a page 90 cells wide or more, the page's three columns: the
+  dates, the role, what it worked with; narrower, one, as the page on a phone, the dates over the company and the
+  technologies in a row joined by ` · ` under the title. The head: the line, and beside it the technologies he puts
+  forward, bold, how long beside each `muted`. A role: its dates, the company bold and its title `muted` under it, its
+  points, its technologies one a line; the roles set apart by a `quiet` rule. The career's bar hangs in the page's
+  margin beside each role, `▌`, the role still held `accent`, the rest `edge`, meeting as one. A role's description
+  folds under `+` and the site's words for it, `−` and `hide` while open; Enter opens and closes it. Enter on a
+  technology filters the roles as the page's: those that name it stay, the rest turn `edge`, the technology `accent`
+  wherever it stands, and `show all roles` under the head's technologies takes the filter off. j and k go from link to
+  link in reading order, the tab opening at its top, the keys on its first link. Its end as the page's: `contact`, the
+  mail and `GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, doing nothing
+  until `:hire`; `projects` and `all projects` over the featured projects' tiles; `blog` and `all posts` over the
+  latest posts' tiles.
 - Code in a line stands in `text` on `sunk`; a block of it in a `quiet` frame, its language in the edge, coloured as
   the page's. A line wider than the frame goes on under itself, never cut: each row it goes on in opens with `↪ ` in
   `faint`, as Neovim's showbreak marks it. A command is a box in a `muted` hairline with its label in the top edge,

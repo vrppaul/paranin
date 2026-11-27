@@ -88,6 +88,8 @@ const (
 	kindLookMark
 	// kindLiveMark is the dot in a widget's edge that says it runs
 	kindLiveMark
+	// kindButton is the primary button's words, padded, which stand on the accent as the page's primary button
+	kindButton
 	// kindCodeKeyword to kindCodeVariable are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword

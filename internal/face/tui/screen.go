@@ -257,7 +257,7 @@ func (model Model) paintedPage(place int) paintedPage {
 	laid := model.laid[place]
 	marked := markedLines(laid.lines, model.markedQuery(place))
 	matches := matchLines(marked)
-	marks := pageMarks{named: model.namedMatchOf(place, matches), pointed: model.pointedLink(place), split: laid.split, overLines: laid.overLines()}
+	marks := pageMarks{named: model.namedMatchOf(place, matches), pointed: model.pointedLink(place), split: laid.split, overLines: laid.overLines(), margin: laid.margin}
 	return paintedPage{lines: model.paint.tab(marked, model.frame, marks), marked: marked, matches: matches, marks: marks}
 }
 

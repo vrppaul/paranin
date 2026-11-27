@@ -317,7 +317,7 @@ func TestTheNameReadsAsTextWhereNoBannerFits(test *testing.T) {
 // number and its name, the one shown marked, as tmux marks the window shown; then the key that opens the window of
 // keys, and the ruler.
 func TestTheFooterNamesTheSiteAndEveryTab(test *testing.T) {
-	want := []string{"[example.test]", "[blog]", "1:about", "2:experience*", "3:projects", "?", "keys", "All"}
+	want := []string{"[example.test]", "[blog]", "1:about", "2:experience*", "3:projects", "?", "keys", "Top"}
 	footer := strings.Fields(footerOf(screenOf(test, pressed(test, fixtureModel(test, wideWidth, commonHeight), "l"))))
 	if !slices.Equal(footer, want) {
 		test.Errorf("on the second tab the footer reads %q, want %q", footer, want)
@@ -602,17 +602,17 @@ func TestTheScrollingKeysMoveThroughATab(test *testing.T) {
 		holds string
 		lacks string
 	}{
-		{name: "the tab opens at its start", keys: nil, holds: experienceTop, lacks: "one long winter"},
+		{name: "the tab opens at its start", keys: nil, holds: experienceTop, lacks: atTheEnd},
 		{name: "j goes a line down", keys: []string{"j"}, holds: experienceSecond, lacks: experienceTop},
 		{name: "the down arrow goes a line down", keys: []string{"down"}, holds: experienceSecond, lacks: experienceTop},
-		{name: "k goes a line back up", keys: []string{"j", "k"}, holds: experienceTop, lacks: "one long winter"},
-		{name: "the up arrow goes a line back up", keys: []string{"j", "up"}, holds: experienceTop, lacks: "one long winter"},
-		{name: "G goes to the end", keys: []string{"G"}, holds: "one long winter", lacks: experienceTop},
-		{name: "gg goes back to the start", keys: []string{"G", "g", "g"}, holds: experienceTop, lacks: "one long winter"},
-		{name: "one g alone stays", keys: []string{"G", "g"}, holds: "one long winter", lacks: experienceTop},
-		{name: "a key between two g's parts them", keys: []string{"G", "g", "k", "g"}, holds: "Kept the build green", lacks: experienceTop},
-		{name: "k at the start stays there", keys: []string{"k"}, holds: experienceTop, lacks: "one long winter"},
-		{name: "j at the end stays there", keys: []string{"G", "j"}, holds: "one long winter", lacks: experienceTop},
+		{name: "k goes a line back up", keys: []string{"j", "k"}, holds: experienceTop, lacks: atTheEnd},
+		{name: "the up arrow goes a line back up", keys: []string{"j", "up"}, holds: experienceTop, lacks: atTheEnd},
+		{name: "G goes to the end", keys: []string{"G"}, holds: atTheEnd, lacks: experienceTop},
+		{name: "gg goes back to the start", keys: []string{"G", "g", "g"}, holds: experienceTop, lacks: atTheEnd},
+		{name: "one g alone stays", keys: []string{"G", "g"}, holds: atTheEnd, lacks: experienceTop},
+		{name: "a key between two g's parts them", keys: []string{"G", "g", "k", "g"}, holds: experienceBeforeEnd, lacks: experienceTop},
+		{name: "k at the start stays there", keys: []string{"k"}, holds: experienceTop, lacks: atTheEnd},
+		{name: "j at the end stays there", keys: []string{"G", "j"}, holds: atTheEnd, lacks: experienceTop},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -637,24 +637,22 @@ func TestALinkOnAFadedRowStillLeads(test *testing.T) {
 // Each tab keeps where it was scrolled to while the reader looks at another.
 func TestEachTabKeepsItsPlace(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "G", "l", "h")...)
-	if screen := screenOf(test, model); !strings.Contains(screen, "one long winter") {
+	if screen := screenOf(test, model); !strings.Contains(screen, atTheEnd) {
 		test.Errorf("back on the experience tab the screen =\n%s\nwant it still at the end", screen)
 	}
 }
 
-// A role reads with its period, each month its year and its number, and with its title and its subtitle, on a common
-// terminal as on a phone.
-func TestARoleReadsWithItsPeriodAndTitle(test *testing.T) {
+// A role reads with its dates, each month its number and its year (DESIGN.md, Content), on a common terminal as on a
+// phone.
+func TestARoleReadsWithItsDates(test *testing.T) {
 	cases := []struct {
 		name  string
 		width int
 		want  string
 	}{
-		{name: "the period of a role still held", width: commonWidth, want: "2023-04 – present"},
-		{name: "a role still held", width: commonWidth, want: "Northwind — Senior Engineer"},
-		{name: "the period of a role that ended", width: commonWidth, want: "2020-01 – 2023-03"},
-		{name: "a role that ended", width: commonWidth, want: "Southwind — Engineer"},
-		{name: "the period of a role on a phone", width: phoneWidth, want: "2023-04 – present"},
+		{name: "the dates of a role still held", width: commonWidth, want: "04/2023 – present"},
+		{name: "the dates of a role that ended", width: commonWidth, want: "01/2020 – 03/2023"},
+		{name: "the dates of a role on a phone", width: phoneWidth, want: "04/2023 – present"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -715,15 +713,74 @@ func TestALetterWiderThanItsRoomLeavesNoBlankLine(test *testing.T) {
 	}
 }
 
-// A role's period stands apart from its title on the line they share: a word of its own.
-func TestAPeriodStandsApartFromItsTitle(test *testing.T) {
+// A role's dates stand apart from its company on the line they share: a word of its own.
+func TestADatesStandApartFromItsCompany(test *testing.T) {
 	lines := strings.Split(screenOf(test, pressed(test, fixtureModel(test, commonWidth, tallHeight), toExperience()...)), lineEnd)
-	shared := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, "Northwind —") })
+	shared := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, "Northwind") })
 	if shared < 0 {
-		test.Fatalf("the experience tab =\n%s\nwant a line holding the role %q", strings.Join(lines, lineEnd), "Northwind —")
+		test.Fatalf("the experience tab =\n%s\nwant a line holding the company %q", strings.Join(lines, lineEnd), "Northwind")
 	}
 	if words := strings.Fields(lines[shared]); !slices.Contains(words, "present") || !slices.Contains(words, "Northwind") {
-		test.Errorf("the role's line = %q, want its period's %q and its title's %q apart", lines[shared], "present", "Northwind")
+		test.Errorf("the role's line = %q, want its dates' %q and its company %q apart", lines[shared], "present", "Northwind")
+	}
+}
+
+// A role's technologies stand in a column of their own, the first level with its company, where the page has room
+// for three columns; on a narrower page, in a row under its title.
+func TestARolesTechnologiesStandBesideTheRoleOrUnderItsTitle(test *testing.T) {
+	// the row the role's first technology stands on, after the row holding a role's words
+	const (
+		companyRow = 0
+		rowUnder   = 1
+	)
+	cases := []struct {
+		name  string
+		width int
+		after string
+		rows  int
+	}{
+		{name: "three columns", width: commonWidth, after: "Northwind", rows: companyRow},
+		{name: "one column", width: leastWidth, after: "Senior Engineer", rows: rowUnder},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			lines := strings.Split(screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...)), lineEnd)
+			held := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, testCase.after) })
+			if technologies := held + testCase.rows; held < 0 || !slices.Contains(strings.Fields(lines[technologies]), "Go") {
+				test.Errorf("at %d columns the experience tab =\n%s\nwant %q on the row %d under the one holding %q", testCase.width, strings.Join(lines, lineEnd), "Go", testCase.rows, testCase.after)
+			}
+		})
+	}
+}
+
+// A role's description stands folded away under the line that opens it: the line's words show, the description's do
+// not. The screen is wide enough for the line's words on one row.
+func TestARolesDescriptionStandsFolded(test *testing.T) {
+	screen := screenOf(test, pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...))
+	if !strings.Contains(screen, "read more about my Northwind experience") || strings.Contains(screen, "Joined a team of four") {
+		test.Errorf("the experience tab =\n%s\nwant the fold's line and not the description", screen)
+	}
+}
+
+// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): the mail and the button that writes to
+// the author, then the projects with a page of their own, on a page of three columns as on one of one.
+func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
+	cases := []struct {
+		name  string
+		width int
+	}{
+		{name: "three columns", width: commonWidth},
+		{name: "one column", width: leastWidth},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			screen := screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...))
+			for _, want := range []string{"mira@example.test", "Write to me", "all projects", "tidy-tool"} {
+				if !strings.Contains(screen, want) {
+					test.Errorf("at %d columns the experience tab =\n%s\nwant %q at its end", testCase.width, screen, want)
+				}
+			}
+		})
 	}
 }
 
@@ -920,7 +977,8 @@ func TestTheQuitKeysEndTheSession(test *testing.T) {
 // wider, its brief stands beside the name, and a row holds a piece of each. Its opening shows two phrases by its form
 // (ADR-0003): the address heads the brief without its label, and the facts stand in the brief without their
 // section's title. A tab's title the page draws in the titles' font, or not at all on the opening, reaches the reader
-// by form too, as the footer's name of the tab. A project's opening shows its repository by its form too: its owner
+// by form too, as the footer's name of the tab; a role's description stands folded away, and the career's bar beside
+// each role in the margin is no word. A project's opening shows its repository by its form too: its owner
 // and name under the title, a link to the address, without its label. The blog's list and a post reach it as well,
 // the blog's name in the titles' font; what a frame holds, a post's code, a widget's alt text and a command, is read
 // without the frame's sides, which stand between each two of its rows, and without the mark that opens each row a
@@ -932,10 +990,16 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 		name  string
 		shown document.Document
 		model Model
-		// byForm are the phrases the page shows by its form, not as text
+		// byForm are the phrases the page shows by its form, not as text, or keeps folded away as it opens
 		byForm []string
 	}{
-		{name: "the résumé", shown: compose.Resume(snapshot, nil, nil), model: sessionModel(snapshot, narrowWidth, tallHeight), byForm: []string{"mail", "Facts", "About", "Projects", "Skills", "Contact"}},
+		{
+			name: "the résumé", shown: compose.Resume(snapshot, nil, nil), model: sessionModel(snapshot, narrowWidth, tallHeight),
+			byForm: []string{
+				"mail", "Facts", "About", "Projects", "Skills", "Contact",
+				"Joined a team of four that ran a ", "message queue", " for every service.", "[what came of it, in numbers]",
+			},
+		},
 		{
 			name: "a project's page", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}),
 			model:  commanded(test, sessionModel(snapshot, narrowWidth, tallHeight), "e tidy-tool"),
@@ -973,7 +1037,7 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 				screens = append(screens, screenOf(test, model))
 				model = pressed(test, model, "l")
 			}
-			read := strings.Join(strings.Fields(strings.NewReplacer(frameDown, "", codeGoesOnMark, "").Replace(strings.Join(screens, " "))), "")
+			read := strings.Join(strings.Fields(strings.NewReplacer(frameDown, "", codeGoesOnMark, "", careerBar, "").Replace(strings.Join(screens, " "))), "")
 			for _, phrase := range fixtures.TabPhrases(testCase.shown) {
 				if !strings.Contains(read, strings.Join(strings.Fields(phrase), "")) && !slices.Contains(testCase.byForm, phrase) {
 					test.Errorf("no tab of %s holds %q", testCase.name, phrase)

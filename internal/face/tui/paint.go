@@ -140,6 +140,7 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindLookMark:  plain.Foreground(colour(look.ColourAccent)),
 			// the dot that says a widget runs in the colour of a thing passed, the word beside it telling it with none
 			kindLiveMark: plain.Foreground(colour(look.ColourPassed)),
+			kindButton:   buttonStyle(colour, fewColours),
 			// each kind of word in code in its own hue (DESIGN.md, Article)
 			kindCodeKeyword:  plain.Foreground(colour(look.ColourCodeKeyword)),
 			kindCodeString:   plain.Foreground(colour(look.ColourCodeString)),
@@ -240,7 +241,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.swatches
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindPassed, kindWarned, kindFailed, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindBar, kindEmphasis,
-		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil
@@ -255,6 +256,15 @@ func accentWhereColourful(accent color.Color, fewColours bool) color.Color {
 		return nil
 	}
 	return accent
+}
+
+// buttonStyle is the primary button's look: its words bold on the accent, as the page's; where the terminal shows few
+// colours or none, the accent reversed, so the button stands out where a ground of sixteen colours or none would not.
+func buttonStyle(colour func(look.Colour) color.Color, fewColours bool) lipgloss.Style {
+	if fewColours {
+		return lipgloss.NewStyle().Foreground(colour(look.ColourAccent)).Bold(true).Reverse(true)
+	}
+	return lipgloss.NewStyle().Background(colour(look.ColourAccent)).Foreground(colour(look.ColourOnAccent)).Bold(true)
 }
 
 // colours are the design's colours in one theme, as a terminal of a profile shows them.
@@ -286,13 +296,18 @@ func colourIn(shade look.Shade, profile colorprofile.Profile) color.Color {
 
 // lineMarks are what sets runs of a line apart beside their kinds: which match of the line the search's count names,
 // noMatch where none; the columns the ground of the link the keys stand on takes on it, none where it takes none;
-// and the column its part right of what stays in sight over its left part starts at, the groups' names or a post's
-// Outline, 0 on a tab with neither.
+// the column its part right of what stays in sight over its left part starts at, the groups' names or a post's
+// Outline, 0 on a tab with neither; and the mark it hangs in the page's margin, noMarginMark where none.
 type lineMarks struct {
 	named   int
 	pointed columnSpan
 	split   int
+	margin  marginMark
 }
+
+// How far out into the page's margin a mark beside a line hangs, its room before the line's text with it, as the
+// Outline's bar hangs before its column
+const marginHang = 2
 
 // columnSpan is the columns of a line from a first to the one past its last; the zero span holds none.
 type columnSpan struct {
@@ -307,12 +322,14 @@ func (span columnSpan) holds(column int) bool {
 
 // pageMarks are what sets runs of a tab's lines apart beside their kinds: the match the search's count names; the
 // link the keys stand on, the zero link where the tab holds none; the column the lines' parts right of what stays in
-// sight over their left part start at; and the lines it may stand over, the only ones parted there.
+// sight over their left part start at; the lines it may stand over, the only ones parted there; and the marks the
+// lines hang in the page's margin.
 type pageMarks struct {
 	named     namedMatch
 	pointed   laidLink
 	split     int
 	overLines []lineSpan
+	margin    []marginMark
 }
 
 // lineSpan is a tab's lines from a first to the one past its last; the zero span holds none.
@@ -326,13 +343,18 @@ func (span lineSpan) holds(line int) bool {
 	return line >= span.first && line < span.end
 }
 
-// on are the marks of one line of the tab: parted at the split where what stays in sight may stand over it.
+// on are the marks of one line of the tab: parted at the split where what stays in sight may stand over it, and the
+// mark in the margin beside it where one stands there.
 func (marks pageMarks) on(line int) lineMarks {
 	split := 0
 	if slices.ContainsFunc(marks.overLines, func(span lineSpan) bool { return span.holds(line) }) {
 		split = marks.split
 	}
-	return lineMarks{named: marks.named.occurrenceOn(line), pointed: marks.pointed.groundOn(line), split: split}
+	margin := noMarginMark()
+	if found := slices.IndexFunc(marks.margin, func(mark marginMark) bool { return mark.lines.holds(line) }); found >= 0 {
+		margin = marks.margin[found]
+	}
+	return lineMarks{named: marks.named.occurrenceOn(line), pointed: marks.pointed.groundOn(line), split: split, margin: margin}
 }
 
 // tab paints a tab's lines in the frame, as the tab's marks set their runs apart.
@@ -347,9 +369,9 @@ func (paint paint) tab(lines []markedLine, frame frame, marks pageMarks) []paint
 // pageLine paints a line of a tab from the screen's left edge, cut at the page's right one, its text in a faded colour
 // where one is given, its runs set apart as its marks say: on a list with a names' column or a post with its
 // Outline, its parts before and after the column its marks split it at apart, which what stays in sight over its
-// left part stands beside; any other line whole.
+// left part stands beside; any other line whole. Its margin holds the mark it hangs there.
 func (paint paint) pageLine(shown markedLine, frame frame, faded color.Color, marks lineMarks) paintedLine {
-	margin := strings.Repeat(space, frame.left)
+	margin := paint.marginOf(marks.margin, frame, faded)
 	if marks.split == 0 {
 		painted, width := paint.line(shown.runs, 0, frame.inner, faded, marks)
 		return paintedLine{left: paintedBar{text: margin + painted, width: frame.left + width}, right: paintedBar{text: "", width: 0}}
@@ -362,6 +384,18 @@ func (paint paint) pageLine(shown markedLine, frame frame, faded color.Color, ma
 		beforeWidth = marks.split
 	}
 	return paintedLine{left: paintedBar{text: margin + before, width: frame.left + beforeWidth}, right: paintedBar{text: after, width: afterWidth}}
+}
+
+// marginOf paints the page's margin before a line, as wide as the frame leaves it: the mark the line hangs there
+// standing out from the page by the room it hangs in, its text in a faded colour where one is given; blank where the
+// line hangs none, or the margin is narrower than that room, where no mark shows.
+func (paint paint) marginOf(mark marginMark, frame frame, faded color.Color) string {
+	if frame.left < marginHang {
+		return strings.Repeat(space, frame.left)
+	}
+	unmarked := lineMarks{named: noMatch, pointed: columnSpan{start: 0, end: 0}, split: 0, margin: noMarginMark()}
+	painted, width := paint.line([]matchedRun{{run: plainRun(mark.text, mark.kind), occurrence: noMatch}}, 0, marginHang, faded, unmarked)
+	return strings.Repeat(space, frame.left-marginHang) + painted + strings.Repeat(space, marginHang-width)
 }
 
 // partedAt are runs parted at a column: those before it, and those from it on, a run that spans it cut in two.

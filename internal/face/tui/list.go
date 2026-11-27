@@ -80,7 +80,7 @@ func (layout layout) list(head document.Head, blocks []document.Block) laidTab {
 	column := nameColumnOf(layout.width)
 	headLines := layout.blogHead(head, column)
 	links := wordLinks(headLines)
-	laid := laidTab{lines: headLines, links: links, opening: 0, opensAtTop: false, groups: []laidGroup{}, split: 0, sections: map[string]int{}, outline: noOutline()}
+	laid := laidTab{lines: headLines, links: links, opening: 0, opensAtTop: false, groups: []laidGroup{}, split: 0, sections: map[string]int{}, outline: noOutline(), margin: nil}
 	if column > 0 {
 		laid.split = column + nameGap
 	}
@@ -270,7 +270,7 @@ func (grid tileGrid) framed(cells []gridCell) linkedLines {
 // tall as its tallest cell, the cells sharing their edges, the rows' too; each cell that opens a page a link from its
 // top edge to its bottom one. A grid of no rows is no lines, not an edge alone.
 func (grid tileGrid) framedRows(rows [][]gridCell) linkedLines {
-	laid, above := linkedLines{lines: []line{}, links: []laidLink{}}, []bool{}
+	laid, above := linkedLines{lines: []line{}, links: []laidLink{}, margin: nil}, []bool{}
 	if len(rows) == 0 {
 		return laid
 	}

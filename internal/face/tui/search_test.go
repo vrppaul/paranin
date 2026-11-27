@@ -11,18 +11,22 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// The keys that reach the experience tab, which opens with a role, its point, a blank line, then the next role
+// The keys that reach the experience tab, which opens with its line, the technologies it puts forward beside it
 func toExperience() []string {
 	return []string{"l"}
 }
 
-// The experience tab of the fixture, as a test scrolls it: a word of its first line, which a page opened on the tab
-// shows at its top; one of the line a row of nothing below it, which a line down brings to the top's next row; and how
-// many lines down the page stands past the first line holding "kept"
+// The experience tab of the fixture, as a test scrolls it on a short screen: a word of its first line, which a page
+// opened on the tab shows at its top; one of the line under it, which a line down brings to the top; the line the first
+// "kept" stands on, which holds the second "the" too, and how many lines down the page stands past it; the words of
+// the line before its last page, the latest post's title in its tile; and the ruler's word for a page at its end
 const (
-	experienceTop    = "Ships"
-	experienceSecond = "3y"
-	pastTheFirstKept = 8
+	experienceTop       = "Ships"
+	experienceSecond    = "still learning"
+	firstKeptLine       = 6
+	pastTheFirstKept    = 8
+	experienceBeforeEnd = "Reading slowly"
+	atTheEnd            = "Bot"
 )
 
 // Words of the first line of the fixture's projects tab, the projects' line, which no other tab holds
@@ -58,18 +62,20 @@ func TestASearchScrollsToItsFirstMatch(test *testing.T) {
 }
 
 // n and N show the next match and the one before, round from the last to the first, each match a step of its own.
-// The experience tab holds "the" five times, the last two on one line.
+// The experience tab holds "the" seven times, the last two on one line.
 func TestTheMatchKeysGoRoundTheMatches(test *testing.T) {
+	// the steps from the first match to the last
+	const toTheLast = 6
 	cases := []struct {
 		name  string
 		keys  []string
 		holds string
 	}{
-		{name: "n shows the next match", keys: []string{"n"}, holds: "/the [2/5]"},
-		{name: "two matches of one line are two steps", keys: []string{"n", "n", "n", "n"}, holds: "/the [5/5]"},
-		{name: "n goes round to the first", keys: []string{"n", "n", "n", "n", "n"}, holds: "/the [1/5]"},
-		{name: "N goes round to the last", keys: []string{"N"}, holds: "/the [5/5]"},
-		{name: "N goes back", keys: []string{"n", "n", "N"}, holds: "/the [2/5]"},
+		{name: "n shows the next match", keys: []string{"n"}, holds: "/the [2/7]"},
+		{name: "two matches of one line are two steps", keys: slices.Repeat([]string{"n"}, toTheLast), holds: "/the [7/7]"},
+		{name: "n goes round to the first", keys: slices.Repeat([]string{"n"}, toTheLast+1), holds: "/the [1/7]"},
+		{name: "N goes round to the last", keys: []string{"N"}, holds: "/the [7/7]"},
+		{name: "N goes back", keys: []string{"n", "n", "N"}, holds: "/the [2/7]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -93,7 +99,7 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 		holds string
 	}{
 		{name: "a match after the top line", keys: slices.Repeat([]string{"j"}, pastTheFirstKept), query: "kept", after: []string{"enter"}, holds: "/kept [2/2]"},
-		{name: "a match on the top line", keys: []string{"j"}, query: "the", after: []string{"enter"}, holds: "/the [1/5]"},
+		{name: "a match on the top line", keys: slices.Repeat([]string{"j"}, firstKeptLine), query: "the", after: []string{"enter"}, holds: "/the [2/7]"},
 		{name: "the count while the reader types", keys: slices.Repeat([]string{"j"}, pastTheFirstKept), query: "kept", after: nil, holds: "[2/2]"},
 	}
 	for _, testCase := range cases {
@@ -108,7 +114,7 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 
 // n and N go on from the match shown even where the page can scroll no further, so no match is skipped; each tab
 // keeps the match it showed while the reader looks at another; and a tab that has shown none starts at its top line,
-// as Enter does, and N there goes to the match before it. The experience tab holds an e 53 times, four of them on its
+// as Enter does, and N there goes to the match before it. The experience tab holds an e 63 times, four of them on its
 // top line, and the first tab, which opens at its top, 43 times, its top line among them.
 func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 	cases := []struct {
@@ -116,8 +122,8 @@ func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 		keys  []string
 		holds string
 	}{
-		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [52/53]"},
-		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/53]"},
+		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [62/63]"},
+		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/63]"},
 		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/43]"},
 		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [43/43]"},
 	}
@@ -152,7 +158,7 @@ func TestTheSearchLineFollowsTheTyping(test *testing.T) {
 		lacks string
 	}{
 		{name: "typing shows after the slash", text: "pars", keys: nil, holds: "/pars", lacks: "tab next"},
-		{name: "the matches are counted as the reader types", text: "the", keys: nil, holds: "[1/5]", lacks: "E486"},
+		{name: "the matches are counted as the reader types", text: "the", keys: nil, holds: "[1/7]", lacks: "E486"},
 		{name: "a backspace takes a letter back", text: "parserx", keys: []string{"backspace", "enter"}, holds: "/parser [1/1]", lacks: "parserx"},
 		{name: "a backspace takes a letter of two code points back whole", text: "parser" + accentedLetter, keys: []string{"backspace", "enter"}, holds: "/parser [1/1]", lacks: "E486"},
 		{name: "a backspace on nothing ends the search", text: "", keys: []string{"backspace"}, holds: experienceTop, lacks: "esc cancel"},
@@ -224,8 +230,8 @@ func TestTheNextMatchFollowsThePage(test *testing.T) {
 		keys  []string
 		holds string
 	}{
-		{name: "from the match shown", keys: []string{"n"}, holds: "/the [2/5]"},
-		{name: "from the top line after a scroll to the end", keys: []string{"G", "n"}, holds: "/the [4/5]"},
+		{name: "from the match shown", keys: []string{"n"}, holds: "/the [2/7]"},
+		{name: "from the top line after a scroll", keys: append(slices.Repeat([]string{"j"}, pastTheFirstKept), "n"), holds: "/the [3/7]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -238,12 +244,12 @@ func TestTheNextMatchFollowsThePage(test *testing.T) {
 	}
 }
 
-// A new search forgets the matches the old one showed: back on a tab, n starts by the page's top again. The match
-// of an e before the last leaves the experience tab at its last page, where the old match would send n round to the
-// first match of "kept" rather than on to the second.
+// A new search forgets the matches the old one showed: back on a tab, n starts by the page's top again. The fourth
+// match of "the" leaves the experience tab with the line of the second "kept" in sight, where the old match would send
+// n round to the first match of "kept" rather than on to the second.
 func TestANewSearchForgetsTheMatchesShown(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
-	model = pressed(test, typed(test, model, "e"), "enter", "N", "N", "l", "/")
+	model = pressed(test, typed(test, model, "the"), "enter", "n", "n", "n", "l", "/")
 	model = pressed(test, typed(test, model, "kept"), "enter", "h", "n")
 	if screen := screenOf(test, model); !strings.Contains(screen, "/kept [2/2]") {
 		test.Errorf("after a new search and back on the tab the screen =\n%s\nwant the second line holding kept", screen)
@@ -254,7 +260,7 @@ func TestANewSearchForgetsTheMatchesShown(test *testing.T) {
 func TestAResizeForgetsTheMatchesShown(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
 	resized, _ := pressed(test, typed(test, model, "e"), "enter").Update(tea.WindowSizeMsg{Width: commonWidth, Height: shortHeight})
-	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/53]") {
+	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/63]") {
 		test.Errorf("after a resize and n the screen =\n%s\nwant the match on the top line", screen)
 	}
 }
@@ -265,7 +271,7 @@ func TestEscapeGluedToAKeyIsReadAsBoth(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
 	model = pressed(test, pressed(test, typed(test, model, "the"), "enter"), "/")
 	next, _ := model.Update(tea.KeyPressMsg{Code: 'n', Mod: tea.ModAlt})
-	if screen := screenOf(test, as[Model](test, next)); !strings.Contains(screen, "/the [2/5]") {
+	if screen := screenOf(test, as[Model](test, next)); !strings.Contains(screen, "/the [2/7]") {
 		test.Errorf("after Esc glued to n the screen =\n%s\nwant the search ended and the next match", screen)
 	}
 }
@@ -317,7 +323,7 @@ func TestASearchLeftKeepsTheOneBefore(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
 			model = pressed(test, typed(test, pressed(test, typed(test, model, "the"), "enter", "/"), testCase.text), testCase.keys...)
-			if screen := screenOf(test, pressed(test, model, "n")); !strings.Contains(screen, "/the [2/5]") {
+			if screen := screenOf(test, pressed(test, model, "n")); !strings.Contains(screen, "/the [2/7]") {
 				test.Errorf("after typing %q, %q and n the screen =\n%s\nwant the second match of the search before", testCase.text,
 					testCase.keys, screen)
 			}
@@ -351,21 +357,23 @@ func TestMatchesNeverOverlap(test *testing.T) {
 }
 
 // A resize while the reader types a search keeps the page where it stands: a letter typed after it, and Enter, go
-// from there, never from a line the new layout lacks. On a wide terminal the experience tab's last page
-// holds two lines with an e, and three matches of "er" on its top line.
+// from there, never from a line the new layout lacks. On a wide terminal the experience tab's last page of four rows
+// holds the latest post's tile, its title holding an e and an "ea".
 func TestTypingAfterAResizeKeepsThePage(test *testing.T) {
+	// a screen whose page shows four rows
+	const fourPageRows = 6
 	cases := []struct {
 		name string
 		text string
 		keys []string
 	}{
 		{name: "Enter", text: "", keys: []string{"enter"}},
-		{name: "a letter", text: "r", keys: nil},
+		{name: "a letter", text: "a", keys: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := typed(test, pressed(test, fixtureModel(test, narrowWidth, shortHeight), append(toExperience(), "G", "/")...), "e")
-			resized, _ := model.Update(tea.WindowSizeMsg{Width: commonWidth, Height: shortHeight})
+			model := typed(test, pressed(test, fixtureModel(test, narrowWidth, fourPageRows), append(toExperience(), "G", "/")...), "e")
+			resized, _ := model.Update(tea.WindowSizeMsg{Width: commonWidth, Height: fourPageRows})
 			screen := screenOf(test, pressed(test, typed(test, as[Model](test, resized), testCase.text), testCase.keys...))
 			if below := atTheFoot(screen); !strings.Contains(below, "Bot") {
 				test.Errorf("after a resize while typing, %q and %q the footer = %q, want the page still at its end",

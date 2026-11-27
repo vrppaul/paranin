@@ -82,7 +82,7 @@ func (paint paint) stuckLineOf(laid line, hang, split int, frame frame) stuckLin
 // stuckRow paints a line standing in sight from the screen's left edge, hanging out into the page's margin by a room,
 // its text in a faded colour where one is given.
 func (paint paint) stuckRow(marked markedLine, hang, split int, frame frame, faded color.Color) string {
-	unmarked := lineMarks{named: noMatch, pointed: columnSpan{start: 0, end: 0}, split: 0}
+	unmarked := lineMarks{named: noMatch, pointed: columnSpan{start: 0, end: 0}, split: 0, margin: noMarginMark()}
 	width := hang + split
 	text, used := paint.line(marked.runs, 0, width, faded, unmarked)
 	return strings.Repeat(space, max(frame.left-hang, 0)) + text + strings.Repeat(space, width-used)

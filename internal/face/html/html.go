@@ -138,13 +138,6 @@ const (
 	secondsInMinute = 60
 )
 
-// The marks of the line that folds a role's description (DESIGN.md, Position), where a point has its dash: while the
-// description is shut, and while it stands open
-const (
-	foldShutMark = "+"
-	foldOpenMark = "−"
-)
-
 // The classes of a row's name on the experience tab, in the heading's style: an end's row's, and a role's company's
 const (
 	rowHeadingClasses = "experience-heading"

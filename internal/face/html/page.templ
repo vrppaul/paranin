@@ -913,7 +913,7 @@ templ (writer PageWriter) position(role document.Entry, depth int) {
 // what a press does, each kept for the state it names; under it the description's paragraphs.
 templ (writer PageWriter) fold(role document.Entry) {
 	<details class="fold">
-		<summary class="fold-line"><span class="fold-mark fold-shut" aria-hidden="true">{ foldShutMark }</span><span class="fold-mark fold-open" aria-hidden="true">{ foldOpenMark }</span><span class="fold-words fold-shut">{ writer.frame.fold.Shut(document.PlainText(role.Title)) }</span><span class="fold-words fold-open">{ writer.frame.fold.Open }</span></summary>
+		<summary class="fold-line"><span class="fold-mark fold-shut" aria-hidden="true">{ look.FoldShutMark }</span><span class="fold-mark fold-open" aria-hidden="true">{ look.FoldOpenMark }</span><span class="fold-words fold-shut">{ writer.frame.fold.Shut(document.PlainText(role.Title)) }</span><span class="fold-words fold-open">{ writer.frame.fold.Open }</span></summary>
 		<div class="fold-body">
 			for _, passage := range role.Description {
 				<p>

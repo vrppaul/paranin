@@ -22,17 +22,11 @@ const (
 	blockGap            = 1
 )
 
-// The least room the words of an entry may have beside its period's column, where the period stands above them
-const narrowestEntry = 30
-
-// The marks and words of the layout itself: what parts a title from its subtitle and a subtitle from its place, the
-// start of a period from its end, and a listing's title from its line, as the page parts them
+// The marks of the layout itself: what parts a subtitle from its place, and a listing's title from its line, as the
+// page parts them
 const (
-	subtitleMark = "—"
-	placeMark    = "·"
-	rangeMark    = "–"
-	monthLayout  = "2006-01"
-	listingEnd   = ":"
+	placeMark  = "·"
+	listingEnd = ":"
 )
 
 // The site's cursor: the bar after the author's name, as the page, the PDF and the card draw it
@@ -68,6 +62,8 @@ type laidTab struct {
 	sections map[string]int
 	// outline is a post's Outline, none on any other tab
 	outline laidOutline
+	// margin are the marks the lines hang in the page's margin, the experience's career's bar
+	margin []marginMark
 }
 
 // overLines are the spans of a tab's lines what stays in sight may stand over: each group's of the blog's list, and
@@ -235,7 +231,7 @@ func (layout layout) tab(shown tab) laidTab {
 	case plainOpening:
 		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0).lines))
 	case titledSection:
-		return linkedTab(stackedLinks(linkedLines{lines: layout.titleRows(shown.title), links: nil}, layout.blocks(body.blocks, 0)))
+		return linkedTab(stackedLinks(unlinked(layout.titleRows(shown.title)), layout.blocks(body.blocks, 0)))
 	case plainSection:
 		return linesAlone(layout.blocks(body.blocks, 0).lines)
 	case listBody:
@@ -246,9 +242,10 @@ func (layout layout) tab(shown tab) laidTab {
 	return linesAlone(nil)
 }
 
-// linesAlone is a tab laid out in lines, with no link, no group of the blog's list and no named section.
+// linesAlone is a tab laid out in lines, with no link, no group of the blog's list, no named section and no mark in
+// the margin.
 func linesAlone(lines []line) laidTab {
-	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline()}
+	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil}
 }
 
 // stacked is lines above others, a row of nothing between where there are lines on both sides.
@@ -370,7 +367,7 @@ func (layout layout) titleRows(title string) []line {
 // blocks lays out blocks at an indent, a blank line between each two, with the links a key goes to among them, which
 // only a tab that walks its links takes.
 func (layout layout) blocks(blocks []document.Block, indent int) linkedLines {
-	laid := linkedLines{lines: []line{}, links: nil}
+	laid := unlinked([]line{})
 	for index, block := range blocks {
 		if index > 0 {
 			laid.lines = append(laid.lines, blankLines()...)
@@ -380,13 +377,14 @@ func (layout layout) blocks(blocks []document.Block, indent int) linkedLines {
 	return laid
 }
 
-// block lays out a block at an indent, with the links a key goes to among its lines: a list of projects' featured
-// tiles, and those of the blocks a block holds. Any other block's links the terminal alone follows.
+// block lays out a block at an indent, with the links a key goes to among its lines, a list of projects' featured
+// tiles, and the marks its lines hang in the margin, the experience's career's bar; a block that holds blocks, theirs.
+// Any other block's links the terminal alone follows.
 func (layout layout) block(block document.Block, indent int) linkedLines {
 	var lines []line
 	switch typed := block.(type) {
 	case document.Section:
-		title := linkedLines{lines: layout.fill(layout.words(typed.Title, kindStrong), indent), links: nil}
+		title := unlinked(layout.fill(layout.words(typed.Title, kindStrong), indent))
 		return title.followedBy(layout.blocks(typed.Blocks, indent+nestIndent))
 	case document.Paragraph:
 		lines = layout.fill(layout.words(typed.Spans, kindText), indent)
@@ -397,7 +395,7 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 	case document.Facts:
 		lines = layout.factBlock(typed.List, indent)
 	case document.Experience:
-		lines = layout.experience(typed, indent)
+		return layout.insetBy(indent).experience(typed).standingIn(indent)
 	case document.Points:
 		lines = layout.points(typed.List, indent)
 	case document.Side:
@@ -408,13 +406,10 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 		lines = layout.standIn(typed.Recording, document.PlainText(typed.Shows), indent)
 	case document.Reference:
 		// the details set apart from the story by the quiet rule a post's sources stand under
-		rule := linkedLines{lines: []line{quietRule(indent, layout.width-indent)}, links: nil}
+		rule := unlinked([]line{quietRule(indent, layout.width-indent)})
 		return stackedLinks(rule, layout.blocks(typed.Blocks(), indent))
 	case document.ProjectList:
-		// the tiles lay out from the page's left edge, in the room the indent leaves
-		inset := layout
-		inset.width = layout.width - indent
-		return inset.projectTiles(typed).standingIn(indent)
+		return layout.insetBy(indent).projectTiles(typed).standingIn(indent)
 	case document.Contents:
 		lines = layout.contents(typed, indent)
 	case document.Checks:
@@ -424,98 +419,15 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Posts:
 		// a post's and the blog's list's alone, which post.go and list.go lay out
 	}
-	return linkedLines{lines: lines, links: nil}
+	return unlinked(lines)
 }
 
-// experience lays out the experience at an indent, plainly, until its tab is drawn on a capture of its own: its line,
-// the technologies it puts forward, then each role, their periods in one column as wide as the widest; a row of
-// nothing between two.
-func (layout layout) experience(experience document.Experience, indent int) []line {
-	lines := stacked(layout.fill(layout.words(experience.Head.Line, kindText), indent), layout.usedTechnologies(experience.Head.Technologies, indent))
-	periodWidth := periodWidthOf(experience.Roles)
-	for _, role := range experience.Roles {
-		lines = stacked(lines, layout.entry(role, indent, periodWidth))
-	}
-	return lines
-}
-
-// entry lays out an entry: its period in a column of a width, the widest period of those laid out with it, the one
-// still going on standing out, and beside it its title and its subtitle, the rest of it under them; where the page
-// leaves the words beside the column too little room, the period stands above them.
-func (layout layout) entry(entry document.Entry, indent, periodWidth int) []line {
-	periodKind := kindMuted
-	if entry.Period.GoesOn() {
-		periodKind = kindCurrent
-	}
-	period := textWords(periodText(entry.Period), periodKind)
-	titleWords := markedWords(layout.words(entry.Title, kindStrong), layout.words(entry.Subtitle, kindMuted), subtitleMark)
-	column := indent + periodWidth + columnGap
-	if layout.width-column < narrowestEntry {
-		return slices.Concat(layout.fill(period, indent), layout.fill(titleWords, indent), layout.entryBody(entry, indent))
-	}
-	lead := append(line{gapRun(indent)}, wordRuns(period)...)
-	lead = append(lead, gapRun(column-runsWidth(lead)))
-	return append(layout.continued(lead, titleWords, column), layout.entryBody(entry, column)...)
-}
-
-// entryBody is what stands under an entry's title at an indent: its technologies in a row, as a project's stack; its
-// points; then its description, each of its paragraphs a row of nothing below what stands before it.
-func (layout layout) entryBody(entry document.Entry, indent int) []line {
-	lines := slices.Concat(layout.fill(layout.roleTechnologies(entry), indent), layout.points(entry.Points, indent))
-	for _, passage := range entry.Description {
-		lines = stacked(lines, layout.fill(layout.words(passage.Spans, kindText), indent))
-	}
-	return lines
-}
-
-// usedTechnologies lays out the technologies an experience puts forward at an indent, as facts stand: each name, muted,
-// a link to the experience filtered by it, and how long it was used in a column after the widest name.
-func (layout layout) usedTechnologies(technologies []document.UsedTechnology, indent int) []line {
-	names := make([]string, 0, len(technologies))
-	for _, used := range technologies {
-		names = append(names, used.Technology.Name)
-	}
-	column := labelColumn(names)
-	lines := []line{}
-	for _, used := range technologies {
-		lead := append(line{gapRun(indent)}, layout.technologyWord(used.Technology, kindMuted).runs...)
-		lead = append(lead, gapRun(indent+column-runsWidth(lead)))
-		lines = append(lines, layout.continued(lead, layout.valueWords(used.Used), indent+column)...)
-	}
-	return lines
-}
-
-// roleTechnologies are what a role worked with in a row, faint, as a project's stack: each technology a link to the
-// experience filtered by it, or the gap still to fill where the profile names none.
-func (layout layout) roleTechnologies(entry document.Entry) []word {
-	switch technologies := entry.Technologies.(type) {
-	case document.NamedTechnologies:
-		groups := make([][]word, 0, len(technologies.List))
-		for _, technology := range technologies.List {
-			groups = append(groups, []word{layout.technologyWord(technology, kindFaint)})
-		}
-		return faintlyMarked(groups)
-	case document.TechnologiesToFill:
-		return faintParts([]document.Span{technologies.Gap})
-	}
-	return nil
-}
-
-// technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it;
-// one that filters nothing leads to no page, which has no address, so it stands as its name.
-func (layout layout) technologyWord(technology document.Technology, shown kind) word {
-	linked := plainRun(technology.Name, shown)
-	linked.address = layout.site.Address(technology.View, routes.FormatChosen)
-	return word{runs: []run{linked}, spaceBefore: textSpace()}
-}
-
-// periodWidthOf is how wide the widest period of roles is.
-func periodWidthOf(roles []document.Entry) int {
-	width := 0
-	for _, role := range roles {
-		width = max(width, textWidth(periodText(role.Period)))
-	}
-	return width
+// insetBy is the layout of the room an indent leaves, for a block laid out from the page's left edge that then stands
+// in at the indent (linkedLines.standingIn).
+func (layout layout) insetBy(indent int) layout {
+	inset := layout
+	inset.width = layout.width - indent
+	return inset
 }
 
 // points lays out points at an indent, an entry's or a project's section's, each a bullet.
@@ -724,21 +636,6 @@ func codeLines(code string, indent int) []line {
 		lines = append(lines, line{gapRun(indent), plainRun(written, kindMuted)})
 	}
 	return lines
-}
-
-// periodText writes a period: its start and its end, a known month as its year and its number.
-func periodText(period document.Period) string {
-	return monthText(period.Start) + space + rangeMark + space + monthText(period.End)
-}
-
-func monthText(month document.Month) string {
-	switch typed := month.(type) {
-	case document.KnownMonth:
-		return typed.Start.Format(monthLayout)
-	case document.CurrentMonth:
-		return typed.Text
-	}
-	return ""
 }
 
 // markedWords are two runs of words with a mark between them where both are there: a title and its subtitle, words

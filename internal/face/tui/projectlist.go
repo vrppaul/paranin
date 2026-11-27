@@ -10,9 +10,8 @@ import (
 // projects on the blog's grid of tiles, each a link to its page a key goes to; the auxiliary ones in rows of their own
 // under them, the edge between shared; then each one told in words.
 func (layout layout) projectTiles(list document.ProjectList) linkedLines {
-	listLine := linkedLines{lines: layout.fill(layout.words(list.Line, kindText), 0), links: nil}
-	told := linkedLines{lines: layout.toldProjects(list.Told), links: nil}
-	return stackedLinks(stackedLinks(listLine, layout.projectGrid(list)), told)
+	listLine := unlinked(layout.fill(layout.words(list.Line, kindText), 0))
+	return stackedLinks(stackedLinks(listLine, layout.projectGrid(list)), unlinked(layout.toldProjects(list.Told)))
 }
 
 // projectGrid lays out the featured and the auxiliary projects on the blog's grid of tiles, as many in a row as hold a

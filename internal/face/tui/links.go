@@ -25,17 +25,40 @@ type groundRow struct {
 	columns columnSpan
 }
 
-// linkedLines are lines laid out with the links a key goes to among them, in reading order.
+// linkedLines are lines laid out with the links a key goes to among them, in reading order, and the marks they hang in
+// the page's margin.
 type linkedLines struct {
-	lines []line
-	links []laidLink
+	lines  []line
+	links  []laidLink
+	margin []marginMark
 }
 
-// linkedTab is a tab laid out in lines with links among them, opening on its first link, with no group of the blog's
-// list and no named section.
+// marginMark is a mark lines hang in the page's margin beside each of them, out of the page's columns, as the
+// career's bar beside a role (DESIGN.md, The TUI): the lines, from the first to the one past the last, and its text
+// and kind. The layout says what it is; the paint stands it in the margin, where the margin has room for it.
+type marginMark struct {
+	lines lineSpan
+	text  string
+	kind  kind
+}
+
+// noMarginMark is the mark of a line that hangs none.
+func noMarginMark() marginMark {
+	return marginMark{lines: lineSpan{first: 0, end: 0}, text: "", kind: kindText}
+}
+
+// unlinked are lines with no link among them and no mark in the margin.
+//
+//wrapper:names lines that carry nothing a key goes to, which most blocks lay out
+func unlinked(lines []line) linkedLines {
+	return linkedLines{lines: lines, links: nil, margin: nil}
+}
+
+// linkedTab is a tab laid out in lines with links among them, opening on its first link, and the marks its lines hang
+// in the margin, with no group of the blog's list and no named section.
 func linkedTab(linked linkedLines) laidTab {
 	laid := linesAlone(linked.lines)
-	laid.links = linked.links
+	laid.links, laid.margin = linked.links, linked.margin
 	return laid
 }
 
@@ -43,29 +66,45 @@ func linkedTab(linked linkedLines) laidTab {
 // both sides, as stacked parts them.
 func stackedLinks(above, below linkedLines) linkedLines {
 	lines := stacked(above.lines, below.lines)
-	return linkedLines{lines: lines, links: slices.Concat(above.links, shiftedLinks(below.links, len(lines)-len(below.lines), 0))}
+	shift := len(lines) - len(below.lines)
+	return linkedLines{
+		lines:  lines,
+		links:  slices.Concat(above.links, shiftedLinks(below.links, shift, 0)),
+		margin: slices.Concat(above.margin, shiftedMarks(below.margin, shift)),
+	}
 }
 
 // followedBy is lines and their links with others and theirs after them, from the next line on.
 func (linked linkedLines) followedBy(after linkedLines) linkedLines {
-	return linkedLines{lines: slices.Concat(linked.lines, after.lines), links: slices.Concat(linked.links, shiftedLinks(after.links, len(linked.lines), 0))}
+	shift := len(linked.lines)
+	return linkedLines{
+		lines:  slices.Concat(linked.lines, after.lines),
+		links:  slices.Concat(linked.links, shiftedLinks(after.links, shift, 0)),
+		margin: slices.Concat(linked.margin, shiftedMarks(after.margin, shift)),
+	}
 }
 
 // standingIn is lines and their links a number of columns further right, as a block laid out from the page's left
-// edge stands at an indent.
+// edge stands at an indent; their marks stay in the margin.
 func (linked linkedLines) standingIn(indent int) linkedLines {
-	lines := make([]line, 0, len(linked.lines))
-	for _, shown := range linked.lines {
-		lines = append(lines, slices.Concat(line{gapRun(indent)}, shown))
-	}
-	return linkedLines{lines: lines, links: shiftedLinks(linked.links, 0, indent)}
+	return linkedLines{lines: shiftedLines(linked.lines, indent), links: shiftedLinks(linked.links, 0, indent), margin: linked.margin}
 }
 
 // besideLinks are two columns of lines and their links side by side, the second standing a width in from the first's
 // left edge, as besideLines stands them; the first column's links before the second's.
 func besideLinks(left linkedLines, rightStart int, right linkedLines) linkedLines {
 	lines := besideLines(left.lines, rightStart, right.lines)
-	return linkedLines{lines: lines, links: slices.Concat(left.links, shiftedLinks(right.links, 0, rightStart))}
+	return linkedLines{lines: lines, links: slices.Concat(left.links, shiftedLinks(right.links, 0, rightStart)), margin: slices.Concat(left.margin, right.margin)}
+}
+
+// shiftedMarks are marks in the margin each beside lines a number of lines lower.
+func shiftedMarks(marks []marginMark, lines int) []marginMark {
+	shifted := make([]marginMark, 0, len(marks))
+	for _, mark := range marks {
+		mark.lines = lineSpan{first: mark.lines.first + lines, end: mark.lines.end + lines}
+		shifted = append(shifted, mark)
+	}
+	return shifted
 }
 
 // shiftedLinks are links each a number of lines lower and of columns further right.

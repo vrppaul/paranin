@@ -17,8 +17,7 @@ the page shows, read as well the sections of `DESIGN.md` it touches, `design/tok
 and `web/stylelint.config.js`; your brief names the design canvas the owner picked from. Hold the chunk to every line
 of them.
 
-Whatever you run that can write a file, you run in a copy: the working tree copied under the scratch directory,
-`web/node_modules` left out, then `pnpm --dir web install` in it where the page is touched.
+Whatever you run that can write a file, you run in a copy under the scratch directory.
 
 What your brief lists is where to start, never the edge of the review.
 
@@ -27,16 +26,15 @@ Then, in this order:
 1. Step back before the diff, as "Step back first" in `AGENTS.md` asks: answer its questions for the chunk, and for
    each part it lives in, against how the language's and the libraries' own docs do the same: Go's, templ's, Vite's,
    the web platform's.
-2. Read the chunk your brief names, each claim of its report or commit message against the code.
+2. Read the chunk your brief names, each claim of its report or commit message against the code. The tests and the
+   gates are the author's to run and the commit's to hold: your brief carries the author's run, which you read and
+   never redo; a brief without one is a finding.
 3. Read every file the chunk touches whole, not its diff alone. Nothing is out of scope for who wrote it.
-4. For each test the chunk adds or rewrites: in a copy, break the line it holds and see the test fail. Run no whole
-   suite: your brief carries the run the author made at the chunk's end, and a brief without one is a finding.
-5. Run every gate once in the copy, `pre-commit run --files` over its files, and report what it printed.
-6. Where a face changed, look at it as its reader would: the TUI over `ssh`, the text through `curl`, the page in the
+4. Where a face changed, look at it as its reader would: the TUI over `ssh`, the text through `curl`, the page in the
    browser on the site your brief names, driven by a Playwright script of your own, in both themes, at a wide window
    and at a phone's width; keyboard only, the ring on every stop, the keyboard never on nothing; the page's policy
    refusing nothing in the console. Say what each look showed, with numbers read off the output or the page.
-7. Look yourself where the gates are blind:
+5. Look yourself where the gates are blind:
    - a `//wrapper:` reason that does not hold, and a proxy in a form `scripts/coderules/proxies.go` does not read;
    - a part in the wrong layer, or a layer reached round by passing a value down that belongs above;
    - state with no single owner, or something derived worked out again in a hot path;

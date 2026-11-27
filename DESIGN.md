@@ -745,9 +745,12 @@ with no name over a level: size and weight tell them apart (owner, 2026-11-27).
   at the experience's end.
 - Experience: the ExperienceHead, its Positions, newest first, and the ExperienceEnd (owner, 2026-11-26).
 - Projects: the ProjectList (owner, 2026-11-27).
-- The address of no page: its status in block letters, in English as HTTP writes it, the address quoted as Code, a
-  link to the start, the foot line in the words of the language whose folder the address opens with; no apology and
-  no joke. The foot line stands as on every page, with no windows.
+- The address of no page (owner, 2026-11-27): its status in block letters, in English as HTTP writes it; under it, in
+  `lead`, the site's line saying what to fix, "Check the address, or start from paran.in.", the host a link to the
+  start; then a block as Neovim answers an `:e` of a file it cannot find, on `sunk` in a `muted` hairline, `radius`,
+  held to `measure`: `:e` in `muted` and the path asked for, its query left out, in `text`, and under it `E447: Can't
+  find file "<path>" in path` in `error`, `small`. Nothing in it answers a key. The foot line in the words of the
+  language whose folder the address opens with, as on every page, with no windows; no apology and no joke.
 - The blog's list: the BlogHead, then its Groups of Tiles; a tag filters it, the filter reversed in the head.
 - A post: the PostHead, the Outline beside the Article, the Panes; an older version the same, its head saying a newer
   stands.

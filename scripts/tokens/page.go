@@ -98,7 +98,7 @@ type typeToken struct {
 
 // lengthToken is a length the page lays out by, as the file writes it: its name, what it is for, how long it is, in
 // rem, in the face's cells, as a share of its text's size or as a share of the room a grid's columns leave, in one of
-// them alone, and whether a terminal lays out by it too, in cells.
+// them alone, and whether a terminal lays out by it too, in cells or in a grid's whole shares.
 type lengthToken struct {
 	Name      string       `yaml:"name"`
 	About     string       `yaml:"about"`

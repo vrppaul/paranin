@@ -8,14 +8,6 @@ import (
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// The bar that hangs out in the page's margin beside what it marks, as the page hangs it (DESIGN.md, Outline and The
-// TUI): before the Outline's heading read, and beside each role of the experience on its career; and the room it
-// hangs in before the column it marks
-const (
-	barMark    = "▌"
-	marginHang = 2
-)
-
 // The heading read where none is, one before the first, so the last of none is none
 const noHeadingRead = -1
 

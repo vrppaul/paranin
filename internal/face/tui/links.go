@@ -33,20 +33,6 @@ type linkedLines struct {
 	margin []marginMark
 }
 
-// marginMark is a mark lines hang in the page's margin beside each of them, out of the page's columns, as the
-// career's bar beside a role (DESIGN.md, The TUI): the lines, from the first to the one past the last, and its text
-// and kind. The layout says what it is; the paint stands it in the margin, where the margin has room for it.
-type marginMark struct {
-	lines lineSpan
-	text  string
-	kind  kind
-}
-
-// noMarginMark is the mark of a line that hangs none.
-func noMarginMark() marginMark {
-	return marginMark{lines: lineSpan{first: 0, end: 0}, text: "", kind: kindText}
-}
-
 // unlinked are lines with no link among them and no mark in the margin.
 //
 //wrapper:names lines that carry nothing a key goes to, which most blocks lay out
@@ -95,16 +81,6 @@ func (linked linkedLines) standingIn(indent int) linkedLines {
 func besideLinks(left linkedLines, rightStart int, right linkedLines) linkedLines {
 	lines := besideLines(left.lines, rightStart, right.lines)
 	return linkedLines{lines: lines, links: slices.Concat(left.links, shiftedLinks(right.links, 0, rightStart)), margin: slices.Concat(left.margin, right.margin)}
-}
-
-// shiftedMarks are marks in the margin each beside lines a number of lines lower.
-func shiftedMarks(marks []marginMark, lines int) []marginMark {
-	shifted := make([]marginMark, 0, len(marks))
-	for _, mark := range marks {
-		mark.lines = lineSpan{first: mark.lines.first + lines, end: mark.lines.end + lines}
-		shifted = append(shifted, mark)
-	}
-	return shifted
 }
 
 // shiftedLinks are links each a number of lines lower and of columns further right.

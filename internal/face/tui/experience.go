@@ -97,13 +97,17 @@ func (layout layout) experienceHead(head document.ExperienceHead, grid experienc
 	inSide := layout
 	inSide.width = grid.sideWidth()
 	technologies := inSide.usedTechnologies(head.Technologies)
-	inLine := layout
-	inLine.width = min(layout.width, look.Measure)
-	if !grid.threeColumns {
-		return stacked(inLine.fill(inLine.words(head.Line, kindText), 0), technologies)
+	room := layout.width
+	if grid.threeColumns {
+		room = grid.sideColumn - technologiesGap
 	}
-	inLine.width = min(grid.sideColumn-technologiesGap, look.Measure)
-	return besideLines(inLine.fill(inLine.words(head.Line, kindText), 0), grid.sideColumn, technologies)
+	inLine := layout
+	inLine.width = min(room, look.Measure)
+	headLine := inLine.fill(inLine.words(head.Line, kindText), 0)
+	if !grid.threeColumns {
+		return stacked(headLine, technologies)
+	}
+	return besideLines(headLine, grid.sideColumn, technologies)
 }
 
 // usedTechnologies lays out the technologies an experience puts forward: each name bold, a link to the experience

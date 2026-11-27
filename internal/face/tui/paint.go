@@ -384,18 +384,6 @@ func (paint paint) pageLine(shown markedLine, frame frame, faded color.Color, ma
 	return paintedLine{left: paintedBar{text: margin + before, width: frame.left + beforeWidth}, right: paintedBar{text: after, width: afterWidth}}
 }
 
-// marginOf paints the page's margin before a line, as wide as the frame leaves it: the mark the line hangs there
-// standing out from the page by the room it hangs in, its text in a faded colour where one is given; blank where the
-// line hangs none, or the margin is narrower than that room, where no mark shows.
-func (paint paint) marginOf(mark marginMark, frame frame, faded color.Color) string {
-	if frame.left < marginHang {
-		return strings.Repeat(space, frame.left)
-	}
-	unmarked := lineMarks{named: noMatch, pointed: columnSpan{start: 0, end: 0}, split: 0, margin: noMarginMark()}
-	painted, width := paint.line([]matchedRun{{run: plainRun(mark.text, mark.kind), occurrence: noMatch}}, 0, marginHang, faded, unmarked)
-	return strings.Repeat(space, frame.left-marginHang) + painted + strings.Repeat(space, marginHang-width)
-}
-
 // partedAt are runs parted at a column: those before it, and those from it on, a run that spans it cut in two.
 func partedAt(runs []matchedRun, column int) ([]matchedRun, []matchedRun) {
 	used := 0

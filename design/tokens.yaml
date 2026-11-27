@@ -11,8 +11,8 @@
 #
 # The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
 # the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
-# tokens.css and nothing of internal/look, but a length in cells marked `terminal`, which a terminal lays out by too,
-# and internal/look carries as a number of cells. A share of the screen's height is in whole percent from its top, a
+# tokens.css and nothing of internal/look, but a length in cells or in a grid's whole shares marked `terminal`, which a
+# terminal lays out by too, and internal/look carries as a number of cells or of shares. A share of the screen's height is in whole percent from its top, a
 # line a script and a terminal measure by and no stylesheet lays out by: it becomes a constant of internal/look and of
 # the page's script, and no custom property. A count is how many of a thing the page and a terminal both lay side by
 # side, a whole number: it becomes a constant of internal/look and a custom property of tokens.css.

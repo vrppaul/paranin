@@ -227,17 +227,17 @@ func (layout layout) tab(shown tab) laidTab {
 	case briefOpening:
 		return layout.about(body)
 	case projectOpening:
-		return linesAlone(stacked(stacked(layout.projectHead(body.head), layout.blocks(body.blocks, 0)), layout.projectEnd(body.head)))
+		return linesAlone(stacked(stacked(layout.projectHead(body.head), layout.blocks(body.blocks, 0).lines), layout.projectEnd(body.head)))
 	case reportOpening:
-		return linesAlone(stacked(layout.report(body.head, body.blocks), layout.blocks(body.blocks, 0)))
+		return linesAlone(stacked(layout.report(body.head, body.blocks), layout.blocks(body.blocks, 0).lines))
 	case skillsOpening:
-		return linesAlone(stacked(layout.titleRows(document.PlainText(body.head.Title)), layout.blocks(body.blocks, 0)))
+		return linesAlone(stacked(layout.titleRows(document.PlainText(body.head.Title)), layout.blocks(body.blocks, 0).lines))
 	case plainOpening:
-		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0)))
+		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0).lines))
 	case titledSection:
-		return linkedTab(stackedLinks(linkedLines{lines: layout.titleRows(shown.title), links: nil}, layout.linkedBlocks(body.blocks)))
+		return linkedTab(stackedLinks(linkedLines{lines: layout.titleRows(shown.title), links: nil}, layout.blocks(body.blocks, 0)))
 	case plainSection:
-		return linesAlone(layout.blocks(body.blocks, 0))
+		return linesAlone(layout.blocks(body.blocks, 0).lines)
 	case listBody:
 		return layout.list(body.head, body.groups)
 	case postBody:
@@ -367,72 +367,64 @@ func (layout layout) titleRows(title string) []line {
 	return nil
 }
 
-// blocks lays out blocks at an indent, a blank line between each two.
-func (layout layout) blocks(blocks []document.Block, indent int) []line {
-	lines := []line{}
+// blocks lays out blocks at an indent, a blank line between each two, with the links a key goes to among them, which
+// only a tab that walks its links takes.
+func (layout layout) blocks(blocks []document.Block, indent int) linkedLines {
+	laid := linkedLines{lines: []line{}, links: nil}
 	for index, block := range blocks {
 		if index > 0 {
-			lines = append(lines, blankLines()...)
+			laid.lines = append(laid.lines, blankLines()...)
 		}
-		lines = append(lines, layout.block(block, indent)...)
-	}
-	return lines
-}
-
-// linkedBlocks lay out a section's blocks at the page's left edge, a row of nothing between each two, with the links a
-// key goes to among them: a list of projects' featured tiles. Other blocks' links the terminal alone follows, as on a
-// tab the keys scroll.
-func (layout layout) linkedBlocks(blocks []document.Block) linkedLines {
-	laid := linkedLines{lines: nil, links: nil}
-	for _, block := range blocks {
-		if list, isList := block.(document.ProjectList); isList {
-			laid = stackedLinks(laid, layout.projectTiles(list, 0))
-			continue
-		}
-		laid = stackedLinks(laid, linkedLines{lines: layout.block(block, 0), links: nil})
+		laid = laid.followedBy(layout.block(block, indent))
 	}
 	return laid
 }
 
-// block lays out a block at an indent.
-func (layout layout) block(block document.Block, indent int) []line {
+// block lays out a block at an indent, with the links a key goes to among its lines: a list of projects' featured
+// tiles, and those of the blocks a block holds. Any other block's links the terminal alone follows.
+func (layout layout) block(block document.Block, indent int) linkedLines {
+	var lines []line
 	switch typed := block.(type) {
 	case document.Section:
-		title := layout.fill(layout.words(typed.Title, kindStrong), indent)
-		return append(title, layout.blocks(typed.Blocks, indent+nestIndent)...)
+		title := linkedLines{lines: layout.fill(layout.words(typed.Title, kindStrong), indent), links: nil}
+		return title.followedBy(layout.blocks(typed.Blocks, indent+nestIndent))
 	case document.Paragraph:
-		return layout.fill(layout.words(typed.Spans, kindText), indent)
+		lines = layout.fill(layout.words(typed.Spans, kindText), indent)
 	case document.Table:
-		return layout.table(typed, indent)
+		lines = layout.table(typed, indent)
 	case document.CodeBlock:
-		return codeLines(typed.Text(), indent+nestIndent)
+		lines = codeLines(typed.Text(), indent+nestIndent)
 	case document.Facts:
-		return layout.factBlock(typed.List, indent)
+		lines = layout.factBlock(typed.List, indent)
 	case document.Experience:
-		return layout.experience(typed, indent)
+		lines = layout.experience(typed, indent)
 	case document.Points:
-		return layout.points(typed.List, indent)
+		lines = layout.points(typed.List, indent)
 	case document.Side:
 		// a section's side under its words (DESIGN.md, The TUI)
 		return layout.blocks(typed.Blocks, indent)
 	case document.Clip:
 		// a recording, which a cell cannot hold, drawn as a picture is (DESIGN.md, The TUI)
-		return layout.standIn(typed.Recording, document.PlainText(typed.Shows), indent)
+		lines = layout.standIn(typed.Recording, document.PlainText(typed.Shows), indent)
 	case document.Reference:
 		// the details set apart from the story by the quiet rule a post's sources stand under
-		return stacked([]line{quietRule(indent, layout.width-indent)}, layout.blocks(typed.Blocks(), indent))
+		rule := linkedLines{lines: []line{quietRule(indent, layout.width-indent)}, links: nil}
+		return stackedLinks(rule, layout.blocks(typed.Blocks(), indent))
 	case document.ProjectList:
-		return layout.projectTiles(typed, indent).lines
+		// the tiles lay out from the page's left edge, in the room the indent leaves
+		inset := layout
+		inset.width = layout.width - indent
+		return inset.projectTiles(typed).standingIn(indent)
 	case document.Contents:
-		return layout.contents(typed, indent)
+		lines = layout.contents(typed, indent)
 	case document.Checks:
-		return layout.checks(typed, indent)
+		lines = layout.checks(typed, indent)
 	case document.Skills:
-		return layout.skills(typed, indent)
+		lines = layout.skills(typed, indent)
 	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Posts:
 		// a post's and the blog's list's alone, which post.go and list.go lay out
 	}
-	return nil
+	return linkedLines{lines: lines, links: nil}
 }
 
 // experience lays out the experience at an indent, plainly, until its tab is drawn on a capture of its own: its line,

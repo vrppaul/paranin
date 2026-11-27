@@ -92,7 +92,7 @@ func (layout layout) list(head document.Head, blocks []document.Block) laidTab {
 		}
 		switch {
 		case !isGroup:
-			laid.lines = append(laid.lines, layout.blocks([]document.Block{block}, 0)...)
+			laid.lines = append(laid.lines, layout.blocks([]document.Block{block}, 0).lines...)
 		case column == 0:
 			laid = layout.groupOver(laid, group)
 		default:

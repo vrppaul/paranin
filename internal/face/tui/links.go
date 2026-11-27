@@ -46,6 +46,21 @@ func stackedLinks(above, below linkedLines) linkedLines {
 	return linkedLines{lines: lines, links: slices.Concat(above.links, shiftedLinks(below.links, len(lines)-len(below.lines), 0))}
 }
 
+// followedBy is lines and their links with others and theirs after them, from the next line on.
+func (linked linkedLines) followedBy(after linkedLines) linkedLines {
+	return linkedLines{lines: slices.Concat(linked.lines, after.lines), links: slices.Concat(linked.links, shiftedLinks(after.links, len(linked.lines), 0))}
+}
+
+// standingIn is lines and their links a number of columns further right, as a block laid out from the page's left
+// edge stands at an indent.
+func (linked linkedLines) standingIn(indent int) linkedLines {
+	lines := make([]line, 0, len(linked.lines))
+	for _, shown := range linked.lines {
+		lines = append(lines, slices.Concat(line{gapRun(indent)}, shown))
+	}
+	return linkedLines{lines: lines, links: shiftedLinks(linked.links, 0, indent)}
+}
+
 // besideLinks are two columns of lines and their links side by side, the second standing a width in from the first's
 // left edge, as besideLines stands them; the first column's links before the second's.
 func besideLinks(left linkedLines, rightStart int, right linkedLines) linkedLines {

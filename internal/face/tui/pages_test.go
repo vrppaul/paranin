@@ -205,6 +205,21 @@ func TestTheProjectsTabsKeysGoFromFeaturedTileToTile(test *testing.T) {
 	}
 }
 
+// Projects all told in words draw no tiles: the quiet rule over them stands a row of nothing under the projects' line.
+func TestProjectsAllToldStandUnderTheirLineWithNoTiles(test *testing.T) {
+	snapshot := *fixtures.LoadedContent(test)
+	snapshot.Profile.Projects.List = slices.Clone(snapshot.Profile.Projects.List)
+	for index := range snapshot.Profile.Projects.List {
+		snapshot.Profile.Projects.List[index].Level = content.ProjectTold
+	}
+	page := aboveTheFooter(screenOf(test, pressed(test, sessionModel(&snapshot, commonWidth, tallHeight), "3")))
+	rows := strings.Split(page, lineEnd)
+	lineRow := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, projectsTop) })
+	if ruleRow := lineRow + 2; lineRow < 0 || ruleRow >= len(rows) || !isRule(rows[ruleRow]) {
+		test.Errorf("the projects tab =\n%s\nwant the rule a row of nothing under %q", page, projectsTop)
+	}
+}
+
 // projectModel is a session on the fixture content, the code of each of its projects living at an address, on a screen
 // tall enough for a project's whole page, so no scrollbar stands beside its rows.
 func projectModel(test *testing.T, address string) Model {

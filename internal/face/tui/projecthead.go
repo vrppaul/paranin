@@ -99,11 +99,16 @@ func (layout layout) otherTiles(others []document.OtherProject) []line {
 func (layout layout) otherWords(other document.OtherProject) tileWords {
 	name := layout.words([]document.Span{document.Link{Target: other.Page, Spans: other.Name}}, kindStrong)
 	top := slices.Concat(layout.fill(name, 0), layout.fill(layout.words(other.Tagline, kindMuted), 0))
-	foot := []line{}
-	if len(other.Stack) > 0 {
-		foot = append(blankLines(), layout.fill(faintParts(document.NameParts(other.Stack)), 0)...)
+	return tileWords{top: top, foot: layout.stackFoot(other.Stack)}
+}
+
+// stackFoot is what a project is made of at its tile's foot, after a row of nothing, each name whole, the faint mark
+// between two; none where the project names nothing.
+func (layout layout) stackFoot(stack []string) []line {
+	if len(stack) == 0 {
+		return nil
 	}
-	return tileWords{top: top, foot: foot}
+	return append(blankLines(), layout.fill(faintParts(document.NameParts(stack)), 0)...)
 }
 
 // faintParts are parts in a row, faint, each whole, the place mark between two: what a project is made of, or the

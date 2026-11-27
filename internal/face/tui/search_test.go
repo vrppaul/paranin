@@ -17,13 +17,19 @@ func toExperience() []string {
 }
 
 // The experience tab of the fixture on a short screen: a word of its first line, which a page opened on the tab shows
-// at its top; the key that takes the page to its first fold, whose line stands after the first "kept", holds the
-// second "Northwind" and stands before the second "kept"; and the ruler's word for a page at its end
+// at its top; how many stops the keys go on to its first fold, past the head's Go and Northwind's three technologies,
+// the fold's line after the first "kept", holding the second "Northwind" and before the second "kept"; and the ruler's
+// word for a page at its end
 const (
-	experienceTop = "Ships"
-	toTheFold     = "j"
-	atTheEnd      = "Bot"
+	experienceTop  = "Ships"
+	stopsToTheFold = 4
+	atTheEnd       = "Bot"
 )
+
+// toTheFold are the keys that take the experience tab's keys and page to its first fold.
+func toTheFold() []string {
+	return slices.Repeat([]string{"j"}, stopsToTheFold)
+}
 
 // A project's page of the fixture, a tab of no link, as a test scrolls it a line at a time on a short screen: a word
 // of its first line, which the page opened shows at its top; one of the line under it, which a line down brings to the
@@ -110,9 +116,9 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 		after []string
 		holds string
 	}{
-		{name: "a match after the top line", keys: []string{toTheFold}, query: "kept", after: []string{"enter"}, holds: "/kept [2/2]"},
-		{name: "a match on the top line", keys: []string{toTheFold}, query: "northwind", after: []string{"enter"}, holds: "/northwind [2/2]"},
-		{name: "the count while the reader types", keys: []string{toTheFold}, query: "kept", after: nil, holds: "[2/2]"},
+		{name: "a match after the top line", keys: toTheFold(), query: "kept", after: []string{"enter"}, holds: "/kept [2/2]"},
+		{name: "a match on the top line", keys: toTheFold(), query: "northwind", after: []string{"enter"}, holds: "/northwind [2/2]"},
+		{name: "the count while the reader types", keys: toTheFold(), query: "kept", after: nil, holds: "[2/2]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -243,7 +249,7 @@ func TestTheNextMatchFollowsThePage(test *testing.T) {
 		holds string
 	}{
 		{name: "from the match shown", keys: []string{"n"}, holds: "/the [2/7]"},
-		{name: "from the top line after a scroll", keys: []string{toTheFold, "n"}, holds: "/the [3/7]"},
+		{name: "from the top line after a scroll", keys: append(toTheFold(), "n"), holds: "/the [3/7]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -302,7 +308,7 @@ func TestThePageFollowsTheSearchTyped(test *testing.T) {
 		lacks  string
 	}{
 		{name: "typing goes to the first match", before: nil, text: "parser", keys: nil, holds: "Wrote the first parser", lacks: "Northwind"},
-		{name: "typing goes to the first match after the page", before: []string{toTheFold}, text: "kept", keys: nil, holds: "Kept the build", lacks: "Kept the queue"},
+		{name: "typing goes to the first match after the page", before: toTheFold(), text: "kept", keys: nil, holds: "Kept the build", lacks: "Kept the queue"},
 		{name: "typing what matches nothing goes back", before: nil, text: "parserz", keys: nil, holds: experienceTop, lacks: "Wrote the first parser"},
 		{name: "a backspace goes to the match again", before: nil, text: "parserz", keys: []string{"backspace"}, holds: "Wrote the first parser", lacks: "Northwind"},
 		{name: "a backspace seeks from where the search began", before: nil, text: "kept the b", keys: []string{"backspace"}, holds: "Kept the queue", lacks: "Kept the build"},

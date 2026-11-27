@@ -42,6 +42,8 @@ type tab struct {
 	title string
 	slug  string
 	body  tabBody
+	// view is the view of the tab it shows, filtered by a word; PageNone where it shows the tab whole
+	view document.Page
 }
 
 // laidTab is a tab laid out for a size: what the keys move through on it, and what stays in sight over it.
@@ -160,10 +162,11 @@ func tabsOf(composed document.Document) []tab {
 	page := head.Page
 	parted := document.TabsOf(composed)
 	opening := parted.Opening
-	tabs := []tab{{page: page, place: 0, title: document.PlainText(opening.Title), slug: opening.Slug, body: openingBody(composed, opening)}}
+	whole := document.PageOf(document.PageNone)
+	tabs := []tab{{page: page, place: 0, title: document.PlainText(opening.Title), slug: opening.Slug, body: openingBody(composed, opening), view: whole}}
 	for _, shown := range parted.Rest {
 		body := sectionBody(page.Kind, shown.Blocks)
-		tabs = append(tabs, tab{page: page, place: len(tabs), title: document.PlainText(shown.Title), slug: shown.Slug, body: body})
+		tabs = append(tabs, tab{page: page, place: len(tabs), title: document.PlainText(shown.Title), slug: shown.Slug, body: body, view: whole})
 	}
 	return tabs
 }

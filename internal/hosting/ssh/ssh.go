@@ -147,14 +147,14 @@ func (server *Server) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-// draw is what the sessions of a snapshot draw as an audience reads it: the pages of its content and the extras the TUI
-// opens by a command, in the site's own language, and the blog in each language, its lists, filtered or not, posts and
-// their older versions, with the site's words of the frame round them in each; and until when it holds, as the next
-// post dated later comes out. Prepare read the snapshot's content.
+// draw is what the sessions of a snapshot draw as an audience reads it: the pages of its content, their tabs' views
+// filtered by a word, and the extras the TUI opens by a command, in the site's own language, and the blog in each
+// language, its lists, filtered or not, posts and their older versions, with the site's words of the frame round them
+// in each; and until when it holds, as the next post dated later comes out. Prepare read the snapshot's content.
 func draw(snapshot *release.Snapshot, prepared *compose.Prepared, audience compose.Audience) (tui.Drawing, time.Time) {
 	facts := snapshot.Content
 	composition := compose.SiteOf(prepared, audience)
-	documents := slices.Concat(compose.DocumentsOf(composition.Pages), compose.Extras(facts))
+	documents := slices.Concat(compose.DocumentsOf(composition.Pages), compose.ViewsOf(composition.Pages), compose.Extras(facts))
 	for _, blog := range composition.Blogs() {
 		documents = append(documents, blog.Served()...)
 	}

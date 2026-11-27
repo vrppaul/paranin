@@ -47,14 +47,45 @@ type blogSession struct {
 	atPost bool
 }
 
-// buffersOf are the tabs of each document by its page: the buffers a session holds, as Neovim holds the files it
-// opened. They never change; where the reader stands in each is the model's.
+// buffersOf are the tabs of each document by its page but a view of a tab, which stands in its tab's window
+// (viewTabsOf): the buffers a session holds, as Neovim holds the files it opened. They never change; where the reader
+// stands in each is the model's.
 func buffersOf(documents []document.Document) map[document.Page][]tab {
 	buffers := make(map[document.Page][]tab, len(documents))
 	for _, held := range documents {
-		buffers[held.Head.Page] = tabsOf(held)
+		if !isTabView(held.Head.Page) {
+			buffers[held.Head.Page] = tabsOf(held)
+		}
 	}
 	return buffers
+}
+
+// viewTabsOf are the views of tabs among documents, each as the tab it filters shows it, by the view's page: under the
+// tab's title, in the tab's place among its page's, holding the view's blocks. A view of a tab no buffer holds stands
+// nowhere.
+func viewTabsOf(documents []document.Document, buffers map[document.Page][]tab) map[document.Page]tab {
+	views := map[document.Page]tab{}
+	for _, held := range documents {
+		view := held.Head.Page
+		if !isTabView(view) {
+			continue
+		}
+		filtered, _ := view.Unfiltered()
+		whole, _ := filtered.Whole()
+		found := slices.IndexFunc(buffers[whole], func(shown tab) bool { return shown.slug == filtered.Tab })
+		if found < 0 {
+			continue
+		}
+		shown := buffers[whole][found]
+		shown.body, shown.view = titledSection{blocks: held.Blocks}, view
+		views[view] = shown
+	}
+	return views
+}
+
+// isTabView is whether a page is a view of a tab, filtered by a word, as the experience is by a technology.
+func isTabView(page document.Page) bool {
+	return page.Tab != "" && page.Filter != ""
 }
 
 // pagePlacesOf are each document's own places by its page, read off it once, as it never changes.
@@ -78,9 +109,16 @@ func placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
 
 // showing is the model showing a page in its session: a tab of the page shown chosen, as its digit chooses it; a post
 // in the blog's second window, after its list; a list in the blog's first window, the post read kept beside it; any
-// other page in the site's session, in place of the page it showed. The blog's session reads one language, as a
-// reader of the web stays in a language's folder, so a page of the blog in another takes the other window there too.
+// other page in the site's session, in place of the page it showed. A view of a tab, and the tab of a view shown, stand
+// in the tab's window (viewed). The blog's session reads one language, as a reader of the web stays in a language's
+// folder, so a page of the blog in another takes the other window there too.
 func (model Model) showing(page document.Page) Model {
+	if filtered, isFiltered := page.Unfiltered(); isFiltered && isTabView(page) {
+		return model.viewed(filtered, page)
+	}
+	if _, viewed := model.viewing[page]; viewed {
+		return model.viewed(page, document.PageOf(document.PageNone))
+	}
 	if shown := model.tabShowing(page); shown != noPlace {
 		return model.choose(shown)
 	}
@@ -95,6 +133,21 @@ func (model Model) showing(page document.Page) Model {
 	}
 	model.inBlog = page.InBlog()
 	return model.windowed()
+}
+
+// viewed is the model showing a tab of the site's page in its window as a view of it, filtered by a word, or whole
+// where the view is none, the tab chosen: the reader's place in it, and the descriptions they opened, kept.
+func (model Model) viewed(filtered, view document.Page) Model {
+	model = model.kept()
+	model.viewing = maps.Clone(model.viewing)
+	delete(model.viewing, filtered)
+	if view.Kind != document.PageNone {
+		model.viewing[filtered] = view
+	}
+	model.sitePage, _ = filtered.Whole()
+	model.inBlog = false
+	model = model.windowed()
+	return model.choose(model.tabShowing(filtered))
 }
 
 // switchedTo is the model showing a session as its reader left it, as tmux switches a client to a session: the site's
@@ -170,11 +223,29 @@ func (model Model) kept() Model {
 }
 
 // windows are the tabs of the session shown, as tmux's windows, and the place of the one the reader stands at: the
-// blog's list and the post read, each named as compose names the blog's windows; or the tabs of the site's page.
+// blog's list and the post read; or the tabs of the site's page.
 func (model Model) windows() ([]tab, int) {
 	if !model.inBlog {
-		return model.buffers[model.sitePage], model.left[model.sitePage].chosen
+		return model.siteWindows(), model.left[model.sitePage].chosen
 	}
+	return model.blogWindows()
+}
+
+// siteWindows are the tabs of the site's page shown, each the view of it the reader filtered it to, as the blog's
+// list window shows a list filtered by a tag.
+func (model Model) siteWindows() []tab {
+	tabs := slices.Clone(model.buffers[model.sitePage])
+	for place, shown := range tabs {
+		if view, viewed := model.viewing[shown.page.InTab(shown.slug)]; viewed {
+			tabs[place] = model.viewTabs[view]
+		}
+	}
+	return tabs
+}
+
+// blogWindows are the blog's list and the post read, each named as compose names the blog's windows, and the place of
+// the one the reader stands at.
+func (model Model) blogWindows() ([]tab, int) {
 	tabs, chosen := []tab{}, 0
 	for _, window := range model.sessionWords().ListWords.BlogWindows(model.blog.list, model.blog.post) {
 		held, isHeld := model.buffers[window.Page]
@@ -242,9 +313,11 @@ func (model Model) tabShowing(page document.Page) int {
 	return slices.IndexFunc(model.tabs, func(shown tab) bool { return shown.page == whole && shown.slug == page.Tab })
 }
 
-// placeOf is the place among the tabs shown of a tab of a page, noPlace where none of them is.
+// placeOf is the place among the tabs shown of a tab of a page, the same view of it, noPlace where none of them is.
 func (model Model) placeOf(wanted tab) int {
-	return slices.IndexFunc(model.tabs, func(shown tab) bool { return shown.page == wanted.page && shown.place == wanted.place })
+	return slices.IndexFunc(model.tabs, func(shown tab) bool {
+		return shown.page == wanted.page && shown.place == wanted.place && shown.view == wanted.view
+	})
 }
 
 // reached is the model opened on the page a name from outside reaches (New), its letters a terminal does not show as

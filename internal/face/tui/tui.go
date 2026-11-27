@@ -50,6 +50,10 @@ type Model struct {
 	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
 	// ends
 	unfolded map[document.Page]roleSet
+	// viewTabs are each view of a page's tab as it stands in the tab's window, by the view's page; viewing the view
+	// each tab shows, by the page of the tab alone, a tab it names none of shown whole
+	viewTabs map[document.Page]tab
+	viewing  map[document.Page]document.Page
 	// pagePlaces are each page's own places (document.PlacesOf), and sitePlaces those every page's command line goes
 	// to after them, the projects' pages and the window of keys
 	pagePlaces map[document.Page][]document.Place
@@ -113,6 +117,8 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 		tabs:       nil,
 		left:       placesLeft(buffers),
 		unfolded:   map[document.Page]roleSet{},
+		viewTabs:   viewTabsOf(drawing.Documents, buffers),
+		viewing:    map[document.Page]document.Page{},
 		pagePlaces: pagePlacesOf(drawing.Documents),
 		sitePlaces: sitePlaces(own.Projects),
 		opened:     openedPages(own.Pages),

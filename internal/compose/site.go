@@ -162,6 +162,16 @@ func (composed *Blog) composePosts(prepared *Prepared, read blog, paths map[stri
 	composed.served = slices.Concat(composed.lists(), posts, composed.Versions)
 }
 
+// ViewsOf are the views of composed pages' tabs, filtered by a word, in their order, for a face that filters a tab
+// in place.
+func ViewsOf(pages []Composed) []document.Document {
+	views := []document.Document{}
+	for _, page := range pages {
+		views = append(views, page.Views...)
+	}
+	return views
+}
+
 // DocumentsOf are the documents of composed pages, in their order, for a face that draws no record.
 func DocumentsOf(pages []Composed) []document.Document {
 	documents := make([]document.Document, 0, len(pages))

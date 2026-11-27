@@ -548,7 +548,7 @@ func TestADigitChoosesItsTabAtOnce(test *testing.T) {
 		holds string
 	}{
 		{name: "the third tab", keys: []string{"3"}, holds: projectsChosen},
-		{name: "the tab, then j to its first fold", keys: []string{"2", toTheFold}, holds: "read more about my Northwind"},
+		{name: "the tab, then j to its next stop", keys: []string{"2", "j"}, holds: "Northwind"},
 		{name: "a digit of no tab", keys: []string{"2", "9"}, holds: experienceTop},
 		{name: "zero", keys: []string{"2", "0"}, holds: experienceTop},
 	}
@@ -735,15 +735,60 @@ func TestARolesDescriptionStandsFolded(test *testing.T) {
 }
 
 // A role's fold opens and shuts its description (DESIGN.md, The TUI): Enter on it shows the description under the
-// line, which reads hide; Enter again folds it away; on a screen too short to show the fold, j from the tab's top
-// reaches it first; a fold opened, a link the keys stood on, stays in sight through a resize, its description open;
-// and a click on the fold opens it, as Enter does.
+// line, which reads hide; Enter again folds it away; on a screen too short to show the fold, the keys reach it from the
+// tab's top; a fold the tab opens on, opened before any key moved, stays in sight through a resize, as a link a key
+// stood on; the description stays open through a resize; and a click on the fold opens it, as Enter does.
 func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
-	// the words of the fixture's description, and of the fold's line shut and open
+	// the words of the fixture's description, of the fold's line shut and open, and of the line over a role alone
 	const (
 		description = "Joined a team of four"
 		shutWords   = "read more about my Northwind"
 		openWords   = "hide"
+		aloneLine   = "A role alone"
+	)
+	atTheFold := pressed(test, fixtureModel(test, roomyWidth, tallHeight), append(toExperience(), toTheFold()...)...)
+	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
+	aloneOpened := pressed(test, foldAloneResume(test, aloneLine), toExperience()...)
+	cases := []struct {
+		name  string
+		shown Model
+		holds string
+		lacks string
+	}{
+		{name: "Enter opens it", shown: pressed(test, atTheFold, "enter"), holds: description, lacks: shutWords},
+		{name: "the line reads hide", shown: pressed(test, atTheFold, "enter"), holds: openWords, lacks: shutWords},
+		{name: "Enter again shuts it", shown: pressed(test, atTheFold, "enter", "enter"), holds: shutWords, lacks: description},
+		{
+			name: "the keys reach it from the top", shown: pressed(test, fixtureModel(test, roomyWidth, shortHeight), slices.Concat(toExperience(), toTheFold(), []string{"enter"})...),
+			holds: openWords, lacks: experienceTop,
+		},
+		{
+			name: "a fold the tab opens on stays in sight through a resize", shown: updated(test, pressed(test, aloneOpened, "enter"), tea.WindowSizeMsg{Width: roomyWidth, Height: shortHeight}),
+			holds: openWords, lacks: aloneLine,
+		},
+		{name: "it stays open through a resize", shown: updated(test, pressed(test, atTheFold, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: shutWords},
+		{name: "a click opens it", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), shutWords), tea.MouseLeft)), holds: description, lacks: shutWords},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if screen := screenOf(test, testCase.shown); !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
+				test.Errorf("the experience tab =\n%s\nwant %q on it and no %q", screen, testCase.holds, testCase.lacks)
+			}
+		})
+	}
+}
+
+// A technology filters the roles in the experience tab's window (DESIGN.md, The TUI): Enter on one the head puts
+// forward shows the way back to every role; Enter on that way shows the tab whole again; Enter on a role's technology
+// filters by it; a technology no role names is no key stop, so j from the head's first goes on to the first role's; a
+// description opened stays open through a filter; and a click filters as Enter does. The keys stand first on the
+// head's Go, then on Northwind's Go, Shell scripts, Docker and its fold.
+func TestATechnologyFiltersTheRoles(test *testing.T) {
+	// the words of the way back to every role, of the fixture's description, and of a role's technology
+	const (
+		allRoles    = "show all roles"
+		description = "Joined a team of four"
+		docker      = "Docker"
 	)
 	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
 	cases := []struct {
@@ -752,16 +797,12 @@ func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
 		holds string
 		lacks string
 	}{
-		{name: "Enter opens it", shown: pressed(test, roomy, "enter"), holds: description, lacks: shutWords},
-		{name: "the line reads hide", shown: pressed(test, roomy, "enter"), holds: openWords, lacks: shutWords},
-		{name: "Enter again shuts it", shown: pressed(test, roomy, "enter", "enter"), holds: shutWords, lacks: description},
-		{name: "j reaches it from the top", shown: pressed(test, fixtureModel(test, roomyWidth, shortHeight), "l", "j", "enter"), holds: openWords, lacks: experienceTop},
-		{
-			name: "a fold opened stays in sight through a resize", shown: updated(test, pressed(test, roomy, "enter"), tea.WindowSizeMsg{Width: roomyWidth, Height: shortHeight}),
-			holds: openWords, lacks: experienceTop,
-		},
-		{name: "it stays open through a resize", shown: updated(test, pressed(test, roomy, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: shutWords},
-		{name: "a click opens it", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), shutWords), tea.MouseLeft)), holds: description, lacks: shutWords},
+		{name: "Enter on the head's technology filters", shown: pressed(test, roomy, "enter"), holds: allRoles, lacks: description},
+		{name: "Enter on the way back shows every role", shown: pressed(test, roomy, "enter", "j", "enter"), holds: docker, lacks: allRoles},
+		{name: "Enter on a role's technology filters", shown: pressed(test, roomy, "j", "j", "j", "enter"), holds: allRoles, lacks: description},
+		{name: "a technology no role names is no stop", shown: pressed(test, roomy, "j", "enter"), holds: allRoles, lacks: description},
+		{name: "a description opened stays open", shown: pressed(test, roomy, "j", "j", "j", "j", "enter", "k", "enter"), holds: description, lacks: "read more about"},
+		{name: "a click filters", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), docker), tea.MouseLeft)), holds: allRoles, lacks: description},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -1161,11 +1202,11 @@ func sessionModel(snapshot *content.Snapshot, width, height int) Model {
 }
 
 // sessionDrawing is what the SSH server hands a session of a snapshot on the tests' day, its drafts too where drafts
-// says, as their author reads them: its pages, the TUI's extras, the blog in each language, its lists, filtered or not,
-// and its posts, with the site's words in each and its site.
+// says, as their author reads them: its pages and their tabs' views, the TUI's extras, the blog in each language, its
+// lists, filtered or not, and its posts, with the site's words in each and its site.
 func sessionDrawing(snapshot *content.Snapshot, drafts bool) Drawing {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: drafts})
-	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.Extras(snapshot))
+	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages), compose.Extras(snapshot))
 	for _, blog := range site.Blogs() {
 		documents = append(documents, blog.Served()...)
 	}
@@ -1186,6 +1227,24 @@ func handHealth(test *testing.T, width, height int, title string) Model {
 	section := document.Section{Title: textOf(title), Blocks: []document.Block{document.Paragraph{Spans: textOf("Learning Go")}}}
 	report := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageHealth, Slug: "", Tab: ""}, textOf("health")), Blocks: []document.Block{section}}
 	return handModel(test, width, height, resume, report)
+}
+
+// foldAloneResume is a session on a roomy screen on a résumé a test builds by hand whose experience, under a line,
+// holds one role of a few points and a description and names no technology, so the role's fold is its tab's only
+// link.
+func foldAloneResume(test *testing.T, line string) Model {
+	role := document.Entry{
+		Period: document.Period{Start: knownMonth(2023, time.April), End: document.CurrentMonth{Text: "present"}}, Title: textOf("Northwind"), Subtitle: textOf("Engineer"),
+		Technologies: document.NamedTechnologies{List: nil},
+		Points:       []document.Point{{Spans: textOf("One")}, {Spans: textOf("Two")}, {Spans: textOf("Three")}},
+		Description:  []document.Paragraph{{Spans: textOf("What came of it")}}, FilteredOut: false,
+	}
+	experience := document.Experience{
+		Head:  document.ExperienceHead{Line: textOf(line), Technologies: nil, AllRoles: nil},
+		Roles: []document.Entry{role},
+		End:   document.ExperienceEnd{Contact: document.Contact{Title: textOf("contact"), Mail: document.Mail{Address: "mira@example.test"}}, Profiles: nil, Projects: nil, Blog: nil},
+	}
+	return handResume(test, "home", roomyWidth, tallHeight, document.Section{Title: textOf("Experience"), Name: "experience", Blocks: []document.Block{experience}})
 }
 
 // handResume is a session on a résumé a test builds by hand: a head titled by a name, then blocks.

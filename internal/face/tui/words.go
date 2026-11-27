@@ -94,6 +94,8 @@ const (
 	kindButton
 	// kindFoldMark is the mark of the line a role's description folds under, where a point has its dash
 	kindFoldMark
+	// kindFilter is the technology the experience is filtered by, wherever it stands
+	kindFilter
 	// kindCodeKeyword to kindCodeVariable are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword

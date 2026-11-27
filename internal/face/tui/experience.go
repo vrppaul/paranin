@@ -67,19 +67,24 @@ func (grid experienceGrid) partsWidth() int {
 
 // experience lays out the experience as the page's (DESIGN.md, The TUI): its head; its roles, parted by a quiet rule
 // with a row of nothing either side, the career's bar beside each in the page's margin, the rows between two roles
-// too, so the bars meet as one; then its end.
+// too, so the bars meet as one, a role a view filters out standing whole, past; then its end. The head's links and
+// each role's are the keys' stops, in reading order.
 func (layout layout) experience(experience document.Experience) linkedLines {
 	grid := experienceGridOf(layout.width, periodWidthOf(experience.Roles))
 	roles := unlinked(nil)
 	for index, role := range experience.Roles {
 		rows := layout.roleRows(role, grid)
-		if index > 0 {
-			rows = unlinked(slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines())).followedBy(rows)
+		if role.FilteredOut {
+			rows = pastLines(rows)
 		}
-		rows.margin = []marginMark{{lines: lineSpan{first: 0, end: len(rows.lines)}, text: barMark, kind: barKind(role)}}
-		roles = roles.followedBy(rows)
+		if index > 0 {
+			rows = slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines(), rows)
+		}
+		bar := marginMark{lines: lineSpan{first: 0, end: len(rows)}, text: barMark, kind: barKind(role)}
+		roles = roles.followedBy(linkedLines{lines: rows, links: wordLinks(rows), margin: []marginMark{bar}})
 	}
-	head := unlinked(layout.experienceHead(experience.Head, grid))
+	headLines := layout.experienceHead(experience.Head, grid)
+	head := linkedLines{lines: headLines, links: wordLinks(headLines), margin: nil}
 	return stackedLinks(stackedLinks(head, roles), unlinked(layout.experienceEnd(experience.End, grid)))
 }
 
@@ -92,12 +97,15 @@ func barKind(role document.Entry) kind {
 }
 
 // experienceHead lays out what the experience opens with (DESIGN.md, ExperienceHead): its line, held to the measure,
-// and beside it in the technologies' column the technologies it puts forward; on a page of one column, the line over
-// them.
+// and beside it in the technologies' column the technologies it puts forward, the way back to every role under them on
+// a view filtered by one; on a page of one column, the line over them.
 func (layout layout) experienceHead(head document.ExperienceHead, grid experienceGrid) []line {
 	inSide := layout
 	inSide.width = grid.sideWidth()
 	technologies := inSide.usedTechnologies(head.Technologies)
+	if allRoles := head.AllRoles; allRoles != nil {
+		technologies = stacked(technologies, inSide.fill(inSide.words([]document.Span{*allRoles}, kindText), 0))
+	}
 	room := layout.width
 	if grid.threeColumns {
 		room = grid.sideColumn - technologiesGap
@@ -130,19 +138,32 @@ func (layout layout) usedTechnologies(technologies []document.UsedTechnology) []
 
 // roleRows are a role's rows (DESIGN.md, Position): on a page of three columns its dates, its words and its
 // technologies side by side, their tops level; on one of one column the dates over the company and the title, the
-// technologies in a row under them, then the points and the fold. The fold is a link a key goes to.
-func (layout layout) roleRows(role document.Entry, grid experienceGrid) linkedLines {
+// technologies in a row under them, then the points and the fold.
+func (layout layout) roleRows(role document.Entry, grid experienceGrid) []line {
 	dates := []line{{gapRun(0), plainRun(periodText(role.Period), datesKind(role))}}
 	inRole := layout
 	inRole.width = grid.roleWidth()
 	if !grid.threeColumns {
 		named := slices.Concat(dates, inRole.roleName(role), inRole.fill(faintlyMarked(inRole.roleTechnologies(role)), 0))
-		return stackedLinks(unlinked(named), inRole.roleBody(role))
+		return stacked(named, inRole.roleBody(role))
 	}
 	inSide := layout
 	inSide.width = grid.sideWidth()
-	words := stackedLinks(unlinked(inRole.roleName(role)), inRole.roleBody(role))
-	return besideLinks(besideLinks(unlinked(dates), grid.roleColumn, words), grid.sideColumn, unlinked(inSide.technologiesInColumn(role)))
+	words := stacked(inRole.roleName(role), inRole.roleBody(role))
+	return besideLines(besideLines(dates, grid.roleColumn, words), grid.sideColumn, inSide.technologiesInColumn(role))
+}
+
+// pastLines are lines every run of which reads as past, as a role a view filters out stands.
+func pastLines(lines []line) []line {
+	past := make([]line, 0, len(lines))
+	for _, shown := range lines {
+		runs := slices.Clone(shown)
+		for index := range runs {
+			runs[index].kind = kindPast
+		}
+		past = append(past, runs)
+	}
+	return past
 }
 
 // datesKind is how a role's dates read (DESIGN.md, Entry): the role still held's bold, an ended one's muted.
@@ -159,15 +180,13 @@ func (layout layout) roleName(role document.Entry) []line {
 }
 
 // roleBody is what stands under a role's title: its points, then, where it has a description, the line it folds
-// under, a link that opens or shuts it, and the description under that line while it stands open.
-func (layout layout) roleBody(role document.Entry) linkedLines {
-	points := unlinked(layout.points(role.Points, 0))
+// under and the description under that line while it stands open.
+func (layout layout) roleBody(role document.Entry) []line {
+	points := layout.points(role.Points, 0)
 	if len(role.Description) == 0 {
 		return points
 	}
-	fold := layout.foldLine(role)
-	folded := linkedLines{lines: fold, links: wordLinks(fold), margin: nil}
-	return stackedLinks(stackedLinks(points, folded), unlinked(layout.description(role)))
+	return stacked(stacked(points, layout.foldLine(role)), layout.description(role))
 }
 
 // foldLine is the line a role's description folds under (DESIGN.md, Position), a link that opens or shuts it.
@@ -263,8 +282,12 @@ func (layout layout) roleTechnologies(role document.Entry) [][]word {
 }
 
 // technologyWords are a technology's name as words of a kind, a link to the experience filtered by it, in the head and
-// beside a role alike; one that filters nothing leads to no page, which has no address, so it stands as its name.
+// beside a role alike, the one a view is filtered by of a kind of its own; one that filters nothing leads to no page,
+// which has no address, so it stands as its name.
 func (layout layout) technologyWords(technology document.Technology, shown kind) []word {
+	if technology.Current {
+		shown = kindFilter
+	}
 	name := document.Link{Target: technology.View, Spans: []document.Span{document.Text{Text: technology.Name}}}
 	return layout.words([]document.Span{name}, shown)
 }

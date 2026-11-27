@@ -12,8 +12,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - The projects' line, `[the line you give your projects]` in the profile, is the author's words.
 - The experience's words, its line and each role's technologies and description, and the line over the blog at its
   end, come from a talk with the owner.
-- The rest of the TUI's experience tab as `DESIGN.md` draws it (owner, 2026-11-27): Enter on a technology filtering
-  the roles, with `show all roles` under the head's technologies, each technology a key stop beside the folds.
 - At 53.75 to about 60rem wide the foot line wraps to two rows, more than the command line's menu keeps back (`row_3`), so in a window under about 175px tall the menu's top row is cut. Keeping back the line's real height would need the script to measure it; rare enough to leave until a reader meets it.
 - A tab's name keeps every letter of its title, so a site in another script serves its tabs at addresses in that script.
 - A TUI frame narrower than what its top edge sets in, a widget's name and `● live` or a code block's language, runs past its edge: the frame drawing the edge's words in the room it has would hold it.
@@ -75,7 +73,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - A post's head gives the day of its version read, its `updated:` where it says one, while the list's tiles and the panes give the day it was published, and that first day stands only inside the versions' Pick: his eye.
 - The blog's line, "What I build, and what I learn building it." (`blog_line` in `content/i18n/en.yaml`), is not the owner's own: his words, later.
 - Fill the profile's placeholders (`[later]`, `[remote?]`, `[notice period]`, `[service]`, `[N]`): no code, and it blocks any promotion.
-- On the experience filtered by a technology a role it leaves out is told by its colour alone, `edge` (`DESIGN.md`, Position), so a screen reader hears every role alike: a mark of form or words for it, drawn on a canvas for the owner to pick.
+- On the experience filtered by a technology a role it leaves out is told by its colour alone, `edge` (`DESIGN.md`, Position), so a screen reader hears every role alike, and the TUI with sixteen colours or none shows it as any other: a mark of form or words for it, drawn on a canvas for the owner to pick.
 - In Latte the TUI's menu writes its kinds in `muted` on `quiet` at 4.05:1, under the 4.7 `muted` is held to over its grounds, among which `quiet` is not: another ground for the menu, or another ink for its kinds. His eye.
 
 ## Upstream

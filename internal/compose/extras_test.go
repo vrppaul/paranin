@@ -36,7 +36,7 @@ func TestTheListOfSkillsHoldsEverySkill(test *testing.T) {
 		test.Errorf("the list's page = %+v, want the list of skills'", list.Head.Page)
 	}
 	phrases := []string{
-		"Skills", "Go", "3y", "tidy-tool, a hobby", "Shell scripts for the build machines", "2y", "Northwind, Southwind",
+		"Skills", "Go", "3y", "tidy-tool, a hobby", "Shell scripts for the build machines", "2y", "Northwind",
 		"Rust", "still learning", "a hobby", "Docker", "on the side", "Northwind",
 	}
 	if got := document.Phrases(list); !slices.Equal(got, phrases) {

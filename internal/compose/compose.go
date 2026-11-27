@@ -278,7 +278,7 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 			Period:       periodOf(role.Start, role.End, words),
 			Title:        markedSpans(role.Company),
 			Subtitle:     markedSpans(role.Title),
-			Technologies: technologiesOf(role.Company, groups),
+			Technologies: technologiesOf(role.Company, groups, words),
 			Points:       points(role.Bullets),
 			Description:  paragraphs(role.Description),
 		})
@@ -286,18 +286,21 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 	return document.Section{Title: title, Name: "", Blocks: blocks}
 }
 
-// technologiesOf are the names of the skills whose sources name a company, in the profile's order of groups and
+// technologiesOf are the skills whose sources name a company, each by its name, in the profile's order of groups and
 // skills, a skill still being learnt among them: a skill's sources are the one place the profile says where it was
-// used, a role or anything else.
-func technologiesOf(company string, groups []content.SkillGroup) []string {
+// used, a role or anything else. Where none names it, the site's gap still to fill, which naming it there fills.
+func technologiesOf(company string, groups []content.SkillGroup, words content.Words) []document.Span {
 	named := plainText(company)
-	technologies := []string{}
+	technologies := []document.Span{}
 	for _, group := range groups {
 		for _, skill := range group.Skills {
 			if slices.ContainsFunc(skill.Sources, func(source string) bool { return plainText(source) == named }) {
-				technologies = append(technologies, skill.Name)
+				technologies = append(technologies, document.Text{Text: skill.Name})
 			}
 		}
+	}
+	if len(technologies) == 0 {
+		return []document.Span{document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
 	}
 	return technologies
 }

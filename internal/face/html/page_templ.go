@@ -5263,7 +5263,7 @@ func (writer PageWriter) entry(entry document.Entry, depth int) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = writer.wholeParts(document.NameParts(entry.Technologies)).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = writer.wholeParts(entry.Technologies).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

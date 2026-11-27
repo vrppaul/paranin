@@ -153,10 +153,7 @@ func factPhrases(phrases []string, facts []Fact) []string {
 func entryPhrases(phrases []string, entry Entry) []string {
 	// a period's start is a known month, each face's to write
 	phrases = monthPhrase(phrases, entry.Period.End)
-	phrases = spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle)
-	for _, technology := range entry.Technologies {
-		phrases = textPhrase(phrases, technology)
-	}
+	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.Technologies)
 	phrases = pointPhrases(phrases, entry.Points)
 	for _, paragraph := range entry.Description {
 		phrases = spanPhrases(phrases, paragraph.Spans)

@@ -615,9 +615,10 @@ func TestTheCareerLineHoldsTheRoles(test *testing.T) {
 	})
 }
 
-// The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact or a point that
-// is only a gap still to fill is left out, on the first screen, which briefs the reader with those of the first three
-// facts written, in a tab, and in another page's opening; a gap among written words stays, marked as a gap.
+// The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact, a point or a
+// role's technologies that are only a gap still to fill are left out, on the first screen, which briefs the reader
+// with those of the first three facts written, in a tab, and in another page's opening; a gap among written words
+// stays, marked as a gap.
 func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 	about := document.Section{
 		Title: []document.Span{document.Text{Text: "About"}},
@@ -633,6 +634,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		{Spans: []document.Span{document.Gap{Text: "[What was built]"}}},
 		{Spans: []document.Span{document.Text{Text: "Owned "}, document.Gap{Text: "[service]"}}},
 	}
+	role.Technologies = []document.Span{document.Gap{Text: "[technologies]"}}
 	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{role}}
 	firstScreen := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "")
 	workTab := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "work")
@@ -656,6 +658,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 			name: "a point with a gap among its words, and none that is only one", part: workTab,
 			holds: `Owned <span class="gap">[service]</span></li>`, lacks: "[What was built]",
 		},
+		{name: "a role's technologies that are only a gap", part: workTab, holds: "Northwind", lacks: "[technologies]"},
 		{name: "another page's opening, its facts written", part: projectOpening, holds: "<dt>first</dt><dd>first value</dd>", lacks: "[later]"},
 	}
 	for _, testCase := range cases {

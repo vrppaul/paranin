@@ -443,7 +443,7 @@ func (layout layout) entry(entry document.Entry, indent, periodWidth int) []line
 // entryBody is what stands under an entry's title at an indent: its technologies in a row, as a project's stack; its
 // points; then its description, each of its paragraphs a row of nothing below what stands before it.
 func (layout layout) entryBody(entry document.Entry, indent int) []line {
-	lines := slices.Concat(layout.fill(faintNames(entry.Technologies), indent), layout.points(entry.Points, indent))
+	lines := slices.Concat(layout.fill(faintParts(entry.Technologies), indent), layout.points(entry.Points, indent))
 	for _, passage := range entry.Description {
 		lines = stacked(lines, layout.fill(layout.words(passage.Spans, kindText), indent))
 	}
@@ -508,7 +508,7 @@ func (layout layout) projectLines(project listedProject, indent int) []line {
 		layout.fill(layout.words(project.name, kindStrong), indent),
 		layout.fill(layout.words(project.tagline, kindText), indent),
 		layout.fill(layout.words(project.description, kindMuted), indent),
-		layout.fill(faintNames(project.stack), indent),
+		layout.fill(faintParts(document.NameParts(project.stack)), indent),
 	)
 }
 

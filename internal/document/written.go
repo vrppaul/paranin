@@ -6,10 +6,10 @@ import (
 )
 
 // WrittenBlocks are blocks as a reader of the finished work sees them: a fact, a point, a paragraph of a role's
-// description, the experience's or the projects' line or a technology put forward that holds nothing but gaps still to
-// fill is left out until its author fills it, and a list of facts or of points or the experience's head left with none
-// goes with it; a gap among written words stays. A face that keeps the author's notes, as the text faces do, draws the
-// blocks whole. The blocks it is handed keep everything they had.
+// description, a role's technologies, the experience's or the projects' line or a technology put forward that holds
+// nothing but gaps still to fill is left out until its author fills it, and a list of facts or of points or the
+// experience's head left with none goes with it; a gap among written words stays. A face that keeps the author's
+// notes, as the text faces do, draws the blocks whole. The blocks it is handed keep everything they had.
 func WrittenBlocks(blocks []Block) []Block {
 	kept := make([]Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -37,9 +37,7 @@ func writtenBlock(block Block) (Block, bool) {
 		typed.Technologies = slices.DeleteFunc(slices.Clone(typed.Technologies), func(technology Technology) bool { return !written(technology.Used) })
 		return typed, len(typed.Line) > 0 || len(typed.Technologies) > 0
 	case Entry:
-		typed.Points = writtenPoints(typed.Points)
-		typed.Description = slices.DeleteFunc(slices.Clone(typed.Description), func(paragraph Paragraph) bool { return !written(paragraph.Spans) })
-		return typed, true
+		return writtenRole(typed), true
 	case Points:
 		typed.List = writtenPoints(typed.List)
 		return typed, len(typed.List) > 0
@@ -59,6 +57,16 @@ func writtenBlock(block Block) (Block, bool) {
 	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Side, Clip, Contents, Checks, Skills, Posts:
 	}
 	return block, true
+}
+
+// writtenRole is a role with its technologies, points and paragraphs of its description that are only gaps left out.
+func writtenRole(role Entry) Entry {
+	if !written(role.Technologies) {
+		role.Technologies = nil
+	}
+	role.Points = writtenPoints(role.Points)
+	role.Description = slices.DeleteFunc(slices.Clone(role.Description), func(paragraph Paragraph) bool { return !written(paragraph.Spans) })
+	return role
 }
 
 // WrittenFacts are the facts whose values hold a written word, in their order, as WrittenBlocks keeps them: a brief's

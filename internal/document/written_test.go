@@ -7,9 +7,9 @@ import (
 )
 
 // A document as a reader of the finished work sees it leaves out a fact, a point, a paragraph of a role's description,
-// the experience's or the projects' line or a technology put forward that holds nothing but gaps still to fill, and a
-// list of facts or of points or the experience's head left with none; a gap among written words stays, as does every
-// other block.
+// a role's technologies, the experience's or the projects' line or a technology put forward that holds nothing but
+// gaps still to fill, and a list of facts or of points or the experience's head left with none; a gap among written
+// words stays, as does every other block.
 func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	later := Fact{Label: "looking for", Value: []Span{Gap{Text: "[later]"}}}
 	where := Fact{Label: "where", Value: []Span{Text{Text: "Prague · "}, Gap{Text: "[remote?]"}}}
@@ -52,6 +52,11 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 			name:  "a paragraph of a description only a gap",
 			block: Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{gapParagraph, writtenParagraph}},
 			want:  []Block{Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{writtenParagraph}}},
+		},
+		{
+			name:  "a role's technologies only a gap",
+			block: Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: []Span{Gap{Text: "[technologies]"}}, Points: nil, Description: nil},
+			want:  []Block{Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: nil}},
 		},
 		{
 			name:  "the projects' line only a gap",

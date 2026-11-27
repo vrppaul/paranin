@@ -101,17 +101,17 @@ func (layout layout) otherWords(other document.OtherProject) tileWords {
 	top := slices.Concat(layout.fill(name, 0), layout.fill(layout.words(other.Tagline, kindMuted), 0))
 	foot := []line{}
 	if len(other.Stack) > 0 {
-		foot = append(blankLines(), layout.fill(faintNames(other.Stack), 0)...)
+		foot = append(blankLines(), layout.fill(faintParts(document.NameParts(other.Stack)), 0)...)
 	}
 	return tileWords{top: top, foot: foot}
 }
 
-// faintNames are names in a row, faint, each whole, the place mark between two: what a project is made of, or the
-// technologies a role was done with.
-func faintNames(names []string) []word {
-	groups := make([][]word, 0, len(names))
-	for _, name := range names {
-		groups = append(groups, []word{wordOf(name, kindFaint)})
+// faintParts are parts in a row, faint, each whole, the place mark between two: what a project is made of, or the
+// technologies a role was done with, which a gap still to fill may stand for, faint as every gap is.
+func faintParts(parts []document.Span) []word {
+	groups := make([][]word, 0, len(parts))
+	for _, part := range parts {
+		groups = append(groups, []word{wordOf(document.PlainText([]document.Span{part}), kindFaint)})
 	}
 	return faintlyMarked(groups)
 }

@@ -289,7 +289,7 @@ func (writer manualWriter) projectList(indent int, list document.ProjectList) []
 	for _, project := range list.Featured {
 		lines = append(lines, writer.projectTitle(indent, project.Name, project.Tagline)...)
 		lines = append(lines, paragraph(inner, 0, writer.words(project.Description))...)
-		lines = append(lines, paragraph(inner, 0, nameWords(project.Stack))...)
+		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack)))...)
 		lines = append(lines, paragraph(inner, 0, strings.Fields(writer.site.Address(project.Page, routes.FormatManual)))...)
 	}
 	for _, project := range list.Auxiliary {
@@ -311,13 +311,13 @@ func (writer manualWriter) projectTitle(indent int, name, tagline []document.Spa
 	return append([]string{""}, paragraph(indent, 0, joinedWords(dashWord, writer.words(name), writer.words(tagline)))...)
 }
 
-// nameWords are names in a line, as written, a dot between two: a role's technologies, what a project is made of.
-func nameWords(names []string) []string {
-	parts := make([][]string, 0, len(names))
-	for _, name := range names {
-		parts = append(parts, strings.Fields(name))
+// partWords are parts in a line, a dot between two: a role's technologies, what a project is made of.
+func (writer manualWriter) partWords(parts []document.Span) []string {
+	words := make([][]string, 0, len(parts))
+	for _, part := range parts {
+		words = append(words, writer.words([]document.Span{part}))
 	}
-	return joinedWords(dotWord, parts...)
+	return joinedWords(dotWord, words...)
 }
 
 // posts writes a group of the blog's list: a series' line and how many posts it holds, then each post, a blank line
@@ -382,7 +382,7 @@ func (writer manualWriter) listedAddress(target document.Target) string {
 func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
-	lines = append(lines, paragraph(indent+sectionIndent, 0, nameWords(entry.Technologies))...)
+	lines = append(lines, paragraph(indent+sectionIndent, 0, writer.partWords(entry.Technologies))...)
 	lines = append(lines, writer.bullets(indent+sectionIndent, entry.Points)...)
 	for _, passage := range entry.Description {
 		lines = append(append(lines, ""), paragraph(indent+sectionIndent, 0, writer.words(passage.Spans))...)

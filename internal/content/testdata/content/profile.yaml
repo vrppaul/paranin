@@ -106,7 +106,7 @@ skill_groups:
     skills:
       - {name: Rust, duration: learning, sources: [a hobby], learning: true}
       - {name: Go, duration: 3y, sources: [tidy-tool, a hobby]}
-      - {name: Shell scripts for the build machines, duration: 2y, sources: [Northwind, Southwind]}
+      - {name: Shell scripts for the build machines, duration: 2y, sources: [Northwind]}
   - title: Tools
     skills:
       - {name: Docker, duration: side, sources: [Northwind], learning: true}

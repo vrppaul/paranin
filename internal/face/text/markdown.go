@@ -413,7 +413,7 @@ func (writer markdownWriter) fact(fact document.Fact) string {
 func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth int) []string {
 	chunks = appendChunk(chunks, heading(depth, joined(dash, writer.spans(entry.Title), writer.spans(entry.Subtitle))))
 	chunks = appendLine(chunks, writer.text(periodText(entry.Period)))
-	chunks = appendChunk(appendLine(chunks, writer.names(entry.Technologies)), writer.points(entry.Points))
+	chunks = appendChunk(appendLine(chunks, writer.parts(entry.Technologies)), writer.points(entry.Points))
 	for _, passage := range entry.Description {
 		chunks = appendLine(chunks, writer.spans(passage.Spans))
 	}
@@ -429,11 +429,11 @@ func (writer markdownWriter) points(points []document.Point) string {
 	return list(items)
 }
 
-// names writes names in a line, as written, a dot between two: a role's technologies, what a project is made of.
-func (writer markdownWriter) names(names []string) string {
-	written := make([]string, 0, len(names))
-	for _, name := range names {
-		written = append(written, writer.text(name))
+// parts writes parts in a line, a dot between two: a role's technologies, what a project is made of.
+func (writer markdownWriter) parts(parts []document.Span) string {
+	written := make([]string, 0, len(parts))
+	for _, part := range parts {
+		written = append(written, writer.spans([]document.Span{part}))
 	}
 	return joined(dot, written...)
 }
@@ -447,7 +447,7 @@ func (writer markdownWriter) projectList(chunks []string, list document.ProjectL
 	for _, project := range list.Featured {
 		chunks = appendChunk(chunks, heading(depth, writer.spans([]document.Span{document.Link{Target: project.Page, Spans: project.Name}})))
 		chunks = appendLine(appendLine(chunks, writer.spans(project.Tagline)), writer.spans(project.Description))
-		chunks = appendLine(chunks, writer.names(project.Stack))
+		chunks = appendLine(chunks, writer.parts(document.NameParts(project.Stack)))
 	}
 	for _, project := range list.Auxiliary {
 		chunks = appendChunk(chunks, heading(depth, writer.spans([]document.Span{document.Link{Target: project.Repository, Spans: project.Name}})))

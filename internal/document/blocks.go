@@ -203,12 +203,14 @@ func (head ExperienceHead) Blocks() []Block {
 }
 
 // Entry is a role, work for an employer or a client, over a span of time, with what came of it: the technologies it
-// was done with, by name, its points, and its description, paragraphs that tell it at length.
+// was done with, its points, and its description, paragraphs that tell it at length.
 type Entry struct {
-	Period       Period
-	Title        []Span
-	Subtitle     []Span
-	Technologies []string
+	Period   Period
+	Title    []Span
+	Subtitle []Span
+	// Technologies are each a span a face joins and never breaks: a name as text, or the one gap still to fill where
+	// the profile names none
+	Technologies []Span
 	Points       []Point
 	Description  []Paragraph
 }

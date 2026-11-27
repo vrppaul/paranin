@@ -17,20 +17,21 @@ import (
 // résumé or of the index, the greeting before the author's name, the label of a way to reach the author, of what
 // gets a project or of what tells about it, the words of the links to its newest release and to its history, the
 // heading over a project's other projects and the way to them all, the word over where to write to the author, the
-// end of what still goes on, how long a skill was used where it was used on the side or is still being learnt, the
-// title of the TUI's health report, or a word of the page's frame: the name of its theme button, a command's button
-// that copies it: the word on it and the word it turns to once it has, the first screen's button that writes to the
-// author, the word on a project's clip that plays it, what each way a terminal reaches the site gives, which its hint
-// says, the blog's session, the labels of a post's facts, what a draft's version says it is, what the toast says once
-// a code block is copied, and the words of a post's series and the panes at its foot: where a part stands for the
-// reader, each side's name, what a side with none says, the panes' heading outside a series, the word before where the
-// post is discussed, and the name of its outline; and the blog's list: the line it opens with, its window in the foot
-// line, the way to it beside a post's other posts, the word before how it groups its posts, its grouping by year and
-// by series, and its group of the posts in no series; and a post's versions: the title of the window that lists them,
-// and the words that mark the current one and the one read; and the language: the label of a post's language, and the
-// locale Open Graph marks a page in; the manual's own words, the section of the manual its pages stand in and the
-// names of the sections each opens with and of the notes it ends with; what a translation older than its original says
-// of it; and the word in a widget's edge that says it runs.
+// end of what still goes on, how long a skill was used where it was used on the side or is still being learnt, the gap
+// a role's technologies stand as where no skill names its company, the title of the TUI's health report, or a word of
+// the page's frame: the name of its theme button, a command's button that copies it: the word on it and the word it
+// turns to once it has, the first screen's button that writes to the author, the word on a project's clip that plays
+// it, what each way a terminal reaches the site gives, which its hint says, the blog's session, the labels of a post's
+// facts, what a draft's version says it is, what the toast says once a code block is copied, and the words of a post's
+// series and the panes at its foot: where a part stands for the reader, each side's name, what a side with none says,
+// the panes' heading outside a series, the word before where the post is discussed, and the name of its outline; and
+// the blog's list: the line it opens with, its window in the foot line, the way to it beside a post's other posts, the
+// word before how it groups its posts, its grouping by year and by series, and its group of the posts in no series;
+// and a post's versions: the title of the window that lists them, and the words that mark the current one and the one
+// read; and the language: the label of a post's language, and the locale Open Graph marks a page in; the manual's own
+// words, the section of the manual its pages stand in and the names of the sections each opens with and of the notes
+// it ends with; what a translation older than its original says of it; and the word in a widget's edge that says it
+// runs.
 type Word int
 
 const (
@@ -56,6 +57,7 @@ const (
 	WordPresent
 	WordSide
 	WordLearning
+	WordTechnologiesToFill
 	WordResume
 	WordHealth
 	WordDarkTheme
@@ -173,74 +175,75 @@ func phraseForms() map[Phrase]phraseForm {
 // every Word, so a word added to the constants has its key here too.
 func wordKeys() map[Word]string {
 	return map[Word]string{
-		WordAbout:             "about",
-		WordGreeting:          "greeting",
-		WordExperience:        "experience",
-		WordProjects:          "projects",
-		WordSkills:            "skills",
-		WordMail:              "mail",
-		WordSSH:               "ssh",
-		WordRepository:        "repository",
-		WordInstall:           "install",
-		WordStack:             "stack",
-		WordRelease:           "release",
-		WordLatest:            "latest",
-		WordChangelog:         "changelog",
-		WordLicence:           "licence",
-		WordOtherProjects:     "other_projects",
-		WordAllProjects:       "all_projects",
-		WordContact:           "contact",
-		WordPresent:           "present",
-		WordSide:              "side",
-		WordLearning:          "learning",
-		WordResume:            "resume",
-		WordHealth:            "health",
-		WordDarkTheme:         "dark_theme",
-		WordCopy:              "copy",
-		WordCopied:            "copied",
-		WordWriteTo:           "write_to",
-		WordPlay:              "play",
-		WordSSHGives:          "ssh_gives",
-		WordSSHPostGives:      "ssh_post_gives",
-		WordSSHBlogGives:      "ssh_blog_gives",
-		WordReadingGives:      "reading_gives",
-		WordBlog:              "blog",
-		WordVersion:           "version",
-		WordDraft:             "draft",
-		WordTags:              "tags",
-		WordCopiedCode:        "copied_code",
-		WordSeries:            "series",
-		WordReading:           "reading",
-		WordNext:              "next",
-		WordSoon:              "soon",
-		WordPrevious:          "previous",
-		WordOlder:             "older",
-		WordNewer:             "newer",
-		WordFirstPart:         "first_part",
-		WordLastPart:          "last_part",
-		WordFirstPost:         "first_post",
-		WordNewestPost:        "newest_post",
-		WordOtherPosts:        "other_posts",
-		WordDiscuss:           "discuss",
-		WordContents:          "contents",
-		WordBlogLine:          "blog_line",
-		WordListWindow:        "list_window",
-		WordAllPosts:          "all_posts",
-		WordBy:                "by",
-		WordYears:             "years",
-		WordOutsideSeries:     "outside_series",
-		WordVersions:          "versions",
-		WordCurrent:           "current",
-		WordVersionRead:       "version_read",
-		WordLanguage:          "language",
-		WordLocale:            "locale",
-		WordSeriesGrouping:    "series_grouping",
-		WordManualSection:     "manual_section",
-		WordManualName:        "manual_name",
-		WordManualDescription: "manual_description",
-		WordManualNotes:       "manual_notes",
-		WordOutdated:          "outdated",
-		WordLive:              "live",
+		WordAbout:              "about",
+		WordGreeting:           "greeting",
+		WordExperience:         "experience",
+		WordProjects:           "projects",
+		WordSkills:             "skills",
+		WordMail:               "mail",
+		WordSSH:                "ssh",
+		WordRepository:         "repository",
+		WordInstall:            "install",
+		WordStack:              "stack",
+		WordRelease:            "release",
+		WordLatest:             "latest",
+		WordChangelog:          "changelog",
+		WordLicence:            "licence",
+		WordOtherProjects:      "other_projects",
+		WordAllProjects:        "all_projects",
+		WordContact:            "contact",
+		WordPresent:            "present",
+		WordSide:               "side",
+		WordLearning:           "learning",
+		WordTechnologiesToFill: "technologies_to_fill",
+		WordResume:             "resume",
+		WordHealth:             "health",
+		WordDarkTheme:          "dark_theme",
+		WordCopy:               "copy",
+		WordCopied:             "copied",
+		WordWriteTo:            "write_to",
+		WordPlay:               "play",
+		WordSSHGives:           "ssh_gives",
+		WordSSHPostGives:       "ssh_post_gives",
+		WordSSHBlogGives:       "ssh_blog_gives",
+		WordReadingGives:       "reading_gives",
+		WordBlog:               "blog",
+		WordVersion:            "version",
+		WordDraft:              "draft",
+		WordTags:               "tags",
+		WordCopiedCode:         "copied_code",
+		WordSeries:             "series",
+		WordReading:            "reading",
+		WordNext:               "next",
+		WordSoon:               "soon",
+		WordPrevious:           "previous",
+		WordOlder:              "older",
+		WordNewer:              "newer",
+		WordFirstPart:          "first_part",
+		WordLastPart:           "last_part",
+		WordFirstPost:          "first_post",
+		WordNewestPost:         "newest_post",
+		WordOtherPosts:         "other_posts",
+		WordDiscuss:            "discuss",
+		WordContents:           "contents",
+		WordBlogLine:           "blog_line",
+		WordListWindow:         "list_window",
+		WordAllPosts:           "all_posts",
+		WordBy:                 "by",
+		WordYears:              "years",
+		WordOutsideSeries:      "outside_series",
+		WordVersions:           "versions",
+		WordCurrent:            "current",
+		WordVersionRead:        "version_read",
+		WordLanguage:           "language",
+		WordLocale:             "locale",
+		WordSeriesGrouping:     "series_grouping",
+		WordManualSection:      "manual_section",
+		WordManualName:         "manual_name",
+		WordManualDescription:  "manual_description",
+		WordManualNotes:        "manual_notes",
+		WordOutdated:           "outdated",
+		WordLive:               "live",
 	}
 }
 

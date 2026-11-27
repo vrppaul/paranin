@@ -849,7 +849,7 @@ templ (writer PageWriter) entry(entry document.Entry, depth int) {
 			@heading(depth, unnamed, writer.titled(entry.Title, entry.Subtitle))
 			if len(entry.Technologies) > 0 {
 				<p class="entry-technologies">
-					@writer.wholeParts(document.NameParts(entry.Technologies))
+					@writer.wholeParts(entry.Technologies)
 				</p>
 			}
 			if len(entry.Points) > 0 {

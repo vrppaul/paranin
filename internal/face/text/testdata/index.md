@@ -43,7 +43,7 @@ Joined a team of four that ran a **message queue** for every service.
 
 01/2020 – 03/2023
 
-Shell scripts for the build machines
+[technologies]
 
 - Wrote the first parser
 - Kept the build green through three moves of the office, two mergers and one long winter of outages

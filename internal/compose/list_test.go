@@ -182,18 +182,18 @@ func TestTheListIsFilteredByEachTag(test *testing.T) {
 		groups   []seenGroup
 	}{
 		{
-			page: document.TagFilter("terminals"), subtitle: "posts tagged terminals",
+			page: document.PageOf(document.PageBlog).FilteredBy("terminals"), subtitle: "posts tagged terminals",
 			groups: []seenGroup{{title: "2026", name: "", line: "", count: "2 posts", posts: []seenListed{fixturePost, first}}},
 		},
 		{
-			page: document.TagFilter("tools"), subtitle: "posts tagged tools",
+			page: document.PageOf(document.PageBlog).FilteredBy("tools"), subtitle: "posts tagged tools",
 			groups: []seenGroup{
 				{title: "2026", name: "", line: "", count: "1 post", posts: []seenListed{first}},
 				{title: "2025", name: "", line: "", count: "1 post", posts: []seenListed{oldOne}},
 			},
 		},
 		{
-			page: document.TagFilter("reading"), subtitle: "posts tagged reading",
+			page: document.PageOf(document.PageBlog).FilteredBy("reading"), subtitle: "posts tagged reading",
 			groups: []seenGroup{{title: "2026", name: "", line: "", count: "1 post", posts: []seenListed{fixturePost}}},
 		},
 	}
@@ -222,8 +222,8 @@ func TestAListsHeadOffersItsFilters(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	lists := slices.Concat(site.Own.Lists, site.Own.Filtered)
 	whole := document.PageOf(document.PageBlog)
-	reading := document.Filter{Tag: "reading", Page: document.TagFilter("reading"), Current: false, WayOut: ""}
-	terminals := document.Filter{Tag: "terminals", Page: document.TagFilter("terminals"), Current: false, WayOut: ""}
+	reading := document.Filter{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""}
+	terminals := document.Filter{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""}
 	readingShown := document.Filter{Tag: "reading", Page: whole, Current: true, WayOut: "posts tagged reading, show all posts"}
 	cases := []struct {
 		name string
@@ -232,7 +232,7 @@ func TestAListsHeadOffersItsFilters(test *testing.T) {
 	}{
 		{name: "the list", page: whole, want: []document.Filter{reading, terminals}},
 		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []document.Filter{reading, terminals}},
-		{name: "filtered by a tag", page: document.TagFilter("reading"), want: []document.Filter{readingShown, terminals}},
+		{name: "filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []document.Filter{readingShown, terminals}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -270,12 +270,12 @@ func TestAListsPlacesAreItsPostsThenItsTagsThenItsSeries(test *testing.T) {
 		{Name: fixtureSeriesName, Kind: document.PlaceSeries, Page: bySeries, Section: fixtureSeriesName},
 	}
 	tagPlaces := []document.Place{
-		{Name: "reading", Kind: document.PlaceTag, Page: document.TagFilter("reading"), Section: ""},
-		{Name: "terminals", Kind: document.PlaceTag, Page: document.TagFilter("terminals"), Section: ""},
+		{Name: "reading", Kind: document.PlaceTag, Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Section: ""},
+		{Name: "terminals", Kind: document.PlaceTag, Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Section: ""},
 	}
 	filteredTagPlaces := []document.Place{
 		{Name: "reading", Kind: document.PlaceTag, Page: document.PageOf(document.PageBlog), Section: ""},
-		{Name: "terminals", Kind: document.PlaceTag, Page: document.TagFilter("terminals"), Section: ""},
+		{Name: "terminals", Kind: document.PlaceTag, Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Section: ""},
 	}
 	site := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay())
 	cases := []struct {
@@ -286,7 +286,7 @@ func TestAListsPlacesAreItsPostsThenItsTagsThenItsSeries(test *testing.T) {
 		{name: "by year, newest first", list: site.Own.Lists[0], want: slices.Concat([]document.Place{toolbox, read, first, loner}, tagPlaces, seriesPlaces)},
 		{name: "by series, by its groups", list: site.Own.Lists[1], want: slices.Concat([]document.Place{toolbox, first, read, loner}, tagPlaces, seriesPlaces)},
 		{
-			name: "filtered by a tag, which leads back to the list", list: fixtures.DocumentOf(test, site.Own.Filtered, document.TagFilter("reading")),
+			name: "filtered by a tag, which leads back to the list", list: fixtures.DocumentOf(test, site.Own.Filtered, document.PageOf(document.PageBlog).FilteredBy("reading")),
 			want: slices.Concat([]document.Place{read}, filteredTagPlaces, seriesPlaces[1:]),
 		},
 	}
@@ -324,14 +324,14 @@ func TestThePagesEditOpensAreTheProjectsThenTheBlogs(test *testing.T) {
 		{Place: document.Place{Name: "blog/5", Kind: document.PlacePost, Page: hidden, Section: ""}, Offered: false},
 		{Place: document.Place{Name: "blog/1", Kind: document.PlacePost, Page: read, Section: ""}, Offered: false},
 		{Place: document.Place{Name: "blog/reading-slowly/2026-11-10", Kind: document.PlaceVersion, Page: document.PostPage(fixturePostSlug).OlderVersion("2026-11-10"), Section: ""}, Offered: false},
-		{Place: document.Place{Name: "blog?tag=reading", Kind: document.PlaceList, Page: document.TagFilter("reading"), Section: ""}, Offered: false},
-		{Place: document.Place{Name: "blog?tag=terminals", Kind: document.PlaceList, Page: document.TagFilter("terminals"), Section: ""}, Offered: false},
+		{Place: document.Place{Name: "blog?tag=reading", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Section: ""}, Offered: false},
+		{Place: document.Place{Name: "blog?tag=terminals", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Section: ""}, Offered: false},
 		{Place: document.Place{Name: "ru/blog", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog).InLanguage(russian), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "ru/blog/series", Kind: document.PlaceList, Page: document.PageOf(document.PageBlogSeries).InLanguage(russian), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "ru/blog/" + fixturePostSlug, Kind: document.PlacePost, Page: read.InLanguage(russian), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "ru/blog/1", Kind: document.PlacePost, Page: read.InLanguage(russian), Section: ""}, Offered: false},
-		{Place: document.Place{Name: "ru/blog?tag=reading", Kind: document.PlaceList, Page: document.TagFilter("reading").InLanguage(russian), Section: ""}, Offered: false},
-		{Place: document.Place{Name: "ru/blog?tag=terminals", Kind: document.PlaceList, Page: document.TagFilter("terminals").InLanguage(russian), Section: ""}, Offered: false},
+		{Place: document.Place{Name: "ru/blog?tag=reading", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog).FilteredBy("reading").InLanguage(russian), Section: ""}, Offered: false},
+		{Place: document.Place{Name: "ru/blog?tag=terminals", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog).FilteredBy("terminals").InLanguage(russian), Section: ""}, Offered: false},
 	}
 	for _, blog := range SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), publicOnTheDay()).Blogs() {
 		if got := blog.Frame.Pages; !reflect.DeepEqual(got, want) {

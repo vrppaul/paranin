@@ -911,7 +911,7 @@ func TestTheListReadsAsItsGoldenMarkup(test *testing.T) {
 	}{
 		{page: document.PageOf(document.PageBlog), file: "blog.html"},
 		{page: document.PageOf(document.PageBlogSeries), file: "blog/series.html"},
-		{page: document.TagFilter("reading"), file: "filtered/tag-reading.html"},
+		{page: document.PageOf(document.PageBlog).FilteredBy("reading"), file: "filtered/tag-reading.html"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.file, func(test *testing.T) {
@@ -940,7 +940,7 @@ func TestAPageNotIndexedNamesNoAddress(test *testing.T) {
 		lacks []string
 	}{
 		{
-			name: "filtered by a tag", page: writer.List(fixtures.DocumentOf(test, lists, document.TagFilter("reading"))),
+			name: "filtered by a tag", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog).FilteredBy("reading"))),
 			holds: []string{noIndexTag, `<title>blog — posts tagged reading</title>`}, lacks: []string{`rel="canonical"`, `og:url`},
 		},
 		{
@@ -1028,7 +1028,7 @@ func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 			holds: []string{twitterSmallCard}, lacks: []string{"og:image", twitterLargeCard, "max-image-preview", `"image"`},
 		},
 		{
-			name: "a filtered list", page: writer.List(fixtures.DocumentOf(test, lists, document.TagFilter("reading"))),
+			name: "a filtered list", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog).FilteredBy("reading"))),
 			holds: []string{noIndexTag}, lacks: []string{"og:image", "twitter:card", "max-image-preview"},
 		},
 		{
@@ -1099,11 +1099,11 @@ func TestAHeadsFiltersLeadWhereTheyLead(test *testing.T) {
 	}{
 		{
 			name: "a list's tags", page: whole,
-			filters: []document.Filter{tagFilter("go", document.TagFilter("go")), tagFilter("rust", document.TagFilter("rust"))},
+			filters: []document.Filter{tagFilter("go", document.PageOf(document.PageBlog).FilteredBy("go")), tagFilter("rust", document.PageOf(document.PageBlog).FilteredBy("rust"))},
 			want:    `<ul class="tags"><li>` + tagLink("go", "/blog?tag=go") + `</li><li>` + tagLink("rust", "/blog?tag=rust") + `</li></ul>`,
 		},
 		{
-			name: "the tag shown, the way to the whole list", page: document.TagFilter("go"),
+			name: "the tag shown, the way to the whole list", page: document.PageOf(document.PageBlog).FilteredBy("go"),
 			filters: []document.Filter{{Tag: "go", Page: whole, Current: true, WayOut: "posts tagged go, show all posts"}},
 			want: `<ul class="tags"><li><a class="tag" href="/blog" aria-current="true" aria-label="posts tagged go, show all posts">` +
 				`<span class="tag-mark" aria-hidden="true">#</span>go</a></li></ul>`,
@@ -1166,7 +1166,7 @@ func TestTheSwitchMarksTheGroupingShown(test *testing.T) {
 			want: `<span class="switch"><a class="switch-way" href="/blog">years</a><a class="switch-way" href="/blog/series" aria-current="page">series</a></span>`,
 		},
 		{
-			name: "filtered", page: document.TagFilter("go"),
+			name: "filtered", page: document.PageOf(document.PageBlog).FilteredBy("go"),
 			want: `<span class="switch"><a class="switch-way" href="/blog" aria-current="true">years</a><a class="switch-way" href="/blog/series">series</a></span>`,
 		},
 	}

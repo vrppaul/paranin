@@ -107,7 +107,7 @@ func TestAPageShowsItsOwnCardOrItsPagesOrNone(test *testing.T) {
 		{name: "a tab of the résumé", site: site, page: resumeTab("experience"), want: document.PageOf(document.PageResume)},
 		{name: "a post", site: site, page: document.PostPage(fixturePostSlug), want: document.PostPage(fixturePostSlug)},
 		{name: "an older version", site: site, page: document.PostPage(fixturePostSlug).OlderVersion(olderVersion), want: none},
-		{name: "a filtered list", site: site, page: document.TagFilter("reading"), want: none},
+		{name: "a filtered list", site: site, page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: none},
 		{name: "a draft", site: drafts, page: document.PostPage(fixtureDraft), want: none},
 	}
 	for _, testCase := range cases {

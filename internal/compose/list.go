@@ -37,7 +37,7 @@ func (read blog) filtersOf() []listFilter {
 	filters := make([]listFilter, 0, len(read.tags))
 	for _, tag := range read.tags {
 		kept := slices.DeleteFunc(slices.Clone(read.newest), func(post content.Post) bool { return !slices.Contains(post.Tags, tag) })
-		filters = append(filters, listFilter{page: document.TagFilter(tag).InLanguage(translation), tag: tag, posts: kept})
+		filters = append(filters, listFilter{page: document.PageOf(document.PageBlog).FilteredBy(tag).InLanguage(translation), tag: tag, posts: kept})
 	}
 	return filters
 }
@@ -92,7 +92,7 @@ func (read blog) postFilters(post content.Post) []document.Filter {
 	for _, tag := range post.Tags {
 		leads := document.PageOf(document.PageNone)
 		if read.audience.lists(post) {
-			leads = document.TagFilter(tag).InLanguage(read.words.Translation())
+			leads = document.PageOf(document.PageBlog).FilteredBy(tag).InLanguage(read.words.Translation())
 		}
 		filters = append(filters, document.Filter{Tag: tag, Page: leads, Current: false, WayOut: ""})
 	}

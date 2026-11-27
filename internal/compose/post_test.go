@@ -730,8 +730,8 @@ func TestAPostsHeadHoldsItsFrontMatter(test *testing.T) {
 		Page: page, Number: 1, Language: "en",
 		Greeting: "", Title: textSpans("Reading slowly"), Subtitle: nil, Place: nil,
 		Filters: []document.Filter{
-			{Tag: "reading", Page: document.TagFilter("reading"), Current: false, WayOut: ""},
-			{Tag: "terminals", Page: document.TagFilter("terminals"), Current: false, WayOut: ""},
+			{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""},
+			{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""},
 		},
 		Lead: description, Version: nil, Project: nil,
 		Post: &document.PostPlace{
@@ -802,7 +802,7 @@ func TestAPostsTagsLeadToTheListWhereTheListsNameThePost(test *testing.T) {
 		status content.Status
 		leads  document.Page
 	}{
-		{name: "published", status: content.StatusPublished, leads: document.TagFilter("tools")},
+		{name: "published", status: content.StatusPublished, leads: document.PageOf(document.PageBlog).FilteredBy("tools")},
 		{name: "unlisted", status: content.StatusUnlisted, leads: document.PageOf(document.PageNone)},
 		{name: "a draft", status: content.StatusDraft, leads: document.PageOf(document.PageNone)},
 	}

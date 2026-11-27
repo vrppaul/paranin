@@ -136,7 +136,7 @@ func TestEachPageNamesTheFeedsThatFollowThePage(test *testing.T) {
 	}{
 		{name: "the list by year", page: document.PageOf(document.PageBlog), want: []string{blogFeed}},
 		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []string{blogFeed}},
-		{name: "the list filtered by a tag", page: document.TagFilter("reading"), want: []string{blogFeed}},
+		{name: "the list filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []string{blogFeed}},
 		{name: "a part of a series", page: document.PostPage(fixturePostSlug), want: []string{readingFeed, blogFeed}},
 		{name: "an unlisted part, whose page shows no series", page: document.PostPage("hidden"), want: []string{blogFeed}},
 		{name: "the résumé", page: document.PageOf(document.PageResume), want: []string{blogFeed}},

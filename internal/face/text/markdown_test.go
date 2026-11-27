@@ -122,7 +122,7 @@ func TestAFilteredListReadsAsItsGoldenText(test *testing.T) {
 		page document.Page
 		name string
 	}{
-		{page: document.TagFilter("reading"), name: "filtered/tag-reading"},
+		{page: document.PageOf(document.PageBlog).FilteredBy("reading"), name: "filtered/tag-reading"},
 	}
 	for _, testCase := range cases {
 		for _, written := range formats() {

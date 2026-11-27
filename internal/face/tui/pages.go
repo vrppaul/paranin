@@ -27,10 +27,10 @@ type readerPlace struct {
 	positions []tabPosition
 }
 
-// tabPosition is where a reader stands in a tab: how far down it they scrolled; on the blog's list the link the keys
-// stand on, counted from the link it opens on, so nought stands there as the list opens and the head's links before
-// its first tile count below it; and the section the command line last went to, by its anchor, none where it went to
-// none, as a page's address names the place a link went to.
+// tabPosition is where a reader stands in a tab: how far down it they scrolled; on a tab with links the link the keys
+// stand on, counted from the link it opens on, so nought stands there as the tab opens and the links before it, as the
+// list's head's before its first tile, count below it; and the section the command line last went to, by its anchor,
+// none where it went to none, as a page's address names the place a link went to.
 type tabPosition struct {
 	scroll int
 	link   int

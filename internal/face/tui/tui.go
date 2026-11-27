@@ -182,8 +182,8 @@ func themeOf(dark bool) look.Theme {
 	return look.ThemeLight
 }
 
-// relaid is the model with every tab laid out again for the terminal's size, then painted, each list scrolled to
-// keep the link the keys stand on in sight.
+// relaid is the model with every tab laid out again for the terminal's size, then painted, each tab with links
+// scrolled to keep the link the keys stand on in sight.
 func (model Model) relaid() Model {
 	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog))
 	model.laid = make([]laidTab, 0, len(model.tabs))
@@ -255,7 +255,7 @@ func wrapped(place, count int) int {
 	return (place%count + count) % count
 }
 
-// scrolledTo is the chosen tab scrolled to a line; on the blog's list, where the link the keys stand on goes out of
+// scrolledTo is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out of
 // sight, they stand on the link in sight nearest the line, the later of a row going down and the earlier going up.
 func (model Model) scrolledTo(line int) Model {
 	column := 0
@@ -265,7 +265,7 @@ func (model Model) scrolledTo(line int) Model {
 	return model.scrolledToward(line, spot{line: line, column: column})
 }
 
-// scrolledToward is the chosen tab scrolled to a line; on the blog's list, where the link the keys stand on goes out
+// scrolledToward is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out
 // of sight, they stand on the link in sight nearest a spot the move went to.
 func (model Model) scrolledToward(line int, near spot) Model {
 	model.positions = slices.Clone(model.positions)

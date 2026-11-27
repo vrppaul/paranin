@@ -11,7 +11,7 @@ const wheelLines = 3
 
 // clicked is the model after a press of a button of the mouse, as Neovim with mouse=nvi and tmux with mouse on take
 // it, in normal mode alone and from the left button alone: on the footer what the key its part names does, on a link
-// of the blog's list what Enter on it does. With the window of keys open any click closes it, as any key does, and does
+// a key goes to what Enter on it does. With the window of keys open any click closes it, as any key does, and does
 // nothing more, since the window hides what lies under it.
 func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 	switch model.keys.mode {
@@ -52,7 +52,7 @@ func (model Model) footerClicked(column int) (Model, tea.Cmd) {
 	return model, nil
 }
 
-// pageClicked is the model after a click on a row of the page and a column of it: on the blog's list, a link there
+// pageClicked is the model after a click on a row of the page and a column of it: on a tab with links, a link there
 // stood on, as j and k stand on it, and followed, as Enter follows it; nothing anywhere else.
 func (model Model) pageClicked(row, column int) (Model, tea.Cmd) {
 	if row < 0 || row >= model.frame.rows {
@@ -70,7 +70,7 @@ func (model Model) pageClicked(row, column int) (Model, tea.Cmd) {
 }
 
 // wheeled is the model after a step of the wheel, in normal mode alone: the page scrolled three lines down or up, as
-// the keys scroll it, which on the blog's list keeps the link the keys stand on in sight. Its left and right, and any
+// the keys scroll it, which on a tab with links keeps the link the keys stand on in sight. Its left and right, and any
 // button reported as a wheel's, do nothing.
 func (model Model) wheeled(wheel tea.Mouse) (Model, tea.Cmd) {
 	if model.keys.mode != modeNormal {

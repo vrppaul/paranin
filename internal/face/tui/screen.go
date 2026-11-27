@@ -252,7 +252,7 @@ func (model Model) paintedTab(place int) paintedTab {
 }
 
 // paintedPage paints a tab's lines, each match of the search it marks marked, the one its count names apart, and on
-// the blog's list the link the keys stand on.
+// a tab with links the link the keys stand on.
 func (model Model) paintedPage(place int) paintedPage {
 	laid := model.laid[place]
 	marked := markedLines(laid.lines, model.markedQuery(place))

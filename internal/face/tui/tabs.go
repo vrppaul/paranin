@@ -50,8 +50,8 @@ type tab struct {
 	body  tabBody
 }
 
-// laidTab is a tab laid out: its lines; on the blog's list the links a key goes to, in reading order, the head's then
-// the tiles', the place among them of the one the keys stand on as the list opens, and the groups whose names stay in
+// laidTab is a tab laid out: its lines; the links a key goes to, in reading order, none on a tab the keys scroll, and
+// the place among them of the one the keys stand on as the tab opens; on the blog's list the groups whose names stay in
 // sight while their tiles scroll; the column what stays in sight over the lines' left part ends at, gap and all, the
 // groups' names' column or a post's Outline's, where the tab has one; and the line each named section starts at, a
 // post's heading's and a series' group's, which a place of the page goes to; and on a post its Outline, none on any

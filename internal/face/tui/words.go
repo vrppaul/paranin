@@ -104,8 +104,8 @@ const (
 // where it is a link, and carrying the value y copies from its line where it is part of a fact's value; and, for a
 // kind painted in several colours, its tone: which of them it takes, the name's going along it, the swatches' round
 // the design's; and where it is a note's number citing the note, the note's number, by which a post's source stands
-// beside the line that cites it; and on the blog's list the page Enter opens where the keys stand on the link it is
-// part of, a way the head offers or a tile's title, no page on any other run.
+// beside the line that cites it; and on a tab with links the page Enter opens where the keys stand on the link it is
+// part of, as a way the list's head offers or a tile's title, no page on any other run.
 type run struct {
 	text        string
 	kind        kind
@@ -132,7 +132,7 @@ func linkRun(text string, shown kind, opens document.Page) run {
 	return linked
 }
 
-// opensPage is whether a run is part of a link of the blog's list, which Enter follows.
+// opensPage is whether a run is part of a link a key goes to, which Enter follows.
 func (piece run) opensPage() bool {
 	return piece.opens.Kind != document.PageNone
 }

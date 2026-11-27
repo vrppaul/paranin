@@ -478,9 +478,7 @@ func (frame Frame) SSHCommandTo(head document.Head) string {
 	if !page.InBlog() {
 		return sshCommand(frame.sshHost, anyUser)
 	}
-	if page.Kind == document.PageTagFilter {
-		page = document.PageOf(document.PageBlog).InLanguage(page.Translation)
-	}
+	page, _ = page.Unfiltered()
 	path := routes.Path(page, routes.FormatChosen)
 	if page.Kind == document.PagePost && page.Revision == "" {
 		path = routes.NumberPath(page.Translation, head.Number)
@@ -495,7 +493,7 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 	switch head.Page.Kind {
 	case document.PagePost:
 		gives = frame.sshPostGives
-	case document.PageBlog, document.PageBlogSeries, document.PageTagFilter:
+	case document.PageBlog, document.PageBlogSeries:
 		gives = frame.sshBlogGives
 	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills:
 	}

@@ -199,7 +199,7 @@ func partNumber(index int) int {
 
 // postPage is a post's page, its current version's, by its slug, in the language it is written in.
 func postPage(post content.Post) document.Page {
-	return document.Page{Kind: document.PagePost, Slug: post.Slug, Tab: "", Revision: "", Translation: post.Translation}
+	return document.PostPage(post.Slug).InLanguage(post.Translation)
 }
 
 // discussionLinks are where a post is discussed, each a link to the thread by its site's name.

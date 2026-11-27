@@ -185,7 +185,7 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 		return skillsOpening{head: head, blocks: blocks}
 	case document.PagePost:
 		return postBody{post: composed}
-	case document.PageBlog, document.PageBlogSeries, document.PageTagFilter:
+	case document.PageBlog, document.PageBlogSeries:
 		return listBody{head: head, groups: blocks}
 	case document.PageNone, document.PageResume, document.PageIndex:
 	}
@@ -198,8 +198,7 @@ func sectionBody(kind document.PageKind, blocks []document.Block) tabBody {
 	switch kind {
 	case document.PageResume:
 		return titledSection{blocks: blocks}
-	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills, document.PagePost, document.PageBlog, document.PageBlogSeries,
-		document.PageTagFilter:
+	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills, document.PagePost, document.PageBlog, document.PageBlogSeries:
 	}
 	return plainSection{blocks: blocks}
 }
@@ -310,7 +309,7 @@ func carriesCursor(kind document.PageKind) bool {
 	case document.PageResume:
 		return true
 	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills, document.PagePost,
-		document.PageBlog, document.PageBlogSeries, document.PageTagFilter:
+		document.PageBlog, document.PageBlogSeries:
 	}
 	return false
 }

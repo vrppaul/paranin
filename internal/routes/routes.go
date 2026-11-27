@@ -245,16 +245,18 @@ func FilePath(file document.File) string {
 	case document.PageProject:
 		return fileIn(projectPaths(file.Page.Slug), file.Name)
 	case document.PageNone, document.PageResume, document.PageIndex, document.PageHealth,
-		document.PageSkills, document.PageBlog, document.PageBlogSeries, document.PageTagFilter:
+		document.PageSkills, document.PageBlog, document.PageBlogSeries:
 	}
 	return ""
 }
 
-// Path is where a page, or a tab of it shown alone, is served in a format, in its language's folder where it is
-// translated (docs/FOUNDATION.md §5.4, Translations); empty where it is served in none: PageNone, the hidden pages (the
-// health report and the list of skills), the index in any format but markdown, or no format.
+// Path is where a page, or a tab of it shown alone, or a filtered view of either, is served in a format, in its
+// language's folder where it is translated (docs/FOUNDATION.md §5.4, Translations); empty where it is served in none:
+// PageNone, the hidden pages (the health report and the list of skills), the index in any format but markdown, a
+// filtered view of a kind no filter is read on, or no format.
 func Path(page document.Page, format Format) string {
-	return inLanguage(page.Translation, ownPath(page, format))
+	unfiltered, _ := page.Unfiltered()
+	return inLanguage(page.Translation, filtered(ownPath(unfiltered, format), page))
 }
 
 // ownPath is where a page is served in a format in the site's own language, as Path has it.
@@ -274,31 +276,46 @@ func ownPath(page document.Page, format Format) string {
 		return listPaths().inFormat(format)
 	case document.PageBlogSeries:
 		return paths{chosen: seriesList, files: seriesList}.inFormat(format)
-	case document.PageTagFilter:
-		return filtered(listPaths().inFormat(format), page.Slug)
 	}
 	return ""
 }
 
-// The key of the query the blog's list filtered by a tag is written in, /blog?tag=payments, the site's one address
-// with a query (docs/FOUNDATION.md §5.4, Series, tags and lists), and the mark that opens a query
+// The key of the query the blog's list filtered by a tag is written in, /blog?tag=payments (docs/FOUNDATION.md §5.4,
+// Series, tags and lists), and the mark that opens a query
 const (
 	tagKey     = "tag"
 	queryStart = "?"
 )
+
+// filterKey is the key of the query a filtered view of a page of a kind is written in; none for a kind no filter is
+// read on. exhaustive holds the switch to every kind.
+func filterKey(kind document.PageKind) string {
+	switch kind {
+	case document.PageBlog:
+		return tagKey
+	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth,
+		document.PageSkills, document.PagePost, document.PageBlogSeries:
+	}
+	return ""
+}
 
 // listPaths are where the blog's list by year is served, and every filter of it beside it, with its query.
 func listPaths() paths {
 	return paths{chosen: blogList, files: blogList}
 }
 
-// filtered is the path of the blog's list in a format, filtered by a tag in its query; none where the list has no
-// path in the format.
-func filtered(listPath, tag string) string {
-	if listPath == "" {
+// filtered is a page's path in a format with the filter a view of it is filtered by in its query, under its kind's
+// key: the path alone where the page is not filtered; none where it has no path in the format, or its kind reads no
+// filter.
+func filtered(path string, page document.Page) string {
+	key := filterKey(page.Kind)
+	switch {
+	case page.Filter == "":
+		return path
+	case path == "" || key == "":
 		return ""
 	}
-	return listPath + queryStart + url.Values{tagKey: {tag}}.Encode()
+	return path + queryStart + url.Values{key: {page.Filter}}.Encode()
 }
 
 // Asked is the address a request asked for as its reader wrote it, which the page of no page quotes back: its path as

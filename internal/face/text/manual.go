@@ -128,9 +128,10 @@ func detailsApart(blocks []document.Block) ([]document.Block, []document.Referen
 
 // pageName is what a page's manual is called: the site's own name for the résumé, its slug for a project's page and
 // a post, its path from the root for the blog's list, its folders joined by a hyphen (blog-series), and a filtered
-// list's the list's it filters, as man(1) names a page by its name and never by how it was asked for; the index,
+// view's the page's it filters, as man(1) names a page by its name and never by how it was asked for; the index,
 // served in markdown alone, and the hidden pages, served in neither, have no manual to name.
-func (writer manualWriter) pageName(page document.Page) string {
+func (writer manualWriter) pageName(shown document.Page) string {
+	page, _ := shown.Unfiltered()
 	switch page.Kind {
 	case document.PageResume:
 		return writer.site.Host()
@@ -138,9 +139,6 @@ func (writer manualWriter) pageName(page document.Page) string {
 		return page.Slug
 	case document.PageBlog, document.PageBlogSeries:
 		return strings.ReplaceAll(strings.TrimPrefix(routes.Path(page, routes.FormatChosen), pathRoot), pathRoot, nameJoint)
-	case document.PageTagFilter:
-		list, _ := page.Unfiltered()
-		return writer.pageName(list)
 	case document.PageNone, document.PageIndex, document.PageHealth, document.PageSkills:
 	}
 	return ""

@@ -181,11 +181,11 @@ func (around frame) sessionsOf(page document.Page) []session {
 // own address, the page whole to read in a terminal and as markdown, and its command line going to the page's own
 // places too.
 func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs document.Tabs, own []document.Place) footLine {
-	whole := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: "", Revision: "", Translation: shown.Translation}
+	whole := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: "", Filter: "", Revision: "", Translation: shown.Translation}
 	around := writer.frame
 	windows := []window{around.windowOf(firstWindowNumber, tabs.Opening.Slug, whole, shown)}
 	for _, tab := range tabs.Rest {
-		page := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: tab.Slug, Revision: "", Translation: shown.Translation}
+		page := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: tab.Slug, Filter: "", Revision: "", Translation: shown.Translation}
 		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, page, shown))
 	}
 	return footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)

@@ -65,7 +65,7 @@ func tabDocuments(composed document.Document) []document.Document {
 // description and feeds of its page's head.
 func tabHead(head document.Head, tab document.Tab) document.Head {
 	return document.Head{
-		Page:        document.Page{Kind: head.Page.Kind, Slug: head.Page.Slug, Tab: tab.Slug, Revision: "", Translation: head.Page.Translation},
+		Page:        document.TabPage(head.Page, tab.Title),
 		Number:      0,
 		Language:    head.Language,
 		Greeting:    "",
@@ -547,7 +547,7 @@ func projectPage(project content.Project) document.Page {
 	if project.Level != content.ProjectFeatured {
 		return document.PageOf(document.PageNone)
 	}
-	return document.Page{Kind: document.PageProject, Slug: project.Slug, Tab: "", Revision: "", Translation: ""}
+	return document.Page{Kind: document.PageProject, Slug: project.Slug, Tab: "", Filter: "", Revision: "", Translation: document.Untranslated}
 }
 
 // projectRepository is where a project's code lives, under the site's word for it; none where the project names no

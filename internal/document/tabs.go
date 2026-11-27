@@ -39,7 +39,7 @@ func TabsOf(composed Document) Tabs {
 		return resumeTabs(composed)
 	case PageNone, PageIndex, PageHealth, PageSkills:
 		return partedTabs(composed)
-	case PageProject, PagePost, PageBlog, PageBlogSeries, PageTagFilter:
+	case PageProject, PagePost, PageBlog, PageBlogSeries:
 	}
 	return Tabs{Opening: Opening{Tab: tabOf(composed.Head.Title, composed.Blocks), Brief: nil}, Rest: []Tab{}}
 }

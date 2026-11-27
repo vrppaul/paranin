@@ -410,7 +410,7 @@ func (writer PageWriter) Page(composed document.Document, record compose.Record,
 	page, title := head.Page, head.Title
 	var main templ.Component
 	if tab, isTab := tabNamed(tabs.Rest, shown); isTab {
-		page = document.Page{Kind: head.Page.Kind, Slug: head.Page.Slug, Tab: tab.Slug, Revision: "", Translation: head.Page.Translation}
+		page = document.Page{Kind: head.Page.Kind, Slug: head.Page.Slug, Tab: tab.Slug, Filter: "", Revision: "", Translation: head.Page.Translation}
 		title = joinedTitle(tab.Title, dash, head.Title)
 		main = writer.tabPart(head.Page.Kind, tab.Title, document.WrittenBlocks(tab.Blocks))
 	} else {
@@ -497,7 +497,7 @@ func openGraphTypeOf(kind document.PageKind) string {
 	case document.PagePost:
 		return articleType
 	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills,
-		document.PageBlog, document.PageBlogSeries, document.PageTagFilter:
+		document.PageBlog, document.PageBlogSeries:
 	}
 	return websiteType
 }

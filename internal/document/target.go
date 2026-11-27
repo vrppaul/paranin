@@ -15,13 +15,16 @@ type Address struct {
 	URL string
 }
 
-// Page is a page of the site, by its kind and slug, and the tab of it shown alone, or the older version of a post, in
-// the language it is translated into; the zero page is none.
+// Page is a page of the site, by its kind and slug, and the tab of it shown alone, the word a view of it is filtered
+// by, or the older version of a post, in the language it is translated into; the zero page is none.
 type Page struct {
 	Kind PageKind
 	Slug string
 	// Tab is the name of the tab shown alone (Tab.Slug); none where the page is shown whole
 	Tab string
+	// Filter is the word a view of the page is filtered by: a tag on the blog's list by year, a technology's slug on
+	// the experience tab; none where the page is not filtered
+	Filter string
 	// Revision is the older version of a post shown, by the day it came out as its revision's name writes it,
 	// YYYY-MM-DD; none for the current version, and on any other page
 	Revision string
@@ -51,28 +54,26 @@ const (
 	PageSkills
 	// PagePost is a post of the blog, by its slug; it has no tabs
 	PagePost
-	// PageBlog is the blog's list, its posts by year; it has no slug and no tabs
+	// PageBlog is the blog's list, its posts by year, or a view of it filtered by a tag; it has no slug and no tabs
 	PageBlog
 	// PageBlogSeries is the blog's list, its posts by series; it has no slug and no tabs
 	PageBlogSeries
-	// PageTagFilter is the blog's list by year filtered to the posts of a tag, by the tag; it has no tabs
-	PageTagFilter
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, a hidden page, the blog's
 // list by year or by series; PageNone's, no page.
 func PageOf(kind PageKind) Page {
-	return Page{Kind: kind, Slug: "", Tab: "", Revision: "", Translation: Untranslated}
+	return Page{Kind: kind, Slug: "", Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
 
 // PostPage is a post's page, its current version's, in the site's own language, by its slug.
 func PostPage(slug string) Page {
-	return Page{Kind: PagePost, Slug: slug, Tab: "", Revision: "", Translation: Untranslated}
+	return Page{Kind: PagePost, Slug: slug, Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
 
-// TagFilter is the blog's list filtered by a tag (docs/FOUNDATION.md §5.4, Series, tags and lists).
+// TagFilter is the blog's list by year filtered by a tag (docs/FOUNDATION.md §5.4, Series, tags and lists).
 func TagFilter(tag string) Page {
-	return Page{Kind: PageTagFilter, Slug: tag, Tab: "", Revision: "", Translation: Untranslated}
+	return Page{Kind: PageBlog, Slug: "", Tab: "", Filter: tag, Revision: "", Translation: Untranslated}
 }
 
 // OlderVersion is the older version of the post a page is, in its language, by its revision's name (docs/FOUNDATION.md
@@ -92,7 +93,7 @@ func (page Page) InLanguage(translation string) Page {
 // the blog's session, as tmux keeps a session apart. exhaustive holds the switch to every kind.
 func (page Page) InBlog() bool {
 	switch page.Kind {
-	case PagePost, PageBlog, PageBlogSeries, PageTagFilter:
+	case PagePost, PageBlog, PageBlogSeries:
 		return true
 	case PageNone, PageResume, PageProject, PageIndex, PageHealth, PageSkills:
 	}
@@ -100,27 +101,23 @@ func (page Page) InBlog() bool {
 }
 
 // OwnAddress is whether a page has an address of its own, which a link's preview shows (Head's Previewed and Indexed
-// name the pages that have none): a page a browser reads as a page of the site, but an older version of a post. No
-// page, the index and the hidden pages are read by no browser as one, and a filtered list is a view of the list.
+// name the pages that have none): a page a browser reads as a page of the site, but an older version of a post and a
+// filtered view, a view of the page it filters. No page, the index and the hidden pages are read by no browser as one.
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
 	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries:
-		return page.Revision == ""
-	case PageNone, PageIndex, PageHealth, PageSkills, PageTagFilter:
+		return page.Revision == "" && page.Filter == ""
+	case PageNone, PageIndex, PageHealth, PageSkills:
 	}
 	return false
 }
 
-// Unfiltered is the list a filtered list filters, the blog's list by year in its language, and whether the page is a
-// filtered list. exhaustive holds the switch to every kind.
+// Unfiltered is the page a filtered view filters, and whether the page is a filtered view.
 func (page Page) Unfiltered() (Page, bool) {
-	switch page.Kind {
-	case PageTagFilter:
-		return PageOf(PageBlog).InLanguage(page.Translation), true
-	case PageNone, PageResume, PageProject, PageIndex, PageHealth, PageSkills, PagePost, PageBlog, PageBlogSeries:
-	}
-	return page, false
+	filtered := page.Filter != ""
+	page.Filter = ""
+	return page, filtered
 }
 
 // Anchor is a section of a page of the site, by the page and the section's anchor (Section.Name): a heading of a post,

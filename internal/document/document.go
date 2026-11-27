@@ -108,8 +108,7 @@ func (head Head) CardPage() Page {
 	if !head.Previewed() {
 		return PageOf(PageNone)
 	}
-	whole := head.Page
-	whole.Tab = ""
+	whole, _ := head.Page.Whole()
 	return whole
 }
 

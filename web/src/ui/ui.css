@@ -1602,6 +1602,64 @@ a.tile-title:focus-visible {
   margin: 0;
 }
 
+/* where the experience's reader goes next (DESIGN.md, ExperienceEnd): rows of its grid, each under a quiet hairline,
+ * two rows of air above and below; a row's name bold in the heading's style in the dates' column, the way to more half
+ * a row under it, its parts across the other columns */
+.experience-end {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding-block: var(--row-2);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.end-name {
+  display: grid;
+  grid-column: when;
+  justify-items: start;
+  row-gap: var(--row-half);
+}
+
+.end-title {
+  margin: 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-line);
+}
+
+.end-more {
+  margin: 0;
+}
+
+/* the mail in the positions' column, the profiles a row under it; the button in the technologies' column, its top
+ * level with the mail's */
+.end-contact {
+  display: grid;
+  grid-column: positions;
+  justify-items: start;
+  row-gap: var(--row);
+}
+
+.end-write {
+  grid-column: technologies;
+  justify-self: start;
+}
+
+/* the projects' panes and the latest posts' tiles across both columns, in places of their own (.end-panes, below) */
+.end-panes,
+.end-posts {
+  grid-column: positions-start / technologies-end;
+}
+
+/* the blog's line muted, held to the measure, a row over the tiles, which stand half a row lower for the days set into
+ * their edge (.tiles) */
+.end-line {
+  max-width: var(--measure);
+  margin: 0 0 var(--row);
+  color: var(--muted);
+}
+
 /* on a phone the experience is one column, its three columns named on it: the line, then the technologies put forward;
  * each role's dates, its company, its title, the technologies it worked with on one line, a dot between two, its
  * points and the fold, half a row apart, the bar thinner in the narrow gutter */
@@ -1680,6 +1738,12 @@ a.tile-title:focus-visible {
   .position::before {
     left: calc(-1 * var(--cell));
     width: var(--span-thin);
+  }
+
+  /* each row of the end its name over its parts, a row apart */
+  .experience-end {
+    row-gap: var(--row);
+    padding-block: var(--row);
   }
 }
 
@@ -2926,8 +2990,9 @@ a.pick-row:hover {
   border-left-color: transparent;
 }
 
-/* a pane or a tile with nothing set into its edge stands its words a row from its top: a project's other projects, and
- * the projects' tiles on their tab */
+/* a pane or a tile with nothing set into its edge stands its words a row from its top: the projects at the experience's
+ * end, a project's other projects, and the projects' tiles on their tab */
+.end-panes > .pane,
 .project-end > .tile-grid > .pane,
 .featured-project,
 .auxiliary-project {
@@ -3537,6 +3602,25 @@ a.tile-title::after {
   }
 
   .latest .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the projects' panes and the latest posts' tiles at the experience's end (DESIGN.md, ExperienceEnd): as many in a row
+ * as hold a tile each, as the grid of tiles stands them, but no more than the projects' tab and the first screen stand
+ * in a row, so the tiles' edges meet the panes' above them and a project's name stays whole */
+.experience-end > .end-panes {
+  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--tile), 100%), 100% / var(--featured-projects)), 1fr));
+}
+
+.end-posts .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--tile), 100%), 100% / var(--latest-posts)), 1fr));
+}
+
+/* on a phone one under another, as every tile below the phone's width */
+@media (width < 53.75rem) {
+  .experience-end > .end-panes,
+  .end-posts .tiles {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -85,7 +85,7 @@ func filteredExperience(experience document.Experience, view document.Page, allR
 		roles[index].Technologies = currentAmong(role.Technologies, view)
 		roles[index].FilteredOut = !slices.ContainsFunc(role.Named(), func(technology document.Technology) bool { return technology.View == view })
 	}
-	return document.Experience{Head: head, Roles: roles}
+	return document.Experience{Head: head, Roles: roles, End: experience.End}
 }
 
 // currentAmong are a role's technologies with the one a view is filtered by marked current; the gap still to fill as

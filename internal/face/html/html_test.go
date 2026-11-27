@@ -507,7 +507,8 @@ func TestTheFirstScreenEndsWithTheLatestPosts(test *testing.T) {
 	ending.Head.Latest = &document.LatestPosts{
 		Title: textOf("blog"),
 		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: textOf("all posts")},
-		Posts: []document.LatestPost{fixtures.LatestPost("newest", newestDaysBefore), fixtures.LatestPost("older", olderDaysBefore)},
+		Line:  textOf("What I read."),
+		Posts: []document.ListedPost{fixtures.LatestPost("newest", newestDaysBefore), fixtures.LatestPost("older", olderDaysBefore)},
 	}
 	withPosts := fixtureWriter(test).Page(ending, blankPerson(), "")
 	newest := `<a class="tile-title" href="/blog/newest">` + "\n" + `<span class="edge">` + "\n" + `<span class="edge-name tile-edge">` + "\n" +
@@ -520,7 +521,7 @@ func TestTheFirstScreenEndsWithTheLatestPosts(test *testing.T) {
 	}{
 		{
 			name: "posts out", page: lined(withPosts),
-			holds: []string{`<h2 id="_latest-posts" class="latest-title">blog</h2>`, `<a href="/blog">all posts</a>`, newest + "\n</div>\n</li>"},
+			holds: []string{`<h2 id="_latest-posts" class="latest-title">blog</h2>`, `<a href="/blog">all posts</a>`, newest + " </div>\n</li>"},
 			lacks: []string{`class="tile-lead"`, `class="tile-foot"`},
 		},
 		{name: "none out", page: fixtureWriter(test).Page(plain, blankPerson(), ""), holds: nil, lacks: []string{`class="latest"`}},
@@ -656,6 +657,93 @@ func TestARolesDescriptionFoldsUnderItsPoints(test *testing.T) {
 			test.Errorf("the role %q holds a fold", southwind)
 		}
 	})
+}
+
+// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd), each row named by its heading: the mail,
+// which writes to the author, the profiles, each a link by its name, and the button that writes to the author; then,
+// after the way to every project, each project with a page of its own as a pane leading to its page; then, after the
+// way to the blog's list, the blog's line and each latest post as the list's tile, whole, leading to the post. No
+// projects where none has a page, and no blog where no post is out.
+func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
+	// how many days before the tests' day, 23 Nov 2026, the latest post came out
+	const newestDaysBefore = 2
+	contact := document.Contact{
+		Title:    textOf("contact"),
+		Mail:     document.Mail{Address: "mira@example.test"},
+		Profiles: []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: textOf("GitHub")}},
+	}
+	whole := document.ExperienceEnd{
+		Contact: contact,
+		Projects: &document.ProjectPanes{
+			Title: textOf("projects"),
+			All:   document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: textOf("all projects")},
+			List: []document.OtherProject{{
+				Name: textOf("tame-tool"), Tagline: textOf("Tames files."), Stack: []string{"Go"}, Page: document.Page{Kind: document.PageProject, Slug: "tame-tool", Tab: ""},
+			}},
+		},
+		Blog: &document.LatestPosts{
+			Title: textOf("blog"),
+			All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: textOf("all posts")},
+			Line:  textOf("What I read."),
+			Posts: []document.ListedPost{fixtures.LatestPost("newest", newestDaysBefore)},
+		},
+	}
+	withAll, withContact := experienceTabEnding(test, whole), experienceTabEnding(test, document.ExperienceEnd{Contact: contact, Projects: nil, Blog: nil})
+	cases := []struct {
+		name  string
+		page  string
+		holds []string
+		lacks []string
+	}{
+		{
+			name: "every row", page: withAll,
+			holds: []string{
+				`<div class="experience-end"><div class="end-name"><h2 class="end-title">contact</h2></div>`,
+				`<a class="mail mail-heading" href="mailto:mira@example.test">`,
+				`<p class="profiles"><a href="https://github.test/mira">GitHub</a></p>`,
+				`<button type="button" class="button-primary end-write">Write to me</button>`,
+				`<h2 class="end-title">projects</h2><p class="end-more"><a href="/projects">all projects</a></p>`,
+				`<a class="pane" href="/p/tame-tool"><span class="pane-title">tame-tool</span>`,
+				`<h2 class="end-title">blog</h2><p class="end-more"><a href="/blog">all posts</a></p>`,
+				`<p class="end-line">What I read.</p>`,
+				`<a class="tile-title" href="/blog/newest">`,
+				`<span class="tile-lead">About newest.</span>`,
+			},
+			lacks: nil,
+		},
+		{
+			name: "the contact alone", page: withContact,
+			holds: []string{`<h2 class="end-title">contact</h2>`},
+			lacks: []string{`>projects</h2>`, `class="pane"`, `>blog</h2>`, `class="tile-title"`},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			for _, want := range testCase.holds {
+				if !strings.Contains(testCase.page, want) {
+					test.Errorf("the page %q holds no %q", testCase.page, want)
+				}
+			}
+			for _, unwanted := range testCase.lacks {
+				if strings.Contains(testCase.page, unwanted) {
+					test.Errorf("the page %q holds %q", testCase.page, unwanted)
+				}
+			}
+		})
+	}
+}
+
+// experienceTabEnding is the experience's tab of a résumé a test builds by hand, of one role, ending as handed.
+func experienceTabEnding(test *testing.T, end document.ExperienceEnd) string {
+	about := document.Section{
+		Title:  textOf("About"),
+		Name:   "",
+		Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "now", Value: textOf("here")}}}},
+	}
+	experience := fixtures.RolesAlone(roleOf("Northwind", monthOf(2023, time.April), document.CurrentMonth{Text: "present"}))
+	experience.End = end
+	work := document.Section{Title: textOf("Experience"), Name: "", Blocks: []document.Block{experience}}
+	return fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "experience")
 }
 
 // The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact or a point that

@@ -87,14 +87,12 @@ templ (writer PageWriter) tiles(posts []document.ListedPost) {
 }
 
 // smallTiles are the latest posts under the résumé's first screen on the grid of tiles, each as a small tile
-// (DESIGN.md, LatestPosts): a tile holding its title's link alone, its day set into its edge.
-templ (writer PageWriter) smallTiles(posts []document.LatestPost) {
+// (DESIGN.md, LatestPosts): a tile of its title alone, its day set into its edge.
+templ (writer PageWriter) smallTiles(posts []document.ListedPost) {
 	<ol class="tiles tile-grid">
 		for _, post := range posts {
 			<li>
-				<div class="pane tile">
-					@writer.tileTitle(writer.tileEdge(nil, writer.day(post.Day)), post.Title, routes.Reference(post.Page, routes.FormatChosen))
-				</div>
+				@writer.tile(post.TitleAlone())
 			</li>
 		}
 	</ol>

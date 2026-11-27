@@ -91,6 +91,17 @@ func TestTheWholeExperienceFiltersNothing(test *testing.T) {
 	}
 }
 
+// A view of the experience filtered by a technology ends where the whole tab does: the filter keeps where its reader
+// goes next.
+func TestAViewOfTheExperienceEndsAsTheWholeTab(test *testing.T) {
+	resume := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages[0]
+	whole := as[document.Experience](test, fixtures.DocumentOf(test, resume.Tabs, experienceTab()).Blocks[0]).End
+	view := as[document.Experience](test, fixtures.DocumentOf(test, resume.Views, experienceTab().FilteredBy("docker")).Blocks[0]).End
+	if !reflect.DeepEqual(view, whole) {
+		test.Errorf("the view by docker ends with %+v, want the whole tab's %+v", view, whole)
+	}
+}
+
 // filtering is what a view of the experience marks: each technology its head puts forward, each role, and its way
 // back to every role.
 type filtering struct {

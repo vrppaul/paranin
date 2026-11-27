@@ -4,7 +4,8 @@ import "strings"
 
 // Phrases are every text of a document a face must show, in its order: the leaves of its spans, its labels, tags and
 // places, the word for what still goes on, and the words an older version of a post says a newer stands by; not the
-// head's greeting, which a face may leave out, nor the blog's latest posts, a hint of the blog a text face leaves out.
+// head's greeting, which a face may leave out, nor the blog's latest posts, a hint of the blog a text face leaves out,
+// nor the experience's end, where a reader of the page goes next (experiencePhrases).
 // A face that shows each phrase of the document it draws, whole or as WrittenBlocks leaves it, shows every fact of it,
 // which is what a test of every face holds it to.
 func Phrases(document Document) []string {
@@ -145,7 +146,8 @@ func factPhrases(phrases []string, facts []Fact) []string {
 }
 
 // experiencePhrases are what the experience says: its head's line, each technology it puts forward and how long it was
-// used, the way back to every role, then each role.
+// used, the way back to every role, then each role. Not its end, which a text face leaves out: its ways and its
+// projects stand in the résumé's own sections, and the blog's latest posts are a hint of the blog.
 func experiencePhrases(phrases []string, experience Experience) []string {
 	head := experience.Head
 	phrases = spanPhrases(phrases, head.Line)

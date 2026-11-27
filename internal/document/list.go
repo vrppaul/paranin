@@ -74,6 +74,13 @@ func (post ListedPost) InItsSeriesGroup() bool {
 	return len(post.Part) > 0 && len(post.Series) == 0
 }
 
+// TitleAlone is the post as a small tile names it (DESIGN.md, LatestPosts): whether it is out, and its title, with no
+// lead, place in a series or tags.
+func (post ListedPost) TitleAlone() ListedPost {
+	outside := Anchor{Page: PageOf(PageNone), Name: ""}
+	return ListedPost{Readiness: post.Readiness, Title: post.Title, Lead: nil, Part: nil, Series: nil, SeriesGroup: outside, Tags: nil}
+}
+
 // Readiness is whether a post the list names is out, to read at its page, or a part of a series still to come.
 //
 //sumtype:decl

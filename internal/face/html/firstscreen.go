@@ -48,7 +48,7 @@ func (writer PageWriter) tabPart(kind document.PageKind, title []document.Span, 
 // line, which runs to the day.
 func partsOf(briefed *document.Briefed, today time.Time) resumeParts {
 	return resumeParts{
-		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(), profiles: profilesOf(briefed.Ways),
+		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(), profiles: document.ProfilesOf(briefed.Ways),
 		career: careerDrawingOf(document.CareerOf(briefed.Roles, today)),
 	}
 }
@@ -78,17 +78,4 @@ func (writer PageWriter) linkLine(links []document.Link) templ.Component {
 		parts = append(parts, writer.span(link))
 	}
 	return templ.Join(parts...)
-}
-
-// profilesOf are the ways to the author's profiles, the ways whose value is one link to an address outside the site,
-// in their order, each a link by the way's label: not the mail, which heads the brief, nor a command to run.
-func profilesOf(ways []document.Fact) []document.Link {
-	profiles := []document.Link{}
-	for _, way := range ways {
-		link, isLink := document.LinkOf(way.Value)
-		if _, outside := link.Target.(document.Address); isLink && outside {
-			profiles = append(profiles, document.Link{Target: link.Target, Spans: []document.Span{document.Text{Text: way.Label}}})
-		}
-	}
-	return profiles
 }

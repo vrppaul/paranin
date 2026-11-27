@@ -15,8 +15,8 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
   ProjectList out plainly. The projects' line, `[the line you give your projects]` in the profile, is the author's
   words.
 - The experience tab's rest as `DESIGN.md` draws it (owner, 2026-11-26), a chunk each: the filter by a technology, a
-  technology a link, the address naming it, `show all roles`, the hover that marks it everywhere; its end,
-  ExperienceEnd, contact, projects and blog; then the TUI's experience, drawn on a capture of the TUI before its code,
+  technology a link, the address naming it, `show all roles`, the hover that marks it everywhere; then the TUI's
+  experience, drawn on a capture of the TUI before its code,
   until then the Experience laid out plainly. The words themselves, the experience's line and each role's technologies
   and description, come from a talk with the owner.
 - At 53.75 to about 60rem wide the foot line wraps to two rows, more than the command line's menu keeps back (`row_3`), so in a window under about 175px tall the menu's top row is cut. Keeping back the line's real height would need the script to measure it; rare enough to leave until a reader meets it.

@@ -116,6 +116,62 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	}
 }
 
+// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): under the site's word, the mail and each
+// profile by its name; then, where a project has a page of its own, under the site's word, the way to every project
+// and each such project as a pane, in the profile's order; no projects where none has a page.
+func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing.T) {
+	contact := document.Contact{
+		Title:    []document.Span{document.Text{Text: "contact"}},
+		Mail:     document.Mail{Address: "mira@example.test"},
+		Profiles: []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}}},
+	}
+	panes := &document.ProjectPanes{
+		Title: []document.Span{document.Text{Text: "projects"}},
+		All:   document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: []document.Span{document.Text{Text: "all projects"}}},
+		List: []document.OtherProject{
+			{
+				Name: []document.Span{document.Text{Text: "tidy-tool"}}, Tagline: []document.Span{document.Text{Text: "Tidies files."}},
+				Stack: []string{"Lua", "Penlight", "LPeg"}, Page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},
+			},
+			{
+				Name: []document.Span{document.Text{Text: "tame-tool"}}, Tagline: []document.Span{document.Text{Text: "Tames files."}},
+				Stack: []string{"Go"}, Page: document.Page{Kind: document.PageProject, Slug: "tame-tool", Tab: ""},
+			},
+		},
+	}
+	cases := []struct {
+		name     string
+		snapshot *content.Snapshot
+		want     document.ExperienceEnd
+	}{
+		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: document.ExperienceEnd{Contact: contact, Projects: panes, Blog: nil}},
+		{name: "no project with a page", snapshot: withNoProjectPage(test), want: document.ExperienceEnd{Contact: contact, Projects: nil, Blog: nil}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := experienceOf(test, Resume(testCase.snapshot, nil, nil)).End; !reflect.DeepEqual(got, testCase.want) {
+				test.Errorf("the experience ends with %+v, want %+v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// withNoProjectPage is the fixture content, loaded, with its one project of a page of its own left out.
+func withNoProjectPage(test *testing.T) *content.Snapshot {
+	test.Helper()
+	snapshot := *fixtures.LoadedContent(test)
+	snapshot.Profile.Projects.List = slices.DeleteFunc(slices.Clone(snapshot.Profile.Projects.List), func(project content.Project) bool {
+		return project.Level == content.ProjectFeatured
+	})
+	return &snapshot
+}
+
+// experienceOf is the one experience a résumé's experience section holds, or the test's end where it holds another.
+func experienceOf(test *testing.T, resume document.Document) document.Experience {
+	test.Helper()
+	return as[document.Experience](test, sectionTitled(test, resume, "Experience").Blocks[0])
+}
+
 // A role's months reach the document typed, so each face writes them its own way, and a role still held stays
 // current.
 func TestEachRoleKeepsItsPeriod(test *testing.T) {
@@ -615,10 +671,10 @@ type seenLatestPost struct {
 	page  document.Page
 }
 
-// The résumé's first screen ends with the blog's latest posts out in the site's language as its reader reads the site,
-// three at most, newest first, each by its day and its title alone, after the blog's name and the way to its list:
-// never a draft, an unlisted post or one that comes later than its reader; none where no post is out (DESIGN.md,
-// LatestPosts).
+// The résumé's first screen and its experience end with the blog's latest posts out in the site's language as its
+// reader reads the site, three at most, newest first, after the blog's name and the way to its list: never a draft, an
+// unlisted post or one that comes later than its reader; none where no post is out (DESIGN.md, LatestPosts and
+// ExperienceEnd).
 func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: content.StatusPublished, published: earliest, tags: "reading"},
@@ -653,7 +709,10 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), testCase.reader).Pages), document.PageOf(document.PageResume))
 			if got := seenLatestOf(resume.Head.Latest); !reflect.DeepEqual(got, testCase.want) {
-				test.Errorf("the latest posts = %+v, want %+v", got, testCase.want)
+				test.Errorf("the first screen's latest posts = %+v, want %+v", got, testCase.want)
+			}
+			if got := seenLatestOf(experienceOf(test, resume).End.Blog); !reflect.DeepEqual(got, testCase.want) {
+				test.Errorf("the experience's latest posts = %+v, want %+v", got, testCase.want)
 			}
 		})
 	}
@@ -666,9 +725,33 @@ func seenLatestOf(latest *document.LatestPosts) *seenLatest {
 	}
 	seen := &seenLatest{title: document.PlainText(latest.Title), all: document.PlainText(latest.All.Spans), list: latest.All.Target, posts: []seenLatestPost{}}
 	for _, post := range latest.Posts {
-		seen.posts = append(seen.posts, seenLatestPost{out: post.Day.Format(time.RFC3339), title: document.PlainText(post.Title), page: post.Page})
+		// a latest post is one out, by its readiness
+		out, _ := post.Readiness.(document.PostOut)
+		seen.posts = append(seen.posts, seenLatestPost{out: out.Published.Format(time.RFC3339), title: document.PlainText(post.Title), page: out.Page})
 	}
 	return seen
+}
+
+// The blog's latest posts are the newest its list by year names, each as the list names it, whole: its lead, where it
+// stands in its series and its tags, which the experience's end shows of it; and the blog's line, which it shows over
+// them (DESIGN.md, ExperienceEnd).
+func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
+	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
+	resume := fixtures.DocumentOf(test, DocumentsOf(site.Pages), document.PageOf(document.PageResume))
+	listed := []document.ListedPost{}
+	for _, block := range fixtures.DocumentOf(test, site.Own.Lists, document.PageOf(document.PageBlog)).Blocks {
+		group, _ := document.GroupOf(block)
+		listed = append(listed, group.Posts.List...)
+	}
+	want := &document.LatestPosts{
+		Title: []document.Span{document.Text{Text: "blog"}},
+		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: []document.Span{document.Text{Text: "all posts"}}},
+		Line:  []document.Span{document.Text{Text: "What the writer reads, and how."}},
+		Posts: listed,
+	}
+	if got := resume.Head.Latest; !reflect.DeepEqual(got, want) {
+		test.Errorf("the latest posts = %+v, want %+v", got, want)
+	}
 }
 
 // The résumé's head greets the reader before the author's name, in the site's words; a project's page does not.

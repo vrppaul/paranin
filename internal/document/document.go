@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 )
 
 // Document is one page as every face draws it.
@@ -80,21 +79,14 @@ func (location *Location) Parts() []string {
 	return slices.DeleteFunc([]string{location.BasedIn, location.WorksFrom}, func(part string) bool { return part == "" })
 }
 
-// LatestPosts are the blog's latest posts as the résumé's first screen hints at the blog (DESIGN.md, LatestPosts), no
-// part of the résumé, which a text face leaves out: the blog's name, the way to its list, and its latest posts out,
-// newest first.
+// LatestPosts are the blog's latest posts as the résumé hints at the blog, under its first screen (DESIGN.md,
+// LatestPosts) and at the experience's end (ExperienceEnd), no part of the résumé, which a text face leaves out: the
+// blog's name, the way to its list, its line, and its latest posts out, newest first, as its list by year names them.
 type LatestPosts struct {
 	Title []Span
 	All   Link
-	Posts []LatestPost
-}
-
-// LatestPost is a post out as a small tile under the résumé's first screen names it (DESIGN.md, LatestPosts): when it
-// came out, in the zone it was written in, its title alone, and its page.
-type LatestPost struct {
-	Day   time.Time
-	Title []Span
-	Page  Page
+	Line  []Span
+	Posts []ListedPost
 }
 
 // Previewed is whether a link's preview shows the page, its address and its card (DESIGN.md, Social cards): every page

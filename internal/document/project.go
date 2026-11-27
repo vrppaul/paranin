@@ -28,8 +28,8 @@ type Project struct {
 	Labels ProjectLabels
 }
 
-// OtherProject is another project of the author's as a project's page leads to it: its name, its tagline, what it is
-// made of, each name whole, and its page.
+// OtherProject is a project with a page of its own as a pane leads to it, at another project's page's end or the
+// experience's: its name, its tagline, what it is made of, each name whole, and its page.
 type OtherProject struct {
 	Name    []Span
 	Tagline []Span

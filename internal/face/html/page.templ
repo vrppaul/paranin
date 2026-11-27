@@ -741,7 +741,7 @@ templ linkHere(name string, words templ.Component) {
 }
 
 // experience is the experience tab's body on a grid of its own (DESIGN.md, Layout): its head, where it holds anything,
-// then each role as a row of the grid, newest first.
+// then each role as a row of the grid, newest first, then its end.
 templ (writer PageWriter) experience(experience document.Experience, depth int) {
 	<div class="experience">
 		if len(experience.Head.Line) > 0 || len(experience.Head.Technologies) > 0 {
@@ -750,6 +750,65 @@ templ (writer PageWriter) experience(experience document.Experience, depth int) 
 		for _, role := range experience.Roles {
 			@writer.position(role, depth)
 		}
+		@writer.experienceEnd(experience.End, depth)
+	</div>
+}
+
+// experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), rows of the experience's grid,
+// each named in the dates' column: the mail, heading as the brief's does, the profiles under it, and the primary
+// button, which does nothing until the form is there, as the first screen's; where a project has a page of its own,
+// each such project as a pane, as a project's page's end draws its others; where a post is out, the blog's line, then
+// its latest posts as its list draws them.
+templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
+	<div class="experience-end">
+		@writer.endName(depth, end.Contact.Title)
+		<div class="end-contact">
+			@writer.mailLink(end.Contact.Mail, true)
+			if len(end.Contact.Profiles) > 0 {
+				<p class="profiles">
+					@writer.linkLine(end.Contact.Profiles)
+				</p>
+			}
+		</div>
+		<button type="button" class="button-primary end-write">{ writer.frame.writeTo }</button>
+	</div>
+	if projects := end.Projects; projects != nil {
+		<div class="experience-end">
+			@writer.endName(depth, projects.Title) {
+				<p class="end-more">
+					@writer.span(projects.All)
+				</p>
+			}
+			<div class="tile-grid end-panes">
+				for _, project := range projects.List {
+					@writer.otherPane(project)
+				}
+			</div>
+		</div>
+	}
+	if blog := end.Blog; blog != nil {
+		<div class="experience-end">
+			@writer.endName(depth, blog.Title) {
+				<p class="end-more">
+					@writer.span(blog.All)
+				</p>
+			}
+			<div class="end-posts">
+				<p class="end-line">
+					@writer.spans(blog.Line)
+				</p>
+				@writer.tiles(blog.Posts)
+			</div>
+		</div>
+	}
+}
+
+// endName is a row's name at the experience's end, in the dates' column (DESIGN.md, ExperienceEnd): its heading, a
+// company's level, then the way to more where the row has one.
+templ (writer PageWriter) endName(depth int, title []document.Span) {
+	<div class="end-name">
+		@headingWith(depth, templ.Attributes{classAttribute: endTitleClasses}, writer.spans(title))
+		{ children... }
 	</div>
 }
 

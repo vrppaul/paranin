@@ -1,7 +1,8 @@
 # The site's own words in English, which every face shows beside the facts: the titles of the résumé's
 # sections and of the index's, the greeting before the author's name, the labels of the ways to reach the author
 # and of what gets a project and tells about it, the links to its newest release and its history, the heading over
-# a project's other projects and the way to them all, the word over where to write to the author, the end of what
+# a project's other projects and the way to them all, the word over the author's own projects where the experience
+# ends, the word over where to write to the author, the end of what
 # still goes on, how long a skill was used where the profile says `side` or `learning`, the gap a role's technologies
 # stand as where no skill's sources name its company, filled by naming it there, the way back to every role from the
 # experience filtered by a technology, the title of the TUI's health
@@ -48,6 +49,7 @@ changelog: changelog
 licence: licence
 other_projects: Other projects
 all_projects: all projects
+own_projects: projects
 contact: contact
 present: present
 side: side

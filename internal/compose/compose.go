@@ -95,17 +95,19 @@ func projectsWithPages(projects []content.Project) []content.Project {
 
 // Resume is the résumé as one document: its head, naming the feeds a reader handed the site's address finds and ending
 // its first screen with the blog's latest posts handed it, then three sections, each under the site's word for it, as
-// a reader asks of an author: about them and how to reach them, their experience, and their projects (DESIGN.md,
-// Pages).
+// a reader asks of an author: about them and how to reach them, their experience, ending where its reader goes next
+// with the same latest posts, and their projects (DESIGN.md, Pages).
 func Resume(snapshot *content.Snapshot, feeds []document.Link, latest *document.LatestPosts) document.Document {
 	profile, words := snapshot.Profile, snapshot.Own.Words
 	titles := resumeTitlesOf(words)
 	tabs := workTabsOf(titles)
+	reach := ways(profile.Person, profile.Site, words)
+	end := experienceEnd(profile, words, reach, tabs.projects, latest)
 	return document.Document{
 		Head: resumeHead(profile, words, tabs, feeds, latest),
 		Blocks: []document.Block{
-			aboutSection(profile, words, titles.about),
-			experienceSection(profile.Experience, profile.SkillGroups, words, titles.experience, tabs.experience),
+			aboutSection(profile, reach, titles.about),
+			experienceSection(profile.Experience, profile.SkillGroups, words, titles.experience, tabs.experience, end),
 			projectsSection(profile.Projects, titles.projects),
 		},
 	}
@@ -170,14 +172,14 @@ func headlineSpans(person content.Person, tabs workTabs) []document.Span {
 
 // aboutSection is the section about the author under its title: the summary, the facts, then the ways to reach them,
 // which the first screen places as each face chooses.
-func aboutSection(profile content.Profile, words content.Words, title []document.Span) document.Section {
+func aboutSection(profile content.Profile, reach []document.Fact, title []document.Span) document.Section {
 	return document.Section{
 		Title: title,
 		Name:  "",
 		Blocks: []document.Block{
 			document.Paragraph{Spans: markedSpans(profile.Summary)},
 			document.Facts{Kind: document.FactsDetails, List: factList(profile.Facts)},
-			document.Facts{Kind: document.FactsWays, List: ways(profile.Person, profile.Site, words)},
+			document.Facts{Kind: document.FactsWays, List: reach},
 		},
 	}
 }
@@ -272,9 +274,11 @@ func ways(person content.Person, site content.Site, words content.Words) []docum
 }
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
-// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with. Each
-// technology a role names leads to the experience's tab filtered by it.
-func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page) document.Section {
+// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with; then
+// its end, handed it. Each technology a role names leads to the experience's tab filtered by it.
+func experienceSection(
+	experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page, end document.ExperienceEnd,
+) document.Section {
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
 		roles = append(roles, document.Entry{
@@ -288,7 +292,33 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 		})
 	}
 	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words, roles), AllRoles: nil}
-	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles}}}
+	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles, End: end}}}
+}
+
+// experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), each part under the site's word:
+// the mail and the profiles among the ways to reach the author; the projects with a page of their own and the way to
+// them all, none where no project has a page; and the blog's latest posts handed it.
+func experienceEnd(profile content.Profile, words content.Words, reach []document.Fact, projectsTab document.Page, latest *document.LatestPosts) document.ExperienceEnd {
+	contact := document.Contact{
+		Title:    textSpans(words.Text(content.WordContact)),
+		Mail:     document.Mail{Address: profile.Person.Email},
+		Profiles: document.ProfilesOf(reach),
+	}
+	return document.ExperienceEnd{Contact: contact, Projects: projectPanes(profile.Projects.List, words, projectsTab), Blog: latest}
+}
+
+// projectPanes are the projects with a page of their own as panes, in the profile's order, under the site's word for
+// them, after the way to them all on their tab; none where no project has a page.
+func projectPanes(projects []content.Project, words content.Words, projectsTab document.Page) *document.ProjectPanes {
+	withPages := projectsWithPages(projects)
+	if len(withPages) == 0 {
+		return nil
+	}
+	panes := make([]document.OtherProject, 0, len(withPages))
+	for _, project := range withPages {
+		panes = append(panes, projectPane(project))
+	}
+	return &document.ProjectPanes{Title: textSpans(words.Text(content.WordOwnProjects)), All: allProjects(projectsTab, words), List: panes}
 }
 
 // technologiesOf are the skills whose sources name a company, each by its name, in the profile's order of groups and
@@ -509,7 +539,7 @@ func projectPart(project content.Project, profile content.Profile, words content
 		Release:      projectRelease(project.Release, words),
 		Licence:      project.Licence,
 		Others:       otherProjects(project, profile.Projects.List),
-		AllProjects:  document.Link{Target: projectsTab, Spans: textSpans(words.Text(content.WordAllProjects))},
+		AllProjects:  allProjects(projectsTab, words),
 		Mail:         document.Mail{Address: profile.Person.Email},
 		Labels: document.ProjectLabels{
 			Install: words.Text(content.WordInstall),
@@ -522,19 +552,27 @@ func projectPart(project content.Project, profile content.Profile, words content
 	}
 }
 
+// allProjects is the way to every project, the résumé's tab of them, by the site's words.
+func allProjects(projectsTab document.Page, words content.Words) document.Link {
+	return document.Link{Target: projectsTab, Spans: textSpans(words.Text(content.WordAllProjects))}
+}
+
 // otherProjects are the projects with a page of their own a project's page leads to, in the profile's order, the
-// project itself left out: each by its name, its tagline, what it is made of and its page.
+// project itself left out, each as a pane.
 func otherProjects(project content.Project, projects []content.Project) []document.OtherProject {
 	others := []document.OtherProject{}
 	for _, other := range projectsWithPages(projects) {
-		if other.Slug == project.Slug {
-			continue
+		if other.Slug != project.Slug {
+			others = append(others, projectPane(other))
 		}
-		others = append(others, document.OtherProject{
-			Name: markedSpans(other.Name), Tagline: markedSpans(other.Tagline), Stack: projectMadeOf(other), Page: projectPage(other),
-		})
 	}
 	return others
+}
+
+// projectPane is a project with a page of its own as a pane leads to it: by its name, its tagline, what it is made of
+// and its page.
+func projectPane(project content.Project) document.OtherProject {
+	return document.OtherProject{Name: markedSpans(project.Name), Tagline: markedSpans(project.Tagline), Stack: projectMadeOf(project), Page: projectPage(project)}
 }
 
 // projectInstall is a project's install: its command and the other ways, each note as prose; none where the profile

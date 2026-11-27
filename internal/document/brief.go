@@ -39,6 +39,19 @@ func (briefed *Briefed) OtherWays() []Fact {
 	return briefed.Ways[1:]
 }
 
+// ProfilesOf are the ways to the author's profiles, the ways whose value is one link to an address outside the site,
+// in their order, each a link by the way's label: not the mail, nor a command to run.
+func ProfilesOf(ways []Fact) []Link {
+	profiles := []Link{}
+	for _, way := range ways {
+		link, isLink := LinkOf(way.Value)
+		if _, outside := link.Target.(Address); isLink && outside {
+			profiles = append(profiles, Link{Target: link.Target, Spans: []Span{Text{Text: way.Label}}})
+		}
+	}
+	return profiles
+}
+
 // BriefOf is sections read for their brief, the first details the first section holds; nothing where it holds none,
 // so the ways to reach the author never stand in for it.
 func BriefOf(sections []Section) *Briefed {

@@ -270,22 +270,24 @@ func partInItsGroup(part listedPart, number int, group document.Anchor, words co
 	return listed
 }
 
-// latestPosts are the blog's latest posts as the résumé's first screen names them (DESIGN.md, LatestPosts): the blog's
-// name and the way to its list by year, in its words, then the latest posts its lists name, newest first, each when it
-// came out, its title and its page, as a small tile holds it; none where the lists name none.
+// latestPosts are the blog's latest posts as the résumé names them, under its first screen and at its experience's end
+// (DESIGN.md, LatestPosts and ExperienceEnd): the blog's name, the way to its list by year and its line, in its words,
+// then the latest posts its lists name, newest first, each as its list by year names it; none where the lists name
+// none.
 func (read blog) latestPosts() *document.LatestPosts {
 	if len(read.newest) == 0 {
 		return nil
 	}
-	posts := make([]document.LatestPost, 0, look.LatestPosts)
-	for _, post := range read.newest[:min(look.LatestPosts, len(read.newest))] {
-		posts = append(posts, document.LatestPost{Day: post.Published.At(), Title: textSpans(post.Title), Page: postPage(post)})
-	}
 	words := read.words
+	posts := make([]document.ListedPost, 0, look.LatestPosts)
+	for _, post := range read.newest[:min(look.LatestPosts, len(read.newest))] {
+		posts = append(posts, read.listedOutside(post, words))
+	}
 	list := document.PageOf(document.PageBlog).InLanguage(words.Translation())
 	return &document.LatestPosts{
 		Title: textSpans(words.Text(content.WordBlog)),
 		All:   document.Link{Target: list, Spans: textSpans(words.Text(content.WordAllPosts))},
+		Line:  textSpans(words.Text(content.WordBlogLine)),
 		Posts: posts,
 	}
 }

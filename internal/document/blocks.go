@@ -172,10 +172,36 @@ const (
 )
 
 // Experience is the author's work as one, the experience tab's (DESIGN.md, ExperienceHead and Position): its head,
-// then each role in the profile's order, newest first.
+// then each role in the profile's order, newest first, then its end.
 type Experience struct {
 	Head  ExperienceHead
 	Roles []Entry
+	End   ExperienceEnd
+}
+
+// ExperienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), which a face that writes the
+// ways and the projects in sections of their own leaves out: the ways to reach the author; the projects with a page of
+// their own, none where no project has one; and the blog's latest posts, none where no post is out.
+type ExperienceEnd struct {
+	Contact  Contact
+	Projects *ProjectPanes
+	Blog     *LatestPosts
+}
+
+// Contact is the ways to reach the author as the experience's end names them, under the site's word for them: the
+// mail, then the author's profiles, each a link by its name.
+type Contact struct {
+	Title    []Span
+	Mail     Mail
+	Profiles []Link
+}
+
+// ProjectPanes are the projects with a page of their own as the experience's end names them, under the site's word for
+// them: the way to every project, then each a pane, in the profile's order.
+type ProjectPanes struct {
+	Title []Span
+	All   Link
+	List  []OtherProject
 }
 
 // ExperienceHead is what the author's experience opens with (DESIGN.md, ExperienceHead): its line, the one thing a

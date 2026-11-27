@@ -30,7 +30,7 @@ func windowKeys() []string {
 }
 
 // keyNotes are the rows of the window of keys on a tab, the keys of normal mode in the order a reader learns them: on
-// the blog's list j and k go from link to link, its ways, its tags and its posts, and Enter follows one; the keys
+// a tab with links j and k go from link to link, as the list's ways, tags and posts, and Enter follows one; the keys
 // between tabs only where more than one tab shows; and what q does on the tab's page. The arrows, Home, End, Shift+Tab
 // and Ctrl+C, which only stand in for keys the window names, are left out.
 func (model Model) keyNotes(place int) []hint {

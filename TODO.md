@@ -5,8 +5,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 ## The foundation
 
 - The faces, each its own commit (§8, step 5): the rest of `face/tui`: `:hire` once the form and the CV are there, since without them it repeats the ways the résumé opens with. Each reads the first version under _old/tree while the face is written, or in the archive where _old/tree lacks it (the TUI), and deletes what it replaces; the archive `paranin-first-version-2026-11-01.tar.gz` beside the repository keeps it whole.
-- The TUI's first screen leads inside the TUI (owner, 2026-11-27): `backend services` and `tools` to their tabs, a
-  small tile of the latest posts to its post in the blog's session, where today each opens its web address.
 - The page (§8, step 6), each part landing with its first user (D18), in this order:
   - The form's salary range, an island, waits for `inbox` (step 10).
 - A project's page as `DESIGN.md` draws it (owner, 2026-11-26): the projects' words from their READMEs, their links,

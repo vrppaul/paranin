@@ -12,7 +12,8 @@ import (
 const keyWindowHeight = 17
 
 // A question mark or a space opens the window of keys over the page, which names the keys of normal mode and what
-// each does, the tabs a number chooses among them, and how the window closes.
+// each does, the tabs a number chooses among them, and how the window closes: so on the experience tab, which holds no
+// link.
 func TestTheWindowOfKeysNamesTheKeys(test *testing.T) {
 	rows := []string{
 		"esc close", "j k", "line down / up", "gg G", "top / bottom", "h l", "tab before / after",
@@ -21,7 +22,7 @@ func TestTheWindowOfKeysNamesTheKeys(test *testing.T) {
 	}
 	for _, key := range []string{"?", "space"} {
 		test.Run(key, func(test *testing.T) {
-			above := aboveTheFooter(screenOf(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), key)))
+			above := aboveTheFooter(screenOf(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), append(toExperience(), key)...)))
 			for _, want := range rows {
 				if !strings.Contains(above, want) {
 					test.Errorf("after %s the page =\n%s\nwant the window to hold %q", key, above, want)
@@ -31,8 +32,9 @@ func TestTheWindowOfKeysNamesTheKeys(test *testing.T) {
 	}
 }
 
-// The window of keys names the keys of the tab shown: on the blog's list j and k go from link to link and Enter
-// follows one; where the list shows alone, no key between tabs; beside a post, the keys between the two.
+// The window of keys names the keys of the tab shown: on the résumé's first screen and the blog's list j and k go from
+// link to link and Enter follows one; where the list shows alone, no key between tabs; beside a post, the keys between
+// the two.
 func TestTheWindowOfKeysNamesTheKeysOfTheTabShown(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -41,6 +43,7 @@ func TestTheWindowOfKeysNamesTheKeysOfTheTabShown(test *testing.T) {
 		holds []string
 		lacks []string
 	}{
+		{name: "the résumé's first screen", user: "", keys: []string{"?"}, holds: []string{"link after / before", "follow the link", "go to a tab"}, lacks: []string{"line down / up"}},
 		{name: "the list alone", user: "blog", keys: []string{"?"}, holds: []string{"link after / before", "follow the link", "close"}, lacks: []string{"line down / up", "go to a tab", "tab before / after"}},
 		{name: "the list beside a post", user: "blog/1", keys: []string{"h", "?"}, holds: []string{"link after / before", "1-2", "go to a tab"}, lacks: []string{"line down / up"}},
 		{name: "the post", user: "blog/1", keys: []string{"?"}, holds: []string{"line down / up", "1-2", "go to a tab"}, lacks: []string{"link after / before", "follow the link"}},

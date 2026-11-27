@@ -104,8 +104,9 @@ const (
 // where it is a link, and carrying the value y copies from its line where it is part of a fact's value; and, for a
 // kind painted in several colours, its tone: which of them it takes, the name's going along it, the swatches' round
 // the design's; and where it is a note's number citing the note, the note's number, by which a post's source stands
-// beside the line that cites it; and on a tab with links the page Enter opens where the keys stand on the link it is
-// part of, as a way the list's head offers or a tile's title, no page on any other run.
+// beside the line that cites it; and the page of the site the link it is part of leads to, the spaces between the
+// link's words too, which Enter opens where the keys stand on it on a tab that walks its links, no page on any other
+// run.
 type run struct {
 	text        string
 	kind        kind
@@ -149,7 +150,7 @@ type word struct {
 }
 
 // words are the words of spans read as a kind of text: marks become runs of their own kind, a link carries its
-// address, and a command stays one word, its spaces and all, so it never breaks.
+// address and, to a page of the site, the page, and a command stays one word, its spaces and all, so it never breaks.
 func (layout layout) words(spans []document.Span, base kind) []word {
 	return layout.formWords(spans, plainRun("", base))
 }
@@ -209,6 +210,9 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 		case document.Link:
 			linked := form
 			linked.address = reader.site.Address(typed.Target, routes.FormatChosen)
+			if page, isPage := typed.Target.(document.Page); isPage {
+				linked.opens = page
+			}
 			reader.read(typed.Spans, linked)
 		case document.Emphasis:
 			stressed := form
@@ -243,7 +247,7 @@ func (reader *wordReader) letters(text string, form run) {
 	for _, letter := range text {
 		if unicode.IsSpace(letter) {
 			reader.end()
-			reader.current.spaceBefore.highlighted = form.highlighted
+			reader.current.spaceBefore.highlighted, reader.current.spaceBefore.opens = form.highlighted, form.opens
 			continue
 		}
 		reader.keep(string(letter), form)

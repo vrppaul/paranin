@@ -54,8 +54,9 @@ const (
 
 // about lays out the résumé's opening as neofetch prints a system: the name's column, the greeting and the name,
 // beside the brief where the page has room for both, above it where not; then the career's line, the lead, and the
-// blog's latest posts.
-func (layout layout) about(opening briefOpening) []line {
+// blog's latest posts. Its links lead inside the TUI, as the blog's list's do (DESIGN.md, The TUI): the lead's kinds of
+// work to their tabs, the way to the blog's list, each post's tile.
+func (layout layout) about(opening briefOpening) laidTab {
 	parts := layout.headParts(opening.head)
 	name := layout.nameColumn(slices.Concat(parts.greeting, blankLines()), document.PlainText(opening.head.Title))
 	nameWidth := linesWidth(name)
@@ -69,37 +70,40 @@ func (layout layout) about(opening briefOpening) []line {
 		lines = stacked(name, layout.brief(opening))
 	}
 	lines = stacked(stacked(lines, layout.career(opening.career)), parts.lead)
-	return stacked(lines, layout.latestPosts(opening.head.Latest))
+	// the lead's are the only links to a page of the site above the latest posts
+	return linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines)}, layout.latestPosts(opening.head.Latest)))
 }
 
 // latestPosts lays out the blog's latest posts under the résumé's career's line (DESIGN.md, The TUI): the blog's name
 // bold over the way to its list, then a small tile for each post on a grid of a place for each post the blog names at
 // most, beside them where the page has room for each place, under them one under another where not; nothing where no
-// post is out, or where the page is narrower than a small tile, as the career's line is left out.
-func (layout layout) latestPosts(latest *document.LatestPosts) []line {
+// post is out, or where the page is narrower than a small tile, as the career's line is left out. The way to the list
+// is a link before the tiles, as the page writes it before them.
+func (layout layout) latestPosts(latest *document.LatestPosts) linkedLines {
 	if latest == nil || layout.width < leastSmallTile {
-		return nil
+		return linkedLines{lines: nil, links: nil}
 	}
-	head := slices.Concat(layout.fill(layout.words(latest.Title, kindStrong), 0), layout.fill(layout.words([]document.Span{latest.All}, kindText), 0))
-	headWidth := linesWidth(head)
+	headLines := slices.Concat(layout.fill(layout.words(latest.Title, kindStrong), 0), layout.fill(layout.words([]document.Span{latest.All}, kindText), 0))
+	head, headWidth := linkedLines{lines: headLines, links: wordLinks(headLines)}, linesWidth(headLines)
 	if room := layout.width - headWidth - nameGap; room >= look.LatestPosts*leastSmallTile+textWidth(frameDown) {
-		return besideLines(head, headWidth+nameGap, layout.smallTiles(latest.Posts, filledGrid(look.LatestPosts, room)))
+		return besideLinks(head, headWidth+nameGap, layout.smallTiles(latest.Posts, filledGrid(look.LatestPosts, room)))
 	}
-	return stacked(head, layout.smallTiles(latest.Posts, filledGrid(oneUnderAnother, layout.width)))
+	return stackedLinks(head, layout.smallTiles(latest.Posts, filledGrid(oneUnderAnother, layout.width)))
 }
 
 // smallTiles lays out posts as small tiles on a grid (DESIGN.md, LatestPosts), framed as the blog's list frames its
 // tiles: each its day set into its top edge, as a tile's, and its title alone, bold, on one line, cut where it runs
-// longer, leading to its post.
-func (layout layout) smallTiles(posts []document.LatestPost, grid tileGrid) []line {
+// longer; each a link to its post.
+func (layout layout) smallTiles(posts []document.LatestPost, grid tileGrid) linkedLines {
 	inside := layout
 	inside.width = grid.inside()
 	cells := make([]gridCell, 0, len(posts))
 	for _, post := range posts {
 		title := []document.Span{document.Link{Target: post.Out.Page, Spans: []document.Span{document.Text{Text: cutTo(document.PlainText(post.Title), inside.width)}}}}
-		cells = append(cells, gridCell{label: line{layout.tileDay(post.Out.Published)}, words: tileWords{top: inside.fill(inside.words(title, kindStrong), 0), foot: nil}, leads: true, opens: document.PageOf(document.PageNone)})
+		words := tileWords{top: inside.fill(inside.words(title, kindStrong), 0), foot: nil}
+		cells = append(cells, gridCell{label: line{layout.tileDay(post.Out.Published)}, words: words, leads: true, opens: post.Out.Page})
 	}
-	return grid.framed(cells).lines
+	return grid.framed(cells)
 }
 
 // nameColumn is the lines over the author's name, then the name: its first word above the rest in the name's font, the

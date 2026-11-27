@@ -297,10 +297,7 @@ func (grid tileGrid) cellLinks(row []gridCell, top, bottom int) []laidLink {
 // joined is a laid list with lines after its own, among them tiles' links laid out from the lines' top, standing a
 // number of columns in from the page's left edge.
 func (laid laidTab) joined(lines []line, tiles []laidLink, left int) laidTab {
-	first := len(laid.lines)
-	for _, tile := range tiles {
-		laid.links = append(laid.links, tile.shifted(first, left))
-	}
+	laid.links = slices.Concat(laid.links, shiftedLinks(tiles, len(laid.lines), left))
 	laid.lines = append(laid.lines, lines...)
 	return laid
 }

@@ -122,6 +122,13 @@ func (page Page) Unfiltered() (Page, bool) {
 	return page, filtered
 }
 
+// Whole is the page shown whole, of which the page shows one tab alone, and whether it shows one.
+func (page Page) Whole() (Page, bool) {
+	inTab := page.Tab != ""
+	page.Tab = ""
+	return page, inTab
+}
+
 // Anchor is a section of a page of the site, by the page and the section's anchor (Section.Name): a heading of a post,
 // a group of the blog's list.
 type Anchor struct {

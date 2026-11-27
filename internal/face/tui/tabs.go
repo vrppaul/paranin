@@ -221,7 +221,7 @@ type layout struct {
 func (layout layout) tab(shown tab) laidTab {
 	switch body := shown.body.(type) {
 	case briefOpening:
-		return linesAlone(layout.about(body))
+		return layout.about(body)
 	case projectOpening:
 		return linesAlone(stacked(stacked(layout.projectHead(body.head), layout.blocks(body.blocks, 0)), layout.projectEnd(body.head)))
 	case reportOpening:

@@ -75,11 +75,15 @@ func placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
 	return left
 }
 
-// showing is the model showing a page in its session: a post in the blog's second window, after its list; a list in
-// the blog's first window, the post read kept beside it; any other page in the site's session, in place of the page
-// it showed. The blog's session reads one language, as a reader of the web stays in a language's folder, so a page of
-// the blog in another takes the other window there too.
+// showing is the model showing a page in its session: a tab of the page shown chosen, as its digit chooses it; a post
+// in the blog's second window, after its list; a list in the blog's first window, the post read kept beside it; any
+// other page in the site's session, in place of the page it showed, whole. The blog's session reads one language, as a
+// reader of the web stays in a language's folder, so a page of the blog in another takes the other window there too.
 func (model Model) showing(page document.Page) Model {
+	if shown := model.tabShowing(page); shown != noPlace {
+		return model.choose(shown)
+	}
+	page, _ = page.Whole()
 	model = model.kept()
 	switch {
 	case page.Kind == document.PagePost:
@@ -223,6 +227,16 @@ func (model Model) windowed() Model {
 	}
 	model.drawn = model.drawnScreen(painted)
 	return model.clamped().windowOfKeysSettled()
+}
+
+// tabShowing is the place among the tabs shown of the tab a page shows alone, by its name, noPlace where the page
+// shows none alone or none of them is it.
+func (model Model) tabShowing(page document.Page) int {
+	whole, inTab := page.Whole()
+	if !inTab {
+		return noPlace
+	}
+	return slices.IndexFunc(model.tabs, func(shown tab) bool { return shown.page == whole && shown.slug == page.Tab })
 }
 
 // placeOf is the place among the tabs shown of a tab of a page, noPlace where none of them is.

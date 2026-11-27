@@ -385,6 +385,62 @@ func TestTheFirstScreenShowsTheHead(test *testing.T) {
 	}
 }
 
+// The footer's windows of the résumé with its experience tab chosen, and its projects tab
+const (
+	experienceChosen = "2:experience*"
+	projectsChosen   = "3:projects*"
+)
+
+// On the first screen j and k go from link to link in reading order, as on the blog's list: the headline's two kinds
+// of work, the way to the blog's list, then the latest posts' tiles, newest first, staying on the first and the last;
+// the screen opens on its first link. Enter follows the link the keys stand on inside the TUI: a kind of work to its
+// tab, as its digit chooses it, the way to the list to the blog's list, a tile to its post beside the list.
+func TestTheFirstScreensKeysGoFromLinkToLink(test *testing.T) {
+	cases := []struct {
+		name   string
+		keys   []string
+		footer string
+	}{
+		{name: "Enter on the first kind of work, where the screen opens", keys: []string{"enter"}, footer: experienceChosen},
+		{name: "j to the second kind of work", keys: []string{"j", "enter"}, footer: projectsChosen},
+		{name: "j to the way to the list", keys: []string{"j", "j", "enter"}, footer: listAlone},
+		{name: "j to the newest post", keys: []string{"j", "j", "j", "enter"}, footer: "2:second*"},
+		{name: "j to the older post", keys: []string{"j", "j", "j", "j", "enter"}, footer: postRead},
+		{name: "j past the last", keys: []string{"j", "j", "j", "j", "j", "enter"}, footer: postRead},
+		{name: "k past the first", keys: []string{"k", "enter"}, footer: experienceChosen},
+		{name: "j and k back", keys: []string{"j", "j", "k", "enter"}, footer: projectsChosen},
+		{name: "the arrows", keys: []string{"down", "down", "up", "enter"}, footer: projectsChosen},
+	}
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, New(drawing, "", roomyWidth, roomyHeight, fixtures.Day()), testCase.keys...)
+			if footer := footerOf(screenOf(test, model)); !strings.Contains(footer, testCase.footer) {
+				test.Errorf("after %q the footer = %q, want %q", testCase.keys, footer, testCase.footer)
+			}
+		})
+	}
+}
+
+// On a screen too short for the first screen's links, the résumé still opens at its top, the greeting in sight, and the
+// first j brings the link the keys stand on in sight, the first kind of work, which Enter then follows.
+func TestAShortScreenOpensAtItsTopAndBringsTheFirstLinkInSight(test *testing.T) {
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	// the terminal says its size as the session opens, as an SSH session's does
+	sized, _ := New(drawing, "", leastWidth, leastHeight, fixtures.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: leastHeight})
+	opened := as[Model](test, sized)
+	if screen := screenOf(test, opened); !strings.Contains(screen, "Hello, my name is") {
+		test.Errorf("the first screen =\n%s\nwant it at its top, the greeting in sight", screen)
+	}
+	stepped := pressed(test, opened, "j")
+	if screen := screenOf(test, stepped); !strings.Contains(screen, "Builds small tools that last.") {
+		test.Errorf("after j the screen =\n%s\nwant the headline in sight", screen)
+	}
+	if footer := footerOf(screenOf(test, pressed(test, stepped, "enter"))); !strings.Contains(footer, experienceChosen) {
+		test.Errorf("after j and Enter the footer = %q, want %q", footer, experienceChosen)
+	}
+}
+
 // A digit chooses the tab of its number at once, waiting for no key after it, as the page's vim keys do: a key after
 // it does what it does alone, never counted; a digit of no tab, zero among them, chooses none.
 func TestADigitChoosesItsTabAtOnce(test *testing.T) {

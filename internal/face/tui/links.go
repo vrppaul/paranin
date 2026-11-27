@@ -24,6 +24,37 @@ type linkedLines struct {
 	links []laidLink
 }
 
+// linkedTab is a tab laid out in lines with links among them, opening on its first link, with no group of the blog's
+// list and no named section.
+func linkedTab(linked linkedLines) laidTab {
+	laid := linesAlone(linked.lines)
+	laid.links = linked.links
+	return laid
+}
+
+// stackedLinks are lines and their links above others and theirs, a row of nothing between where there are lines on
+// both sides, as stacked parts them.
+func stackedLinks(above, below linkedLines) linkedLines {
+	lines := stacked(above.lines, below.lines)
+	return linkedLines{lines: lines, links: slices.Concat(above.links, shiftedLinks(below.links, len(lines)-len(below.lines), 0))}
+}
+
+// besideLinks are two columns of lines and their links side by side, the second standing a width in from the first's
+// left edge, as besideLines stands them; the first column's links before the second's.
+func besideLinks(left linkedLines, rightStart int, right linkedLines) linkedLines {
+	lines := besideLines(left.lines, rightStart, right.lines)
+	return linkedLines{lines: lines, links: slices.Concat(left.links, shiftedLinks(right.links, 0, rightStart))}
+}
+
+// shiftedLinks are links each a number of lines lower and of columns further right.
+func shiftedLinks(links []laidLink, lines, columns int) []laidLink {
+	shifted := make([]laidLink, 0, len(links))
+	for _, link := range links {
+		shifted = append(shifted, link.shifted(lines, columns))
+	}
+	return shifted
+}
+
 // linkGround is the cells a link's mark lays the panel's ground on: a link's words, or the rows between a tile's edges
 // over the columns between them.
 type linkGround struct {
@@ -142,9 +173,14 @@ func (model Model) upward() (Model, tea.Cmd) {
 	return model.movedBy(backwardStep), nil
 }
 
-// movedBy is the model a step on or back: on a tab with links a link, else a line.
+// movedBy is the model a step on or back: on a tab with links a link, or the link the keys stand on brought in sight
+// where it shows not, as the first screen's below a short screen's last row; else a line.
 func (model Model) movedBy(step int) Model {
-	if model.walksLinks() {
+	pointed := model.pointedLink(model.chosen)
+	switch {
+	case model.walksLinks() && !model.inSight(model.chosen, pointed):
+		return model.scrolledTo(model.scrollShowing(model.chosen, pointed))
+	case model.walksLinks():
 		return model.toLink(model.linkStoodOn(model.chosen) + step)
 	}
 	return model.scrolledTo(model.positions[model.chosen].scroll + step)
@@ -214,12 +250,22 @@ func (model Model) inSight(place int, link laidLink) bool {
 	return link.bottom >= scroll && link.top < scroll+model.frame.rows
 }
 
-// withLinksInSight is the model with each tab whose link the keys stand on is out of sight scrolled as little as shows
-// it whole; a tab whose link shows stays where it stands, at its top as it opens.
-func (model Model) withLinksInSight() Model {
+// linksSeen are, for each tab shown, by its place, whether the link the keys stand on shows on its page.
+func (model Model) linksSeen() []bool {
+	seen := make([]bool, 0, len(model.tabs))
+	for place := range model.tabs {
+		seen = append(seen, len(model.laid[place].links) > 0 && model.inSight(place, model.pointedLink(place)))
+	}
+	return seen
+}
+
+// withLinksInSight is the model after a resize with each tab whose link the keys stand on showed before it, as seen
+// says, and is out of sight now scrolled as little as shows it whole; a tab whose link shows stays where it stands, and
+// one whose link never showed, as the first screen's below a short screen's last row, at its top as it opens.
+func (model Model) withLinksInSight(seen []bool) Model {
 	model.positions = slices.Clone(model.positions)
 	for place := range model.tabs {
-		if pointed := model.pointedLink(place); len(model.laid[place].links) > 0 && !model.inSight(place, pointed) {
+		if pointed := model.pointedLink(place); seen[place] && !model.inSight(place, pointed) {
 			model.positions[place].scroll = model.scrollShowing(place, pointed)
 		}
 	}

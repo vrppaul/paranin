@@ -13,8 +13,9 @@ The rules for Go are in `.claude/rules/go.md`.
 - Nothing else is laid out or painted for a key, but for the search and a buffer shown.
 - A key that changes what the search line holds, or opens or leaves it, paints the chosen tab's page again; a search confirmed or taken away paints every tab again, once.
 - n and N, naming another match, paint again only the lines of the match named before and of the one named now.
-- On the blog's list, j, k or a move that takes the page from the link chosen, choosing another, paint again only the lines of the link left and of the one chosen.
-- Showing another buffer, by `:e`, `:checkhealth` or `:Lazy`, by Enter on a link of the blog's list, or by the key `q` or `:q` on any page but the résumé, lays out and paints the buffer shown, once.
+- On a tab with links, the blog's list and the résumé's first screen, j, k or a move that takes the page from the link chosen, choosing another, paint again only the lines of the link left and of the one chosen.
+- Enter on a link to a tab of the page shown chooses the tab, as its digit does, and lays out and paints nothing.
+- Showing another buffer, by `:e`, `:checkhealth` or `:Lazy`, by Enter on a link to another page, or by the key `q` or `:q` on any page but the résumé, lays out and paints the buffer shown, once.
 - A tab shown before a buffer is shown, and still shown after, keeps its layout and its paint.
 - A click or a step of the wheel does what the key it stands for does, and lays out and paints no more than that key.
 - Where each part of the footer stands, and where a click on it goes, is worked out as the footer is painted, never at a click.

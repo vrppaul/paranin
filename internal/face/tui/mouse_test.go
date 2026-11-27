@@ -120,6 +120,33 @@ func TestAClickOnALinkOfTheListFollowsTheLink(test *testing.T) {
 	}
 }
 
+// A left click on a link of the first screen stands the keys on it and follows it, as Enter on it does: a kind of work
+// to its tab, the way to the blog's list to the list, a tile to its post; a click on the headline's other words follows
+// nothing.
+func TestAClickOnALinkOfTheFirstScreenFollowsTheLink(test *testing.T) {
+	cases := []struct {
+		name    string
+		clicked string
+		footer  string
+	}{
+		{name: "the first kind of work", clicked: "Builds", footer: experienceChosen},
+		{name: "the second kind of work", clicked: "tools that", footer: projectsChosen},
+		{name: "the way to the list", clicked: "all posts", footer: listAlone},
+		{name: "a tile", clicked: "Reading slowly", footer: postRead},
+		{name: "the headline's other words", clicked: "last.", footer: resumeOpened},
+	}
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			opened := New(drawing, "", roomyWidth, roomyHeight, fixtures.Day())
+			clicked := updated(test, opened, clickOn(cellOf(test, screenOf(test, opened), testCase.clicked), tea.MouseLeft))
+			if footer := footerOf(screenOf(test, clicked)); !strings.Contains(footer, testCase.footer) {
+				test.Errorf("after a click on %q the footer = %q, want %q", testCase.clicked, footer, testCase.footer)
+			}
+		})
+	}
+}
+
 // A click off the page follows no link, though a tile lies on the line past the page's edge there: on the row of
 // crosses above it, or on the command line's row under it.
 func TestAClickOffThePageFollowsNoLink(test *testing.T) {
@@ -243,7 +270,7 @@ func TestAStepOfTheWheelScrollsThreeLines(test *testing.T) {
 // dropped, what the command line said cleared.
 func TestTheMouseActsInNormalModeAlone(test *testing.T) {
 	// a résumé roomy enough for the window of keys, and one short enough that its experience tab scrolls
-	resume, experience := fixtureModel(test, wideWidth, keyWindowHeight), pressed(test, fixtureModel(test, commonWidth, shortHeight), toExperience()...)
+	resume, experience := fixtureModel(test, wideWidth, commonHeight), pressed(test, fixtureModel(test, commonWidth, shortHeight), toExperience()...)
 	projects := cellOf(test, screenOf(test, resume), "3:projects")
 	onProjects, rightOnProjects := clickOn(projects, tea.MouseLeft), clickOn(projects, tea.MouseRight)
 	onNothing := clickOn(screenCell{row: 0, column: 0}, tea.MouseLeft)

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"slices"
+	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -9,13 +10,20 @@ import (
 )
 
 // laidLink is a link of a tab a key goes to (DESIGN.md, The TUI), words that open a page or a post's tile: the page
-// Enter opens; its first line and its last, which a key shows whole, a tile's edges among them; and the ground the
-// keys' mark lays on it. The zero link is none.
+// Enter opens; its first line and its last, which a key shows whole, a tile's edges among them; and its ground, the
+// cells the keys' mark lays the panel's ground on, row by row: a link's words on each line they take, or the rows
+// between a tile's edges over the columns between them. The zero link is none.
 type laidLink struct {
 	page   document.Page
 	top    int
 	bottom int
-	ground linkGround
+	ground []groundRow
+}
+
+// groundRow is the columns of a line a link's ground takes.
+type groundRow struct {
+	line    int
+	columns columnSpan
 }
 
 // linkedLines are lines laid out with the links a key goes to among them, in reading order.
@@ -55,40 +63,52 @@ func shiftedLinks(links []laidLink, lines, columns int) []laidLink {
 	return shifted
 }
 
-// linkGround is the cells a link's mark lays the panel's ground on: a link's words, or the rows between a tile's edges
-// over the columns between them.
-type linkGround struct {
-	lines   lineSpan
-	columns columnSpan
-}
-
 // tileLink is a post's tile as a link: from its top edge to its bottom edge, its ground the rows between them over
 // columns.
 func tileLink(page document.Page, top, bottom int, columns columnSpan) laidLink {
-	return laidLink{page: page, top: top, bottom: bottom, ground: linkGround{lines: lineSpan{first: top + 1, end: bottom}, columns: columns}}
+	ground := make([]groundRow, 0, bottom-top)
+	for line := top + 1; line < bottom; line++ {
+		ground = append(ground, groundRow{line: line, columns: columns})
+	}
+	return laidLink{page: page, top: top, bottom: bottom, ground: ground}
 }
 
-// wordsLink is words on a line that open a page as a link, its ground the columns they take.
-func wordsLink(page document.Page, line int, columns columnSpan) laidLink {
-	return laidLink{page: page, top: line, bottom: line, ground: linkGround{lines: lineSpan{first: line, end: line + 1}, columns: columns}}
+// wordsLink is words that open a page as a link, their ground the columns they take on a line, which the lines they
+// go on in join (withLinkRun).
+func wordsLink(page document.Page, row groundRow) laidLink {
+	return laidLink{page: page, top: row.line, bottom: row.line, ground: []groundRow{row}}
 }
 
 // groundOn is the columns the link's ground takes on a line: none on a line it does not cross.
 func (link laidLink) groundOn(line int) columnSpan {
-	if !link.ground.lines.holds(line) {
-		return columnSpan{start: 0, end: 0}
+	for _, row := range link.ground {
+		if row.line == line {
+			return row.columns
+		}
 	}
-	return link.ground.columns
+	return columnSpan{start: 0, end: 0}
+}
+
+// across is the columns from the leftmost its ground takes to the rightmost.
+func (link laidLink) across() columnSpan {
+	span := columnSpan{start: 0, end: 0}
+	for index, row := range link.ground {
+		if index == 0 {
+			span = row.columns
+			continue
+		}
+		span = columnSpan{start: min(span.start, row.columns.start), end: max(span.end, row.columns.end)}
+	}
+	return span
 }
 
 // shifted is the link a number of lines lower and of columns further right.
 func (link laidLink) shifted(lines, columns int) laidLink {
-	ground := link.ground
-	link.top, link.bottom = link.top+lines, link.bottom+lines
-	link.ground = linkGround{
-		lines:   lineSpan{first: ground.lines.first + lines, end: ground.lines.end + lines},
-		columns: columnSpan{start: ground.columns.start + columns, end: ground.columns.end + columns},
+	ground := make([]groundRow, 0, len(link.ground))
+	for _, row := range link.ground {
+		ground = append(ground, groundRow{line: row.line + lines, columns: columnSpan{start: row.columns.start + columns, end: row.columns.end + columns}})
 	}
+	link.top, link.bottom, link.ground = link.top+lines, link.bottom+lines, ground
 	return link
 }
 
@@ -104,26 +124,35 @@ func (link laidLink) nearer(than laidLink, near spot) bool {
 	if lines != otherLines {
 		return lines < otherLines
 	}
-	columns, otherColumns := link.ground.columns, than.ground.columns
+	columns, otherColumns := link.across(), than.across()
 	return max(columns.start-near.column, near.column-columns.end, 0) < max(otherColumns.start-near.column, near.column-otherColumns.end, 0)
 }
 
-// holds is whether a spot lies on the link: on a line from its first to its last, a tile's edges among them, and in its
-// ground's columns.
+// holds is whether a spot lies on the link: on a line from its first to its last and in its ground's columns there;
+// on a tile's edges, which its ground takes no row of, in the columns its ground stands over.
 func (link laidLink) holds(at spot) bool {
-	return at.line >= link.top && at.line <= link.bottom && link.ground.columns.holds(at.column)
+	if at.line < link.top || at.line > link.bottom {
+		return false
+	}
+	columns := link.groundOn(at.line)
+	if columns.start == columns.end {
+		columns = link.across()
+	}
+	return columns.holds(at.column)
 }
 
 // wordLinks are the links among lines, in reading order: runs side by side on a line that open one page, as a tag's
-// hash and word, are one link.
+// hash and word, are one link, and so are a link's words a line breaks.
 func wordLinks(lines []line) []laidLink {
 	links := []laidLink{}
+	texts := make([]columnSpan, 0, len(lines))
 	for row, shown := range lines {
+		texts = append(texts, textColumns(shown))
 		column := 0
 		for _, piece := range shown {
 			end := column + textWidth(piece.text)
 			if piece.opensPage() {
-				links = withLinkRun(links, piece.opens, row, columnSpan{start: column, end: end})
+				links = withLinkRun(links, piece.opens, groundRow{line: row, columns: columnSpan{start: column, end: end}}, texts)
 			}
 			column = end
 		}
@@ -131,15 +160,42 @@ func wordLinks(lines []line) []laidLink {
 	return links
 }
 
-// withLinkRun is links with a run that opens a page at columns of a row: the last link widened over it where the run
-// goes on from it, opening the same page; else a link of its own after them.
-func withLinkRun(links []laidLink, opens document.Page, row int, columns columnSpan) []laidLink {
+// withLinkRun is links with a run that opens a page at a row's columns, by where the text of each line up to the row
+// stands: the last link widened over it where the run goes on from it on its line, opening the same page, or taking
+// its row where the link ends the line before and the run opens its own; else a link of its own after them.
+func withLinkRun(links []laidLink, opens document.Page, row groundRow, texts []columnSpan) []laidLink {
 	last := len(links) - 1
-	if last >= 0 && links[last].page == opens && links[last].top == row && links[last].ground.columns.end == columns.start {
-		links[last].ground.columns.end = columns.end
+	if last < 0 || links[last].page != opens {
+		return append(links, wordsLink(opens, row))
+	}
+	ground := links[last].ground
+	end := ground[len(ground)-1]
+	switch {
+	case end.line == row.line && end.columns.end == row.columns.start:
+		ground[len(ground)-1].columns.end = row.columns.end
+		return links
+	case end.line == row.line-1 && end.columns.end == texts[end.line].end && row.columns.start == texts[row.line].start:
+		links[last].ground, links[last].bottom = append(ground, row), row.line
 		return links
 	}
-	return append(links, wordsLink(opens, row, columns))
+	return append(links, wordsLink(opens, row))
+}
+
+// textColumns are the columns of a line from its first letter to the end of its last, the blanks round them left out.
+func textColumns(shown line) columnSpan {
+	text, column, lettered := columnSpan{start: 0, end: 0}, 0, false
+	for _, piece := range shown {
+		end := column + textWidth(piece.text)
+		if strings.TrimSpace(piece.text) == "" {
+			column = end
+			continue
+		}
+		if !lettered {
+			text.start, lettered = column, true
+		}
+		text.end, column = end, end
+	}
+	return text
 }
 
 // linkStoodOn is the place among a tab's links of the one the keys stand on, which the tab's position counts from the
@@ -152,8 +208,7 @@ func (model Model) linkStoodOn(place int) int {
 func (model Model) pointedLink(place int) laidLink {
 	links := model.laid[place].links
 	if len(links) == 0 {
-		noGround := linkGround{lines: lineSpan{first: 0, end: 0}, columns: columnSpan{start: 0, end: 0}}
-		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: noGround}
+		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: nil}
 	}
 	return links[model.linkStoodOn(place)]
 }

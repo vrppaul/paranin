@@ -422,6 +422,19 @@ func TestTheFirstScreensKeysGoFromLinkToLink(test *testing.T) {
 	}
 }
 
+// A link whose words a line breaks is one link: on a screen so narrow that the headline's second kind of work, small
+// tools, breaks after its first word, j stands on it once and past it stays there, so k goes back to the first kind of
+// work.
+func TestALinkALineBreaksIsOneLink(test *testing.T) {
+	// a screen as wide as "Builds small", narrower than "Builds small tools"
+	const breaksSmallTools = 16
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	model := pressed(test, New(drawing, "", breaksSmallTools, tallHeight, fixtures.Day()), "j", "j", "k", "enter")
+	if screen := screenOf(test, model); !strings.Contains(screen, experienceTop) {
+		test.Errorf("after j, j, k and Enter the screen =\n%s\nwant the experience tab, %q on it", screen, experienceTop)
+	}
+}
+
 // On a screen too short for the first screen's links, the résumé still opens at its top, the greeting in sight, and the
 // first j brings the link the keys stand on in sight, the first kind of work, which Enter then follows.
 func TestAShortScreenOpensAtItsTopAndBringsTheFirstLinkInSight(test *testing.T) {

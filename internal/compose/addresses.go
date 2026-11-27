@@ -17,11 +17,13 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// How a clash of addresses is written: the address, then the title of each page that takes it; one clash a line
+// How a clash of addresses is written: the address, then the title of each page that takes it, with the words under
+// it; one clash a line
 const (
-	clashFormat = "%s is the address of more than one page: %s"
-	titleJoint  = " and "
-	clashJoint  = "\n"
+	clashFormat   = "%s is the address of more than one page: %s"
+	titleJoint    = " and "
+	subtitleJoint = " — "
+	clashJoint    = "\n"
 )
 
 // What is said of a post's link inside the site that leads nowhere: to a post that comes out after the post linking
@@ -96,7 +98,7 @@ func (clashes AddressClashes) Error() string {
 func sharedAddresses(heads []document.Head) error {
 	titlesAt := map[string][]string{}
 	for _, head := range heads {
-		title := document.PlainText(head.Title)
+		title := clashTitle(head)
 		for _, path := range addressesOf(head.Page) {
 			titlesAt[path] = append(titlesAt[path], title)
 		}
@@ -111,6 +113,16 @@ func sharedAddresses(heads []document.Head) error {
 		return nil
 	}
 	return clashes
+}
+
+// clashTitle is how a clash names a page: its title, then the words under it where it has any, which tell two views of
+// one tab apart, as Experience — Go and Experience — GO!.
+func clashTitle(head document.Head) string {
+	title := document.PlainText(head.Title)
+	if len(head.Subtitle) == 0 {
+		return title
+	}
+	return title + subtitleJoint + document.PlainText(head.Subtitle)
 }
 
 // addressesOf are the paths a page is served at, one for each format it is served in.

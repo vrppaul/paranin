@@ -21,17 +21,18 @@ func viewsOf(tabs []document.Document, words content.Words) []document.Document 
 }
 
 // technologiesNamed are the technologies the experience among blocks names that lead to a view, those its head puts
-// forward, then each role's, each once, in the order they first stand in.
+// forward, then each role's, each name once, in the order they first stand in. Two names of one slug are two, so
+// their views share an address, which Check refuses.
 func technologiesNamed(blocks []document.Block) []document.Technology {
-	named, seen := []document.Technology{}, map[document.Page]bool{}
+	named, seen := []document.Technology{}, map[string]bool{}
 	for _, block := range blocks {
 		experience, isExperience := block.(document.Experience)
 		if !isExperience {
 			continue
 		}
 		for _, technology := range experienceTechnologies(experience) {
-			if technology.Filters() && !seen[technology.View] {
-				seen[technology.View] = true
+			if technology.Filters() && !seen[technology.Name] {
+				seen[technology.Name] = true
 				named = append(named, technology)
 			}
 		}

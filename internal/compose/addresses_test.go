@@ -21,6 +21,13 @@ const (
 	experienceAsTheBlog = "experience: Blog"
 )
 
+// The profile, the name of a skill a role names, and a name that gives the slug of another skill's, Go's
+const (
+	profileFile     = "profile.yaml"
+	dockerSkill     = "name: Docker,"
+	goSlugSkillName = `name: "GO!",`
+)
+
 // The fixture's published post's file, its revision, and its status, which a case turns to a draft's; the field a case
 // dates a post by, and the day the fixture's post was updated, which a case dating it later takes away with its
 // revision; and the file's line the sample post's body opens on, after its front matter
@@ -45,8 +52,9 @@ const (
 )
 
 // No two pages of the site share an address in any format: a post slugged as the address the blog's list by series
-// takes, a draft or one out later among them, or a tab of the résumé titled as the blog, whose address the list by
-// year takes, is found at every address it shares; content whose pages each have their own is found to share none.
+// takes, a draft or one out later among them, a tab of the résumé titled as the blog, whose address the list by year
+// takes, or two technologies whose names give one slug, whose views take one, is found at every address it shares;
+// content whose pages each have their own is found to share none.
 func TestNoTwoPagesShareAnAddress(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -62,6 +70,10 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 		},
 		{name: "a post out later slugged as the list by series", change: laterPostSluggedSeries, want: []string{"/blog/series", "/blog/series.md", "/blog/series.txt"}},
 		{name: "a tab of the résumé titled as the blog", change: tabTitledBlog, want: []string{"/blog", "/blog.md", "/blog.txt"}},
+		{
+			name: "two skills a role names whose names give one slug", change: skillsSharingASlug,
+			want: []string{"/experience.md?technology=go", "/experience.txt?technology=go", "/experience?technology=go"},
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -215,6 +227,14 @@ func laterPostSluggedSeries(test *testing.T, folder string) {
 //wrapper:a case of the table names the change it writes
 func tabTitledBlog(test *testing.T, folder string) {
 	fixtures.ReplaceIn(test, folder, wordsFile, experienceWord, experienceAsTheBlog)
+}
+
+// skillsSharingASlug names a skill Northwind worked with so its name gives Go's slug, which Northwind names too, so the
+// experience filtered by either would stand at one address.
+//
+//wrapper:a case of the table names the change it writes
+func skillsSharingASlug(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, profileFile, dockerSkill, goSlugSkillName)
 }
 
 // fixturePostDrafted turns the fixture's published post to a draft, which the site serves at no address.

@@ -77,13 +77,12 @@ func placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
 
 // showing is the model showing a page in its session: a tab of the page shown chosen, as its digit chooses it; a post
 // in the blog's second window, after its list; a list in the blog's first window, the post read kept beside it; any
-// other page in the site's session, in place of the page it showed, whole. The blog's session reads one language, as a
+// other page in the site's session, in place of the page it showed. The blog's session reads one language, as a
 // reader of the web stays in a language's folder, so a page of the blog in another takes the other window there too.
 func (model Model) showing(page document.Page) Model {
 	if shown := model.tabShowing(page); shown != noPlace {
 		return model.choose(shown)
 	}
-	page, _ = page.Whole()
 	model = model.kept()
 	switch {
 	case page.Kind == document.PagePost:

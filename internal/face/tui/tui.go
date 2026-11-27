@@ -145,9 +145,8 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := message.(type) {
 	case tea.WindowSizeMsg:
 		if typed.Width > 0 && typed.Height > 0 {
-			seen := model.linksSeen()
 			model.terminal.width, model.terminal.height = typed.Width, typed.Height
-			return model.relaid(seen), nil
+			return model.relaid(), nil
 		}
 	case tea.BackgroundColorMsg:
 		model.terminal.theme = themeOf(typed.IsDark())
@@ -184,8 +183,8 @@ func themeOf(dark bool) look.Theme {
 }
 
 // relaid is the model with every tab laid out again for the terminal's size, then painted, each tab with links scrolled
-// to keep the link the keys stand on in sight, but one opening at its top whose link has not shown, as seen says.
-func (model Model) relaid(seen []bool) Model {
+// to keep the link the keys stand on in sight (withLinksInSight).
+func (model Model) relaid() Model {
 	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog))
 	model.laid = make([]laidTab, 0, len(model.tabs))
 	for _, shown := range model.tabs {
@@ -193,7 +192,7 @@ func (model Model) relaid(seen []bool) Model {
 	}
 	// the matches shown were places among the matches of the layout gone
 	model.search.shown = make([]shownMatch, len(model.tabs))
-	model = model.clamped().withLinksPlaced().repainted().withLinksInSight(seen)
+	model = model.clamped().withLinksPlaced().repainted().withLinksInSight()
 	// the line a search began at is a scroll of the chosen tab, held to the new layout as every scroll is
 	model.search.begunAt = model.scrollWithin(model.chosen, model.search.begunAt)
 	// the menu over the command line keeps the item chosen in sight and stays full in the rows the new size has

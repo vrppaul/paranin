@@ -57,7 +57,8 @@ type laidTab struct {
 	links []laidLink
 	// opening is the place among the links of the one the keys stand on as the tab opens
 	opening int
-	// opensAtTop is whether the tab opens at its top though that link shows not there, as the résumé's first screen
+	// opensAtTop is whether the tab stays at its top, that link out of sight, till a key stands on a link, as the
+	// résumé's first screen does
 	opensAtTop bool
 	// groups are the blog's list's groups, whose names stay in sight while their tiles scroll
 	groups []laidGroup

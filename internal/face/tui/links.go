@@ -183,10 +183,16 @@ const noLink = -1
 
 // chosenLink is the link the keys stand on in a tab by what it is, so a layout for another size finds it again, though
 // links come and go with the width: the page it opens, and how many of the tab's links before it open that page too.
-// The zero chosen link, of no page, is the link the tab opens on.
+// The zero chosen link, of no page, is the link the tab opens on, which no key has stood on yet.
 type chosenLink struct {
 	page   document.Page
 	before int
+}
+
+// chosen is whether a key or a click stood on the link, or a layout put the keys on it for one it holds no more; the
+// zero chosen link, the one the tab opens on, is not.
+func (link chosenLink) chosen() bool {
+	return link.page.Kind != document.PageNone
 }
 
 // chosenLinkOf is a link of a tab, by its place among the tab's links, as the keys stand on it.
@@ -275,7 +281,7 @@ func (model Model) movedBy(step int) Model {
 	case model.inSight(model.chosen, pointed):
 		return model.toLink(model.linkStoodOn(model.chosen) + step)
 	case linkBelow == stepDown:
-		return model.scrolledTo(model.scrollShowing(model.chosen, pointed))
+		return model.broughtInSight()
 	}
 	return model.scrolledTo(scroll + step)
 }
@@ -348,26 +354,27 @@ func (model Model) inSight(place int, link laidLink) bool {
 	return link.bottom >= scroll && link.top < scroll+model.frame.rows
 }
 
-// linksSeen are, for each tab shown, by its place, whether the link the keys stand on shows on its page.
-func (model Model) linksSeen() []bool {
-	seen := make([]bool, 0, len(model.tabs))
-	for place := range model.tabs {
-		seen = append(seen, len(model.laid[place].links) > 0 && model.inSight(place, model.pointedLink(place)))
-	}
-	return seen
-}
-
 // withLinksInSight is the model laid out anew with each tab whose link the keys stand on is out of sight scrolled as
 // little as shows it whole; a tab whose link shows stays where it stands, and so does one that opens at its top while
-// its link has not shown, as seen says, as the first screen's under a short screen's last row.
-func (model Model) withLinksInSight(seen []bool) Model {
+// no key has stood on a link, as the first screen under a short screen's last row.
+func (model Model) withLinksInSight() Model {
 	model.positions = slices.Clone(model.positions)
 	for place, laid := range model.laid {
-		if pointed := model.pointedLink(place); len(laid.links) > 0 && !model.inSight(place, pointed) && (seen[place] || !laid.opensAtTop) {
+		pointed, position := model.pointedLink(place), model.positions[place]
+		if len(laid.links) > 0 && !model.inSight(place, pointed) && (position.link.chosen() || !laid.opensAtTop) {
 			model.positions[place].scroll = model.scrollShowing(place, pointed)
 		}
 	}
 	return model.clamped()
+}
+
+// broughtInSight is the model with the chosen tab scrolled to show the link the keys stand on, which they now hold as
+// a link a key stood on.
+func (model Model) broughtInSight() Model {
+	position := model.positions[model.chosen]
+	model.positions = slices.Clone(model.positions)
+	model.positions[model.chosen].link = chosenLinkOf(model.laid[model.chosen].links, position.linkPlace)
+	return model.scrolledTo(model.scrollShowing(model.chosen, model.pointedLink(model.chosen)))
 }
 
 // withMatchLinkTop is the model, on a tab with links, with the page scrolled up where it shows a line of the link the
@@ -404,7 +411,7 @@ func (model Model) followLink() (Model, tea.Cmd) {
 	case !model.walksLinks():
 		return model, nil
 	case !model.inSight(model.chosen, pointed):
-		return model.scrolledTo(model.scrollShowing(model.chosen, pointed)), nil
+		return model.broughtInSight(), nil
 	}
 	return model.showing(pointed.page), nil
 }

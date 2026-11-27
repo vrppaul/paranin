@@ -459,6 +459,37 @@ func TestTheLinkTheKeysStandOnOutlivesAResize(test *testing.T) {
 	}
 }
 
+// The first screen, with no key pressed, stays at its top as the screen is made too short for its links, the greeting
+// in sight; once a key has stood on a link, the screen keeps that link in sight.
+func TestTheFirstScreenStaysAtItsTopAcrossAResizeTillAKeyMoves(test *testing.T) {
+	// a roomy screen, and one too short to show the first screen's links under the name
+	const (
+		wideWidth  = 140
+		tallRows   = 40
+		shortRows  = 11
+		greeting   = "Hello, my name is"
+		headlineOf = "small tools that last."
+	)
+	cases := []struct {
+		name  string
+		keys  []string
+		holds string
+	}{
+		{name: "no key pressed", keys: nil, holds: greeting},
+		{name: "the keys on the second kind of work", keys: []string{"j"}, holds: headlineOf},
+	}
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, New(drawing, "", wideWidth, tallRows, fixtures.Day()), testCase.keys...)
+			resized := updated(test, model, tea.WindowSizeMsg{Width: wideWidth, Height: shortRows})
+			if screen := screenOf(test, resized); !strings.Contains(screen, testCase.holds) {
+				test.Errorf("after %q and a resize to %d×%d the screen =\n%s\nwant %q on it", testCase.keys, wideWidth, shortRows, screen, testCase.holds)
+			}
+		})
+	}
+}
+
 // A link whose words a line breaks is one link: on a screen so narrow that the headline's second kind of work, small
 // tools, breaks after its first word, j stands on it once and past it stays there, so k goes back to the first kind of
 // work.

@@ -204,8 +204,7 @@ func (model Model) windowed() Model {
 	}
 	model.places = shownPlacesOf(tabs, model.sitePlaces, model.pagePlaces)
 	if frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog)) != model.frame {
-		// no link of a tab newly shown has shown at this size yet
-		return model.relaid(make([]bool, len(tabs)))
+		return model.relaid()
 	}
 	model.laid, model.search.shown = make([]laidTab, 0, len(tabs)), make([]shownMatch, 0, len(tabs))
 	reused := map[int]paintedTab{}

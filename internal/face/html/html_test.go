@@ -923,7 +923,7 @@ func TestAMissingPageAnswersAsNeovimDoes(test *testing.T) {
 		path  string
 		holds string
 	}{
-		{name: "a path", path: "/nothing", holds: `<code>/nothing</code>`},
+		{name: "a path", path: "/nothing", holds: `<span class="not-found-path">/nothing</span>`},
 		{name: "a path asked for", path: "/nothing", holds: `>E447: Can&#39;t find file &#34;/nothing&#34; in path</`},
 		{name: "a control character", path: "/nothing\x1b[2J", holds: `>E447: Can&#39;t find file &#34;/nothing\x1b[2J&#34; in path</`},
 		{name: "the site's line", path: "/nothing", holds: `Check the address, or start from <a href="/">example.test</a>.`},

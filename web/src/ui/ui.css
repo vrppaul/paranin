@@ -1908,7 +1908,9 @@ a.tile-title:focus-visible {
  * ground, held to the measure */
 .not-found-command {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   max-width: var(--measure);
+  overflow-wrap: anywhere;
   padding: var(--row-half) var(--cell-2);
   border: var(--hairline) solid var(--muted);
   border-radius: var(--radius);
@@ -1919,12 +1921,12 @@ a.tile-title:focus-visible {
   margin: 0;
 }
 
-.not-found-command code {
-  background: none;
-}
-
 .not-found-prompt {
   color: var(--muted);
+}
+
+.not-found-path {
+  color: var(--text);
 }
 
 .not-found-error {

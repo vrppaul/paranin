@@ -19,7 +19,7 @@ templ (notFound NotFound) page(escapedPath string) {
 					@notFound.heading
 					<p class="page-line" lang={ notFound.language }>{ notFound.checkAddress.Before }<a href={ notFound.foot.frame.start }>{ notFound.foot.frame.site.Host() }</a>{ notFound.checkAddress.After }</p>
 					<div class="not-found-command">
-						<p class="not-found-line"><span class="not-found-prompt">{ editCommand }</span><code>{ escapedPath }</code></p>
+						<p class="not-found-line"><span class="not-found-prompt">{ editCommand }</span><span class="not-found-path">{ escapedPath }</span></p>
 						<p class="not-found-line not-found-error">{ look.FileNotFoundOpening + escapedPath + look.FileNotFoundClosing }</p>
 					</div>
 				</div>

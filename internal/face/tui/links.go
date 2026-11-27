@@ -200,9 +200,8 @@ func chosenLinkOf(links []laidLink, place int) chosenLink {
 	return chosen
 }
 
-// linkStoodOn is the place among a tab's links of the one the keys stand on, noLink where the layout holds it no more.
-func (model Model) linkStoodOn(place int) int {
-	laid, chosen := model.laid[place], model.positions[place].link
+// placeOf is the place among the tab's links of a chosen link, noLink where the layout holds it no more.
+func (laid laidTab) placeOf(chosen chosenLink) int {
 	if chosen.page.Kind == document.PageNone {
 		return laid.opening
 	}
@@ -219,24 +218,31 @@ func (model Model) linkStoodOn(place int) int {
 	return noLink
 }
 
-// pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links or holds it no more.
-func (model Model) pointedLink(place int) laidLink {
-	stood := model.linkStoodOn(place)
-	if len(model.laid[place].links) == 0 || stood == noLink {
-		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: nil}
-	}
-	return model.laid[place].links[stood]
+// linkStoodOn is the place among a tab's links of the one the keys stand on, as the tab is laid out now.
+func (model Model) linkStoodOn(place int) int {
+	return model.positions[place].linkPlace
 }
 
-// withLinksFound is the model with the keys, on each tab whose new layout holds the link they stood on no more, as a
-// small tile on a screen too narrow for one, on the link nearest the top of the page shown, among those in sight where
-// any is, as a move off a link chooses.
-func (model Model) withLinksFound() Model {
+// pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links.
+func (model Model) pointedLink(place int) laidLink {
+	links := model.laid[place].links
+	if len(links) == 0 {
+		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: nil}
+	}
+	return links[model.linkStoodOn(place)]
+}
+
+// withLinksPlaced is the model with the link the keys stand on found among each tab's links, once a layout is made;
+// where the layout holds it no more, as a small tile on a screen too narrow for one, the keys stand on the link nearest
+// the top of the page shown, among those in sight where any is, as a move off a link chooses.
+func (model Model) withLinksPlaced() Model {
 	model.positions = slices.Clone(model.positions)
 	for place, laid := range model.laid {
-		if len(laid.links) > 0 && model.linkStoodOn(place) == noLink {
-			nearest := model.nearestLink(place, spot{line: model.positions[place].scroll, column: 0})
-			model.positions[place].link = chosenLinkOf(laid.links, nearest)
+		position := &model.positions[place]
+		position.linkPlace = laid.placeOf(position.link)
+		if len(laid.links) > 0 && position.linkPlace == noLink {
+			position.linkPlace = model.nearestLink(place, spot{line: position.scroll, column: 0})
+			position.link = chosenLinkOf(laid.links, position.linkPlace)
 		}
 	}
 	return model
@@ -295,7 +301,7 @@ func (model Model) choseLink(chosen int) Model {
 	marks := model.drawn.tabs[model.chosen].marks
 	marks.pointed = link
 	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].link = chosenLinkOf(laid.links, chosen)
+	model.positions[model.chosen].link, model.positions[model.chosen].linkPlace = chosenLinkOf(laid.links, chosen), chosen
 	return model.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
 }
 

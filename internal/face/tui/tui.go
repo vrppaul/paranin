@@ -193,7 +193,7 @@ func (model Model) relaid(seen []bool) Model {
 	}
 	// the matches shown were places among the matches of the layout gone
 	model.search.shown = make([]shownMatch, len(model.tabs))
-	model = model.clamped().withLinksFound().repainted().withLinksInSight(seen)
+	model = model.clamped().withLinksPlaced().repainted().withLinksInSight(seen)
 	// the line a search began at is a scroll of the chosen tab, held to the new layout as every scroll is
 	model.search.begunAt = model.scrollWithin(model.chosen, model.search.begunAt)
 	// the menu over the command line keeps the item chosen in sight and stays full in the rows the new size has

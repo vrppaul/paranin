@@ -171,8 +171,8 @@ const (
 	FactsWays
 )
 
-// Experience is the author's work as its tab holds it (DESIGN.md, ExperienceHead and Position), laid out as a whole on
-// a grid of its own: its head, then each role in the profile's order, newest first.
+// Experience is the author's work as one, the experience tab's (DESIGN.md, ExperienceHead and Position): its head,
+// then each role in the profile's order, newest first.
 type Experience struct {
 	Head  ExperienceHead
 	Roles []Entry

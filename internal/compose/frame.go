@@ -85,17 +85,14 @@ func (dayWords DayWords) Of(day time.Time) string {
 
 // FoldWords are the words of the line under a role's points that folds its description away (DESIGN.md, Position).
 type FoldWords struct {
+	// Open is what the line says while the description stands open
+	Open  string
 	words content.Words
 }
 
 // Shut is what the line says while the description is folded away, naming the role's company.
 func (foldWords FoldWords) Shut(company string) string {
 	return foldWords.words.Phrase(content.PhraseReadMore, company)
-}
-
-// Open is what the line says while the description stands open.
-func (foldWords FoldWords) Open() string {
-	return foldWords.words.Text(content.WordHide)
 }
 
 // ManualWords are the manual's own words in a language: the section of the manual its pages stand in, and the names of
@@ -248,7 +245,7 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 		ReadingGives: words.Text(content.WordReadingGives),
 		WriteTo:      words.Text(content.WordWriteTo),
 		Play:         words.Text(content.WordPlay),
-		Fold:         FoldWords{words: words},
+		Fold:         FoldWords{Open: words.Text(content.WordHide), words: words},
 		Projects:     projectPlaces(snapshot.Profile.Projects.List),
 		Pages:        edited,
 		Sessions: []Session{

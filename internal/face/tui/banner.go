@@ -55,10 +55,10 @@ func tonedRows(rows []string, shown kind, width int) []line {
 // so the colours run on across the words wherever a line breaks them.
 func gradientWords(text string, shown kind) []word {
 	letters := []rune(text)
-	words, current := []word{}, word{runs: nil, spaceBefore: gapRun(spaceWidth)}
+	words, current := []word{}, word{runs: nil, spaceBefore: textSpace()}
 	for index, letter := range letters {
 		if unicode.IsSpace(letter) {
-			words, current = appendWord(words, current), word{runs: nil, spaceBefore: gapRun(spaceWidth)}
+			words, current = appendWord(words, current), word{runs: nil, spaceBefore: textSpace()}
 			continue
 		}
 		current.runs = append(current.runs, tonedRun(string(letter), shown, toneAt(index, len(letters))))

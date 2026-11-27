@@ -141,12 +141,31 @@ func (piece run) opensPage() bool {
 // line is one line of a tab, the runs it is made of; every line a layout makes opens with its indent.
 type line []run
 
-// word is text no line breaks inside: its runs, and the space between it and the word before, a run of its own: of the
-// text's kind but inside words shown as one, as a filter chosen, reversed whole, which may break at its spaces; and
-// highlighted where the space lay in a highlight.
+// word is text no line breaks inside: its runs, and the space between it and the word before.
 type word struct {
 	runs        []run
-	spaceBefore run
+	spaceBefore wordSpace
+}
+
+// wordSpace is the space between two words, one column wide: of the text's kind but inside words shown as one, as a
+// filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; and opening
+// the page of the link it lay in, none outside a link.
+type wordSpace struct {
+	kind        kind
+	highlighted bool
+	opens       document.Page
+}
+
+// textSpace is the space between two words that lay in no mark and no link.
+func textSpace() wordSpace {
+	return wordSpace{kind: kindText, highlighted: false, opens: document.PageOf(document.PageNone)}
+}
+
+// run is the space laid on a line.
+func (gap wordSpace) run() run {
+	laid := linkRun(space, gap.kind, gap.opens)
+	laid.highlighted = gap.highlighted
+	return laid
 }
 
 // words are the words of spans read as a kind of text: marks become runs of their own kind, a link carries its
@@ -163,7 +182,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: gapRun(spaceWidth)}}
+	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -179,7 +198,7 @@ func textWords(text string, base kind) []word {
 
 // wordOf is a text as one word of a kind, which no line breaks inside, its spaces and all: a check's cell, a count.
 func wordOf(text string, shown kind) word {
-	return word{runs: []run{plainRun(text, shown)}, spaceBefore: gapRun(spaceWidth)}
+	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
 // wordReader gathers words from spans read one by one: a word goes on until a space ends it.
@@ -269,7 +288,7 @@ func (reader *wordReader) end() {
 	if len(reader.current.runs) > 0 {
 		reader.words = append(reader.words, reader.current)
 	}
-	reader.current = word{runs: nil, spaceBefore: gapRun(spaceWidth)}
+	reader.current = word{runs: nil, spaceBefore: textSpace()}
 }
 
 func (reader *wordReader) done() []word {
@@ -326,7 +345,7 @@ type packing struct {
 func (packing *packing) add(next word) {
 	width := wordsWidth([]word{next})
 	if packing.holdsWord && packing.used+spaceWidth+width <= packing.width {
-		packing.current = append(append(packing.current, next.spaceBefore), next.runs...)
+		packing.current = append(append(packing.current, next.spaceBefore.run()), next.runs...)
 		packing.used += spaceWidth + width
 		return
 	}
@@ -361,7 +380,7 @@ func (packing *packing) open() {
 // is always narrower than the word.
 func cutWord(whole word, width int) (word, word) {
 	piece := word{runs: nil, spaceBefore: whole.spaceBefore}
-	rest := word{runs: nil, spaceBefore: gapRun(spaceWidth)}
+	rest := word{runs: nil, spaceBefore: textSpace()}
 	used := 0
 	for _, part := range whole.runs {
 		partWidth := textWidth(part.text)
@@ -394,7 +413,7 @@ func wordRuns(words []word) line {
 	runs := line{}
 	for index, next := range words {
 		if index > 0 {
-			runs = append(runs, next.spaceBefore)
+			runs = append(runs, next.spaceBefore.run())
 		}
 		runs = append(runs, next.runs...)
 	}

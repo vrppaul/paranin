@@ -69,7 +69,8 @@ colours:
     dark: "#363a4f"
     basic: 8
   - name: edge
-    about: the border of a window laid over the page, and a role that ended on the career's line
+    about: the border of a window laid over the page, a role that ended on the career's line, and the words of a role
+      the experience filtered by a technology leaves out
     light: "#9ca0b0"
     dark: "#5b6078"
     basic: 8

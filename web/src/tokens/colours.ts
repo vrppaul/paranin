@@ -20,7 +20,7 @@ export const COLOURS = {
     faint: "#6c6f85",
     /** a rule between two parts of a bar, and the ground of the TUI's menu */
     quiet: "#ccd0da",
-    /** the border of a window laid over the page, and a role that ended on the career's line */
+    /** the border of a window laid over the page, a role that ended on the career's line, and the words of a role the experience filtered by a technology leaves out */
     edge: "#9ca0b0",
     /** what the eye goes to first, a command among it */
     accent: "#fe640b",
@@ -74,7 +74,7 @@ export const COLOURS = {
     faint: "#8087a2",
     /** a rule between two parts of a bar, and the ground of the TUI's menu */
     quiet: "#363a4f",
-    /** the border of a window laid over the page, and a role that ended on the career's line */
+    /** the border of a window laid over the page, a role that ended on the career's line, and the words of a role the experience filtered by a technology leaves out */
     edge: "#5b6078",
     /** what the eye goes to first, a command among it */
     accent: "#f5a97f",

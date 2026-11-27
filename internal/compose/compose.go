@@ -273,9 +273,8 @@ func ways(person content.Person, site content.Site, words content.Words) []docum
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
 // puts forward, each by its name and how long it was used; then each role, with the technologies it worked with. Each
-// technology leads to the experience's tab filtered by it.
+// technology a role names leads to the experience's tab filtered by it.
 func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page) document.Section {
-	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words, tab), AllRoles: nil}
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
 		technologies := technologiesOf(role.Company, groups, tab)
@@ -290,6 +289,7 @@ func experienceSection(experience content.Experience, groups []content.SkillGrou
 			FilteredOut:        false,
 		})
 	}
+	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words, roles), AllRoles: nil}
 	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles}}}
 }
 
@@ -324,17 +324,28 @@ func technologyOf(name string, tab document.Page) document.Technology {
 }
 
 // putForward are the skills of names the groups list as technologies, each by its name and how long it was used, as
-// the skills' list writes it; the check holds every name to a skill of a group.
-func putForward(names []string, groups []content.SkillGroup, words content.Words, tab document.Page) []document.UsedTechnology {
+// the skills' list writes it, leading where the roles' technology of its name leads, nowhere where no role names it;
+// the check holds every name to a skill of a group.
+func putForward(names []string, groups []content.SkillGroup, words content.Words, roles []document.Entry) []document.UsedTechnology {
 	durations := map[string]content.Duration{}
 	for _, group := range groups {
 		for _, skill := range group.Skills {
 			durations[skill.Name] = skill.Duration
 		}
 	}
+	named := map[string]document.Technology{}
+	for _, role := range roles {
+		for _, technology := range role.Technologies {
+			named[technology.Name] = technology
+		}
+	}
 	technologies := make([]document.UsedTechnology, 0, len(names))
 	for _, name := range names {
-		technologies = append(technologies, document.UsedTechnology{Technology: technologyOf(name, tab), Used: durationSpans(durations[name], words)})
+		technology, isNamed := named[name]
+		if !isNamed {
+			technology = document.Technology{Name: name, View: document.PageOf(document.PageNone), Current: false}
+		}
+		technologies = append(technologies, document.UsedTechnology{Technology: technology, Used: durationSpans(durations[name], words)})
 	}
 	return technologies
 }

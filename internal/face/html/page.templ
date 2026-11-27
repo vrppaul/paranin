@@ -786,17 +786,21 @@ templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
 
 // technologyLink is a technology the experience names as the link to the experience filtered by it (DESIGN.md,
 // Position), named by its slug for the script that marks it wherever the page names it under the pointer; the page
-// shown where the view shown is filtered by it.
+// shown where the view shown is filtered by it. One no role names leads nowhere, and stands as its name.
 templ technologyLink(technology document.Technology) {
-	<a
-		class="technology"
-		href={ routes.Reference(technology.View, routes.FormatChosen) }
-		data-part={ technologyPart }
-		data-technology={ technology.View.Filter }
-		if technology.Current {
-			aria-current={ currentPage }
-		}
-	>{ technology.Name }</a>
+	if technology.Filters() {
+		<a
+			class="technology"
+			href={ routes.Reference(technology.View, routes.FormatChosen) }
+			data-part={ technologyPart }
+			data-technology={ technology.View.Filter }
+			if technology.Current {
+				aria-current={ currentPage }
+			}
+		>{ technology.Name }</a>
+	} else {
+		{ technology.Name }
+	}
 }
 
 // position is a role as a row of the experience's grid (DESIGN.md, Position), marked where a view of the experience

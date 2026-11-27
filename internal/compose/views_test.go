@@ -8,9 +8,9 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// The experience's tab is filtered by each technology the experience names, those its head puts forward first, then
-// each role's, each once: a view of the tab at the tab's address filtered by the technology's slug, the technology's
-// name under the tab's title.
+// The experience's tab is filtered by each technology a role names, those the head puts forward first, then each
+// role's, each once: a view of the tab at the tab's address filtered by the technology's slug, the technology's name
+// under the tab's title. A technology put forward that no role names has no view, which would filter every role out.
 func TestTheExperienceIsFilteredByEachTechnologyNamed(test *testing.T) {
 	got := []namedView{}
 	for _, view := range resumeViews(test) {
@@ -18,7 +18,6 @@ func TestTheExperienceIsFilteredByEachTechnologyNamed(test *testing.T) {
 	}
 	want := []namedView{
 		{page: experienceTab().FilteredBy("go"), subtitle: "Go"},
-		{page: experienceTab().FilteredBy("rust"), subtitle: "Rust"},
 		{page: experienceTab().FilteredBy("shell-scripts-for-the-build-machines"), subtitle: "Shell scripts for the build machines"},
 		{page: experienceTab().FilteredBy("docker"), subtitle: "Docker"},
 	}
@@ -49,10 +48,6 @@ func TestAViewOfTheExperienceMarksTheRolesFilteredOut(test *testing.T) {
 		{
 			name: "a technology put forward and named by a role, marked in both", slug: "go",
 			want: filtering{filteredOut: []string{"Southwind"}, current: []string{"Go", "Go"}, allRoles: allRoles},
-		},
-		{
-			name: "a technology put forward that no role names", slug: "rust",
-			want: filtering{filteredOut: []string{"Northwind", "Southwind"}, current: []string{"Rust"}, allRoles: allRoles},
 		},
 	}
 	views := resumeViews(test)

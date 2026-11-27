@@ -487,7 +487,8 @@ func (layout layout) roleTechnologies(entry document.Entry) []word {
 	return faintlyMarked(groups)
 }
 
-// technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it.
+// technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it;
+// one that filters nothing leads to no page, which has no address, so it stands as its name.
 func (layout layout) technologyWord(technology document.Technology, shown kind) word {
 	linked := plainRun(technology.Name, shown)
 	linked.address = layout.site.Address(technology.View, routes.FormatChosen)

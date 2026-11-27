@@ -91,8 +91,8 @@ func TestTheAboutSectionHoldsTheSummaryTheFactsAndTheWays(test *testing.T) {
 }
 
 // The experience section holds one experience, which opens with its head, its line and the skills it puts forward,
-// each by its name and how long it was used, in the profile's order, as the skills' list writes a duration; its roles
-// come after.
+// each by its name and how long it was used, in the profile's order, as the skills' list writes a duration, leading to
+// the tab filtered by it where a role names it and nowhere where none does; its roles come after.
 func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	blocks := sectionTitled(test, Resume(fixtures.LoadedContent(test), nil, nil), "Experience").Blocks
 	if len(blocks) != 1 {
@@ -107,7 +107,7 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 		Line: []document.Span{document.Text{Text: "Ships tools a team "}, document.Highlight{Spans: []document.Span{document.Text{Text: "leans on"}}}, document.Text{Text: " every day."}},
 		Technologies: []document.UsedTechnology{
 			{Technology: experienceTechnology("Go", "go"), Used: []document.Span{document.Text{Text: "3y"}}},
-			{Technology: experienceTechnology("Rust", "rust"), Used: []document.Span{document.Text{Text: "still learning"}}},
+			{Technology: leadingNowhere("Rust"), Used: []document.Span{document.Text{Text: "still learning"}}},
 		},
 		AllRoles: nil,
 	}
@@ -173,6 +173,11 @@ func experienceTechnology(name, slug string) document.Technology {
 // experienceTab is the fixture's experience tab, by its title's slug.
 func experienceTab() document.Page {
 	return document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+}
+
+// leadingNowhere is a technology by its name that no role names, so it leads to no view.
+func leadingNowhere(name string) document.Technology {
+	return document.Technology{Name: name, View: document.PageOf(document.PageNone), Current: false}
 }
 
 // Every link of the résumé and of a project's page leads where the profile says: a face writes the address, but

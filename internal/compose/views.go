@@ -20,8 +20,8 @@ func viewsOf(tabs []document.Document, words content.Words) []document.Document 
 	return views
 }
 
-// technologiesNamed are the technologies the experience among blocks names, those its head puts forward, then each
-// role's, each once, in the order they first stand in.
+// technologiesNamed are the technologies the experience among blocks names that lead to a view, those its head puts
+// forward, then each role's, each once, in the order they first stand in.
 func technologiesNamed(blocks []document.Block) []document.Technology {
 	named, seen := []document.Technology{}, map[document.Page]bool{}
 	for _, block := range blocks {
@@ -30,7 +30,7 @@ func technologiesNamed(blocks []document.Block) []document.Technology {
 			continue
 		}
 		for _, technology := range experienceTechnologies(experience) {
-			if !seen[technology.View] {
+			if technology.Filters() && !seen[technology.View] {
 				seen[technology.View] = true
 				named = append(named, technology)
 			}

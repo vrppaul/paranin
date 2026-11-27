@@ -191,9 +191,16 @@ type ExperienceHead struct {
 // Technology is a technology the experience names, in its head or beside a role (DESIGN.md, Position): its name, the
 // view of the experience filtered by it, which the name leads to, and whether that view is the one shown.
 type Technology struct {
-	Name    string
+	Name string
+	// View is PageNone where no role names the technology, whose view would filter every role out
 	View    Page
 	Current bool
+}
+
+// Filters is whether the technology leads to a view of the experience filtered by it, which it does where a role
+// names it.
+func (technology Technology) Filters() bool {
+	return technology.View.Kind != PageNone
 }
 
 // UsedTechnology is a technology the experience puts forward, and how long it was used, as the skills' list writes a

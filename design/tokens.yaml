@@ -433,7 +433,7 @@ lengths:
     rem: 0.375
   - name: career_span
     about: how thick a role's span is on the career line, a share of the caption's size the line is drawn in, and the bar beside its row on the experience tab, drawn in that size too
-    # the career line's SVG draws its spans at this height of its own (internal/face/html/career.go, spanHeight)
+    # its SVG sets the spans' top a span above the line's foot (internal/face/html/career.go)
     em: 0.625
   - name: control
     about: how tall a regular control is, two rows

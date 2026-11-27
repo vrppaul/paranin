@@ -7,13 +7,13 @@ import (
 )
 
 // How the career line stands in its SVG (DESIGN.md, CareerLine), in ems of the caption the stylesheet sets as its font
-// size: the baselines of the two rows its names alternate on, so a short role keeps its name; the top of the spans
-// and how tall they are; and the line's whole height. Along the line a place is a share of it, from the data
+// size: the baselines of the two rows its names alternate on, so a short role keeps its name; the top of the spans,
+// whose thickness is the stylesheet's (design/tokens.yaml, career_span), as the bar beside each role on the experience
+// tab; and the line's whole height, to the spans' foot. Along the line a place is a share of it, from the data
 const (
 	upperNameBaseline = "1em"
 	lowerNameBaseline = "2.5em"
 	spanTop           = "3.375em"
-	spanHeight        = "0.625em"
 	careerLineHeight  = "4em"
 )
 

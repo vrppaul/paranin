@@ -1178,7 +1178,9 @@ a.tile-title:focus-visible {
   font-weight: var(--type-strong-weight);
 }
 
+/* a span as thick as its token, in the caption's ems, which the bar beside each role on the experience tab shares */
 .career-span {
+  height: var(--career-span);
   fill: var(--edge);
   stroke: var(--background);
   stroke-width: var(--hairline);

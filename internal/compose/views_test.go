@@ -43,11 +43,25 @@ func TestAViewOfTheExperienceMarksTheRolesFilteredOut(test *testing.T) {
 	}{
 		{
 			name: "a technology a role worked with", slug: "docker",
-			want: filtering{filteredOut: []string{"Southwind"}, current: []string{"Docker"}, allRoles: allRoles},
+			want: filtering{
+				head: []markedTechnology{{name: "Go", current: false}, {name: "Rust", current: false}},
+				roles: []markedRole{
+					{company: "Northwind", filteredOut: false, technologies: northwindMarked(false, false, true)},
+					{company: "Southwind", filteredOut: true, technologies: []markedTechnology{}},
+				},
+				allRoles: allRoles,
+			},
 		},
 		{
 			name: "a technology put forward and named by a role, marked in both", slug: "go",
-			want: filtering{filteredOut: []string{"Southwind"}, current: []string{"Go", "Go"}, allRoles: allRoles},
+			want: filtering{
+				head: []markedTechnology{{name: "Go", current: true}, {name: "Rust", current: false}},
+				roles: []markedRole{
+					{company: "Northwind", filteredOut: false, technologies: northwindMarked(true, false, false)},
+					{company: "Southwind", filteredOut: true, technologies: []markedTechnology{}},
+				},
+				allRoles: allRoles,
+			},
 		},
 	}
 	views := resumeViews(test)
@@ -64,44 +78,69 @@ func TestAViewOfTheExperienceMarksTheRolesFilteredOut(test *testing.T) {
 // The experience's tab shown whole filters out no role, marks no technology current and needs no way back.
 func TestTheWholeExperienceFiltersNothing(test *testing.T) {
 	whole := fixtures.DocumentOf(test, SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages[0].Tabs, experienceTab())
-	want := filtering{filteredOut: []string{}, current: []string{}, allRoles: nil}
+	want := filtering{
+		head: []markedTechnology{{name: "Go", current: false}, {name: "Rust", current: false}},
+		roles: []markedRole{
+			{company: "Northwind", filteredOut: false, technologies: northwindMarked(false, false, false)},
+			{company: "Southwind", filteredOut: false, technologies: []markedTechnology{}},
+		},
+		allRoles: nil,
+	}
 	if got := filteringOf(test, whole); !reflect.DeepEqual(got, want) {
 		test.Errorf("the whole tab filters %+v, want %+v", got, want)
 	}
 }
 
-// filtering is what a view of the experience marks: the companies of the roles it filters out, the technologies it
-// marks current wherever each stands, and its way back to every role.
+// filtering is what a view of the experience marks: each technology its head puts forward, each role, and its way
+// back to every role.
 type filtering struct {
-	filteredOut []string
-	current     []string
-	allRoles    *document.Link
+	head     []markedTechnology
+	roles    []markedRole
+	allRoles *document.Link
+}
+
+// markedRole is a role as a view marks it: by its company, whether the view filters it out, and its technologies.
+type markedRole struct {
+	company      string
+	filteredOut  bool
+	technologies []markedTechnology
+}
+
+// markedTechnology is a technology as a view marks it: by its name, and whether the view is filtered by it.
+type markedTechnology struct {
+	name    string
+	current bool
 }
 
 // filteringOf is what the experience a tab holds marks.
 func filteringOf(test *testing.T, tab document.Document) filtering {
 	experience := as[document.Experience](test, tab.Blocks[0])
-	marked := filtering{filteredOut: []string{}, current: []string{}, allRoles: experience.Head.AllRoles}
+	head := []document.Technology{}
 	for _, used := range experience.Head.Technologies {
-		marked.current = append(marked.current, currentNames(used.Technology)...)
+		head = append(head, used.Technology)
 	}
+	roles := []markedRole{}
 	for _, role := range experience.Roles {
-		for _, technology := range role.Named() {
-			marked.current = append(marked.current, currentNames(technology)...)
-		}
-		marked.filteredOut = append(marked.filteredOut, filteredOutCompany(role)...)
+		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Named())})
+	}
+	return filtering{head: markedTechnologies(head), roles: roles, allRoles: experience.Head.AllRoles}
+}
+
+// markedTechnologies are technologies as a view marks them, in their order.
+func markedTechnologies(technologies []document.Technology) []markedTechnology {
+	marked := []markedTechnology{}
+	for _, technology := range technologies {
+		marked = append(marked, markedTechnology{name: technology.Name, current: technology.Current})
 	}
 	return marked
 }
 
-// currentNames are a technology's name where it is marked current, none where it is not.
-func currentNames(technology document.Technology) []string {
-	return map[bool][]string{true: {technology.Name}, false: nil}[technology.Current]
-}
-
-// filteredOutCompany is a role's company where it is filtered out, none where it is not.
-func filteredOutCompany(role document.Entry) []string {
-	return map[bool][]string{true: {document.PlainText(role.Title)}, false: nil}[role.FilteredOut]
+// northwindMarked are the fixture's Northwind's technologies, Go, its shell scripts and Docker, each marked current or
+// not as handed, in that order.
+func northwindMarked(goCurrent, scriptsCurrent, dockerCurrent bool) []markedTechnology {
+	return []markedTechnology{
+		{name: "Go", current: goCurrent}, {name: "Shell scripts for the build machines", current: scriptsCurrent}, {name: "Docker", current: dockerCurrent},
+	}
 }
 
 // resumeViews are the views of the fixture's résumé's tabs.

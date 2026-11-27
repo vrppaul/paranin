@@ -98,6 +98,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/document\.Target$
         # compose's versionOf
         - ^github\.com/vrppaul/paranin/internal/document\.Version$
+        # compose's roleTechnologiesOf and currentAmong
+        - ^github\.com/vrppaul/paranin/internal/document\.RoleTechnologies$
         # the TUI's openingBody and sectionBody
         - ^github\.com/vrppaul/paranin/internal/face/tui\.tabBody$
         # the page's addressOf

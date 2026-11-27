@@ -477,14 +477,17 @@ func (layout layout) usedTechnologies(technologies []document.UsedTechnology, in
 // roleTechnologies are what a role worked with in a row, faint, as a project's stack: each technology a link to the
 // experience filtered by it, or the gap still to fill where the profile names none.
 func (layout layout) roleTechnologies(entry document.Entry) []word {
-	if len(entry.Technologies) == 0 {
-		return faintParts(entry.TechnologiesToFill)
+	switch technologies := entry.Technologies.(type) {
+	case document.NamedTechnologies:
+		groups := make([][]word, 0, len(technologies.List))
+		for _, technology := range technologies.List {
+			groups = append(groups, []word{layout.technologyWord(technology, kindFaint)})
+		}
+		return faintlyMarked(groups)
+	case document.TechnologiesToFill:
+		return faintParts([]document.Span{technologies.Gap})
 	}
-	groups := make([][]word, 0, len(entry.Technologies))
-	for _, technology := range entry.Technologies {
-		groups = append(groups, []word{layout.technologyWord(technology, kindFaint)})
-	}
-	return faintlyMarked(groups)
+	return nil
 }
 
 // technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it;

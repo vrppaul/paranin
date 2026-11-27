@@ -677,7 +677,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		{Spans: []document.Span{document.Gap{Text: "[What was built]"}}},
 		{Spans: []document.Span{document.Text{Text: "Owned "}, document.Gap{Text: "[service]"}}},
 	}
-	role.TechnologiesToFill = []document.Span{document.Gap{Text: "[technologies]"}}
+	role.Technologies = document.TechnologiesToFill{Gap: document.Gap{Text: "[technologies]"}}
 	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{fixtures.RolesAlone(role)}}
 	firstScreen := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "")
 	workTab := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "work")

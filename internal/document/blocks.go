@@ -224,31 +224,61 @@ func (head ExperienceHead) TechnologyFacts() []Fact {
 // was done with, its points, and its description, paragraphs that tell it at length; and whether a view of the
 // experience filters it out.
 type Entry struct {
-	Period   Period
-	Title    []Span
-	Subtitle []Span
-	// Technologies are what the role worked with, in the profile's order; none where the profile names none
-	Technologies []Technology
-	// TechnologiesToFill is the gap still to fill where the profile names no technology the role worked with; none
-	// where it names one
-	TechnologiesToFill []Span
-	Points             []Point
-	Description        []Paragraph
+	Period       Period
+	Title        []Span
+	Subtitle     []Span
+	Technologies RoleTechnologies
+	Points       []Point
+	Description  []Paragraph
 	// FilteredOut is whether the experience is shown filtered by a technology the role did not work with
 	FilteredOut bool
+}
+
+// RoleTechnologies are what a role worked with: the technologies the profile names, or the gap still to fill where it
+// names none.
+//
+//sumtype:decl
+type RoleTechnologies interface {
+	roleTechnologies()
+}
+
+// NamedTechnologies are the technologies the profile names a role worked with, in its order.
+type NamedTechnologies struct {
+	List []Technology
+}
+
+// TechnologiesToFill is the gap still to fill where the profile names no technology a role worked with.
+type TechnologiesToFill struct {
+	Gap Gap
+}
+
+func (NamedTechnologies) roleTechnologies()  {}
+func (TechnologiesToFill) roleTechnologies() {}
+
+// Named are the technologies the profile names the role worked with; none where it names none.
+func (entry Entry) Named() []Technology {
+	switch typed := entry.Technologies.(type) {
+	case NamedTechnologies:
+		return typed.List
+	case TechnologiesToFill:
+	}
+	return nil
 }
 
 // TechnologyNames are what the role worked with as a face that writes them as words joins them, never breaking one:
 // each technology's name, or the gap still to fill where the profile names none.
 func (entry Entry) TechnologyNames() []Span {
-	if len(entry.Technologies) == 0 {
-		return entry.TechnologiesToFill
+	switch typed := entry.Technologies.(type) {
+	case NamedTechnologies:
+		names := make([]Span, 0, len(typed.List))
+		for _, technology := range typed.List {
+			names = append(names, Text{Text: technology.Name})
+		}
+		return names
+	case TechnologiesToFill:
+		return []Span{typed.Gap}
 	}
-	names := make([]Span, 0, len(entry.Technologies))
-	for _, technology := range entry.Technologies {
-		names = append(names, Text{Text: technology.Name})
-	}
-	return names
+	return nil
 }
 
 // Point is one thing an entry or a project's section holds up.

@@ -54,8 +54,8 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 		},
 		{
 			name:  "a role's technologies only a gap, which stay",
-			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, TechnologiesToFill: []Span{Gap{Text: "[technologies]"}}, Points: nil, Description: nil}),
-			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, TechnologiesToFill: []Span{Gap{Text: "[technologies]"}}, Points: nil, Description: nil})},
+			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: TechnologiesToFill{Gap: Gap{Text: "[technologies]"}}, Points: nil, Description: nil}),
+			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: TechnologiesToFill{Gap: Gap{Text: "[technologies]"}}, Points: nil, Description: nil})},
 		},
 		{
 			name:  "the projects' line only a gap, which stays",

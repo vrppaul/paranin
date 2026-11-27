@@ -277,16 +277,14 @@ func ways(person content.Person, site content.Site, words content.Words) []docum
 func experienceSection(experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page) document.Section {
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
-		technologies := technologiesOf(role.Company, groups, tab)
 		roles = append(roles, document.Entry{
-			Period:             periodOf(role.Start, role.End, words),
-			Title:              markedSpans(role.Company),
-			Subtitle:           markedSpans(role.Title),
-			Technologies:       technologies,
-			TechnologiesToFill: technologiesToFill(technologies, words),
-			Points:             points(role.Bullets),
-			Description:        paragraphs(role.Description),
-			FilteredOut:        false,
+			Period:       periodOf(role.Start, role.End, words),
+			Title:        markedSpans(role.Company),
+			Subtitle:     markedSpans(role.Title),
+			Technologies: roleTechnologiesOf(technologiesOf(role.Company, groups, tab), words),
+			Points:       points(role.Bullets),
+			Description:  paragraphs(role.Description),
+			FilteredOut:  false,
 		})
 	}
 	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, words, roles), AllRoles: nil}
@@ -309,13 +307,13 @@ func technologiesOf(company string, groups []content.SkillGroup, tab document.Pa
 	return technologies
 }
 
-// technologiesToFill is the site's gap still to fill where a role names no technology, which naming one in a skill's
-// sources fills; none where it names one.
-func technologiesToFill(technologies []document.Technology, words content.Words) []document.Span {
-	if len(technologies) > 0 {
-		return nil
+// roleTechnologiesOf are what a role worked with: the technologies named, or, where none is, the site's gap still to
+// fill, which naming one in a skill's sources fills.
+func roleTechnologiesOf(named []document.Technology, words content.Words) document.RoleTechnologies {
+	if len(named) == 0 {
+		return document.TechnologiesToFill{Gap: document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
 	}
-	return []document.Span{document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
+	return document.NamedTechnologies{List: named}
 }
 
 // technologyOf is a technology by its name, leading to the experience's tab filtered by it, by its name's slug.
@@ -335,7 +333,7 @@ func putForward(names []string, groups []content.SkillGroup, words content.Words
 	}
 	named := map[string]document.Technology{}
 	for _, role := range roles {
-		for _, technology := range role.Technologies {
+		for _, technology := range role.Named() {
 			named[technology.Name] = technology
 		}
 	}

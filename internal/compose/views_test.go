@@ -86,7 +86,7 @@ func filteringOf(test *testing.T, tab document.Document) filtering {
 		marked.current = append(marked.current, currentNames(used.Technology)...)
 	}
 	for _, role := range experience.Roles {
-		for _, technology := range role.Technologies {
+		for _, technology := range role.Named() {
 			marked.current = append(marked.current, currentNames(technology)...)
 		}
 		marked.filteredOut = append(marked.filteredOut, filteredOutCompany(role)...)

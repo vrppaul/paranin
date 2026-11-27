@@ -829,22 +829,24 @@ templ (writer PageWriter) position(role document.Entry, depth int) {
 				@writer.fold(role)
 			}
 		</div>
-		if len(role.Technologies) > 0 || len(role.TechnologiesToFill) > 0 {
-			<ul class="position-technologies">
-				for index, technology := range role.Technologies {
+		switch technologies := role.Technologies.(type) {
+			case document.NamedTechnologies:
+				<ul class="position-technologies">
+					for index, technology := range technologies.List {
+						<li>
+							@technologyLink(technology)
+							if index < len(technologies.List)-1 {
+								<span class="position-joint" aria-hidden="true">{ partEnd }</span>
+							}
+						</li>
+					}
+				</ul>
+			case document.TechnologiesToFill:
+				<ul class="position-technologies">
 					<li>
-						@technologyLink(technology)
-						if index < len(role.Technologies)-1 {
-							<span class="position-joint" aria-hidden="true">{ partEnd }</span>
-						}
+						@writer.span(technologies.Gap)
 					</li>
-				}
-				if len(role.TechnologiesToFill) > 0 {
-					<li>
-						@writer.spans(role.TechnologiesToFill)
-					</li>
-				}
-			</ul>
+				</ul>
 		}
 	</article>
 }

@@ -138,30 +138,20 @@ func TestEachRoleKeepsItsPeriod(test *testing.T) {
 // sources name it, the site's gap still to fill.
 func TestARolesTechnologiesAreTheSkillsItsCompanyIsASourceOf(test *testing.T) {
 	_, sections := document.SectionsOf(Resume(fixtures.LoadedContent(test), nil, nil).Blocks)
-	got := map[string]roleTechnologies{}
+	got := map[string]document.RoleTechnologies{}
 	for _, role := range document.BriefOf(sections).Roles {
-		got[document.PlainText(role.Title)] = roleTechnologies{named: role.Technologies, toFill: role.TechnologiesToFill}
+		got[document.PlainText(role.Title)] = role.Technologies
 	}
-	want := map[string]roleTechnologies{
-		"Northwind": {
-			named: []document.Technology{
-				experienceTechnology("Go", "go"), experienceTechnology("Shell scripts for the build machines", "shell-scripts-for-the-build-machines"),
-				experienceTechnology("Docker", "docker"),
-			},
-			toFill: nil,
-		},
-		"Southwind": {named: []document.Technology{}, toFill: []document.Span{document.Gap{Text: "[technologies]"}}},
+	want := map[string]document.RoleTechnologies{
+		"Northwind": document.NamedTechnologies{List: []document.Technology{
+			experienceTechnology("Go", "go"), experienceTechnology("Shell scripts for the build machines", "shell-scripts-for-the-build-machines"),
+			experienceTechnology("Docker", "docker"),
+		}},
+		"Southwind": document.TechnologiesToFill{Gap: document.Gap{Text: "[technologies]"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		test.Errorf("technologies by company = %+v, want %+v", got, want)
 	}
-}
-
-// roleTechnologies are what a role worked with: the technologies it names, and the gap still to fill where it names
-// none.
-type roleTechnologies struct {
-	named  []document.Technology
-	toFill []document.Span
 }
 
 // experienceTechnology is a technology by its name, leading to the experience's tab filtered by its slug, as the

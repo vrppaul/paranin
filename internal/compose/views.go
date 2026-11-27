@@ -48,7 +48,7 @@ func experienceTechnologies(experience document.Experience) []document.Technolog
 		technologies = append(technologies, used.Technology)
 	}
 	for _, role := range experience.Roles {
-		technologies = append(technologies, role.Technologies...)
+		technologies = append(technologies, role.Named()...)
 	}
 	return technologies
 }
@@ -83,16 +83,21 @@ func filteredExperience(experience document.Experience, view document.Page, allR
 	roles := slices.Clone(experience.Roles)
 	for index, role := range roles {
 		roles[index].Technologies = currentAmong(role.Technologies, view)
-		roles[index].FilteredOut = !slices.ContainsFunc(role.Technologies, func(technology document.Technology) bool { return technology.View == view })
+		roles[index].FilteredOut = !slices.ContainsFunc(role.Named(), func(technology document.Technology) bool { return technology.View == view })
 	}
 	return document.Experience{Head: head, Roles: roles}
 }
 
-// currentAmong are technologies with the one a view is filtered by marked current.
-func currentAmong(technologies []document.Technology, view document.Page) []document.Technology {
-	marked := slices.Clone(technologies)
+// currentAmong are a role's technologies with the one a view is filtered by marked current; the gap still to fill as
+// it is.
+func currentAmong(technologies document.RoleTechnologies, view document.Page) document.RoleTechnologies {
+	named, isNamed := technologies.(document.NamedTechnologies)
+	if !isNamed {
+		return technologies
+	}
+	marked := slices.Clone(named.List)
 	for index, technology := range marked {
 		marked[index].Current = technology.View == view
 	}
-	return marked
+	return document.NamedTechnologies{List: marked}
 }

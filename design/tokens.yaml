@@ -353,9 +353,11 @@ lengths:
   - name: cell_2
     about: two cells, either side of a regular control, and between the parts of the foot line
     cells: 2
+    terminal: true
   - name: cell_3
     about: three cells, between an entry's dates and its words, and a list's indent
     cells: 3
+    terminal: true
   - name: row
     about: the grid's row, which the text read sits on; how tall the foot line is
     rem: 1.5
@@ -387,6 +389,7 @@ lengths:
   - name: measure
     about: the longest line of prose, a paragraph's or a point's
     cells: 64
+    terminal: true
   - name: when
     about: an entry's column of dates, wide enough for a range of two months
     cells: 20
@@ -413,9 +416,11 @@ lengths:
   - name: project_text
     about: the share of a project's page its text's column takes of the room its columns leave, three fifths, the main thing
     fr: 3
+    terminal: true
   - name: project_side
     about: the share of a project's page its side's column takes, two fifths, what adds to the text
     fr: 2
+    terminal: true
   - name: title_text_measure
     about: the longest line of a title set in text, a few words, in cells of its own size
     cells: 22

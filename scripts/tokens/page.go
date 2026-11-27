@@ -204,13 +204,14 @@ type readType struct {
 	weight wholeNumber
 }
 
-// readLength is a length read, in any unit the file writes one in, and the cells a terminal lays out by it in, none
-// where the page alone does.
+// readLength is a length read, in any unit the file writes one in, and the cells or the shares of a grid's room a
+// terminal lays out by it in, none where the page alone does.
 type readLength struct {
 	name          string
 	about         string
 	value         lengthValue
 	terminalCells cellCount
+	terminalShare gridShare
 }
 
 // lengthValue is a length in one of the units the file writes one in, each written in the stylesheet its own way.
@@ -354,8 +355,8 @@ func readTypeToken(token typeToken, faces []readFace, named map[string]bool) (re
 }
 
 // readLengthToken reads a length, more than nothing long, in rem, in cells, in em or in fr: one of them, since a
-// length written in two would leave the stylesheet to guess which the file means; and in cells where a terminal lays
-// out by it, since a terminal has no other unit.
+// length written in two would leave the stylesheet to guess which the file means; and in cells or in fr where a
+// terminal lays out by it, since a terminal has no other unit.
 func readLengthToken(token lengthToken, named map[string]bool) (readLength, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readLength{}, err
@@ -370,10 +371,16 @@ func readLengthToken(token lengthToken, named map[string]bool) (readLength, erro
 		return readLength{}, fmt.Errorf("%w: %q has %d of %s, %s, %s and %s, where it takes one",
 			errTokens, token.Name, written, remKey, cellsKey, textShareKey, gridShareKey)
 	}
-	if token.Terminal && token.Cells == nil {
-		return readLength{}, fmt.Errorf("%w: %q is for a terminal, which lays out in cells alone", errTokens, token.Name)
+	if token.Terminal && token.Cells == nil && token.GridShare == nil {
+		return readLength{}, fmt.Errorf("%w: %q is for a terminal, which lays out in cells and in shares of a grid alone", errTokens, token.Name)
 	}
-	read := readLength{name: token.Name, about: token.About, value: nil, terminalCells: 0}
+	return readLengthValue(token)
+}
+
+// readLengthValue reads the one unit a length is written in, and the cells or the shares of a grid a terminal lays out
+// by it in where it does.
+func readLengthValue(token lengthToken) (readLength, error) {
+	read := readLength{name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0}
 	var err error
 	switch {
 	case token.Rem != nil:
@@ -393,6 +400,9 @@ func readLengthToken(token lengthToken, named map[string]bool) (readLength, erro
 		var shares wholeNumber
 		shares, err = counted(token.GridShare, token.Name, gridShareKey)
 		read.value = gridShare(shares)
+		if token.Terminal {
+			read.terminalShare = gridShare(shares)
+		}
 	}
 	return read, err
 }

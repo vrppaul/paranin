@@ -93,6 +93,7 @@ lengths:
   - name: text_share
     about: the text's share of the room its grid's columns leave
     fr: 3
+    terminal: true
 times:
   - name: blink
     about: a cursor's blink
@@ -215,6 +216,35 @@ func TestALengthOfTheTerminalsIsAConstantOfCells(test *testing.T) {
 		{name: "the length in cells", want: "TabStop = 4", held: true},
 		{name: "what it is for", want: "// TabStop is how far apart a tab's stops stand", held: true},
 		{name: "a length of the page alone", want: "Cell =", held: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if held := strings.Contains(string(written), testCase.want); held != testCase.held {
+				test.Errorf("the Go = %q, want it to hold %q: %t", written, testCase.want, testCase.held)
+			}
+		})
+	}
+}
+
+// A share of a grid's room a terminal lays out by as well as the page reaches the faces' Go as a number of whole
+// shares, under what it is for; a length of the page alone reaches none.
+func TestAShareOfTheTerminalsIsAConstantOfShares(test *testing.T) {
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	written, err := gridSource(read)
+	if err != nil {
+		test.Fatalf("gridSource(fixture) = %v, want no fault", err)
+	}
+	cases := []struct {
+		name string
+		want string
+		held bool
+	}{
+		{name: "the share in whole shares", want: "TextShare = 3", held: true},
+		{name: "what it is for", want: "// TextShare is the text's share of the room", held: true},
+		{name: "a length of the page alone", want: "CodeInWords =", held: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -546,7 +576,8 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a share of part of a grid's room", original: "fr: 3", replacement: "fr: 1.5", want: `"1.5" is no whole number`},
 		{name: "a mix under its least contrast", original: "    share: 0.2\n", replacement: "    share: 0.2\n    least_contrast: {ratio: 21, over: [background]}\n", want: `"soft" reads`},
 		{name: "a length of no cells", original: "cells: 1", replacement: "cells: 0", want: `"cell" has the cells 0`},
-		{name: "a length in rem a terminal lays out by", original: "    rem: 1.5\n", replacement: "    rem: 1.5\n    terminal: true\n", want: `"row" is for a terminal, which lays out in cells alone`},
+		{name: "a length in rem a terminal lays out by", original: "    rem: 1.5\n", replacement: "    rem: 1.5\n    terminal: true\n", want: `"row" is for a terminal, which lays out in cells and in shares of a grid alone`},
+		{name: "a length in em a terminal lays out by", original: "    em: 0.9375\n", replacement: "    em: 0.9375\n    terminal: true\n", want: `"code_in_words" is for a terminal, which lays out in cells and in shares of a grid alone`},
 		{name: "a length of part of a cell", original: "cells: 1", replacement: "cells: 1.5", want: `"1.5" is no whole number`},
 		{name: "a length named as a colour is", original: "name: row", replacement: "name: text", want: `"text" is named twice`},
 		{name: "a length named as the face's property is", original: "name: row", replacement: "name: face", want: `"face" is named twice`},
@@ -759,6 +790,7 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 		{name: "a palette edited by hand", path: palettePath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "a stylesheet edited by hand", path: stylesheetPath, change: func(generated string) string { return generated + "\n/* edited */\n" }, want: failed},
 		{name: "the terminal's lengths edited by hand", path: cellsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
+		{name: "the terminal's shares of a grid edited by hand", path: gridPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's counts edited by hand", path: countsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's shares edited by hand", path: sharesPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the script's shares edited by hand", path: sharesScriptPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},

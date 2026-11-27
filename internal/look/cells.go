@@ -5,8 +5,14 @@ package look
 // The design's lengths a terminal lays out by as well as the page, each in cells, in the order design/tokens.yaml
 // names them
 const (
+	// Cell2 is two cells, either side of a regular control, and between the parts of the foot line
+	Cell2 = 2
+	// Cell3 is three cells, between an entry's dates and its words, and a list's indent
+	Cell3 = 3
 	// PostLead is the longest line of a post's lead under its title, which says more than the headline does
 	PostLead = 52
+	// Measure is the longest line of prose, a paragraph's or a point's
+	Measure = 64
 	// Aside is how wide the sources beside an article's text stand
 	Aside = 30
 	// Rail is how wide a post's Outline stands beside its text, from the wide screen on

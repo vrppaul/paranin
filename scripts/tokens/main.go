@@ -6,6 +6,8 @@
 //     a blend is worked out into a colour of its own;
 //   - internal/look/cells.go, for the faces drawn in a terminal: each length a terminal lays out by too, a constant of
 //     its cells;
+//   - internal/look/grid.go, for them too: each share of the room a grid's columns leave a terminal lays out by too, a
+//     constant of its shares;
 //   - internal/look/shares.go, for them too: each share of the screen's height, a constant of its percent;
 //   - internal/look/counts.go, for them too: each count, how many of a thing stand side by side, a constant of it;
 //   - web/src/tokens/tokens.css, for the page: each colour becomes a custom property, its value in each theme, and a
@@ -59,6 +61,7 @@ const (
 	tokensPath        = "design/tokens.yaml"
 	palettePath       = "internal/look/palette.go"
 	cellsPath         = "internal/look/cells.go"
+	gridPath          = "internal/look/grid.go"
 	sharesPath        = "internal/look/shares.go"
 	countsPath        = "internal/look/counts.go"
 	stylesheetPath    = "web/src/tokens/tokens.css"
@@ -140,6 +143,10 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 	if err != nil {
 		return nil, err
 	}
+	grid, err := gridSource(read)
+	if err != nil {
+		return nil, err
+	}
 	shares, err := sharesSource(read)
 	if err != nil {
 		return nil, err
@@ -151,6 +158,7 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 	return []generatedFile{
 		{path: palettePath, body: palette},
 		{path: cellsPath, body: cells},
+		{path: gridPath, body: grid},
 		{path: sharesPath, body: shares},
 		{path: countsPath, body: counts},
 		{path: stylesheetPath, body: stylesheet(read)},

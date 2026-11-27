@@ -254,7 +254,7 @@ func (layout layout) languageWords(languages []document.Language) []word {
 // the arrow in the accent, then the note's words, a link to that version, bold on the tint. An older version's note
 // names the newer that stands over it, and a translation's older than its original names the original.
 func (layout layout) versionNoteWords(note []document.Span) []word {
-	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
+	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, leads: nil, goesOnLink: false}
 	return append([]word{wordOf(look.VersionNoteMark, kindLookMark)}, layout.formWords(note, form)...)
 }
 
@@ -499,7 +499,7 @@ func codeRows(block document.CodeBlock, width int) []line {
 	copied := block.Text()
 	rows := codeRowing{width: max(width, textWidth(codeGoesOnMark)+spaceWidth), rows: []line{}, current: line{}, used: 0, column: 0}
 	for _, written := range block.Runs {
-		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
+		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, leads: nil, goesOnLink: false}
 		for _, letter := range written.Text {
 			rows.add(letter, shown)
 		}

@@ -6,6 +6,7 @@
 package tui
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -46,6 +47,9 @@ type Model struct {
 	inBlog   bool
 	tabs     []tab
 	left     map[document.Page]readerPlace
+	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
+	// ends
+	unfolded map[document.Page]roleSet
 	// pagePlaces are each page's own places (document.PlacesOf), and sitePlaces those every page's command line goes
 	// to after them, the projects' pages and the window of keys
 	pagePlaces map[document.Page][]document.Place
@@ -108,6 +112,7 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 		inBlog:     false,
 		tabs:       nil,
 		left:       placesLeft(buffers),
+		unfolded:   map[document.Page]roleSet{},
 		pagePlaces: pagePlacesOf(drawing.Documents),
 		sitePlaces: sitePlaces(own.Projects),
 		opened:     openedPages(own.Pages),
@@ -188,7 +193,7 @@ func (model Model) relaid() Model {
 	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog))
 	model.laid = make([]laidTab, 0, len(model.tabs))
 	for _, shown := range model.tabs {
-		model.laid = append(model.laid, model.layoutIn(shown.page.Translation).tab(shown))
+		model.laid = append(model.laid, model.layoutOf(shown.page).tab(shown))
 	}
 	// the matches shown were places among the matches of the layout gone
 	model.search.shown = make([]shownMatch, len(model.tabs))
@@ -210,10 +215,37 @@ func (model Model) windowOfKeysSettled() Model {
 	return model
 }
 
-// layoutIn is how the tabs shown of a page in a language are laid out, by the language a page is translated into: in
-// the site's words in it, for the terminal's size as the frame has it.
-func (model Model) layoutIn(translation string) layout {
-	return layout{site: model.site, siteWords: model.frames[translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.today}
+// layoutOf is how the tabs shown of a page are laid out: in the site's words in the language the page is translated
+// into, for the terminal's size as the frame has it, the roles the reader opened on it open.
+func (model Model) layoutOf(page document.Page) layout {
+	return layout{
+		site: model.site, siteWords: model.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.today,
+		unfolded: model.unfolded[page],
+	}
+}
+
+// toggled is the model with a role's description on the chosen tab opened where it stood folded and folded where it
+// stood open: the tab laid out and painted again, once, as one press the reader means asks, the keys on the same fold
+// and the fold where it stood on the screen.
+func (model Model) toggled(role roleKey) Model {
+	shown, before := model.tabs[model.chosen], model.pointedLink(model.chosen)
+	stoodOn := chosenLinkOf(model.laid[model.chosen].links, model.linkStoodOn(model.chosen))
+	model.unfolded = maps.Clone(model.unfolded)
+	model.unfolded[shown.page] = model.unfolded[shown.page].toggled(role)
+	model.laid = slices.Clone(model.laid)
+	model.laid[model.chosen] = model.layoutOf(shown.page).tab(shown)
+	// the matches shown were places among the matches of the layout gone
+	model.search.shown = slices.Clone(model.search.shown)
+	model.search.shown[model.chosen] = shownMatch{place: 0, scroll: 0, shown: false}
+	model.positions = slices.Clone(model.positions)
+	model.positions[model.chosen].link = stoodOn
+	model = model.withLinksPlaced()
+	model.positions[model.chosen].scroll += model.pointedLink(model.chosen).top - before.top
+	model = model.clamped()
+	painted := model.paintedTab(model.chosen)
+	model.drawn.tabs = slices.Clone(model.drawn.tabs)
+	model.drawn.tabs[model.chosen].paintedPage, model.drawn.tabs[model.chosen].stuck = painted.page, painted.stuck
+	return model
 }
 
 // repainted is the model with every tab and the frame around it painted again, for the terminal's background

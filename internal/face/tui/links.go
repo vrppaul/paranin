@@ -8,12 +8,41 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// laidLink is a link of a tab a key goes to (DESIGN.md, The TUI), words that open a page or a post's tile: the page
-// Enter opens; its first line and its last, which a key shows whole, a tile's edges among them; and its ground, the
-// cells the keys' mark lays the panel's ground on, row by row: a link's words on each line they take, or the rows
-// between a tile's edges over the columns between them. The zero link is none.
+// linkAction is what a link a key goes to does on Enter: open a page of the site, or open or shut a role's
+// description under its fold. A run of no link does nothing, nil.
+//
+//sumtype:decl
+type linkAction interface {
+	linkAction()
+}
+
+// openingPage opens a page of the site, as the page's link leads.
+type openingPage struct {
+	page document.Page
+}
+
+// togglingFold opens a role's description where it stands folded, and folds it where it stands open.
+type togglingFold struct {
+	role roleKey
+}
+
+func (openingPage) linkAction()  {}
+func (togglingFold) linkAction() {}
+
+// pageAction is what a link to a page does: open it; nothing for no page, a technology that filters no role among them.
+func pageAction(page document.Page) linkAction {
+	if page.Kind == document.PageNone {
+		return nil
+	}
+	return openingPage{page: page}
+}
+
+// laidLink is a link of a tab a key goes to (DESIGN.md, The TUI), words that open a page or a fold, or a post's tile:
+// what Enter does on it; its first line and its last, which a key shows whole, a tile's edges among them; and its
+// ground, the cells the keys' mark lays the panel's ground on, row by row: a link's words on each line they take, or
+// the rows between a tile's edges over the columns between them. The zero link is none.
 type laidLink struct {
-	page   document.Page
+	action linkAction
 	top    int
 	bottom int
 	ground []groundRow
@@ -99,13 +128,13 @@ func tileLink(page document.Page, top, bottom int, columns columnSpan) laidLink 
 	for line := top + 1; line < bottom; line++ {
 		ground = append(ground, groundRow{line: line, columns: columns})
 	}
-	return laidLink{page: page, top: top, bottom: bottom, ground: ground}
+	return laidLink{action: openingPage{page: page}, top: top, bottom: bottom, ground: ground}
 }
 
-// wordsLink is words that open a page as a link, their ground the columns they take on a line, which the lines they
-// go on in join (withLinkRun).
-func wordsLink(page document.Page, row groundRow) laidLink {
-	return laidLink{page: page, top: row.line, bottom: row.line, ground: []groundRow{row}}
+// wordsLink is words as a link that does what they lead to, their ground the columns they take on a line, which the
+// lines they go on in join (withLinkRun).
+func wordsLink(action linkAction, row groundRow) laidLink {
+	return laidLink{action: action, top: row.line, bottom: row.line, ground: []groundRow{row}}
 }
 
 // groundOn is the columns the link's ground takes on a line: none on a line it does not cross.
@@ -170,7 +199,7 @@ func (link laidLink) holds(at spot) bool {
 	return columns.holds(at.column)
 }
 
-// wordLinks are the links among lines, in reading order: runs side by side on a line that open one page, as a tag's
+// wordLinks are the links among lines, in reading order: runs side by side on a line that do one thing, as a tag's
 // hash and word, are one link, and so are a link's words a line breaks.
 func wordLinks(lines []line) []laidLink {
 	links := []laidLink{}
@@ -178,7 +207,7 @@ func wordLinks(lines []line) []laidLink {
 		column := 0
 		for _, piece := range shown {
 			end := column + textWidth(piece.text)
-			if piece.opensPage() {
+			if piece.isLink() {
 				links = withLinkRun(links, piece, groundRow{line: row, columns: columnSpan{start: column, end: end}})
 			}
 			column = end
@@ -187,13 +216,13 @@ func wordLinks(lines []line) []laidLink {
 	return links
 }
 
-// withLinkRun is links with a run that opens a page at a row's columns: the last link widened over it where the run
-// goes on from it on its line, opening the same page, or taking its row where the run goes on the link a line break
-// parted it from (run.goesOnLink); else a link of its own after them.
+// withLinkRun is links with a run of a link at a row's columns: the last link widened over it where the run goes on
+// from it on its line, doing the same, or taking its row where the run goes on the link a line break parted it from
+// (run.goesOnLink); else a link of its own after them.
 func withLinkRun(links []laidLink, piece run, row groundRow) []laidLink {
 	last := len(links) - 1
-	if last < 0 || links[last].page != piece.opens {
-		return append(links, wordsLink(piece.opens, row))
+	if last < 0 || links[last].action != piece.leads {
+		return append(links, wordsLink(piece.leads, row))
 	}
 	ground := links[last].ground
 	end := ground[len(ground)-1]
@@ -205,31 +234,32 @@ func withLinkRun(links []laidLink, piece run, row groundRow) []laidLink {
 		links[last].ground, links[last].bottom = append(ground, row), row.line
 		return links
 	}
-	return append(links, wordsLink(piece.opens, row))
+	return append(links, wordsLink(piece.leads, row))
 }
 
 // The place among a tab's links of a link it holds none of
 const noLink = -1
 
 // chosenLink is the link the keys stand on in a tab by what it is, so a layout for another size finds it again, though
-// links come and go with the width: the page it opens, and how many of the tab's links before it open that page too.
-// The zero chosen link, of no page, is the link the tab opens on, which no key has stood on yet.
+// links come and go with the width: what it does, the page it opens or the role it folds, and how many of the tab's
+// links before it do that too. The zero chosen link, which does nothing, is the link the tab opens on, which no key has
+// stood on yet.
 type chosenLink struct {
-	page   document.Page
+	action linkAction
 	before int
 }
 
 // chosen is whether a key or a click stood on the link, or a layout put the keys on it for one it holds no more; the
 // zero chosen link, the one the tab opens on, is not.
 func (link chosenLink) chosen() bool {
-	return link.page.Kind != document.PageNone
+	return link.action != nil
 }
 
 // chosenLinkOf is a link of a tab, by its place among the tab's links, as the keys stand on it.
 func chosenLinkOf(links []laidLink, place int) chosenLink {
-	chosen := chosenLink{page: links[place].page, before: 0}
+	chosen := chosenLink{action: links[place].action, before: 0}
 	for _, link := range links[:place] {
-		if link.page == chosen.page {
+		if link.action == chosen.action {
 			chosen.before++
 		}
 	}
@@ -238,12 +268,12 @@ func chosenLinkOf(links []laidLink, place int) chosenLink {
 
 // placeOf is the place among the tab's links of a chosen link, noLink where the layout holds it no more.
 func (laid laidTab) placeOf(chosen chosenLink) int {
-	if chosen.page.Kind == document.PageNone {
+	if !chosen.chosen() {
 		return laid.opening
 	}
 	seen := 0
 	for index, link := range laid.links {
-		if link.page != chosen.page {
+		if link.action != chosen.action {
 			continue
 		}
 		if seen == chosen.before {
@@ -263,7 +293,7 @@ func (model Model) linkStoodOn(place int) int {
 func (model Model) pointedLink(place int) laidLink {
 	links := model.laid[place].links
 	if len(links) == 0 {
-		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: nil}
+		return laidLink{action: nil, top: 0, bottom: 0, ground: nil}
 	}
 	return links[model.linkStoodOn(place)]
 }
@@ -432,9 +462,10 @@ func (model Model) scrollShowing(place int, link laidLink) int {
 	return min(max(model.positions[place].scroll, link.bottom+1-model.frame.rows), link.top)
 }
 
-// followLink is Enter's: on a tab with links the page the link the keys stand on opens, as the page's link leads: on
-// the blog's list a grouping's list or a tag's, shown in the list's window, or a tile's post, beside the list. A link
-// out of sight is brought in sight and followed by the Enter after, so no link is followed unseen.
+// followLink is Enter's: on a tab with links what the link the keys stand on does: the page it opens, as the page's
+// link leads, on the blog's list a grouping's list or a tag's, shown in the list's window, or a tile's post, beside
+// the list; or the role's description it opens or shuts. A link out of sight is brought in sight and followed by the
+// Enter after, so no link is followed unseen.
 func (model Model) followLink() (Model, tea.Cmd) {
 	pointed := model.pointedLink(model.chosen)
 	switch {
@@ -443,5 +474,11 @@ func (model Model) followLink() (Model, tea.Cmd) {
 	case !model.inSight(model.chosen, pointed):
 		return model.broughtInSight(), nil
 	}
-	return model.showing(pointed.page), nil
+	switch action := pointed.action.(type) {
+	case openingPage:
+		return model.showing(action.page), nil
+	case togglingFold:
+		return model.toggled(action.role), nil
+	}
+	return model, nil
 }

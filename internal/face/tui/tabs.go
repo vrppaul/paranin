@@ -213,6 +213,8 @@ type layout struct {
 	pageRows int
 	// today is the day a role still held runs to on the career's line
 	today time.Time
+	// unfolded are the roles whose description the reader opened on the page laid out
+	unfolded roleSet
 }
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then
@@ -231,7 +233,11 @@ func (layout layout) tab(shown tab) laidTab {
 	case plainOpening:
 		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0).lines))
 	case titledSection:
-		return linkedTab(stackedLinks(unlinked(layout.titleRows(shown.title)), layout.blocks(body.blocks, 0)))
+		laid := linkedTab(stackedLinks(unlinked(layout.titleRows(shown.title)), layout.blocks(body.blocks, 0)))
+		// the experience opens at its top, its head before its first fold (DESIGN.md, The TUI); the projects open on
+		// their first tile
+		laid.opensAtTop = holdsExperience(body.blocks)
+		return laid
 	case plainSection:
 		return linesAlone(layout.blocks(body.blocks, 0).lines)
 	case listBody:
@@ -544,7 +550,7 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 func commandRows(command string, width int) []line {
 	words := []word{}
 	for written := range strings.FieldsSeq(command) {
-		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, opens: document.PageOf(document.PageNone)}})
+		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, leads: nil, goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, leads: nil}})
 	}
 	prompt := line{plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth)}
 	return packed(prompt, line{plainRun(codeGoesOnMark, kindFaint)}, words, width)
@@ -552,7 +558,7 @@ func commandRows(command string, width int) []line {
 
 // boxRun is a piece of a box's edge, muted as the page draws the Command's hairline, so the box shows on any ground.
 func boxRun(edge string) run {
-	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
+	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, leads: nil, goesOnLink: false}
 }
 
 // table lays out a table's rows a line each, each cell in a column as wide as the widest cell of its own, the last

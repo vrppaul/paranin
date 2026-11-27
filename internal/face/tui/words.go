@@ -110,9 +110,9 @@ const (
 // where it is a link, and carrying the value y copies from its line where it is part of a fact's value; and, for a
 // kind painted in several colours, its tone: which of them it takes, the name's going along it, the swatches' round
 // the design's; and where it is a note's number citing the note, the note's number, by which a post's source stands
-// beside the line that cites it; and the page of the site the link it is part of leads to, the spaces between the
-// link's words too, which Enter opens where the keys stand on it on a tab that walks its links, no page on any other
-// run; and whether it opens its line going on the link the line before ends in, a line breaking that link's words.
+// beside the line that cites it; and what the link it is part of does on Enter, the spaces between the link's words
+// too, where the keys stand on it on a tab that walks its links, none on any other run; and whether it opens its line
+// going on the link the line before ends in, a line breaking that link's words.
 type run struct {
 	text        string
 	kind        kind
@@ -121,7 +121,7 @@ type run struct {
 	copied      string
 	tone        int
 	cites       int
-	opens       document.Page
+	leads       linkAction
 	goesOnLink  bool
 }
 
@@ -130,19 +130,20 @@ const noCitation = 0
 
 // plainRun is a text of a kind, as one run with no mark of its own.
 func plainRun(text string, shown kind) run {
-	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
+	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, leads: nil, goesOnLink: false}
 }
 
-// linkRun is a text of a kind as one run that opens a page where the keys stand on it, none where the page is none.
-func linkRun(text string, shown kind, opens document.Page) run {
+// linkRun is a text of a kind as one run of a link that does what it leads to where the keys stand on it, none where
+// it leads nowhere.
+func linkRun(text string, shown kind, leads linkAction) run {
 	linked := plainRun(text, shown)
-	linked.opens = opens
+	linked.leads = leads
 	return linked
 }
 
-// opensPage is whether a run is part of a link a key goes to, which Enter follows.
-func (piece run) opensPage() bool {
-	return piece.opens.Kind != document.PageNone
+// isLink is whether a run is part of a link a key goes to, which Enter follows.
+func (piece run) isLink() bool {
+	return piece.leads != nil
 }
 
 // line is one line of a tab, the runs it is made of; every line a layout makes opens with its indent.
@@ -155,22 +156,22 @@ type word struct {
 }
 
 // wordSpace is the space between two words, one column wide: of the text's kind but inside words shown as one, as a
-// filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; and opening
-// the page of the link it lay in, none outside a link.
+// filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; and doing
+// what the link it lay in does, none outside a link.
 type wordSpace struct {
 	kind        kind
 	highlighted bool
-	opens       document.Page
+	leads       linkAction
 }
 
 // textSpace is the space between two words that lay in no mark and no link.
 func textSpace() wordSpace {
-	return wordSpace{kind: kindText, highlighted: false, opens: document.PageOf(document.PageNone)}
+	return wordSpace{kind: kindText, highlighted: false, leads: nil}
 }
 
 // run is the space laid on a line.
 func (gap wordSpace) run() run {
-	laid := linkRun(space, gap.kind, gap.opens)
+	laid := linkRun(space, gap.kind, gap.leads)
 	laid.highlighted = gap.highlighted
 	return laid
 }
@@ -184,7 +185,7 @@ func (layout layout) words(spans []document.Span, base kind) []word {
 // valueWords are the words of a fact's value, read as text, each run carrying the value they read as, which y
 // copies from any line of them.
 func (layout layout) valueWords(value []document.Span) []word {
-	return layout.formWords(value, run{text: "", kind: kindText, highlighted: false, address: "", copied: document.PlainText(value), tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false})
+	return layout.formWords(value, run{text: "", kind: kindText, highlighted: false, address: "", copied: document.PlainText(value), tone: 0, cites: noCitation, leads: nil, goesOnLink: false})
 }
 
 // formWords are the words of spans read in the form a run gives them.
@@ -237,7 +238,7 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			linked := form
 			linked.address = reader.site.Address(typed.Target, routes.FormatChosen)
 			if page, isPage := typed.Target.(document.Page); isPage {
-				linked.opens = page
+				linked.leads = pageAction(page)
 			}
 			reader.read(typed.Spans, linked)
 		case document.Emphasis:
@@ -273,7 +274,7 @@ func (reader *wordReader) letters(text string, form run) {
 	for _, letter := range text {
 		if unicode.IsSpace(letter) {
 			reader.end()
-			reader.current.spaceBefore.highlighted, reader.current.spaceBefore.opens = form.highlighted, form.opens
+			reader.current.spaceBefore.highlighted, reader.current.spaceBefore.leads = form.highlighted, form.leads
 			continue
 		}
 		reader.keep(string(letter), form)
@@ -358,7 +359,7 @@ func (packing *packing) add(next word) {
 	}
 	if packing.holdsWord {
 		packing.open()
-		next = goingOn(next, next.spaceBefore.opens)
+		next = goingOn(next, next.spaceBefore.leads)
 	}
 	// a line holds a letter at least, where its lead or its column leaves it no room
 	for room := max(packing.width-packing.used, 1); width > room; room = max(packing.width-packing.used, 1) {
@@ -370,7 +371,7 @@ func (packing *packing) add(next word) {
 		}
 		packing.current = append(packing.current, piece.runs...)
 		packing.open()
-		next, width = goingOn(rest, piece.runs[len(piece.runs)-1].opens), wordsWidth([]word{rest})
+		next, width = goingOn(rest, piece.runs[len(piece.runs)-1].leads), wordsWidth([]word{rest})
 	}
 	packing.current = append(packing.current, next.runs...)
 	packing.used += width
@@ -378,9 +379,9 @@ func (packing *packing) add(next word) {
 }
 
 // goingOn is a word a line break put first on its line, its first run marked as going on the link the line before ends
-// in, where the break lay inside a link to a page, a space or a word of it, and the run opens that page too.
-func goingOn(next word, brokenIn document.Page) word {
-	if brokenIn.Kind == document.PageNone || len(next.runs) == 0 || next.runs[0].opens != brokenIn {
+// in, where the break lay inside a link, a space or a word of it, and the run is part of that link too.
+func goingOn(next word, brokenIn linkAction) word {
+	if brokenIn == nil || len(next.runs) == 0 || next.runs[0].leads != brokenIn {
 		return next
 	}
 	runs := slices.Clone(next.runs)

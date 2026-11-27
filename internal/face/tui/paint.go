@@ -446,7 +446,7 @@ func (paint paint) style(piece matchedRun, faded color.Color, named, pointed boo
 	if pointed {
 		style = style.Background(paint.pointedGround)
 	}
-	if pointed && piece.opensPage() {
+	if pointed && piece.isLink() {
 		style = style.Underline(true).UnderlineColor(paint.pointedUnderline)
 	}
 	if piece.highlighted {

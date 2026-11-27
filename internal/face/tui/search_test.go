@@ -16,18 +16,30 @@ func toExperience() []string {
 	return []string{"l"}
 }
 
-// The experience tab of the fixture, as a test scrolls it on a short screen: a word of its first line, which a page
-// opened on the tab shows at its top; one of the line under it, which a line down brings to the top; the line the first
-// "kept" stands on, which holds the second "the" too, and how many lines down the page stands past it; the words of
-// the line before its last page, the latest post's tags in its tile; and the ruler's word for a page at its end
+// The experience tab of the fixture on a short screen: a word of its first line, which a page opened on the tab shows
+// at its top; the key that takes the page to its first fold, whose line stands after the first "kept", holds the
+// second "Northwind" and stands before the second "kept"; and the ruler's word for a page at its end
 const (
-	experienceTop       = "Ships"
-	experienceSecond    = "still learning"
-	firstKeptLine       = 6
-	pastTheFirstKept    = 8
-	experienceBeforeEnd = "#reading"
-	atTheEnd            = "Bot"
+	experienceTop = "Ships"
+	toTheFold     = "j"
+	atTheEnd      = "Bot"
 )
+
+// A project's page of the fixture, a tab of no link, as a test scrolls it a line at a time on a short screen: a word
+// of its first line, which the page opened shows at its top; one of the line under it, which a line down brings to the
+// top; and the rule over its mail, on the line before its last page
+const (
+	projectPageTop    = "Tidies files."
+	projectPageSecond = "A tool that tidies"
+	projectBeforeEnd  = frameAcross
+)
+
+// toProjectPage is a session on the fixture content on a screen of a size, showing a project's page, a tab of no link.
+//
+//wrapper:names the tab of no link the scrolling keys and the search are tested on
+func toProjectPage(test *testing.T, width, height int) Model {
+	return commanded(test, fixtureModel(test, width, height), "e tidy-tool")
+}
 
 // Words of the first line of the fixture's projects tab, the projects' line, which no other tab holds
 const projectsTop = "Small tools"
@@ -98,9 +110,9 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 		after []string
 		holds string
 	}{
-		{name: "a match after the top line", keys: slices.Repeat([]string{"j"}, pastTheFirstKept), query: "kept", after: []string{"enter"}, holds: "/kept [2/2]"},
-		{name: "a match on the top line", keys: slices.Repeat([]string{"j"}, firstKeptLine), query: "the", after: []string{"enter"}, holds: "/the [2/7]"},
-		{name: "the count while the reader types", keys: slices.Repeat([]string{"j"}, pastTheFirstKept), query: "kept", after: nil, holds: "[2/2]"},
+		{name: "a match after the top line", keys: []string{toTheFold}, query: "kept", after: []string{"enter"}, holds: "/kept [2/2]"},
+		{name: "a match on the top line", keys: []string{toTheFold}, query: "northwind", after: []string{"enter"}, holds: "/northwind [2/2]"},
+		{name: "the count while the reader types", keys: []string{toTheFold}, query: "kept", after: nil, holds: "[2/2]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -231,7 +243,7 @@ func TestTheNextMatchFollowsThePage(test *testing.T) {
 		holds string
 	}{
 		{name: "from the match shown", keys: []string{"n"}, holds: "/the [2/7]"},
-		{name: "from the top line after a scroll", keys: append(slices.Repeat([]string{"j"}, pastTheFirstKept), "n"), holds: "/the [3/7]"},
+		{name: "from the top line after a scroll", keys: []string{toTheFold, "n"}, holds: "/the [3/7]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -256,11 +268,12 @@ func TestANewSearchForgetsTheMatchesShown(test *testing.T) {
 	}
 }
 
-// A resize forgets the matches shown, which were lines of the layout gone: n starts by the page's top again.
+// A resize forgets the matches shown, which were lines of the layout gone: n starts by the page's top again. A
+// project's page holds an e 55 times, two of them on its top line.
 func TestAResizeForgetsTheMatchesShown(test *testing.T) {
-	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
+	model := pressed(test, toProjectPage(test, commonWidth, shortHeight), "/")
 	resized, _ := pressed(test, typed(test, model, "e"), "enter").Update(tea.WindowSizeMsg{Width: commonWidth, Height: shortHeight})
-	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/71]") {
+	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/55]") {
 		test.Errorf("after a resize and n the screen =\n%s\nwant the match on the top line", screen)
 	}
 }
@@ -289,7 +302,7 @@ func TestThePageFollowsTheSearchTyped(test *testing.T) {
 		lacks  string
 	}{
 		{name: "typing goes to the first match", before: nil, text: "parser", keys: nil, holds: "Wrote the first parser", lacks: "Northwind"},
-		{name: "typing goes to the first match after the page", before: slices.Repeat([]string{"j"}, pastTheFirstKept), text: "kept", keys: nil, holds: "Kept the build", lacks: "Kept the queue"},
+		{name: "typing goes to the first match after the page", before: []string{toTheFold}, text: "kept", keys: nil, holds: "Kept the build", lacks: "Kept the queue"},
 		{name: "typing what matches nothing goes back", before: nil, text: "parserz", keys: nil, holds: experienceTop, lacks: "Wrote the first parser"},
 		{name: "a backspace goes to the match again", before: nil, text: "parserz", keys: []string{"backspace"}, holds: "Wrote the first parser", lacks: "Northwind"},
 		{name: "a backspace seeks from where the search began", before: nil, text: "kept the b", keys: []string{"backspace"}, holds: "Kept the queue", lacks: "Kept the build"},
@@ -357,8 +370,8 @@ func TestMatchesNeverOverlap(test *testing.T) {
 }
 
 // A resize while the reader types a search keeps the page where it stands: a letter typed after it, and Enter, go
-// from there, never from a line the new layout lacks. On a wide terminal the experience tab's last page of four rows
-// holds the latest post's tile, its series' name holding an e and an "ea".
+// from there, never from a line the new layout lacks. On a wide terminal the last page of four rows of a project's
+// page, a tab of no link, holds the author's mail, an e and an "ex" in it.
 func TestTypingAfterAResizeKeepsThePage(test *testing.T) {
 	// a screen whose page shows four rows
 	const fourPageRows = 6
@@ -368,11 +381,11 @@ func TestTypingAfterAResizeKeepsThePage(test *testing.T) {
 		keys []string
 	}{
 		{name: "Enter", text: "", keys: []string{"enter"}},
-		{name: "a letter", text: "a", keys: nil},
+		{name: "a letter", text: "x", keys: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := typed(test, pressed(test, fixtureModel(test, narrowWidth, fourPageRows), append(toExperience(), "G", "/")...), "e")
+			model := typed(test, pressed(test, toProjectPage(test, narrowWidth, fourPageRows), "G", "/"), "e")
 			resized, _ := model.Update(tea.WindowSizeMsg{Width: commonWidth, Height: fourPageRows})
 			screen := screenOf(test, pressed(test, typed(test, as[Model](test, resized), testCase.text), testCase.keys...))
 			if below := atTheFoot(screen); !strings.Contains(below, "Bot") {

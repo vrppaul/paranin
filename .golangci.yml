@@ -102,6 +102,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/document\.RoleTechnologies$
         # the TUI's openingBody and sectionBody
         - ^github\.com/vrppaul/paranin/internal/face/tui\.tabBody$
+        # the TUI's pageAction
+        - ^github\.com/vrppaul/paranin/internal/face/tui\.linkAction$
         # the page's addressOf
         - ^github\.com/vrppaul/paranin/internal/face/html\.pageAddress$
         # the cards' FactsOf and postFacts

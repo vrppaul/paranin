@@ -548,7 +548,7 @@ func TestADigitChoosesItsTabAtOnce(test *testing.T) {
 		holds string
 	}{
 		{name: "the third tab", keys: []string{"3"}, holds: projectsChosen},
-		{name: "the tab, then a line down", keys: []string{"2", "j"}, holds: experienceSecond},
+		{name: "the tab, then j to its first fold", keys: []string{"2", toTheFold}, holds: "read more about my Northwind"},
 		{name: "a digit of no tab", keys: []string{"2", "9"}, holds: experienceTop},
 		{name: "zero", keys: []string{"2", "0"}, holds: experienceTop},
 	}
@@ -593,8 +593,8 @@ func TestTheTabKeysMoveBetweenTabs(test *testing.T) {
 	}
 }
 
-// The scrolling keys move a tab taller than the terminal a line at a time, to its end and back to its start.
-// The experience tab opens with a role, then its first point.
+// The scrolling keys move a tab of no link taller than the terminal a line at a time, to its end and back to its start:
+// a project's page.
 func TestTheScrollingKeysMoveThroughATab(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -602,21 +602,21 @@ func TestTheScrollingKeysMoveThroughATab(test *testing.T) {
 		holds string
 		lacks string
 	}{
-		{name: "the tab opens at its start", keys: nil, holds: experienceTop, lacks: atTheEnd},
-		{name: "j goes a line down", keys: []string{"j"}, holds: experienceSecond, lacks: experienceTop},
-		{name: "the down arrow goes a line down", keys: []string{"down"}, holds: experienceSecond, lacks: experienceTop},
-		{name: "k goes a line back up", keys: []string{"j", "k"}, holds: experienceTop, lacks: atTheEnd},
-		{name: "the up arrow goes a line back up", keys: []string{"j", "up"}, holds: experienceTop, lacks: atTheEnd},
-		{name: "G goes to the end", keys: []string{"G"}, holds: atTheEnd, lacks: experienceTop},
-		{name: "gg goes back to the start", keys: []string{"G", "g", "g"}, holds: experienceTop, lacks: atTheEnd},
-		{name: "one g alone stays", keys: []string{"G", "g"}, holds: atTheEnd, lacks: experienceTop},
-		{name: "a key between two g's parts them", keys: []string{"G", "g", "k", "g"}, holds: experienceBeforeEnd, lacks: experienceTop},
-		{name: "k at the start stays there", keys: []string{"k"}, holds: experienceTop, lacks: atTheEnd},
-		{name: "j at the end stays there", keys: []string{"G", "j"}, holds: atTheEnd, lacks: experienceTop},
+		{name: "the tab opens at its start", keys: nil, holds: projectPageTop, lacks: atTheEnd},
+		{name: "j goes a line down", keys: []string{"j"}, holds: projectPageSecond, lacks: projectPageTop},
+		{name: "the down arrow goes a line down", keys: []string{"down"}, holds: projectPageSecond, lacks: projectPageTop},
+		{name: "k goes a line back up", keys: []string{"j", "k"}, holds: projectPageTop, lacks: atTheEnd},
+		{name: "the up arrow goes a line back up", keys: []string{"j", "up"}, holds: projectPageTop, lacks: atTheEnd},
+		{name: "G goes to the end", keys: []string{"G"}, holds: atTheEnd, lacks: projectPageTop},
+		{name: "gg goes back to the start", keys: []string{"G", "g", "g"}, holds: projectPageTop, lacks: atTheEnd},
+		{name: "one g alone stays", keys: []string{"G", "g"}, holds: atTheEnd, lacks: projectPageTop},
+		{name: "a key between two g's parts them", keys: []string{"G", "g", "k", "g"}, holds: projectBeforeEnd, lacks: atTheEnd},
+		{name: "k at the start stays there", keys: []string{"k"}, holds: projectPageTop, lacks: atTheEnd},
+		{name: "j at the end stays there", keys: []string{"G", "j"}, holds: atTheEnd, lacks: projectPageTop},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), testCase.keys...)...)
+			model := pressed(test, toProjectPage(test, commonWidth, shortHeight), testCase.keys...)
 			screen := screenOf(test, model)
 			if !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
 				test.Errorf("after %q the screen =\n%s\nwant it to hold %q and not %q", testCase.keys, screen, testCase.holds, testCase.lacks)
@@ -731,6 +731,39 @@ func TestARolesDescriptionStandsFolded(test *testing.T) {
 	screen := screenOf(test, pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...))
 	if !strings.Contains(screen, "read more about my Northwind experience") || strings.Contains(screen, "Joined a team of four") {
 		test.Errorf("the experience tab =\n%s\nwant the fold's line and not the description", screen)
+	}
+}
+
+// A role's fold opens and shuts its description (DESIGN.md, The TUI): Enter on it shows the description under the
+// line, which reads hide; Enter again folds it away; on a screen too short to show the fold, j from the tab's top
+// reaches it first; the description stays open through a resize; and a click on the fold opens it, as Enter does.
+func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
+	// the words of the fixture's description, and of the fold's line shut and open
+	const (
+		description = "Joined a team of four"
+		shutWords   = "read more about my Northwind"
+		openWords   = "hide"
+	)
+	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
+	cases := []struct {
+		name  string
+		shown Model
+		holds string
+		lacks string
+	}{
+		{name: "Enter opens it", shown: pressed(test, roomy, "enter"), holds: description, lacks: shutWords},
+		{name: "the line reads hide", shown: pressed(test, roomy, "enter"), holds: openWords, lacks: shutWords},
+		{name: "Enter again shuts it", shown: pressed(test, roomy, "enter", "enter"), holds: shutWords, lacks: description},
+		{name: "j reaches it from the top", shown: pressed(test, fixtureModel(test, roomyWidth, shortHeight), "l", "j", "enter"), holds: openWords, lacks: experienceTop},
+		{name: "it stays open through a resize", shown: updated(test, pressed(test, roomy, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: shutWords},
+		{name: "a click opens it", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), shutWords), tea.MouseLeft)), holds: description, lacks: shutWords},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if screen := screenOf(test, testCase.shown); !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
+				test.Errorf("the experience tab =\n%s\nwant %q on it and no %q", screen, testCase.holds, testCase.lacks)
+			}
+		})
 	}
 }
 

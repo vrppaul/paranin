@@ -214,7 +214,7 @@ func (model Model) windowed() Model {
 			reused[place] = paintedTab{page: before.drawn.tabs[old].paintedPage, stuck: before.drawn.tabs[old].stuck}
 			continue
 		}
-		laid := model.layoutIn(shown.page.Translation).tab(shown)
+		laid := model.layoutOf(shown.page).tab(shown)
 		model.laid, model.search.shown = append(model.laid, laid), append(model.search.shown, shownMatch{place: 0, scroll: 0, shown: false})
 	}
 	// a tab laid out anew, for a size other than the one its reader left it at, holds their link at another place or

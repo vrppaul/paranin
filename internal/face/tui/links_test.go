@@ -14,9 +14,9 @@ func TestLinksStayAsManyAsTheWordsHoldAcrossABreak(test *testing.T) {
 		roomyLine  = 20
 		narrowLine = 6
 	)
-	page := document.PageOf(document.PageResume).InTab("projects")
+	page := openingPage{page: document.PageOf(document.PageResume).InTab("projects")}
 	inLink := textSpace()
-	inLink.opens = page
+	inLink.leads = page
 	twoLinks := []word{
 		{runs: []run{linkRun("alpha", kindText, page)}, spaceBefore: textSpace()},
 		{runs: []run{linkRun("beta", kindText, page)}, spaceBefore: textSpace()},

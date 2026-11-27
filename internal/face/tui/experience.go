@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -73,10 +74,10 @@ func (layout layout) experience(experience document.Experience) linkedLines {
 	for index, role := range experience.Roles {
 		rows := layout.roleRows(role, grid)
 		if index > 0 {
-			rows = slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines(), rows)
+			rows = unlinked(slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines())).followedBy(rows)
 		}
-		bar := marginMark{lines: lineSpan{first: 0, end: len(rows)}, text: barMark, kind: barKind(role)}
-		roles = roles.followedBy(linkedLines{lines: rows, links: nil, margin: []marginMark{bar}})
+		rows.margin = []marginMark{{lines: lineSpan{first: 0, end: len(rows.lines)}, text: barMark, kind: barKind(role)}}
+		roles = roles.followedBy(rows)
 	}
 	head := unlinked(layout.experienceHead(experience.Head, grid))
 	return stackedLinks(stackedLinks(head, roles), unlinked(layout.experienceEnd(experience.End, grid)))
@@ -129,19 +130,19 @@ func (layout layout) usedTechnologies(technologies []document.UsedTechnology) []
 
 // roleRows are a role's rows (DESIGN.md, Position): on a page of three columns its dates, its words and its
 // technologies side by side, their tops level; on one of one column the dates over the company and the title, the
-// technologies in a row under them, then the points and the fold.
-func (layout layout) roleRows(role document.Entry, grid experienceGrid) []line {
+// technologies in a row under them, then the points and the fold. The fold is a link a key goes to.
+func (layout layout) roleRows(role document.Entry, grid experienceGrid) linkedLines {
 	dates := []line{{gapRun(0), plainRun(periodText(role.Period), datesKind(role))}}
 	inRole := layout
 	inRole.width = grid.roleWidth()
 	if !grid.threeColumns {
 		named := slices.Concat(dates, inRole.roleName(role), inRole.fill(faintlyMarked(inRole.roleTechnologies(role)), 0))
-		return stacked(named, inRole.roleBody(role))
+		return stackedLinks(unlinked(named), inRole.roleBody(role))
 	}
 	inSide := layout
 	inSide.width = grid.sideWidth()
-	words := stacked(inRole.roleName(role), inRole.roleBody(role))
-	return besideLines(besideLines(dates, grid.roleColumn, words), grid.sideColumn, inSide.technologiesInColumn(role))
+	words := stackedLinks(unlinked(inRole.roleName(role)), inRole.roleBody(role))
+	return besideLinks(besideLinks(unlinked(dates), grid.roleColumn, words), grid.sideColumn, unlinked(inSide.technologiesInColumn(role)))
 }
 
 // datesKind is how a role's dates read (DESIGN.md, Entry): the role still held's bold, an ended one's muted.
@@ -157,20 +158,86 @@ func (layout layout) roleName(role document.Entry) []line {
 	return slices.Concat(layout.fill(layout.words(role.Title, kindStrong), 0), layout.fill(layout.words(role.Subtitle, kindMuted), 0))
 }
 
-// roleBody is what stands under a role's title: its points, then the line its description folds under.
-func (layout layout) roleBody(role document.Entry) []line {
-	return stacked(layout.points(role.Points, 0), layout.foldLine(role))
+// roleBody is what stands under a role's title: its points, then, where it has a description, the line it folds
+// under, a link that opens or shuts it, and the description under that line while it stands open.
+func (layout layout) roleBody(role document.Entry) linkedLines {
+	points := unlinked(layout.points(role.Points, 0))
+	if len(role.Description) == 0 {
+		return points
+	}
+	fold := layout.foldLine(role)
+	folded := linkedLines{lines: fold, links: wordLinks(fold), margin: nil}
+	return stackedLinks(stackedLinks(points, folded), unlinked(layout.description(role)))
 }
 
-// foldLine is the line a role's description folds away under (DESIGN.md, Position), shut: the mark where a point has
-// its dash, then the site's words naming the role's company, bold; none where the role has no description. The
-// description itself stands folded away.
+// foldLine is the line a role's description folds under (DESIGN.md, Position), where a point has its dash: while it
+// stands folded, its mark and the site's words naming the role's company; while it stands open, the open mark and
+// the word that hides it; the mark bold in the accent and the words bold, the whole line one link that opens or shuts
+// it.
 func (layout layout) foldLine(role document.Entry) []line {
-	if len(role.Description) == 0 {
+	key := roleKeyOf(role)
+	mark, words := look.FoldShutMark, layout.siteWords.Fold.Shut(key.company)
+	if layout.unfolded[key] {
+		mark, words = look.FoldOpenMark, layout.siteWords.Fold.Open
+	}
+	toggle := togglingFold{role: key}
+	lead := line{gapRun(0), linkRun(mark, kindFoldMark, toggle), linkRun(strings.Repeat(space, bulletHang-textWidth(mark)), kindText, toggle)}
+	return layout.continued(lead, layout.formWords([]document.Span{document.Text{Text: words}}, linkRun("", kindStrong, toggle)), bulletHang)
+}
+
+// description is a role's description while the reader holds it open, standing in from the fold's mark as the
+// points' text does, held to the measure, its paragraphs a row apart; none while it stands folded.
+func (layout layout) description(role document.Entry) []line {
+	if !layout.unfolded[roleKeyOf(role)] {
 		return nil
 	}
-	lead := line{gapRun(0), plainRun(look.FoldShutMark, kindFoldMark), gapRun(bulletHang - textWidth(look.FoldShutMark))}
-	return layout.continued(lead, textWords(layout.siteWords.Fold.Shut(document.PlainText(role.Title)), kindStrong), bulletHang)
+	measured := layout
+	measured.width = min(layout.width, bulletHang+look.Measure)
+	lines := []line{}
+	for _, passage := range role.Description {
+		lines = stacked(lines, measured.fill(measured.words(passage.Spans, kindText), bulletHang))
+	}
+	return lines
+}
+
+// roleKey is a role by what it is, its company and the month it started, which its fold is known by across layouts
+// and the session.
+type roleKey struct {
+	company string
+	start   document.KnownMonth
+}
+
+// roleKeyOf is a role's key.
+func roleKeyOf(role document.Entry) roleKey {
+	return roleKey{company: document.PlainText(role.Title), start: role.Period.Start}
+}
+
+// roleSet is roles whose description the reader opened on a page; a role it holds none of stands folded.
+type roleSet map[roleKey]bool
+
+// toggled is the set with a role opened where it stood folded and folded where it stood open, the set it was left as
+// it is.
+func (roles roleSet) toggled(role roleKey) roleSet {
+	toggled := maps.Clone(roles)
+	if toggled == nil {
+		toggled = roleSet{}
+	}
+	if toggled[role] {
+		delete(toggled, role)
+		return toggled
+	}
+	toggled[role] = true
+	return toggled
+}
+
+// holdsExperience is whether blocks hold the experience, whose tab opens at its top.
+func holdsExperience(blocks []document.Block) bool {
+	for _, block := range blocks {
+		if _, isExperience := block.(document.Experience); isExperience {
+			return true
+		}
+	}
+	return false
 }
 
 // technologiesInColumn are what a role worked with, one a line, a long name going on under itself.

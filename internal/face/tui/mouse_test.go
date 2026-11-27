@@ -260,7 +260,7 @@ func TestAClickBeforeTheKeyToTheWindowOfKeysOpensNothing(test *testing.T) {
 }
 
 // A step of the wheel scrolls the page three lines, down or up, as Neovim's mousescroll ver:3 does: as j or k pressed
-// three times. Its left and right do nothing.
+// three times on a tab of no link, a project's page. Its left and right do nothing.
 func TestAStepOfTheWheelScrollsThreeLines(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -275,12 +275,12 @@ func TestAStepOfTheWheelScrollsThreeLines(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			experience := pressed(test, fixtureModel(test, commonWidth, shortHeight), toExperience()...)
-			wheeled := experience
+			project := toProjectPage(test, commonWidth, shortHeight)
+			wheeled := project
 			for _, button := range testCase.wheels {
 				wheeled = updated(test, wheeled, wheelStep(button))
 			}
-			if got, want := screenOf(test, wheeled), screenOf(test, pressed(test, experience, testCase.keys...)); got != want {
+			if got, want := screenOf(test, wheeled), screenOf(test, pressed(test, project, testCase.keys...)); got != want {
 				test.Errorf("after the wheel's %v the screen =\n%s\nwant it as after %q:\n%s", testCase.wheels, got, testCase.keys, want)
 			}
 		})

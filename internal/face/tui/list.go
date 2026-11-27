@@ -181,7 +181,7 @@ func filterWord(filter document.Filter, opens document.Page) word {
 // without their reversal.
 func chipWord(text string, shown kind, opens document.Page) word {
 	padding := plainRun(space, shown)
-	return word{runs: []run{padding, linkRun(text, shown, opens), padding}, spaceBefore: textSpace()}
+	return word{runs: []run{padding, linkRun(text, shown, pageAction(opens)), padding}, spaceBefore: textSpace()}
 }
 
 // tagWords are tags as the page writes them (DESIGN.md, Tag), each tag's word of a kind, opening no page.
@@ -196,7 +196,8 @@ func tagWords(tags []string, wordKind kind) []word {
 // tagWord is a tag as the page writes it (DESIGN.md, Tag), opening a page: its word after a faint hash, the word of a
 // kind.
 func tagWord(tag string, wordKind kind, opens document.Page) word {
-	return word{runs: []run{linkRun(tagMark, kindFaint, opens), linkRun(tag, wordKind, opens)}, spaceBefore: textSpace()}
+	leads := pageAction(opens)
+	return word{runs: []run{linkRun(tagMark, kindFaint, leads), linkRun(tag, wordKind, leads)}, spaceBefore: textSpace()}
 }
 
 // tagRuns are filters on one line, each two the page's gap apart.
@@ -382,7 +383,7 @@ func titleLines(lines []line, page document.Page) []line {
 		for _, piece := range shown[1:] {
 			text.WriteString(piece.text)
 		}
-		whole = append(whole, line{shown[0], linkRun(text.String(), kindStrong, page)})
+		whole = append(whole, line{shown[0], linkRun(text.String(), kindStrong, pageAction(page))})
 	}
 	return whole
 }

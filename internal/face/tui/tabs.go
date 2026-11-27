@@ -666,7 +666,7 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 func commandRows(command string, width int) []line {
 	words := []word{}
 	for written := range strings.FieldsSeq(command) {
-		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, opens: document.PageOf(document.PageNone)}})
+		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, opens: document.PageOf(document.PageNone)}})
 	}
 	prompt := line{plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth)}
 	return packed(prompt, line{plainRun(codeGoesOnMark, kindFaint)}, words, width)
@@ -674,7 +674,7 @@ func commandRows(command string, width int) []line {
 
 // boxRun is a piece of a box's edge, muted as the page draws the Command's hairline, so the box shows on any ground.
 func boxRun(edge string) run {
-	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}
+	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
 }
 
 // table lays out a table's rows a line each, each cell in a column as wide as the widest cell of its own, the last

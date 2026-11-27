@@ -2,7 +2,6 @@ package tui
 
 import (
 	"slices"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -145,14 +144,12 @@ func (link laidLink) holds(at spot) bool {
 // hash and word, are one link, and so are a link's words a line breaks.
 func wordLinks(lines []line) []laidLink {
 	links := []laidLink{}
-	texts := make([]columnSpan, 0, len(lines))
 	for row, shown := range lines {
-		texts = append(texts, textColumns(shown))
 		column := 0
 		for _, piece := range shown {
 			end := column + textWidth(piece.text)
 			if piece.opensPage() {
-				links = withLinkRun(links, piece.opens, groundRow{line: row, columns: columnSpan{start: column, end: end}}, texts)
+				links = withLinkRun(links, piece, groundRow{line: row, columns: columnSpan{start: column, end: end}})
 			}
 			column = end
 		}
@@ -160,13 +157,13 @@ func wordLinks(lines []line) []laidLink {
 	return links
 }
 
-// withLinkRun is links with a run that opens a page at a row's columns, by where the text of each line up to the row
-// stands: the last link widened over it where the run goes on from it on its line, opening the same page, or taking
-// its row where the link ends the line before and the run opens its own; else a link of its own after them.
-func withLinkRun(links []laidLink, opens document.Page, row groundRow, texts []columnSpan) []laidLink {
+// withLinkRun is links with a run that opens a page at a row's columns: the last link widened over it where the run
+// goes on from it on its line, opening the same page, or taking its row where the run goes on the link a line break
+// parted it from (run.goesOnLink); else a link of its own after them.
+func withLinkRun(links []laidLink, piece run, row groundRow) []laidLink {
 	last := len(links) - 1
-	if last < 0 || links[last].page != opens {
-		return append(links, wordsLink(opens, row))
+	if last < 0 || links[last].page != piece.opens {
+		return append(links, wordsLink(piece.opens, row))
 	}
 	ground := links[last].ground
 	end := ground[len(ground)-1]
@@ -174,28 +171,11 @@ func withLinkRun(links []laidLink, opens document.Page, row groundRow, texts []c
 	case end.line == row.line && end.columns.end == row.columns.start:
 		ground[len(ground)-1].columns.end = row.columns.end
 		return links
-	case end.line == row.line-1 && end.columns.end == texts[end.line].end && row.columns.start == texts[row.line].start:
+	case piece.goesOnLink:
 		links[last].ground, links[last].bottom = append(ground, row), row.line
 		return links
 	}
-	return append(links, wordsLink(opens, row))
-}
-
-// textColumns are the columns of a line from its first letter to the end of its last, the blanks round them left out.
-func textColumns(shown line) columnSpan {
-	text, column, lettered := columnSpan{start: 0, end: 0}, 0, false
-	for _, piece := range shown {
-		end := column + textWidth(piece.text)
-		if strings.TrimSpace(piece.text) == "" {
-			column = end
-			continue
-		}
-		if !lettered {
-			text.start, lettered = column, true
-		}
-		text.end, column = end, end
-	}
-	return text
+	return append(links, wordsLink(piece.opens, row))
 }
 
 // The place among a tab's links of a link it holds none of

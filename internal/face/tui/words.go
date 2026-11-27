@@ -106,7 +106,7 @@ const (
 // the design's; and where it is a note's number citing the note, the note's number, by which a post's source stands
 // beside the line that cites it; and the page of the site the link it is part of leads to, the spaces between the
 // link's words too, which Enter opens where the keys stand on it on a tab that walks its links, no page on any other
-// run.
+// run; and whether it opens its line going on the link the line before ends in, a line breaking that link's words.
 type run struct {
 	text        string
 	kind        kind
@@ -116,6 +116,7 @@ type run struct {
 	tone        int
 	cites       int
 	opens       document.Page
+	goesOnLink  bool
 }
 
 // The note a run that cites none names, since a note's number counts from one
@@ -123,7 +124,7 @@ const noCitation = 0
 
 // plainRun is a text of a kind, as one run with no mark of its own.
 func plainRun(text string, shown kind) run {
-	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)}
+	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false}
 }
 
 // linkRun is a text of a kind as one run that opens a page where the keys stand on it, none where the page is none.
@@ -177,7 +178,7 @@ func (layout layout) words(spans []document.Span, base kind) []word {
 // valueWords are the words of a fact's value, read as text, each run carrying the value they read as, which y
 // copies from any line of them.
 func (layout layout) valueWords(value []document.Span) []word {
-	return layout.formWords(value, run{text: "", kind: kindText, highlighted: false, address: "", copied: document.PlainText(value), tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone)})
+	return layout.formWords(value, run{text: "", kind: kindText, highlighted: false, address: "", copied: document.PlainText(value), tone: 0, cites: noCitation, opens: document.PageOf(document.PageNone), goesOnLink: false})
 }
 
 // formWords are the words of spans read in the form a run gives them.
@@ -351,6 +352,7 @@ func (packing *packing) add(next word) {
 	}
 	if packing.holdsWord {
 		packing.open()
+		next = goingOn(next, next.spaceBefore.opens)
 	}
 	// a line holds a letter at least, where its lead or its column leaves it no room
 	for room := max(packing.width-packing.used, 1); width > room; room = max(packing.width-packing.used, 1) {
@@ -362,11 +364,23 @@ func (packing *packing) add(next word) {
 		}
 		packing.current = append(packing.current, piece.runs...)
 		packing.open()
-		next, width = rest, wordsWidth([]word{rest})
+		next, width = goingOn(rest, piece.runs[len(piece.runs)-1].opens), wordsWidth([]word{rest})
 	}
 	packing.current = append(packing.current, next.runs...)
 	packing.used += width
 	packing.holdsWord = true
+}
+
+// goingOn is a word a line break put first on its line, its first run marked as going on the link the line before ends
+// in, where the break lay inside a link to a page, a space or a word of it, and the run opens that page too.
+func goingOn(next word, brokenIn document.Page) word {
+	if brokenIn.Kind == document.PageNone || len(next.runs) == 0 || next.runs[0].opens != brokenIn {
+		return next
+	}
+	runs := slices.Clone(next.runs)
+	runs[0].goesOnLink = true
+	next.runs = runs
+	return next
 }
 
 // open ends the line being laid and opens the next with the onward runs.

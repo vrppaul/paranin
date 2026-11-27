@@ -92,7 +92,7 @@
   column: 43,
   // how big the square of the cross at each corner of the first screen is
   cross: 0.8125,
-  // how thick a role's bar is in the phone's career list
+  // how thick a role's bar is on a phone, in the career list and beside its row on the experience tab
   span_thin: 0.375,
   // how tall a regular control is, two rows
   control: 3,

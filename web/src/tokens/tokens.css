@@ -222,8 +222,10 @@
   --tab-stop: 4ch;
   /* how big the square of the cross at each corner of the first screen is */
   --cross: 0.8125rem;
-  /* how thick a role's bar is in the phone's career list */
+  /* how thick a role's bar is on a phone, in the career list and beside its row on the experience tab */
   --span-thin: 0.375rem;
+  /* how thick a role's span is on the career line, a share of the caption's size the line is drawn in, and the bar beside its row on the experience tab, drawn in that size too */
+  --career-span: 0.625em;
   /* how tall a regular control is, two rows */
   --control: 3rem;
   /* the widest the page's content runs */

@@ -14,11 +14,11 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - The TUI's projects tab, drawn on a capture of the TUI before its code (owner, 2026-11-27): until then it lays the
   ProjectList out plainly. The projects' line, `[the line you give your projects]` in the profile, is the author's
   words.
-- The résumé's tabs as `DESIGN.md` draws them (owner, 2026-11-26), a chunk each, after a project's page: the
-  experience tab's look, its head, its Positions with the CareerLine on its side, the description folded, the filter
-  by a technology; its end, contact, projects and blog; then the TUI's experience, drawn on a capture of the TUI
-  before its code. The words themselves, the experience's line and each role's technologies and description, come from
-  a talk with the owner.
+- The experience tab's rest as `DESIGN.md` draws it (owner, 2026-11-26), a chunk each: the filter by a technology, a
+  technology a link, the address naming it, `show all roles`, the hover that marks it everywhere; its end,
+  ExperienceEnd, contact, projects and blog; then the TUI's experience, drawn on a capture of the TUI before its code,
+  until then the Experience laid out plainly. The words themselves, the experience's line and each role's technologies
+  and description, come from a talk with the owner.
 - At 53.75 to about 60rem wide the foot line wraps to two rows, more than the command line's menu keeps back (`row_3`), so in a window under about 175px tall the menu's top row is cut. Keeping back the line's real height would need the script to measure it; rare enough to leave until a reader meets it.
 - A tab's name keeps every letter of its title, so a site in another script serves its tabs at addresses in that script.
 - A TUI frame narrower than what its top edge sets in, a widget's name and `● live` or a code block's language, runs past its edge: the frame drawing the edge's words in the room it has would hold it.

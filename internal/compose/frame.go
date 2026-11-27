@@ -25,11 +25,11 @@ type OpenedPage struct {
 // command or a block of code, the way a terminal reaches the site over ssh, and the host it reaches, which a page's own
 // ssh way names too (SSHWayTo), with what it gives of a post and of the blog, the blog's name, what reading a page in
 // a terminal gives, whose command a face writes with the page's address, the words of the button that writes to the
-// author, the page of each project that has one, in the profile's order, a place of every page's command line by its
-// slug, and every page :e opens, in every language, by each name it reads, the projects' among them, the site's
-// sessions, the labels of a post's facts, the words of its series and of the panes at its foot, the name of its
-// outline, the words of the blog's list, how a day is written, the manual's own words, and the word in a widget's edge
-// that says it runs.
+// author, the word that plays a project's clip, the words of the line that folds a role's description, the page of each
+// project that has one, in the profile's order, a place of every page's command line by its slug, and every page :e
+// opens, in every language, by each name it reads, the projects' among them, the site's sessions, the labels of a
+// post's facts, the words of its series and of the panes at its foot, the name of its outline, the words of the blog's
+// list, how a day is written, the manual's own words, and the word in a widget's edge that says it runs.
 type Frame struct {
 	// SiteName is the name a search engine and a link preview show for the site: its person's, as plain text
 	SiteName string
@@ -50,7 +50,9 @@ type Frame struct {
 	ReadingGives string
 	WriteTo      string
 	// Play is the word on a project's clip that plays it
-	Play     string
+	Play string
+	// Fold is the words of the line that folds a role's description away on the page
+	Fold     FoldWords
 	Projects []document.Place
 	// Pages are every page :e opens, in every language, each once, so a face's :e opens the same pages whichever
 	// language its page is in
@@ -79,6 +81,21 @@ const dayJoint = " "
 // Of is a day as its language writes it, in the zone the moment holds.
 func (dayWords DayWords) Of(day time.Time) string {
 	return strconv.Itoa(day.Day()) + dayJoint + dayWords.words.Month(day.Month()) + dayJoint + strconv.Itoa(day.Year())
+}
+
+// FoldWords are the words of the line under a role's points that folds its description away (DESIGN.md, Position).
+type FoldWords struct {
+	words content.Words
+}
+
+// Shut is what the line says while the description is folded away, naming the role's company.
+func (foldWords FoldWords) Shut(company string) string {
+	return foldWords.words.Phrase(content.PhraseReadMore, company)
+}
+
+// Open is what the line says while the description stands open.
+func (foldWords FoldWords) Open() string {
+	return foldWords.words.Text(content.WordHide)
 }
 
 // ManualWords are the manual's own words in a language: the section of the manual its pages stand in, and the names of
@@ -231,6 +248,7 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 		ReadingGives: words.Text(content.WordReadingGives),
 		WriteTo:      words.Text(content.WordWriteTo),
 		Play:         words.Text(content.WordPlay),
+		Fold:         FoldWords{words: words},
 		Projects:     projectPlaces(snapshot.Profile.Projects.List),
 		Pages:        edited,
 		Sessions: []Session{

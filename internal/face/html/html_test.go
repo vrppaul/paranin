@@ -79,7 +79,7 @@ func TestAPageShowsOneTabOfItsDocument(test *testing.T) {
 		// a line of the résumé's first screen, of its first section, which stands on no page, and of its experience
 		greeting   = "Hello, my name is"
 		summary    = "Writes software for people who read it."
-		experience = "Northwind — Senior Engineer"
+		experience = "Wrote the first parser"
 		// a line of what gets a project, and of its section Why
 		details = "go install example.test/tidy@latest"
 		why     = "Files were untidy."
@@ -611,6 +611,38 @@ func TestTheCareerLineHoldsTheRoles(test *testing.T) {
 	test.Run("the roles in the order they started", func(test *testing.T) {
 		if earlier, later := strings.Index(firstScreen, "Southwind"), strings.Index(firstScreen, "Northwind"); earlier > later {
 			test.Errorf("the first screen %q names Northwind at %d, before Southwind at %d", firstScreen, later, earlier)
+		}
+	})
+}
+
+// A role's description stands folded under its points in the browser's own disclosure, which opens with no script: its
+// line names the role's company while shut and says hide while open, and the description's paragraphs stand inside
+// it. A role with no description has no fold.
+func TestARolesDescriptionFoldsUnderItsPoints(test *testing.T) {
+	resume := composedOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Pages, document.Page{Kind: document.PageResume, Slug: "", Tab: ""})
+	tab := fixtureWriter(test).Page(resume.Document, resume.Record, "experience")
+	_, northwind, _ := strings.Cut(tab, "Northwind")
+	northwind, southwind, _ := strings.Cut(northwind, "Southwind")
+	cases := []struct {
+		name  string
+		part  string
+		holds string
+	}{
+		{name: "the fold, the browser's disclosure", part: northwind, holds: `<details class="fold"><summary class="fold-line">`},
+		{name: "its words while shut", part: northwind, holds: `<span class="fold-words fold-shut">read more about my Northwind experience</span>`},
+		{name: "its word while open", part: northwind, holds: `<span class="fold-words fold-open">hide</span></summary>`},
+		{name: "the description inside it", part: northwind, holds: "Joined a team of four that ran a <mark>message queue</mark> for every service.</p></div></details>"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if !strings.Contains(testCase.part, testCase.holds) {
+				test.Errorf("the role %q holds no %q", testCase.part, testCase.holds)
+			}
+		})
+	}
+	test.Run("no fold where the role has no description", func(test *testing.T) {
+		if strings.Contains(southwind, "<details") {
+			test.Errorf("the role %q holds a fold", southwind)
 		}
 	})
 }

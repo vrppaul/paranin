@@ -21,17 +21,17 @@ import (
 // a role's technologies stand as where no skill names its company, the title of the TUI's health report, or a word of
 // the page's frame: the name of its theme button, a command's button that copies it: the word on it and the word it
 // turns to once it has, the first screen's button that writes to the author, the word on a project's clip that plays
-// it, what each way a terminal reaches the site gives, which its hint says, the blog's session, the labels of a post's
-// facts, what a draft's version says it is, what the toast says once a code block is copied, and the words of a post's
-// series and the panes at its foot: where a part stands for the reader, each side's name, what a side with none says,
-// the panes' heading outside a series, the word before where the post is discussed, and the name of its outline; and
-// the blog's list: the line it opens with, its window in the foot line, the way to it beside a post's other posts, the
-// word before how it groups its posts, its grouping by year and by series, and its group of the posts in no series;
-// and a post's versions: the title of the window that lists them, and the words that mark the current one and the one
-// read; and the language: the label of a post's language, and the locale Open Graph marks a page in; the manual's own
-// words, the section of the manual its pages stand in and the names of the sections each opens with and of the notes
-// it ends with; what a translation older than its original says of it; and the word in a widget's edge that says it
-// runs.
+// it, the word that folds a role's description away again, what each way a terminal reaches the site gives, which its
+// hint says, the blog's session, the labels of a post's facts, what a draft's version says it is, what the toast says
+// once a code block is copied, and the words of a post's series and the panes at its foot: where a part stands for the
+// reader, each side's name, what a side with none says, the panes' heading outside a series, the word before where the
+// post is discussed, and the name of its outline; and the blog's list: the line it opens with, its window in the foot
+// line, the way to it beside a post's other posts, the word before how it groups its posts, its grouping by year and
+// by series, and its group of the posts in no series; and a post's versions: the title of the window that lists them,
+// and the words that mark the current one and the one read; and the language: the label of a post's language, and the
+// locale Open Graph marks a page in; the manual's own words, the section of the manual its pages stand in and the
+// names of the sections each opens with and of the notes it ends with; what a translation older than its original says
+// of it; and the word in a widget's edge that says it runs.
 type Word int
 
 const (
@@ -65,6 +65,7 @@ const (
 	WordCopied
 	WordWriteTo
 	WordPlay
+	WordHide
 	WordSSHGives
 	WordSSHPostGives
 	WordSSHBlogGives
@@ -115,8 +116,9 @@ const (
 // with its title and the grouping's word, and the filter of a list filtered by a tag, with the tag, and that filter as
 // the way back to the whole list, with its words; what an older version of a post says of the newer, with that
 // version's day; and the title of the blog's feed, with the author's name, and of a series', with the series' title
-// and the blog's feed's; and where the author is based, with the city. A catalogue writes each place as phrasePlace,
-// where its language puts the value, the values in the order the site hands them.
+// and the blog's feed's; and where the author is based, with the city; and the line that unfolds a role's
+// description, with its company. A catalogue writes each place as phrasePlace, where its language puts the value, the
+// values in the order the site hands them.
 type Phrase int
 
 const (
@@ -135,6 +137,7 @@ const (
 	PhraseBlogFeed
 	PhraseSeriesFeed
 	PhraseBasedIn
+	PhraseReadMore
 )
 
 // How a phrase writes the place of a value
@@ -168,6 +171,7 @@ func phraseForms() map[Phrase]phraseForm {
 		PhraseBlogFeed:      {key: "blog_feed", values: oneValue},
 		PhraseSeriesFeed:    {key: "series_feed", values: twoValues},
 		PhraseBasedIn:       {key: "based_in", values: oneValue},
+		PhraseReadMore:      {key: "read_more", values: oneValue},
 	}
 }
 
@@ -203,6 +207,7 @@ func wordKeys() map[Word]string {
 		WordCopied:             "copied",
 		WordWriteTo:            "write_to",
 		WordPlay:               "play",
+		WordHide:               "hide",
 		WordSSHGives:           "ssh_gives",
 		WordSSHPostGives:       "ssh_post_gives",
 		WordSSHBlogGives:       "ssh_blog_gives",

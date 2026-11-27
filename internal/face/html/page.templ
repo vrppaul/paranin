@@ -740,17 +740,93 @@ templ linkHere(name string, words templ.Component) {
 	</a>
 }
 
-// experience is the experience's line, the technologies it puts forward as facts, then each role.
+// experience is the experience tab's body on a grid of its own (DESIGN.md, Layout): its head, where it holds anything,
+// then each role as a row of the grid, newest first.
 templ (writer PageWriter) experience(experience document.Experience, depth int) {
-	if len(experience.Head.Line) > 0 {
-		@writer.paragraph(document.Paragraph{Spans: experience.Head.Line})
-	}
-	if len(experience.Head.Technologies) > 0 {
-		@writer.facts(experience.Head.TechnologyFacts())
-	}
-	for _, role := range experience.Roles {
-		@writer.entry(role, depth)
-	}
+	<div class="experience">
+		if len(experience.Head.Line) > 0 || len(experience.Head.Technologies) > 0 {
+			@writer.experienceHead(experience.Head)
+		}
+		for _, role := range experience.Roles {
+			@writer.position(role, depth)
+		}
+	</div>
+}
+
+// experienceHead is what the experience opens with (DESIGN.md, ExperienceHead): the line the author wants a reader to
+// keep, across the dates' and the positions' columns; level with it, in the technologies' column, each technology he
+// puts forward and how long he has used it.
+templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
+	<div class="experience-head">
+		if len(head.Line) > 0 {
+			<p class="experience-line">
+				@writer.spans(head.Line)
+			</p>
+		}
+		if len(head.Technologies) > 0 {
+			<dl class="experience-technologies">
+				for _, technology := range head.Technologies {
+					@factRow(technology.Name, writer.spans(technology.Used))
+				}
+			</dl>
+		}
+	</div>
+}
+
+// position is a role as a row of the experience's grid (DESIGN.md, Position): its dates, marked where it still goes on;
+// its company as its heading, its title, its points and the fold of its description; then what it worked with, a
+// technology a line, each with the dot that joins them on a phone after it but the last. The bar on its side is the
+// stylesheet's.
+templ (writer PageWriter) position(role document.Entry, depth int) {
+	<article class={ "position", templ.KV("position-now", role.Period.GoesOn()) }>
+		<p class="position-when">
+			@month(role.Period.Start)
+			@text(rangeDash)
+			@month(role.Period.End)
+		</p>
+		<div class="position-body">
+			@headingWith(depth, templ.Attributes{classAttribute: companyClasses}, writer.spans(role.Title))
+			if len(role.Subtitle) > 0 {
+				<p class="position-title">
+					@writer.spans(role.Subtitle)
+				</p>
+			}
+			if len(role.Points) > 0 {
+				@writer.points(role.Points)
+			}
+			if len(role.Description) > 0 {
+				@writer.fold(role)
+			}
+		</div>
+		if len(role.Technologies) > 0 {
+			<ul class="position-technologies">
+				for index, technology := range role.Technologies {
+					<li>
+						@writer.span(technology)
+						if index < len(role.Technologies)-1 {
+							<span class="position-joint" aria-hidden="true">{ partEnd }</span>
+						}
+					</li>
+				}
+			</ul>
+		}
+	</article>
+}
+
+// fold is a role's description folded under its points (DESIGN.md, Position) as the browser's own disclosure, which
+// opens and shuts with no script and from the keyboard: its line, a mark where a point has its dash and the words of
+// what a press does, each kept for the state it names; under it the description's paragraphs.
+templ (writer PageWriter) fold(role document.Entry) {
+	<details class="fold">
+		<summary class="fold-line"><span class="fold-mark fold-shut" aria-hidden="true">{ foldShutMark }</span><span class="fold-mark fold-open" aria-hidden="true">{ foldOpenMark }</span><span class="fold-words fold-shut">{ writer.frame.fold.Shut(document.PlainText(role.Title)) }</span><span class="fold-words fold-open">{ writer.frame.fold.Open() }</span></summary>
+		<div class="fold-body">
+			for _, passage := range role.Description {
+				<p>
+					@writer.spans(passage.Spans)
+				</p>
+			}
+		</div>
+	</details>
 }
 
 // table is rows of cells (DESIGN.md, Table), under the row that names its columns where it has one, as a post's may,
@@ -840,36 +916,7 @@ templ factRow(label string, value templ.Component) {
 	</dd>
 }
 
-// entry is a role (DESIGN.md, Entry): its period in a column of its own, marked where it still goes on; then its title
-// and subtitle as its heading, its technologies under them, its points, each after the point's mark, and its
-// description, its paragraphs one after another.
-templ (writer PageWriter) entry(entry document.Entry, depth int) {
-	<article class={ "entry", templ.KV("entry-now", entry.Period.GoesOn()) }>
-		<p class="entry-when">
-			@month(entry.Period.Start)
-			@text(rangeDash)
-			@month(entry.Period.End)
-		</p>
-		<div class="entry-body">
-			@heading(depth, unnamed, writer.titled(entry.Title, entry.Subtitle))
-			if len(entry.Technologies) > 0 {
-				<p class="entry-technologies">
-					@writer.wholeParts(entry.Technologies)
-				</p>
-			}
-			if len(entry.Points) > 0 {
-				@writer.points(entry.Points)
-			}
-			for _, passage := range entry.Description {
-				<p class="entry-description">
-					@writer.spans(passage.Spans)
-				</p>
-			}
-		</div>
-	</article>
-}
-
-// points are points an entry or a project's section holds up (DESIGN.md, Entry), each after the point's mark.
+// points are points a role or a project's section holds up (DESIGN.md, Entry), each after the point's mark.
 templ (writer PageWriter) points(points []document.Point) {
 	<ul class="points">
 		for _, point := range points {
@@ -983,15 +1030,6 @@ templ (writer PageWriter) contents(contents document.Contents) {
 			</li>
 		}
 	</ul>
-}
-
-// titled is a title and its subtitle in one line, a dash between them where both are there.
-templ (writer PageWriter) titled(title, subtitle []document.Span) {
-	@writer.spans(title)
-	if len(title) > 0 && len(subtitle) > 0 {
-		@text(dash)
-	}
-	@writer.spans(subtitle)
 }
 
 // text is text as it reads. Text beside the other parts of a line is written through it, never as an expression

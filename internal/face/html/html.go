@@ -137,6 +137,16 @@ const (
 	secondsInMinute = 60
 )
 
+// The marks of the line that folds a role's description (DESIGN.md, Position), where a point has its dash: while the
+// description is shut, and while it stands open
+const (
+	foldShutMark = "+"
+	foldOpenMark = "−"
+)
+
+// The class of a role's company, its heading on the experience tab, in the heading's style
+const companyClasses = "position-company"
+
 // What opens the id of what a clip shows, which names its player (clipShowsID)
 const clipShowsMark = "clip-"
 

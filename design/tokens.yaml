@@ -429,8 +429,12 @@ lengths:
     about: how big the square of the cross at each corner of the first screen is
     rem: 0.8125
   - name: span_thin
-    about: how thick a role's bar is in the phone's career list
+    about: how thick a role's bar is on a phone, in the career list and beside its row on the experience tab
     rem: 0.375
+  - name: career_span
+    about: how thick a role's span is on the career line, a share of the caption's size the line is drawn in, and the bar beside its row on the experience tab, drawn in that size too
+    # the career line's SVG draws its spans at this height of its own (internal/face/html/career.go, spanHeight)
+    em: 0.625
   - name: control
     about: how tall a regular control is, two rows
     rem: 3

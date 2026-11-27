@@ -30,6 +30,8 @@ copy_command: "копировать {}"
 copied_command: "Скопировано: {}"
 write_to: Написать мне
 play: смотреть
+read_more: "подробнее о работе в {}"
+hide: скрыть
 ssh_gives: Резюме как приложение в терминале.
 ssh_post_gives: Этот пост в терминале.
 ssh_blog_gives: Блог в терминале.

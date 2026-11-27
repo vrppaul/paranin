@@ -50,22 +50,23 @@ type tab struct {
 	body  tabBody
 }
 
-// laidTab is a tab laid out: its lines; the links a key goes to, in reading order, none on a tab the keys scroll, and
-// the place among them of the one the keys stand on as the tab opens; whether it opens at its top though that link
-// shows not there, as the résumé's first screen, whose links stand under the name, where the list opens scrolled to
-// show its first tile; on the blog's list the groups whose names stay in sight while their tiles scroll; the column
-// what stays in sight over the lines' left part ends at, gap and all, the groups' names' column or a post's Outline's,
-// where the tab has one; and the line each named section starts at, a post's heading's and a series' group's, which a
-// place of the page goes to; and on a post its Outline, none on any other tab.
+// laidTab is a tab laid out for a size: what the keys move through on it, and what stays in sight over it.
 type laidTab struct {
-	lines      []line
-	links      []laidLink
-	opening    int
+	lines []line
+	// links are what a key goes to, in reading order, none on a tab the keys scroll
+	links []laidLink
+	// opening is the place among the links of the one the keys stand on as the tab opens
+	opening int
+	// opensAtTop is whether the tab opens at its top though that link shows not there, as the résumé's first screen
 	opensAtTop bool
-	groups     []laidGroup
-	split      int
-	sections   map[string]int
-	outline    laidOutline
+	// groups are the blog's list's groups, whose names stay in sight while their tiles scroll
+	groups []laidGroup
+	// split is the column what stays in sight over the lines' left part ends at, gap and all, 0 where nothing does
+	split int
+	// sections are the line each named section starts at, a post's heading's or a series' group's
+	sections map[string]int
+	// outline is a post's Outline, none on any other tab
+	outline laidOutline
 }
 
 // overLines are the spans of a tab's lines what stays in sight may stand over: each group's of the blog's list, and

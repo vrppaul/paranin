@@ -79,6 +79,13 @@ a,
   text-decoration-line: underline;
 }
 
+/* the fold of a role a view filtered by a technology leaves out, its words and their underline in the edge's colour
+ * (DESIGN.md, Position) */
+.position-out .fold-words {
+  color: var(--edge);
+  text-decoration-color: var(--edge);
+}
+
 a:hover,
 .fold-line:hover .fold-words {
   text-decoration-color: var(--accent);
@@ -1523,12 +1530,21 @@ a.tile-title:focus-visible {
   background: var(--accent);
 }
 
-/* a role a view filtered by a technology leaves out, every word of it in the edge's colour and no result in the tint;
- * its bar on the career line stays */
-.position-out,
-.position-out :not(.technology[data-pointed]) {
-  background: none;
+/* a role a view filtered by a technology leaves out (DESIGN.md, Position): each part that sets a colour of its own
+ * drawn in the edge's, the words of its points and of its description by the body's, and its results with no tint; its
+ * fold where the fold is drawn; a technology under the pointer keeps its mark, and the bar on the career line stays */
+.position-out .position-body,
+.position-out .position-when,
+.position-out .position-title,
+.position-out .point-mark,
+.position-out .gap,
+.position-out .position-technologies,
+.position-out .technology:not([data-pointed]) {
   color: var(--edge);
+}
+
+.position-out mark {
+  background: none;
 }
 
 /* the line that folds a role's description away (DESIGN.md, Position), half a row under its points, in their grid: its
@@ -1558,6 +1574,10 @@ a.tile-title:focus-visible {
   width: var(--cell-3);
   color: var(--accent);
   text-indent: 0;
+}
+
+.position-out .fold-mark {
+  color: var(--edge);
 }
 
 .fold:not([open]) .fold-open,

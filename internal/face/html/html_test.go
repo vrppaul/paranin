@@ -585,7 +585,7 @@ func TestTheCareerLineHoldsTheRoles(test *testing.T) {
 		Title:  []document.Span{document.Text{Text: "About"}},
 		Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "now", Value: []document.Span{document.Text{Text: "here"}}}}}},
 	}
-	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{rolesAlone(
+	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{fixtures.RolesAlone(
 		roleOf("Northwind", monthOf(2023, time.April), document.CurrentMonth{Text: "present"}),
 		roleOf("Southwind", monthOf(2020, time.January), monthOf(2022, time.December)),
 	)}}
@@ -667,7 +667,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		{Spans: []document.Span{document.Text{Text: "Owned "}, document.Gap{Text: "[service]"}}},
 	}
 	role.Technologies = []document.Span{document.Gap{Text: "[technologies]"}}
-	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{rolesAlone(role)}}
+	work := document.Section{Title: []document.Span{document.Text{Text: "Work"}}, Blocks: []document.Block{fixtures.RolesAlone(role)}}
 	firstScreen := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "")
 	workTab := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "work")
 	project := document.Document{
@@ -822,11 +822,6 @@ func roleOf(company string, start document.KnownMonth, end document.Month) docum
 		Period: document.Period{Start: start, End: end}, Title: []document.Span{document.Text{Text: company}},
 		Subtitle: nil, Points: nil,
 	}
-}
-
-// rolesAlone is an experience of roles under a head that holds nothing, as a test builds it by hand.
-func rolesAlone(roles ...document.Entry) document.Experience {
-	return document.Experience{Head: document.ExperienceHead{Line: nil, Technologies: nil}, Roles: roles}
 }
 
 // monthOf is a month of a year as a role's period holds it.

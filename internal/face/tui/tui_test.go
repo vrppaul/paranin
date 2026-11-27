@@ -125,7 +125,7 @@ func TestTheFirstTabOpensWhateverTheCareerHolds(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			work := document.Section{Title: textOf("Work"), Blocks: []document.Block{rolesAlone(testCase.role)}}
+			work := document.Section{Title: textOf("Work"), Blocks: []document.Block{fixtures.RolesAlone(testCase.role)}}
 			if page := aboveTheFooter(screenOf(test, handResume(test, "home", testCase.width, tallHeight, brief, work))); !strings.Contains(page, testCase.holds) {
 				test.Errorf("the first tab =\n%s\nwant it to hold %q", page, testCase.holds)
 			}
@@ -139,7 +139,7 @@ func TestTheCareersLineHoldsTheEntriesOfAnySection(test *testing.T) {
 	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "experience", Value: textOf("5 years")}}}
 	model := handResume(test, "home", commonWidth, tallHeight,
 		document.Section{Title: textOf("Facts"), Blocks: []document.Block{facts}},
-		document.Section{Title: textOf("Work"), Blocks: []document.Block{rolesAlone(role)}},
+		document.Section{Title: textOf("Work"), Blocks: []document.Block{fixtures.RolesAlone(role)}},
 	)
 	if page := aboveTheFooter(screenOf(test, model)); !strings.Contains(page, "Northwind") {
 		test.Errorf("the first tab =\n%s\nwant %q on the career's line", page, "Northwind")
@@ -946,11 +946,6 @@ func handResume(test *testing.T, name string, width, height int, blocks ...docum
 // knownMonth is a month of a year as a period of a document a test builds by hand names it.
 func knownMonth(year int, month time.Month) document.KnownMonth {
 	return document.KnownMonth{Start: time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)}
-}
-
-// rolesAlone is an experience of roles under a head that holds nothing, for a document a test builds by hand.
-func rolesAlone(roles ...document.Entry) document.Experience {
-	return document.Experience{Head: document.ExperienceHead{Line: nil, Technologies: nil}, Roles: roles}
 }
 
 // textOf is a text as the spans of a document, for a document a test builds by hand.

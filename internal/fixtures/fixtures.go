@@ -89,6 +89,11 @@ func HeadOf(page document.Page, title []document.Span) document.Head {
 	}
 }
 
+// RolesAlone is an experience a test builds by hand: its roles under a head that holds nothing.
+func RolesAlone(roles ...document.Entry) document.Experience {
+	return document.Experience{Head: document.ExperienceHead{Line: nil, Technologies: nil}, Roles: roles}
+}
+
 // LatestPost is a post out as the résumé's latest posts name it, for a test that hands them by hand: by its slug, which
 // titles it too, out a number of days before the tests' day.
 func LatestPost(slug string, daysBefore int) document.LatestPost {

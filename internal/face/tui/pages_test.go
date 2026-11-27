@@ -163,6 +163,48 @@ func TestAProjectsPageStandsUnderItsName(test *testing.T) {
 	}
 }
 
+// The footer's first windows of the two projects' pages, which it names by the projects' names
+const (
+	tidyToolOpened = "1:tidy-tool*"
+	tameToolOpened = "1:tame-tool*"
+)
+
+// On the projects tab j and k go from featured tile to featured tile in the profile's order, staying on the first and
+// the last and never standing on an auxiliary tile, which leads out of the TUI; the tab opens on the first. Enter
+// opens the project the keys stand on, as :e does. So on the least terminal, its featured tiles two in a row, and a
+// roomy one.
+func TestTheProjectsTabsKeysGoFromFeaturedTileToTile(test *testing.T) {
+	terminals := []struct {
+		name   string
+		width  int
+		height int
+	}{
+		{name: "the least", width: leastWidth, height: leastHeight},
+		{name: "a roomy one", width: roomyWidth, height: roomyHeight},
+	}
+	cases := []struct {
+		name   string
+		keys   []string
+		footer string
+	}{
+		{name: "Enter on the first, where the tab opens", keys: []string{"enter"}, footer: tidyToolOpened},
+		{name: "j to the second", keys: []string{"j", "enter"}, footer: tameToolOpened},
+		{name: "j past the last stays on it", keys: []string{"j", "j", "enter"}, footer: tameToolOpened},
+		{name: "k past the first stays on it", keys: []string{"k", "enter"}, footer: tidyToolOpened},
+		{name: "j and k back", keys: []string{"j", "k", "enter"}, footer: tidyToolOpened},
+	}
+	for _, terminal := range terminals {
+		for _, testCase := range cases {
+			test.Run(terminal.name+"/"+testCase.name, func(test *testing.T) {
+				projects := pressed(test, sessionModel(fixtures.WithTwoProjectPages(test), terminal.width, terminal.height), "3")
+				if footer := footerOf(screenOf(test, pressed(test, projects, testCase.keys...))); !strings.Contains(footer, testCase.footer) {
+					test.Errorf("on the projects tab after %q the footer = %q, want %q", testCase.keys, footer, testCase.footer)
+				}
+			})
+		}
+	}
+}
+
 // projectModel is a session on the fixture content, the code of each of its projects living at an address, on a screen
 // tall enough for a project's whole page, so no scrollbar stands beside its rows.
 func projectModel(test *testing.T, address string) Model {

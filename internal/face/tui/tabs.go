@@ -235,7 +235,7 @@ func (layout layout) tab(shown tab) laidTab {
 	case plainOpening:
 		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0)))
 	case titledSection:
-		return linesAlone(slices.Concat(layout.heading(shown.title), layout.blocks(body.blocks, 0)))
+		return linkedTab(stackedLinks(linkedLines{lines: layout.titleRows(shown.title), links: nil}, layout.linkedBlocks(body.blocks)))
 	case plainSection:
 		return linesAlone(layout.blocks(body.blocks, 0))
 	case listBody:
@@ -379,6 +379,21 @@ func (layout layout) blocks(blocks []document.Block, indent int) []line {
 	return lines
 }
 
+// linkedBlocks lay out a section's blocks at the page's left edge, a row of nothing between each two, with the links a
+// key goes to among them: a list of projects' featured tiles. Other blocks' links the terminal alone follows, as on a
+// tab the keys scroll.
+func (layout layout) linkedBlocks(blocks []document.Block) linkedLines {
+	laid := linkedLines{lines: nil, links: nil}
+	for _, block := range blocks {
+		if list, isList := block.(document.ProjectList); isList {
+			laid = stackedLinks(laid, layout.projectTiles(list, 0))
+			continue
+		}
+		laid = stackedLinks(laid, linkedLines{lines: layout.block(block, 0), links: nil})
+	}
+	return laid
+}
+
 // block lays out a block at an indent.
 func (layout layout) block(block document.Block, indent int) []line {
 	switch typed := block.(type) {
@@ -407,7 +422,7 @@ func (layout layout) block(block document.Block, indent int) []line {
 		// the details set apart from the story by the quiet rule a post's sources stand under
 		return stacked([]line{quietRule(indent, layout.width-indent)}, layout.blocks(typed.Blocks(), indent))
 	case document.ProjectList:
-		return layout.projectList(typed, indent)
+		return layout.projectTiles(typed, indent).lines
 	case document.Contents:
 		return layout.contents(typed, indent)
 	case document.Checks:
@@ -518,48 +533,6 @@ func (layout layout) points(points []document.Point, indent int) []line {
 		lines = append(lines, layout.bullet(layout.words(point.Spans, kindText), indent)...)
 	}
 	return lines
-}
-
-// projectList lays out the projects at an indent, plainly, until the tab is drawn on a capture of its own: their line;
-// each featured project, then each auxiliary one, leading to its page or its repository; then, under a quiet rule as
-// the page sets them, each one told in words; a row of nothing between two.
-func (layout layout) projectList(list document.ProjectList, indent int) []line {
-	lines := layout.fill(layout.words(list.Line, kindText), indent)
-	for _, project := range list.Featured {
-		name := []document.Span{document.Link{Target: project.Page, Spans: project.Name}}
-		lines = stacked(lines, layout.projectLines(listedProject{name: name, tagline: project.Tagline, description: project.Description, stack: project.Stack}, indent))
-	}
-	for _, project := range list.Auxiliary {
-		name := []document.Span{document.Link{Target: project.Repository, Spans: project.Name}}
-		lines = stacked(lines, layout.projectLines(listedProject{name: name, tagline: project.Tagline, description: nil, stack: nil}, indent))
-	}
-	if len(list.Told) > 0 {
-		lines = stacked(lines, []line{quietRule(indent, layout.width-indent)})
-	}
-	for _, project := range list.Told {
-		lines = stacked(lines, layout.projectLines(listedProject{name: project.Name, tagline: project.Tagline, description: project.Description, stack: nil}, indent))
-	}
-	return lines
-}
-
-// listedProject is what the projects' list says of a project, where it has each: its name, a link where it leads
-// somewhere, its line, its description and what it is made of.
-type listedProject struct {
-	name        []document.Span
-	tagline     []document.Span
-	description []document.Span
-	stack       []string
-}
-
-// projectLines lay out a project of the list at an indent, one under another: its name, strong, its line, its
-// description, muted, and what it is made of, faint, each name whole.
-func (layout layout) projectLines(project listedProject, indent int) []line {
-	return slices.Concat(
-		layout.fill(layout.words(project.name, kindStrong), indent),
-		layout.fill(layout.words(project.tagline, kindText), indent),
-		layout.fill(layout.words(project.description, kindMuted), indent),
-		layout.fill(faintParts(document.NameParts(project.stack)), indent),
-	)
 }
 
 // contents lays out each listed place as the page's Contents draws it (DESIGN.md, Contents), on lines of its own with

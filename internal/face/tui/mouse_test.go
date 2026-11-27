@@ -147,6 +147,29 @@ func TestAClickOnALinkOfTheFirstScreenFollowsTheLink(test *testing.T) {
 	}
 }
 
+// A left click on a featured tile of the projects tab opens its project, as Enter on it does; a click on an auxiliary
+// tile, which leads out of the TUI, opens nothing.
+func TestAClickOnAFeaturedTileOpensItsProject(test *testing.T) {
+	cases := []struct {
+		name    string
+		clicked string
+		footer  string
+	}{
+		{name: "the first featured tile", clicked: "tidy-tool", footer: tidyToolOpened},
+		{name: "the second featured tile", clicked: "tame-tool", footer: tameToolOpened},
+		{name: "an auxiliary tile", clicked: "trim-tool", footer: projectsChosen},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			projects := pressed(test, sessionModel(fixtures.WithTwoProjectPages(test), commonWidth, commonHeight), "3")
+			clicked := updated(test, projects, clickOn(cellOf(test, screenOf(test, projects), testCase.clicked), tea.MouseLeft))
+			if footer := footerOf(screenOf(test, clicked)); !strings.Contains(footer, testCase.footer) {
+				test.Errorf("after a click on %q the footer = %q, want %q", testCase.clicked, footer, testCase.footer)
+			}
+		})
+	}
+}
+
 // A click off the page follows no link, though a tile lies on the line past the page's edge there: on the row of
 // crosses above it, or on the command line's row under it.
 func TestAClickOffThePageFollowsNoLink(test *testing.T) {

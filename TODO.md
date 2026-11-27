@@ -9,9 +9,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
   - The form's salary range, an island, waits for `inbox` (step 10).
 - A project's page as `DESIGN.md` draws it (owner, 2026-11-26): the projects' words from their READMEs, their links,
   details and clips, with the owner. A post beside a section, the blog's post tagged with the project, comes with the owner's first such post.
-- The TUI's projects tab, drawn on a capture of the TUI before its code (owner, 2026-11-27): until then it lays the
-  ProjectList out plainly. The projects' line, `[the line you give your projects]` in the profile, is the author's
-  words.
+- The projects' line, `[the line you give your projects]` in the profile, is the author's words.
 - The TUI's experience as `DESIGN.md` draws it (owner, 2026-11-26), drawn on a capture of the TUI before its code,
   until then the Experience laid out plainly. The words themselves, the experience's line and each role's technologies
   and description, and the line over the blog at the experience's end, come from a talk with the owner.

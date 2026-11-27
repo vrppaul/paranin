@@ -548,7 +548,7 @@ func TestADigitChoosesItsTabAtOnce(test *testing.T) {
 		holds string
 		lacks string
 	}{
-		{name: "the third tab", keys: []string{"3"}, holds: projectsTop, lacks: "Kept the queue"},
+		{name: "the third tab", keys: []string{"3"}, holds: projectsChosen, lacks: "Kept the queue"},
 		{name: "the tab, then a line down", keys: []string{"2", "j"}, holds: experienceSecond, lacks: projectsTop},
 		{name: "a digit of no tab", keys: []string{"2", "9"}, holds: experienceTop, lacks: projectsTop},
 		{name: "zero", keys: []string{"2", "0"}, holds: experienceTop, lacks: projectsTop},

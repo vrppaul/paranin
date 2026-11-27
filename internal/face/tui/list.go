@@ -261,11 +261,20 @@ type gridCell struct {
 	opens document.Page
 }
 
-// framed lays out cells as a grid, as many in a row as the grid has columns, each row as tall as its tallest cell, the
-// cells sharing their edges; each cell that opens a page a link from its top edge to its bottom one.
+// framed lays out cells as a grid, as many in a row as the grid has columns (framedRows).
 func (grid tileGrid) framed(cells []gridCell) linkedLines {
+	return grid.framedRows(slices.Collect(slices.Chunk(cells, grid.columns)))
+}
+
+// framedRows lays out rows of cells as a grid, each row as given, so a kind of cell starts a row of its own, and as
+// tall as its tallest cell, the cells sharing their edges, the rows' too; each cell that opens a page a link from its
+// top edge to its bottom one. A grid of no rows is no lines, not an edge alone.
+func (grid tileGrid) framedRows(rows [][]gridCell) linkedLines {
 	laid, above := linkedLines{lines: []line{}, links: []laidLink{}}, []bool{}
-	for row := range slices.Chunk(cells, grid.columns) {
+	if len(rows) == 0 {
+		return laid
+	}
+	for _, row := range rows {
 		labels, words, leads := make([]line, 0, len(row)), make([]tileWords, 0, len(row)), make([]bool, 0, len(row))
 		for _, cell := range row {
 			labels, words, leads = append(labels, cell.label), append(words, cell.words), append(leads, cell.leads)
@@ -412,7 +421,8 @@ func (grid tileGrid) edgeLine(above, below []bool, labels []line) line {
 	marks, widest := junctionMarks(), max(len(above), len(below))
 	edge := line{gapRun(0)}
 	for point := 0; point <= widest; point++ {
-		across := grid.widthOf(point) - textWidth(frameDown)
+		// a page narrower than a tile's two edges leaves no room across between them
+		across := max(grid.widthOf(point)-textWidth(frameDown), 0)
 		meeting := junction{above: point <= len(above) && len(above) > 0, below: point <= len(below) && len(below) > 0, left: point > 0, right: point < widest}
 		around := frameKind(leadsAt(above, point-1), leadsAt(above, point), leadsAt(below, point-1), leadsAt(below, point))
 		edge = append(edge, plainRun(marks[meeting], around))

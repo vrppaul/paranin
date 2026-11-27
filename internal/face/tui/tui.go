@@ -192,7 +192,7 @@ func (model Model) relaid() Model {
 	}
 	// the matches shown were places among the matches of the layout gone
 	model.search.shown = make([]shownMatch, len(model.tabs))
-	model = model.repainted()
+	model = model.clamped().withLinksFound().repainted()
 	// the line a search began at is a scroll of the chosen tab, held to the new layout as every scroll is
 	model.search.begunAt = model.scrollWithin(model.chosen, model.search.begunAt)
 	// the menu over the command line keeps the item chosen in sight and stays full in the rows the new size has
@@ -273,7 +273,7 @@ func (model Model) scrolledToward(line int, near spot) Model {
 	return model.clamped().withChosenLinkNear(near)
 }
 
-// clamped is the model with each tab scrolled within it, as the tab is drawn now.
+// clamped is the model with each tab scrolled within it, as the tab is laid out now.
 func (model Model) clamped() Model {
 	positions := slices.Clone(model.positions)
 	for place := range positions {
@@ -283,8 +283,8 @@ func (model Model) clamped() Model {
 	return model
 }
 
-// scrollWithin is a scroll of a tab held between its start and the last line that fills the page, as the tab is
-// drawn now.
+// scrollWithin is a scroll of a tab held between its start and the last line that fills the page, as the tab is laid
+// out now.
 func (model Model) scrollWithin(place, scroll int) int {
-	return min(max(scroll, 0), max(len(model.drawn.tabs[place].lines)-model.frame.rows, 0))
+	return min(max(scroll, 0), max(len(model.laid[place].lines)-model.frame.rows, 0))
 }

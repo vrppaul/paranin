@@ -28,12 +28,11 @@ type readerPlace struct {
 }
 
 // tabPosition is where a reader stands in a tab: how far down it they scrolled; on a tab with links the link the keys
-// stand on, counted from the link it opens on, so nought stands there as the tab opens and the links before it, as the
-// list's head's before its first tile, count below it; and the section the command line last went to, by its anchor,
-// none where it went to none, as a page's address names the place a link went to.
+// stand on, by what it is; and the section the command line last went to, by its anchor, none where it went to none,
+// as a page's address names the place a link went to.
 type tabPosition struct {
 	scroll int
-	link   int
+	link   chosenLink
 	goneTo string
 }
 
@@ -216,6 +215,8 @@ func (model Model) windowed() Model {
 		laid := model.layoutIn(shown.page.Translation).tab(shown)
 		model.laid, model.search.shown = append(model.laid, laid), append(model.search.shown, shownMatch{place: 0, scroll: 0, shown: false})
 	}
+	// a tab laid out anew, for a size other than the one its reader left it at, may hold their link no more
+	model = model.clamped().withLinksFound()
 	painted := make([]paintedTab, 0, len(tabs))
 	for place := range tabs {
 		kept, isReused := reused[place]

@@ -422,6 +422,43 @@ func TestTheFirstScreensKeysGoFromLinkToLink(test *testing.T) {
 	}
 }
 
+// The keys keep the link they stand on through a resize, found again by what it is: on the older post's tile, made
+// wider, they still stand on it; made so narrow that no small tile shows, they stand on a link still there, the nearest
+// the page's top, and stay on it as the screen widens again.
+func TestTheLinkTheKeysStandOnOutlivesAResize(test *testing.T) {
+	// a screen narrower than any small tile
+	const noTileWidth = 12
+	type size struct {
+		width  int
+		height int
+	}
+	cases := []struct {
+		name    string
+		opened  size
+		keys    []string
+		resizes []size
+		footer  string
+	}{
+		{name: "wider", opened: size{width: leastWidth, height: leastHeight}, keys: []string{"j", "j", "j", "j", "j"}, resizes: []size{{width: roomyWidth, height: roomyHeight}}, footer: postRead},
+		{
+			name: "narrower than a tile, and back", opened: size{width: roomyWidth, height: roomyHeight}, keys: []string{"j", "j", "j", "j"},
+			resizes: []size{{width: noTileWidth, height: roomyHeight}, {width: roomyWidth, height: roomyHeight}}, footer: experienceChosen,
+		},
+	}
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, New(drawing, "", testCase.opened.width, testCase.opened.height, fixtures.Day()), testCase.keys...)
+			for _, resized := range testCase.resizes {
+				model = updated(test, model, tea.WindowSizeMsg{Width: resized.width, Height: resized.height})
+			}
+			if footer := footerOf(screenOf(test, pressed(test, model, "enter"))); !strings.Contains(footer, testCase.footer) {
+				test.Errorf("after %q, resizes to %v and Enter the footer = %q, want %q", testCase.keys, testCase.resizes, footer, testCase.footer)
+			}
+		})
+	}
+}
+
 // A link whose words a line breaks is one link: on a screen so narrow that the headline's second kind of work, small
 // tools, breaks after its first word, j stands on it once and past it stays there, so k goes back to the first kind of
 // work.

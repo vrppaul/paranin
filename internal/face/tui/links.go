@@ -198,19 +198,68 @@ func textColumns(shown line) columnSpan {
 	return text
 }
 
-// linkStoodOn is the place among a tab's links of the one the keys stand on, which the tab's position counts from the
-// link the tab opens on.
-func (model Model) linkStoodOn(place int) int {
-	return model.laid[place].opening + model.positions[place].link
+// The place among a tab's links of a link it holds none of
+const noLink = -1
+
+// chosenLink is the link the keys stand on in a tab by what it is, so a layout for another size finds it again, though
+// links come and go with the width: the page it opens, and how many of the tab's links before it open that page too.
+// The zero chosen link, of no page, is the link the tab opens on.
+type chosenLink struct {
+	page   document.Page
+	before int
 }
 
-// pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links.
+// chosenLinkOf is a link of a tab, by its place among the tab's links, as the keys stand on it.
+func chosenLinkOf(links []laidLink, place int) chosenLink {
+	chosen := chosenLink{page: links[place].page, before: 0}
+	for _, link := range links[:place] {
+		if link.page == chosen.page {
+			chosen.before++
+		}
+	}
+	return chosen
+}
+
+// linkStoodOn is the place among a tab's links of the one the keys stand on, noLink where the layout holds it no more.
+func (model Model) linkStoodOn(place int) int {
+	laid, chosen := model.laid[place], model.positions[place].link
+	if chosen.page.Kind == document.PageNone {
+		return laid.opening
+	}
+	seen := 0
+	for index, link := range laid.links {
+		if link.page != chosen.page {
+			continue
+		}
+		if seen == chosen.before {
+			return index
+		}
+		seen++
+	}
+	return noLink
+}
+
+// pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links or holds it no more.
 func (model Model) pointedLink(place int) laidLink {
-	links := model.laid[place].links
-	if len(links) == 0 {
+	stood := model.linkStoodOn(place)
+	if len(model.laid[place].links) == 0 || stood == noLink {
 		return laidLink{page: document.PageOf(document.PageNone), top: 0, bottom: 0, ground: nil}
 	}
-	return links[model.linkStoodOn(place)]
+	return model.laid[place].links[stood]
+}
+
+// withLinksFound is the model with the keys, on each tab whose new layout holds the link they stood on no more, as a
+// small tile on a screen too narrow for one, on the link nearest the top of the page shown, among those in sight where
+// any is, as a move off a link chooses.
+func (model Model) withLinksFound() Model {
+	model.positions = slices.Clone(model.positions)
+	for place, laid := range model.laid {
+		if len(laid.links) > 0 && model.linkStoodOn(place) == noLink {
+			nearest := model.nearestLink(place, spot{line: model.positions[place].scroll, column: 0})
+			model.positions[place].link = chosenLinkOf(laid.links, nearest)
+		}
+	}
+	return model
 }
 
 // walksLinks is whether the keys go from link to link on the tab chosen: whether it holds any.
@@ -262,22 +311,26 @@ func (model Model) choseLink(chosen int) Model {
 	marks := model.drawn.tabs[model.chosen].marks
 	marks.pointed = link
 	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].link = chosen - laid.opening
+	model.positions[model.chosen].link = chosenLinkOf(laid.links, chosen)
 	return model.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
 }
 
 // withChosenLinkNear is the model where, on a tab with links chosen, the link the keys stand on has gone out of sight:
 // the keys stand on the link nearest a spot the page went to, among those in sight where any is.
 func (model Model) withChosenLinkNear(near spot) Model {
-	links, chosen := model.laid[model.chosen].links, model.chosen
-	if len(links) == 0 || model.inSight(chosen, model.pointedLink(chosen)) {
+	if len(model.laid[model.chosen].links) == 0 || model.inSight(model.chosen, model.pointedLink(model.chosen)) {
 		return model
 	}
-	nearest := 0
+	return model.choseLink(model.nearestLink(model.chosen, near))
+}
+
+// nearestLink is the place among a tab's links of the one nearest a spot, among those in sight where any is.
+func (model Model) nearestLink(place int, near spot) int {
+	links, nearest := model.laid[place].links, 0
 	for index, link := range links {
 		best := links[nearest]
-		if model.inSight(chosen, link) != model.inSight(chosen, best) {
-			if model.inSight(chosen, link) {
+		if model.inSight(place, link) != model.inSight(place, best) {
+			if model.inSight(place, link) {
 				nearest = index
 			}
 			continue
@@ -286,7 +339,7 @@ func (model Model) withChosenLinkNear(near spot) Model {
 			nearest = index
 		}
 	}
-	return model.choseLink(nearest)
+	return nearest
 }
 
 // withFirstLinkFrom is the model, on a tab with links chosen, with the keys on the first link at or after a line,

@@ -1517,6 +1517,11 @@ a.tile-title:focus-visible {
   text-indent: calc(-1 * var(--cell-3));
 }
 
+/* the marker an older Safari draws beside the summary whatever its display, which would stand beside the + */
+.fold-line::-webkit-details-marker {
+  display: none;
+}
+
 .fold-mark {
   display: inline-block;
   width: var(--cell-3);

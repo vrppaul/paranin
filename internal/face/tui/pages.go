@@ -9,12 +9,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
-)
-
-// What the command line says where :e finds no page by the name typed, as Neovim says it of a file
-const (
-	pageNotFoundOpening = `E447: Can't find file "`
-	pageNotFoundClosing = `" in path`
+	"github.com/vrppaul/paranin/internal/look"
 )
 
 // The place among the tabs shown of a tab none of them is
@@ -383,7 +378,7 @@ func (model Model) wentTo(place document.Place) Model {
 
 // notFound is what the command line says of a name no page goes by, as Neovim says it of a file.
 func notFound(name string) commandMessage {
-	return commandMessage{text: pageNotFoundOpening + name + pageNotFoundClosing, failed: true}
+	return commandMessage{text: look.FileNotFoundOpening + name + look.FileNotFoundClosing, failed: true}
 }
 
 // closed is the model after q, as Neovim's :q closes a window: on a post's tab its window closes and the blog's list

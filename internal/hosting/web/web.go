@@ -400,7 +400,7 @@ func (server *Server) serves(drawn *drawing, path string) bool {
 
 // answerTo is the status and the answer to a request for a path among the answers: its file or page in the one format
 // served there, the page in the format the request chooses where the reader chooses, each drawn first where it is
-// drawn only once asked for, or else the page of no page, quoting the address the request asked for, as it was written.
+// drawn only once asked for, or else the page of no page, quoting the path the request asked for, its query left out.
 // Where the reader chooses, the header says the answer hangs on Accept and User-Agent.
 func (served answers) answerTo(header http.Header, request *http.Request, path string, notFound byFormat[missingFormat]) (int, answer) {
 	if found, isFixed := served.fixed[path]; isFixed {
@@ -418,7 +418,7 @@ func (served answers) answerTo(header http.Header, request *http.Request, path s
 		return http.StatusOK, offered[format]()
 	}
 	missing := notFound[format]
-	return missingStatus, drawnAs(missing.mediaType, missing.draw(routes.Asked(request.URL.Path, request.URL.RawQuery)))
+	return missingStatus, drawnAs(missing.mediaType, missing.draw(request.URL.Path))
 }
 
 // laterPage is a page in each format a reader may choose, its manual, its markdown and its HTML, each drawn the first

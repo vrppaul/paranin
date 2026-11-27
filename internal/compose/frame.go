@@ -52,8 +52,11 @@ type Frame struct {
 	// Play is the word on a project's clip that plays it
 	Play string
 	// Fold is the words of the line that folds a role's description away on the page
-	Fold     FoldWords
-	Projects []document.Place
+	Fold FoldWords
+	// CheckAddress is the site's line on the page of an address of no page, the words round the host a face links to
+	// the start
+	CheckAddress document.Around
+	Projects     []document.Place
 	// Pages are every page :e opens, in every language, each once, so a face's :e opens the same pages whichever
 	// language its page is in
 	Pages        []OpenedPage
@@ -230,6 +233,7 @@ type Way struct {
 func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 	words := read.words
 	copyWords := CopyWords{words: words}
+	beforeHost, afterHost := words.Around(content.PhraseCheckAddress)
 	return Frame{
 		SiteName:     plainText(snapshot.Profile.Person.Name),
 		Language:     words.Language(),
@@ -246,6 +250,7 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 		WriteTo:      words.Text(content.WordWriteTo),
 		Play:         words.Text(content.WordPlay),
 		Fold:         FoldWords{Open: words.Text(content.WordHide), words: words},
+		CheckAddress: document.Around{Before: beforeHost, After: afterHost},
 		Projects:     projectPlaces(snapshot.Profile.Projects.List),
 		Pages:        edited,
 		Sessions: []Session{

@@ -322,15 +322,6 @@ func filtered(path string, page document.Page) string {
 	return path + queryStart + url.Values{key: {page.Filter}}.Encode()
 }
 
-// Asked is the address a request asked for as its reader wrote it, which the page of no page quotes back: its path as
-// the request decoded it, then its query as it was written, where it has one.
-func Asked(path, rawQuery string) string {
-	if rawQuery == "" {
-		return path
-	}
-	return path + queryStart + rawQuery
-}
-
 // Filtered are the pages a reader filters, by each path they are served at, in every format, where a request's query
 // names a filter.
 type Filtered map[string]document.Page

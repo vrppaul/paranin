@@ -264,27 +264,6 @@ func TestARequestsQueryNamesTheFilterOfTheList(test *testing.T) {
 	}
 }
 
-// The address a request asked for reads as its reader wrote it: its path, decoded, and its query as written, its keys
-// in their order and none left out; a path alone where it has no query.
-func TestTheAddressAskedForReadsAsWritten(test *testing.T) {
-	cases := []struct {
-		name     string
-		path     string
-		rawQuery string
-		want     string
-	}{
-		{name: "a path alone", path: "/no thing", rawQuery: "", want: "/no thing"},
-		{name: "a path and its query", path: "/blog", rawQuery: "tag=go&ref=feed", want: "/blog?tag=go&ref=feed"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if got := Asked(testCase.path, testCase.rawQuery); got != testCase.want {
-				test.Errorf("Asked(%q, %q) = %q, want %q", testCase.path, testCase.rawQuery, got, testCase.want)
-			}
-		})
-	}
-}
-
 // The tag authority a test's site names what it serves under
 const testedAuthority = "example.test,2026"
 

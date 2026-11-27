@@ -11,6 +11,12 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
+// What the page types before the path, as Neovim's command line does, and the mark Go quotes a string between
+const (
+	editCommand = ":e "
+	quoteMark   = `"`
+)
+
 // NotFound is the page of an address the site has no page at, for a browser: drawn for each path asked for, from
 // the parts worked out once for the site.
 type NotFound struct {
@@ -28,6 +34,9 @@ type NotFound struct {
 	foot footLine
 	// heading is the status in the titles' block letters, the page's h1, drawn once for every path asked for
 	heading templ.Component
+	// checkAddress is the site's line saying what to fix, in the frame's language, round the host that links to the
+	// start
+	checkAddress document.Around
 }
 
 // NewNotFound is the page of an address of no page of a site, titled by the status the host answers with, drawn in the
@@ -35,16 +44,24 @@ type NotFound struct {
 func NewNotFound(site routes.Site, status string, build *assets.Build, composed compose.Frame) NotFound {
 	around, resume := frameOf(site, composed), document.PageOf(document.PageResume)
 	return NotFound{
-		status:   status,
-		language: composed.Language,
-		included: build.Includes(assets.Site),
-		foot:     footLineOf(around, around.ssh, around.sessionsOf(resume), nil, resume, nil),
-		heading:  titleHeading(status, text(status)),
+		status:       status,
+		language:     composed.Language,
+		included:     build.Includes(assets.Site),
+		foot:         footLineOf(around, around.ssh, around.sessionsOf(resume), nil, resume, nil),
+		heading:      titleHeading(status, text(status)),
+		checkAddress: composed.CheckAddress,
 	}
 }
 
-// For is the page for a path asked for: its status, the path quoted as Go quotes a string, so no control character
-// in it reaches the page, then a link to where the site begins.
+// For is the page for a path asked for, its query left out by the host: its status, the site's line linking to where
+// the site begins, and the :e of the path with Neovim's answer.
 func (notFound NotFound) For(path string) string {
-	return rendered(notFound.page(strconv.Quote(path)))
+	return rendered(notFound.page(quotedWithoutQuotes(path)))
+}
+
+// quotedWithoutQuotes is a path as Go quotes a string, less the quotes, so no control character in it reaches the
+// page: the quotes are Neovim's E447 own (look.FileNotFoundOpening).
+func quotedWithoutQuotes(path string) string {
+	quoted := strconv.Quote(path)
+	return quoted[len(quoteMark) : len(quoted)-len(quoteMark)]
 }

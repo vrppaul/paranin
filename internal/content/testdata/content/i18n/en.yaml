@@ -97,3 +97,4 @@ manual_notes: Notes
 outdated: older than the original
 live: live
 based_in: "Based in {}"
+check_address: "Check the address, or start from {}."

@@ -25,11 +25,12 @@
 # the manual's own words, the section of the manual its pages stand in, the names of the sections each opens with and
 # of its notes, which it writes in capitals; what a translation older than its original says of it; the word in a
 # widget's edge that says it runs; where the author is based, before where they work from; and the line that unfolds a
-# role's description on the page, and the word that folds it away again. A phrase holds a place, {}, for each value
+# role's description on the page, and the word that folds it away again; and the line of the page of an address of no
+# page, which says what to fix. A phrase holds a place, {}, for each value
 # it takes, in the order the site hands them: the command, the code block's number on its page, a part's number and
 # the count of parts, the series' title, the list's title and the grouping's word, the tag, the filter's words, the
 # newer version's day, the author's name, the series' title and the blog's feed's title, the city the author is based
-# in, and the role's company. A count, how many posts, all the parts of a series and those out, is written in each
+# in, the role's company, and the site's host, which the line of an address of no page links to the start. A count, how many posts, all the parts of a series and those out, is written in each
 # form the language gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its
 # number in its first place.
 # `paranin check content` requires every one of them.
@@ -131,3 +132,4 @@ manual_notes: Notes
 outdated: older than the original
 live: live
 based_in: "Based in {}"
+check_address: "Check the address, or start from {}."

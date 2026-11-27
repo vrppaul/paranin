@@ -100,3 +100,4 @@ manual_notes: Примечания
 outdated: старше оригинала
 live: вживую
 based_in: "Живу в {}"
+check_address: "Проверьте адрес или начните с {}."

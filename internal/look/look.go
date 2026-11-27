@@ -1,7 +1,8 @@
 // Package look is the design's tokens as the faces read them (docs/FOUNDATION.md §5.5). palette.go, which
 // scripts/tokens writes from design/tokens.yaml, names each colour and gives its shade in each theme, cells.go each
 // length a terminal lays out by, in cells, grid.go each share of a grid's room it lays out by, in whole shares, and
-// shares.go each share of the screen's height it measures by, in percent;
+// shares.go each share of the screen's height it measures by, in percent, neovim.go the words Neovim answers a file it
+// cannot find with;
 // this file holds the types the palette fills, and how a day reads. No colour of the design is written anywhere else
 // in Go. Its generate writes the page's tokens.css, times.ts, shares.ts and colours.ts too, under web/src/tokens, from
 // the same tokens. letters.go holds the design's block fonts, in which the TUI, the page and the cards draw the

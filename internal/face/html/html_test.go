@@ -913,6 +913,30 @@ func TestAMissingPageReadsAsItsGoldenMarkup(test *testing.T) {
 	}
 }
 
+// The page of an address the site has no page at writes Neovim's answer to the path asked for, quoted as Go quotes a
+// string, so a control character in it reaches the page as its escape, and links the site's line to where it begins.
+func TestAMissingPageAnswersAsNeovimDoes(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	missing := NewNotFound(fixtures.Site(snapshot), missingStatus, fixtures.LoadedBuild(test), siteOnTheDay(snapshot).Own.Frame)
+	cases := []struct {
+		name  string
+		path  string
+		holds string
+	}{
+		{name: "a path", path: "/nothing", holds: `<code>/nothing</code>`},
+		{name: "a path asked for", path: "/nothing", holds: `>E447: Can&#39;t find file &#34;/nothing&#34; in path</`},
+		{name: "a control character", path: "/nothing\x1b[2J", holds: `>E447: Can&#39;t find file &#34;/nothing\x1b[2J&#34; in path</`},
+		{name: "the site's line", path: "/nothing", holds: `Check the address, or start from <a href="/">example.test</a>.`},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if page := missing.For(testCase.path); !strings.Contains(page, testCase.holds) {
+				test.Errorf("the page of no page for %q = %q, want it to hold %q", testCase.path, page, testCase.holds)
+			}
+		})
+	}
+}
+
 // A person who works nowhere now is written with no employer, rather than with an employer of no name.
 func TestAPersonWorkingNowhereNamesNoEmployer(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)

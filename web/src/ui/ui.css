@@ -1880,32 +1880,57 @@ a.tile-title:focus-visible {
   color: var(--faint);
 }
 
-/* what a page opens with, its title in block letters first, each part a row from the next: the page of an address of
- * no page (DESIGN.md, Pages), its status, the address asked for, the way to the start, four rows of air above and
- * below; and the head of a page that is not the résumé (DESIGN.md, Contents and PageHead), its line in the lead's
- * style and its lead, each held to the measure, four rows of air above and two below */
-.not-found,
+/* what a page opens with, its title in block letters first, each part a row from the next: the head of a page that is
+ * not the résumé (DESIGN.md, Contents and PageHead), its line in the lead's style and its lead, each held to the
+ * measure, four rows of air above and two below; the page of an address of no page (DESIGN.md, Pages) is such a head
+ * and a command's block, with two rows more below, as nothing follows it */
 .page-head {
   display: grid;
   gap: var(--row);
+  padding-block: var(--row-4) var(--row-2);
 }
 
-.not-found > *,
 .page-head > * {
   margin: 0;
 }
 
 .not-found {
-  padding-block: var(--row-4);
-}
-
-.page-head {
-  padding-block: var(--row-4) var(--row-2);
+  margin-bottom: var(--row-2);
 }
 
 .page-line,
 .page-lead {
   max-width: var(--measure);
+}
+
+/* what Neovim answers a :e of a file it cannot find (DESIGN.md, Pages), as the page of no page shows it, nothing in it
+ * answering a key: the command typed, then Neovim's error under it in the small size, in a hairline on the sunk
+ * ground, held to the measure */
+.not-found-command {
+  display: grid;
+  max-width: var(--measure);
+  padding: var(--row-half) var(--cell-2);
+  border: var(--hairline) solid var(--muted);
+  border-radius: var(--radius);
+  background: var(--sunk);
+}
+
+.not-found-line {
+  margin: 0;
+}
+
+.not-found-command code {
+  background: none;
+}
+
+.not-found-prompt {
+  color: var(--muted);
+}
+
+.not-found-error {
+  color: var(--error);
+  font-size: var(--type-small-size);
+  line-height: var(--row);
 }
 
 /* such a page's blocks, after its head, four rows of air under them; a section's title among them in the

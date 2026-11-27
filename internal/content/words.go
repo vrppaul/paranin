@@ -123,8 +123,8 @@ const (
 // the way back to the whole list, with its words; what an older version of a post says of the newer, with that
 // version's day; and the title of the blog's feed, with the author's name, and of a series', with the series' title
 // and the blog's feed's; and where the author is based, with the city; and the line that unfolds a role's
-// description, with its company. A catalogue writes each place as phrasePlace, where its language puts the value, the
-// values in the order the site hands them.
+// description, with its company; and the line of the page of an address of no page, with the site's host. A catalogue
+// writes each place as phrasePlace, where its language puts the value, the values in the order the site hands them.
 type Phrase int
 
 const (
@@ -144,6 +144,7 @@ const (
 	PhraseSeriesFeed
 	PhraseBasedIn
 	PhraseReadMore
+	PhraseCheckAddress
 )
 
 // How a phrase writes the place of a value
@@ -178,6 +179,7 @@ func phraseForms() map[Phrase]phraseForm {
 		PhraseSeriesFeed:    {key: "series_feed", values: twoValues},
 		PhraseBasedIn:       {key: "based_in", values: oneValue},
 		PhraseReadMore:      {key: "read_more", values: oneValue},
+		PhraseCheckAddress:  {key: "check_address", values: oneValue},
 	}
 }
 

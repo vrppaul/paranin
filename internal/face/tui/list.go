@@ -236,58 +236,62 @@ func (layout layout) groupBeside(laid laidTab, group document.Group, column int)
 
 // tiles lays out posts as a grid of tiles: each row of tiles as tall as its tallest, the tiles sharing their edges, as
 // tmux's panes share theirs. A post out is a tile a key goes to, a link; a part to come is none.
-func (layout layout) tiles(posts []document.ListedPost) laidTab {
+func (layout layout) tiles(posts []document.ListedPost) linkedLines {
 	grid := gridOf(layout.width)
 	inside := layout
 	inside.width = grid.inside()
 	cells := make([]gridCell, 0, len(posts))
 	for _, post := range posts {
-		_, isOut := post.Readiness.(document.PostOut)
-		cells = append(cells, gridCell{label: layout.edgeLabel(post), words: inside.tileWordsOf(post), leads: isOut})
-	}
-	framed := grid.framed(cells)
-	laid := laidTab{lines: framed.lines, links: []laidLink{}, opening: 0, groups: nil, split: 0, sections: nil, outline: noOutline()}
-	for index, post := range posts {
+		cell := gridCell{label: layout.edgeLabel(post), words: inside.tileWordsOf(post), leads: false, opens: document.PageOf(document.PageNone)}
 		if out, isOut := post.Readiness.(document.PostOut); isOut {
-			row, left := index/grid.columns, index%grid.columns*grid.width+textWidth(frameDown)
-			columns := columnSpan{start: left, end: left + grid.width - textWidth(frameDown)}
-			laid.links = append(laid.links, tileLink(out.Page, framed.edges[row], framed.edges[row+1], columns))
+			cell.leads, cell.opens = true, out.Page
 		}
+		cells = append(cells, cell)
 	}
-	return laid
+	return grid.framed(cells)
 }
 
 // gridCell is a cell of a grid framed as tmux frames its panes, a tile of the blog's list or a pane of a post's foot:
-// what is set into its top edge, its words, and whether it leads somewhere, which its frame says.
+// what is set into its top edge, its words, whether it leads somewhere, which its frame says, and the page Enter opens
+// where the keys stand on it, none for a cell no key goes to.
 type gridCell struct {
 	label line
 	words tileWords
 	leads bool
-}
-
-// framedGrid is a grid of cells laid out: its lines, and the line of each row's top edge, then of the grid's bottom
-// edge, so a row of cells stands between two of them.
-type framedGrid struct {
-	lines []line
-	edges []int
+	opens document.Page
 }
 
 // framed lays out cells as a grid, as many in a row as the grid has columns, each row as tall as its tallest cell, the
-// cells sharing their edges.
-func (grid tileGrid) framed(cells []gridCell) framedGrid {
-	laid, above := framedGrid{lines: []line{}, edges: []int{}}, []bool{}
+// cells sharing their edges; each cell that opens a page a link from its top edge to its bottom one.
+func (grid tileGrid) framed(cells []gridCell) linkedLines {
+	laid, above := linkedLines{lines: []line{}, links: []laidLink{}}, []bool{}
 	for row := range slices.Chunk(cells, grid.columns) {
 		labels, words, leads := make([]line, 0, len(row)), make([]tileWords, 0, len(row)), make([]bool, 0, len(row))
 		for _, cell := range row {
 			labels, words, leads = append(labels, cell.label), append(words, cell.words), append(leads, cell.leads)
 		}
-		laid.edges = append(laid.edges, len(laid.lines))
+		top := len(laid.lines)
 		laid.lines = append(append(laid.lines, grid.edgeLine(above, leads, labels)), grid.tileRows(words, leads)...)
+		laid.links = append(laid.links, grid.cellLinks(row, top, len(laid.lines))...)
 		above = leads
 	}
-	laid.edges = append(laid.edges, len(laid.lines))
 	laid.lines = append(laid.lines, grid.edgeLine(above, nil, nil))
 	return laid
+}
+
+// cellLinks are the links of a row of cells between the line of its top edge and of its bottom one, one for each cell
+// that opens a page, its ground the columns between its edges.
+func (grid tileGrid) cellLinks(row []gridCell, top, bottom int) []laidLink {
+	links := []laidLink{}
+	left := textWidth(frameDown)
+	for column, cell := range row {
+		if cell.opens.Kind != document.PageNone {
+			columns := columnSpan{start: left, end: left + grid.widthOf(column) - textWidth(frameDown)}
+			links = append(links, tileLink(cell.opens, top, bottom, columns))
+		}
+		left += grid.widthOf(column)
+	}
+	return links
 }
 
 // joined is a laid list with lines after its own, among them tiles' links laid out from the lines' top, standing a

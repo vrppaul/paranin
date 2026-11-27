@@ -89,7 +89,7 @@ func (layout layout) otherTiles(others []document.OtherProject) []line {
 	inside.width = grid.inside()
 	cells := make([]gridCell, 0, len(others))
 	for _, other := range others {
-		cells = append(cells, gridCell{label: nil, words: inside.otherWords(other), leads: true})
+		cells = append(cells, gridCell{label: nil, words: inside.otherWords(other), leads: true, opens: document.PageOf(document.PageNone)})
 	}
 	return grid.framed(cells).lines
 }

@@ -684,7 +684,7 @@ func (layout layout) paneCells(sides []paneSide) []gridCell {
 		if side.neighbour == nil {
 			nameKind = kindFaint
 		}
-		cells = append(cells, gridCell{label: line{plainRun(side.name, nameKind)}, words: tileWords{top: layout.paneWordsOf(side), foot: nil}, leads: side.neighbour != nil})
+		cells = append(cells, gridCell{label: line{plainRun(side.name, nameKind)}, words: tileWords{top: layout.paneWordsOf(side), foot: nil}, leads: side.neighbour != nil, opens: document.PageOf(document.PageNone)})
 	}
 	return cells
 }

@@ -97,7 +97,7 @@ func (layout layout) smallTiles(posts []document.LatestPost, grid tileGrid) []li
 	cells := make([]gridCell, 0, len(posts))
 	for _, post := range posts {
 		title := []document.Span{document.Link{Target: post.Out.Page, Spans: []document.Span{document.Text{Text: cutTo(document.PlainText(post.Title), inside.width)}}}}
-		cells = append(cells, gridCell{label: line{layout.tileDay(post.Out.Published)}, words: tileWords{top: inside.fill(inside.words(title, kindStrong), 0), foot: nil}, leads: true})
+		cells = append(cells, gridCell{label: line{layout.tileDay(post.Out.Published)}, words: tileWords{top: inside.fill(inside.words(title, kindStrong), 0), foot: nil}, leads: true, opens: document.PageOf(document.PageNone)})
 	}
 	return grid.framed(cells).lines
 }

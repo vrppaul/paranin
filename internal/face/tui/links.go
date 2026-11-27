@@ -18,6 +18,12 @@ type laidLink struct {
 	ground linkGround
 }
 
+// linkedLines are lines laid out with the links a key goes to among them, in reading order.
+type linkedLines struct {
+	lines []line
+	links []laidLink
+}
+
 // linkGround is the cells a link's mark lays the panel's ground on: a link's words, or the rows between a tile's edges
 // over the columns between them.
 type linkGround struct {

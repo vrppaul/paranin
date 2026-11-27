@@ -92,8 +92,8 @@ One `Person` stands for the author, by the `@id` `https://paran.in/#person`, so 
 ## What is indexed
 
 Indexed: the résumé and its tabs, the projects' pages, the blog's lists by year and by series and each post
-published and out, in each language. Not indexed: a filtered list, an older version of a post and an unlisted post
-(owner, 2026-11-24), each sent with `noindex` in every format, with no canonical address or record, and out of the
+published and out, in each language. Not indexed: a filtered list, the blog's by a tag or the experience by a
+technology, an older version of a post and an unlisted post (owner, 2026-11-24, 2026-11-27), each sent with `noindex` in every format, with no canonical address or record, and out of the
 sitemap. A filtered list and an older version carry no Open Graph either, since they have no address of their own to
 show; an unlisted post keeps its preview, since it is read by whoever is sent its link. A draft is served to its author
 alone. Whether a page is indexed is worked out once, where its page is composed, as `document.Head`'s `Indexed`: from

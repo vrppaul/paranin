@@ -434,10 +434,11 @@ and web routes.
     and the TUI could not draw as they draw every other page; a group as a
     block of its own with its title, which would leave the text faces'
     sections and the manual's to write a second time.
-    A filtered list (amended 2026-11-24) is the list by year of the posts
-    a tag keeps, a page of a kind of its own, its slug the tag, its head
-    the list's with the filter in the site's words as its subtitle: every
-    face draws it as the list. The page says it filters the list
+    A filtered list (amended 2026-11-24, 2026-11-27) is the list by year
+    of the posts a tag keeps, the list's page with the tag as its filter
+    (`Page.Filter`), as the experience tab filtered by a technology is,
+    its head the list's with the filter in the site's words as its
+    subtitle: every face draws it as the list. The page says it filters the list
     (`Page.Unfiltered`), and so that no search engine indexes it
     (`Page.OwnAddress`, `Head.Indexed`), which a face and the web host
     read to send it with `noindex` and name no canonical address, since a
@@ -701,12 +702,13 @@ and web routes.
   face (2026-11-23); the
   blog's list with its page and its text faces (2026-11-23), the TUI's with
   its blog session.
-- **`routes`** writes every address. A filtered list is the site's one
-  address with a query, `/blog?tag=go` (amended 2026-11-24), and `Requested` reads a
+- **`routes`** writes every address. A filtered view is the site's one
+  address with a query, `/blog?tag=go` and `/experience?technology=python`
+  (amended 2026-11-24, 2026-11-27), and `Filtered.Requested` reads a
   request's path and query into the address `Path` writes, by the one
-  encoding both use, so the host only looks the address up: on the list
-  by year the tag the query names, every other key passed over; a tag
-  named twice, an address no page has. An older version of
+  encoding both use, so the host only looks the address up: on a page a
+  reader filters the filter the query names under its kind's key, every
+  other key passed over; a filter named twice, an address no page has. An older version of
   a post stands in the post's folder by its revision's name, a day, its
   formats beside it, `/blog/<slug>/<date>.md` (amended 2026-11-24), and a
   picture by its name, which ends in its type's ending: neither reads as

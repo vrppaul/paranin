@@ -679,30 +679,35 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		name  string
 		part  string
 		holds string
-		lacks string
+		lacks []string
 	}{
 		{
 			name: "the brief, those of the first three facts written", part: firstScreen,
 			holds: `<dt>first</dt><dd>first value</dd><dt>where</dt><dd>Prague · <span class="gap">[remote?]</span></dd></dl>`,
-			lacks: "[later]",
+			lacks: []string{"[later]"},
 		},
 		{
 			name: "a point with a gap among its words, and none that is only one", part: workTab,
-			holds: `Owned <span class="gap">[service]</span></li>`, lacks: "[What was built]",
+			holds: `Owned <span class="gap">[service]</span></li>`, lacks: []string{"[What was built]"},
 		},
 		{
 			name: "a role's technologies only a gap, shown as one", part: workTab,
-			holds: `<li><span class="gap">[technologies]</span></li>`, lacks: "[What was built]",
+			holds: `<ul class="position-technologies"><li><span class="gap">[technologies]</span></li></ul>`, lacks: nil,
 		},
-		{name: "another page's opening, its facts written", part: projectOpening, holds: "<dt>first</dt><dd>first value</dd>", lacks: "[later]"},
+		{
+			name: "another page's opening, its facts written", part: projectOpening, holds: "<dt>first</dt><dd>first value</dd>",
+			lacks: []string{"[later]"},
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			if !strings.Contains(testCase.part, testCase.holds) {
 				test.Errorf("%s %q holds no %q", testCase.name, testCase.part, testCase.holds)
 			}
-			if strings.Contains(testCase.part, testCase.lacks) {
-				test.Errorf("%s %q holds %q", testCase.name, testCase.part, testCase.lacks)
+			for _, unwanted := range testCase.lacks {
+				if strings.Contains(testCase.part, unwanted) {
+					test.Errorf("%s %q holds %q", testCase.name, testCase.part, unwanted)
+				}
 			}
 		})
 	}

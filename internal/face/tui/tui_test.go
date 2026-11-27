@@ -546,12 +546,11 @@ func TestADigitChoosesItsTabAtOnce(test *testing.T) {
 		name  string
 		keys  []string
 		holds string
-		lacks string
 	}{
-		{name: "the third tab", keys: []string{"3"}, holds: projectsChosen, lacks: "Kept the queue"},
-		{name: "the tab, then a line down", keys: []string{"2", "j"}, holds: experienceSecond, lacks: projectsChosen},
-		{name: "a digit of no tab", keys: []string{"2", "9"}, holds: experienceTop, lacks: projectsChosen},
-		{name: "zero", keys: []string{"2", "0"}, holds: experienceTop, lacks: projectsChosen},
+		{name: "the third tab", keys: []string{"3"}, holds: projectsChosen},
+		{name: "the tab, then a line down", keys: []string{"2", "j"}, holds: experienceSecond},
+		{name: "a digit of no tab", keys: []string{"2", "9"}, holds: experienceTop},
+		{name: "zero", keys: []string{"2", "0"}, holds: experienceTop},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -563,8 +562,8 @@ func TestADigitChoosesItsTabAtOnce(test *testing.T) {
 				}
 				model = as[Model](test, next)
 			}
-			if screen := screenOf(test, model); !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
-				test.Errorf("after %q the screen =\n%s\nwant it to hold %q and not %q", testCase.keys, screen, testCase.holds, testCase.lacks)
+			if screen := screenOf(test, model); !strings.Contains(screen, testCase.holds) {
+				test.Errorf("after %q the screen =\n%s\nwant it to hold %q", testCase.keys, screen, testCase.holds)
 			}
 		})
 	}

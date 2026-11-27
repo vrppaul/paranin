@@ -19,13 +19,13 @@ func toExperience() []string {
 // The experience tab of the fixture, as a test scrolls it on a short screen: a word of its first line, which a page
 // opened on the tab shows at its top; one of the line under it, which a line down brings to the top; the line the first
 // "kept" stands on, which holds the second "the" too, and how many lines down the page stands past it; the words of
-// the line before its last page, the latest post's title in its tile; and the ruler's word for a page at its end
+// the line before its last page, the latest post's tags in its tile; and the ruler's word for a page at its end
 const (
 	experienceTop       = "Ships"
 	experienceSecond    = "still learning"
 	firstKeptLine       = 6
 	pastTheFirstKept    = 8
-	experienceBeforeEnd = "Reading slowly"
+	experienceBeforeEnd = "#reading"
 	atTheEnd            = "Bot"
 )
 
@@ -114,7 +114,7 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 
 // n and N go on from the match shown even where the page can scroll no further, so no match is skipped; each tab
 // keeps the match it showed while the reader looks at another; and a tab that has shown none starts at its top line,
-// as Enter does, and N there goes to the match before it. The experience tab holds an e 63 times, four of them on its
+// as Enter does, and N there goes to the match before it. The experience tab holds an e 71 times, four of them on its
 // top line, and the first tab, which opens at its top, 43 times, its top line among them.
 func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 	cases := []struct {
@@ -122,8 +122,8 @@ func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 		keys  []string
 		holds string
 	}{
-		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [62/63]"},
-		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/63]"},
+		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [70/71]"},
+		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/71]"},
 		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/43]"},
 		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [43/43]"},
 	}
@@ -260,7 +260,7 @@ func TestANewSearchForgetsTheMatchesShown(test *testing.T) {
 func TestAResizeForgetsTheMatchesShown(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
 	resized, _ := pressed(test, typed(test, model, "e"), "enter").Update(tea.WindowSizeMsg{Width: commonWidth, Height: shortHeight})
-	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/63]") {
+	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/71]") {
 		test.Errorf("after a resize and n the screen =\n%s\nwant the match on the top line", screen)
 	}
 }
@@ -358,7 +358,7 @@ func TestMatchesNeverOverlap(test *testing.T) {
 
 // A resize while the reader types a search keeps the page where it stands: a letter typed after it, and Enter, go
 // from there, never from a line the new layout lacks. On a wide terminal the experience tab's last page of four rows
-// holds the latest post's tile, its title holding an e and an "ea".
+// holds the latest post's tile, its series' name holding an e and an "ea".
 func TestTypingAfterAResizeKeepsThePage(test *testing.T) {
 	// a screen whose page shows four rows
 	const fourPageRows = 6

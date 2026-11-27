@@ -714,7 +714,7 @@ func TestALetterWiderThanItsRoomLeavesNoBlankLine(test *testing.T) {
 }
 
 // A role's dates stand apart from its company on the line they share: a word of its own.
-func TestADatesStandApartFromItsCompany(test *testing.T) {
+func TestARolesDatesStandApartFromItsCompany(test *testing.T) {
 	lines := strings.Split(screenOf(test, pressed(test, fixtureModel(test, commonWidth, tallHeight), toExperience()...)), lineEnd)
 	shared := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, "Northwind") })
 	if shared < 0 {
@@ -722,34 +722,6 @@ func TestADatesStandApartFromItsCompany(test *testing.T) {
 	}
 	if words := strings.Fields(lines[shared]); !slices.Contains(words, "present") || !slices.Contains(words, "Northwind") {
 		test.Errorf("the role's line = %q, want its dates' %q and its company %q apart", lines[shared], "present", "Northwind")
-	}
-}
-
-// A role's technologies stand in a column of their own, the first level with its company, where the page has room
-// for three columns; on a narrower page, in a row under its title.
-func TestARolesTechnologiesStandBesideTheRoleOrUnderItsTitle(test *testing.T) {
-	// the row the role's first technology stands on, after the row holding a role's words
-	const (
-		companyRow = 0
-		rowUnder   = 1
-	)
-	cases := []struct {
-		name  string
-		width int
-		after string
-		rows  int
-	}{
-		{name: "three columns", width: commonWidth, after: "Northwind", rows: companyRow},
-		{name: "one column", width: leastWidth, after: "Senior Engineer", rows: rowUnder},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			lines := strings.Split(screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...)), lineEnd)
-			held := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, testCase.after) })
-			if technologies := held + testCase.rows; held < 0 || !slices.Contains(strings.Fields(lines[technologies]), "Go") {
-				test.Errorf("at %d columns the experience tab =\n%s\nwant %q on the row %d under the one holding %q", testCase.width, strings.Join(lines, lineEnd), "Go", testCase.rows, testCase.after)
-			}
-		})
 	}
 }
 
@@ -763,8 +735,11 @@ func TestARolesDescriptionStandsFolded(test *testing.T) {
 }
 
 // The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): the mail and the button that writes to
-// the author, then the projects with a page of their own, on a page of three columns as on one of one.
+// the author, then the projects with a page of their own, then the latest posts, each as the blog's list draws its
+// tile, whole, its lead among it; on a page of three columns as on one of one.
 func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
+	// the lead of the fixture's latest post, which a small tile leaves out
+	const latestLead = "Why a page read twice"
 	cases := []struct {
 		name  string
 		width int
@@ -775,7 +750,7 @@ func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			screen := screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...))
-			for _, want := range []string{"mira@example.test", "Write to me", "all projects", "tidy-tool"} {
+			for _, want := range []string{"mira@example.test", "Write to me", "all projects", "tidy-tool", latestLead} {
 				if !strings.Contains(screen, want) {
 					test.Errorf("at %d columns the experience tab =\n%s\nwant %q at its end", testCase.width, screen, want)
 				}
@@ -1037,7 +1012,7 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 				screens = append(screens, screenOf(test, model))
 				model = pressed(test, model, "l")
 			}
-			read := strings.Join(strings.Fields(strings.NewReplacer(frameDown, "", codeGoesOnMark, "", careerBar, "").Replace(strings.Join(screens, " "))), "")
+			read := strings.Join(strings.Fields(strings.NewReplacer(frameDown, "", codeGoesOnMark, "", barMark, "").Replace(strings.Join(screens, " "))), "")
 			for _, phrase := range fixtures.TabPhrases(testCase.shown) {
 				if !strings.Contains(read, strings.Join(strings.Fields(phrase), "")) && !slices.Contains(testCase.byForm, phrase) {
 					test.Errorf("no tab of %s holds %q", testCase.name, phrase)

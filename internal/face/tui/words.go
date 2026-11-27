@@ -58,9 +58,11 @@ const (
 	kindMailbox
 	// kindHost is the site's host where the address names it
 	kindHost
-	// kindCurrent is what still goes on: the role still held, its period, and the site's word for the present
+	// kindCurrent is what still goes on: the role still held on the first screen's career's line, and the site's word
+	// for the present there; and the career's bar beside that role on the experience
 	kindCurrent
-	// kindPast is a role on the career's line that ended
+	// kindPast is a role that ended, on the first screen's career's line, and the career's bar beside it on the
+	// experience
 	kindPast
 	// kindSwatch is a sample of the design's colours, each sample in the next of them
 	kindSwatch
@@ -90,6 +92,8 @@ const (
 	kindLiveMark
 	// kindButton is the primary button's words, padded, which stand on the accent as the page's primary button
 	kindButton
+	// kindFoldMark is the mark of the line a role's description folds under, where a point has its dash
+	kindFoldMark
 	// kindCodeKeyword to kindCodeVariable are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword

@@ -141,6 +141,8 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			// the dot that says a widget runs in the colour of a thing passed, the word beside it telling it with none
 			kindLiveMark: plain.Foreground(colour(look.ColourPassed)),
 			kindButton:   buttonStyle(colour, fewColours),
+			// bold in the accent, as the page draws it (DESIGN.md, Position)
+			kindFoldMark: plain.Foreground(colour(look.ColourAccent)).Bold(true),
 			// each kind of word in code in its own hue (DESIGN.md, Article)
 			kindCodeKeyword:  plain.Foreground(colour(look.ColourCodeKeyword)),
 			kindCodeString:   plain.Foreground(colour(look.ColourCodeString)),
@@ -241,7 +243,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.swatches
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindPassed, kindWarned, kindFailed, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindBar, kindEmphasis,
-		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil
@@ -304,10 +306,6 @@ type lineMarks struct {
 	split   int
 	margin  marginMark
 }
-
-// How far out into the page's margin a mark beside a line hangs, its room before the line's text with it, as the
-// Outline's bar hangs before its column
-const marginHang = 2
 
 // columnSpan is the columns of a line from a first to the one past its last; the zero span holds none.
 type columnSpan struct {

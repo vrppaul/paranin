@@ -88,16 +88,10 @@ func (layout layout) latestPosts(latest *document.LatestPosts) linkedLines {
 	}
 	headLines := slices.Concat(layout.fill(layout.words(latest.Title, kindStrong), 0), layout.fill(layout.words([]document.Span{latest.All}, kindText), 0))
 	head, headWidth := linkedLines{lines: headLines, links: wordLinks(headLines), margin: nil}, linesWidth(headLines)
-	if room := layout.width - headWidth - nameGap; smallTilesAcross(room) {
+	if room := layout.width - headWidth - nameGap; room >= look.LatestPosts*leastSmallTile+textWidth(frameDown) {
 		return besideLinks(head, headWidth+nameGap, layout.smallTiles(latest.Posts, filledGrid(look.LatestPosts, room)))
 	}
 	return stackedLinks(head, layout.smallTiles(latest.Posts, filledGrid(oneUnderAnother, layout.width)))
-}
-
-// smallTilesAcross is whether a room holds a small tile for each post the blog names at most side by side, the right
-// edge closing the row.
-func smallTilesAcross(room int) bool {
-	return room >= look.LatestPosts*leastSmallTile+textWidth(frameDown)
 }
 
 // smallTiles lays out posts as small tiles on a grid (DESIGN.md, LatestPosts), framed as the blog's list frames its
@@ -281,8 +275,7 @@ func cutTo(text string, width int) string {
 		return text
 	}
 	if width < shortestCutName {
-		// a screen narrower than a small tile's edges leaves its title no room at all
-		return string(letters[:max(width, 0)])
+		return string(letters[:width])
 	}
 	return string(letters[:width-textWidth(cutMark)]) + cutMark
 }

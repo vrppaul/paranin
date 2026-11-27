@@ -152,7 +152,7 @@ func (layout layout) post(post document.Document) laidTab {
 	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil}
 	if shape == outlinedPost {
 		outlined := layout
-		outlined.width = outlineHang + look.Rail
+		outlined.width = marginHang + look.Rail
 		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(post.Blocks, body.headings, len(head), bodyEnd)
 	}
 	return laid

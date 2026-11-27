@@ -12,9 +12,9 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - The projects' line, `[the line you give your projects]` in the profile, is the author's words.
 - The experience's words, its line and each role's technologies and description, and the line over the blog at its
   end, come from a talk with the owner.
-- The page's shares `project_text` and `project_side` reach no Go, so the TUI's experience writes its columns' three
-  fifths to two again (`internal/face/tui/experience.go`): `scripts/tokens` writing a share a terminal lays out by, as
-  it writes a length in cells, would hold them once.
+- The rest of the TUI's experience tab as `DESIGN.md` draws it (owner, 2026-11-27): Enter opening and closing a
+  role's description under its fold, and Enter on a technology filtering the roles, with `show all roles` under the
+  head's technologies; j and k going from link to link in reading order, the tab opening at its top.
 - At 53.75 to about 60rem wide the foot line wraps to two rows, more than the command line's menu keeps back (`row_3`), so in a window under about 175px tall the menu's top row is cut. Keeping back the line's real height would need the script to measure it; rare enough to leave until a reader meets it.
 - A tab's name keeps every letter of its title, so a site in another script serves its tabs at addresses in that script.
 - A TUI frame narrower than what its top edge sets in, a widget's name and `● live` or a code block's language, runs past its edge: the frame drawing the edge's words in the room it has would hold it.

@@ -787,7 +787,7 @@ func TestASearchConfirmedLeavesWhatStaysInSight(test *testing.T) {
 		query string
 		want  string
 	}{
-		{name: "a post's Outline", model: openedModel(test, "blog/1", outlinedWidth, tallHeight), query: "Afterwards", want: readMark + " Afterwards"},
+		{name: "a post's Outline", model: openedModel(test, "blog/1", outlinedWidth, tallHeight), query: "Afterwards", want: barMark + " Afterwards"},
 		{name: "a group's name on the list", model: handBlogModel(test, columnWidth, fiveRowsHigh), query: "The first post", want: "posts of " + olderYear},
 	}
 	for _, testCase := range cases {
@@ -940,7 +940,7 @@ func TestAPostStandsInTheColumnsItsPageHasRoomFor(test *testing.T) {
 		{name: "a source beside its line, under the one before", pattern: `in pencil² 2 A soft one`, from: sourcedWidth},
 		{name: "the panes side by side", pattern: `── previous ─+┬── part 2 ─`, from: sourcedWidth},
 		{name: "the Outline beside its body", pattern: `(?m)^What a reader keeps 1 A page read twice`, from: outlinedWidth},
-		{name: "the Outline's heading read", pattern: readMark + ` Afterwards`, from: outlinedWidth},
+		{name: "the Outline's heading read", pattern: barMark + ` Afterwards`, from: outlinedWidth},
 	}
 	for _, width := range []int{outlinedWidth, outlinedWidth - 1, sourcedWidth, sourcedWidth - 1} {
 		read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/1", width, tallHeight))))
@@ -968,7 +968,7 @@ func TestScrollingAPostMovesTheHeadingItsOutlineMarksRead(test *testing.T) {
 		pastTheReadingLine = toTheReadingLine + 1
 	)
 	// no heading marked read anywhere on the screen
-	noneRead := `\A[^` + readMark + `]*\z`
+	noneRead := `\A[^` + barMark + `]*\z`
 	cases := []struct {
 		name    string
 		height  int
@@ -977,10 +977,10 @@ func TestScrollingAPostMovesTheHeadingItsOutlineMarksRead(test *testing.T) {
 	}{
 		{name: "the top of a short page", height: shortPage, keys: nil, pattern: noneRead},
 		{name: "the first heading on the reading line", height: shortPage, keys: slices.Repeat([]string{"j"}, toTheReadingLine), pattern: noneRead},
-		{name: "the first heading past the reading line", height: shortPage, keys: slices.Repeat([]string{"j"}, pastTheReadingLine), pattern: readMark + " What a reader keeps"},
-		{name: "the end of a short page, beside the body's last line", height: shortPage, keys: []string{"G"}, pattern: readMark + " Afterwards 4 What stays"},
-		{name: "the top of a tall page", height: tallPage, keys: nil, pattern: readMark + " What a reader keeps"},
-		{name: "the end of a tall page", height: tallPage, keys: []string{"G"}, pattern: readMark + " Afterwards"},
+		{name: "the first heading past the reading line", height: shortPage, keys: slices.Repeat([]string{"j"}, pastTheReadingLine), pattern: barMark + " What a reader keeps"},
+		{name: "the end of a short page, beside the body's last line", height: shortPage, keys: []string{"G"}, pattern: barMark + " Afterwards 4 What stays"},
+		{name: "the top of a tall page", height: tallPage, keys: nil, pattern: barMark + " What a reader keeps"},
+		{name: "the end of a tall page", height: tallPage, keys: []string{"G"}, pattern: barMark + " Afterwards"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -1033,16 +1033,16 @@ func TestTheOutlineMarksTheHeadingGoneTo(test *testing.T) {
 		then   func(test *testing.T, model Model) Model
 		marked string
 	}{
-		{name: "gone to", goneTo: "first", then: func(_ *testing.T, model Model) Model { return model }, marked: readMark + " First"},
+		{name: "gone to", goneTo: "first", then: func(_ *testing.T, model Model) Model { return model }, marked: barMark + " First"},
 		{
 			name: "gone to, the post closed and opened again", goneTo: "first",
 			then: func(test *testing.T, model Model) Model {
 				return commanded(test, pressed(test, model, "q"), "e blog/reading-slowly")
 			},
-			marked: readMark + " First",
+			marked: barMark + " First",
 		},
-		{name: "scrolled past it", goneTo: "first", then: func(test *testing.T, model Model) Model { return pressed(test, model, "j") }, marked: readMark + " Second"},
-		{name: "gone to at the post's end", goneTo: "fourth", then: func(_ *testing.T, model Model) Model { return model }, marked: readMark + " Fourth"},
+		{name: "scrolled past it", goneTo: "first", then: func(test *testing.T, model Model) Model { return pressed(test, model, "j") }, marked: barMark + " Second"},
+		{name: "gone to at the post's end", goneTo: "fourth", then: func(_ *testing.T, model Model) Model { return model }, marked: barMark + " Fourth"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -1064,8 +1064,8 @@ func TestAWrappedHeadingReadTakesOneBarBeforeItsFirstRow(test *testing.T) {
 	// at the post's end, its last heading read
 	screen := screenOf(test, handPost(test, outlinedWidth, tallHeight, sections...))
 	read := readRows(aboveTheFooter(screen))
-	if marks := strings.Count(screen, readMark); marks != 1 || !regexp.MustCompile(`(?m)^`+readMark+` A heading whose title.*\nwraps in the rail`).MatchString(read) {
-		test.Errorf("the post =\n%s\nwant one %q, before the wrapped heading's first row and over its second", read, readMark)
+	if marks := strings.Count(screen, barMark); marks != 1 || !regexp.MustCompile(`(?m)^`+barMark+` A heading whose title.*\nwraps in the rail`).MatchString(read) {
+		test.Errorf("the post =\n%s\nwant one %q, before the wrapped heading's first row and over its second", read, barMark)
 	}
 }
 

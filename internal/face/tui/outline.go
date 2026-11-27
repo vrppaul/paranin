@@ -8,11 +8,12 @@ import (
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// The Outline's marks (DESIGN.md, Outline): the bar before the heading read, and the room it hangs in before the
-// Outline's column, out in the page's margin, as the page hangs it
+// The bar that hangs out in the page's margin beside what it marks, as the page hangs it (DESIGN.md, Outline and The
+// TUI): before the Outline's heading read, and beside each role of the experience on its career; and the room it
+// hangs in before the column it marks
 const (
-	readMark    = "▌"
-	outlineHang = 2
+	barMark    = "▌"
+	marginHang = 2
 )
 
 // The heading read where none is, one before the first, so the last of none is none
@@ -54,9 +55,9 @@ func (layout layout) outline(blocks []document.Block, headings map[string]int, f
 		if !isSection {
 			continue
 		}
-		unread := layout.continued(line{gapRun(outlineHang)}, layout.words(section.Title, kindMuted), outlineHang)
-		readLead := line{gapRun(0), plainRun(readMark, kindLookMark), gapRun(outlineHang - textWidth(readMark))}
-		read := layout.continued(readLead, layout.words(section.Title, kindStrong), outlineHang)
+		unread := layout.continued(line{gapRun(marginHang)}, layout.words(section.Title, kindMuted), marginHang)
+		readLead := line{gapRun(0), plainRun(barMark, kindLookMark), gapRun(marginHang - textWidth(barMark))}
+		read := layout.continued(readLead, layout.words(section.Title, kindStrong), marginHang)
 		laid.headings = append(laid.headings, outlinedHeading{line: headings[section.Name], first: len(laid.unread), read: read})
 		laid.unread = append(laid.unread, unread...)
 	}
@@ -108,9 +109,9 @@ type paintedHeading struct {
 // outline paints a post's Outline alone, its rows unread once and each heading's read once, each row hanging out into
 // the page's margin by the room the bar hangs in, as wide as that room and a split of the post's lines.
 func (paint paint) outline(laid laidOutline, split int, frame frame) paintedOutline {
-	painted := paintedOutline{first: laid.first, end: laid.end, headings: make([]paintedHeading, 0, len(laid.headings)), unread: paint.stuckLines(laid.unread, outlineHang, split, frame)}
+	painted := paintedOutline{first: laid.first, end: laid.end, headings: make([]paintedHeading, 0, len(laid.headings)), unread: paint.stuckLines(laid.unread, marginHang, split, frame)}
 	for _, heading := range laid.headings {
-		painted.headings = append(painted.headings, paintedHeading{line: heading.line, first: heading.first, read: paint.stuckLines(heading.read, outlineHang, split, frame)})
+		painted.headings = append(painted.headings, paintedHeading{line: heading.line, first: heading.first, read: paint.stuckLines(heading.read, marginHang, split, frame)})
 	}
 	return painted
 }

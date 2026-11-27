@@ -6,33 +6,23 @@ import (
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
-	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // The experience tab's columns (DESIGN.md, The TUI): the least page width its dates', role's and technologies' columns
-// stand side by side on, where the role's keeps about forty cells and the technologies' about twenty-five; the gap
-// after the dates and the one before the technologies; and the shares of the room after the dates the role's column
-// and the technologies' take, three fifths to two, as the page's project_text and project_side (design/tokens.yaml),
-// which reach no Go
+// stand side by side on, where the role's keeps about forty cells and the technologies' about twenty-five; and the gap
+// before the technologies, the page's three rows of air, row_3, which a terminal lays in about four cells. The gap
+// after the dates and the shares of the room after them are the page's, cell_3, project_text and project_side.
 const (
 	threeColumnsLeast = 90
-	datesGap          = 3
 	technologiesGap   = 4
-	roleShare         = 3
-	technologiesShare = 2
 )
 
-// The marks of a role and its dates: the career's bar beside each role in the page's margin, as the career's line
-// draws a role; how a known month is written, as a reader reads it (DESIGN.md, Content); and what parts a period's
-// start from its end
+// How a known month is written, as a reader reads it (DESIGN.md, Content), and what parts a period's start from its
+// end; each face writes a month its own way (docs/ARCHITECTURE.md, ADR-0003)
 const (
-	careerBar   = "▌"
 	monthLayout = "01/2006"
 	rangeMark   = "–"
 )
-
-// The room either side of the primary button's words, as the page pads a button
-const buttonPadding = 2
 
 // experienceGrid is where the experience's columns stand on a page of a width: whether the page holds the three, how
 // wide the dates' column stands, and the columns the role's words and the technologies start at, the role's ending a
@@ -50,9 +40,9 @@ func experienceGridOf(width, datesWidth int) experienceGrid {
 	if width < threeColumnsLeast {
 		return experienceGrid{width: width, threeColumns: false, datesWidth: datesWidth, roleColumn: 0, sideColumn: 0}
 	}
-	roleColumn := datesWidth + datesGap
+	roleColumn := datesWidth + look.Cell3
 	room := width - roleColumn - technologiesGap
-	sideColumn := roleColumn + room*roleShare/(roleShare+technologiesShare) + technologiesGap
+	sideColumn := roleColumn + room*look.ProjectText/(look.ProjectText+look.ProjectSide) + technologiesGap
 	return experienceGrid{width: width, threeColumns: true, datesWidth: datesWidth, roleColumn: roleColumn, sideColumn: sideColumn}
 }
 
@@ -85,7 +75,7 @@ func (layout layout) experience(experience document.Experience) linkedLines {
 		if index > 0 {
 			rows = slices.Concat(blankLines(), []line{quietRule(0, layout.width)}, blankLines(), rows)
 		}
-		bar := marginMark{lines: lineSpan{first: 0, end: len(rows)}, text: careerBar, kind: barKind(role)}
+		bar := marginMark{lines: lineSpan{first: 0, end: len(rows)}, text: barMark, kind: barKind(role)}
 		roles = roles.followedBy(linkedLines{lines: rows, links: nil, margin: []marginMark{bar}})
 	}
 	head := unlinked(layout.experienceHead(experience.Head, grid))
@@ -100,17 +90,19 @@ func barKind(role document.Entry) kind {
 	return kindPast
 }
 
-// experienceHead lays out what the experience opens with (DESIGN.md, ExperienceHead): its line, and beside it in the
-// technologies' column the technologies it puts forward; on a page of one column, the line over them.
+// experienceHead lays out what the experience opens with (DESIGN.md, ExperienceHead): its line, held to the measure,
+// and beside it in the technologies' column the technologies it puts forward; on a page of one column, the line over
+// them.
 func (layout layout) experienceHead(head document.ExperienceHead, grid experienceGrid) []line {
 	inSide := layout
 	inSide.width = grid.sideWidth()
 	technologies := inSide.usedTechnologies(head.Technologies)
-	if !grid.threeColumns {
-		return stacked(layout.fill(layout.words(head.Line, kindText), 0), technologies)
-	}
 	inLine := layout
-	inLine.width = grid.sideColumn - technologiesGap
+	inLine.width = min(layout.width, look.Measure)
+	if !grid.threeColumns {
+		return stacked(inLine.fill(inLine.words(head.Line, kindText), 0), technologies)
+	}
+	inLine.width = min(grid.sideColumn-technologiesGap, look.Measure)
 	return besideLines(inLine.fill(inLine.words(head.Line, kindText), 0), grid.sideColumn, technologies)
 }
 
@@ -124,7 +116,7 @@ func (layout layout) usedTechnologies(technologies []document.UsedTechnology) []
 	column := labelColumn(names)
 	lines := []line{}
 	for _, used := range technologies {
-		lead := append(line{gapRun(0)}, layout.technologyWord(used.Technology, kindStrong).runs...)
+		lead := append(line{gapRun(0)}, wordRuns(layout.technologyWords(used.Technology, kindStrong))...)
 		lead = append(lead, gapRun(column-runsWidth(lead)))
 		lines = append(lines, layout.continued(lead, layout.words(used.Used, kindMuted), column)...)
 	}
@@ -173,7 +165,7 @@ func (layout layout) foldLine(role document.Entry) []line {
 	if len(role.Description) == 0 {
 		return nil
 	}
-	lead := line{gapRun(0), plainRun(look.FoldShutMark, kindLookMark), gapRun(bulletHang - textWidth(look.FoldShutMark))}
+	lead := line{gapRun(0), plainRun(look.FoldShutMark, kindFoldMark), gapRun(bulletHang - textWidth(look.FoldShutMark))}
 	return layout.continued(lead, textWords(layout.siteWords.Fold.Shut(document.PlainText(role.Title)), kindStrong), bulletHang)
 }
 
@@ -193,8 +185,7 @@ func (layout layout) roleTechnologies(role document.Entry) [][]word {
 	case document.NamedTechnologies:
 		named := make([][]word, 0, len(technologies.List))
 		for _, technology := range technologies.List {
-			name := document.Link{Target: technology.View, Spans: []document.Span{document.Text{Text: technology.Name}}}
-			named = append(named, layout.words([]document.Span{name}, kindText))
+			named = append(named, layout.technologyWords(technology, kindText))
 		}
 		return named
 	case document.TechnologiesToFill:
@@ -203,12 +194,11 @@ func (layout layout) roleTechnologies(role document.Entry) [][]word {
 	return nil
 }
 
-// technologyWord is a technology's name as one word of a kind, never broken, the link to the experience filtered by it;
-// one that filters nothing leads to no page, which has no address, so it stands as its name.
-func (layout layout) technologyWord(technology document.Technology, shown kind) word {
-	linked := plainRun(technology.Name, shown)
-	linked.address = layout.site.Address(technology.View, routes.FormatChosen)
-	return word{runs: []run{linked}, spaceBefore: textSpace()}
+// technologyWords are a technology's name as words of a kind, a link to the experience filtered by it, in the head and
+// beside a role alike; one that filters nothing leads to no page, which has no address, so it stands as its name.
+func (layout layout) technologyWords(technology document.Technology, shown kind) []word {
+	name := document.Link{Target: technology.View, Spans: []document.Span{document.Text{Text: technology.Name}}}
+	return layout.words([]document.Span{name}, shown)
 }
 
 // experienceEnd lays out where the experience's reader goes next (DESIGN.md, ExperienceEnd), each row under a quiet
@@ -249,7 +239,7 @@ func (layout layout) endRow(name, way []document.Span, parts []line, grid experi
 // profiles under it, the place mark faint between two; and the primary button, level with the mail in the
 // technologies' column, under them on a page of one column.
 func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) []line {
-	mail := []line{mailRuns(wordRuns(layout.valueWords([]document.Span{end.Contact.MailLink()})), end.Contact.Mail)}
+	mail := []line{layout.mailLine(end.Contact)}
 	profiles := make([][]word, 0, len(end.Profiles))
 	for _, profile := range end.Profiles {
 		profiles = append(profiles, layout.words([]document.Span{profile}, kindText))
@@ -264,22 +254,17 @@ func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGri
 	return besideLines(reached, grid.sideColumn-grid.roleColumn, button)
 }
 
-// buttonLine is the primary button, its words padded either side. It does nothing yet: it waits for :hire, which
-// writes to the author.
+// buttonLine is the primary button, its words padded either side as the page pads a regular control. It does nothing
+// yet: it waits for :hire, which writes to the author.
 func buttonLine(words string) line {
-	padding := strings.Repeat(space, buttonPadding)
+	padding := strings.Repeat(space, look.Cell2)
 	return line{gapRun(0), plainRun(padding+words+padding, kindButton)}
 }
 
 // endPosts are the blog's latest posts at the experience's end: the line the author gives them, muted, over their
-// small tiles, a place for each the blog names at most side by side where the row has room for each, one under
-// another where not.
+// tiles as the blog's list draws them, whole.
 func (layout layout) endPosts(blog document.EndBlog) []line {
-	columns := oneUnderAnother
-	if smallTilesAcross(layout.width) {
-		columns = look.LatestPosts
-	}
-	return stacked(layout.fill(layout.words(blog.Line, kindMuted), 0), layout.smallTiles(blog.Latest.Posts, filledGrid(columns, layout.width)).lines)
+	return stacked(layout.fill(layout.words(blog.Line, kindMuted), 0), layout.tiles(blog.Latest.Listed()).lines)
 }
 
 // periodWidthOf is how wide the widest period of roles is.

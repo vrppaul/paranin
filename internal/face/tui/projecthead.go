@@ -75,9 +75,12 @@ func (layout layout) projectEnd(head document.Head) []line {
 		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}
 		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List))
 	}
-	contact := project.Contact
-	mailLines := []line{mailRuns(wordRuns(layout.valueWords([]document.Span{contact.MailLink()})), contact.Mail)}
-	return stacked(stacked([]line{quietRule(0, layout.width)}, others), mailLines)
+	return stacked(stacked([]line{quietRule(0, layout.width)}, others), []line{layout.mailLine(project.Contact)})
+}
+
+// mailLine is the author's mail at a page's end, parted as the brief parts it, a link that writes to them.
+func (layout layout) mailLine(contact document.Contact) line {
+	return mailRuns(wordRuns(layout.valueWords([]document.Span{contact.MailLink()})), contact.Mail)
 }
 
 // otherTiles are the other projects on the blog's grid of tiles, as many in a row as hold a tile each, sharing their

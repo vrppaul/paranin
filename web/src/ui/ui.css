@@ -1361,14 +1361,14 @@ a.tile-title:focus-visible {
 }
 
 /* the experience tab (DESIGN.md, Layout): one grid from its head to its foot, the dates' column, three cells, the
- * positions', three rows of air, then the technologies', in the shares a project's page has; the technologies' never
- * narrower than its widest row, a technology put forward and its length, each whole */
+ * positions', three rows of air, then the technologies', in the shares a project's page has; neither narrower than
+ * its longest word, a length put forward among them, so neither column squeezes the other to nothing */
 .experience {
   display: grid;
   grid-template-columns:
     [when-start] var(--when)
     [when-end] var(--cell-3)
-    [positions-start] minmax(0, var(--project-text))
+    [positions-start] minmax(min-content, var(--project-text))
     [positions-end] var(--row-3)
     [technologies-start] minmax(min-content, var(--project-side))
     [technologies-end];
@@ -1376,7 +1376,8 @@ a.tile-title:focus-visible {
 
 /* its head (DESIGN.md, ExperienceHead): the line in the lead's style across the dates' and the positions' columns, held
  * to the measure; level with it, in the technologies' column, each technology bold in the lead's style and how long it
- * was used muted, the lengths in one column; two rows of air under it, and no rule */
+ * was used muted, the lengths in one column, a long name wrapping where the column is narrow; two rows of air under
+ * it, and no rule */
 .experience-head {
   display: grid;
   grid-column: 1 / -1;
@@ -1394,7 +1395,7 @@ a.tile-title:focus-visible {
 .experience-technologies {
   display: grid;
   grid-column: technologies;
-  grid-template-columns: max-content max-content;
+  grid-template-columns: minmax(min-content, max-content) max-content;
   column-gap: var(--cell-3);
   margin: 0;
 }

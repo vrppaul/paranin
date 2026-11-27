@@ -6,10 +6,10 @@ import (
 	"time"
 )
 
-// A document as a reader of the finished work sees it leaves out a fact, a point, a paragraph of a role's description,
-// a role's technologies, the experience's or the projects' line or a technology put forward that holds nothing but
-// gaps still to fill, and a list of facts or of points left with none; a gap among written words stays, as does every
-// other block, the experience whose head is left with nothing among them.
+// A document as a reader of the finished work sees it leaves out a fact, a point or a technology put forward, a label
+// and its value as a fact is, that holds nothing but gaps still to fill, and a list of facts or of points left with
+// none; a gap among written words stays, and so does every other part only a gap, a line, a role's technologies, a
+// paragraph of its description, which a face shows as a gap.
 func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	later := Fact{Label: "looking for", Value: []Span{Gap{Text: "[later]"}}}
 	where := Fact{Label: "where", Value: []Span{Text{Text: "Prague · "}, Gap{Text: "[remote?]"}}}
@@ -24,7 +24,6 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	strongWords := Point{Spans: []Span{Strong{Spans: []Span{Text{Text: "Shipped"}}}}}
 	stressedWords := Point{Spans: []Span{Emphasis{Spans: []Span{Text{Text: "Twice"}}}}}
 	gapLine := []Span{Gap{Text: "[the one thing]"}}
-	writtenLine := []Span{Text{Text: "Ships tools."}}
 	usedTechnology := Technology{Name: "Go", Used: []Span{Text{Text: "3y"}}}
 	gapTechnology := Technology{Name: "Lua", Used: []Span{Gap{Text: "[1y?]"}}}
 	toldProject := ToldProject{Name: []Span{Text{Text: "other-tool"}}, Tagline: nil, Description: nil}
@@ -49,24 +48,19 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: []Point{amongWords, writtenResult}, Description: nil})},
 		},
 		{
-			name:  "a paragraph of a description only a gap",
+			name:  "a paragraph of a description only a gap, which stays",
 			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{gapParagraph, writtenParagraph}}),
-			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{writtenParagraph}})},
+			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{gapParagraph, writtenParagraph}})},
 		},
 		{
-			name:  "a role's technologies only a gap",
+			name:  "a role's technologies only a gap, which stay",
 			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: []Span{Gap{Text: "[technologies]"}}, Points: nil, Description: nil}),
-			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: nil})},
+			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: []Span{Gap{Text: "[technologies]"}}, Points: nil, Description: nil})},
 		},
 		{
-			name:  "the projects' line only a gap",
+			name:  "the projects' line only a gap, which stays",
 			block: ProjectList{Line: gapLine, Featured: nil, Auxiliary: nil, Told: []ToldProject{toldProject}},
-			want:  []Block{ProjectList{Line: nil, Featured: nil, Auxiliary: nil, Told: []ToldProject{toldProject}}},
-		},
-		{
-			name:  "the projects' line of words",
-			block: ProjectList{Line: writtenLine, Featured: nil, Auxiliary: nil, Told: []ToldProject{toldProject}},
-			want:  []Block{ProjectList{Line: writtenLine, Featured: nil, Auxiliary: nil, Told: []ToldProject{toldProject}}},
+			want:  []Block{ProjectList{Line: gapLine, Featured: nil, Auxiliary: nil, Told: []ToldProject{toldProject}}},
 		},
 		{
 			name:  "a fact in a section inside a section",
@@ -81,19 +75,14 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 		{name: "a section's point only a gap", block: Points{List: []Point{onlyAGap, amongWords}}, want: []Block{Points{List: []Point{amongWords}}}},
 		{name: "a section's points left with none", block: Points{List: []Point{onlyAGap}}, want: []Block{}},
 		{
-			name:  "the experience's line only a gap",
+			name:  "the experience's line only a gap, which stays",
 			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{usedTechnology}}),
-			want:  []Block{headAlone(ExperienceHead{Line: nil, Technologies: []Technology{usedTechnology}})},
+			want:  []Block{headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{usedTechnology}})},
 		},
 		{
 			name:  "a technology put forward only a gap",
-			block: headAlone(ExperienceHead{Line: writtenLine, Technologies: []Technology{gapTechnology, usedTechnology}}),
-			want:  []Block{headAlone(ExperienceHead{Line: writtenLine, Technologies: []Technology{usedTechnology}})},
-		},
-		{
-			name:  "the experience's head left with nothing written",
-			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{gapTechnology}}),
-			want:  []Block{headAlone(ExperienceHead{Line: nil, Technologies: []Technology{}})},
+			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{gapTechnology, usedTechnology}}),
+			want:  []Block{headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{usedTechnology}})},
 		},
 		{name: "a paragraph, which is no fact and no point", block: gapParagraph, want: []Block{gapParagraph}},
 	}

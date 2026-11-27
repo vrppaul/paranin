@@ -23,7 +23,8 @@
 // such a chip too, and every page's foot line holds the toast that says what a chip copied; a fact whose value is one
 // link to a mailbox stands as the mail, in the size of the text round it.
 // A page shows a document as a reader of the finished work sees it (document.WrittenBlocks), a fact or a point that is
-// only a gap still to fill left out; a gap among written words stands marked as a gap.
+// only a gap still to fill left out; a gap among written words stands marked as a gap, as does any other part that is
+// only one.
 // A page that is not the résumé opens with its head (DESIGN.md, Contents and PageHead), its blocks after it. A post
 // is drawn whole, with no tabs (post.go): its head as a first screen, its series' pick among its facts, its outline
 // beside its article, its paragraphs numbered and each note beside the line that first cites it, then the panes at its

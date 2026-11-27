@@ -631,7 +631,7 @@ func TestARolesDescriptionFoldsUnderItsPoints(test *testing.T) {
 		{name: "the fold, the browser's disclosure", part: northwind, holds: `<details class="fold"><summary class="fold-line">`},
 		{name: "its words while shut", part: northwind, holds: `<span class="fold-words fold-shut">read more about my Northwind experience</span>`},
 		{name: "its word while open", part: northwind, holds: `<span class="fold-words fold-open">hide</span></summary>`},
-		{name: "the description inside it", part: northwind, holds: "Joined a team of four that ran a <mark>message queue</mark> for every service.</p></div></details>"},
+		{name: "the description inside it", part: northwind, holds: `for every service.</p><p><span class="gap">[what came of it, in numbers]</span></p></div></details>`},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -647,10 +647,10 @@ func TestARolesDescriptionFoldsUnderItsPoints(test *testing.T) {
 	})
 }
 
-// The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact, a point or a
-// role's technologies that are only a gap still to fill are left out, on the first screen, which briefs the reader
-// with those of the first three facts written, in a tab, and in another page's opening; a gap among written words
-// stays, marked as a gap.
+// The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact or a point that
+// is only a gap still to fill is left out, on the first screen, which briefs the reader with those of the first three
+// facts written, in a tab, and in another page's opening; a gap among written words stays, marked as a gap, and so do
+// a role's technologies that are only one.
 func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 	about := document.Section{
 		Title: []document.Span{document.Text{Text: "About"}},
@@ -690,7 +690,10 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 			name: "a point with a gap among its words, and none that is only one", part: workTab,
 			holds: `Owned <span class="gap">[service]</span></li>`, lacks: "[What was built]",
 		},
-		{name: "a role's technologies that are only a gap", part: workTab, holds: "Northwind", lacks: "[technologies]"},
+		{
+			name: "a role's technologies only a gap, shown as one", part: workTab,
+			holds: `<li><span class="gap">[technologies]</span></li>`, lacks: "[What was built]",
+		},
 		{name: "another page's opening, its facts written", part: projectOpening, holds: "<dt>first</dt><dd>first value</dd>", lacks: "[later]"},
 	}
 	for _, testCase := range cases {

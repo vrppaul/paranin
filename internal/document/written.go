@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// WrittenBlocks are blocks as a reader of the finished work sees them: a fact, a point, a paragraph of a role's
-// description, a role's technologies, the experience's or the projects' line or a technology put forward that holds
-// nothing but gaps still to fill is left out until its author fills it, and a list of facts or of points left with
-// none goes with it; a gap among written words stays. A face that keeps the author's notes, as the text faces do, draws
-// the blocks whole. The blocks it is handed keep everything they had.
+// WrittenBlocks are blocks as a reader of the finished work sees them (DESIGN.md, Content): a fact, a point or a
+// technology put forward, a label and its value as a fact is, that holds nothing but gaps still to fill is left out
+// until its author fills it, and a list of facts or of points left with none goes with it; a gap among written words
+// stays, and so does every other part that is only a gap, which a face shows as one. A face that keeps the author's
+// notes, as the text faces do, draws the blocks whole. The blocks it is handed keep everything they had.
 func WrittenBlocks(blocks []Block) []Block {
 	kept := make([]Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -20,8 +20,8 @@ func WrittenBlocks(blocks []Block) []Block {
 	return kept
 }
 
-// writtenBlock is a block with its facts, points, paragraphs, lines and technologies that are only gaps left out; not
-// shown at all where it is a list of facts or of points left with none.
+// writtenBlock is a block with its facts, points and technologies put forward that are only gaps left out; not shown at
+// all where it is a list of facts or of points left with none.
 func writtenBlock(block Block) (Block, bool) {
 	switch typed := block.(type) {
 	case Section:
@@ -43,38 +43,21 @@ func writtenBlock(block Block) (Block, bool) {
 		}
 		typed.Sections = sections
 		return typed, true
-	case ProjectList:
-		if !written(typed.Line) {
-			typed.Line = nil
-		}
-		return typed, true
-	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Side, Clip, Contents, Checks, Skills, Posts:
+	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Side, Clip, ProjectList, Contents, Checks, Skills,
+		Posts:
 	}
 	return block, true
 }
 
-// writtenExperience is the experience with its head's line and each technology put forward that is only a gap left out,
-// and each role as writtenRole leaves it.
+// writtenExperience is the experience with each technology put forward and each role's point that is only a gap left
+// out.
 func writtenExperience(experience Experience) Experience {
-	if !written(experience.Head.Line) {
-		experience.Head.Line = nil
-	}
 	experience.Head.Technologies = slices.DeleteFunc(slices.Clone(experience.Head.Technologies), func(technology Technology) bool { return !written(technology.Used) })
 	experience.Roles = slices.Clone(experience.Roles)
 	for roleIndex, role := range experience.Roles {
-		experience.Roles[roleIndex] = writtenRole(role)
+		experience.Roles[roleIndex].Points = writtenPoints(role.Points)
 	}
 	return experience
-}
-
-// writtenRole is a role with its technologies, points and paragraphs of its description that are only gaps left out.
-func writtenRole(role Entry) Entry {
-	if !written(role.Technologies) {
-		role.Technologies = nil
-	}
-	role.Points = writtenPoints(role.Points)
-	role.Description = slices.DeleteFunc(slices.Clone(role.Description), func(paragraph Paragraph) bool { return !written(paragraph.Spans) })
-	return role
 }
 
 // WrittenFacts are the facts whose values hold a written word, in their order, as WrittenBlocks keeps them: a brief's

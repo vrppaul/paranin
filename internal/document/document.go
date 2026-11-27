@@ -3,8 +3,8 @@
 // over every kind, as gochecksumtype holds it to, draws every kind there is. The model knows no content and no
 // face: compose fills it, and each face decides how each kind looks. What a face reads off a document by the model's
 // own terms is read here once: its plain text, its phrases, the brief a résumé opens with (brief.go), the document as
-// a reader of the finished work sees it, with nothing that is only a gap still to fill (written.go), a link to a
-// mailbox, its mailbox and its host (target.go), and a repository's host, owner and name.
+// a reader of the finished work sees it, with no fact or point that is only a gap still to fill (written.go), a link to
+// a mailbox, its mailbox and its host (target.go), and a repository's host, owner and name.
 package document
 
 import (

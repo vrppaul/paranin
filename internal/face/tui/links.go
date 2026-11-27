@@ -29,7 +29,7 @@ type togglingFold struct {
 func (openingPage) linkAction()  {}
 func (togglingFold) linkAction() {}
 
-// pageAction is what a link to a page does: open it; nothing for no page, a technology that filters no role among them.
+// pageAction is what a link to a page does, open it; none for PageNone, where a technology no role names leads.
 func pageAction(page document.Page) linkAction {
 	if page.Kind == document.PageNone {
 		return nil
@@ -37,14 +37,15 @@ func pageAction(page document.Page) linkAction {
 	return openingPage{page: page}
 }
 
-// laidLink is a link of a tab a key goes to (DESIGN.md, The TUI), words that open a page or a fold, or a post's tile:
-// what Enter does on it; its first line and its last, which a key shows whole, a tile's edges among them; and its
-// ground, the cells the keys' mark lays the panel's ground on, row by row: a link's words on each line they take, or
-// the rows between a tile's edges over the columns between them. The zero link is none.
+// laidLink is a link of a tab a key goes to (DESIGN.md, The TUI); the zero link is none.
 type laidLink struct {
+	// action is what Enter does on it
 	action linkAction
+	// top and bottom are its first line and its last, which a key shows whole, a tile's edges among them
 	top    int
 	bottom int
+	// ground is the cells the keys' mark lays the panel's ground on, row by row: its words on each line they take, or
+	// the rows between a tile's edges over the columns between them
 	ground []groundRow
 }
 
@@ -221,8 +222,8 @@ func wordLinks(lines []line) []laidLink {
 // (run.goesOnLink); else a link of its own after them.
 func withLinkRun(links []laidLink, piece run, row groundRow) []laidLink {
 	last := len(links) - 1
-	if last < 0 || links[last].action != piece.leads {
-		return append(links, wordsLink(piece.leads, row))
+	if last < 0 || links[last].action != piece.action {
+		return append(links, wordsLink(piece.action, row))
 	}
 	ground := links[last].ground
 	end := ground[len(ground)-1]
@@ -234,7 +235,7 @@ func withLinkRun(links []laidLink, piece run, row groundRow) []laidLink {
 		links[last].ground, links[last].bottom = append(ground, row), row.line
 		return links
 	}
-	return append(links, wordsLink(piece.leads, row))
+	return append(links, wordsLink(piece.action, row))
 }
 
 // The place among a tab's links of a link it holds none of
@@ -462,10 +463,7 @@ func (model Model) scrollShowing(place int, link laidLink) int {
 	return min(max(model.positions[place].scroll, link.bottom+1-model.frame.rows), link.top)
 }
 
-// followLink is Enter's: on a tab with links what the link the keys stand on does: the page it opens, as the page's
-// link leads, on the blog's list a grouping's list or a tag's, shown in the list's window, or a tile's post, beside
-// the list; or the role's description it opens or shuts. A link out of sight is brought in sight and followed by the
-// Enter after, so no link is followed unseen.
+// followLink is Enter's: on a tab with links it does what the link the keys stand on does, once that link is in sight.
 func (model Model) followLink() (Model, tea.Cmd) {
 	pointed := model.pointedLink(model.chosen)
 	switch {

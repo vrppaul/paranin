@@ -736,7 +736,8 @@ func TestARolesDescriptionStandsFolded(test *testing.T) {
 
 // A role's fold opens and shuts its description (DESIGN.md, The TUI): Enter on it shows the description under the
 // line, which reads hide; Enter again folds it away; on a screen too short to show the fold, j from the tab's top
-// reaches it first; the description stays open through a resize; and a click on the fold opens it, as Enter does.
+// reaches it first; a fold opened, a link the keys stood on, stays in sight through a resize, its description open;
+// and a click on the fold opens it, as Enter does.
 func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
 	// the words of the fixture's description, and of the fold's line shut and open
 	const (
@@ -755,6 +756,10 @@ func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
 		{name: "the line reads hide", shown: pressed(test, roomy, "enter"), holds: openWords, lacks: shutWords},
 		{name: "Enter again shuts it", shown: pressed(test, roomy, "enter", "enter"), holds: shutWords, lacks: description},
 		{name: "j reaches it from the top", shown: pressed(test, fixtureModel(test, roomyWidth, shortHeight), "l", "j", "enter"), holds: openWords, lacks: experienceTop},
+		{
+			name: "a fold opened stays in sight through a resize", shown: updated(test, pressed(test, roomy, "enter"), tea.WindowSizeMsg{Width: roomyWidth, Height: shortHeight}),
+			holds: openWords, lacks: experienceTop,
+		},
 		{name: "it stays open through a resize", shown: updated(test, pressed(test, roomy, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: shutWords},
 		{name: "a click opens it", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), shutWords), tea.MouseLeft)), holds: description, lacks: shutWords},
 	}

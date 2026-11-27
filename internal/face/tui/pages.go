@@ -211,7 +211,7 @@ func (model Model) windowed() Model {
 	for place, shown := range tabs {
 		if old := before.placeOf(shown); old != noPlace {
 			model.laid, model.search.shown = append(model.laid, before.laid[old]), append(model.search.shown, before.search.shown[old])
-			reused[place] = paintedTab{page: before.drawn.tabs[old].paintedPage, stuck: before.drawn.tabs[old].stuck}
+			reused[place] = before.drawn.tabs[old].paintedTab
 			continue
 		}
 		laid := model.layoutOf(shown.page).tab(shown)

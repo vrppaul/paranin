@@ -170,10 +170,7 @@ func (layout layout) roleBody(role document.Entry) linkedLines {
 	return stackedLinks(stackedLinks(points, folded), unlinked(layout.description(role)))
 }
 
-// foldLine is the line a role's description folds under (DESIGN.md, Position), where a point has its dash: while it
-// stands folded, its mark and the site's words naming the role's company; while it stands open, the open mark and
-// the word that hides it; the mark bold in the accent and the words bold, the whole line one link that opens or shuts
-// it.
+// foldLine is the line a role's description folds under (DESIGN.md, Position), a link that opens or shuts it.
 func (layout layout) foldLine(role document.Entry) []line {
 	key := roleKeyOf(role)
 	mark, words := look.FoldShutMark, layout.siteWords.Fold.Shut(key.company)

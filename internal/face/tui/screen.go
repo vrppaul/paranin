@@ -161,11 +161,10 @@ type drawnScreen struct {
 	footer   paintedFooter
 }
 
-// drawnTab is one tab painted: its page; what stays in sight over its lines' left part; and while it is shown the
+// drawnTab is one tab painted: its page and what stays in sight over its lines' left part; and while it is shown the
 // footer's sessions and tabs, where a click on each part of the footer goes, and the window of keys.
 type drawnTab struct {
-	paintedPage
-	stuck       stuckPaint
+	paintedTab
 	footerTabs  paintedBar
 	footerSpots []footerSpot
 	keyWindow   paintedWindow
@@ -173,7 +172,7 @@ type drawnTab struct {
 
 // paintedTab is a tab's page painted, and what stays in sight over it.
 type paintedTab struct {
-	page  paintedPage
+	paintedPage
 	stuck stuckPaint
 }
 
@@ -228,7 +227,7 @@ func (model Model) drawnScreen(painted []paintedTab) drawnScreen {
 		}
 		footerTabs := model.footerTabs(place, footer.place)
 		tabs = append(tabs, drawnTab{
-			paintedPage: page.page, stuck: page.stuck, footerTabs: footerTabs.painted, footerSpots: slices.Concat(footerTabs.spots, footer.keys.spots),
+			paintedTab: page, footerTabs: footerTabs.painted, footerSpots: slices.Concat(footerTabs.spots, footer.keys.spots),
 			keyWindow: windows[found].window,
 		})
 	}
@@ -248,7 +247,7 @@ func (model Model) drawnScreen(painted []paintedTab) drawnScreen {
 
 // paintedTab paints a tab's page and what stays in sight over it.
 func (model Model) paintedTab(place int) paintedTab {
-	return paintedTab{page: model.paintedPage(place), stuck: model.stuckPaint(place)}
+	return paintedTab{paintedPage: model.paintedPage(place), stuck: model.stuckPaint(place)}
 }
 
 // paintedPage paints a tab's lines, each match of the search it marks marked, the one its count names apart, and on

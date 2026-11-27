@@ -191,12 +191,10 @@ func themeOf(dark bool) look.Theme {
 // to keep the link the keys stand on in sight (withLinksInSight).
 func (model Model) relaid() Model {
 	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog))
-	model.laid = make([]laidTab, 0, len(model.tabs))
-	for _, shown := range model.tabs {
-		model.laid = append(model.laid, model.layoutOf(shown.page).tab(shown))
+	model.laid, model.search.shown = make([]laidTab, len(model.tabs)), make([]shownMatch, len(model.tabs))
+	for place := range model.tabs {
+		model = model.withTabLaidOut(place)
 	}
-	// the matches shown were places among the matches of the layout gone
-	model.search.shown = make([]shownMatch, len(model.tabs))
 	model = model.clamped().withLinksPlaced().repainted().withLinksInSight()
 	// the line a search began at is a scroll of the chosen tab, held to the new layout as every scroll is
 	model.search.begunAt = model.scrollWithin(model.chosen, model.search.begunAt)
@@ -224,27 +222,29 @@ func (model Model) layoutOf(page document.Page) layout {
 	}
 }
 
+// withTabLaidOut is the model with a tab laid out anew as the session holds its page now, the matches it showed
+// forgotten, which were places among the matches of the layout gone.
+func (model Model) withTabLaidOut(place int) Model {
+	shown := model.tabs[place]
+	model.laid, model.search.shown = slices.Clone(model.laid), slices.Clone(model.search.shown)
+	model.laid[place] = model.layoutOf(shown.page).tab(shown)
+	model.search.shown[place] = shownMatch{place: 0, scroll: 0, shown: false}
+	return model
+}
+
 // toggled is the model with a role's description on the chosen tab opened where it stood folded and folded where it
-// stood open: the tab laid out and painted again, once, as one press the reader means asks, the keys on the same fold
-// and the fold where it stood on the screen.
+// stood open, the keys on that fold, held as a link a key stood on.
 func (model Model) toggled(role roleKey) Model {
-	shown, before := model.tabs[model.chosen], model.pointedLink(model.chosen)
+	page := model.tabs[model.chosen].page
 	stoodOn := chosenLinkOf(model.laid[model.chosen].links, model.linkStoodOn(model.chosen))
 	model.unfolded = maps.Clone(model.unfolded)
-	model.unfolded[shown.page] = model.unfolded[shown.page].toggled(role)
-	model.laid = slices.Clone(model.laid)
-	model.laid[model.chosen] = model.layoutOf(shown.page).tab(shown)
-	// the matches shown were places among the matches of the layout gone
-	model.search.shown = slices.Clone(model.search.shown)
-	model.search.shown[model.chosen] = shownMatch{place: 0, scroll: 0, shown: false}
+	model.unfolded[page] = model.unfolded[page].toggled(role)
+	model = model.withTabLaidOut(model.chosen)
 	model.positions = slices.Clone(model.positions)
 	model.positions[model.chosen].link = stoodOn
-	model = model.withLinksPlaced()
-	model.positions[model.chosen].scroll += model.pointedLink(model.chosen).top - before.top
-	model = model.clamped()
-	painted := model.paintedTab(model.chosen)
+	model = model.withLinksPlaced().clamped()
 	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	model.drawn.tabs[model.chosen].paintedPage, model.drawn.tabs[model.chosen].stuck = painted.page, painted.stuck
+	model.drawn.tabs[model.chosen].paintedTab = model.paintedTab(model.chosen)
 	return model
 }
 

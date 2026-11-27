@@ -196,8 +196,8 @@ func tagWords(tags []string, wordKind kind) []word {
 // tagWord is a tag as the page writes it (DESIGN.md, Tag), opening a page: its word after a faint hash, the word of a
 // kind.
 func tagWord(tag string, wordKind kind, opens document.Page) word {
-	leads := pageAction(opens)
-	return word{runs: []run{linkRun(tagMark, kindFaint, leads), linkRun(tag, wordKind, leads)}, spaceBefore: textSpace()}
+	action := pageAction(opens)
+	return word{runs: []run{linkRun(tagMark, kindFaint, action), linkRun(tag, wordKind, action)}, spaceBefore: textSpace()}
 }
 
 // tagRuns are filters on one line, each two the page's gap apart.

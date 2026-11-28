@@ -12,7 +12,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
   end, come from a talk with the owner.
 - At 53.75 to about 60rem wide the foot line wraps to two rows, more than the command line's menu keeps back (`row_3`), so in a window under about 175px tall the menu's top row is cut. Keeping back the line's real height would need the script to measure it; rare enough to leave until a reader meets it.
 - A tab's name keeps every letter of its title, so a site in another script serves its tabs at addresses in that script.
-- A TUI frame narrower than what its top edge sets in, a widget's name and `● live` or a code block's language, runs past its edge: the frame drawing the edge's words in the room it has would hold it.
 - A fault in a widget's props stands at the line YAML counts, which a body holding U+2028 or U+2029, a break YAML reads and markdown does not, sets a line or more past the line markdown counts: no check refuses either character.
 - At 256 colours Latte's `code_builtin` and `code_variable` fall to one index, 161, and Macchiato's `code_number` and `code_operator` to 116, so the TUI's code shows those two kinds alike there: `scripts/tokens` picking distinct indices for the code colours of a theme would part them.
 - A post's markdown and manual write neither its series, nor the posts beside it, nor where it is discussed, nor its other versions, which its document holds and its page and the TUI draw; an older version's write the newer alone.

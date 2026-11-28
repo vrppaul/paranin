@@ -1126,6 +1126,32 @@ func TestAWidgetIsItsFrameHoldingItsAltText(test *testing.T) {
 	}
 }
 
+// A frame narrower than what its top edge sets in, a widget's name and its word saying it runs, or a code block's
+// language, sets in only what fits and cuts the rest where the TUI cuts its other words, so the edge ends where the
+// frame's other edges do.
+func TestAFrameNarrowerThanItsTopEdgeCutsTheEdgesWords(test *testing.T) {
+	live := document.Anchor{Page: document.PostPage("reading-slowly"), Name: "PageCache"}
+	cases := []struct {
+		name  string
+		block document.Block
+		width int
+		edge  string
+	}{
+		{name: "a widget's name and live word", block: document.Widget{Name: "PageCacheOfAVeryLongName", Alt: "A page", Caption: "", Live: live}, width: 30, edge: "┌── PageCacheOfAVery…──┐"},
+		{name: "a widget's name alone", block: document.Widget{Name: "PageCacheOfAVeryLongName", Alt: "A page", Caption: "", Live: live}, width: 20, edge: "┌── PageCa…──┐"},
+		{name: "a code block's language", block: document.CodeBlock{Language: "a-language-with-a-long-name", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "x"}}}, width: 24, edge: "┌── a-language…──┐"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			screen := screenOf(test, handPost(test, testCase.width, tallHeight, testCase.block))
+			bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(testCase.edge)-sides) + frameBottomRight
+			if !strings.Contains(screen, testCase.edge) || !strings.Contains(screen, bottom) {
+				test.Errorf("the post =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, testCase.edge, bottom)
+			}
+		})
+	}
+}
+
 // An item of a list that opens with a block, a picture, code, a quote, a table or a list, stands that block's first
 // line on its mark's, as an item of words stands its first words there, its point's dash or its number.
 func TestAnItemOpeningWithABlockStandsTheBlockOnItsMark(test *testing.T) {

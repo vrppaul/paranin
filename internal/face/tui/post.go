@@ -478,9 +478,12 @@ func (layout layout) frameRoom(column int) int {
 func (layout layout) framed(column int, edges frameEdges, rows []line) []line {
 	across := layout.width - column - sides*textWidth(frameDown)
 	inset := strings.Repeat(frameAcross, frameNameInset)
-	between := strings.Repeat(frameAcross, max(across-sides*frameNameInset-runsWidth(edges.left)-runsWidth(edges.right), 0))
+	room := max(across-sides*frameNameInset, 0)
+	left := cutRuns(edges.left, room)
+	right := cutRuns(edges.right, room-runsWidth(left))
+	between := strings.Repeat(frameAcross, room-runsWidth(left)-runsWidth(right))
 	top := slices.Concat(
-		line{gapRun(column), plainRun(frameTopLeft+inset, edges.edge)}, edges.left, line{plainRun(between, edges.edge)}, edges.right,
+		line{gapRun(column), plainRun(frameTopLeft+inset, edges.edge)}, left, line{plainRun(between, edges.edge)}, right,
 		line{plainRun(inset+frameTopRight, edges.edge)},
 	)
 	lines := []line{top}
@@ -490,6 +493,24 @@ func (layout layout) framed(column int, edges frameEdges, rows []line) []line {
 	}
 	bottom := plainRun(frameBottomLeft+strings.Repeat(frameAcross, max(across, 0))+frameBottomRight, edges.edge)
 	return append(lines, line{gapRun(column), bottom})
+}
+
+// cutRuns is runs held to a width: the run that does not fit is cut where the TUI cuts its other words, with the
+// cut mark, and the runs after it are dropped.
+func cutRuns(runs []run, width int) []run {
+	kept := []run{}
+	used := 0
+	for _, piece := range runs {
+		if used+textWidth(piece.text) > width {
+			piece.text = ansi.Truncate(piece.text, max(width-used, 0), cutMark)
+		}
+		if piece.text == "" {
+			break
+		}
+		kept = append(kept, piece)
+		used += textWidth(piece.text)
+	}
+	return kept
 }
 
 // codeRows are a block of code's rows within a width: its runs, each in the kind its kind of word reads as, parted at

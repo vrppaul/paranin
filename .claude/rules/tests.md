@@ -19,7 +19,8 @@ paths:
 - No snapshot of a whole output, a page, a text, a screen, a feed or a generated file: a test reads the one thing its behaviour names.
 - Never how it looks: no markup, class, glyph, layout, colour, size or position read back.
 - The one position a test reads back is the terminal's cursor: it stands where the next letter typed goes. Its shape and colour are looks.
-- Never its words: no error's, log's, label's or library's wording and no phrase of the fixture read back. A test reads which fault came and where, an address, a status, what a key did.
+- Never its words: no error's, log's, label's or library's wording read back. A test reads which fault came and where, an address, a status, what a key did.
+- A value a test hands in may be read where it must arrive, since that it arrives is the function; a word the site writes of its own may not.
 - No test for a declaration, a library's own behaviour, internals or a test helper.
 - A rule about how code is written is a gate in pre-commit, never a test.
 - A test deleted leaves no debt: nothing is written in its place, neither a test nor a gate.

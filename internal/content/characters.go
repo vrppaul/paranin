@@ -58,7 +58,7 @@ func inspectScalar(inspection *inspection, place string, node *yaml.Node) {
 
 // refusedText is whether a text holds a character no value may hold, or bytes that are no text.
 func refusedText(text string) bool {
-	return !utf8.ValidString(text) || strings.ContainsFunc(text, refusedCharacter)
+	return !utf8.ValidString(text) || strings.ContainsFunc(text, RefusedCharacter)
 }
 
 // keyPlace is the place of a key in a mapping at a place; a key of the file's top mapping is its own place.
@@ -69,14 +69,21 @@ func keyPlace(mappingPlace, key string) string {
 	return mappingPlace + keySeparator + key
 }
 
-// refusedCharacter is whether a value may not hold a character: one a reader acts on, but the line feed.
-func refusedCharacter(character rune) bool {
-	return character != lineFeed && actedOn(character)
+// RefusedCharacter is whether a text of several lines, a value of the content or a letter's message, may not hold a
+// character: one a reader acts on, but the line feed.
+func RefusedCharacter(character rune) bool {
+	return character != lineFeed && ActedOn(character)
 }
 
-// actedOn is whether a terminal or a browser acts on a character rather than shows it: a control character, which
+// ActedOn is whether a terminal or a browser acts on a character rather than shows it: a control character, which
 // moves the cursor, clears the screen or opens a link, or a mark of direction, which turns the text round. Unicode's
 // whole set of the marks is taken, since no text here runs right to left.
-func actedOn(character rune) bool {
+func ActedOn(character rune) bool {
 	return unicode.IsControl(character) || unicode.Is(unicode.Bidi_Control, character)
+}
+
+// BreaksLine is whether a text of one line may not hold a character: one a reader acts on, or a separator of lines
+// or paragraphs, which no terminal acts on but a reader such as Telegram breaks a line at.
+func BreaksLine(character rune) bool {
+	return ActedOn(character) || unicode.In(character, unicode.Zl, unicode.Zp)
 }

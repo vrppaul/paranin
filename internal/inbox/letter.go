@@ -1,0 +1,248 @@
+package inbox
+
+import (
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/vrppaul/paranin/internal/content"
+)
+
+// The longest each field may be: a mail address in bytes, as RFC 5321 bounds a path; a name and a message in
+// characters, enough for any name and for a letter of a page or two
+const (
+	longestMail    = 254
+	longestName    = 100
+	longestMessage = 5000
+)
+
+// What a mail address is written with: the one sign between its mailbox and its domain, and the dot a domain has
+// between its labels
+const (
+	mailSign  = "@"
+	domainDot = "."
+)
+
+// What a text that is no UTF-8 is read as, each of its stray bytes
+const strayByte = string(utf8.RuneError)
+
+// How a message's lines are broken: by a line feed, as the inbox keeps and sends them, and by a carriage return and a
+// line feed, as a browser sends a form's text of several lines (HTML, "constructing the form data set")
+const (
+	lineBreak        = "\n"
+	browserLineBreak = "\r\n"
+)
+
+// The one character a message may hold beyond what a value of the content may
+const tab = '\t'
+
+// Source is where a letter was written: on the web page or in the terminal, over ssh.
+type Source int
+
+const (
+	SourceWeb Source = iota
+	SourceTerminal
+)
+
+// Fields are what a face hands over of a letter, each as the reader wrote or chose it.
+type Fields struct {
+	Source Source
+	Mail   string
+	Name   string
+	About  string
+	// Salary is the low end of the bracket chosen, in decimal digits, as the face offers each of contact.salary's
+	// brackets by its low end; empty where none is. A low end names a bracket whatever the profile adds or moves,
+	// where a place among them would name another once it did.
+	Salary   string
+	Currency string
+	Message  string
+}
+
+// Field is the field of a letter a problem is with.
+type Field int
+
+const (
+	FieldMail Field = iota
+	FieldName
+	FieldAbout
+	FieldSalary
+	FieldCurrency
+	FieldMessage
+)
+
+// ProblemKind is what is wrong with a field: the face words it.
+type ProblemKind int
+
+const (
+	// Missing is a field required and left empty
+	Missing ProblemKind = iota
+	// Malformed is a field of no form it takes: a mail address that is none, a salary that is no number, or a text
+	// with a character a terminal or a browser acts on, a line break among them in a field of one line
+	Malformed
+	// TooLong is a field longer than it may be
+	TooLong
+	// NotAChoice is a field none of the choices offered: what a letter is about, a salary's bracket or currency, or
+	// a salary where what it is about asks for none
+	NotAChoice
+)
+
+// Problem is what is wrong with one field of a letter.
+type Problem struct {
+	Field Field
+	Kind  ProblemKind
+}
+
+// Problems are what is wrong with a letter, in the order of its fields; none where it reads.
+type Problems []Problem
+
+// Letter is a letter read and checked, which Take keeps and delivers.
+type Letter struct {
+	source  Source
+	mail    string
+	name    string
+	about   string
+	salary  *askedSalary
+	message string
+}
+
+// askedSalary is the salary a letter asks for, a year or another period as the profile offers it.
+type askedSalary struct {
+	bracket  content.Bracket
+	currency string
+	period   string
+}
+
+// Read is the letter of the fields a face hands over, each trimmed, and what is wrong with it, held to what the
+// profile's contact offers. A host hands Take a letter only where nothing is.
+func Read(fields Fields, contact content.Contact) (Letter, Problems) {
+	problems := Problems{}
+	letter := Letter{
+		source:  fields.Source,
+		mail:    cleaned(fields.Mail),
+		name:    cleaned(fields.Name),
+		about:   cleaned(fields.About),
+		salary:  nil,
+		message: cleaned(strings.ReplaceAll(fields.Message, browserLineBreak, lineBreak)),
+	}
+	problems.checkMail(letter.mail)
+	problems.checkName(letter.name)
+	problems.checkAbout(letter.about, contact.About)
+	letter.salary = problems.salaryOf(cleaned(fields.Salary), cleaned(fields.Currency), letter.about, contact.Salary)
+	problems.checkMessage(letter.message)
+	return letter, problems
+}
+
+// cleaned is a field as it is read: its stray bytes read as no character, its spaces round it cut.
+func cleaned(field string) string {
+	return strings.TrimSpace(strings.ToValidUTF8(field, strayByte))
+}
+
+func (problems *Problems) add(field Field, kind ProblemKind) {
+	*problems = append(*problems, Problem{Field: field, Kind: kind})
+}
+
+// checkMail holds a mail address to one a reply could plausibly reach: one sign, a mailbox before it, a domain of
+// two labels or more after it, and no space nor a character a reader acts on anywhere. net/mail's ParseAddress would
+// take a display name and comments, which a reply has no use for.
+func (problems *Problems) checkMail(address string) {
+	switch {
+	case address == "":
+		problems.add(FieldMail, Missing)
+	case len(address) > longestMail:
+		problems.add(FieldMail, TooLong)
+	case !isPlausibleMail(address):
+		problems.add(FieldMail, Malformed)
+	}
+}
+
+func isPlausibleMail(address string) bool {
+	mailbox, domain, _ := strings.Cut(address, mailSign)
+	return strings.Count(address, mailSign) == 1 && mailbox != "" &&
+		strings.Contains(strings.Trim(domain, domainDot), domainDot) &&
+		!strings.ContainsFunc(address, unicode.IsSpace) && !strings.ContainsFunc(address, content.BreaksLine)
+}
+
+// checkName holds a name to one line of what a reader is shown alone, so it never writes a line of its own into the
+// letter the owner reads.
+func (problems *Problems) checkName(name string) {
+	switch {
+	case utf8.RuneCountInString(name) > longestName:
+		problems.add(FieldName, TooLong)
+	case strings.ContainsFunc(name, content.BreaksLine):
+		problems.add(FieldName, Malformed)
+	}
+}
+
+func (problems *Problems) checkAbout(about string, choices []string) {
+	if about != "" && !slices.Contains(choices, about) {
+		problems.add(FieldAbout, NotAChoice)
+	}
+}
+
+// checkMessage holds a message to lines of what a reader is shown alone, as the content's values of several lines
+// are held, tabs among them.
+func (problems *Problems) checkMessage(message string) {
+	switch {
+	case message == "":
+		problems.add(FieldMessage, Missing)
+	case utf8.RuneCountInString(message) > longestMessage:
+		problems.add(FieldMessage, TooLong)
+	case strings.ContainsFunc(message, refusedInMessage):
+		problems.add(FieldMessage, Malformed)
+	}
+}
+
+// refusedInMessage is whether a message may not hold a character: one the content's values may not hold, but the
+// tab, which a letter pasted in brings and which a terminal and Telegram only move past, breaking no line.
+func refusedInMessage(character rune) bool {
+	return character != tab && content.RefusedCharacter(character)
+}
+
+// salaryOf is the salary a letter asks for, of the bracket chosen by its low end and a currency offered, and only of
+// a letter about what the salary is asked for; none where none is chosen, and none where it has a problem. A
+// currency comes with a salary alone, and is passed over without one, as a form that offers both sends it.
+func (problems *Problems) salaryOf(low, currency, about string, offered content.Salary) *askedSalary {
+	if low == "" {
+		return nil
+	}
+	if about != offered.For {
+		problems.add(FieldSalary, NotAChoice)
+		return nil
+	}
+	bracket, isKnown := problems.bracketOf(low, offered.Brackets)
+	isOffered := problems.checkCurrency(currency, offered.Currencies)
+	if !isKnown || !isOffered {
+		return nil
+	}
+	return &askedSalary{bracket: bracket, currency: currency, period: offered.Period}
+}
+
+// bracketOf is the bracket whose low end is written, and whether there is one.
+func (problems *Problems) bracketOf(low string, brackets []content.Bracket) (content.Bracket, bool) {
+	value, err := strconv.Atoi(low)
+	if err != nil {
+		problems.add(FieldSalary, Malformed)
+		return content.Bracket{Low: 0, High: 0}, false
+	}
+	place := slices.IndexFunc(brackets, func(bracket content.Bracket) bool { return bracket.Low == value })
+	if place < 0 {
+		problems.add(FieldSalary, NotAChoice)
+		return content.Bracket{Low: 0, High: 0}, false
+	}
+	return brackets[place], true
+}
+
+// checkCurrency is whether a salary's currency is one offered.
+func (problems *Problems) checkCurrency(currency string, offered []string) bool {
+	switch {
+	case currency == "":
+		problems.add(FieldCurrency, Missing)
+	case !slices.Contains(offered, currency):
+		problems.add(FieldCurrency, NotAChoice)
+	default:
+		return true
+	}
+	return false
+}

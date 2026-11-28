@@ -48,7 +48,7 @@ func escaped(line string) string {
 		switch {
 		case character == utf8.RuneError && width == byteOfNoCharacter:
 			written.WriteString(strings.Trim(strconv.Quote(remaining[:width]), stringQuote))
-		case actedOn(character):
+		case ActedOn(character):
 			written.WriteString(strings.Trim(strconv.QuoteRune(character), characterQuote))
 		default:
 			written.WriteRune(character)

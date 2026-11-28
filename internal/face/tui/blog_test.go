@@ -1152,6 +1152,17 @@ func TestAFrameNarrowerThanItsTopEdgeCutsTheEdgesWords(test *testing.T) {
 	}
 }
 
+// A command's box narrower than its label cuts the label the same way, its top edge ending where its bottom edge does.
+func TestACommandBoxNarrowerThanItsLabelCutsTheLabel(test *testing.T) {
+	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{document.CommandFact("a-label-with-a-long-name", "make")}}
+	screen := screenOf(test, handResume(test, "Mira", 24, commonHeight, facts))
+	const topEdge = "┌─ a-label-with-a-lon… ┐"
+	bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(topEdge)-sides) + frameBottomRight
+	if !strings.Contains(screen, topEdge) || !strings.Contains(screen, bottom) {
+		test.Errorf("the page =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, topEdge, bottom)
+	}
+}
+
 // An item of a list that opens with a block, a picture, code, a quote, a table or a list, stands that block's first
 // line on its mark's, as an item of words stands its first words there, its point's dash or its number.
 func TestAnItemOpeningWithABlockStandsTheBlockOnItsMark(test *testing.T) {

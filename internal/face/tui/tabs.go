@@ -487,10 +487,11 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 		return nil
 	}
 	width := layout.width - indent
-	topRoom := max(width-textWidth(frameTopLeft+frameAcross+space+fact.Label+space+frameTopRight), 0)
+	label := cutRuns([]run{plainRun(fact.Label, kindMuted)}, max(width-textWidth(frameTopLeft+frameAcross+space+space+frameTopRight), 0))
+	topRoom := max(width-textWidth(frameTopLeft+frameAcross+space+space+frameTopRight)-runsWidth(label), 0)
 	// a screen narrower than the box's edges still gets a letter a row inside it
 	inside := max(width-textWidth(frameDown+space)-textWidth(space+frameDown), 1)
-	lines := []line{{gapRun(indent), boxRun(frameTopLeft + frameAcross + space), plainRun(fact.Label, kindMuted), boxRun(space + strings.Repeat(frameAcross, topRoom) + frameTopRight)}}
+	lines := []line{slices.Concat(line{gapRun(indent), boxRun(frameTopLeft + frameAcross + space)}, label, line{boxRun(space + strings.Repeat(frameAcross, topRoom) + frameTopRight)})}
 	for _, row := range commandRows(command, inside) {
 		lines = append(lines, slices.Concat(line{gapRun(indent), boxRun(frameDown + space)}, row, line{gapRun(max(inside-runsWidth(row), 0)), boxRun(space + frameDown)}))
 	}

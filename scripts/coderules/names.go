@@ -125,7 +125,7 @@ func wordsLikeAbbreviations() []string {
 func refusedAbbreviations() []string {
 	return []string{
 		"errs", "ctxs",
-		"addr", "arg", "arr", "attr", "btn", "buf", "calc", "cfg", "cmd", "cnt", "col", "conf", "ctrl", "cur",
+		"addr", "arg", "arr", "attr", "btn", "buf", "calc", "cfg", "cmd", "cnt", "col", "conf", "conn", "ctrl", "cur",
 		"curr", "dec", "def", "desc", "dict", "dir", "doc", "dst", "elem", "env", "fmt", "fsys", "idx",
 		"impl", "lbl", "len", "loc", "lst", "mgr", "msg", "num", "obj", "opt", "para", "param", "pkg", "pos",
 		"prev", "proj", "ptr", "rec", "ref", "req", "res", "resp", "seg", "sep", "seq", "src", "srv", "str",

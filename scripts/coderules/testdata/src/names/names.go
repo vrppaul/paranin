@@ -11,16 +11,17 @@ import (
 )
 
 type place struct {
-	row      int
-	at       int // a short word that still says what it means
-	ID       int // an initialism in capitals
-	Id       int // want `"Id" spells an initialism in mixed case: write "ID"`
-	userID   int // a short word inside a longer name
-	isOK     bool
-	x        int // want `"x" is not a whole word \(in "x"\)`
-	xy       int // want `"xy" is not a whole word \(in "xy"\)`
-	segWidth int // want `"seg" is not a whole word \(in "segWidth"\)`
-	kOK      int // want `"k" is not a whole word \(in "kOK"\)`
+	row        int
+	at         int // a short word that still says what it means
+	ID         int // an initialism in capitals
+	Id         int // want `"Id" spells an initialism in mixed case: write "ID"`
+	userID     int // a short word inside a longer name
+	isOK       bool
+	x          int // want `"x" is not a whole word \(in "x"\)`
+	xy         int // want `"xy" is not a whole word \(in "xy"\)`
+	segWidth   int // want `"seg" is not a whole word \(in "segWidth"\)`
+	connReader int // want `"conn" is not a whole word \(in "connReader"\)`
+	kOK        int // want `"k" is not a whole word \(in "kOK"\)`
 }
 
 // Go writes an initialism in one case, its plural with a small s, and a few names of things as their owners

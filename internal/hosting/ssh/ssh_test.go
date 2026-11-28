@@ -536,8 +536,8 @@ func allocated() uint64 {
 // for as long as the server lets them. The server's end of the session is what closes, well before the client's
 // own deadline would.
 func TestAStopClosesTheSessionsStillOpen(test *testing.T) {
-	lines := make(chan string, logLines)
-	server := newServer(test, slog.New(slog.NewTextHandler(lineWriter{lines: lines}, nil)), false)
+	records := make(chan slog.Record, logLines)
+	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), false)
 	address := listening(test, server)
 	output, _ := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
 	readUntil(test, output, lastTab)
@@ -546,9 +546,12 @@ func TestAStopClosesTheSessionsStillOpen(test *testing.T) {
 	if err := server.Shutdown(ended); err != nil {
 		test.Errorf("Shutdown with the wait run out = %v, want the sessions closed and no error", err)
 	}
-	if opened, closed := nextLine(test, lines), nextLine(test, lines); !strings.Contains(opened, "the session opened") ||
-		!strings.Contains(closed, "the session closed") {
-		test.Errorf("the log = %q then %q, want the session opened, then closed by the stop", opened, closed)
+	opened, closed := nextRecord(test, records), nextRecord(test, records)
+	_, openedLasted := valueOf(opened, lastedKey)
+	_, closedLasted := valueOf(closed, lastedKey)
+	if openedLasted || !closedLasted {
+		test.Errorf("the log = %v then %v, want the session opened, then closed by the stop with how long it lasted", opened,
+			closed)
 	}
 }
 
@@ -645,8 +648,8 @@ func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			lines := make(chan string, logLines)
-			logger := slog.New(slog.NewTextHandler(lineWriter{lines: lines}, nil))
+			records := make(chan slog.Record, logLines)
+			logger := slog.New(fixtures.RecordedLog{Records: records})
 			screen := watchedModel{logger: logger, model: testCase.model, remote: readerAddress}
 			running, stop := context.WithTimeout(test.Context(), testDeadline)
 			defer stop()
@@ -655,9 +658,13 @@ func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
 			if _, err := program.Run(); !errors.Is(err, tea.ErrProgramPanic) {
 				test.Errorf("Run of a screen that panics %s = %v, want %v", testCase.name, err, tea.ErrProgramPanic)
 			}
-			if line := nextLine(test, lines); !strings.Contains(line, "remote="+readerAddress) || !strings.Contains(line, breakage) ||
-				!strings.Contains(line, testCase.source) {
-				test.Errorf("the log = %q, want the panic %q of the session from %s, and %s in its stack", line, breakage,
+			record := nextRecord(test, records)
+			remote, _ := valueOf(record, remoteKey)
+			panicked, _ := valueOf(record, panicKey)
+			stack, _ := valueOf(record, stackKey)
+			if remote.String() != readerAddress || panicked.String() != breakage ||
+				!strings.Contains(stack.String(), testCase.source) {
+				test.Errorf("the log = %v, want the panic %q of the session from %s, and %s in its stack", record, breakage,
 					readerAddress, testCase.source)
 			}
 		})
@@ -842,17 +849,6 @@ func readUntil(test *testing.T, reader io.Reader, text string) string {
 	return ansi.Strip(read.String())
 }
 
-// nextLine is the next line the server logs, or the test's end once the server has logged nothing for too long.
-func nextLine(test *testing.T, lines <-chan string) string {
-	select {
-	case line := <-lines:
-		return line
-	case <-time.After(logWait):
-		test.Fatalf("the server logged nothing for %s", logWait)
-		return ""
-	}
-}
-
 // nextRecord is the next record the server logs, or the test's end once the server has logged nothing for too long.
 func nextRecord(test *testing.T, records <-chan slog.Record) slog.Record {
 	select {
@@ -884,14 +880,4 @@ func (search *attributeSearch) look(attribute slog.Attr) bool {
 		search.found, search.held = attribute.Value.Resolve(), true
 	}
 	return !search.held
-}
-
-// lineWriter hands each line a logger writes to a channel, so a test reads the log as the server writes it.
-type lineWriter struct {
-	lines chan<- string
-}
-
-func (writer lineWriter) Write(line []byte) (int, error) {
-	writer.lines <- string(line)
-	return len(line), nil
 }

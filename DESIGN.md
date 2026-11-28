@@ -68,7 +68,7 @@ each part with the tokens and the rules it draws by; `TODO.md` lists the parts s
 | `span_thin` | `design/tokens.yaml` | a role's bar in the phone's career list |
 | `dialog` | `design/tokens.yaml` | the widest a window over the page runs, a Dialog's or a Hint's |
 | `pick` | `design/tokens.yaml` | the least width of a Pick's window |
-| `textarea` | 7.5rem | a message field's least height |
+| `textarea` | `design/tokens.yaml` | a message field's least height |
 | `rail`, `column`, `aside` | `design/tokens.yaml` | a post's Outline, its text and its sources beside it |
 | `title_text_measure` | `design/tokens.yaml` | the longest line of a title set in text |
 | `code_in_words` | `design/tokens.yaml` | code among an article's words, a share of their size |
@@ -83,14 +83,15 @@ other size: a control that seems to need one is the wrong control.
 
 | size | height | either side | gap inside | words | controls |
 | --- | --- | --- | --- | --- | --- |
-| regular | `control`, two rows | `cell_2` | `cell` | `strong` for an action, `body` for a value | Button, Choice, Command, Field, Toast |
+| regular | `control`, two rows | `cell_2` | `cell` | `strong` for an action, `body` for a value | Button, Choice, Command, Field, Radio, Toast |
 | compact | `control_compact`, one row | `cell` | `nudge` | `caption` | ThemeSwitch, Tooltip |
 | line | a row less two `nudge`, inside the foot line's row | `cell` | `cell` | `caption`; `small` in a post's head and the blog's | the FootLine's chips, the Switch, the series' Pick |
-| tick | three cells, `[x]` or `(*)`, on a row | label `cell` away | | `body` | Checkbox, Radio |
+| tick | three cells, `[x]`, on a row | label `cell` away | | `body` | Checkbox |
 
 - Corners `radius` on buttons, chips, fields and dialogs; bars, rules and the current tab are square.
 - Controls side by side stand `cell_2` apart, rows of them `row_half` apart.
 - A dialog pads `row` and a half above, `row` below, `cell_3` either side.
+- A Radio's row is the regular size, a finger's height, the whole row its target (owner, 2026-11-28).
 
 ## Colour
 
@@ -176,7 +177,8 @@ other size: a control that seems to need one is the wrong control.
   a tile to come's edge on `tile_name`, the tile the keyboard is on on `tile_focus`, so nothing beside it cuts its
   ring, and the foot line on `foot`, over them all.
 - Nothing moves on its own but the cursor. Colours change under the pointer in `quick`; with reduced motion, at
-  once. A toast stays `toast`.
+  once. A toast stays `toast`. A Dialog on a phone rises from the screen's foot as it opens and goes back down as it
+  closes, in `sheet`, motion that answers a press (owner, 2026-11-28); with reduced motion, at once.
 
 ## States
 
@@ -270,7 +272,7 @@ Social card.
 Does one thing its words say, verb first.
 
 - Primary: `accent` fill, `on_accent` words; under the pointer `host`, pressed `text`, each with `background` words.
-  At most one a screen: writing to Pavel. Until the form is there (with `inbox`) it does nothing.
+  At most one a screen: writing to Pavel. It opens the Form.
 - Quiet: no fill, a `muted` hairline, `text` words. Everything else.
 - Regular size, `strong` words. A link that leaves the page is a link, not a button.
 
@@ -449,20 +451,51 @@ the result's `text`, told by its brackets alone, since `faint` never stands on `
   reversed. A longer list is Radio.
 - Checkbox: `[x]` before its label, as a terminal writes it, the brackets `muted`, the x `text` and bold. The input is
   hidden and stays the control; the whole label is the target; the focus ring goes round the brackets.
-- Radio: `( )` before each choice, `(*)` before the one chosen, as `dialog(1)`'s radiolist writes it, drawn as
-  Checkbox is.
+- Radio: `( )` before each choice, `(*)` before the one chosen, as `dialog(1)`'s radiolist writes it, a row of the
+  regular size each, the whole row the target, `deep` under the pointer; the brackets `muted`, the star `text` and
+  bold; the input hidden and still the control; the focus ring round the brackets (owner, 2026-11-28).
 
 ### FormStates
 
-Busy: the button's words become "Sending…" and it waits; nothing spins. Sent: ✓ in `passed`, then what happened. Not
-sent: `error` words saying why and what to do, with the mail as the way that always works.
+Busy: the button's words become "Sending…" and it waits; nothing spins. Sent: ✓ in `passed`, then what happened and
+where the answer goes. Not sent: `error` words saying why and what to do, with the mail as the way that always works,
+standing over the buttons.
 
 ### Dialog
 
 A window over the page, as tmux draws a popup: on `sunk` with an `edge` hairline, as the Hint and all that lies over
 the page, the title set into its top edge on the left and the close cross into it on the right, both half above the frame. The page behind fades by `scrim`.
-A native `dialog` opened with `showModal()`: focus moves in, Esc or the cross closes it, focus goes back. The cross is
-named "Close"; its tooltip says Esc does the same. Never opens on its own.
+A native `dialog`, opened by its button's own command, with no script: focus moves to what it asks first, Esc or the
+cross closes it, focus goes back. The cross is named "Close"; its tooltip says Esc does the same. Never opens on its
+own. On a phone it is a sheet across the screen's foot, the page in sight above it, `row_4` of it, its buttons at its
+foot under the thumb, standing over the keyboard (owner, 2026-11-28).
+
+### Form
+
+Writing to Pavel, in a Dialog the primary Button opens, titled `write me` (owner, 2026-11-28; the questions' words not
+approved). As a program in a terminal asks: the window runs `❯ mail pavel@paran.in`, in the Mail's colours, which says
+where the letter goes, then asks one question at a time (owner, 2026-11-28).
+
+- The questions, in order: the mail, where he answers; the name; what it is about, the profile's `contact.about`; the
+  salary a year, asked only of `A role`; the message. The mail and the message are required, the rest `optional`, said
+  `faint` after the question (owner, 2026-11-28).
+- A question asked: `?` in `accent`, the question bold. A line to type stands after `›` in `accent`, the caret in
+  `accent`; a choice is Radio; the message a box of `textarea` at least, growing, on `background` in a `quiet` hairline.
+- A question answered stays where it was asked as a line, as a letter's header: ✓ in `passed`, its one word `muted` in
+  a column, the answer in `text`, cut with `…` to one line; a question skipped `–` and `skipped`, both `faint`. A press
+  on the line asks it again; the next press goes back to where the reader had got to.
+- The salary: brackets of the profile's `contact.salary`, from `min` to `soft_max` in four equal steps and the one past
+  it, `300k+`; under them `in` and the currencies as Radio in a row (owner, 2026-11-28).
+- At the window's foot, in one place on every question: the privacy line, `small` in `muted`, "Only I read it. It is
+  kept a year." (words not approved; how a message reaches him is never named, owner 2026-11-28), then the buttons:
+  Skip, quiet, on an optional question alone; Next, the primary, which on an optional question waits, its words
+  `faint` with no fill, until it is answered, so the two never do one thing; on the last question Next is Send (owner,
+  2026-11-28).
+- Keys: Enter does what Next does, Ctrl+Enter in the message; Skip has no key. Under the message, on a screen with
+  keys, `ctrl ↵ send` as the CommandLine names its keys.
+- Without the script every question stands at once over one Send, a line typed shown by a `quiet` rule under it,
+  `error` where it is wrong; the salary still shows only once `A role` is chosen.
+- Sent: every question as its line, then FormStates' Sent, and Close.
 
 ### Tooltip and Toast
 
@@ -756,6 +789,13 @@ with no name over a level: size and weight tell them apart (owner, 2026-11-27).
   stands.
 - A project: one page, no tabs, so the foot line shows one window (owner, 2026-11-26): the ProjectHead, its
   ProjectSections, the story and then the details, and the ProjectEnd.
+- `/contact`: where a send without the script lands, and an address of its own (owner, 2026-11-28): WRITE ME in block
+  letters, the page's `h1`; under it in `lead` "Write to me here, or at pavel@paran.in.", the mail a link (owner,
+  2026-11-28); then the Form's questions at once, held to `measure`, with no `❯ mail` line, which the lead says
+  already. Sent, it shows the letter as its lines, where the answer goes, and a Link back to the page the reader wrote
+  from, or to paran.in where the site cannot tell it, the simplest way (owner, 2026-11-28). The foot line with one
+  window, `1:write me`, as a project's page; the text faces give it one line, "Write to me at pavel@paran.in.";
+  search engines index it, with a description of its own; its card is the résumé's (owner, 2026-11-28).
 
 ## Social cards
 
@@ -825,8 +865,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   technology filters the roles as the page's: those that name it stay, the rest turn `edge`, the technology `accent`
   wherever it stands, and `show all roles` under the head's technologies takes the filter off. j and k go from link to
   link in reading order, the tab opening at its top, the keys on its first link. Its end as the page's: `contact`, the
-  mail and `GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, doing nothing
-  until `:hire`; `projects` and `all projects` over the featured projects' tiles; `blog` and `all posts` over the
+  mail and `GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, which opens the
+  Form as `:hire` does; `projects` and `all projects` over the featured projects' tiles; `blog` and `all posts` over the
   latest posts' tiles.
 - Code in a line stands in `text` on `sunk`; a block of it in a `quiet` frame, its language in the edge, coloured as
   the page's. A line wider than the frame goes on under itself, never cut: each row it goes on in opens with `↪ ` in
@@ -897,3 +937,10 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   part, a version or `help`, Tab going round both. On the page and in the TUI alike, Enter goes to the place Tab
   chose, while the line holds the name Tab wrote for it; else runs the command the line names, as Neovim's `:e` and,
   in the TUI, `:help`, whatever place shares its name; else goes to the first the menu lists by the name typed.
+- The Form as the page's, in the window of keys' frame and place (owner, 2026-11-28): tmux's frame, `write me` and
+  `esc close` over a rule, on the panel's ground, at the page's foot, its right edge by the page's right crosses.
+  `:hire` and Enter or a click on the primary button open it. A choice is `( )`/`(*)`, the one the keys stand on
+  underlined in the accent; j and k or the arrows choose; Tab goes from the question to the currency, Skip and Next;
+  Enter does what Next does; the message is lines in a `quiet` frame, Enter a new line, and Ctrl+D sends it, as
+  `mail(1)` ends a letter, since a terminal tells no Ctrl+Enter from Enter. Skip on the `quiet` ground, Next on the
+  accent, `faint` on `quiet` while it waits.

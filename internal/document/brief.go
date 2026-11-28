@@ -39,14 +39,24 @@ func (briefed *Briefed) OtherWays() []Fact {
 	return briefed.Ways[1:]
 }
 
-// ProfilesOf are the ways that are one link outside the site, the author's profiles, each a link by the way's label.
-func ProfilesOf(ways []Fact) []Link {
-	profiles := []Link{}
+// ProfileFacts are the ways that are one link outside the site, the author's profiles, written as facts.
+func ProfileFacts(ways []Fact) []Fact {
+	profiles := []Fact{}
 	for _, way := range ways {
 		link, isLink := LinkOf(way.Value)
 		if _, outside := link.Target.(Address); isLink && outside {
-			profiles = append(profiles, Link{Target: link.Target, Spans: []Span{Text{Text: way.Label}}})
+			profiles = append(profiles, way)
 		}
+	}
+	return profiles
+}
+
+// ProfilesOf are the profiles, each a link by the way's label.
+func ProfilesOf(ways []Fact) []Link {
+	profiles := []Link{}
+	for _, way := range ProfileFacts(ways) {
+		link, _ := LinkOf(way.Value)
+		profiles = append(profiles, Link{Target: link.Target, Spans: []Span{Text{Text: way.Label}}})
 	}
 	return profiles
 }

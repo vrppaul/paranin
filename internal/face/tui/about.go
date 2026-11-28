@@ -52,27 +52,28 @@ const (
 	careerRows
 )
 
-// about lays out the résumé's opening as neofetch prints a system: the name's column, the greeting and the name,
-// beside the brief where the page has room for both, above it where not; then the career's line, the lead, and the
-// blog's latest posts. Its links lead inside the TUI, as the blog's list's do (DESIGN.md, The TUI): the lead's kinds of
+// about lays out the résumé's opening as neofetch prints a system: the name's column, the greeting, the name and the
+// lead, beside the brief where the page has room for both, above it where not; then the career's line and the blog's
+// latest posts. Its links lead inside the TUI, as the blog's list's do (DESIGN.md, The TUI): the lead's kinds of
 // work to their tabs, the way to the blog's list, each post's tile.
 func (layout layout) about(opening briefOpening) laidTab {
-	parts := layout.headParts(opening.head)
-	name := layout.nameColumn(slices.Concat(parts.greeting, blankLines()), document.PlainText(opening.head.Title))
+	name := layout.nameColumn(slices.Concat(layout.greeting(opening.head), blankLines()), document.PlainText(opening.head.Title))
 	nameWidth := linesWidth(name)
 	var lines []line
 	if room := layout.width - nameWidth - columnsApart; room >= narrowestBrief {
-		// the brief lays out in the column beside the name
+		// the brief lays out in the column beside the name, the lead under the name as wide as it
+		underName := layout
+		underName.width = nameWidth
 		briefColumn := layout
 		briefColumn.width = room
-		lines = besideLines(name, nameWidth+columnsApart, briefColumn.brief(opening))
+		lines = besideLines(stacked(name, underName.lead(opening.head)), nameWidth+columnsApart, briefColumn.brief(opening))
 	} else {
-		lines = stacked(name, layout.brief(opening))
+		lines = stacked(stacked(name, layout.lead(opening.head)), layout.brief(opening))
 	}
-	lines = stacked(stacked(lines, layout.career(opening.career)), parts.lead)
+	lines = stacked(lines, layout.career(opening.career))
 	// the lead's are the only links to a page of the site above the latest posts
 	laid := linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines), margin: nil}, layout.latestPosts(opening.head.Latest)))
-	// the name comes first, though a short screen shows no link under it
+	// the name comes first, though a short screen shows no link under it, the lead being under the name
 	laid.opensAtTop = true
 	return laid
 }
@@ -156,8 +157,8 @@ func besideLines(left []line, rightStart int, right []line) []line {
 
 // brief is the brief as neofetch prints a system's: the address, the first way to reach the author, parted into its
 // mailbox and its host, a rule under it; the subtitle, and the place on a line of its own, as the page's brief stands
-// them; then the facts, each by its label; the other
-// ways to reach the author, as the page's first screen ends its brief with them; then a row of swatches of the
+// them; then the facts, each by its label; the primary button and the ssh command, as the page's brief stands them; the
+// author's profiles, as the page's first screen ends its brief with them; then a row of swatches of the
 // design's colours.
 func (layout layout) brief(opening briefOpening) []line {
 	lines := []line{}
@@ -170,7 +171,11 @@ func (layout layout) brief(opening briefOpening) []line {
 		lines = append(lines, addressLine, line{rule})
 	}
 	role, place := layout.fill(layout.words(opening.head.Subtitle, kindText), 0), layout.fill(placeWords(opening.head.Place), 0)
-	lines = stacked(slices.Concat(lines, role, place, layout.facts(opening.brief, 0, kindLabel)), layout.factBlock(opening.ways, 0))
+	facts := slices.Concat(lines, role, place, layout.facts(opening.brief, 0, kindLabel))
+	button := []line{buttonLine(layout.siteWords.WriteTo)}
+	way := layout.siteWords.SSH
+	command := layout.commandBox(document.CommandFact(way.Program, way.Command.Text), 0)
+	lines = stacked(stacked(stacked(facts, button), command), layout.factBlock(document.ProfileFacts(opening.ways), 0))
 	swatches := line{}
 	for tone := range len(swatchColours()) {
 		swatches = append(swatches, tonedRun(swatchMark, kindSwatch, tone))

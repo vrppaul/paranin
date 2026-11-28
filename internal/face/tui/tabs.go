@@ -227,19 +227,14 @@ func quietRule(indent, width int) line {
 	return line{gapRun(indent), plainRun(strings.Repeat(frameAcross, max(width, 0)), kindQuietLine)}
 }
 
-// headParts are the parts of a head every opening lays out alike, about its title: the greeting and the lead; each
-// nothing where the head has none.
-type headParts struct {
-	greeting []line
-	lead     []line
+// greeting is a head's greeting laid out, nothing where the head has none.
+func (layout layout) greeting(head document.Head) []line {
+	return layout.fill(textWords(head.Greeting, kindMuted), 0)
 }
 
-// headParts lays out the parts of a head every opening lays out alike.
-func (layout layout) headParts(head document.Head) headParts {
-	return headParts{
-		greeting: layout.fill(textWords(head.Greeting, kindMuted), 0),
-		lead:     layout.fill(layout.words(head.Lead, kindText), 0),
-	}
+// lead is a head's lead, the headline, laid out, nothing where the head has none.
+func (layout layout) lead(head document.Head) []line {
+	return layout.fill(layout.words(head.Lead, kindText), 0)
 }
 
 // subtitleLines are a head's subtitle with its place beside it, under the title.
@@ -259,13 +254,12 @@ func placeWords(location *document.Location) []word {
 // head lays out the greeting, where the head has one, then the title, with the site's cursor after it where the
 // page carries one, the subtitle and place, and the lead. A project's head is laid as the page lays it (projectHead).
 func (layout layout) head(head document.Head) []line {
-	parts := layout.headParts(head)
 	title := layout.words(head.Title, kindStrong)
 	if carriesCursor(head.Page.Kind) {
 		title = withCursor(title)
 	}
-	lines := slices.Concat(parts.greeting, layout.fill(title, 0), layout.subtitleLines(head))
-	return stacked(lines, parts.lead)
+	lines := slices.Concat(layout.greeting(head), layout.fill(title, 0), layout.subtitleLines(head))
+	return stacked(lines, layout.lead(head))
 }
 
 // carriesCursor is whether a page's head ends in the site's cursor: the résumé's does, after the author's name, as

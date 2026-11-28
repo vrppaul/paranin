@@ -385,6 +385,35 @@ func TestTheFirstScreenShowsTheHead(test *testing.T) {
 	}
 }
 
+// The first screen reads as the page's: the headline stands under the name, above the career's line, and the primary
+// button stands under the facts, then the ssh command, then the profiles.
+func TestTheFirstScreenReadsAsThePages(test *testing.T) {
+	rows := strings.Split(screenOf(test, fixtureModel(test, commonWidth, tallHeight)), lineEnd)
+	cases := []struct {
+		name  string
+		above string
+		below string
+	}{
+		{name: "the headline under the greeting", above: "Hello, my name is", below: "Builds small tools that last."},
+		{name: "the headline over the career's line", above: "Builds small tools that last.", below: "Northwind"},
+		{name: "the button under the facts", above: "5 years", below: "Write to me"},
+		{name: "the command under the button", above: "Write to me", below: "ssh example.test"},
+		{name: "the profiles under the command", above: "ssh example.test", below: "GitHub"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if above, below := rowOf(rows, testCase.above), rowOf(rows, testCase.below); above < 0 || below <= above {
+				test.Errorf("the first screen =\n%s\nholds %q on row %d and %q on row %d, want the second under the first", strings.Join(rows, lineEnd), testCase.above, above, testCase.below, below)
+			}
+		})
+	}
+}
+
+// rowOf is the index of the first row that holds a text, -1 where none does.
+func rowOf(rows []string, text string) int {
+	return slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, text) })
+}
+
 // The footer's windows of the résumé with its experience tab chosen, and its projects tab
 const (
 	experienceChosen = "2:experience*"
@@ -468,7 +497,7 @@ func TestTheFirstScreenStaysAtItsTopAcrossAResizeTillAKeyMoves(test *testing.T) 
 		tallRows   = 40
 		shortRows  = 11
 		greeting   = "Hello, my name is"
-		headlineOf = "small tools that last."
+		headlineOf = "tools that last."
 	)
 	cases := []struct {
 		name  string
@@ -510,7 +539,9 @@ func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T)
 	// the greeting, at the page's top, and the headline, which holds the links
 	const (
 		greeting = "Hello, my name is"
-		headline = "Builds small tools that last."
+		headline = "Builds small"
+		// rows that show the greeting and the name's first line, and not the headline under the name
+		aboveTheHeadlineHeight = 8
 	)
 	cases := []struct {
 		name   string
@@ -527,7 +558,7 @@ func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T)
 	}
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	// the terminal says its size as the session opens, as an SSH session's does
-	sized, _ := New(drawing, "", leastWidth, leastHeight, fixtures.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: leastHeight})
+	sized, _ := New(drawing, "", leastWidth, aboveTheHeadlineHeight, fixtures.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: aboveTheHeadlineHeight})
 	opened := as[Model](test, sized)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

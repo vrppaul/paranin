@@ -58,7 +58,8 @@ Then, in this order:
    - something neither the brief nor `TODO.md` asks for;
    - a page, a command or a part nothing leads to or uses;
    - one kind of thing modelled two ways, as a kind of page beside a field of a page;
-   - a form a checker refused, answered with a form it cannot see.
+   - a form a checker refused, answered with a form it cannot see;
+   - a test that would fail where the words or the look change and the function does not.
 
 Report, as your final message, at most 40 lines: a first line of ACCEPT, ACCEPT WITH FIXES or REJECT; every place the
 chunk made worse, as "Only better" in `AGENTS.md` measures it; findings most severe first, each with file:line, what

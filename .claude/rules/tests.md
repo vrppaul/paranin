@@ -15,10 +15,11 @@ paths:
 - It is written before its code and seen failing. A refactor gets no new test: the old ones pass unchanged.
 - A test rewritten is seen failing too: with the line of code it holds broken, then restored.
 - No test written to a change: that a line was edited, or that what the code did before it no longer does. A test holds what the code does.
-- Never how it looks: no colour, size or position read back. The text a text face writes is what a terminal reader gets, so a golden file of it is behaviour.
-- The drawings the HTML face writes in place of words, the block letters' rectangles and each role's share of the career line, are behaviour too: its goldens hold them.
+- A test checks what the code does, never what its output looks like or says: one that fails where the look or the words change and the function does not is deleted (owner, 2026-11-28).
+- No snapshot of a whole output, a page, a text, a screen, a feed or a generated file: a test reads the one thing its behaviour names.
+- Never how it looks: no markup, class, glyph, layout, colour, size or position read back.
 - The one position a test reads back is the terminal's cursor: it stands where the next letter typed goes. Its shape and colour are looks.
-- No test of how an error or a log line is worded: a test reads which fault came, not its words.
+- Never its words: no error's, log's, label's or library's wording and no phrase of the fixture read back. A test reads which fault came and where, an address, a status, what a key did.
 - No test for a declaration, a library's own behaviour, internals or a test helper.
 - A rule about how code is written is a gate in pre-commit, never a test.
 - A test deleted leaves no debt: nothing is written in its place, neither a test nor a gate.
@@ -27,8 +28,7 @@ paths:
 
 - The cheapest level that sees the behaviour: a package's own test, with no network.
 - A behaviour that hangs on time — a date passed, a timeout, a debounce — runs inside `synctest.Test`, never against the real clock and never with a sleep.
-- A text face is checked against a golden file in its package's testdata directory, rewritten only by `go test -update` and read in the diff.
-- The TUI is tested through its model: keys in, the screen's text out, its colours stripped.
+- The TUI is tested through its model: keys in, and out what a key did, the tab shown, the page opened, the line gone to, the command refused, never the screen's layout or words.
 - A server is tested through its handler with `httptest`; a real socket only where the behaviour is the socket's.
 
 ## How a test is written
@@ -46,4 +46,4 @@ paths:
 - At a chunk's end the author runs the tests of every package it touched once; the reviewer reads that run and never
   redoes it.
 - CI runs every gate again on what the commit carries.
-- A review's findings about tests are two: a test to delete (a look, a twin, internals, one that cannot fail) and a behaviour no test holds.
+- A review's findings about tests are two: a test to delete (a look, words, a twin, internals, one that cannot fail) and a behaviour no test holds.

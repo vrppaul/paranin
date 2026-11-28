@@ -3,6 +3,7 @@ package main
 import (
 	"image/color"
 	"math"
+	"strings"
 )
 
 // xterm's 256 colours past its first sixteen: a cube of six levels for each of red, green and blue, from index
@@ -40,7 +41,11 @@ type worked struct {
 	shades themedShade
 }
 
-// paletteOf works out every colour of the tokens, then every blend, in the order the file names them.
+// codePrefix opens the name of each colour that draws a kind of word in code
+const codePrefix = "code_"
+
+// paletteOf works out every colour of the tokens, then every blend, in the order the file names them. The kinds of
+// code keep an index each at 256 colours, so the code reads in kinds there.
 func paletteOf(read tokens) []worked {
 	palette := make([]worked, 0, len(read.colours)+len(read.blends))
 	for _, colour := range read.colours {
@@ -63,7 +68,33 @@ func paletteOf(read tokens) []worked {
 			},
 		})
 	}
+	partCodeIndices(palette)
 	return palette
+}
+
+// partCodeIndices gives each kind of code, in each theme, an index of its own: where two meet, the later takes the
+// nearest index no kind of code has.
+func partCodeIndices(palette []worked) {
+	var light, dark []*shade
+	for position := range palette {
+		if strings.HasPrefix(palette[position].name, codePrefix) {
+			light = append(light, &palette[position].shades.light)
+			dark = append(dark, &palette[position].shades.dark)
+		}
+	}
+	partIndices(light)
+	partIndices(dark)
+}
+
+// partIndices moves each shade whose index an earlier one has to the nearest index no earlier one has.
+func partIndices(shades []*shade) {
+	taken := map[uint8]bool{}
+	for _, each := range shades {
+		if taken[each.indexed] {
+			each.indexed = nearestIndexed(each.trueColour, taken)
+		}
+		taken[each.indexed] = true
+	}
 }
 
 // blendShade is a colour laid over another at a strength; for 256 colours it leans toward its colour first.
@@ -74,7 +105,7 @@ func blendShade(under, over color.RGBA, strength, lean float64, basic basicValue
 
 // shadeOf is a colour whole, the nearest of xterm's 256 to the colour a terminal of 256 is given, and a basic one.
 func shadeOf(whole, forIndexed color.RGBA, basic basicValue) shade {
-	return shade{trueColour: whole, indexed: nearestIndexed(forIndexed), basic: basic}
+	return shade{trueColour: whole, indexed: nearestIndexed(forIndexed, nil), basic: basic}
 }
 
 // mixed is one colour laid over another at a strength, each channel rounded.
@@ -92,11 +123,11 @@ func mixedChannel(base, over uint8, strength float64) uint8 {
 }
 
 // nearestIndexed is the index of the colour of xterm's 256, past the sixteen a terminal may set its own way,
-// closest to a colour.
-func nearestIndexed(colour color.RGBA) uint8 {
+// closest to a colour, and not one of those taken; nil takes none.
+func nearestIndexed(colour color.RGBA, taken map[uint8]bool) uint8 {
 	nearest, nearestDistance := uint8(firstCubeIndex), math.MaxInt
 	for index := uint8(firstCubeIndex); ; index++ {
-		if distance := distanceBetween(colour, indexedColour(index)); distance < nearestDistance {
+		if distance := distanceBetween(colour, indexedColour(index)); distance < nearestDistance && !taken[index] {
 			nearest, nearestDistance = index, distance
 		}
 		if index == lastIndex {

@@ -160,6 +160,41 @@ func TestABlendIsItsColourLaidOverThePage(test *testing.T) {
 	}
 }
 
+// The kinds of word in code keep one index each at 256 colours, in each theme, so the code reads in kinds there: of
+// two that fall to one index, the first keeps it and the next takes the nearest index no kind of code has. A colour
+// that is no kind of code keeps the nearest index, whoever else has it.
+func TestTheKindsOfCodeKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
+	const similarColours = "" +
+		"  - name: code_first\n    about: a kind of code\n    light: \"#ff0000\"\n    dark: \"#ff0000\"\n    basic: 1\n" +
+		"  - name: code_second\n    about: a kind of code\n    light: \"#fe0000\"\n    dark: \"#fe0000\"\n    basic: 1\n" +
+		"  - name: plain\n    about: no kind of code\n    light: \"#fd0000\"\n    dark: \"#fd0000\"\n    basic: 1\n"
+	shades := shadesOf(test, writtenAfter(test, fixtureTokens, accentLast, similarColours))
+	const nearestIndex = 196
+	cases := []struct {
+		name string
+		got  uint8
+		want uint8
+	}{
+		{name: "the first kind keeps the nearest, in light", got: shades["code_first"].light.indexed, want: nearestIndex},
+		{name: "the first kind keeps the nearest, in dark", got: shades["code_first"].dark.indexed, want: nearestIndex},
+		{name: "a colour of no kind of code keeps it, in light", got: shades["plain"].light.indexed, want: nearestIndex},
+		{name: "a colour of no kind of code keeps it, in dark", got: shades["plain"].dark.indexed, want: nearestIndex},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if testCase.got != testCase.want {
+				test.Errorf("index = %d, want %d", testCase.got, testCase.want)
+			}
+		})
+	}
+	secondKinds := []shade{shades["code_second"].light, shades["code_second"].dark}
+	for _, second := range secondKinds {
+		if second.indexed == nearestIndex {
+			test.Errorf("the second kind's index = %d, want another than the first kind's", second.indexed)
+		}
+	}
+}
+
 // A blend the page alone lays is no colour of a terminal's: the TUI's palette names none of it.
 func TestABlendOfThePageAloneIsNoColourOfATerminal(test *testing.T) {
 	if shade, isShaded := shadesOf(test, fixtureTokens)["glow"]; isShaded {

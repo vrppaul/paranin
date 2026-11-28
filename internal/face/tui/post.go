@@ -495,24 +495,6 @@ func (layout layout) framed(column int, edges frameEdges, rows []line) []line {
 	return append(lines, line{gapRun(column), bottom})
 }
 
-// cutRuns is runs held to a width: the run that does not fit is cut where the TUI cuts its other words, with the
-// cut mark, and the runs after it are dropped.
-func cutRuns(runs []run, width int) []run {
-	kept := []run{}
-	used := 0
-	for _, piece := range runs {
-		if used+textWidth(piece.text) > width {
-			piece.text = ansi.Truncate(piece.text, max(width-used, 0), cutMark)
-		}
-		if piece.text == "" {
-			break
-		}
-		kept = append(kept, piece)
-		used += textWidth(piece.text)
-	}
-	return kept
-}
-
 // codeRows are a block of code's rows within a width: its runs, each in the kind its kind of word reads as, parted at
 // each line's end, a tab written as the spaces to the next stop of its line, and a line going on under itself where it
 // is wider, each row it goes on in opening with the mark that says so, faint.

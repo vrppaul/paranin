@@ -1152,6 +1152,17 @@ func TestAFrameNarrowerThanItsTopEdgeCutsTheEdgesWords(test *testing.T) {
 	}
 }
 
+// A blog tile narrower than the words its top edge sets in, its date, cuts them, its top edge ending where its bottom
+// edge does.
+func TestATileNarrowerThanItsDateCutsTheDate(test *testing.T) {
+	const tileWidth, topEdge = 12, "┌── 10 Nov…┐"
+	screen := screenOf(test, openedModel(test, "blog", tileWidth, tallHeight))
+	bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(topEdge)-sides) + frameBottomRight
+	if !strings.Contains(screen, topEdge) || !strings.Contains(screen, bottom) {
+		test.Errorf("the list =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, topEdge, bottom)
+	}
+}
+
 // A command's box narrower than its label cuts the label the same way, its top edge ending where its bottom edge does.
 func TestACommandBoxNarrowerThanItsLabelCutsTheLabel(test *testing.T) {
 	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{document.CommandFact("a-label-with-a-long-name", "make")}}

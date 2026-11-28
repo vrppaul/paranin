@@ -431,9 +431,10 @@ func (grid tileGrid) edgeLine(above, below []bool, labels []line) line {
 		switch {
 		case point == widest:
 		case point < len(below) && len(labels[point]) > 0:
-			label := slices.Concat(line{gapRun(spaceWidth)}, labels[point], line{gapRun(spaceWidth)})
-			rest := max(across-tileLabelInset-runsWidth(label), 0)
-			edge = slices.Concat(edge, line{plainRun(strings.Repeat(frameAcross, tileLabelInset), beside)}, label, line{plainRun(strings.Repeat(frameAcross, rest), beside)})
+			inset := min(tileLabelInset, across)
+			label := cutRuns(slices.Concat(line{gapRun(spaceWidth)}, labels[point], line{gapRun(spaceWidth)}), across-inset)
+			rest := across - inset - runsWidth(label)
+			edge = slices.Concat(edge, line{plainRun(strings.Repeat(frameAcross, inset), beside)}, label, line{plainRun(strings.Repeat(frameAcross, rest), beside)})
 		default:
 			edge = append(edge, plainRun(strings.Repeat(frameAcross, across), beside))
 		}

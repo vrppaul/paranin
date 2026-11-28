@@ -523,11 +523,11 @@ templ (writer PageWriter) projectEnd(project document.Project) {
 					@writer.spans(others.All.Spans)
 				</a>
 			</div>
-			<nav class="tile-grid" aria-labelledby={ ownID(othersHeadingID) }>
+			<div class="tile-grid" role="group" aria-labelledby={ ownID(othersHeadingID) }>
 				for _, other := range others.List {
 					@writer.otherPane(other)
 				}
-			</nav>
+			</div>
 		}
 		@writer.mailLink(project.Contact.Mail, true)
 		<button type="button" class="button-primary">{ writer.frame.writeTo }</button>

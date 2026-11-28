@@ -12,46 +12,61 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// page is a page of a document in its language: what it says of itself, its title, its description, where it has
-// one, then by its address: the address it is known by, Open Graph, its record as linked data and the page in each
-// language it is read in, where a search engine may index it; noindex and Open Graph, where only a preview shows its
-// address; noindex alone, where it has none. Then its markdown, each feed that follows it, its main part and the foot
-// line.
+// page is a page of a document in its language, in the frame of every page: titled by its title, what it says of
+// itself in its head (metadataHead), its main part and its foot line.
 templ (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine) {
+	@framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot) {
+		@main
+	}
+}
+
+// metadataHead is what a page of a document says of itself in its head after what every head opens with: its
+// description, where it has one, then by its address: the address it is known by, Open Graph, its record as linked
+// data and the page in each language it is read in, where a search engine may index it; noindex and Open Graph, where
+// only a preview shows its address; noindex alone, where it has none. Then its markdown and each feed that follows it.
+templ (writer PageWriter) metadataHead(metadata pageMetadata) {
+	if metadata.description != "" {
+		<meta name="description" content={ metadata.description }/>
+	}
+	switch address := metadata.address.(type) {
+		case knownAddress:
+			<link rel="canonical" href={ address.url }/>
+			if metadata.card != nil {
+				<meta name="robots" content={ largeImagePreview }/>
+			}
+			@writer.openGraph(metadata, address.url)
+			@metadata.record
+			for _, alternate := range metadata.alternates {
+				<link rel="alternate" hreflang={ alternate.language } href={ alternate.address }/>
+			}
+		case shownAddress:
+			<meta name="robots" content="noindex"/>
+			@writer.openGraph(metadata, address.url)
+		case noAddress:
+			<meta name="robots" content="noindex"/>
+	}
+	if metadata.markdown != "" {
+		<link rel="alternate" type={ routes.MarkdownType } href={ metadata.markdown }/>
+	}
+	for _, feed := range metadata.feeds {
+		<link rel="alternate" type={ routes.FeedType } title={ feed.title } href={ feed.path }/>
+	}
+}
+
+// framedPage is a page of the site in the frame every page lays round what is its own (DESIGN.md, Pages): the page in
+// its language, its head opening as every head does, under its title in the title's language, pageLanguage where that
+// is the page's, then the head's parts of the page's own; its main part, the children handed in, and its foot line,
+// whose frame says what the head includes.
+templ framedPage(language, title, titleLanguage string, head templ.Component, foot footLine) {
 	<!DOCTYPE html>
 	<html lang={ language }>
 		<head>
-			@headOpening(metadata.title, pageLanguage, writer.included)
-			if metadata.description != "" {
-				<meta name="description" content={ metadata.description }/>
-			}
-			switch address := metadata.address.(type) {
-				case knownAddress:
-					<link rel="canonical" href={ address.url }/>
-					if metadata.card != nil {
-						<meta name="robots" content={ largeImagePreview }/>
-					}
-					@writer.openGraph(metadata, address.url)
-					@metadata.record
-					for _, alternate := range metadata.alternates {
-						<link rel="alternate" hreflang={ alternate.language } href={ alternate.address }/>
-					}
-				case shownAddress:
-					<meta name="robots" content="noindex"/>
-					@writer.openGraph(metadata, address.url)
-				case noAddress:
-					<meta name="robots" content="noindex"/>
-			}
-			if metadata.markdown != "" {
-				<link rel="alternate" type={ routes.MarkdownType } href={ metadata.markdown }/>
-			}
-			for _, feed := range metadata.feeds {
-				<link rel="alternate" type={ routes.FeedType } title={ feed.title } href={ feed.path }/>
-			}
+			@headOpening(title, titleLanguage, foot.frame.included)
+			@head
 		</head>
 		<body>
 			<main class="content-width">
-				@main
+				{ children... }
 			</main>
 			@footLineMarkup(foot)
 		</body>

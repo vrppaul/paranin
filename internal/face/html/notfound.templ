@@ -2,29 +2,20 @@ package html
 
 import "github.com/vrppaul/paranin/internal/look"
 
-// page is the page of a path the site has no page at, in the frame of every page (DESIGN.md, Pages): its status in
-// block letters, the site's line saying what to fix with the host linked to the start, and the answer Neovim gives to
-// a :e of a file it cannot find, as the TUI's command line gives it. They stand in a part of their own inside the main
-// part, which is the frame's on every page; the status and Neovim's words are English, as HTTP's and Neovim's are,
-// whatever language the frame round them is in.
+// page is the page of a path the site has no page at, in the frame of every page (DESIGN.md, Pages), its head naming
+// nothing of its own: its status in block letters, the site's line saying what to fix with the host linked to the
+// start, and the answer Neovim gives to a :e of a file it cannot find, as the TUI's command line gives it. They stand
+// in a part of their own inside the main part, which is the frame's on every page; the status and Neovim's words are
+// English, as HTTP's and Neovim's are, whatever language the frame round them is in.
 templ (notFound NotFound) page(escapedPath string) {
-	<!DOCTYPE html>
-	<html lang={ notFound.language }>
-		<head>
-			@headOpening(notFound.status, frameLanguage, notFound.included)
-		</head>
-		<body>
-			<main class="content-width">
-				<div class="page-head not-found" lang={ frameLanguage }>
-					@notFound.heading
-					<p class="page-line" lang={ notFound.language }>{ notFound.checkAddress.Before }<a href={ notFound.foot.frame.start }>{ notFound.foot.frame.site.Host() }</a>{ notFound.checkAddress.After }</p>
-					<div class="not-found-command">
-						<p class="not-found-line"><span class="not-found-prompt">{ editCommand }</span><span class="not-found-path">{ escapedPath }</span></p>
-						<p class="not-found-line not-found-error">{ look.FileNotFoundOpening + escapedPath + look.FileNotFoundClosing }</p>
-					</div>
-				</div>
-			</main>
-			@footLineMarkup(notFound.foot)
-		</body>
-	</html>
+	@framedPage(notFound.language, notFound.status, frameLanguage, templ.NopComponent, notFound.foot) {
+		<div class="page-head not-found" lang={ frameLanguage }>
+			@notFound.heading
+			<p class="page-line" lang={ notFound.language }>{ notFound.checkAddress.Before }<a href={ notFound.foot.frame.start }>{ notFound.foot.frame.site.Host() }</a>{ notFound.checkAddress.After }</p>
+			<div class="not-found-command">
+				<p class="not-found-line"><span class="not-found-prompt">{ editCommand }</span><span class="not-found-path">{ escapedPath }</span></p>
+				<p class="not-found-line not-found-error">{ look.FileNotFoundOpening + escapedPath + look.FileNotFoundClosing }</p>
+			</div>
+		</div>
+	}
 }

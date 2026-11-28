@@ -26,11 +26,9 @@ type NotFound struct {
 	// language's folder stands; its own words are HTTP's status, in English as the protocol writes it, and the site's
 	// name
 	language string
-	// included is what the page includes to run the site's script, as every page does, so it is seen in the theme
-	// the reader chose
-	included assets.Included
-	// foot is the foot line every page ends with, whose site's name and start the page's own link to where the site
-	// begins reads; it has no windows, as the page has no tabs, and offers the résumé to read, as it has nothing to
+	// foot is the foot line every page ends with, whose frame the page stands in and whose site's host and start the
+	// page's own link to where the site begins reads; it has no windows, as the page has no tabs, and offers the
+	// résumé to read, as it has nothing to
 	foot footLine
 	// heading is the status in the titles' block letters, the page's h1, drawn once for every path asked for
 	heading templ.Component
@@ -42,11 +40,10 @@ type NotFound struct {
 // NewNotFound is the page of an address of no page of a site, titled by the status the host answers with, drawn in the
 // build's stylesheet and running its script, in the frame of every page in a language.
 func NewNotFound(site routes.Site, status string, build *assets.Build, composed compose.Frame) NotFound {
-	around, resume := frameOf(site, composed), document.PageOf(document.PageResume)
+	around, resume := frameOf(site, build, composed), document.PageOf(document.PageResume)
 	return NotFound{
 		status:       status,
 		language:     composed.Language,
-		included:     build.Includes(assets.Site),
 		foot:         footLineOf(around, around.ssh, around.sessionsOf(resume), nil, resume, nil),
 		heading:      titleHeading(status, text(status)),
 		checkAddress: composed.CheckAddress,

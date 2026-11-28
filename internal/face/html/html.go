@@ -286,15 +286,13 @@ const (
 const technologyPart = "technology"
 
 // PageWriter writes the pages of one snapshot, from what is the same on each, worked out once: how it writes text
-// inside a block, each link by its path from the root; what each includes to run the site's script, the frame round
-// each, whose site writes their addresses, the cards the pages name, and the day they are drawn on, which the résumé's
-// career line runs to.
+// inside a block, each link by its path from the root; the frame round each, whose site writes their addresses, the
+// cards the pages name, and the day they are drawn on, which the résumé's career line runs to.
 type PageWriter struct {
 	spanWriter
-	included assets.Included
-	cards    *assets.Cards
-	frame    frame
-	today    time.Time
+	cards *assets.Cards
+	frame frame
+	today time.Time
 }
 
 // pageMetadata is what a page says of itself to whoever reads it without showing it: its title and description
@@ -394,8 +392,7 @@ func otherLocalesOf(languages []document.Language) []string {
 // card as the cards' manifest has it, with the frame round each, on a day the host reads off its clock.
 func NewPageWriter(site routes.Site, build *assets.Build, cards *assets.Cards, composed compose.Frame, today time.Time) PageWriter {
 	return PageWriter{
-		spanWriter: spanWriter{addressOf: routes.Reference}, included: build.Includes(assets.Site), cards: cards, frame: frameOf(site, composed),
-		today: today,
+		spanWriter: spanWriter{addressOf: routes.Reference}, cards: cards, frame: frameOf(site, build, composed), today: today,
 	}
 }
 

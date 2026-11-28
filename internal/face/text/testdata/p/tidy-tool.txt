@@ -13,7 +13,9 @@ DESCRIPTION
          curl -fsSL https://example.test/tidy.sh | sh
 
        stack     Lua · Penlight · LPeg
-       release   latest · changelog
+       release   latest <https://github.test/mira/tidy/releases/latest> ·
+                 changelog
+                 <https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md>
        licence   MIT
 
 WHY

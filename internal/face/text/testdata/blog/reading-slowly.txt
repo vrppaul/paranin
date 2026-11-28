@@ -48,7 +48,8 @@ WHAT A READER KEEPS
 
               less "$HOME/notes"
 
-              See the reader's notes, or write to mira@example.test.[1]
+              See the reader's notes <https://notes.example.test/slow>, or
+              write to mira@example.test.[1]
 
 AFTERWARDS
        A page kept is a page read again, as what a reader keeps

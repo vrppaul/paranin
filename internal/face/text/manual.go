@@ -59,6 +59,12 @@ const (
 	nameJoint      = "-"
 )
 
+// The schemes a link's words may leave out of the address they spell
+const (
+	secureScheme = "https://"
+	plainScheme  = "http://"
+)
+
 // The words that stand between the parts of one line of a manual: a title and its subtitle, and a subtitle and its
 // place or each two of a post's tags
 const (
@@ -347,13 +353,13 @@ func (writer manualWriter) listedPost(indent int, post document.ListedPost) []st
 	return append(lines, paragraph(inner, 0, strings.Fields(address))...)
 }
 
-// contents writes each listed place as a bullet: its title and its address (listedAddress), then the line on what it
+// contents writes each listed place as a bullet: its title and its address (linkAddress), then the line on what it
 // is.
 func (writer manualWriter) contents(indent int, contents document.Contents) []string {
 	lines := []string{}
 	for _, listing := range contents.Listings {
 		title := writer.words(listing.Title)
-		if address := writer.listedAddress(listing.Target); address != "" {
+		if address := writer.linkAddress(listing.Target); address != "" {
 			title = append(title, addressOpening+address+addressClosing)
 		}
 		lines = append(lines, bullet(indent, joinedWords(dashWord, title, writer.words(listing.Note)))...)
@@ -361,9 +367,9 @@ func (writer manualWriter) contents(indent int, contents document.Contents) []st
 	return lines
 }
 
-// listedAddress is the address a listing leads to as the manual writes it: a page's manual, as a link's, or an address
-// outside the site whole, since a list of places, as a section's links, holds little but them.
-func (writer manualWriter) listedAddress(target document.Target) string {
+// linkAddress is the address a link leads to as the manual writes it: a page's manual, or an address
+// outside the site whole; none for a mail, a file or a feed.
+func (writer manualWriter) linkAddress(target document.Target) string {
 	if outside, isOutside := target.(document.Address); isOutside {
 		return outside.URL
 	}
@@ -695,7 +701,7 @@ func wrap(words []string, width int) []string {
 }
 
 // words are the words of spans as a terminal shows them, a line breaking only between two: marks gone, a link
-// by its text and, where it leads to a page of the site, its address as a manual; and a command one word, its
+// by its text and, where it leads to a page or outside the site, its address; and a command one word, its
 // spaces and all, so it is never broken.
 func (writer manualWriter) words(spans []document.Span) []string {
 	reader := wordReader{words: []string{}, word: ""}
@@ -734,11 +740,18 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 			reader.keep(noteMark(typed.Number))
 		case document.Link:
 			writer.readSpans(reader, typed.Spans)
-			if address := writer.siteAddress(typed.Target); address != "" {
+			if address := writer.linkAddress(typed.Target); address != "" && !namesAddress(typed.Spans, address) {
 				reader.read(space + addressOpening + address + addressClosing)
 			}
 		}
 	}
+}
+
+// namesAddress is whether a link's words are its address already, with or without the scheme, as a profile's link is,
+// so the manual does not write it twice.
+func namesAddress(spans []document.Span, address string) bool {
+	shown := document.PlainText(spans)
+	return shown == address || shown == strings.TrimPrefix(strings.TrimPrefix(address, secureScheme), plainScheme)
 }
 
 // wordReader gathers words from text read piece by piece: a word goes on until a space ends it.

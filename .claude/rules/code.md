@@ -34,6 +34,8 @@ The rules for code in any language here; Go's own are in `.claude/rules/go.md`, 
 - Something derived is worked out once, where its inputs change, never again in a hot path: a key press, a request, a frame.
 - No alias or shim kept for an old name: whoever uses it is changed.
 - Shared code comes with its second user, not before; once there are two, it is written once.
+- A part is built open to what it may take next: where its one way is one of a kind, as Telegram is of ways to deliver a letter, it takes the kind, so a second is added code, not a rewrite (owner, 2026-11-28).
+- The rule on shared code never closes a part: it is about a helper two places share.
 - Code nearby that breaks these is no model: write it down in `TODO.md` and tell the owner, never copy it.
 
 ## Kinds and faces

@@ -244,16 +244,15 @@ func FilePath(file document.File) string {
 		return inLanguage(file.Page.Translation, fileIn(postPaths(file.Page.Slug), file.Name))
 	case document.PageProject:
 		return fileIn(projectPaths(file.Page.Slug), file.Name)
-	case document.PageNone, document.PageResume, document.PageIndex, document.PageHealth,
-		document.PageSkills, document.PageBlog, document.PageBlogSeries:
+	case document.PageNone, document.PageResume, document.PageIndex,
+		document.PageBlog, document.PageBlogSeries:
 	}
 	return ""
 }
 
 // Path is where a page, or a tab of it shown alone, or a filtered view of either, is served in a format, in its
 // language's folder where it is translated (docs/FOUNDATION.md §5.4, Translations); empty where it is served in none:
-// PageNone, the hidden pages (the health report and the list of skills), the index in any format but markdown, a
-// filtered view of a kind no filter is read on, or no format.
+// PageNone, the index in any format but markdown, a filtered view of a kind no filter is read on, or no format.
 func Path(page document.Page, format Format) string {
 	unfiltered, _ := page.Unfiltered()
 	return inLanguage(page.Translation, filtered(ownPath(unfiltered, format), page))
@@ -262,7 +261,7 @@ func Path(page document.Page, format Format) string {
 // ownPath is where a page is served in a format in the site's own language, as Path has it.
 func ownPath(page document.Page, format Format) string {
 	switch page.Kind {
-	case document.PageNone, document.PageHealth, document.PageSkills:
+	case document.PageNone:
 		return ""
 	case document.PageResume:
 		return resumePaths(page.Tab).inFormat(format)
@@ -297,7 +296,7 @@ func filterKey(kind document.PageKind) string {
 		return tagKey
 	case document.PageResume:
 		return technologyKey
-	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills,
+	case document.PageNone, document.PageProject, document.PageIndex,
 		document.PagePost, document.PageBlogSeries:
 	}
 	return ""

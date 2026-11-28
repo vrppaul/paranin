@@ -241,7 +241,6 @@ func inspectProfile(profile Profile) Faults {
 	inspectExperience(inspection, profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
-	inspectHealth(inspection, profile.Health)
 	inspectSalary(inspection, profile.Contact.Salary)
 	return inspection.faults
 }
@@ -517,19 +516,7 @@ func inspectSkill(inspection *inspection, place string, skill Skill) {
 	}
 }
 
-func inspectHealth(inspection *inspection, sections []HealthSection) {
-	for sectionIndex, section := range sections {
-		for checkIndex, check := range section.Checks {
-			if !check.Level.IsKnown() {
-				field := fmt.Sprintf("health[%d].checks[%d].level", sectionIndex, checkIndex)
-				inspection.add(field, noneOfProblem, check.Level, kindList(levels()))
-			}
-			inspection.require(fmt.Sprintf("health[%d].checks[%d].text", sectionIndex, checkIndex), check.Text)
-		}
-	}
-}
-
-// kindList writes out every kind of an enumeration, a check's levels or a post's statuses, in the order of the
+// kindList writes out every kind of an enumeration, a project's levels or a post's statuses, in the order of the
 // alphabet, the same on every run.
 func kindList[Kind ~string](kinds map[Kind]bool) string {
 	words := []string{}

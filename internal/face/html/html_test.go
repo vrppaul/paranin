@@ -220,14 +220,14 @@ func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) [
 	return append(pages, writtenPage{name: missingStatus + " in " + blog.Frame.Language, markup: missing})
 }
 
-// A link whose target has no address, as a hidden page has none, reads as its words, never as a link to nowhere.
+// A link whose target has no address, as one to no page has none, reads as its words, never as a link to nowhere.
 func TestALinkWithNoAddressReadsAsItsWords(test *testing.T) {
-	nowhere := document.Link{Target: document.Page{Kind: document.PageHealth, Slug: "", Tab: ""}, Spans: []document.Span{document.Text{Text: "the report"}}}
+	nowhere := document.Link{Target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, Spans: []document.Span{document.Text{Text: "the page"}}}
 	composed := document.Document{
 		Head:   fixtures.HeadOf(document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, nil),
 		Blocks: []document.Block{document.Paragraph{Spans: []document.Span{nowhere}}},
 	}
-	if page, want := fixtureWriter(test).Page(composed, blankPerson(), ""), "<p>the report</p>"; !strings.Contains(page, want) {
+	if page, want := fixtureWriter(test).Page(composed, blankPerson(), ""), "<p>the page</p>"; !strings.Contains(page, want) {
 		test.Errorf("the page %q holds no %q", page, want)
 	}
 }

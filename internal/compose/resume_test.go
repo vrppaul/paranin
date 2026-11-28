@@ -581,7 +581,7 @@ func TestEveryPageReachesTheIndex(test *testing.T) {
 func TestEveryDocumentIsInTheLanguageOfItsWords(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := SiteOf(Prepare(snapshot), publicOnTheDay())
-	documents := slices.Concat(DocumentsOf(site.Pages), tabDocumentsOf(snapshot), []document.Document{site.Index}, Extras(snapshot))
+	documents := slices.Concat(DocumentsOf(site.Pages), tabDocumentsOf(snapshot), []document.Document{site.Index})
 	for _, composed := range documents {
 		if got, want := composed.Head.Language, "en"; got != want {
 			test.Errorf("the language of %+v = %q, want %q", composed.Head.Page, got, want)

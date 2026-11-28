@@ -104,20 +104,6 @@ type projectOpening struct {
 	blocks []document.Block
 }
 
-// reportOpening is the health report's opening as Neovim's :checkhealth, laid out anew: the head, then the blocks
-// before the first section.
-type reportOpening struct {
-	head   document.Head
-	blocks []document.Block
-}
-
-// skillsOpening is the list of skills' opening as lazy.nvim's :Lazy, laid out anew: the head's title in the titles'
-// font, then the blocks before the first section, the skills among them.
-type skillsOpening struct {
-	head   document.Head
-	blocks []document.Block
-}
-
 // plainOpening is any other opening: the head, then the blocks before the first section.
 type plainOpening struct {
 	head   document.Head
@@ -126,11 +112,6 @@ type plainOpening struct {
 
 // titledSection is a section of the résumé, which stands under its title.
 type titledSection struct {
-	blocks []document.Block
-}
-
-// plainSection is a section of another document, which stands as it is, named in the footer alone.
-type plainSection struct {
 	blocks []document.Block
 }
 
@@ -147,11 +128,8 @@ type postBody struct {
 
 func (briefOpening) tabBody()   {}
 func (projectOpening) tabBody() {}
-func (reportOpening) tabBody()  {}
-func (skillsOpening) tabBody()  {}
 func (plainOpening) tabBody()   {}
 func (titledSection) tabBody()  {}
-func (plainSection) tabBody()   {}
 func (listBody) tabBody()       {}
 func (postBody) tabBody()       {}
 
@@ -165,14 +143,13 @@ func tabsOf(composed document.Document) []tab {
 	whole := document.PageOf(document.PageNone)
 	tabs := []tab{{page: page, place: 0, title: document.PlainText(opening.Title), slug: opening.Slug, body: openingBody(composed, opening), view: whole}}
 	for _, shown := range parted.Rest {
-		body := sectionBody(page.Kind, shown.Blocks)
-		tabs = append(tabs, tab{page: page, place: len(tabs), title: document.PlainText(shown.Title), slug: shown.Slug, body: body, view: whole})
+		tabs = append(tabs, tab{page: page, place: len(tabs), title: document.PlainText(shown.Title), slug: shown.Slug, body: titledSection{blocks: shown.Blocks}, view: whole})
 	}
 	return tabs
 }
 
 // openingBody is what a document's first tab shows: its brief as neofetch prints a system, or by the kind of its page
-// a project's head and its blocks, the health report, the list of skills, a post whole, the blog's list, or the head as
+// a project's head and its blocks, a post whole, the blog's list, or the head as
 // it is.
 func openingBody(composed document.Document, opening document.Opening) tabBody {
 	head, blocks := composed.Head, opening.Blocks
@@ -182,10 +159,6 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 	switch head.Page.Kind {
 	case document.PageProject:
 		return projectOpening{head: head, blocks: blocks}
-	case document.PageHealth:
-		return reportOpening{head: head, blocks: blocks}
-	case document.PageSkills:
-		return skillsOpening{head: head, blocks: blocks}
 	case document.PagePost:
 		return postBody{post: composed}
 	case document.PageBlog, document.PageBlogSeries:
@@ -193,17 +166,6 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 	case document.PageNone, document.PageResume, document.PageIndex:
 	}
 	return plainOpening{head: head, blocks: blocks}
-}
-
-// sectionBody is what a section's tab shows of its blocks: on the résumé under its title, on another page as they are;
-// a project's page has no section tabs.
-func sectionBody(kind document.PageKind, blocks []document.Block) tabBody {
-	switch kind {
-	case document.PageResume:
-		return titledSection{blocks: blocks}
-	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills, document.PagePost, document.PageBlog, document.PageBlogSeries:
-	}
-	return plainSection{blocks: blocks}
 }
 
 // layout lays a tab out in lines of a width, on a page of a number of rows, on a day; the site writes the address
@@ -229,10 +191,6 @@ func (layout layout) tab(shown tab) laidTab {
 		return layout.about(body)
 	case projectOpening:
 		return linesAlone(stacked(stacked(layout.projectHead(body.head), layout.blocks(body.blocks, 0).lines), layout.projectEnd(body.head)))
-	case reportOpening:
-		return linesAlone(stacked(layout.report(body.head, body.blocks), layout.blocks(body.blocks, 0).lines))
-	case skillsOpening:
-		return linesAlone(stacked(layout.titleRows(document.PlainText(body.head.Title)), layout.blocks(body.blocks, 0).lines))
 	case plainOpening:
 		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0).lines))
 	case titledSection:
@@ -241,8 +199,6 @@ func (layout layout) tab(shown tab) laidTab {
 		// their first tile
 		laid.opensAtTop = holdsExperience(body.blocks)
 		return laid
-	case plainSection:
-		return linesAlone(layout.blocks(body.blocks, 0).lines)
 	case listBody:
 		return layout.list(body.head, body.groups)
 	case postBody:
@@ -313,12 +269,12 @@ func (layout layout) head(head document.Head) []line {
 }
 
 // carriesCursor is whether a page's head ends in the site's cursor: the résumé's does, after the author's name, as
-// the first version's page drew it; a project's, the index's and the hidden pages' do not.
+// the first version's page drew it; a project's and the index's do not.
 func carriesCursor(kind document.PageKind) bool {
 	switch kind {
 	case document.PageResume:
 		return true
-	case document.PageNone, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills, document.PagePost,
+	case document.PageNone, document.PageProject, document.PageIndex, document.PagePost,
 		document.PageBlog, document.PageBlogSeries:
 	}
 	return false
@@ -421,10 +377,6 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 		return layout.insetBy(indent).projectTiles(typed).standingIn(indent)
 	case document.Contents:
 		lines = layout.contents(typed, indent)
-	case document.Checks:
-		lines = layout.checks(typed, indent)
-	case document.Skills:
-		lines = layout.skills(typed, indent)
 	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Posts:
 		// a post's and the blog's list's alone, which post.go and list.go lay out
 	}

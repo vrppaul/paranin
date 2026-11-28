@@ -38,12 +38,10 @@
   on_accent: "#24273a",
   // what says something went wrong, as a search that found nothing
   error: "#ed8796",
-  // what says a check passed, as the health report's OK
+  // what says a thing is done or running, as the toast's mark and a widget's live dot
   passed: "#a6da95",
-  // what says a check passed with something to look at, as the health report's WARNING
+  // the warm colour among the swatches of the brief
   warned: "#eed49f",
-  // a bar as long as the time a skill was used, drawn to scale on the list of skills
-  time_bar: "#8aadf4",
   // a word of the language itself in code, as func and return
   code_keyword: "#c6a0f6",
   // text written into code, in its quotes

@@ -510,7 +510,7 @@ func openGraphTypeOf(kind document.PageKind) string {
 	switch kind {
 	case document.PagePost:
 		return articleType
-	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills,
+	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex,
 		document.PageBlog, document.PageBlogSeries:
 	}
 	return websiteType
@@ -543,9 +543,6 @@ func (writer PageWriter) block(block document.Block, depth int) templ.Component 
 		return writer.projectList(typed, depth)
 	case document.Contents:
 		return writer.contents(typed)
-	case document.Checks, document.Skills:
-		// only the hidden pages hold checks and the list of skills, and no host hands them to a page: one served
-		// with them would fail TestEveryPhraseReachesThePage
 	case document.List, document.Quote, document.Pause, document.Figure, document.Widget:
 		// a post's alone, which its article draws (post.go)
 	case document.Posts:

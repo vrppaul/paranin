@@ -136,7 +136,7 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 		chosen:     0,
 		positions:  nil,
 		actions:    normalActions(),
-		commands:   commands(buffers),
+		commands:   commands(),
 		places:     shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
 		keys:       keyState{mode: modeNormal, typing: "", topPending: false},
 		search:     searchState{begunAt: 0, query: "", shown: nil},

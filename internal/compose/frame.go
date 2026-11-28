@@ -500,7 +500,7 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 		gives = frame.sshPostGives
 	case document.PageBlog, document.PageBlogSeries:
 		gives = frame.sshBlogGives
-	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex, document.PageHealth, document.PageSkills:
+	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex:
 	}
 	return frame.CopyWords.Way(frame.SSHCommandTo(head), gives)
 }

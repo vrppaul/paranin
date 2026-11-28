@@ -48,10 +48,6 @@ const (
 	PageProject
 	// PageIndex is the site's index, the list of its pages an agent reads first; it has no slug
 	PageIndex
-	// PageHealth is the hidden health report, after Neovim's :checkhealth; it has no slug
-	PageHealth
-	// PageSkills is the hidden list of every skill, after lazy.nvim's :Lazy; it has no slug
-	PageSkills
 	// PagePost is a post of the blog, by its slug; it has no tabs
 	PagePost
 	// PageBlog is the blog's list, its posts by year, or a view of it filtered by a tag; it has no slug and no tabs
@@ -60,7 +56,7 @@ const (
 	PageBlogSeries
 )
 
-// PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, a hidden page, the blog's
+// PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's
 // list by year or by series; PageNone's, no page.
 func PageOf(kind PageKind) Page {
 	return Page{Kind: kind, Slug: "", Tab: "", Filter: "", Revision: "", Translation: Untranslated}
@@ -97,20 +93,20 @@ func (page Page) InBlog() bool {
 	switch page.Kind {
 	case PagePost, PageBlog, PageBlogSeries:
 		return true
-	case PageNone, PageResume, PageProject, PageIndex, PageHealth, PageSkills:
+	case PageNone, PageResume, PageProject, PageIndex:
 	}
 	return false
 }
 
 // OwnAddress is whether a page has an address of its own, which a link's preview shows (Head's Previewed and Indexed
 // name the pages that have none): a page a browser reads as a page of the site, but an older version of a post and a
-// filtered view, a view of the page it filters. No page, the index and the hidden pages are read by no browser as one.
+// filtered view, a view of the page it filters. No page and the index are read by no browser as one.
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
 	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries:
 		return page.Revision == "" && page.Filter == ""
-	case PageNone, PageIndex, PageHealth, PageSkills:
+	case PageNone, PageIndex:
 	}
 	return false
 }

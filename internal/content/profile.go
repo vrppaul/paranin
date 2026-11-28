@@ -16,16 +16,15 @@ const (
 
 // Profile is the résumé: who, what they did and made, what they can do, and how to reach them.
 type Profile struct {
-	Site        Site            `yaml:"site"`
-	Person      Person          `yaml:"person"`
-	Summary     string          `yaml:"summary"`
-	Facts       []Fact          `yaml:"facts"`
-	Experience  Experience      `yaml:"experience"`
-	Projects    Projects        `yaml:"projects"`
-	SkillGroups []SkillGroup    `yaml:"skill_groups"`
-	Languages   []Language      `yaml:"languages"`
-	Health      []HealthSection `yaml:"health"`
-	Contact     Contact         `yaml:"contact"`
+	Site        Site         `yaml:"site"`
+	Person      Person       `yaml:"person"`
+	Summary     string       `yaml:"summary"`
+	Facts       []Fact       `yaml:"facts"`
+	Experience  Experience   `yaml:"experience"`
+	Projects    Projects     `yaml:"projects"`
+	SkillGroups []SkillGroup `yaml:"skill_groups"`
+	Languages   []Language   `yaml:"languages"`
+	Contact     Contact      `yaml:"contact"`
 }
 
 // Site is where the résumé is found: its address, with no slash at the end, and the host a terminal reaches it at over
@@ -209,39 +208,6 @@ type Skill struct {
 // Language is a language the author speaks.
 type Language struct {
 	Name string `yaml:"name"`
-}
-
-// HealthSection groups the checks of the hidden :checkhealth report.
-type HealthSection struct {
-	Name   string        `yaml:"name"`
-	Checks []HealthCheck `yaml:"checks"`
-}
-
-// HealthCheck is one line of the report.
-type HealthCheck struct {
-	Level  Level  `yaml:"level"`
-	Text   string `yaml:"text"`
-	Advice string `yaml:"advice"`
-}
-
-// Level is how a health check reads.
-type Level string
-
-const (
-	LevelOK      Level = "ok"
-	LevelWarning Level = "warn"
-	LevelError   Level = "error"
-)
-
-// levels are the levels a check may read as, each named once. exhaustive holds the literal to every Level, so a
-// level added to the constants is added here too.
-func levels() map[Level]bool {
-	return map[Level]bool{LevelOK: true, LevelWarning: true, LevelError: true}
-}
-
-// IsKnown tells a level of one of the kinds the levels name.
-func (level Level) IsKnown() bool {
-	return levels()[level]
 }
 
 // Contact is what the contact form offers: what a message may be about, and the salary range it asks for.

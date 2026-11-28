@@ -121,7 +121,6 @@ are the author's, on Pavel's leave to choose. [FOUNDATION](FOUNDATION.md) §5.2.
 gains a greeting and the title of its opening, for the TUI Pavel chose to redo. Amended 2026-11-07, on Pavel's
 choice for a project's page in the TUI, and 2026-11-26 with the page he chose for a project: the head gains a project's
 part, what gets the project and what tells about it.
-Amended 2026-11-07, on Pavel's choice for the TUI's :Lazy: a skill carries its months beside how long.
 Amended 2026-11-20, on Pavel's choice that each tab is a page of its own, as in the TUI: a page of the site may
 name one of its tabs, shown alone. Amended 2026-11-22, with the posts' loader: `content` reads a post once.
 Amended 2026-11-22, with the first post served: the posts' blocks and spans, a footnote as a note where a line cites
@@ -243,7 +242,7 @@ and web routes.
 - **One document, every face.** `compose` turns content into documents: the
   résumé, a page for each project that has one, each post, the blog's list
   in its two groupings, by year and by series, the index of the
-  site that `llms.txt` lists, and the extras of the TUI and the vim mode.
+  site that `llms.txt` lists.
   Every face draws them, the HTML page included, each part in a layout of its
   own; no face picks the facts or their order again. `compose` is a function
   of a snapshot and of its audience (amended 2026-11-23): the moment they
@@ -365,16 +364,6 @@ and web routes.
     reads the field;
   - the index's: contents, the pages a document leads to, each by its title
     and a line on what it is, which `llms.txt` lists;
-  - the health report's: checks, a group of them under its name, each check
-    at a level (OK, a warning, an error) with what it says and its advice;
-  - the skill list's: skills, every skill in one list, each with its name,
-    how long and, where that is a span, in months, where it was proven,
-    and whether the author is still learning it (amended 2026-11-07, for
-    the TUI's :Lazy the owner chose: `content` reads a duration when the
-    profile loads, a span, `side`, `learning` or a gap, and refuses one it
-    cannot read, and `learning` on a skill whose `learning` is not true;
-    `compose` writes a span and a gap as the profile does, and `side` and
-    `learning` in the site's words, as it writes `current`);
   - a widget (amended 2026-11-24, with the widget block), an island a post
     shows as a block of its own: the component of `web/src/widgets` it
     names, its alt text, its caption, and the live one, the post's page at
@@ -671,8 +660,8 @@ and web routes.
   `/blog/<slug>#<heading>`), so the markdown face
   links to markdown and the TUI can open the page in a buffer. A tab is
   named by its title (`document.SlugOf`).
-- **The islands' text is a document's too.** The extras of the TUI and the
-  vim mode (`:checkhealth`, `:Lazy`, `:hire`) are documents, which the page
+- **The islands' text is a document's too.** The extra of the vim mode
+  (`:hire`) is a document, which the page
   draws on the server for the island to show. What no person reads comes
   typed: a widget's props, each widget's own type (the salary range's
   numbers), and a record `compose` makes for JSON-LD
@@ -687,7 +676,7 @@ and web routes.
   format with the first link that names one, and a section of a page as a
   link's target with a post's links inside the site (2026-11-23); project
   pages and the index with `face/text`, the first face to serve them; the
-  extras with `face/tui`, and the head's greeting with its redesign
+  head's greeting with its redesign
   (2026-11-06), a project's tags and repository with its page
   there (2026-11-07), the entry's and the facts' kinds and the five
   sections with the owner's word (2026-11-15); the records for JSON-LD,

@@ -51,7 +51,7 @@ func PlacesOf(composed Document) []Place {
 		return slices.Concat(headingPlaces(head.Page, composed.Blocks), partPlaces(head.Post), versionPlaces(head.Version), languagePlaces(head.Languages))
 	case PageBlog, PageBlogSeries:
 		return listPlaces(head, composed.Blocks)
-	case PageNone, PageResume, PageProject, PageIndex, PageHealth, PageSkills:
+	case PageNone, PageResume, PageProject, PageIndex:
 	}
 	return nil
 }

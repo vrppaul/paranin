@@ -226,29 +226,6 @@ languages:
   - {name: Czech}
   - {name: Russian}
 
-health:
-  - name: experience
-    checks:
-      - {level: ok, text: "Python: Blindspot Solutions, Seznam.cz, two open-source tools"}
-      - {level: ok, text: Services built from first idea to production at Seznam.cz}
-      - {level: ok, text: Kubernetes support added to existing services at Seznam.cz}
-      - {level: ok, text: "Machine learning: NLP and optimisation at Blindspot Solutions"}
-  - name: tooling
-    checks:
-      - {level: ok, text: "claude-review: code review for AI coding agents"}
-      - {level: ok, text: "semantic-code-mcp: semantic code search over MCP"}
-      - {level: ok, text: "paranin: this résumé as an SSH app"}
-  - name: design
-    checks:
-      - {level: ok, text: "UX designer at Česká spořitelna, 2017–2018"}
-  - name: languages
-    checks:
-      - {level: ok, text: "English, Czech: full professional"}
-      - {level: ok, text: "Russian: native"}
-  - name: growing
-    checks:
-      - {level: warn, text: "Go: learning now", advice: this site's SSH app is written in it}
-
 contact:
   about: [A role, A contract, A project, Something else]
   salary:

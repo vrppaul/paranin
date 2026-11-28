@@ -68,7 +68,7 @@ func viewTabsOf(documents []document.Document, buffers map[document.Page][]tab) 
 		filtered, _ := view.Unfiltered()
 		whole, _ := filtered.Whole()
 		shown := buffers[whole][slices.IndexFunc(buffers[whole], func(shown tab) bool { return shown.slug == filtered.Tab })]
-		shown.body, shown.view = sectionBody(whole.Kind, held.Blocks), view
+		shown.body, shown.view = titledSection{blocks: held.Blocks}, view
 		views[view] = shown
 	}
 	return views

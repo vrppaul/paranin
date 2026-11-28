@@ -120,24 +120,18 @@ colours:
     light: "#d10e39"
     dark: "#ed8796"
     basic: 1
-    # small text, which WCAG asks to read at 4.5:1: the TUI's failed check on the page's ground, a refused command on
-    # the command line
+    # small text, which WCAG asks to read at 4.5:1: a refused command on the command line
     least_contrast: {ratio: 4.5, over: [background, sunk]}
   - name: passed
-    about: what says a check passed, as the health report's OK
+    about: what says a thing is done or running, as the toast's mark and a widget's live dot
     light: "#40a02b"
     dark: "#a6da95"
     basic: 2
   - name: warned
-    about: what says a check passed with something to look at, as the health report's WARNING
+    about: the warm colour among the swatches of the brief
     light: "#df8e1d"
     dark: "#eed49f"
     basic: 3
-  - name: time_bar
-    about: a bar as long as the time a skill was used, drawn to scale on the list of skills
-    light: "#1e66f5"
-    dark: "#8aadf4"
-    basic: 4
   # The kinds of word in code, each in the hue Catppuccin's own style guide gives it. In Latte each hue is darkened
   # along OKLCH lightness, its hue and chroma kept, just enough to read as small text on sunk, the code block's ground.
   # A comment and punctuation are faint, what a reader may pass over; every other word the text's colour

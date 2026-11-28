@@ -41,12 +41,6 @@ const (
 	kindCode
 	// kindCursor is the site's cursor after the head's title
 	kindCursor
-	// kindPassed says a check passed
-	kindPassed
-	// kindWarned says a check passed with something to look at
-	kindWarned
-	// kindFailed says a check failed
-	kindFailed
 	// kindName is the author's name, its colours going from the accent to the host's along it
 	kindName
 	// kindHeading is a tab's title over its page, which the paint draws as it draws the name, a kind of its own since
@@ -72,8 +66,6 @@ const (
 	kindRepository
 	// kindPrompt is the mark before a command a reader may run, as a shell's prompt ends in
 	kindPrompt
-	// kindBar is a bar as long as the months a skill was used, on the list of skills
-	kindBar
 	// kindEmphasis is text a post stresses, as a voice would
 	kindEmphasis
 	// kindChosen is the one chosen of a few ways to show a thing, as the grouping the blog's list is shown in

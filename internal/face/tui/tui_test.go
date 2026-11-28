@@ -874,10 +874,6 @@ func TestASectionStandsUnderItsTitle(test *testing.T) {
 		{name: "a page too short for the banner", model: pressed(test, fixtureModel(test, commonWidth, shorterThanABanner), toExperience()...), title: "Experience", titleAsText: true},
 		{name: "a page tall enough for the banner holds no title as text", model: pressed(test, fixtureModel(test, commonWidth, tallEnoughForABanner), toExperience()...), title: "Experience", titleAsText: false},
 		{name: "a short screen", model: pressed(test, fixtureModel(test, phoneWidth, shortHeight), toExperience()...), title: "Experience", titleAsText: false},
-		{
-			name: "a section of another page", title: "Growing", titleAsText: false,
-			model: pressed(test, commanded(test, handHealth(test, phoneWidth, tallHeight, "Growing"), "checkhealth"), "l"),
-		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -1039,10 +1035,9 @@ func TestTheQuitKeysEndTheSession(test *testing.T) {
 }
 
 // Every phrase of a page's tabs reaches the TUI on one tab or another: of the résumé and of a project's page, so a
-// terminal reader reads every fact a browser reader reads, and of the health report and the list of skills
-// :checkhealth and :Lazy show, each at any width. A word wider than a narrow terminal breaks across lines, so the
-// phrases are read
-// with every space and break taken out. The screen is read row by row, so the résumé is read where it is narrow:
+// terminal reader reads every fact a browser reader reads, each at any width. A word wider than a narrow terminal
+// breaks across lines, so the phrases are read with every space and break taken out. The screen is read row by row, so
+// the résumé is read where it is narrow:
 // wider, its brief stands beside the name, and a row holds a piece of each. Its opening shows two phrases by its form
 // (ADR-0003): the address heads the brief without its label, and the facts stand in the brief without their
 // section's title. A tab's title the page draws in the titles' font, or not at all on the opening, reaches the reader
@@ -1073,22 +1068,6 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 			name: "a project's page", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}),
 			model:  commanded(test, sessionModel(snapshot, narrowWidth, tallHeight), "e tidy-tool"),
 			byForm: []string{"repository", "https://github.test/mira/tidy", "Why"},
-		},
-		{
-			name: "the health report", shown: compose.Health(snapshot),
-			model: commanded(test, sessionModel(snapshot, commonWidth, tallHeight), "checkhealth"), byForm: nil,
-		},
-		{
-			name: "the health report, narrow", shown: compose.Health(snapshot),
-			model: commanded(test, sessionModel(snapshot, narrowWidth, tallHeight), "checkhealth"), byForm: nil,
-		},
-		{
-			name: "the list of skills", shown: compose.Skills(snapshot),
-			model: commanded(test, sessionModel(snapshot, commonWidth, tallHeight), "Lazy"), byForm: []string{"Skills"},
-		},
-		{
-			name: "the list of skills, narrow", shown: compose.Skills(snapshot),
-			model: commanded(test, sessionModel(snapshot, narrowWidth, tallHeight), "Lazy"), byForm: []string{"Skills"},
 		},
 		{
 			name: "the blog's list", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
@@ -1221,7 +1200,7 @@ func sessionModel(snapshot *content.Snapshot, width, height int) Model {
 // lists, filtered or not, and its posts, with the site's words in each and its site.
 func sessionDrawing(snapshot *content.Snapshot, drafts bool) Drawing {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: drafts})
-	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages), compose.Extras(snapshot))
+	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages))
 	for _, blog := range site.Blogs() {
 		documents = append(documents, blog.Served()...)
 	}
@@ -1233,15 +1212,6 @@ func sessionDrawing(snapshot *content.Snapshot, drafts bool) Drawing {
 func handModel(test *testing.T, width, height int, documents ...document.Document) Model {
 	snapshot := fixtures.LoadedContent(test)
 	return New(Drawing{Documents: documents, Frames: sessionDrawing(snapshot, false).Frames, Site: fixtures.Site(snapshot)}, "", width, height, fixtures.Day())
-}
-
-// handHealth is a session on a résumé of nothing and a health report a test builds by hand, of one section under a
-// title.
-func handHealth(test *testing.T, width, height int, title string) Model {
-	resume := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, nil), Blocks: nil}
-	section := document.Section{Title: textOf(title), Blocks: []document.Block{document.Paragraph{Spans: textOf("Learning Go")}}}
-	report := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageHealth, Slug: "", Tab: ""}, textOf("health")), Blocks: []document.Block{section}}
-	return handModel(test, width, height, resume, report)
 }
 
 // foldAloneResume is a session on a roomy screen on a résumé a test builds by hand whose experience, under a line,

@@ -41,7 +41,7 @@ func (gathering *noteGathering) block(block Block) {
 		gathering.blocks(typed.Blocks)
 	case Reference:
 		gathering.blocks(typed.Blocks())
-	case CodeBlock, Pause, Figure, Widget, Facts, Experience, Points, Side, Clip, ProjectList, Contents, Checks, Skills,
+	case CodeBlock, Pause, Figure, Widget, Facts, Experience, Points, Side, Clip, ProjectList, Contents,
 		Posts:
 		// a post's body alone cites notes, and it is made of none of these but code, pauses, figures and widgets, which
 		// hold no spans

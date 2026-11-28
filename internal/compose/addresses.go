@@ -235,8 +235,7 @@ func anchorsAmong(blocks []document.Block) []string {
 			anchors = append(anchors, anchorsAmong(typed.Blocks())...)
 		case document.Paragraph, document.Table, document.CodeBlock, document.List, document.Quote, document.Pause, document.Figure,
 			document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.ProjectList,
-			document.Contents,
-			document.Checks, document.Skills, document.Posts:
+			document.Contents, document.Posts:
 			// a widget stands as a block of the post's own, never inside a quote or a list's item, and no other block
 			// takes an anchor
 		}

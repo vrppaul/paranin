@@ -16,7 +16,7 @@ The rules for Go are in `.claude/rules/go.md`.
 - n and N, naming another match, paint again only the lines of the match named before and of the one named now.
 - On a tab with links, the blog's list and the résumé's first screen, projects and experience, j, k or a move that takes the page from the link chosen, choosing another, paint again only the lines of the link left and of the one chosen.
 - Enter on a link to a tab of the page shown chooses the tab, as its digit does, and lays out and paints nothing.
-- Showing another buffer, by `:e`, `:checkhealth` or `:Lazy`, by Enter on a link to another page, or by the key `q` or `:q` on any page but the résumé, lays out and paints the buffer shown, once.
+- Showing another buffer, by `:e`, by Enter on a link to another page, or by the key `q` or `:q` on any page but the résumé, lays out and paints the buffer shown, once.
 - A tab shown before a buffer is shown, and still shown after, keeps its layout and its paint.
 - A click or a step of the wheel does what the key it stands for does, and lays out and paints no more than that key.
 - Where each part of the footer stands, and where a click on it goes, is worked out as the footer is painted, never at a click.
@@ -25,5 +25,3 @@ The rules for Go are in `.claude/rules/go.md`.
 - With sixteen colours or none, what colour alone would tell is told by reversing or underlining as well.
 - The facts and the site's words come from the document.
 - The TUI's own words are its frame's, as Neovim's and tmux's are: the ruler, the footer's marks round the session and the tabs, the keys it names, the kinds its menu names, `help`.
-- On the page the TUI's own words are only Neovim's for a value the document types: `:checkhealth`'s levels (`OK`, `WARNING`, `ERROR`) and `ADVICE:`.
-- The page may count `:checkhealth`'s checks by level in those words, as `4 OK · 1 WARNING`: no other word of the TUI's stands with the counts.

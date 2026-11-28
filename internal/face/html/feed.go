@@ -67,7 +67,7 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		return writer.feedWidget(typed)
 	case document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.Reference,
 		document.ProjectList,
-		document.Contents, document.Checks, document.Skills, document.Posts:
+		document.Contents, document.Posts:
 		// a post's body holds none of the résumé's blocks, a project's, the index's or the list's
 	}
 	return templ.NopComponent

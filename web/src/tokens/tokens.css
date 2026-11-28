@@ -33,12 +33,10 @@
   --on-accent: light-dark(#24273a, #24273a);
   /* what says something went wrong, as a search that found nothing */
   --error: light-dark(#d10e39, #ed8796);
-  /* what says a check passed, as the health report's OK */
+  /* what says a thing is done or running, as the toast's mark and a widget's live dot */
   --passed: light-dark(#40a02b, #a6da95);
-  /* what says a check passed with something to look at, as the health report's WARNING */
+  /* the warm colour among the swatches of the brief */
   --warned: light-dark(#df8e1d, #eed49f);
-  /* a bar as long as the time a skill was used, drawn to scale on the list of skills */
-  --time-bar: light-dark(#1e66f5, #8aadf4);
   /* a word of the language itself in code, as func and return */
   --code-keyword: light-dark(#8738ee, #c6a0f6);
   /* text written into code, in its quotes */

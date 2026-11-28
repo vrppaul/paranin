@@ -16,9 +16,6 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// What separates the places a skill was proven, written in one text
-const listSeparator = ", "
-
 // Composed is a page a person reads, as compose makes it: its document, its tabs past the opening, each a document
 // alone, the views of its tabs, and its record, made together so none is ever without the others.
 type Composed struct {
@@ -610,18 +607,6 @@ func projectRepository(project content.Project, words content.Words) *document.R
 		return nil
 	}
 	return &document.Repository{Label: words.Text(content.WordRepository), Address: document.Address{URL: project.Repo}}
-}
-
-// listedSkill is a skill as the hidden list of skills holds it: its name, how long in text and in months, the places it
-// was proven in one text, and whether the author is still learning it.
-func listedSkill(skill content.Skill, words content.Words) document.Skill {
-	return document.Skill{
-		Name:     markedSpans(skill.Name),
-		Duration: durationSpans(skill.Duration, words),
-		Months:   skill.Duration.Months(),
-		Sources:  markedSpans(strings.Join(skill.Sources, listSeparator)),
-		Learning: skill.Learning,
-	}
 }
 
 // durationSpans are how long a skill was used, by every kind a snapshot holds: a span as written, a gap as a gap

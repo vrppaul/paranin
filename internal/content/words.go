@@ -21,7 +21,7 @@ import (
 // to write to the author, the
 // end of what still goes on, how long a skill was used where it was used on the side or is still being learnt, the gap
 // a role's technologies stand as where no skill names its company, the way back to every role from the experience
-// filtered by a technology, the title of the TUI's health report, or a word of
+// filtered by a technology, or a word of
 // the page's frame: the name of its theme button, a command's button that copies it: the word on it and the word it
 // turns to once it has, the first screen's button that writes to the author, the word on a project's clip that plays
 // it, the word that folds a role's description away again, what each way a terminal reaches the site gives, which its
@@ -65,7 +65,6 @@ const (
 	WordTechnologiesToFill
 	WordAllRoles
 	WordResume
-	WordHealth
 	WordDarkTheme
 	WordCopy
 	WordCopied
@@ -212,7 +211,6 @@ func wordKeys() map[Word]string {
 		WordTechnologiesToFill: "technologies_to_fill",
 		WordAllRoles:           "all_roles",
 		WordResume:             "resume",
-		WordHealth:             "health",
 		WordDarkTheme:          "dark_theme",
 		WordCopy:               "copy",
 		WordCopied:             "copied",

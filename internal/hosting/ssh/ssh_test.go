@@ -416,10 +416,10 @@ func TestASessionStartedInTimeOutlivesItsTimeToStart(test *testing.T) {
 		output, input := openTerminal(test, session, commonTerminal())
 		readUntil(test, output, lastTab)
 		time.Sleep(openingTimeout)
-		if _, err := io.WriteString(input, ":checkhealth\r"); err != nil {
-			test.Fatalf("type :checkhealth past the time to start = %v, want the session open", err)
+		if _, err := io.WriteString(input, ":e tidy-tool\r"); err != nil {
+			test.Fatalf("type :e tidy-tool past the time to start = %v, want the session open", err)
 		}
-		readUntil(test, output, "no tests yet")
+		readUntil(test, output, "tidies files")
 		closeClient(client, session)
 		if err := server.Shutdown(test.Context()); err != nil {
 			test.Errorf("Shutdown after the session closed = %v, want the server stopped", err)
@@ -461,10 +461,10 @@ func TestAFloodOfInputReachesTheTUIAtAReadersPace(test *testing.T) {
 				output, input := openTerminal(test, session, commonTerminal())
 				readUntil(test, output, lastTab)
 				flooded := time.Now()
-				if _, err := io.WriteString(input, testCase.flood+":checkhealth\r"); err != nil {
+				if _, err := io.WriteString(input, testCase.flood+":e tidy-tool\r"); err != nil {
 					test.Fatalf("send a flood of %s = %v, want it taken", testCase.name, err)
 				}
-				readUntil(test, output, "no tests yet")
+				readUntil(test, output, "tidies files")
 				paced := time.Duration(len(testCase.flood)-ordinaryPaste) * time.Second / readersPace
 				if taken := time.Since(flooded); taken < paced {
 					test.Errorf("a flood of %d bytes of %s took %s to reach the TUI, want %s at least", len(testCase.flood),
@@ -495,10 +495,10 @@ func TestAnOrdinaryPasteReachesTheTUIAtOnce(test *testing.T) {
 		readUntil(test, output, lastTab)
 		pasted := time.Now()
 		paste := pasteOpens + strings.Repeat(floodKey, ordinaryPaste-pasteRoom) + pasteCloses
-		if _, err := io.WriteString(input, paste+":checkhealth\r"); err != nil {
+		if _, err := io.WriteString(input, paste+":e tidy-tool\r"); err != nil {
 			test.Fatalf("paste %d bytes = %v, want them taken", len(paste), err)
 		}
-		readUntil(test, output, "no tests yet")
+		readUntil(test, output, "tidies files")
 		if taken := time.Since(pasted); taken > pasteDelay {
 			test.Errorf("a paste of %d bytes took %s to reach the TUI, want %s at most", len(paste), taken, pasteDelay)
 		}
@@ -571,15 +571,15 @@ func TestTheServersSignalLeavesItsSessionsOpen(test *testing.T) {
 	readUntil(test, output, "Kept the queue")
 }
 
-// A session opens the health report with :checkhealth: the server hands the TUI the extras beside the site's pages.
-func TestASessionOpensTheHealthReport(test *testing.T) {
+// A session opens a project's page with :e: the server hands the TUI the projects' pages beside the site's others.
+func TestASessionOpensAProjectsPage(test *testing.T) {
 	address := serving(test, slog.New(slog.DiscardHandler))
 	output, input := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
 	readUntil(test, output, lastTab)
-	if _, err := io.WriteString(input, ":checkhealth\r"); err != nil {
-		test.Fatalf("type :checkhealth = %v, want the session open", err)
+	if _, err := io.WriteString(input, ":e tidy-tool\r"); err != nil {
+		test.Fatalf("type :e tidy-tool = %v, want the session open", err)
 	}
-	readUntil(test, output, "no tests yet")
+	readUntil(test, output, "tidies files")
 }
 
 // A session with no terminal is refused, and a command sent with it is never run: the server is a kiosk, not a

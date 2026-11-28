@@ -29,7 +29,7 @@ type Paragraph struct {
 }
 
 // Table is rows of cells, each column one kind of value, under a header that names each column where the table has
-// one: a post's table may, a skill group's has none. A row's first cell names the row.
+// one: a post's table may. A row's first cell names the row.
 type Table struct {
 	// Header is the row naming the columns; a row of no cells where the table has none
 	Header Row
@@ -234,8 +234,7 @@ func (technology Technology) Filters() bool {
 	return technology.View.Kind != PageNone
 }
 
-// UsedTechnology is a technology the experience puts forward, and how long it was used, as the skills' list writes a
-// duration.
+// UsedTechnology is a technology the experience puts forward, and how long it was used.
 type UsedTechnology struct {
 	Technology Technology
 	Used       []Span
@@ -403,53 +402,6 @@ type Listing struct {
 	Note   []Span
 }
 
-// Checks are a group of checks under the group's name: the hidden health report holds its checks so, as Neovim's
-// :checkhealth does.
-type Checks struct {
-	Title []Span
-	List  []Check
-}
-
-// Check is one line of a report: how it reads, what it says, and the advice on it, empty where it has none.
-type Check struct {
-	Level  CheckLevel
-	Spans  []Span
-	Advice []Span
-}
-
-// CheckLevel is how a check reads. The levels rise from a check that passed to one that failed, and a face that
-// lists them lists them in that order: a level added takes its place in it.
-type CheckLevel int
-
-const (
-	// The zero level names none
-	_ CheckLevel = iota
-	// CheckOK is a check that passed
-	CheckOK
-	// CheckWarning is a check that passed with something to look at
-	CheckWarning
-	// CheckError is a check that failed
-	CheckError
-)
-
-// Skills are every skill of the author in one list, as lazy.nvim lists its plugins: the hidden list of skills holds
-// them so.
-type Skills struct {
-	List []Skill
-}
-
-// Skill is one skill of the list: its name, how long, where it was proven, and whether the author is still learning
-// it.
-type Skill struct {
-	Name     []Span
-	Duration []Span
-	// Months is how long the author used it, where the profile writes a span; 0 where it writes none: for a skill
-	// used on the side, one still being learnt, or a gap still to fill
-	Months   int
-	Sources  []Span
-	Learning bool
-}
-
 func (Section) block()     {}
 func (Paragraph) block()   {}
 func (Table) block()       {}
@@ -467,5 +419,3 @@ func (Clip) block()        {}
 func (Reference) block()   {}
 func (ProjectList) block() {}
 func (Contents) block()    {}
-func (Checks) block()      {}
-func (Skills) block()      {}

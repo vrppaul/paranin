@@ -237,9 +237,6 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 			chunks = writer.listedPost(chunks, post, depth)
 		}
 		return chunks
-	case document.Checks, document.Skills:
-		// only the hidden pages hold checks and the list of skills, and no host hands them to a text face: a page
-		// served with them would fail TestEveryPhraseReachesEveryFormat
 	}
 	return chunks
 }

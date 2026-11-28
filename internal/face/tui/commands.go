@@ -23,22 +23,6 @@ const quitHint = "quit"
 // The command that opens a project's page, as Neovim's opens a file
 const editCommand = "e"
 
-// hiddenCommand is a command that shows a page the session may hold, kept from the places Tab goes round, as the
-// first version kept it hidden: its name, and the page.
-type hiddenCommand struct {
-	name string
-	page document.Page
-}
-
-// hiddenCommands are the commands that show the hidden pages: Neovim's :checkhealth its health report, and
-// lazy.nvim's :Lazy its list of plugins, here the list of skills.
-func hiddenCommands() []hiddenCommand {
-	return []hiddenCommand{
-		{name: "checkhealth", page: document.PageOf(document.PageHealth)},
-		{name: "Lazy", page: document.PageOf(document.PageSkills)},
-	}
-}
-
 // command is a command the command line runs, as Neovim's does, though Tab goes round none of them but :help, which
 // the menu shows as the place of the window of keys: the names it goes by; whether it takes an argument, which it needs
 // then; and what it does with the argument.
@@ -52,22 +36,14 @@ type command struct {
 type commandAction func(model Model, argument string) (Model, tea.Cmd)
 
 // commands are the commands the command line runs: Neovim's ways to close a window, as q closes it, and to quit, as
-// Ctrl+C does, its way to open a file, here a project's page by its slug, and its :help, here the window of keys; then
-// the hidden commands of the hidden pages the session holds, each showing its page in place of the one shown, as :e
-// does a project's.
-func commands(buffers map[document.Page][]tab) []command {
-	known := []command{
+// Ctrl+C does, its way to open a file, here a project's page by its slug, and its :help, here the window of keys.
+func commands() []command {
+	return []command{
 		{names: []string{"q", "quit", "q!"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.closed() }},
 		{names: []string{"qa"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.quit() }},
 		{names: []string{editCommand, "edit"}, takesArgument: true, act: Model.edit},
 		{names: []string{keysPlace}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.openKeys() }},
 	}
-	for _, hidden := range hiddenCommands() {
-		if _, held := buffers[hidden.page]; held {
-			known = append(known, command{names: []string{hidden.name}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.showing(hidden.page), nil }})
-		}
-	}
-	return known
 }
 
 // completion is a place or a page Tab goes round on the command line: what it writes there where it chooses it, the

@@ -113,9 +113,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			// terminal's own ground
 			kindCode:    panel.Foreground(colour(look.ColourText)).Reverse(fewColours),
 			kindCursor:  plain.Foreground(colour(look.ColourAccent)),
-			kindPassed:  plain.Foreground(colour(look.ColourPassed)),
-			kindWarned:  plain.Foreground(colour(look.ColourWarned)),
-			kindFailed:  plain.Foreground(colour(look.ColourError)),
 			kindName:    plain.Bold(true),
 			kindHeading: plain.Bold(true),
 			kindLabel:   plain.Foreground(colour(look.ColourLabel)).Bold(true),
@@ -130,7 +127,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindRepository: plain.Foreground(colour(look.ColourHost)).Bold(true),
 			kindPrompt:     plain.Foreground(colour(look.ColourPrompt)).Bold(true),
 			// a bar's cells and the mark of no measured time differ in shape, so they need no colour to tell them apart
-			kindBar:      plain.Foreground(colour(look.ColourTimeBar)).Bold(true),
 			kindEmphasis: plain.Foreground(colour(look.ColourText)).Italic(true),
 			// the way chosen reversed and bold, as the tab shown is
 			kindChosen:    plain.Foreground(colour(look.ColourText)).Bold(true).Reverse(true),
@@ -246,8 +242,8 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.gradient
 	case kindSwatch:
 		return paint.swatches
-	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindPassed, kindWarned, kindFailed, kindLabel,
-		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindBar, kindEmphasis,
+	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
+		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}

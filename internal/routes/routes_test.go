@@ -104,7 +104,7 @@ func TestALinkInsideThePageLeadsByItsPath(test *testing.T) {
 	}{
 		{name: "the résumé as the reader asks", target: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, format: FormatChosen, want: "/"},
 		{name: "a project's page in markdown", target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, format: FormatMarkdown, want: "/p/tidy-tool.md"},
-		{name: "a hidden page", target: document.Page{Kind: document.PageHealth, Slug: "", Tab: ""}, format: FormatChosen, want: ""},
+		{name: "no page", target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, format: FormatChosen, want: ""},
 		{
 			name: "a post's picture", target: document.File{Page: document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}, Name: "margin.png"},
 			format: FormatChosen, want: "/blog/reading-slowly/margin.png",
@@ -113,7 +113,7 @@ func TestALinkInsideThePageLeadsByItsPath(test *testing.T) {
 			name: "a heading of a post", target: document.Anchor{Page: document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}, Name: "in-a-terminal"},
 			format: FormatChosen, want: "/blog/reading-slowly#in-a-terminal",
 		},
-		{name: "a section of a hidden page", target: document.Anchor{Page: document.Page{Kind: document.PageHealth, Slug: "", Tab: ""}, Name: "go"}, format: FormatChosen, want: ""},
+		{name: "a section of no page", target: document.Anchor{Page: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, Name: "go"}, format: FormatChosen, want: ""},
 		{name: "an address outside the site", target: document.Address{URL: "https://github.test/mira"}, format: FormatChosen, want: "https://github.test/mira"},
 		{name: "a mailbox, under the scheme that writes to it", target: document.Mail{Address: "mira@example.test"}, format: FormatChosen, want: "mailto:mira@example.test"},
 		{name: "a series' feed", target: document.Feed{Series: "stint"}, format: FormatChosen, want: "/blog/series/stint.atom"},

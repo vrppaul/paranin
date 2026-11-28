@@ -36,7 +36,7 @@ Each decision carries one of three marks:
 | D14 | An initialism of two letters, written as Go writes it (`ID`, `IO`, `IP`, `OS`, `UI`, `VM`), is a word inside a name: `clientIP`, `uiState`. Alone it stays refused, but for `id` (D11). | 2026-11-01 |
 | D15 | Time is the `time` package's, in code and in tests; a test holds a moment or a wait inside `testing/synctest`. No `Clock` is handed to the parts. | 2026-11-01 |
 | D16 | The profile nests skills under their groups: a group is its title and its skills, each in its order. No key joins a skill to its group. | 2026-11-01 |
-| D17 | The content holds facts, not how a face shows them: the links' short keys and the salary slider's steps leave the profile. A face shows a link by its label; the form works its steps out of `min` and `soft_max` (the author's choice, on Pavel's leave to choose). | 2026-11-01 |
+| D17 | The content holds facts, not how a face shows them: the links' short keys and the salary's steps leave the profile. A face shows a link by its label; the form works its salary brackets out of `min` and `soft_max` (the author's choice, on Pavel's leave to choose; brackets in place of a slider, owner, 2026-11-28). | 2026-11-01 |
 | D18 | Nothing lands before its user: `document` and `compose` arrive in one chunk, `compose` making the résumé their first user; `routes` arrives with `face/text`, the first face to write an address; `look` and the token generator with `face/tui`, the first that needs a colour. | 2026-11-01 |
 | D19 | Every face draws the résumé, the project pages and the posts from one document model, the HTML page and the islands included. The document has the résumé's own kinds beside markdown's, and its kinds are a closed set every face switches over. Its parts, in ADR-0003, are the author's, on Pavel's leave to choose. | 2026-11-01 |
 | D20 | The layers of ADR-0003 are accepted. | 2026-11-01 |
@@ -232,7 +232,7 @@ app; paranin is a document first), and livereel's plain JS with JSDoc (D3).
 | C. Astro or another static generator | Pleasant to write articles (MDX) | A second brain outside Go; the TUI, man page and chat still need Go; every post a rebuild |
 
 Why A: the static part (the résumé, the prose of an article) is a document,
-and Go draws documents well. The interactive part (vim chrome, salary range,
+and Go draws documents well. The interactive part (vim chrome,
 chat, article widgets) is a set of islands, and they get a real
 framework. Svelte 5, because claude-review's page rules, eslint layers and
 `lib/ui` library carry over almost whole.
@@ -317,11 +317,11 @@ and `exactOptionalPropertyTypes`, Svelte 5.
 ```
 web/src/
   tokens/        colours.ts, tokens.css: generated from one source
-  domain/        pure TS, no DOM: vim motions and counts, the :command parser, search, the salary range
+  domain/        pure TS, no DOM: vim motions and counts, the :command parser, search
   dom/           what the page does to the document: find by data-part, focus, scroll
   ui/            the Svelte library: Button, Field, Range, Chip, Statusline…
   controllers/   behaviour over server markup: vim, theme, hint, form submit
-  islands/       what runs each island's component in its data-island, a post's widgets first; the site's own: VimChrome, SalaryRange, Chat
+  islands/       what runs each island's component in its data-island, a post's widgets first; the site's own: VimChrome, Chat
   kit/           the widget kit for articles: Stage (canvas, DPR, resize, reduced motion), play/pause/step, sliders
   widgets/       the articles' widgets, named for the whole site, as a post's block names one: PageCache.svelte, its props' schema beside it, PageCache.props.ts
   entries/       site.ts, holding the island registry: every widget's code by a lazy glob of widgets/

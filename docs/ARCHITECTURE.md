@@ -73,7 +73,8 @@ but our own (`script-src 'self'`).
 - Go draws every page, with **templ**: typed components the compiler checks.
 - What a reader works on in the browser is an **island of Svelte 5**,
   TypeScript in strict mode, mounted into server markup at a `data-island`:
-  the salary range, the chat, an article's widgets.
+  the chat, an article's widgets. The contact form is server markup and a
+  controller, its salary brackets radios with no island (owner, 2026-11-28).
   Behaviour over server markup that draws nothing of its own is a
   TypeScript controller, as the vim keys' command line is: the server draws
   its places, the controller shows those that fit.
@@ -380,8 +381,7 @@ and web routes.
     the widget's code and its props to the widget's schema (amended
     2026-11-24, with the props' schema; ADR-0004). Way weighed: the widgets
     kept beside the tree by their fenced blocks, as a link is, which every
-    reader of a post's code would have to tell from code. The form
-    and the salary range are widgets too, so `compose` places them;
+    reader of a post's code would have to tell from code;
   - the posts' (step 8): a list, in order from its first number or not,
     whose items hold blocks; a quote, holding blocks; code with its
     language, its text in runs of the kinds of word (below); a pause, a
@@ -663,8 +663,7 @@ and web routes.
 - **The islands' text is a document's too.** The extra of the vim mode
   (`:hire`) is a document, which the page
   draws on the server for the island to show. What no person reads comes
-  typed: a widget's props, each widget's own type (the salary range's
-  numbers), and a record `compose` makes for JSON-LD
+  typed: a widget's props, each widget's own type, and a record `compose` makes for JSON-LD
   and the sitemap's dates. No face imports `content`; depguard refuses it,
   from the first face on.
 - **What lands when.** The head, the résumé's blocks and its spans (text,

@@ -28,7 +28,7 @@ paths:
 
 - The cheapest level that sees the behaviour: a package's own test, with no network.
 - A behaviour that hangs on time — a date passed, a timeout, a debounce — runs inside `synctest.Test`, never against the real clock and never with a sleep.
-- The TUI is tested through its model: keys in, and out what a key did, the tab shown, the page opened, the line gone to, the command refused, never the screen's layout or words.
+- The TUI is tested through its model: keys in, and out what a key did, read off the screen where it tells it, the tab marked current, the page's name, the line gone to, a refusal's code; never its layout or the content's words.
 - A server is tested through its handler with `httptest`; a real socket only where the behaviour is the socket's.
 
 ## How a test is written

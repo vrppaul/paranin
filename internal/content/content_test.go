@@ -118,7 +118,9 @@ func TestEveryFaultSaysItsFieldAndProblem(test *testing.T) {
 		{name: "a salary from nothing", original: "min: 1000", replacement: "min: 0", want: "profile.yaml: contact.salary.min 0 is not above 0"},
 		{name: "a salary range upside down", original: "soft_max: 9000", replacement: "soft_max: 500", want: "profile.yaml: contact.salary.soft_max 500 is not above min, 1000"},
 		{name: "a salary range of no width", original: "soft_max: 9000", replacement: "soft_max: 1000", want: "profile.yaml: contact.salary.soft_max 1000 is not above min, 1000"},
+		{name: "a salary range too narrow for its brackets", original: "soft_max: 9000", replacement: "soft_max: 1003", want: "profile.yaml: contact.salary.soft_max 1003 is less than 4 above min, 1000, so the salary's brackets would share their low ends"},
 		{name: "a salary in no currency", original: "currencies: [EUR]", replacement: "currencies: []", want: "profile.yaml: contact.salary.currencies is empty"},
+		{name: "a salary asked for no choice", original: "for: a role", replacement: "for: a job", want: `profile.yaml: contact.salary.for "a job" is none of contact.about's choices`},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

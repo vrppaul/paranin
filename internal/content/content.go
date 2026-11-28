@@ -104,6 +104,7 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	if len(faults) > 0 {
 		return nil, faults
 	}
+	profile.Contact.Salary.Brackets = bracketsOf(profile.Contact.Salary)
 	editions := []Edition{}
 	for _, language := range translated {
 		editions = append(editions, Edition{Words: words[language], Posts: inspected.translations[language], Series: series.seriesIn(language)})

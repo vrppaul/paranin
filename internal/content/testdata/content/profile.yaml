@@ -117,6 +117,7 @@ languages:
 contact:
   about: [a role, a project]
   salary:
+    for: a role
     min: 1000
     soft_max: 9000
     currencies: [EUR]

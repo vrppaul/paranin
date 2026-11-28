@@ -229,6 +229,7 @@ languages:
 contact:
   about: [A role, A contract, A project, Something else]
   salary:
+    for: A role
     min: 100000
     soft_max: 300000
     currencies: [USD, EUR]

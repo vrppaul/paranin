@@ -216,11 +216,43 @@ type Contact struct {
 	Salary Salary   `yaml:"salary"`
 }
 
-// Salary is the range the form offers, in whole units of a currency per period. A maximum above SoftMax means no
-// upper limit. How far a slider moves is the form's own.
+// Salary is the range the form offers, in whole units of a currency per period, and the choice of what a message is
+// about that it is asked for. Past SoftMax the range has no upper limit. Brackets are the steps it is offered in,
+// lowest first, worked out as the content loads: the faces draw them and the inbox reads a choice of one against
+// them, so both offer the same.
 type Salary struct {
-	Min        int      `yaml:"min"`
-	SoftMax    int      `yaml:"soft_max"`
-	Currencies []string `yaml:"currencies"`
-	Period     string   `yaml:"period"`
+	For        string    `yaml:"for"`
+	Min        int       `yaml:"min"`
+	SoftMax    int       `yaml:"soft_max"`
+	Currencies []string  `yaml:"currencies"`
+	Period     string    `yaml:"period"`
+	Brackets   []Bracket `yaml:"-"`
+}
+
+// How many steps of equal width the salary's range is offered in from Min to SoftMax, before the one open past it
+// (D17)
+const closedBrackets = 4
+
+// Bracket is one step of the salary's range: from Low to High, or from Low up with no end where High is zero.
+type Bracket struct {
+	Low  int
+	High int
+}
+
+// IsOpen is whether a bracket runs from its low end up with no end, past the range's soft maximum.
+func (bracket Bracket) IsOpen() bool {
+	return bracket.High == 0
+}
+
+// bracketsOf are the steps a salary's range is offered in: closedBrackets of equal width from its minimum to its soft
+// maximum, and one open past it.
+func bracketsOf(salary Salary) []Bracket {
+	span := salary.SoftMax - salary.Min
+	brackets := make([]Bracket, 0, closedBrackets+1)
+	for step := range closedBrackets {
+		low := salary.Min + span*step/closedBrackets
+		high := salary.Min + span*(step+1)/closedBrackets
+		brackets = append(brackets, Bracket{Low: low, High: high})
+	}
+	return append(brackets, Bracket{Low: salary.SoftMax, High: 0})
 }

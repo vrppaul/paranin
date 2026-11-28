@@ -46,6 +46,8 @@ const (
 	noneOfProblem              = "%q is none of %s"
 	positiveProblem            = "%d is not above 0"
 	rangeProblem               = "%d is not above min, %d"
+	narrowProblem              = "%d is less than %d above min, %d, so the salary's brackets would share their low ends"
+	noChoiceProblem            = "%q is none of contact.about's choices"
 	unknownWordProblem         = "is no word of the site"
 	placeProblem               = "%q writes its place, %s, %d times, where its values ask for %d"
 	textProblem                = "is no text: a word or a phrase of the site is written as one"
@@ -138,6 +140,9 @@ const kindSeparator = ", "
 
 // The field of the site's address, which two checks read
 const baseAddressField = "site.base_url"
+
+// The field of the salary's soft maximum, which two checks read
+const softMaxField = "contact.salary.soft_max"
 
 // Where a project stands in the profile, by its index in the projects' list
 const projectPlaceFormat = "projects.list[%d]"
@@ -241,7 +246,7 @@ func inspectProfile(profile Profile) Faults {
 	inspectExperience(inspection, profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
-	inspectSalary(inspection, profile.Contact.Salary)
+	inspectContact(inspection, profile.Contact)
 	return inspection.faults
 }
 
@@ -527,12 +532,19 @@ func kindList[Kind ~string](kinds map[Kind]bool) string {
 	return strings.Join(words, kindSeparator)
 }
 
-func inspectSalary(inspection *inspection, salary Salary) {
+func inspectContact(inspection *inspection, contact Contact) {
+	salary := contact.Salary
+	if !slices.Contains(contact.About, salary.For) {
+		inspection.add("contact.salary.for", noChoiceProblem, salary.For)
+	}
 	if salary.Min <= 0 {
 		inspection.add("contact.salary.min", positiveProblem, salary.Min)
 	}
-	if salary.SoftMax <= salary.Min {
-		inspection.add("contact.salary.soft_max", rangeProblem, salary.SoftMax, salary.Min)
+	switch {
+	case salary.SoftMax <= salary.Min:
+		inspection.add(softMaxField, rangeProblem, salary.SoftMax, salary.Min)
+	case salary.SoftMax-salary.Min < closedBrackets:
+		inspection.add(softMaxField, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
 	}
 	if len(salary.Currencies) == 0 {
 		inspection.add("contact.salary.currencies", emptyProblem)

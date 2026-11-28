@@ -53,7 +53,7 @@ func readScreenShareToken(token screenShareToken, named map[string]bool) (readSc
 		return readScreenShare{}, err
 	}
 	if percent > wholeScreen {
-		return readScreenShare{}, fmt.Errorf("%w: %q has the %s %d, which is more than the whole screen", errTokens, token.Name, percentKey, percent)
+		return readScreenShare{}, fmt.Errorf("%w: %w: %q has the %s %d, which is more than the whole screen", errTokens, errShareBeyondScreen, token.Name, percentKey, percent)
 	}
 	return readScreenShare{name: token.Name, about: token.About, percent: percent}, nil
 }

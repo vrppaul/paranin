@@ -33,6 +33,7 @@ var (
 	errUnknownGround = errors.New("a least contrast over a ground the file does not name")
 	errNoGround      = errors.New("a least contrast over no ground")
 	errRatioBeyond   = errors.New("a least contrast no two colours have")
+	errUnderContrast = errors.New("a colour that reads under its least contrast")
 )
 
 // contrastToken is the least contrast a colour needs as the file writes it: the ratio, and the grounds it needs it
@@ -65,8 +66,8 @@ func (fault underContrast) Error() string {
 		errTokens, fault.colour, fault.reads, fault.ground, fault.theme, fault.needs)
 }
 
-func (fault underContrast) Unwrap() error {
-	return errTokens
+func (fault underContrast) Unwrap() []error {
+	return []error{errTokens, errUnderContrast}
 }
 
 // readLeastContrast reads the least contrast a colour needs, none where the file writes none: a ratio no two colours

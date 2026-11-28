@@ -11,6 +11,21 @@ import (
 	"unicode"
 )
 
+// The faults of a face and its files
+var (
+	errNoFace         = errors.New("a page with no face")
+	errNoFamily       = errors.New("a face with no family")
+	errBadFamily      = errors.New("a family that is no name of letters, digits, hyphens and spaces")
+	errGenericFamily  = errors.New("a face's file of a generic family")
+	errBadFilePath    = errors.New("a face's file that is no path inside the tokens' folder")
+	errNotWoff2       = errors.New("a face's file that is no woff2")
+	errBadWeight      = errors.New("a weight no face is drawn in")
+	errUnknownFace    = errors.New("a text style drawn in no face of the file")
+	errTwoFiles       = errors.New("two files of one weight and slant")
+	errUnusedWeight   = errors.New("a file of a weight no text style is drawn in")
+	errNoFileOfWeight = errors.New("a text style's weight the face has no file of")
+)
+
 // How a family is written in the stylesheet: its name quoted, unless it is one of CSS's generic families, a word
 // CSS knows, which quoted would name a face of that name; the names parted by commas
 const (
@@ -111,7 +126,7 @@ func readFaces(written []faceToken, named map[string]bool) ([]readFace, error) {
 		return nil, err
 	}
 	if len(faces) == 0 {
-		return nil, fmt.Errorf("%w: the page has no face", errTokens)
+		return nil, fmt.Errorf("%w: %w: the page has no face", errTokens, errNoFace)
 	}
 	return faces, nil
 }
@@ -126,7 +141,7 @@ func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 		return readFace{}, err
 	}
 	if first := token.Families[0]; len(token.Files) > 0 && isGenericFamily(first) {
-		return readFace{}, fmt.Errorf("%w: %q is a generic family, which no file is a face of", errTokens, first)
+		return readFace{}, fmt.Errorf("%w: %w: %q is a generic family, which no file is a face of", errTokens, errGenericFamily, first)
 	}
 	files := make([]readFaceFile, 0, len(token.Files))
 	for _, written := range token.Files {
@@ -143,11 +158,11 @@ func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 // spaces, so no name can close the quotes the stylesheet writes it in.
 func checkFamilies(face string, families []string) error {
 	if len(families) == 0 {
-		return fmt.Errorf("%w: the face %q has no family", errTokens, face)
+		return fmt.Errorf("%w: %w: the face %q has no family", errTokens, errNoFamily, face)
 	}
 	for _, family := range families {
 		if family == "" || strings.ContainsFunc(family, isNoFamilyLetter) {
-			return fmt.Errorf("%w: the face's family %q is no name of letters, digits, hyphens and spaces", errTokens, family)
+			return fmt.Errorf("%w: %w: the face's family %q is no name of letters, digits, hyphens and spaces", errTokens, errBadFamily, family)
 		}
 	}
 	return nil
@@ -165,11 +180,11 @@ func readFaceFileToken(token faceFileToken) (readFaceFile, error) {
 		return readFaceFile{}, err
 	}
 	if !fs.ValidPath(token.Path) || strings.ContainsFunc(token.Path, isNoPathLetter) {
-		return readFaceFile{}, fmt.Errorf("%w: the face's file %q is no path inside the tokens' folder of letters, digits, "+
-			"hyphens, underscores, dots and slashes", errTokens, token.Path)
+		return readFaceFile{}, fmt.Errorf("%w: %w: the face's file %q is no path inside the tokens' folder of letters, digits, "+
+			"hyphens, underscores, dots and slashes", errTokens, errBadFilePath, token.Path)
 	}
 	if path.Ext(token.Path) != faceFileEnding {
-		return readFaceFile{}, fmt.Errorf("%w: the face's file %q is no woff2", errTokens, token.Path)
+		return readFaceFile{}, fmt.Errorf("%w: %w: the face's file %q is no woff2", errTokens, errNotWoff2, token.Path)
 	}
 	fromRoot := path.Join(path.Dir(tokensPath), token.Path)
 	fromStylesheet, err := filepath.Rel(path.Dir(stylesheetPath), fromRoot)
@@ -199,8 +214,8 @@ func isGenericFamily(family string) bool {
 // checkWeight refuses a weight no face is drawn in, the fault naming what it is the weight of.
 func checkWeight(weight wholeNumber, owner string) error {
 	if weight < lightestWeight || weight > heaviestWeight || weight%weightStep != 0 {
-		return fmt.Errorf("%w: %q has the weight %d, no weight of %d to %d in steps of %d",
-			errTokens, owner, weight, lightestWeight, heaviestWeight, weightStep)
+		return fmt.Errorf("%w: %w: %q has the weight %d, no weight of %d to %d in steps of %d",
+			errTokens, errBadWeight, owner, weight, lightestWeight, heaviestWeight, weightStep)
 	}
 	return nil
 }
@@ -213,7 +228,7 @@ func faceOf(faces []readFace, name, style string) (readFace, error) {
 	}
 	found := slices.IndexFunc(faces, func(face readFace) bool { return face.name == name })
 	if found < 0 {
-		return readFace{}, fmt.Errorf("%w: the text style %q is drawn in %q, which is no face of the file", errTokens, style, name)
+		return readFace{}, fmt.Errorf("%w: %w: the text style %q is drawn in %q, which is no face of the file", errTokens, errUnknownFace, style, name)
 	}
 	return faces[found], nil
 }
@@ -241,16 +256,16 @@ func checkCutsOf(face readFace, types []readType, drawnAnywhere map[wholeNumber]
 	for _, file := range face.files {
 		drawn := cut{weight: file.weight, italic: file.italic}
 		if filed[drawn] {
-			return fmt.Errorf("%w: the face %q has two files of the weight %d, italic %t", errTokens, face.name, file.weight, file.italic)
+			return fmt.Errorf("%w: %w: the face %q has two files of the weight %d, italic %t", errTokens, errTwoFiles, face.name, file.weight, file.italic)
 		}
 		filed[drawn] = true
 		if !drawnAnywhere[file.weight] {
-			return fmt.Errorf("%w: no text style is drawn in the weight %d, which the face's file %q draws", errTokens, file.weight, file.path)
+			return fmt.Errorf("%w: %w: no text style is drawn in the weight %d, which the face's file %q draws", errTokens, errUnusedWeight, file.weight, file.path)
 		}
 	}
 	for _, style := range types {
 		if style.face == face.name && !filed[cut{weight: style.weight, italic: false}] {
-			return fmt.Errorf("%w: the face %q has no file of the weight %d, which %q is drawn in", errTokens, face.name, style.weight, style.name)
+			return fmt.Errorf("%w: %w: the face %q has no file of the weight %d, which %q is drawn in", errTokens, errNoFileOfWeight, face.name, style.weight, style.name)
 		}
 	}
 	return nil

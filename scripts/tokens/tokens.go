@@ -47,6 +47,15 @@ const (
 var (
 	errTokens  = errors.New("the tokens have a fault")
 	errMissing = errors.New("a key the file must write is left out")
+
+	errMisshapen      = errors.New("a key the file has no place for, or a value of the wrong shape")
+	errBasicUnknown   = errors.New("a basic colour that is neither the terminal's own nor one of sixteen")
+	errNotColour      = errors.New("a value that is no colour written #rrggbb")
+	errUnknownColour  = errors.New("a blend or a mix of a colour the file does not name")
+	errStrengthBeyond = errors.New("a strength beyond the whole")
+	errBadName        = errors.New("a name that is no words parted by underscores")
+	errNamedTwice     = errors.New("a name given to two properties")
+	errNoAbout        = errors.New("a token that says nothing of what it is for")
 )
 
 // tokensFile is the file as it is written.
@@ -120,7 +129,7 @@ func (basic *basicValue) UnmarshalYAML(node *yaml.Node) error {
 	}
 	number, err := strconv.ParseUint(node.Value, decimal, basicBits)
 	if err != nil || number >= basicColours {
-		return fmt.Errorf("line %d: basic %q is neither %s nor a colour of 0 to %d", node.Line, node.Value, ownWord, basicColours-1)
+		return fmt.Errorf("%w: line %d: basic %q is neither %s nor a colour of 0 to %d", errBasicUnknown, node.Line, node.Value, ownWord, basicColours-1)
 	}
 	*basic = basicValue(number)
 	return nil
@@ -162,15 +171,29 @@ type readPageBlend struct {
 	strengths themedValue[float64]
 }
 
+// decodeTokens decodes the file into what it is written as, refusing a key it has no place for; a fault of the
+// file's shape is of the kind errMisshapen.
+func decodeTokens(data []byte) (tokensFile, error) {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	decoder.KnownFields(true)
+	var written tokensFile
+	err := decoder.Decode(&written)
+	if _, isMisshapen := errors.AsType[*yaml.TypeError](err); isMisshapen {
+		return tokensFile{}, fmt.Errorf("%w: %w: %w", errTokens, errMisshapen, err)
+	}
+	if err != nil {
+		return tokensFile{}, fmt.Errorf("%w: %w", errTokens, err)
+	}
+	return written, nil
+}
+
 // readTokens reads the file strictly: a key it has no place for or one it leaves out, a value that is no colour,
 // a strength beyond the whole, a weight no face has, a size that is no number of rem, a name that is no word or written
 // twice, and a blend or a mix of a colour the file does not name are each a fault.
 func readTokens(data []byte) (tokens, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(data))
-	decoder.KnownFields(true)
-	var written tokensFile
-	if err := decoder.Decode(&written); err != nil {
-		return tokens{}, fmt.Errorf("%w: %w", errTokens, err)
+	written, err := decodeTokens(data)
+	if err != nil {
+		return tokens{}, err
 	}
 	named := map[string]bool{}
 	background, err := readBackground(written.Background, named)
@@ -232,7 +255,7 @@ func readBackground(token backgroundToken, named map[string]bool) (themedValue[c
 		return themedValue[color.RGBA]{}, fmt.Errorf("background: %w", err)
 	}
 	if token.About == "" {
-		return themedValue[color.RGBA]{}, fmt.Errorf("%w: the background says nothing of what it is for", errTokens)
+		return themedValue[color.RGBA]{}, fmt.Errorf("%w: %w: the background says nothing of what it is for", errTokens, errNoAbout)
 	}
 	return background, claim(backgroundName, named)
 }
@@ -288,7 +311,7 @@ func readPageBlendToken(token pageBlendToken, colours []readColour, named map[st
 func namedColour(colours []readColour, name, taker string) (themedValue[color.RGBA], error) {
 	found := slices.IndexFunc(colours, func(known readColour) bool { return known.name == name })
 	if found < 0 {
-		return themedValue[color.RGBA]{}, fmt.Errorf("%w: %q takes %q, which is no colour of the file", errTokens, taker, name)
+		return themedValue[color.RGBA]{}, fmt.Errorf("%w: %w: %q takes %q, which is no colour of the file", errTokens, errUnknownColour, taker, name)
 	}
 	return colours[found].values, nil
 }
@@ -306,10 +329,10 @@ func checkToken(name, about string, named map[string]bool) error {
 // it is for.
 func checkName(name, about string) error {
 	if !isTokenName(name) {
-		return fmt.Errorf("%w: %q is no name of small words and numbers parted by underscores", errTokens, name)
+		return fmt.Errorf("%w: %w: %q is no name of small words and numbers parted by underscores", errTokens, errBadName, name)
 	}
 	if about == "" {
-		return fmt.Errorf("%w: %q says nothing of what it is for", errTokens, name)
+		return fmt.Errorf("%w: %w: %q says nothing of what it is for", errTokens, errNoAbout, name)
 	}
 	return nil
 }
@@ -318,7 +341,7 @@ func checkName(name, about string) error {
 // properties of one stylesheet, so no two may share a name.
 func claim(property string, named map[string]bool) error {
 	if named[property] {
-		return fmt.Errorf("%w: %q is named twice", errTokens, property)
+		return fmt.Errorf("%w: %w: %q is named twice", errTokens, errNamedTwice, property)
 	}
 	named[property] = true
 	return nil
@@ -355,7 +378,7 @@ func strength(written *float64, token, key string) (float64, error) {
 		return 0, err
 	}
 	if value < 0 || value > strengthOfWhole {
-		return 0, fmt.Errorf("%w: %q has the %s %v, beyond 0 to 1", errTokens, token, key, value)
+		return 0, fmt.Errorf("%w: %w: %q has the %s %v, beyond 0 to 1", errTokens, errStrengthBeyond, token, key, value)
 	}
 	return value, nil
 }
@@ -377,7 +400,7 @@ func parseColour(written string) (color.RGBA, error) {
 	digits, marked := strings.CutPrefix(written, colourMark)
 	channels, err := hex.DecodeString(digits)
 	if !marked || len(channels) != channelCount || err != nil {
-		return color.RGBA{}, fmt.Errorf("%w: %q is no colour written #rrggbb", errTokens, written)
+		return color.RGBA{}, fmt.Errorf("%w: %w: %q is no colour written #rrggbb", errTokens, errNotColour, written)
 	}
 	return color.RGBA{R: channels[redChannel], G: channels[greenChannel], B: channels[blueChannel], A: opaque}, nil
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -75,13 +76,23 @@ const (
 	weightAbout = "%s: its weight"
 )
 
+// The faults of a number, a length, and a share of the screen
+var (
+	errNotWholeNumber    = errors.New("a number that is no whole number written in digits alone")
+	errNotRemNumber      = errors.New("a number that is no number of rem written in digits")
+	errNotPositive       = errors.New("a number that is not more than nothing")
+	errUnitCount         = errors.New("a length written in no unit or in more than one")
+	errTerminalUnit      = errors.New("a length for a terminal in a unit it does not lay out by")
+	errShareBeyondScreen = errors.New("a share beyond the whole screen")
+)
+
 // The tags YAML gives a number written unquoted, in digits alone or with a fraction, and how a fault in a whole
 // number and in a size names its place
 const (
 	integerTag  = "!!int"
 	floatTag    = "!!float"
-	numberFault = "line %d: %q is no whole number written in digits alone, unquoted"
-	sizeFault   = "line %d: %q is no number of rem written in digits, unquoted and with no unit"
+	numberFault = "%w: line %d: %q is no whole number written in digits alone, unquoted"
+	sizeFault   = "%w: line %d: %q is no number of rem written in digits, unquoted and with no unit"
 )
 
 // typeToken is a text style as the file writes it: its name, what it is for, the face it is drawn in where that is not
@@ -136,7 +147,7 @@ type remSize float64
 func (number *wholeNumber) UnmarshalYAML(node *yaml.Node) error {
 	parsed, err := strconv.ParseUint(node.Value, decimal, strconv.IntSize)
 	if node.Tag != integerTag || err != nil {
-		return fmt.Errorf(numberFault, node.Line, node.Value)
+		return fmt.Errorf(numberFault, errNotWholeNumber, node.Line, node.Value)
 	}
 	*number = wholeNumber(parsed)
 	return nil
@@ -148,7 +159,7 @@ func (number *wholeNumber) UnmarshalYAML(node *yaml.Node) error {
 func (size *remSize) UnmarshalYAML(node *yaml.Node) error {
 	parsed, err := strconv.ParseFloat(node.Value, sizeFloatBits)
 	if (node.Tag != integerTag && node.Tag != floatTag) || err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
-		return fmt.Errorf(sizeFault, node.Line, node.Value)
+		return fmt.Errorf(sizeFault, errNotRemNumber, node.Line, node.Value)
 	}
 	*size = remSize(parsed)
 	return nil
@@ -368,11 +379,11 @@ func readLengthToken(token lengthToken, named map[string]bool) (readLength, erro
 		}
 	}
 	if written != oneUnit {
-		return readLength{}, fmt.Errorf("%w: %q has %d of %s, %s, %s and %s, where it takes one",
-			errTokens, token.Name, written, remKey, cellsKey, textShareKey, gridShareKey)
+		return readLength{}, fmt.Errorf("%w: %w: %q has %d of %s, %s, %s and %s, where it takes one",
+			errTokens, errUnitCount, token.Name, written, remKey, cellsKey, textShareKey, gridShareKey)
 	}
 	if token.Terminal && token.Cells == nil && token.GridShare == nil {
-		return readLength{}, fmt.Errorf("%w: %q is for a terminal, which lays out in cells and in shares of a grid alone", errTokens, token.Name)
+		return readLength{}, fmt.Errorf("%w: %w: %q is for a terminal, which lays out in cells and in shares of a grid alone", errTokens, errTerminalUnit, token.Name)
 	}
 	return readLengthValue(token)
 }
@@ -426,7 +437,7 @@ func counted[Number remSize | wholeNumber](written *Number, token, key string) (
 		return 0, err
 	}
 	if value <= 0 {
-		return 0, fmt.Errorf("%w: %q has the %s %v, which is not more than nothing", errTokens, token, key, value)
+		return 0, fmt.Errorf("%w: %w: %q has the %s %v, which is not more than nothing", errTokens, errNotPositive, token, key, value)
 	}
 	return value, nil
 }

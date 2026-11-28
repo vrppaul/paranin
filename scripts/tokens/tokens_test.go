@@ -171,27 +171,23 @@ func TestTheKindsOfCodeKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
 	shades := shadesOf(test, writtenAfter(test, fixtureTokens, accentLast, similarColours))
 	const nearestIndex = 196
 	cases := []struct {
-		name string
-		got  uint8
-		want uint8
+		name  string
+		got   uint8
+		wants bool // whether the index is the nearest one
 	}{
-		{name: "the first kind keeps the nearest, in light", got: shades["code_first"].light.indexed, want: nearestIndex},
-		{name: "the first kind keeps the nearest, in dark", got: shades["code_first"].dark.indexed, want: nearestIndex},
-		{name: "a colour of no kind of code keeps it, in light", got: shades["plain"].light.indexed, want: nearestIndex},
-		{name: "a colour of no kind of code keeps it, in dark", got: shades["plain"].dark.indexed, want: nearestIndex},
+		{name: "the first kind keeps the nearest, in light", got: shades["code_first"].light.indexed, wants: true},
+		{name: "the first kind keeps the nearest, in dark", got: shades["code_first"].dark.indexed, wants: true},
+		{name: "the second kind takes another, in light", got: shades["code_second"].light.indexed, wants: false},
+		{name: "the second kind takes another, in dark", got: shades["code_second"].dark.indexed, wants: false},
+		{name: "a colour of no kind of code keeps it, in light", got: shades["plain"].light.indexed, wants: true},
+		{name: "a colour of no kind of code keeps it, in dark", got: shades["plain"].dark.indexed, wants: true},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if testCase.got != testCase.want {
-				test.Errorf("index = %d, want %d", testCase.got, testCase.want)
+			if isNearest := testCase.got == nearestIndex; isNearest != testCase.wants {
+				test.Errorf("index = %d, nearest %d: is the nearest = %t, want %t", testCase.got, nearestIndex, isNearest, testCase.wants)
 			}
 		})
-	}
-	secondKinds := []shade{shades["code_second"].light, shades["code_second"].dark}
-	for _, second := range secondKinds {
-		if second.indexed == nearestIndex {
-			test.Errorf("the second kind's index = %d, want another than the first kind's", second.indexed)
-		}
 	}
 }
 
@@ -590,7 +586,7 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a weight between a face's", original: "    weight: 400\n", replacement: "    weight: 450\n", want: errBadWeight},
 		{name: "a weight beyond the heaviest", original: "    weight: 400\n", replacement: "    weight: 1000\n", want: errBadWeight},
 		{name: "a weight of none", original: "    weight: 400\n", replacement: "    weight: 0\n", want: errBadWeight},
-		{name: "a length with its unit written, its line named", original: "rem: 1.5", replacement: "rem: 1.5rem", want: errNotRemNumber},
+		{name: "a length with its unit written", original: "rem: 1.5", replacement: "rem: 1.5rem", want: errNotRemNumber},
 		{name: "a length written as a string", original: "rem: 1.5", replacement: `rem: "1.5"`, want: errNotRemNumber},
 		{name: "a length of no number", original: "rem: 1.5", replacement: "rem: !!float nan", want: errNotRemNumber},
 		{name: "a length of no end", original: "rem: 1.5", replacement: "rem: !!float inf", want: errNotRemNumber},
@@ -614,7 +610,7 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a length named as the face's property is", original: "name: row", replacement: "name: face", want: errNamedTwice},
 		{name: "a length named as a text style's property is", original: "name: row", replacement: "name: type_body_size", want: errNamedTwice},
 		{name: "a time that takes none", original: "milliseconds: 1060", replacement: "milliseconds: 0", want: errNotPositive},
-		{name: "a time with its unit written, its line named", original: "milliseconds: 1060", replacement: "milliseconds: 1060ms", want: errNotWholeNumber},
+		{name: "a time with its unit written", original: "milliseconds: 1060", replacement: "milliseconds: 1060ms", want: errNotWholeNumber},
 		{name: "a time written as a string", original: "milliseconds: 1060", replacement: `milliseconds: "1060"`, want: errNotWholeNumber},
 		{name: "a time's milliseconds left out", original: "    milliseconds: 1060\n", replacement: "", want: errMissing},
 		{name: "a time named as a length is", original: "name: blink", replacement: "name: row", want: errNamedTwice},

@@ -17,7 +17,7 @@ func TestACommandNeverBreaksAcrossLines(test *testing.T) {
 			{Label: "install", Value: []document.Span{document.Code{Text: command}}},
 		}}},
 	}
-	if got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownManual(test)); !strings.Contains(got, command) {
+	if got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test)); !strings.Contains(got, command) {
 		test.Errorf("Manual = %q, want the command %q on one line", got, command)
 	}
 }
@@ -28,7 +28,7 @@ func TestATabInCodeReachesNoTerminal(test *testing.T) {
 		Head:   fixtures.HeadOf(document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}, nil),
 		Blocks: []document.Block{document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "if x {\n\treturn\n}\nab\tc"}}}},
 	}
-	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownManual(test))
+	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
 	for _, word := range []string{"return", "ab"} {
 		if !strings.Contains(got, word) {
 			test.Errorf("Manual = %q, want the code's %q in it", got, word)
@@ -53,7 +53,7 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 		written string
 	}{
 		{name: "markdown", written: Markdown(composed, site)},
-		{name: "the manual", written: Manual(composed, site, ownManual(test))},
+		{name: "the manual", written: Manual(composed, site, ownWords(test))},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

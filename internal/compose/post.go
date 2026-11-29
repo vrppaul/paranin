@@ -87,19 +87,19 @@ func postDocument(version postVersion, read blog, prepared *Prepared, paths map[
 // the filters of the list they are, the version read, where the post stands in the blog, the feeds that follow it, and
 // the languages it is read in.
 func postHead(version postVersion, read blog) document.Head {
-	post, description, words := version.post, textSpans(version.text.Description), read.words
+	post, description, siteWords := version.post, textSpans(version.text.Description), read.words
 	languages := read.languagesOf(version)
 	return document.Head{
 		Page:        version.page,
 		Number:      post.ID,
-		Language:    words.Tag(),
+		Language:    siteWords.Tag(),
 		Greeting:    "",
 		Title:       textSpans(version.text.Title),
 		Subtitle:    nil,
 		Place:       nil,
 		Filters:     read.postFilters(post),
 		Lead:        description,
-		Version:     read.versionOf(version, words, languages),
+		Version:     read.versionOf(version, siteWords, languages),
 		Project:     nil,
 		Post:        read.placeOf(post),
 		Description: description,

@@ -193,9 +193,9 @@ func (layout layout) roleBody(role document.Entry) []line {
 // foldLine is the line a role's description folds under (DESIGN.md, Position), a link that opens or shuts it.
 func (layout layout) foldLine(role document.Entry) []line {
 	key := roleKeyOf(role)
-	mark, words := look.FoldShutMark, layout.siteWords.Words.ReadMore.Fill(key.company)
+	mark, words := look.FoldShutMark, layout.siteFrame.Words.ReadMore.Fill(key.company)
 	if layout.unfolded[key] {
-		mark, words = look.FoldOpenMark, layout.siteWords.Words.Hide
+		mark, words = look.FoldOpenMark, layout.siteFrame.Words.Hide
 	}
 	toggle := togglingFold{role: key}
 	lead := line{gapRun(0), linkRun(mark, kindFoldMark, toggle), linkRun(strings.Repeat(space, bulletHang-textWidth(mark)), kindText, toggle)}
@@ -339,7 +339,7 @@ func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGri
 	inRole := layout
 	inRole.width = grid.roleWidth()
 	reached := slices.Concat(mail, inRole.fill(faintlyMarked(profiles), 0))
-	button := []line{buttonLine(layout.siteWords.Words.WriteTo)}
+	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	if !grid.threeColumns {
 		return stacked(reached, button)
 	}

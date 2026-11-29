@@ -223,7 +223,7 @@ func (model Model) windowOfKeysSettled() Model {
 // into, for the terminal's size as the frame has it, the roles the reader opened on it open.
 func (model Model) layoutOf(page document.Page) layout {
 	return layout{
-		site: model.site, siteWords: model.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.today,
+		site: model.site, siteFrame: model.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.today,
 		unfolded: model.unfolded[page],
 	}
 }

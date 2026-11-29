@@ -166,7 +166,7 @@ const anyTab = 0
 func (model Model) sessionItems() []footerItem {
 	shown := model.tabs[model.chosen].page
 	items := []footerItem{}
-	for _, session := range model.sessionWords().Sessions {
+	for _, session := range model.sessionFrame().Sessions {
 		if len(items) > 0 {
 			items = append(items, footerItem{pieces: []piece{{text: space, part: partPanel}}, leads: noTarget{}})
 		}

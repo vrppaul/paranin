@@ -47,14 +47,14 @@ func (read blog) feedsOf(snapshot *content.Snapshot) ([]Feed, map[document.Feed]
 	if len(read.newest) == 0 {
 		return nil, nil
 	}
-	words, translation, author := read.words, read.words.Translation(), plainText(snapshot.Profile.Person.Name)
-	blogTitle := words.BlogFeed.Fill(author)
+	siteWords, translation, author := read.words, read.words.Translation(), plainText(snapshot.Profile.Person.Name)
+	blogTitle := siteWords.BlogFeed.Fill(author)
 	ofBlog := document.Feed{Series: noSeries, Translation: translation}
-	feeds := []Feed{feedOf(ofBlog, blogTitle, words.BlogLine, document.PageOf(document.PageBlog).InLanguage(translation), read.words, author)}
+	feeds := []Feed{feedOf(ofBlog, blogTitle, siteWords.BlogLine, document.PageOf(document.PageBlog).InLanguage(translation), read.words, author)}
 	posts := map[document.Feed][]content.Post{ofBlog: newestOf(read.newest)}
 	for _, series := range read.seriesNewestFirst() {
 		ofSeries := document.Feed{Series: series.Name, Translation: translation}
-		title := words.SeriesFeed.Fill(series.Title, blogTitle)
+		title := siteWords.SeriesFeed.Fill(series.Title, blogTitle)
 		feeds = append(feeds, feedOf(ofSeries, title, series.Line, read.seriesGroup(series), read.words, author))
 		posts[ofSeries] = newestOf(read.partsOut(series))
 	}
@@ -63,9 +63,9 @@ func (read blog) feedsOf(snapshot *content.Snapshot) ([]Feed, map[document.Feed]
 
 // feedOf is a feed by its title, its line and where a person reads what it holds, written by its author in the words'
 // language, holding no post yet.
-func feedOf(target document.Feed, title, line string, shown document.Target, words words.Words, author string) Feed {
+func feedOf(target document.Feed, title, line string, shown document.Target, siteWords words.Words, author string) Feed {
 	return Feed{
-		Target: target, Language: words.Tag(), Title: textSpans(title), Subtitle: textSpans(line),
+		Target: target, Language: siteWords.Tag(), Title: textSpans(title), Subtitle: textSpans(line),
 		Author: author, AuthorPage: document.PageOf(document.PageResume), Shown: shown, Updated: time.Time{}, Posts: nil,
 	}
 }

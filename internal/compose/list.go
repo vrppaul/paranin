@@ -16,10 +16,10 @@ import (
 // blogLists are the blog's list, a document every face draws (D25), in its two groupings: every post the blog lists
 // by year, newest first, and the same posts by series, the posts in no series last. Each opens with the blog's head.
 func blogLists(read blog) []document.Document {
-	words, translation := read.words, read.words.Translation()
+	siteWords, translation := read.words, read.words.Translation()
 	return []document.Document{
-		{Head: read.listHead(document.PageOf(document.PageBlog).InLanguage(translation), nil, words), Blocks: read.byYear(read.newest, words)},
-		{Head: read.listHead(document.PageOf(document.PageBlogSeries).InLanguage(translation), nil, words), Blocks: read.bySeries(words)},
+		{Head: read.listHead(document.PageOf(document.PageBlog).InLanguage(translation), nil, siteWords), Blocks: read.byYear(read.newest, siteWords)},
+		{Head: read.listHead(document.PageOf(document.PageBlogSeries).InLanguage(translation), nil, siteWords), Blocks: read.bySeries(siteWords)},
 	}
 }
 
@@ -51,37 +51,37 @@ func (read blog) partsOut(series content.Series) []content.Post {
 // filteredLists are the blog's list by year filtered by each of its filters, a view of the list each, not a page of its
 // own (docs/FOUNDATION.md §5.4): its head the list's, with the filter in the site's words beside the blog's name.
 func filteredLists(read blog) []document.Document {
-	words := read.words
+	siteWords := read.words
 	lists := make([]document.Document, 0, len(read.filters))
 	for _, filter := range read.filters {
-		lists = append(lists, document.Document{Head: read.listHead(filter.page, filter.words(words), words), Blocks: read.byYear(filter.posts, words)})
+		lists = append(lists, document.Document{Head: read.listHead(filter.page, filter.words(siteWords), siteWords), Blocks: read.byYear(filter.posts, siteWords)})
 	}
 	return lists
 }
 
 // words are a filter in the site's words: "posts tagged go".
-func (filter listFilter) words(words words.Words) []document.Span {
-	return textSpans(words.TagFilter.Fill(filter.tag))
+func (filter listFilter) words(siteWords words.Words) []document.Span {
+	return textSpans(siteWords.TagFilter.Fill(filter.tag))
 }
 
 // listFilters are the filters the head of the blog's list offers on a page of it (DESIGN.md, BlogHead), every tag of
 // the posts the list names. The filter the list shown is filtered by leads back to the whole list, every other to the
 // list it filters.
-func (read blog) listFilters(shown document.Page, words words.Words) []document.Filter {
+func (read blog) listFilters(shown document.Page, siteWords words.Words) []document.Filter {
 	filters := make([]document.Filter, 0, len(read.filters))
 	for _, filter := range read.filters {
-		filters = append(filters, filter.offered(shown, words))
+		filters = append(filters, filter.offered(shown, siteWords))
 	}
 	return filters
 }
 
 // offered is a filter as a head on a page offers it: leading to the list it filters, or, on that list, where it is
 // the filter shown, back to the whole list, named as the way there.
-func (filter listFilter) offered(shown document.Page, words words.Words) document.Filter {
+func (filter listFilter) offered(shown document.Page, siteWords words.Words) document.Filter {
 	offered := document.Filter{Tag: filter.tag, Page: filter.page, Current: false, WayOut: ""}
 	if filter.page == shown {
 		offered.Page, _ = filter.page.Unfiltered()
-		offered.Current, offered.WayOut = true, words.FilterWayOut.Fill(document.PlainText(filter.words(words)))
+		offered.Current, offered.WayOut = true, siteWords.FilterWayOut.Fill(document.PlainText(filter.words(siteWords)))
 	}
 	return offered
 }
@@ -103,11 +103,11 @@ func (read blog) postFilters(post content.Post) []document.Filter {
 // blogListings are the blog's pages as the site's index lists them: the blog's list in each grouping, by its own
 // head's title named with the grouping, and its description, the blog's line; then each post the list names, newest
 // first, by its title and its description.
-func blogListings(read blog, words words.Words) []document.Listing {
+func blogListings(read blog, siteWords words.Words) []document.Listing {
 	listings := []document.Listing{}
 	for _, grouping := range Groupings(read.words) {
-		head := read.listHead(grouping.List, nil, words)
-		title := words.GroupedList.Fill(document.PlainText(head.Title), grouping.Words)
+		head := read.listHead(grouping.List, nil, siteWords)
+		title := siteWords.GroupedList.Fill(document.PlainText(head.Title), grouping.Words)
 		listings = append(listings, document.Listing{Target: head.Page, Title: textSpans(title), Note: head.Description})
 	}
 	for _, post := range read.newest {
@@ -119,17 +119,17 @@ func blogListings(read blog, words words.Words) []document.Listing {
 // listHead is the head of the blog's list as a page shows it, in a grouping or filtered: the blog's name its title, the
 // filter beside it, none where it filters none, its line the lead and the page's description, the filters it offers,
 // the tags of every post the blog lists among them, and the feeds that follow it.
-func (read blog) listHead(page document.Page, filter []document.Span, words words.Words) document.Head {
-	line := textSpans(words.BlogLine)
+func (read blog) listHead(page document.Page, filter []document.Span, siteWords words.Words) document.Head {
+	line := textSpans(siteWords.BlogLine)
 	return document.Head{
 		Page:        page,
 		Number:      0,
-		Language:    words.Tag(),
+		Language:    siteWords.Tag(),
 		Greeting:    "",
-		Title:       textSpans(words.Blog),
+		Title:       textSpans(siteWords.Blog),
 		Subtitle:    filter,
 		Place:       nil,
-		Filters:     read.listFilters(page, words),
+		Filters:     read.listFilters(page, siteWords),
 		Lead:        line,
 		Version:     nil,
 		Project:     nil,
@@ -156,7 +156,7 @@ func listedTags(posts []content.Post) []string {
 
 // byYear are posts the blog lists, newest first, a group a year, as each came out in its own zone; each post says
 // where it stands in its series, which its group does not.
-func (read blog) byYear(newest []content.Post, words words.Words) []document.Block {
+func (read blog) byYear(newest []content.Post, siteWords words.Words) []document.Block {
 	years := []int{}
 	postsOf := map[int][]document.ListedPost{}
 	for _, post := range newest {
@@ -164,12 +164,12 @@ func (read blog) byYear(newest []content.Post, words words.Words) []document.Blo
 		if _, seen := postsOf[year]; !seen {
 			years = append(years, year)
 		}
-		postsOf[year] = append(postsOf[year], read.listedOutside(post, words))
+		postsOf[year] = append(postsOf[year], read.listedOutside(post, siteWords))
 	}
 	groups := make([]document.Block, 0, len(years))
 	for _, year := range years {
 		posts := postsOf[year]
-		groups = append(groups, postGroup(strconv.Itoa(year), "", nil, postCount(len(posts), words), posts))
+		groups = append(groups, postGroup(strconv.Itoa(year), "", nil, postCount(len(posts), siteWords), posts))
 	}
 	return groups
 }
@@ -177,29 +177,29 @@ func (read blog) byYear(newest []content.Post, words words.Words) []document.Blo
 // bySeries are the posts the blog lists, a group a series, the series whose latest part came out last first, then
 // the posts in no series, newest first. A series' group holds every part in order, those to come among them, and
 // says how many are out; a series with no part out yet is in no list.
-func (read blog) bySeries(words words.Words) []document.Block {
+func (read blog) bySeries(siteWords words.Words) []document.Block {
 	groups := []document.Block{}
 	for _, series := range read.seriesNewestFirst() {
 		parts := read.partsOf(series, read.audience.lists)
 		posts := make([]document.ListedPost, 0, len(parts))
 		out := 0
 		for index, part := range parts {
-			posts = append(posts, partInItsGroup(part, partNumber(index), read.seriesGroup(series), words))
+			posts = append(posts, partInItsGroup(part, partNumber(index), read.seriesGroup(series), siteWords))
 			if part.post != nil {
 				out++
 			}
 		}
-		count := textSpans(words.PartsOut.Of(out, strconv.Itoa(len(parts))))
+		count := textSpans(siteWords.PartsOut.Of(out, strconv.Itoa(len(parts))))
 		groups = append(groups, postGroup(series.Title, series.Name, textSpans(series.Line), count, posts))
 	}
 	others := []document.ListedPost{}
 	for _, post := range read.newest {
 		if _, inSeries := read.seriesOf[post.Slug]; !inSeries {
-			others = append(others, read.listedOutside(post, words))
+			others = append(others, read.listedOutside(post, siteWords))
 		}
 	}
 	if len(others) > 0 {
-		groups = append(groups, postGroup(words.OutsideSeries, "", nil, postCount(len(others), words), others))
+		groups = append(groups, postGroup(siteWords.OutsideSeries, "", nil, postCount(len(others), siteWords), others))
 	}
 	return groups
 }
@@ -211,8 +211,8 @@ func postGroup(title, name string, line, count []document.Span, posts []document
 }
 
 // postCount is how many posts a group holds, in the site's words.
-func postCount(posts int, words words.Words) []document.Span {
-	return textSpans(words.PostsCount.Of(posts))
+func postCount(posts int, siteWords words.Words) []document.Span {
+	return textSpans(siteWords.PostsCount.Of(posts))
 }
 
 // newestFirst are posts in the order they came out turned round, the one out last first.
@@ -237,12 +237,12 @@ func (read blog) seriesNewestFirst() []content.Series {
 }
 
 // listedOutside is a post as a group that is no series' own names it: when it came out, and its tile there.
-func (read blog) listedOutside(post content.Post, words words.Words) document.ListedPost {
-	return document.ListedPost{Readiness: postOut(post), PostTile: read.tileOutside(post, words)}
+func (read blog) listedOutside(post content.Post, siteWords words.Words) document.ListedPost {
+	return document.ListedPost{Readiness: postOut(post), PostTile: read.tileOutside(post, siteWords)}
 }
 
 // tileOutside is what a post's tile says in a group that is no series' own, its series' too where it is a part of one.
-func (read blog) tileOutside(post content.Post, words words.Words) document.PostTile {
+func (read blog) tileOutside(post content.Post, siteWords words.Words) document.PostTile {
 	tile := postTile(post)
 	series, inSeries := read.seriesOf[post.Slug]
 	if !inSeries {
@@ -250,7 +250,7 @@ func (read blog) tileOutside(post content.Post, words words.Words) document.Post
 	}
 	parts := read.partsOf(series, read.audience.lists)
 	index := slices.IndexFunc(parts, func(part listedPart) bool { return part.post != nil && part.post.Slug == post.Slug })
-	tile.Part = textSpans(words.Part.Fill(strconv.Itoa(partNumber(index))))
+	tile.Part = textSpans(siteWords.Part.Fill(strconv.Itoa(partNumber(index))))
 	tile.Series, tile.SeriesGroup = textSpans(series.Title), read.seriesGroup(series)
 	return tile
 }
@@ -262,11 +262,11 @@ func (read blog) seriesGroup(series content.Series) document.Anchor {
 
 // partInItsGroup is a part of a series as its own group names it, by its number: a part out as the post it is, a part
 // to come by its title alone, saying it comes.
-func partInItsGroup(part listedPart, number int, group document.Anchor, words words.Words) document.ListedPost {
-	partWords := textSpans(words.Part.Fill(strconv.Itoa(number)))
+func partInItsGroup(part listedPart, number int, group document.Anchor, siteWords words.Words) document.ListedPost {
+	partWords := textSpans(siteWords.Part.Fill(strconv.Itoa(number)))
 	if part.post == nil {
 		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil}
-		return document.ListedPost{Readiness: document.ComingPart{Coming: textSpans(words.Soon)}, PostTile: toCome}
+		return document.ListedPost{Readiness: document.ComingPart{Coming: textSpans(siteWords.Soon)}, PostTile: toCome}
 	}
 	tile := postTile(*part.post)
 	tile.Part, tile.SeriesGroup = partWords, group
@@ -278,15 +278,15 @@ func (read blog) latestPosts() *document.LatestPosts {
 	if len(read.newest) == 0 {
 		return nil
 	}
-	words := read.words
+	siteWords := read.words
 	posts := make([]document.LatestPost, 0, look.LatestPosts)
 	for _, post := range read.newest[:min(look.LatestPosts, len(read.newest))] {
-		posts = append(posts, document.LatestPost{Out: postOut(post), PostTile: read.tileOutside(post, words)})
+		posts = append(posts, document.LatestPost{Out: postOut(post), PostTile: read.tileOutside(post, siteWords)})
 	}
-	list := document.PageOf(document.PageBlog).InLanguage(words.Translation())
+	list := document.PageOf(document.PageBlog).InLanguage(siteWords.Translation())
 	return &document.LatestPosts{
-		Title: textSpans(words.Blog),
-		All:   document.Link{Target: list, Spans: textSpans(words.AllPosts)},
+		Title: textSpans(siteWords.Blog),
+		All:   document.Link{Target: list, Spans: textSpans(siteWords.AllPosts)},
 		Posts: posts,
 	}
 }

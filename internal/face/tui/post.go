@@ -192,7 +192,7 @@ type postFact struct {
 // it the note of a version a reader may rather read, the newer over an older version or the original a translation is
 // older than; none where the head names no version. gochecksumtype holds the switch to every kind.
 func (layout layout) versionFacts(read document.Version) []postFact {
-	label, frame := layout.siteWords.Words.Version, layout.siteWords
+	label, frame := layout.siteFrame.Words.Version, layout.siteFrame
 	switch version := read.(type) {
 	case document.VersionOut:
 		day := postFact{label: label, value: textWords(frame.Day(version.Day), kindText)}
@@ -213,11 +213,11 @@ func (layout layout) versionFacts(read document.Version) []postFact {
 
 // postFacts lays out a post's facts, each value in a column after the widest label, those the post has.
 func (layout layout) postFacts(head document.Head) []line {
-	labels := layout.siteWords.Words
+	labels := layout.siteFrame.Words
 	facts := layout.versionFacts(head.Version)
 	if place := head.Post; place != nil && place.Series != nil {
 		series := place.Series
-		partOf := layout.siteWords.PartOf(series.Reading(), len(series.Parts))
+		partOf := layout.siteFrame.PartOf(series.Reading(), len(series.Parts))
 		facts = append(facts, postFact{label: labels.Series, value: append(layout.words(series.Title, kindText), textWords(partOf, kindMuted)...)})
 	}
 	if len(head.Languages) > 0 {
@@ -426,7 +426,7 @@ func (layout layout) figure(figure document.Figure, column int) []line {
 func (layout layout) widget(widget document.Widget, column int) []line {
 	edges := frameEdges{
 		left:  line{plainRun(space+widget.Name+space, kindStrong)},
-		right: line{plainRun(space+look.LiveMark, kindLiveMark), plainRun(space+layout.siteWords.Words.Live+space, kindMuted)},
+		right: line{plainRun(space+look.LiveMark, kindLiveMark), plainRun(space+layout.siteFrame.Words.Live+space, kindMuted)},
 		edge:  kindMuted,
 	}
 	inside := layout
@@ -644,7 +644,7 @@ type paneSide struct {
 // panes lays out a post's foot (DESIGN.md, Panes) from the text's column: a heading saying where its panes lead and
 // the way to all of them, then the two panes, side by side or one under the other; then where the post is discussed.
 func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
-	frame, panes := layout.siteWords, layout.siteWords.Panes()
+	frame, panes := layout.siteFrame, layout.siteFrame.Panes()
 	sides, heading, all := panes.Posts, frame.Words.OtherPosts, frame.Words.AllPosts
 	if series := place.Series; series != nil {
 		sides, heading, all = panes.Parts, frame.Words.OtherParts.Fill(document.PlainText(series.Title)), frame.Words.AllParts.Of(len(series.Parts))
@@ -701,13 +701,13 @@ func (layout layout) paneWordsOf(side paneSide) []line {
 	case neighbour == nil:
 		return layout.fill(textWords(side.none, kindFaint), 0)
 	case neighbour.Page.Kind == document.PageNone:
-		soon := textWords(layout.siteWords.PartState(document.PartToCome), kindFaint)
+		soon := textWords(layout.siteFrame.PartState(document.PartToCome), kindFaint)
 		return layout.fill(append(layout.words(neighbour.Title, kindMuted), soon...), 0)
 	}
 	title := layout.words([]document.Span{document.Link{Target: neighbour.Page, Spans: neighbour.Title}}, kindStrong)
 	lines := slices.Concat(layout.fill(title, 0), layout.fill(layout.words(neighbour.Lead, kindMuted), 0))
 	if !neighbour.Published.IsZero() {
-		lines = append(lines, layout.fill(textWords(layout.siteWords.Day(neighbour.Published), kindFaint), 0)...)
+		lines = append(lines, layout.fill(textWords(layout.siteFrame.Day(neighbour.Published), kindFaint), 0)...)
 	}
 	return lines
 }

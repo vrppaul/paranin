@@ -36,12 +36,12 @@ func formats() []format {
 
 // framedPage is a page a text face writes, and the manual's own words in its language.
 type framedPage struct {
-	document document.Document
-	manual   words.Words
+	document  document.Document
+	siteWords words.Words
 }
 
-// ownManual is the manual's own words in the site's own language, as the fixture writes them.
-func ownManual(test *testing.T) words.Words {
+// ownWords is the manual's own words in the site's own language, as the fixture writes them.
+func ownWords(test *testing.T) words.Words {
 	test.Helper()
 	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Frame.Words
 }
@@ -66,10 +66,10 @@ func textPages(snapshot *content.Snapshot) []framedPage {
 }
 
 // framedPages are documents, each with the manual's own words of their language.
-func framedPages(documents []document.Document, manual words.Words) []framedPage {
+func framedPages(documents []document.Document, siteWords words.Words) []framedPage {
 	pages := make([]framedPage, 0, len(documents))
 	for _, composed := range documents {
-		pages = append(pages, framedPage{document: composed, manual: manual})
+		pages = append(pages, framedPage{document: composed, siteWords: siteWords})
 	}
 	return pages
 }
@@ -105,7 +105,7 @@ func TestAFilteredTabKeepsTheRolesThatWorkedWithTheTechnology(test *testing.T) {
 	for _, written := range formats() {
 		test.Run(routes.Path(experience, written.format), func(test *testing.T) {
 			filtered := fixtures.DocumentOf(test, views, experience.FilteredBy("docker"))
-			text := written.write(filtered, fixtures.Site(snapshot), ownManual(test))
+			text := written.write(filtered, fixtures.Site(snapshot), ownWords(test))
 			if !strings.Contains(text, withDocker) || strings.Contains(text, withoutDocker) {
 				test.Errorf("the tab filtered by Docker = %q, want %q and not %q", text, withDocker, withoutDocker)
 			}
@@ -121,7 +121,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 	kept := document.PostPage("reading-slowly")
 	for _, written := range formats() {
 		test.Run(routes.Path(document.PageOf(document.PageBlog), written.format), func(test *testing.T) {
-			text := written.write(fixtures.DocumentOf(test, filtered, page), fixtures.Site(snapshot), ownManual(test))
+			text := written.write(fixtures.DocumentOf(test, filtered, page), fixtures.Site(snapshot), ownWords(test))
 			if address := fixtures.Site(snapshot).Address(kept, written.format); !strings.Contains(text, address) {
 				test.Errorf("the list filtered by reading = %q, want it to lead to %q", text, address)
 			}
@@ -164,10 +164,10 @@ func listingsOf(blocks []document.Block) []document.Listing {
 func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Filtered
-	pages, site := slices.Concat(textPages(snapshot), framedPages(filtered, ownManual(test))), fixtures.Site(snapshot)
+	pages, site := slices.Concat(textPages(snapshot), framedPages(filtered, ownWords(test))), fixtures.Site(snapshot)
 	for _, written := range formats() {
 		for _, page := range pages {
-			text := written.write(page.document, site, page.manual)
+			text := written.write(page.document, site, page.siteWords)
 			for _, phrase := range document.Phrases(page.document) {
 				if !written.holds(text, phrase) {
 					test.Errorf("the %s of %+v holds no %q", routes.Path(page.document.Head.Page, written.format), page.document.Head.Page, phrase)

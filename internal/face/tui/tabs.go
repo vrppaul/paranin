@@ -172,7 +172,7 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 // each link leads to, and siteWords are the site's words of the frame a post and the blog's list lay out round them.
 type layout struct {
 	site      routes.Site
-	siteWords compose.Frame
+	siteFrame compose.Frame
 	width     int
 	// pageRows are how many rows the page shows
 	pageRows int

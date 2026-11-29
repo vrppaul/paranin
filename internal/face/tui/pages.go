@@ -190,8 +190,8 @@ func (model Model) postIn(translation string) document.Page {
 	return document.PageOf(document.PageNone)
 }
 
-// sessionWords are the site's words of the frame in the language the blog's session reads, which its list is in.
-func (model Model) sessionWords() compose.Frame {
+// sessionFrame are the site's words of the frame in the language the blog's session reads, which its list is in.
+func (model Model) sessionFrame() compose.Frame {
 	return model.frames[model.blog.list.Translation]
 }
 
@@ -240,7 +240,7 @@ func (model Model) siteWindows() []tab {
 // the one the reader stands at.
 func (model Model) blogWindows() ([]tab, int) {
 	tabs, chosen := []tab{}, 0
-	for _, window := range model.sessionWords().BlogWindows(model.blog.list, model.blog.post) {
+	for _, window := range model.sessionFrame().BlogWindows(model.blog.list, model.blog.post) {
 		held, isHeld := model.buffers[window.Page]
 		if !isHeld {
 			continue

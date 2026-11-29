@@ -142,8 +142,8 @@ func (layout layout) blogHead(head document.Head, column int) []line {
 // filters on lines of their own where both do not fit a line. Each way and each filter opens the list it leads to.
 func (layout layout) waysLines(head document.Head) []line {
 	grouped, _ := head.Page.Unfiltered()
-	grouping := []word{wordOf(layout.siteWords.Words.By, kindMuted)}
-	for _, way := range compose.Groupings(layout.siteWords.Words) {
+	grouping := []word{wordOf(layout.siteFrame.Words.By, kindMuted)}
+	for _, way := range compose.Groupings(layout.siteFrame.Words) {
 		shown := kindText
 		if way.List == grouped {
 			shown = kindChosen
@@ -392,7 +392,7 @@ func titleLines(lines []line, page document.Page) []line {
 //
 //wrapper:the one look a tile's day takes, a tile's of the blog's list and a small one's under the résumé alike
 func (layout layout) tileDay(day time.Time) run {
-	return plainRun(layout.siteWords.Day(day), kindMuted)
+	return plainRun(layout.siteFrame.Day(day), kindMuted)
 }
 
 // edgeLabel is what a tile's top edge holds (DESIGN.md, Tile): when its post came out, in the site's words for a day,

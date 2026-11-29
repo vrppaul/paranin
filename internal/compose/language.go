@@ -47,14 +47,14 @@ func (read blog) listedSlugs() map[string]bool {
 func (read blog) languagesOf(version postVersion) []document.Language {
 	offered := []document.Language{}
 	for _, other := range read.languages {
-		words := other.words
-		isRead := words.Tag() == read.words.Tag()
+		siteWords := other.words
+		isRead := siteWords.Tag() == read.words.Tag()
 		page := version.page
 		if !isRead {
-			page = postPage(version.post).InLanguage(words.Translation())
+			page = postPage(version.post).InLanguage(siteWords.Translation())
 		}
 		if isRead || other.listed[version.post.Slug] {
-			offered = append(offered, document.Language{Tag: words.Tag(), Locale: words.Locale, Page: page, Read: isRead})
+			offered = append(offered, document.Language{Tag: siteWords.Tag(), Locale: siteWords.Locale, Page: page, Read: isRead})
 		}
 	}
 	if len(offered) < switchedLanguages {

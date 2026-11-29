@@ -773,9 +773,15 @@ and web routes.
   and the inbox read one list of fields (owner, 2026-11-29); `routes` on
   `document`; `compose` on the foundation and `letter`, whose questions it
   asks, and on `routes`, through which it finds two pages at one address
-  and reads a post's links inside the site back into targets; `inbox`,
-  which keeps a letter and then fans it out to its adapters, on `letter`,
-  beside `compose` and `routes`; the faces and `brain` side by side on
+  and reads a post's links inside the site back into targets; `outbox`, on
+  the foot with `words`, on nothing of ours, which delivers what leaves the
+  process, retrying a failed attempt until it takes or is refused for good,
+  over a store its caller owns; `inbox`, which keeps a letter in its file,
+  the one owner of what is pending, and has the outbox deliver it, on
+  `letter` and `outbox`, beside `compose` and `routes`; IndexNow's notifier,
+  in `hosting`, on the same `outbox` with its submissions in memory, which a
+  restart loses, since a crawler finds the pages through the sitemap all the
+  same; the faces and `brain` side by side on
   those, no face on another; `release`, which loads the content, the build
   and the cards as one snapshot, checks it, composes it and runs the hosts'
   drawings over it, on `compose` and `routes`, beside the faces and the
@@ -1103,7 +1109,7 @@ sessions on a stop.
 ```
 cmd/paranin/main.go      # check the content, or serve it with the build and the cards: both servers, IndexNow, the signals, the stop
 cmd/paranin/cards.go     # draw the cards into their folder
-internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out
+internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out, each submission retried by the outbox
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
 internal/face/tui/       # Bubble Tea model: a buffer per document, its tabs laid out and painted
@@ -1113,7 +1119,8 @@ internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the s
 internal/face/card/      # a page's card: its facts from the document, drawn by a pinned Typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
-internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own; a refusal no retry mends waits for the next start
+internal/inbox/          # a letter kept in its file, then handed to the outbox for each adapter; a refusal no retry mends waits for the next start
+internal/outbox/         # delivery over a store the caller owns: a worker and a queue for each adapter, waits that grow, a refusal that stops
 internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and the cards as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model

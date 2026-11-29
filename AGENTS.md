@@ -48,8 +48,8 @@ go run ./cmd/paranin serve content build/web build/cards # the site: curl localh
 
 Every change leaves the repository better than it found it: cleaner, easier to read, more modular, its architecture more fitting. In every part it touches, not on balance. A change that only works is not done.
 
-- **Construction first.** Before code, settle who owns each state and for how long, which layer it lives in, and the contract. Build nothing nobody asked for.
-- **Simplest first.** Build the simplest thing that works. A new state, layer, table, gate or package says why nothing simpler does; a reviewer's fix is a proposal. Unsure how? Ask the owner, never build it complicated.
+- **Construction first.** Before code, settle who owns each state and for how long, which layer it lives in, and the contract, from the thing's life (global CLAUDE.md). Build nothing nobody asked for.
+- **Simplest first.** A new state, layer, table, gate or package says why nothing simpler does; a reviewer's fix is a proposal. Unsure how? Ask the owner, never build it complicated.
 - **Root cause first.** Before a fix, say why the fault can happen and change that construction. A flag, guard or filter hiding a wrong value is a symptom fix: it needs a reason.
 - **Show it with facts, not adjectives.** Say what a reader can check: what was written several times and is now written once, which state has one owner now, which rule a tool now holds. Say as plainly what did not get better.
 - **The verdict is somebody else's.** A chunk is done when an independent reviewer (`.claude/agents/`) has measured its whole diff against this rule, listing every place that got worse. Its author never calls it better.

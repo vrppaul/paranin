@@ -38,7 +38,7 @@ These hold in every face: TUI, web, PDF and social cards (docs/FOUNDATION.md §3
 
 - Monospace type on a grid of cells and rows.
 - Catppuccin Latte for the light theme and Macchiato for the dark one; every colour comes from `design/tokens.yaml`.
-- The cursor after the author's name: `▎` in the TUI and PDF; on the web page an underscore that blinks, since beside the block letters `▎` read as one more letter (owner, 2026-11-17), and on the social cards an underscore, as the page's (owner, 2026-11-25).
+- The cursor after the author's name: `▎` in the TUI; on the web page an underscore that blinks, since beside the block letters `▎` read as one more letter (owner, 2026-11-17), and on the social cards an underscore, as the page's (owner, 2026-11-25); in the PDF an underscore too, its name being bold capitals (owner, 2026-11-29).
 - Corner crosses `+`, except on the social cards, where a phone shows them as specks (owner, 2026-11-25).
 - The vim and tmux metaphor: modes, a status line, `:` commands and tabs.
 

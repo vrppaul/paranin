@@ -20,6 +20,7 @@ answers for what an agent writes as if it wrote it.
   whose construction the brief settles; Opus for a hard construction and for the review of one; Haiku only for a
   task plainly trivial, as a lookup or a check of facts, or where the owner names it; Fable only where the owner
   names it.
+- Every brief says the agent starts no other agent: one an author or an auditor starts runs on a model nobody chose.
 - A brief to an author names the tests it runs: the packages its chunk touches, never all of them
   (`.claude/rules/tests.md`).
 - A brief to an author gives the goal, the whole it serves and the rules to read. A change `AGENTS.md` leaves to the

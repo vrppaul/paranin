@@ -94,7 +94,7 @@ func New(held *Holdings, reachedBy string, width, height int, today time.Time) M
 		held:    held,
 		reading: openingReading(),
 		screen:  openingScreen(width, height, today),
-		mode:    normalMode{topPending: false},
+		mode:    backToNormal(),
 		said:    commandMessage{text: "", failed: false},
 	}
 	return model.reached(reachedBy)
@@ -196,7 +196,7 @@ func (model Model) modeSettled() Model {
 		model.mode = typing
 	case keysMode:
 		if !shown.showsKeys() {
-			model.mode = normalMode{topPending: false}
+			model.mode = backToNormal()
 		}
 	case normalMode:
 	}

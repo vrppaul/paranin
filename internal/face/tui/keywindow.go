@@ -70,7 +70,7 @@ func (model Model) openKeys() (Model, tea.Cmd) {
 // keyInWindow is the model after a key while the window of keys is open: the key closes it, and does what it does
 // in normal mode, but for Esc and the keys that open the window, which do nothing more.
 func (model Model) keyInWindow(key string) (Model, tea.Cmd) {
-	normal := normalMode{topPending: false}
+	normal := backToNormal()
 	model.mode = normal
 	if key == escapeKey || slices.Contains(windowKeys(), key) {
 		return model, nil

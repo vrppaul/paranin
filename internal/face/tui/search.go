@@ -120,7 +120,7 @@ func (page paintedPage) spotOf(named namedMatch) spot {
 // searchLeft is the model after the reader leaves the search line unconfirmed: the chosen tab marks the search
 // before it again, and its page is back where it stood.
 func (model Model) searchLeft(begunAt int) Model {
-	model.mode = normalMode{topPending: false}
+	model.mode = backToNormal()
 	return model.withScreen(model.screen.repaintedChosen(model.incsearch()).scrolledTo(begunAt))
 }
 
@@ -131,7 +131,7 @@ func (model Model) searched(typing searchMode) Model {
 	if typing.typed == "" {
 		return model.searchLeft(typing.begunAt)
 	}
-	model.mode = normalMode{topPending: false}
+	model.mode = backToNormal()
 	marked := model.screen.markedWith(typing.typed)
 	return model.matched(marked.toMatch(func(matches []int) int { return matchAtOrAfter(matches, marked.positions[marked.chosen].scroll) }))
 }

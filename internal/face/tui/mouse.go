@@ -18,7 +18,7 @@ func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 	case searchMode, commandMode:
 		return model, nil
 	case keysMode:
-		model.mode = normalMode{topPending: false}
+		model.mode = backToNormal()
 		return model, nil
 	case normalMode:
 	}

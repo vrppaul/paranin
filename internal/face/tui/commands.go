@@ -76,7 +76,7 @@ func (model Model) typedInCommand(typing commandMode, key tea.KeyPressMsg) (Mode
 	case lineChanged:
 		model.mode = typing
 	case lineLeft:
-		model.mode = normalMode{topPending: false}
+		model.mode = backToNormal()
 	case lineEntered:
 		return model.ranCommand(typing)
 	case lineKept:
@@ -89,7 +89,7 @@ func (model Model) typedInCommand(typing commandMode, key tea.KeyPressMsg) (Mode
 // goes to the first place typed; or the command line says it knows no such command. The keys go back to normal mode
 // either way, and nothing typed runs nothing.
 func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
-	model.mode = normalMode{topPending: false}
+	model.mode = backToNormal()
 	typed := strings.TrimSpace(typing.typed)
 	if typed == "" {
 		return model, nil

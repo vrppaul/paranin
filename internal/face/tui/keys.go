@@ -119,7 +119,7 @@ func (model Model) normalKey(normal normalMode, key string) (Model, tea.Cmd) {
 // dropped, and what the command line said cleared.
 func (model Model) pendingAndSaidCleared() Model {
 	model.said = commandMessage{text: "", failed: false}
-	model.mode = normalMode{topPending: false}
+	model.mode = backToNormal()
 	return model
 }
 

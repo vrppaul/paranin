@@ -24,6 +24,11 @@ type normalMode struct {
 	topPending bool
 }
 
+// backToNormal is normal mode as the keys come back to it, nothing pending.
+func backToNormal() normalMode {
+	return normalMode{topPending: false}
+}
+
 // searchMode types a search after the slash: what is typed, and the line the chosen tab's page stood at when the
 // reader typed the slash, which what they type seeks its first match from, and the page goes back to while what is
 // typed matches nothing and once the reader leaves the search line unconfirmed.

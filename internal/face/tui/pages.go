@@ -181,19 +181,7 @@ func (model Model) sessionFrame() compose.Frame {
 // kept is the model with where the reader stands in the pages shown put back among the pages they left, as the pages
 // leave the screen, and, in the blog's session, whether they stand at the post's window.
 func (model Model) kept() Model {
-	shown, left := model.screen, map[document.Page]readerPlace{}
-	for index, standing := range shown.tabs {
-		place, gathered := left[standing.page]
-		if !gathered {
-			place = unreadPlace(len(model.held.buffers[standing.page]))
-		}
-		place.positions[standing.place] = shown.positions[index]
-		if index == shown.chosen {
-			place.chosen = standing.place
-		}
-		left[standing.page] = place
-	}
-	for page, place := range left {
+	for page, place := range model.screen.placesLeft(model.held.buffers) {
 		model.reading = model.reading.withLeft(page, place)
 	}
 	if model.reading.inBlog {

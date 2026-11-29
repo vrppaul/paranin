@@ -26,11 +26,10 @@ func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 		return model, nil
 	}
 	model = model.pendingAndSaidCleared()
-	frame := model.screen.frame
-	if click.Y == frame.footerAt() {
+	if model.screen.onFooter(click.Y) {
 		return model.footerClicked(click.X)
 	}
-	clicked, action := model.screen.clickedOn(click.Y-frame.pageTop(), click.X-frame.left)
+	clicked, action := model.screen.clickedOn(click.Y, click.X)
 	return model.withScreen(clicked).followed(action), nil
 }
 
@@ -82,6 +81,5 @@ func (model Model) wheeled(wheel tea.Mouse) (Model, tea.Cmd) {
 		return model, nil
 	}
 	model = model.pendingAndSaidCleared()
-	shown := model.screen
-	return model.withScreen(shown.scrolledTo(shown.positions[shown.chosen].scroll + lines)), nil
+	return model.withScreen(model.screen.scrolledBy(lines)), nil
 }

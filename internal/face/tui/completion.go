@@ -42,17 +42,21 @@ const (
 	backwardStep = -1
 )
 
-// offers are what the command line goes round and runs from where the reader stands, handed to it with each key.
+// offers are what the command line goes round and runs from where the reader stands, handed to it with each key: what
+// the screen offers from the tab chosen, the pages :e opens and the commands the line runs.
 type offers struct {
-	// places are where the command line goes from the tab chosen, in the order Tab goes round them, and chosenTab
-	// that tab's place, which Tab never offers, the reader being there
-	places    iter.Seq[place]
-	chosenTab int
-	// pages are the pages :e opens, read off the site's own frame, since every frame holds the one list
+	tabOffers
 	pages    []compose.OpenedPage
 	commands []command
-	// menuRows are how many items the menu over the command line shows at once
-	menuRows int
+}
+
+// tabOffers are what the screen offers the command line from the tab chosen: the places it goes to, in the order Tab
+// goes round them; that tab's place, which Tab never offers, the reader being there; and how many items the menu over
+// the command line shows at once.
+type tabOffers struct {
+	places    iter.Seq[place]
+	chosenTab int
+	menuRows  int
 }
 
 // completionsOf is what Tab goes round for what the reader typed, none of it chosen: before a space, the places whose

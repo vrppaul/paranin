@@ -467,13 +467,14 @@ func (screen screen) following() (screen, linkAction) {
 	return screen, pointed.action
 }
 
-// clickedOn is the screen after a click on a row of the page and a column of it, and what Enter on the link there
-// does: on a tab with links, the link there stood on, as j and k stand on it, and followed; nothing anywhere else.
-func (screen screen) clickedOn(row, column int) (screen, linkAction) {
+// clickedOn is the screen after a click on a row and a column of the screen, and what Enter on the link there does:
+// on a tab with links, the link there stood on, as j and k stand on it, and followed; nothing anywhere else.
+func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction) {
+	row := screenRow - screen.frame.pageTop()
 	if row < 0 || row >= screen.frame.rows {
 		return screen, nil
 	}
-	at := spot{line: screen.positions[screen.chosen].scroll + row, column: column}
+	at := spot{line: screen.chosenScroll() + row, column: screenColumn - screen.frame.left}
 	found := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.holds(at) })
 	if found < 0 {
 		return screen, nil

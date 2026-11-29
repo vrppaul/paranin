@@ -64,13 +64,13 @@ func back() matchWay {
 // startSearch opens the search line, empty, after a slash: the chosen tab marks nothing until the reader types,
 // where Neovim keeps the marks of the search before until then.
 func (model Model) startSearch() (Model, tea.Cmd) {
-	model.mode = searchMode{typed: "", begunAt: model.screen.positions[model.screen.chosen].scroll}
+	model.mode = searchMode{typed: "", begunAt: model.screen.chosenScroll()}
 	return model.withScreen(model.screen.repaintedChosen(model.incsearch())), nil
 }
 
 // endSearch takes the search away, its marks and the matches it showed with it.
 func (model Model) endSearch() (Model, tea.Cmd) {
-	if model.screen.marks.query == "" {
+	if !model.screen.searching() {
 		return model, nil
 	}
 	return model.withScreen(model.screen.markedWith("")), nil
@@ -133,7 +133,7 @@ func (model Model) searched(typing searchMode) Model {
 	}
 	model.mode = backToNormal()
 	marked := model.screen.markedWith(typing.typed)
-	return model.matched(marked.toMatch(func(matches []int) int { return matchAtOrAfter(matches, marked.positions[marked.chosen].scroll) }))
+	return model.matched(marked.toMatch(func(matches []int) int { return matchAtOrAfter(matches, marked.chosenScroll()) }))
 }
 
 // nextMatch goes a match on, from the one the tab showed last, or from the page's top line, as Enter does, where it
@@ -153,6 +153,11 @@ func (model Model) previousMatch() (Model, tea.Cmd) {
 func (model Model) matched(shown screen, said commandMessage) Model {
 	model.said = said
 	return model.withScreen(shown)
+}
+
+// searching is whether the screen marks a search confirmed.
+func (screen screen) searching() bool {
+	return screen.marks.query != ""
 }
 
 // markedWith is the screen with every tab painted again to mark a search, no match shown yet on any; none where the

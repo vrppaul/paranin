@@ -4,8 +4,6 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/vrppaul/paranin/internal/document"
 )
 
 // What the command line says, as Neovim's says it, of a command it does not know, of a command that needs an
@@ -47,11 +45,7 @@ func commands() []command {
 
 // offers are what the command line goes round and runs from the tab chosen, the menu over it as tall as the page.
 func (model Model) offers() offers {
-	shown := model.screen
-	return offers{
-		places: shown.places.from(shown.chosen), chosenTab: shown.chosen, pages: model.held.frames[document.Untranslated].Pages,
-		commands: model.held.commands, menuRows: shown.frame.rows,
-	}
+	return offers{tabOffers: model.screen.tabOffers(), pages: model.held.pages, commands: model.held.commands}
 }
 
 // commandLineOpened is the model with the command line open, empty, as a colon opens it.

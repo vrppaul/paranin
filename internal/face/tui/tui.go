@@ -43,8 +43,9 @@ type Holdings struct {
 	// to after them, the projects' pages and the window of keys
 	pagePlaces map[document.Page][]document.Place
 	sitePlaces []place
-	// opened are the pages :e opens in every language by every name it reads, as compose names them, an SSH user name
-	// among them
+	// pages are the pages :e opens in every language by every name it reads, as compose names them, an SSH user name
+	// among them, read off the site's own frame, since every frame holds the one list; opened finds one by its name
+	pages  []compose.OpenedPage
 	opened map[string]document.Page
 	// frames are the site's words of the frame in each language, by the language a page is translated into
 	// (document.Page.Translation), and site writes the addresses links lead to
@@ -63,6 +64,7 @@ func HoldingsOf(drawing Drawing) *Holdings {
 		viewTabs:   viewTabsOf(drawing.Documents, buffers),
 		pagePlaces: pagePlacesOf(drawing.Documents),
 		sitePlaces: sitePlaces(own.Projects),
+		pages:      own.Pages,
 		opened:     openedPages(own.Pages),
 		frames:     drawing.Frames,
 		site:       drawing.Site,
@@ -110,15 +112,12 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := message.(type) {
 	case tea.WindowSizeMsg:
 		if typed.Width > 0 && typed.Height > 0 {
-			model.screen.terminal.width, model.screen.terminal.height = typed.Width, typed.Height
-			return model.relaid(), nil
+			return model.withScreen(model.screen.resized(typed.Width, typed.Height, model.screenInputs())).modeSettled(), nil
 		}
 	case tea.BackgroundColorMsg:
-		model.screen.terminal.theme = themeOf(typed.IsDark())
-		return model.withScreen(model.screen.repainted(model.screenInputs())), nil
+		return model.withScreen(model.screen.themed(themeOf(typed.IsDark()), model.screenInputs())), nil
 	case tea.ColorProfileMsg:
-		model.screen.terminal.profile = typed.Profile
-		return model.withScreen(model.screen.repainted(model.screenInputs())), nil
+		return model.withScreen(model.screen.coloured(typed.Profile, model.screenInputs())), nil
 	case tea.KeyPressMsg:
 		return model.pressed(typed)
 	case tea.MouseClickMsg:
@@ -133,16 +132,13 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 // the footer where it shows, and over the page its menu, or the window of keys where it is open; and the cursor, where
 // the reader types.
 func (model Model) View() tea.View {
-	shown := model.screen
-	rows, command := shown.rows(), model.commandLine()
-	if row, onScreen := shown.frame.commandRow(); onScreen && command.row != "" {
-		rows[row] = command.row
-	}
+	command := model.commandLine()
+	rows := model.screen.rows(command)
 	switch typing := model.mode.(type) {
 	case commandMode:
-		rows = typing.completion.withMenu(rows, command, shown.frame, shown.paint)
+		rows = model.screen.withMenu(rows, command, typing.completion)
 	case keysMode:
-		rows = shown.withKeys(rows)
+		rows = model.screen.withKeys(rows)
 	case normalMode, searchMode:
 	}
 	view := tea.NewView(strings.Join(rows, lineEnd))
@@ -174,12 +170,6 @@ func (model Model) withScreen(changed screen) Model {
 	return model
 }
 
-// relaid is the model with every tab laid out again for the terminal's size, then painted, and the mode held to it.
-func (model Model) relaid() Model {
-	model.screen = model.screen.relaid(model.screenInputs())
-	return model.modeSettled()
-}
-
 // modeSettled is the model with its mode held to the screen as it is laid out now: the line a search began at held
 // within the chosen tab, as every scroll is; the menu over the command line keeping the item chosen in sight, full in
 // the rows the page has; and an open window of keys closed where the screen cannot show the chosen tab's whole, so no
@@ -188,11 +178,11 @@ func (model Model) modeSettled() Model {
 	shown := model.screen
 	switch typing := model.mode.(type) {
 	case searchMode:
-		typing.begunAt = shown.scrollWithin(shown.chosen, typing.begunAt)
+		typing.begunAt = shown.chosenScrollWithin(typing.begunAt)
 		model.mode = typing
 	case commandMode:
 		completion := typing.completion
-		typing.completion.first = firstInSight(completion.first, completion.chosen, shown.frame.rows, len(completion.listed))
+		typing.completion.first = firstInSight(completion.first, completion.chosen, shown.menuRows(), len(completion.listed))
 		model.mode = typing
 	case keysMode:
 		if !shown.showsKeys() {

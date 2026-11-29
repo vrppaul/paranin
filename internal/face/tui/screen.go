@@ -350,6 +350,80 @@ func (screen screen) showsKeys() bool {
 	return screen.shows(screen.drawn.tabs[screen.chosen].keyWindow)
 }
 
+// resized is the screen of a terminal of another size, every tab laid out and painted again for it.
+func (screen screen) resized(width, height int, given screenInputs) screen {
+	screen.terminal.width, screen.terminal.height = width, height
+	return screen.relaid(given)
+}
+
+// themed is the screen of a terminal of another background, every tab painted again for it.
+func (screen screen) themed(theme look.Theme, given screenInputs) screen {
+	screen.terminal.theme = theme
+	return screen.repainted(given)
+}
+
+// coloured is the screen of a terminal that shows other colours, every tab painted again for them.
+func (screen screen) coloured(profile colorprofile.Profile, given screenInputs) screen {
+	screen.terminal.profile = profile
+	return screen.repainted(given)
+}
+
+// chosenScroll is how far down the chosen tab the page shows.
+func (screen screen) chosenScroll() int {
+	return screen.positions[screen.chosen].scroll
+}
+
+// chosenScrollWithin is a scroll of the chosen tab held between its start and the last line that fills the page.
+//
+//wrapper:names the tab chosen, which the root holds a scroll to without reading the screen's fields
+func (screen screen) chosenScrollWithin(scroll int) int {
+	return screen.scrollWithin(screen.chosen, scroll)
+}
+
+// scrolledBy is the chosen tab scrolled a number of lines down, or up where the number is below nothing.
+func (screen screen) scrolledBy(lines int) screen {
+	return screen.scrolledTo(screen.chosenScroll() + lines)
+}
+
+// tabStepped is the screen showing the tab a step after the chosen one, or before it, round from the last to the
+// first and back.
+func (screen screen) tabStepped(step int) screen {
+	return screen.choose(screen.chosen + step)
+}
+
+// menuRows are how many items the menu over the command line shows at once: as many as the page has rows.
+func (screen screen) menuRows() int {
+	return screen.frame.rows
+}
+
+// tabOffers are what the screen offers the command line from the tab chosen.
+func (screen screen) tabOffers() tabOffers {
+	return tabOffers{places: screen.places.from(screen.chosen), chosenTab: screen.chosen, menuRows: screen.menuRows()}
+}
+
+// onFooter is whether a row of the screen is the footer's.
+func (screen screen) onFooter(row int) bool {
+	return row == screen.frame.footerAt()
+}
+
+// placesLeft are where the reader stands in each page shown, as the pages leave the screen, the tab chosen among a
+// page's where it is the one they stand at; a buffer says how many tabs each page has.
+func (screen screen) placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
+	left := map[document.Page]readerPlace{}
+	for index, standing := range screen.tabs {
+		place, gathered := left[standing.page]
+		if !gathered {
+			place = unreadPlace(len(buffers[standing.page]))
+		}
+		place.positions[standing.place] = screen.positions[index]
+		if index == screen.chosen {
+			place.chosen = standing.place
+		}
+		left[standing.page] = place
+	}
+	return left
+}
+
 // frame is where the page sits on a screen of a size: its left edge and width, the rows of nothing above it, the rows
 // it shows and the command line's row under them, which a screen of one row has not; and whether corner crosses stand
 // around it.
@@ -548,9 +622,9 @@ func (screen screen) stuckPaint(place int) stuckPaint {
 	return stuckPaint{groups: screen.paint.groupNames(laid.groups, laid.split, screen.frame), outline: screen.paint.outline(laid.outline, laid.split, screen.frame)}
 }
 
-// rows are the rows of the whole screen but what the command line and the windows over the page add: the page
-// between its crosses and the footer under it, all of it painted already but what a key moves.
-func (screen screen) rows() []string {
+// rows are the rows of the whole screen but the windows over the page: the page between its crosses, the footer under
+// it and the command line over the footer where it shows, all of it painted already but what a key moves.
+func (screen screen) rows(command commandLine) []string {
 	frame, drawn := screen.frame, screen.drawn.tabs[screen.chosen]
 	rows := slices.Repeat([]string{screen.drawn.blankRow}, frame.above)
 	if frame.crosses {
@@ -562,7 +636,11 @@ func (screen screen) rows() []string {
 		under = screen.drawn.crossRow
 	}
 	rows = append(rows, slices.Repeat([]string{under}, frame.under)...)
-	return append(rows, screen.footerRow(drawn))
+	rows = append(rows, screen.footerRow(drawn))
+	if row, shown := frame.commandRow(); shown && command.row != "" {
+		rows[row] = command.row
+	}
+	return rows
 }
 
 // pageRows are the rows of the page the chosen tab shows at its scroll: its lines, the last two faded where more

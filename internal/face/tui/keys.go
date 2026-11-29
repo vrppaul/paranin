@@ -152,11 +152,11 @@ func (model Model) end() (Model, tea.Cmd) {
 }
 
 func (model Model) nextTab() (Model, tea.Cmd) {
-	return model.withScreen(model.screen.choose(model.screen.chosen + 1)), nil
+	return model.withScreen(model.screen.tabStepped(forwardStep)), nil
 }
 
 func (model Model) previousTab() (Model, tea.Cmd) {
-	return model.withScreen(model.screen.choose(model.screen.chosen - 1)), nil
+	return model.withScreen(model.screen.tabStepped(backwardStep)), nil
 }
 
 // shownLetter is a letter of a text from outside as strings.Map keeps it: a letter a terminal shows as it is, any

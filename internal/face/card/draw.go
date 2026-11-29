@@ -109,41 +109,40 @@ func NewDrawer(ctx context.Context, program, faces string) (Drawer, error) {
 	return Drawer{program: program, faces: faces}, nil
 }
 
-// Draw draws a card's facts as a PNG of the size assets names.
-func (drawer Drawer) Draw(ctx context.Context, facts Facts) ([]byte, error) {
-	drawn, err := drawer.compile(ctx, facts)
-	if err != nil {
-		return nil, fmt.Errorf("draw the card of %+v: %w", facts, err)
-	}
-	return drawn, nil
-}
+// What a fault of drawing a card says: the facts of the card, and why
+const drawFault = "draw the card of %+v: %w"
 
-// compile runs Typst on the template with a card's facts, and is the PNG it writes to its standard output.
-func (drawer Drawer) compile(ctx context.Context, facts Facts) ([]byte, error) {
+// Draw draws a card's facts as a PNG of the size assets names, which Typst writes to its standard output.
+func (drawer Drawer) Draw(ctx context.Context, facts Facts) ([]byte, error) {
 	read, err := inputOf(facts)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf(drawFault, facts, err)
 	}
 	input, err := json.Marshal(read)
 	if err != nil {
-		return nil, fmt.Errorf("write a card's facts: %w", err)
+		return nil, fmt.Errorf("write the facts of the card of %+v: %w", facts, err)
 	}
 	folder, err := os.MkdirTemp("", drawingFolder)
 	if err != nil {
-		return nil, fmt.Errorf("make a folder to draw a card in: %w", err)
+		return nil, fmt.Errorf("make a folder to draw the card of %+v in: %w", facts, err)
 	}
 	defer func() { _ = os.RemoveAll(folder) }()
 	if err := os.CopyFS(folder, templateFiles); err != nil {
 		return nil, fmt.Errorf("lay the cards' template out in %s: %w", folder, err)
 	}
-	arguments := slices.Concat([]string{compileCommand, filepath.Join(folder, templateFile), standardOutput}, []string{
+	arguments := []string{
+		compileCommand, filepath.Join(folder, templateFile), standardOutput,
 		rootOption, folder, noSystemFonts, noEmbeddedFonts, fontsOption, drawer.faces,
 		inputOption, factsKey + inputJoint + string(input),
 		inputOption, widthKey + inputJoint + strconv.Itoa(assets.CardWidth),
 		inputOption, heightKey + inputJoint + strconv.Itoa(assets.CardHeight),
 		pixelsOption, pixelsPerInch, formatOption, pictureFormat,
-	})
-	return run(ctx, drawer.program, arguments...)
+	}
+	drawn, err := run(ctx, drawer.program, arguments...)
+	if err != nil {
+		return nil, fmt.Errorf(drawFault, facts, err)
+	}
+	return drawn, nil
 }
 
 // run runs a program with arguments, and is what it writes to its standard output; a fault says what it wrote to its

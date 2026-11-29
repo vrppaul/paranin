@@ -521,10 +521,10 @@ and web routes.
   the lists name it in, which the page draws as its Switch, its `hreflang`
   alternates and `og:locale:alternate`, and the other faces as a line of
   links, and offers among its places (`document.PlacesOf`), each by its
-  tag. A frame names its language once, as a page does
-  (`Frame.Translation`, `document.Untranslated` for the site's own), which
-  each host keys its frames by and its list's groupings are worked out
-  from (`ListWords.Groupings`). Every frame holds the one list of the
+  tag. A frame names its language once, as a page does, by its words
+  (`words.Words.Translation`, `document.Untranslated` for the site's own),
+  which each host keys its frames by and its list's groupings are worked
+  out from (`Frame.Groupings`). Every frame holds the one list of the
   pages `:e` opens in every language (`Frame.Pages`), so the page's `:e`
   and the TUI's open the same pages, and the page names each language's
   blog folder (`routes.Site.BlogFolders`). The hosts draw each blog in its
@@ -560,21 +560,44 @@ and web routes.
   A series is read in each language (amended 2026-11-24, `Edition.Series`), its own
   words where its translation's file writes them, its original's where
   none does, so `compose` reads a blog's series as it reads its posts. The
-  site's words in a language are its catalogue's alone: a count
-  (`content.Count`) is written in each plural form the language's CLDR rule
-  gives a whole number, which `content` reads from
+  site's words in a language are its catalogue's alone, and they are not
+  facts: `internal/words`, under every other part and reading no file,
+  holds them as one typed value (`words.Words`), a field for each word,
+  phrase and count under the key its catalogue writes it, which `content`
+  hands each catalogue's document to decode and a face reads by its name.
+  The decoding is strict: a key the site has no word for, a word left out
+  or empty, a phrase with another count of places than its values, a count
+  missing a form its language gives a whole number or holding one it never
+  gives, each is a fault of its kind at its key and line, which `content`
+  turns into a fault of the content. A phrase is a type for each count of
+  places (`words.Phrase`, `words.PhraseOfTwo`), so a call fills it with as
+  many values as it holds, which the compiler holds, and its decoding
+  knows the count to hold the catalogue to; a count (`words.Count`,
+  `words.CountOfTwo`) is written in each plural form the language's CLDR
+  rule gives a whole number, which `words` reads from
   `golang.org/x/text/feature/plural` with the language's tag, depguard
-  keeping x/text to `content` and to those two packages; the months a day
-  writes, which the frame's `DayWords` writes as `DESIGN.md` has a day,
-  for the page and the TUI alike; the manual's headings, which the frame
-  carries (`Frame.Manual`) and the web host hands `face/text` with the
-  site's addresses; and the frame of the page of no page in a language's
-  folder, which the web host draws for each language. Its cost: the binary
-  grows by 0.36 MB. Ways weighed: a table of plural rules of our own,
-  each language a grammar copied by hand and waiting on code; the series'
-  words in the catalogue, which every catalogue would have to hold for
-  every series; the manual's words in the document's head, which carries
-  the frame's words into every head.
+  keeping x/text to `words` and to those two packages; and the months a
+  day writes (`words.Months`), which the frame writes as `DESIGN.md` has a
+  day (`Frame.Day`), for the page and the TUI alike. A new word is a field
+  and a line in each catalogue; a new language, a catalogue. A word no face
+  reads any more is found by its field's references (gopls), since no
+  linter here reports an exported field unread; a gate that does waits on
+  the owner's word. The frame is structure, the site's
+  name, its sessions, the pages `:e` opens and the projects', and carries
+  the words of its language whole (`Frame.Words`); its methods put words
+  and structure together where every face does alike, a command's button,
+  the way a terminal reaches a page, a day, the list's groupings, and no
+  face copies a word out of it. The web host hands `face/text` the words
+  with the site's addresses for the manual's headings, and draws the page
+  of no page in a language's folder in that language's frame. Its cost:
+  the binary grows by 0.36 MB. Ways weighed: a table of plural rules of
+  our own, each language a grammar copied by hand and waiting on code; the
+  words as keys of a closed set beside a map of texts, a word written in
+  three places and checked by a decoder of our own; one phrase type
+  carrying its count of places, which a call could fill with too few
+  values; the series' words in the catalogue, which every catalogue would
+  have to hold for every series; the manual's words in the document's
+  head, which carries the frame's words into every head.
 - **Text inside a block** is a tree of spans, a closed set too: emphasis,
   strong, a link, a highlight (`==result==`) and a note hold spans; text,
   code and a gap (`[text]`, still to fill) are leaves. A gap may sit inside a
@@ -725,8 +748,10 @@ and web routes.
   version of a post out with the site (`Site.Versions`), its links read
   among the pages served, a link to it among them, and the web host draws
   each the first time a request asks for it, as it draws a filtered list.
-- **The layers**: `content`, `document`, `look` and `assets` (the page's
-  build) at the foot, side by side; `letter`, what a hirer's letter holds
+- **The layers**: `words`, the site's words as a typed value, under every
+  other part; `content`, on `words`, `document`, `look` and `assets` (the
+  page's build) at the foot, side by side, a face reading `words` and never
+  `content`; `letter`, what a hirer's letter holds
   and how it is checked, with no file or network, on `content`, so the form
   and the inbox read one list of fields (owner, 2026-11-29); `routes` on
   `document`; `compose` on the foundation and `letter`, whose questions it
@@ -947,11 +972,13 @@ cmd/paranin
     face/html · face/text · face/feed · face/tui · face/card · release
       compose · routes
         document · content · look · assets
+          words
 ```
 
 Each part builds only on those below it, as ADR-0003 draws them; what each
-does is in the project layout below. A face draws documents and never reads
-the content they are made from, nor the release a host hands it; `release`
+does is in the project layout below. A face draws documents and the site's
+words in their language, and never reads the content they are made from,
+nor the release a host hands it; `release`
 stands beside the faces, on `compose` and `routes`, `compose` building on
 `routes` to find two pages at one address. It composes each snapshot once
 and runs over that composition every drawing a host registers on its store,
@@ -1031,7 +1058,7 @@ sessions on a stop.
   page, drawn for each request, since it quotes the path asked for.
 - `face/html` draws each document with templ, in the build's stylesheet
   and running its script, with the frame round each page in the site's
-  words (`compose.FrameOf`), and its record as JSON-LD, and the site's
+  words (`compose.Frame`), and its record as JSON-LD, and the site's
   icon its pages link, in SVG and in PNG, a square of the name's gradient;
   `face/text` draws the markdown, the manual, `llms.txt` and its own page
   of no page. `routes` writes every address, the icon's among them.
@@ -1074,6 +1101,7 @@ internal/letter/         # what a hirer's letter holds and how each field is che
 internal/release/        # the content, the build and the cards as one snapshot: load and check, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once
+internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone

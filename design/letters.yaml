@@ -1,0 +1,277 @@
+# The block fonts: the letters the TUI, the page and the cards draw the author's name and the tabs' titles in. scripts/tokens
+# checks them and writes them into internal/look/fonts.go: `go generate ./internal/look`.
+#
+# A font has its `rows`, how many rows of cells each glyph is tall, and `about`, what it is for. Each glyph is a
+# letter, one character in capitals (a text is put in capitals before it is drawn, so a lower-case letter could never
+# be drawn), and its rows stacked so they read as the letter. A cell is ▀ the upper half of a block, ▄ the lower, █ both,
+# or a space; every row of a glyph is as wide as the others, and every glyph has the font's rows. A row is quoted, since
+# a trailing space is part of it. `same` is the letters a font draws as another it has drawn: the letter, then the one it
+# is drawn as. A letter is drawn or aliased, not both.
+fonts:
+  - font: name
+    about: the banner font the author's name stands in, each capital, digit, space and hyphen three rows tall
+    rows: 3
+    glyphs:
+      " ":
+        - "  "
+        - "  "
+        - "  "
+      "-":
+        - "   "
+        - "▀▀▀"
+        - "   "
+      "1":
+        - "▀█ "
+        - " █ "
+        - "▀▀▀"
+      "2":
+        - "▀▀▀█"
+        - "█▀▀▀"
+        - "▀▀▀▀"
+      "3":
+        - "▀▀▀█"
+        - " ▀▀█"
+        - "▀▀▀▀"
+      "4":
+        - "█  █"
+        - "▀▀▀█"
+        - "   ▀"
+      "6":
+        - "█▀▀▀"
+        - "█▀▀█"
+        - "▀▀▀▀"
+      "7":
+        - "▀▀▀█"
+        - "  █ "
+        - "  ▀ "
+      "8":
+        - "█▀▀█"
+        - "█▀▀█"
+        - "▀▀▀▀"
+      "9":
+        - "█▀▀█"
+        - "▀▀▀█"
+        - "▀▀▀▀"
+      "A":
+        - "█▀▀█"
+        - "█▀▀█"
+        - "▀  ▀"
+      "B":
+        - "█▀▀▄"
+        - "█▀▀█"
+        - "▀▀▀ "
+      "C":
+        - "█▀▀▀"
+        - "█   "
+        - "▀▀▀▀"
+      "D":
+        - "█▀▀▄"
+        - "█  █"
+        - "▀▀▀ "
+      "E":
+        - "█▀▀▀"
+        - "█▀▀ "
+        - "▀▀▀▀"
+      "F":
+        - "█▀▀▀"
+        - "█▀▀ "
+        - "▀   "
+      "G":
+        - "█▀▀▀"
+        - "█ ▀█"
+        - "▀▀▀▀"
+      "H":
+        - "█  █"
+        - "█▀▀█"
+        - "▀  ▀"
+      "I":
+        - "▀█▀"
+        - " █ "
+        - "▀▀▀"
+      "J":
+        - "   █"
+        - "▄  █"
+        - "▀▀▀▀"
+      "K":
+        - "█ ▄▀"
+        - "█▀▄ "
+        - "▀  ▀"
+      "L":
+        - "█   "
+        - "█   "
+        - "▀▀▀▀"
+      "M":
+        - "█▄ ▄█"
+        - "█ ▀ █"
+        - "▀   ▀"
+      "N":
+        - "█▄ █"
+        - "█ ▀█"
+        - "▀  ▀"
+      "O":
+        - "█▀▀█"
+        - "█  █"
+        - "▀▀▀▀"
+      "P":
+        - "█▀▀█"
+        - "█▀▀▀"
+        - "▀   "
+      "Q":
+        - "█▀▀█"
+        - "█ ▄█"
+        - "▀▀▀▀"
+      "R":
+        - "█▀▀█"
+        - "█▀▀▄"
+        - "▀  ▀"
+      "S":
+        - "█▀▀▀"
+        - "▀▀▀█"
+        - "▀▀▀▀"
+      "T":
+        - "▀█▀"
+        - " █ "
+        - " ▀ "
+      "U":
+        - "█  █"
+        - "█  █"
+        - "▀▀▀▀"
+      "V":
+        - "█  █"
+        - "█  █"
+        - " ▀▀ "
+      "W":
+        - "█   █"
+        - "█▄▀▄█"
+        - "▀   ▀"
+      "X":
+        - "█  █"
+        - "▄▀▀▄"
+        - "▀  ▀"
+      "Y":
+        - "█  █"
+        - " ██ "
+        - " ▀▀ "
+      "Z":
+        - "▀▀▀█"
+        - "▄▀▀ "
+        - "▀▀▀▀"
+    # the font draws a zero as the O and a five as the S
+    same:
+      "0": "O"
+      "5": "S"
+  - font: title
+    about: the font each section of the résumé stands under, smaller than the name's, each capital, digit, space and hyphen two rows tall, so four half blocks high
+    rows: 2
+    glyphs:
+      " ":
+        - "  "
+        - "  "
+      "-":
+        - "▄▄▄"
+        - "   "
+      "1":
+        - "▄█ "
+        - "▄█▄"
+      "3":
+        - "▀██"
+        - "▄▄█"
+      "4":
+        - "█ █"
+        - "▀▀█"
+      "5":
+        - "█▀▀"
+        - "▄▄█"
+      "6":
+        - "█▄▄"
+        - "█▄█"
+      "7":
+        - "▀▀█"
+        - " █ "
+      "8":
+        - "█▀█"
+        - "███"
+      "A":
+        - "▄▀▄"
+        - "█▀█"
+      "B":
+        - "██▄"
+        - "█▄█"
+      "C":
+        - "█▀▀"
+        - "█▄▄"
+      "D":
+        - "█▀▄"
+        - "█▄▀"
+      "E":
+        - "██▀"
+        - "█▄▄"
+      "F":
+        - "██▀"
+        - "█  "
+      "G":
+        - "█▀▀"
+        - "█▄█"
+      "H":
+        - "█▄█"
+        - "█ █"
+      "I":
+        - "▀█▀"
+        - "▄█▄"
+      "J":
+        - "  █"
+        - "█▄█"
+      "K":
+        - "█▄▀"
+        - "█ █"
+      "L":
+        - "█  "
+        - "█▄▄"
+      "M":
+        - "█▄ ▄█"
+        - "█ ▀ █"
+      "N":
+        - "█▄ █"
+        - "█ ▀█"
+      "O":
+        - "█▀█"
+        - "█▄█"
+      "P":
+        - "█▀█"
+        - "█▀▀"
+      "Q":
+        - "█▀█"
+        - "▀▀█"
+      "R":
+        - "█▀█"
+        - "█▀▄"
+      "S":
+        - "▄▀▀"
+        - "▄▄▀"
+      "T":
+        - "▀█▀"
+        - " █ "
+      "U":
+        - "█ █"
+        - "█▄█"
+      "V":
+        - "█ █"
+        - "▀▄▀"
+      "W":
+        - "█ ▄ █"
+        - "▀▄▀▄▀"
+      # X stands on three cells, not five as M and W: on five its halves stood apart and read as )(
+      "X":
+        - "▀▄▀"
+        - "▄▀▄"
+      "Y":
+        - "█ █"
+        - " █ "
+      "Z":
+        - "▀▀█"
+        - "█▄▄"
+    # four half blocks give a zero no other shape than the O, a two than the Z, a nine than the Q
+    same:
+      "0": "O"
+      "2": "Z"
+      "9": "Q"

@@ -866,6 +866,7 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 	}{
 		{name: "the files the tokens make", path: palettePath, change: func(generated string) string { return generated }, want: succeeded},
 		{name: "a palette edited by hand", path: palettePath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
+		{name: "the fonts edited by hand", path: fontsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "a stylesheet edited by hand", path: stylesheetPath, change: func(generated string) string { return generated + "\n/* edited */\n" }, want: failed},
 		{name: "the terminal's lengths edited by hand", path: cellsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's shares of a grid edited by hand", path: gridPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
@@ -910,12 +911,13 @@ func TestAFileOfAFaceMissingIsRefused(test *testing.T) {
 	}
 }
 
-// fixtureRoot is a repository holding the fixture's tokens and the folders the generated files go to, and no file of
-// a face.
+// fixtureRoot is a repository holding the fixture's tokens and letters and the folders the generated files go to, and
+// no file of a face.
 func fixtureRoot(test *testing.T) string {
 	test.Helper()
 	root := test.TempDir()
 	writeFixture(test, filepath.Join(root, tokensPath), fixtureTokens)
+	writeFixture(test, filepath.Join(root, lettersPath), fixtureLetters)
 	for _, folder := range []string{filepath.Dir(palettePath), filepath.Dir(stylesheetPath), filepath.Dir(cardTokensPath)} {
 		if err := os.MkdirAll(filepath.Join(root, folder), 0o750); err != nil {
 			test.Fatalf("make the folder %s: %v", folder, err)

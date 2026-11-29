@@ -5,9 +5,10 @@
 // cannot find with;
 // this file holds the types the palette fills, and how a day reads. No colour of the design is written anywhere else
 // in Go. Its generate writes the page's tokens.css, times.ts, shares.ts and colours.ts too, under web/src/tokens, from
-// the same tokens. letters.go holds the design's block fonts, in which the TUI, the page and the cards draw the
-// author's name and the titles, and the drawing of them as shapes the page and the cards both lay out; glyphs.go the
-// terminal's glyphs both faces draw.
+// the same tokens. fonts.go, which scripts/tokens writes from design/letters.yaml, holds the design's block fonts, in
+// which the TUI, the page and the cards draw the author's name and the titles; letters.go holds the drawing of them,
+// as rows for the TUI and as shapes the page and the cards both lay out; glyphs.go the terminal's glyphs both faces
+// draw.
 package look
 
 import (

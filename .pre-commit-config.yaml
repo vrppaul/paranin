@@ -61,7 +61,7 @@ repos:
       # CSS, its lengths in rem for the cards, and the lengths and the shares of the screen both faces measure by, are
       # the ones design/tokens.yaml makes (scripts/tokens/main.go)
       - id: design-tokens
-        name: design tokens (internal/look, the page's tokens.css, times.ts, shares.ts and colours.ts, and the cards' tokens.typ as design/tokens.yaml makes them)
+        name: design tokens and block letters (internal/look, the page's tokens.css, times.ts, shares.ts and colours.ts, and the cards' tokens.typ as design/tokens.yaml and design/letters.yaml make them)
         entry: go run ./scripts/tokens
         language: system
         files: (^design/|^internal/look/|^internal/face/card/tokens\.typ$|^scripts/tokens/|^web/src/tokens/)

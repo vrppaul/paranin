@@ -1,6 +1,8 @@
 // Command tokens writes the design's tokens, design/tokens.yaml, into the files the faces read them from
 // (docs/FOUNDATION.md §5.5), and checks that those files are the ones the tokens make:
 //
+//   - internal/look/fonts.go, for the TUI, the page and the cards: the block fonts of
+//     design/letters.yaml, checked as they are read (readLetters);
 //   - internal/look/palette.go, cells.go, grid.go, shares.go and counts.go, for the TUI: the colours as constants and
 //     shades per theme and terminal kind (whole, nearest of xterm's 256, one of sixteen), and the lengths, grid
 //     shares, screen shares and counts a terminal lays out by;
@@ -44,6 +46,8 @@ const (
 	writeFlag         = "-write"
 	usage             = "usage: go run ./scripts/tokens [-write]"
 	tokensPath        = "design/tokens.yaml"
+	lettersPath       = "design/letters.yaml"
+	fontsPath         = "internal/look/fonts.go"
 	palettePath       = "internal/look/palette.go"
 	cellsPath         = "internal/look/cells.go"
 	gridPath          = "internal/look/grid.go"
@@ -59,7 +63,7 @@ const (
 )
 
 // outOfStep is the message for a generated file that does not match the tokens.
-const outOfStep = "%s is out of step with %s: run go generate ./internal/look\n"
+const outOfStep = "%s is out of step with its source under design/: run go generate ./internal/look\n"
 
 // generatedFile is a file the tokens make, with its path from the repository's root.
 type generatedFile struct {
@@ -140,7 +144,12 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 	if err != nil {
 		return nil, err
 	}
+	fonts, err := fontsFile(folder)
+	if err != nil {
+		return nil, err
+	}
 	return []generatedFile{
+		fonts,
 		{path: palettePath, body: palette},
 		{path: cellsPath, body: cells},
 		{path: gridPath, body: grid},
@@ -152,6 +161,23 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 		{path: coloursScriptPath, body: coloursScript(read)},
 		{path: cardTokensPath, body: cardTokens(read)},
 	}, nil
+}
+
+// fontsFile returns the file of the block fonts the folder's letters make.
+func fontsFile(folder fs.FS) (generatedFile, error) {
+	data, err := fs.ReadFile(folder, lettersPath)
+	if err != nil {
+		return generatedFile{}, fmt.Errorf("read the block letters: %w", err)
+	}
+	fonts, err := readLetters(data)
+	if err != nil {
+		return generatedFile{}, fmt.Errorf("read the block letters of %s: %w", lettersPath, err)
+	}
+	body, err := fontsSource(fonts)
+	if err != nil {
+		return generatedFile{}, err
+	}
+	return generatedFile{path: fontsPath, body: body}, nil
 }
 
 func write(target string, generated []byte) int {
@@ -169,7 +195,7 @@ func check(folder fs.FS, generated generatedFile) int {
 		return failed
 	}
 	if !bytes.Equal(written, generated.body) {
-		fmt.Fprintf(os.Stderr, outOfStep, generated.path, tokensPath)
+		fmt.Fprintf(os.Stderr, outOfStep, generated.path)
 		return failed
 	}
 	return succeeded

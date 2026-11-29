@@ -50,7 +50,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## The owner's
 
-- On the Russian list the blog's name stands as plain text in its `h1`, since the titles' block letters draw no Cyrillic (`list.templ`'s `titleHeading`, `internal/face/html/letters.go`): Cyrillic capitals in `internal/look/glyphs.go`, or a text title in the soft gradient, picked on a canvas.
+- On the Russian list the blog's name stands as plain text in its `h1`, since the titles' block letters draw no Cyrillic (`list.templ`'s `titleHeading`, `internal/face/html/letters.go`): Cyrillic capitals in `design/letters.yaml`, or a text title in the soft gradient, picked on a canvas.
 - Nothing leads between `/blog` and `/ru/blog` but a post's Switch: whether the list's head offers the other languages' lists, and how, is his eye.
 - On a phone the Switch's links stand 16px tall, under the 24px WCAG 2.5.8 asks for a target: the Switch's own shape, the list's groupings' too.
 - The note of a translation older than its original (`DESIGN.md`, PostHead) stands in an older version's form for the way to the newer, `↑ старше оригинала`: its own form, drawn on a canvas for the owner to pick, as the draft's mark and the tag filter's way out wait to be.

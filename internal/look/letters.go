@@ -5,10 +5,9 @@ import (
 	"unicode/utf8"
 )
 
-// How a banner stands in a block font: a column between two glyphs, and how a glyph's rows are written in its table
+// How a banner stands in a block font: a column between two glyphs, and a blank cell
 const (
 	glyphGap   = 1
-	glyphBreak = "\n"
 	glyphSpace = " "
 )
 
@@ -25,58 +24,11 @@ const (
 
 // Font is a block font, the design's letters for a name and a title (DESIGN.md, Block letters): how many rows its
 // glyphs are tall, and each letter it draws as its rows of half blocks, ▀ the upper half of a cell, ▄ the lower, █
-// both. A text with a letter the font has not is drawn as text by whichever face shows it.
+// both. design/letters.yaml holds the fonts, and fonts.go is made from it. A text with a letter the font has not is
+// drawn as text by whichever face shows it.
 type Font struct {
 	rows   int
 	glyphs map[rune][]string
-}
-
-// NameFont is the first version's banner font, in which the author's name stands: each capital, digit, space and
-// hyphen three rows tall.
-func NameFont() Font {
-	glyphs := map[rune]string{
-		'A': "█▀▀█\n█▀▀█\n▀  ▀", 'B': "█▀▀▄\n█▀▀█\n▀▀▀ ", 'C': "█▀▀▀\n█   \n▀▀▀▀", 'D': "█▀▀▄\n█  █\n▀▀▀ ",
-		'E': "█▀▀▀\n█▀▀ \n▀▀▀▀", 'F': "█▀▀▀\n█▀▀ \n▀   ", 'G': "█▀▀▀\n█ ▀█\n▀▀▀▀", 'H': "█  █\n█▀▀█\n▀  ▀",
-		'I': "▀█▀\n █ \n▀▀▀", 'J': "   █\n▄  █\n▀▀▀▀", 'K': "█ ▄▀\n█▀▄ \n▀  ▀", 'L': "█   \n█   \n▀▀▀▀",
-		'M': "█▄ ▄█\n█ ▀ █\n▀   ▀", 'N': "█▄ █\n█ ▀█\n▀  ▀", 'O': "█▀▀█\n█  █\n▀▀▀▀", 'P': "█▀▀█\n█▀▀▀\n▀   ",
-		'Q': "█▀▀█\n█ ▄█\n▀▀▀▀", 'R': "█▀▀█\n█▀▀▄\n▀  ▀", 'S': "█▀▀▀\n▀▀▀█\n▀▀▀▀", 'T': "▀█▀\n █ \n ▀ ",
-		'U': "█  █\n█  █\n▀▀▀▀", 'V': "█  █\n█  █\n ▀▀ ", 'W': "█   █\n█▄▀▄█\n▀   ▀", 'X': "█  █\n▄▀▀▄\n▀  ▀",
-		'Y': "█  █\n ██ \n ▀▀ ", 'Z': "▀▀▀█\n▄▀▀ \n▀▀▀▀", ' ': "  \n  \n  ", '-': "   \n▀▀▀\n   ",
-		'1': "▀█ \n █ \n▀▀▀", '2': "▀▀▀█\n█▀▀▀\n▀▀▀▀", '3': "▀▀▀█\n ▀▀█\n▀▀▀▀", '4': "█  █\n▀▀▀█\n   ▀",
-		'6': "█▀▀▀\n█▀▀█\n▀▀▀▀", '7': "▀▀▀█\n  █ \n  ▀ ", '8': "█▀▀█\n█▀▀█\n▀▀▀▀", '9': "█▀▀█\n▀▀▀█\n▀▀▀▀",
-	}
-	// the font draws a zero as the O and a five as the S
-	glyphs['0'], glyphs['5'] = glyphs['O'], glyphs['S']
-	return fontOf(glyphs)
-}
-
-// TitleFont is the font each section of the résumé stands under, smaller than the name's: each capital, digit, space
-// and hyphen two rows tall, so four half blocks high.
-func TitleFont() Font {
-	// X stands on three cells, not five as M and W: on five its halves stood apart and read as )(
-	glyphs := map[rune]string{
-		'A': "▄▀▄\n█▀█", 'B': "██▄\n█▄█", 'C': "█▀▀\n█▄▄", 'D': "█▀▄\n█▄▀", 'E': "██▀\n█▄▄", 'F': "██▀\n█  ",
-		'G': "█▀▀\n█▄█", 'H': "█▄█\n█ █", 'I': "▀█▀\n▄█▄", 'J': "  █\n█▄█", 'K': "█▄▀\n█ █", 'L': "█  \n█▄▄",
-		'M': "█▄ ▄█\n█ ▀ █", 'N': "█▄ █\n█ ▀█", 'O': "█▀█\n█▄█", 'P': "█▀█\n█▀▀", 'Q': "█▀█\n▀▀█", 'R': "█▀█\n█▀▄",
-		'S': "▄▀▀\n▄▄▀", 'T': "▀█▀\n █ ", 'U': "█ █\n█▄█", 'V': "█ █\n▀▄▀", 'W': "█ ▄ █\n▀▄▀▄▀", 'X': "▀▄▀\n▄▀▄",
-		'Y': "█ █\n █ ", 'Z': "▀▀█\n█▄▄", ' ': "  \n  ", '-': "▄▄▄\n   ",
-		'1': "▄█ \n▄█▄", '3': "▀██\n▄▄█", '4': "█ █\n▀▀█", '5': "█▀▀\n▄▄█", '6': "█▄▄\n█▄█", '7': "▀▀█\n █ ",
-		'8': "█▀█\n███",
-	}
-	// four half blocks give a zero no other shape than the O, a two than the Z, a nine than the Q
-	glyphs['0'], glyphs['2'], glyphs['9'] = glyphs['O'], glyphs['Z'], glyphs['Q']
-	return fontOf(glyphs)
-}
-
-// fontOf is a font of glyphs, each glyph's rows written as one text, a break between each two; its glyphs are as
-// tall as the tallest of them.
-func fontOf(glyphs map[rune]string) Font {
-	built := Font{rows: 0, glyphs: make(map[rune][]string, len(glyphs))}
-	for letter, glyph := range glyphs {
-		rows := strings.Split(glyph, glyphBreak)
-		built.glyphs[letter], built.rows = rows, max(built.rows, len(rows))
-	}
-	return built
 }
 
 // Banner is texts in the font, each text its rows of glyphs, a column between each two; nothing where a text has a

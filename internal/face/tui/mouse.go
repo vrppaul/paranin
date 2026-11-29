@@ -14,13 +14,13 @@ const wheelLines = 3
 // a key goes to what Enter on it does. With the window of keys open any click closes it, as any key does, and does
 // nothing more, since the window hides what lies under it.
 func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
-	switch model.keys.mode {
-	case modeSearch, modeCommand:
+	switch model.mode.(type) {
+	case searchMode, commandMode:
 		return model, nil
-	case modeKeys:
-		model.keys.mode = modeNormal
+	case keysMode:
+		model.mode = normalMode{topPending: false}
 		return model, nil
-	case modeNormal:
+	case normalMode:
 	}
 	if click.Button != tea.MouseLeft {
 		return model, nil
@@ -73,8 +73,10 @@ func (model Model) pageClicked(row, column int) (Model, tea.Cmd) {
 // the keys scroll it, which on a tab with links keeps the link the keys stand on in sight. Its left and right, and any
 // button reported as a wheel's, do nothing.
 func (model Model) wheeled(wheel tea.Mouse) (Model, tea.Cmd) {
-	if model.keys.mode != modeNormal {
+	switch model.mode.(type) {
+	case searchMode, commandMode, keysMode:
 		return model, nil
+	case normalMode:
 	}
 	lines := wheelLines
 	switch wheel.Button {

@@ -43,27 +43,41 @@ const (
 // and few enough that the work each key does on the line stays small however long a session types.
 const typedLimit = 256
 
-// mode is what the keys do: move through the page, type a search, type a command, or close the window of keys.
-type mode int
+// mode is what the keys do, with what the keys pressed so far leave pending in it: move through the page, type a
+// search, type a command, or close the window of keys.
+//
+//sumtype:decl
+type mode interface {
+	mode()
+}
 
-const (
-	// modeNormal moves through the page and between tabs
-	modeNormal mode = iota
-	// modeSearch types a search after the slash
-	modeSearch
-	// modeCommand types a place to go to, or a command, after the colon
-	modeCommand
-	// modeKeys shows the window of keys, which the next key closes
-	modeKeys
-)
-
-// keyState is what the keys pressed so far leave pending: the mode, what is typed on the command line after the
-// slash or the colon, and a first g.
-type keyState struct {
-	mode       mode
-	typing     string
+// normalMode moves through the page and between tabs; topPending is whether a first g waits for its second.
+type normalMode struct {
 	topPending bool
 }
+
+// searchMode types a search after the slash: what is typed, and the line the chosen tab's page stood at when the
+// reader typed the slash, which what they type seeks its first match from, and the page goes back to while what is
+// typed matches nothing and once the reader leaves the search line unconfirmed.
+type searchMode struct {
+	typed   string
+	begunAt int
+}
+
+// commandMode types a place to go to, or a command, after the colon: the line as it stands, and what Tab goes round
+// for it.
+type commandMode struct {
+	typed      string
+	completion completionState
+}
+
+// keysMode shows the window of keys, which the next key closes.
+type keysMode struct{}
+
+func (normalMode) mode()  {}
+func (searchMode) mode()  {}
+func (commandMode) mode() {}
+func (keysMode) mode()    {}
 
 // lineEdit is what a key does to the line the reader types: nothing, a change to it, or leaving it.
 type lineEdit int
@@ -94,15 +108,15 @@ func normalActions() map[string]action {
 		nextKey:      Model.nextTab,
 		rightArrow:   Model.nextTab,
 		tabKey: func(model Model) (Model, tea.Cmd) {
-			return model.commandLineOpened().completed(forwardStep), nil
+			return model.commandLineCompleted(forwardStep), nil
 		},
 		previousKey: Model.previousTab,
 		leftArrow:   Model.previousTab,
 		backwardTabKey: func(model Model) (Model, tea.Cmd) {
-			return model.commandLineOpened().completed(backwardStep), nil
+			return model.commandLineCompleted(backwardStep), nil
 		},
 		searchKey:        Model.startSearch,
-		commandKey:       func(model Model) (Model, tea.Cmd) { return model.commandLineOpened(), nil },
+		commandKey:       Model.commandLineOpened,
 		nextMatchKey:     Model.nextMatch,
 		previousMatchKey: Model.previousMatch,
 		copyKey:          Model.copiedValue,
@@ -122,16 +136,17 @@ func (model Model) pressed(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		key.Mod &^= tea.ModAlt
 		return escaped.pressed(key)
 	}
-	switch model.keys.mode {
-	case modeSearch:
-		return model.typedInSearch(key), nil
-	case modeCommand:
-		return model.typedInCommand(key)
-	case modeKeys:
+	switch typing := model.mode.(type) {
+	case searchMode:
+		return model.typedInSearch(typing, key), nil
+	case commandMode:
+		return model.typedInCommand(typing, key)
+	case keysMode:
 		return model.keyInWindow(key.String())
-	case modeNormal:
+	case normalMode:
+		return model.normalKey(typing, key.String())
 	}
-	return model.normalKey(key.String())
+	return model, nil
 }
 
 // edited is the line the reader types after a key, and what the key did to it: a letter a terminal shows as it is
@@ -165,14 +180,13 @@ func withoutLastLetter(text string) string {
 }
 
 // normalKey is the model after a key in normal mode: a digit choosing its tab, a first g, or a key's action.
-func (model Model) normalKey(key string) (Model, tea.Cmd) {
-	topPending := model.keys.topPending
+func (model Model) normalKey(normal normalMode, key string) (Model, tea.Cmd) {
 	model = model.pendingAndSaidCleared()
 	if digit, isDigit := digitOf(key); isDigit {
 		return model.numbered(digit), nil
 	}
-	if key == topKey && !topPending {
-		model.keys.topPending = true
+	if key == topKey && !normal.topPending {
+		model.mode = normalMode{topPending: true}
 		return model, nil
 	}
 	act, known := model.held.actions[key]
@@ -186,7 +200,7 @@ func (model Model) normalKey(key string) (Model, tea.Cmd) {
 // dropped, and what the command line said cleared.
 func (model Model) pendingAndSaidCleared() Model {
 	model.said = commandMessage{text: "", failed: false}
-	model.keys.topPending = false
+	model.mode = normalMode{topPending: false}
 	return model
 }
 

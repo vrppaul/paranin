@@ -38,12 +38,12 @@ type commandLine struct {
 // commandLine is the command line while the reader types after a slash or a colon; or, where they type nothing,
 // what the last key said, alone on the row, so it has the row's whole width; or nothing.
 func (model Model) commandLine() commandLine {
-	switch model.keys.mode {
-	case modeSearch:
-		return model.typedLine(searchMark, model.searchHints())
-	case modeCommand:
-		return model.typedLine(commandKey, model.commandHints())
-	case modeNormal, modeKeys:
+	switch typing := model.mode.(type) {
+	case searchMode:
+		return model.typedLine(searchMark, typing.typed, model.searchHints())
+	case commandMode:
+		return model.typedLine(commandKey, typing.typed, commandHints(typing.completion))
+	case normalMode, keysMode:
 	}
 	margin := model.drawn.footer.place.margin
 	// what is said longer than the row, a long value copied, is cut at its right margin with the mark that says so
@@ -71,9 +71,9 @@ func (model Model) searchHints() []piece {
 
 // commandHints are what the command line names at its right while the reader types a place or a command: Tab where
 // there are places to go round, then what Enter and Esc do.
-func (model Model) commandHints() []piece {
+func commandHints(completion completionState) []piece {
 	hints := []hint{{key: enterMark, does: goHint}, {key: escapeKey, does: cancelHint}}
-	if len(model.completion.listed) > 0 {
+	if len(completion.listed) > 0 {
 		hints = append([]hint{{key: tabKey, does: nextHint}}, hints...)
 	}
 	return hintPieces(hints)
@@ -83,11 +83,11 @@ func (model Model) commandHints() []piece {
 // fit beside what is typed, and the terminal's own cursor after what they typed, held within the screen: a bar the
 // terminal blinks, so the program writes nothing to blink it and an idle session's timeout still runs out, in the
 // accent where the terminal shows many colours; none where the screen has no row for it.
-func (model Model) typedLine(mark string, hints []piece) commandLine {
+func (model Model) typedLine(mark, typed string, hints []piece) commandLine {
 	margin := model.drawn.footer.place.margin
 	opening := []piece{{text: mark, part: partCommandMark}}
 	room := model.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
-	shown, shownWidth := shownTyping(model.keys.typing, room)
+	shown, shownWidth := shownTyping(typed, room)
 	if shownWidth+hintGap+piecesWidth(hints) > room {
 		hints = nil
 	}

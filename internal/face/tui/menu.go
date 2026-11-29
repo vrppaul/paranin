@@ -52,14 +52,14 @@ func firstInSight(first, chosen, room, count int) int {
 // withMenu lays the menu of what Tab goes round over the page's rows, where anything fits what is typed: its last row
 // over the command line and its names under where the command line writes them, held within the screen; as many items
 // as the page has rows, the one chosen among them, and a scrollbar where some are left out.
-func (model Model) withMenu(rows []string, command commandLine) []string {
-	listed, room := model.completion.listed, model.frame.rows
+func (model Model) withMenu(rows []string, command commandLine, completion completionState) []string {
+	listed, room := completion.listed, model.frame.rows
 	line, shown := model.frame.commandRow()
 	if len(listed) == 0 || room == 0 || !shown {
 		return rows
 	}
-	columns := model.menuColumns()
-	first, sight := model.completion.first, min(room, len(listed))
+	columns := completion.menuColumns(model.frame)
+	first, sight := completion.first, min(room, len(listed))
 	thumbRows := thumbSpan{start: 0, end: 0}
 	if columns.scrolled {
 		thumbRows = thumbOf(room, len(listed), first)
@@ -67,7 +67,7 @@ func (model Model) withMenu(rows []string, command commandLine) []string {
 	painted, width := make([]string, 0, sight), 0
 	for row := range sight {
 		place := first + row
-		pieces := model.menuItem(listed[place], place == model.completion.chosen, columns)
+		pieces := completion.menuItem(listed[place], place == completion.chosen, columns)
 		if columns.scrolled {
 			pieces = append(pieces, scrollMark(thumbRows.covers(row)))
 		}
@@ -75,17 +75,17 @@ func (model Model) withMenu(rows []string, command commandLine) []string {
 		bar := model.paint.cut(pieces, model.frame.width)
 		painted, width = append(painted, bar.text), bar.width
 	}
-	left := command.typedEnd - textWidth(model.writtenName()) - menuPadding
+	left := command.typedEnd - textWidth(completion.writtenName()) - menuPadding
 	return laidOver(rows, painted, line-sight, min(max(left, 0), model.frame.width-width), model.frame.width)
 }
 
 // writtenName is what the command line writes last of what Tab goes round: the name Tab chose, or the letters of a
 // name the reader typed.
-func (model Model) writtenName() string {
-	if model.completion.chosen == noneChosen {
-		return model.completion.matched
+func (completion completionState) writtenName() string {
+	if completion.chosen == noneChosen {
+		return completion.matched
 	}
-	return model.completion.listed[model.completion.chosen].name
+	return completion.listed[completion.chosen].name
 }
 
 // scrollMark is the cell of the menu's scrollbar on a row of it: the thumb, where it takes the row, or the track.
@@ -98,24 +98,24 @@ func scrollMark(onThumb bool) piece {
 
 // menuColumns are the columns of the menu over the command line on the screen as it is: the kinds left out where
 // they would take the menu past the screen's width.
-func (model Model) menuColumns() menuColumns {
-	widest, scrolled := model.completion.widest, len(model.completion.listed) > model.frame.rows
+func (completion completionState) menuColumns(frame frame) menuColumns {
+	widest, scrolled := completion.widest, len(completion.listed) > frame.rows
 	ending := menuPadding
 	if scrolled {
 		ending = textWidth(space + trackMark)
 	}
-	kinds := menuPadding+widest.name+kindGap+widest.kind+ending <= model.frame.width
+	kinds := menuPadding+widest.name+kindGap+widest.kind+ending <= frame.width
 	return menuColumns{widest: widest, kinds: kinds, scrolled: scrolled}
 }
 
 // menuItem is the pieces of a row of the menu, but for its scrollbar: the item's name, the letters of it typed
 // marked, and its kind, each padded to its column; all of it marked as chosen where Tab chose the item.
-func (model Model) menuItem(item completion, chosen bool, columns menuColumns) []piece {
+func (completion completionState) menuItem(item completion, chosen bool, columns menuColumns) []piece {
 	parts := itemParts{name: partMenu, typed: partMenuTyped, kind: partMenuKind}
 	if chosen {
 		parts = itemParts{name: partMenuChosen, typed: partMenuChosen, kind: partMenuChosen}
 	}
-	typed := model.completion.matched
+	typed := completion.matched
 	pieces := []piece{
 		{text: strings.Repeat(space, menuPadding), part: parts.name},
 		{text: typed, part: parts.typed},

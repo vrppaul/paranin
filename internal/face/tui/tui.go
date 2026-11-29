@@ -105,10 +105,9 @@ type Model struct {
 	// positions are where the reader stands in each tab, by the tab's place
 	positions []tabPosition
 	// places are where the command line goes from the tabs shown
-	places     shownPlaces
-	keys       keyState
-	search     searchState
-	completion completionState
+	places shownPlaces
+	mode   mode
+	search searchState
 	// said is what the command line says after the last key
 	said commandMessage
 }
@@ -148,13 +147,12 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 			tabs: nil, crossRow: "", blankRow: "", track: "", thumb: "",
 			footer: paintedFooter{place: footerPlace{margin: 0, keysShown: false, room: 0}, gutter: "", keys: footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}},
 		},
-		chosen:     0,
-		positions:  nil,
-		places:     shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
-		keys:       keyState{mode: modeNormal, typing: "", topPending: false},
-		search:     searchState{begunAt: 0, query: "", shown: nil},
-		completion: completionState{typed: "", listed: nil, matched: "", widest: menuWidths{name: 0, kind: 0}, chosen: noneChosen, first: 0},
-		said:       commandMessage{text: "", failed: false},
+		chosen:    0,
+		positions: nil,
+		places:    shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
+		mode:      normalMode{topPending: false},
+		search:    searchState{query: "", shown: nil},
+		said:      commandMessage{text: "", failed: false},
 	}
 	return model.reached(reachedBy)
 }
@@ -215,19 +213,27 @@ func (model Model) relaid() Model {
 		model = model.withTabLaidOut(place)
 	}
 	model = model.clamped().withLinksPlaced().repainted().withLinksInSight()
-	// the line a search began at is a scroll of the chosen tab, held to the new layout as every scroll is
-	model.search.begunAt = model.scrollWithin(model.chosen, model.search.begunAt)
-	// the menu over the command line keeps the item chosen in sight and stays full in the rows the new size has
-	completion := model.completion
-	model.completion.first = firstInSight(completion.first, completion.chosen, model.frame.rows, len(completion.listed))
-	return model.windowOfKeysSettled()
+	return model.modeSettled()
 }
 
-// windowOfKeysSettled is the model with an open window of keys closed where the screen cannot show the chosen tab's
-// whole, so no mode stays open unseen.
-func (model Model) windowOfKeysSettled() Model {
-	if model.keys.mode == modeKeys && !model.shows(model.drawn.tabs[model.chosen].keyWindow) {
-		model.keys.mode = modeNormal
+// modeSettled is the model with its mode held to the screen as it is laid out now: the line a search began at held
+// within the chosen tab, as every scroll is; the menu over the command line keeping the item chosen in sight, full in
+// the rows the page has; and an open window of keys closed where the screen cannot show the chosen tab's whole, so no
+// mode stays open unseen.
+func (model Model) modeSettled() Model {
+	switch typing := model.mode.(type) {
+	case searchMode:
+		typing.begunAt = model.scrollWithin(model.chosen, typing.begunAt)
+		model.mode = typing
+	case commandMode:
+		completion := typing.completion
+		typing.completion.first = firstInSight(completion.first, completion.chosen, model.frame.rows, len(completion.listed))
+		model.mode = typing
+	case keysMode:
+		if !model.shows(model.drawn.tabs[model.chosen].keyWindow) {
+			model.mode = normalMode{topPending: false}
+		}
+	case normalMode:
 	}
 	return model
 }

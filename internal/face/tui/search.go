@@ -17,14 +17,11 @@ const (
 	notFoundError = "E486: Pattern not found: "
 )
 
-// searchState is the search: the line the chosen tab's page stood at when the reader typed the slash, which what
-// they type seeks its first match from, and the page goes back to while what is typed matches nothing and once the
-// reader leaves the search line unconfirmed; the search confirmed last, which every painted tab marks and n and N
-// go through; and the match each tab showed last.
+// searchState is the search confirmed last, which every painted tab marks and n and N go through, and the match each
+// tab showed last.
 type searchState struct {
-	begunAt int
-	query   string
-	shown   []shownMatch
+	query string
+	shown []shownMatch
 }
 
 // shownMatch is the place among a tab's matches of the one it showed last, and the scroll it left the tab at: n
@@ -67,7 +64,7 @@ func back() matchWay {
 // startSearch opens the search line, empty, after a slash: the chosen tab marks nothing until the reader types,
 // where Neovim keeps the marks of the search before until then.
 func (model Model) startSearch() (Model, tea.Cmd) {
-	model.keys.mode, model.keys.typing, model.search.begunAt = modeSearch, "", model.positions[model.chosen].scroll
+	model.mode = searchMode{typed: "", begunAt: model.positions[model.chosen].scroll}
 	return model.repaintedChosen(), nil
 }
 
@@ -82,17 +79,17 @@ func (model Model) endSearch() (Model, tea.Cmd) {
 
 // typedInSearch is the model after a key while the reader types a search: Enter searches; any other key edits the
 // line, or leaves it unsought.
-func (model Model) typedInSearch(key tea.KeyPressMsg) Model {
+func (model Model) typedInSearch(typing searchMode, key tea.KeyPressMsg) Model {
 	if key.String() == enterKey {
-		return model.searched()
+		return model.searched(typing)
 	}
-	typing, edit := edited(model.keys.typing, key)
+	typed, edit := edited(typing.typed, key)
 	switch edit {
 	case lineChanged:
-		model.keys.typing = typing
-		return model.retyped()
+		model.mode = searchMode{typed: typed, begunAt: typing.begunAt}
+		return model.retyped(typing.begunAt)
 	case lineLeft:
-		return model.searchLeft()
+		return model.searchLeft(typing.begunAt)
 	case lineKept:
 	}
 	return model
@@ -101,13 +98,13 @@ func (model Model) typedInSearch(key tea.KeyPressMsg) Model {
 // retyped is the model after what is typed changes, as Neovim's incsearch shows it: the chosen tab painted again
 // with what is typed marked, its page at the first match at or after the line the search began at, or back at
 // that line where nothing matches.
-func (model Model) retyped() Model {
+func (model Model) retyped(begunAt int) Model {
 	model = model.repaintedChosen()
 	drawn := model.drawn.tabs[model.chosen]
 	if named := drawn.marks.named; named.occurrence != noMatch {
 		return model.scrolledToward(named.line, drawn.spotOf(named)).withMatchLinkTop(named.line)
 	}
-	return model.scrolledTo(model.search.begunAt)
+	return model.scrolledTo(begunAt)
 }
 
 // spotOf is where a match a tab's count names stands: its line, and the column its letters start at.
@@ -124,20 +121,20 @@ func (page paintedPage) spotOf(named namedMatch) spot {
 
 // searchLeft is the model after the reader leaves the search line unconfirmed: the chosen tab marks the search
 // before it again, and its page is back where it stood.
-func (model Model) searchLeft() Model {
-	model.keys.mode = modeNormal
-	return model.repaintedChosen().scrolledTo(model.search.begunAt)
+func (model Model) searchLeft(begunAt int) Model {
+	model.mode = normalMode{topPending: false}
+	return model.repaintedChosen().scrolledTo(begunAt)
 }
 
 // searched is the model after the search typed is confirmed: every tab painted again with its matches marked, no
 // match shown yet on any, and the page at the first match at or after its top line, the one the typing showed.
 // Enter on nothing typed leaves the search line as Esc does.
-func (model Model) searched() Model {
-	if model.keys.typing == "" {
-		return model.searchLeft()
+func (model Model) searched(typing searchMode) Model {
+	if typing.typed == "" {
+		return model.searchLeft(typing.begunAt)
 	}
-	model.keys.mode = modeNormal
-	model.search.query = model.keys.typing
+	model.mode = normalMode{topPending: false}
+	model.search.query = typing.typed
 	model.search.shown = make([]shownMatch, len(model.tabs))
 	model = model.repaintedPages()
 	return model.toMatch(func(matches []int) int { return matchAtOrAfter(matches, model.positions[model.chosen].scroll) })
@@ -226,8 +223,12 @@ func matchCount(place, count int) string {
 // markedQuery is the search a tab marks: what the reader types, on the chosen tab while they type it; the search
 // confirmed last everywhere else.
 func (model Model) markedQuery(place int) string {
-	if model.keys.mode == modeSearch && place == model.chosen {
-		return model.keys.typing
+	switch typing := model.mode.(type) {
+	case searchMode:
+		if place == model.chosen {
+			return typing.typed
+		}
+	case normalMode, commandMode, keysMode:
 	}
 	return model.search.query
 }
@@ -281,8 +282,12 @@ func (named namedMatch) occurrenceOn(line int) int {
 // namedMatchOf is the match a tab's count names among its matches: on the chosen tab while the reader types, the
 // first at or after the line the search began at, as the line counts it; else the one the tab showed last.
 func (model Model) namedMatchOf(place int, matches []int) namedMatch {
-	if model.keys.mode == modeSearch && place == model.chosen {
-		return namedAt(matches, matchAtOrAfter(matches, model.search.begunAt))
+	switch typing := model.mode.(type) {
+	case searchMode:
+		if place == model.chosen {
+			return namedAt(matches, matchAtOrAfter(matches, typing.begunAt))
+		}
+	case normalMode, commandMode, keysMode:
 	}
 	if place < len(model.search.shown) && model.search.shown[place].shown {
 		return namedAt(matches, model.search.shown[place].place)

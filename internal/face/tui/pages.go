@@ -293,7 +293,7 @@ func (model Model) windowed() Model {
 		painted = append(painted, kept)
 	}
 	model.drawn = model.drawnScreen(painted)
-	return model.clamped().windowOfKeysSettled()
+	return model.clamped().modeSettled()
 }
 
 // tabShowing is the place among the tabs shown of the tab a page shows alone, by its name, noPlace where the page

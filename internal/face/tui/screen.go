@@ -287,12 +287,12 @@ func (model Model) screen() (string, *tea.Cursor) {
 	if row, shown := frame.commandRow(); shown && command.row != "" {
 		rows[row] = command.row
 	}
-	switch model.keys.mode {
-	case modeCommand:
-		rows = model.withMenu(rows, command)
-	case modeKeys:
+	switch typing := model.mode.(type) {
+	case commandMode:
+		rows = model.withMenu(rows, command, typing.completion)
+	case keysMode:
 		rows = model.withKeys(rows)
-	case modeNormal, modeSearch:
+	case normalMode, searchMode:
 	}
 	return strings.Join(rows, lineEnd), command.cursor
 }

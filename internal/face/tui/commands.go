@@ -82,9 +82,20 @@ const (
 
 // commandLineOpened is the model with the command line open, empty, as a colon opens it; Tab goes round the places
 // offered before anything is typed.
-func (model Model) commandLineOpened() Model {
-	model.keys.mode, model.keys.typing = modeCommand, ""
-	model.completion = model.completionsOf("")
+func (model Model) commandLineOpened() (Model, tea.Cmd) {
+	model.mode = model.openedCommandLine()
+	return model, nil
+}
+
+// openedCommandLine is the command line as a colon opens it, empty.
+func (model Model) openedCommandLine() commandMode {
+	return commandMode{typed: "", completion: model.completionsOf("")}
+}
+
+// commandLineCompleted is the model with the command line open, as Tab or Shift+Tab opens it in normal mode, the item a
+// step on chosen.
+func (model Model) commandLineCompleted(step int) Model {
+	model.mode = model.completed(model.openedCommandLine(), step)
 	return model
 }
 
@@ -103,42 +114,44 @@ func (model Model) completionsOf(typed string) completionState {
 // typedInCommand is the model after a key while the reader types a place or a command: Enter goes there or runs it,
 // Tab and Shift+Tab go round the completions; any other key edits the line, and the completions are worked out anew,
 // or leaves it unrun.
-func (model Model) typedInCommand(key tea.KeyPressMsg) (Model, tea.Cmd) {
+func (model Model) typedInCommand(typing commandMode, key tea.KeyPressMsg) (Model, tea.Cmd) {
 	switch key.String() {
 	case enterKey:
-		return model.ranCommand()
+		return model.ranCommand(typing)
 	case tabKey:
-		return model.completed(forwardStep), nil
+		model.mode = model.completed(typing, forwardStep)
+		return model, nil
 	case backwardTabKey:
-		return model.completed(backwardStep), nil
+		model.mode = model.completed(typing, backwardStep)
+		return model, nil
 	}
-	typing, edit := edited(model.keys.typing, key)
+	typed, edit := edited(typing.typed, key)
 	switch edit {
 	case lineChanged:
-		model.keys.typing = typing
-		model.completion = model.completionsOf(typing)
+		model.mode = commandMode{typed: typed, completion: model.completionsOf(typed)}
 	case lineLeft:
-		model.keys.mode = modeNormal
+		model.mode = normalMode{topPending: false}
 	case lineKept:
 	}
 	return model, nil
 }
 
-// completed is the model with the item a step on chosen and written on the command line, as Neovim's wildmenu goes
-// round: what the reader typed is a place in the round, before the first and after the last, so Tab from it
-// chooses the first, Shift+Tab the last, and a step past either end writes what they typed again.
-func (model Model) completed(step int) Model {
-	listed := model.completion.listed
+// completed is the command line with the item a step on chosen and written on it, as Neovim's wildmenu goes round:
+// what the reader typed is a place in the round, before the first and after the last, so Tab from it chooses the
+// first, Shift+Tab the last, and a step past either end writes what they typed again.
+func (model Model) completed(typing commandMode, step int) commandMode {
+	completion := typing.completion
+	listed := completion.listed
 	if len(listed) == 0 {
-		return model
+		return typing
 	}
-	next := wrapped(model.completion.chosen+typedPlaces+step, len(listed)+typedPlaces) - typedPlaces
-	model.keys.typing, model.completion.chosen = model.completion.typed, next
-	model.completion.first = firstInSight(model.completion.first, next, model.frame.rows, len(listed))
+	next := wrapped(completion.chosen+typedPlaces+step, len(listed)+typedPlaces) - typedPlaces
+	typing.typed, typing.completion.chosen = completion.typed, next
+	typing.completion.first = firstInSight(completion.first, next, model.frame.rows, len(listed))
 	if next != noneChosen {
-		model.keys.typing = listed[next].written
+		typing.typed = listed[next].written
 	}
-	return model
+	return typing
 }
 
 // commandParts are what the command line holds, read as Neovim reads its own: a command's name, then, after a
@@ -178,13 +191,13 @@ func (model Model) commandNamed(name string) (command, bool) {
 // the one named by the first word, with what follows it, so a place named like a command is reached only by Tab; or
 // goes to the first place typed; or the command line says it knows no such command. The keys go back to normal mode
 // either way, and nothing typed runs nothing.
-func (model Model) ranCommand() (Model, tea.Cmd) {
-	model.keys.mode = modeNormal
-	typed := strings.TrimSpace(model.keys.typing)
+func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
+	model.mode = normalMode{topPending: false}
+	typed := strings.TrimSpace(typing.typed)
 	if typed == "" {
 		return model, nil
 	}
-	if goes, chosen := model.completion.chosenGoing(typed); chosen {
+	if goes, chosen := typing.completion.chosenGoing(typed); chosen {
 		return goes(model)
 	}
 	name, argument, _ := commandParts(typed)

@@ -63,18 +63,19 @@ func (model Model) openKeys() (Model, tea.Cmd) {
 		model.said = commandMessage{text: notEnoughRoom, failed: true}
 		return model, nil
 	}
-	model.keys.mode = modeKeys
+	model.mode = keysMode{}
 	return model, nil
 }
 
 // keyInWindow is the model after a key while the window of keys is open: the key closes it, and does what it does
 // in normal mode, but for Esc and the keys that open the window, which do nothing more.
 func (model Model) keyInWindow(key string) (Model, tea.Cmd) {
-	model.keys.mode = modeNormal
+	normal := normalMode{topPending: false}
+	model.mode = normal
 	if key == escapeKey || slices.Contains(windowKeys(), key) {
 		return model, nil
 	}
-	return model.normalKey(key)
+	return model.normalKey(normal, key)
 }
 
 // withKeys lays the window of keys over the rows of a screen, its right edge by the page's right crosses.

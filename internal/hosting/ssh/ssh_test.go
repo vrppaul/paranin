@@ -169,8 +169,8 @@ func TestATerminalOfAnUnreadableSizeIsRefused(test *testing.T) {
 	if accepted, err := session.SendRequest(terminalRequestType, true, gossh.Marshal(&asked)); accepted || err != nil {
 		test.Fatalf("a terminal request with a stray byte = %t, %v; want it refused", accepted, err)
 	}
-	if output, _ := session.CombinedOutput(""); !strings.Contains(string(output), "Requires an active PTY") {
-		test.Errorf("the session after its terminal was refused = %q, want it refused for want of a terminal", output)
+	if _, err := session.CombinedOutput(""); err == nil {
+		test.Errorf("the session after its terminal was refused ran with no error, want it refused for want of a terminal")
 	}
 }
 

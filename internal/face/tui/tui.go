@@ -168,7 +168,7 @@ func (model Model) screenInputs() screenInputs {
 	}
 }
 
-// withScreen is the model drawn on a screen, as a part of it changed it.
+// withScreen is the model drawn on a changed screen.
 func (model Model) withScreen(changed screen) Model {
 	model.screen = changed
 	return model

@@ -15,7 +15,7 @@ import (
 const noPlace = -1
 
 // tabPosition is where a reader stands in a tab: how far down it they scrolled; on a tab with links the link the keys
-// stand on, by what it is, and its place among the links as the tab is laid out now (Model.withLinksPlaced); and the
+// stand on, by what it is, and its place among the links as the tab is laid out now (screen.withLinksPlaced); and the
 // section the command line last went to, by its anchor, none where it went to none, as a page's address names the
 // place a link went to.
 type tabPosition struct {
@@ -27,7 +27,7 @@ type tabPosition struct {
 
 // buffersOf are the tabs of each document by its page but a view of a tab, which stands in its tab's window
 // (viewTabsOf): the buffers a session holds, as Neovim holds the files it opened. They never change; where the reader
-// stands in each is the model's.
+// stands in each is the session's.
 func buffersOf(documents []document.Document) map[document.Page][]tab {
 	buffers := make(map[document.Page][]tab, len(documents))
 	for _, held := range documents {
@@ -185,7 +185,7 @@ func (model Model) kept() Model {
 	for index, standing := range shown.tabs {
 		place, gathered := left[standing.page]
 		if !gathered {
-			place = readerPlace{chosen: 0, positions: make([]tabPosition, len(model.held.buffers[standing.page]))}
+			place = unreadPlace(len(model.held.buffers[standing.page]))
 		}
 		place.positions[standing.place] = shown.positions[index]
 		if index == shown.chosen {
@@ -202,16 +202,12 @@ func (model Model) kept() Model {
 	return model
 }
 
-// placeIn is where the reader left a page the session holds, or stands before they first read it.
-func (model Model) placeIn(page document.Page) readerPlace {
-	return model.reading.placeIn(page, len(model.held.buffers[page]))
-}
-
 // windows are the tabs of the session shown, as tmux's windows, and the place of the one the reader stands at: the
 // blog's list and the post read, the post's window where they stand at a post; or the tabs of the site's page.
 func (model Model) windows(standAt document.Page) ([]tab, int) {
 	if !model.reading.inBlog {
-		return model.siteWindows(), model.placeIn(model.reading.sitePage).chosen
+		sitePage := model.reading.sitePage
+		return model.siteWindows(), model.reading.placeIn(sitePage, len(model.held.buffers[sitePage])).chosen
 	}
 	return model.blogWindows(standAt.Kind == document.PagePost)
 }
@@ -253,7 +249,7 @@ func (model Model) windowed(standAt document.Page) Model {
 	tabs, chosen := model.windows(standAt)
 	positions := make([]tabPosition, 0, len(tabs))
 	for _, shown := range tabs {
-		positions = append(positions, model.placeIn(shown.page).positions[shown.place])
+		positions = append(positions, model.reading.placeIn(shown.page, len(model.held.buffers[shown.page])).positions[shown.place])
 	}
 	for _, shown := range tabs {
 		model.reading = model.reading.withoutLeft(shown.page)

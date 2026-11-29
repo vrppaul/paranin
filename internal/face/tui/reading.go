@@ -56,11 +56,17 @@ func openingReading() reading {
 }
 
 // placeIn is where the reader left a page of so many tabs, or, where they never left it, where they stand before
-// they first read it: on its first tab, scrolled nowhere, on its first tile.
+// they first read it.
 func (reading reading) placeIn(page document.Page, tabCount int) readerPlace {
 	if place, left := reading.left[page]; left {
 		return place
 	}
+	return unreadPlace(tabCount)
+}
+
+// unreadPlace is where a reader stands in a page of so many tabs before they read it: on its first tab, scrolled
+// nowhere, on its first tile.
+func unreadPlace(tabCount int) readerPlace {
 	return readerPlace{chosen: 0, positions: make([]tabPosition, tabCount)}
 }
 

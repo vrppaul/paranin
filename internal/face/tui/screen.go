@@ -105,9 +105,8 @@ type terminal struct {
 	profile colorprofile.Profile
 }
 
-// screenInputs are what the screen lays out and paints by beyond itself, handed down by the root to each call that
-// does: the site and its words a layout reads, the roles the reader opened, how wide the session shown stands its
-// page, the sessions the footer names, and the search the reader types.
+// screenInputs are what the screen lays out and paints by beyond itself, which the rest of the session owns: the root
+// hands them down to each call that lays out or paints.
 type screenInputs struct {
 	site     routes.Site
 	frames   map[string]compose.Frame

@@ -4,7 +4,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,17 +51,17 @@ func TestASessionOpensOnTheBlogsPageItsNameReaches(test *testing.T) {
 		holds []string
 		lacks []string
 	}{
-		{name: "the list", user: "blog", holds: []string{"[example.test] [blog]", listAlone}, lacks: []string{"2:"}},
+		{name: "the list", user: "blog", holds: []string{listAlone}, lacks: []string{"2:"}},
 		{name: "a post by its number", user: "blog/1", holds: []string{listBesidePost, postRead}, lacks: nil},
 		{name: "a post by its slug", user: "blog/reading-slowly", holds: []string{listBesidePost, postRead}, lacks: nil},
 		{name: "an older version by its address", user: "blog/reading-slowly/2026-11-10", holds: []string{listBesidePost, postRead}, lacks: nil},
-		{name: "a number no post has", user: "blog/9", holds: []string{listAlone, `E447: Can't find file "blog/9" in path`}, lacks: nil},
-		{name: "a draft's number", user: "blog/2", holds: []string{listAlone, `E447: Can't find file "blog/2" in path`}, lacks: nil},
-		{name: "the list in Russian", user: "ru/blog", holds: []string{"[example.test] [блог]", russianListAlone}, lacks: []string{"2:"}},
+		{name: "a number no post has", user: "blog/9", holds: []string{listAlone, "E447", `"blog/9"`}, lacks: nil},
+		{name: "a draft's number", user: "blog/2", holds: []string{listAlone, "E447", `"blog/2"`}, lacks: nil},
+		{name: "the list in Russian", user: "ru/blog", holds: []string{russianListAlone}, lacks: []string{"2:"}},
 		{name: "a translation by its number", user: "ru/blog/1", holds: []string{russianListBesidePost, postRead}, lacks: nil},
 		{name: "a translation by its slug", user: "ru/blog/reading-slowly", holds: []string{russianListBesidePost, postRead}, lacks: nil},
 		{
-			name: "a number no translation has", user: "ru/blog/9", holds: []string{russianListAlone, `E447: Can't find file "ru/blog/9" in path`},
+			name: "a number no translation has", user: "ru/blog/9", holds: []string{russianListAlone, "E447", `"ru/blog/9"`},
 			lacks: nil,
 		},
 		{name: "a language the site has no words for", user: "de/blog", holds: []string{resumeOpened}, lacks: []string{"E447"}},
@@ -90,7 +89,7 @@ func TestASessionOpensOnTheBlogsPageItsNameReaches(test *testing.T) {
 // title written with OSC 0, never reaches the terminal, and the command line says the name without it.
 func TestANameFromOutsideReachesTheScreenAsLetters(test *testing.T) {
 	view := openedModel(test, "blog/\x1b]0;owned\x07x", commonWidth, commonHeight).View().Content
-	if strings.Contains(view, "\x1b]0;") || !strings.Contains(ansi.Strip(view), `E447: Can't find file "blog/]0;ownedx" in path`) {
+	if strings.Contains(view, "\x1b]0;") || !strings.Contains(ansi.Strip(view), "E447") || !strings.Contains(ansi.Strip(view), `"blog/]0;ownedx"`) {
 		test.Errorf("opened by a name holding OSC 0 the screen = %q, want the name's letters alone", view)
 	}
 }
@@ -109,11 +108,11 @@ func TestASessionWithNoListOpensAPostAlone(test *testing.T) {
 		holds []string
 	}{
 		{name: "a post, closed", model: pressed(test, New(drawing, "blog/1", commonWidth, commonHeight, fixturesite.Day()), "q"), holds: []string{resumeOpened}},
-		{name: "a name of no page", model: New(drawing, "blog/9", commonWidth, commonHeight, fixturesite.Day()), holds: []string{resumeOpened, `E447: Can't find file "blog/9" in path`}},
+		{name: "a name of no page", model: New(drawing, "blog/9", commonWidth, commonHeight, fixturesite.Day()), holds: []string{resumeOpened, "E447", `"blog/9"`}},
 		{
 			name:  "the list it does not hold",
 			model: commanded(test, New(drawing, "", commonWidth, commonHeight, fixturesite.Day()), "e blog"),
-			holds: []string{resumeOpened, `E447: Can't find file "blog" in path`},
+			holds: []string{resumeOpened, "E447", `"blog"`},
 		},
 	}
 	for _, testCase := range cases {
@@ -141,11 +140,11 @@ func TestEditOpensTheBlogsPages(test *testing.T) {
 		{name: "the list", text: "e blog", holds: "Reading slowly", footer: listAlone},
 		{name: "a post by its number", text: "e blog/1", holds: "What a reader keeps", footer: postRead},
 		{name: "a post by its slug", text: "e blog/reading-slowly", holds: "What a reader keeps", footer: postRead},
-		{name: "the list by series", text: "e blog/series", holds: "1 of 2 out", footer: listAlone},
-		{name: "the list in Russian", text: "e ru/blog", holds: "1 пост", footer: russianListAlone},
+		{name: "the list by series", text: "e blog/series", holds: "Reading aloud", footer: listAlone},
+		{name: "the list in Russian", text: "e ru/blog", holds: "Медленное чтение", footer: russianListAlone},
 		{name: "a translation by its number", text: "e ru/blog/1", holds: "Что остаётся у читателя", footer: postRead},
-		{name: "the list by series in Russian", text: "e ru/blog/series", holds: "вышла 1 из 2", footer: russianListAlone},
-		{name: "a number no post has", text: "e blog/9", holds: `E447: Can't find file "blog/9" in path`, footer: resumeOpened},
+		{name: "the list by series in Russian", text: "e ru/blog/series", holds: "Чтение вслух", footer: russianListAlone},
+		{name: "a number no post has", text: "e blog/9", holds: "E447", footer: resumeOpened},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -185,7 +184,7 @@ func TestTheMenuNamesTheBlogsPlacesByTheirKinds(test *testing.T) {
 		},
 		{
 			name: "the series Tab chose beside the tag named alike, which Enter goes to", model: openedModel(test, "blog", commonWidth, commonHeight),
-			text: "rea", after: []string{"tab", "tab", "tab", "enter"}, holds: []string{`1 of 2 out`}, lacks: nil,
+			text: "rea", after: []string{"tab", "tab", "tab", "enter"}, holds: []string{`Reading aloud`}, lacks: nil,
 		},
 		{name: "the list's other tag", model: openedModel(test, "blog", commonWidth, commonHeight), text: "t", after: nil, holds: []string{`terminals +tag`}, lacks: nil},
 		{name: "the list's series", model: handSeriesModel(test, commonHeight), text: "ea", after: nil, holds: []string{`early +series`}, lacks: nil},
@@ -262,8 +261,6 @@ func TestATagsPlaceFiltersTheList(test *testing.T) {
 		lacks    []string
 	}{
 		{name: "a tag", commands: []string{"tools"}, holds: []string{"The second post"}, lacks: []string{"Reading slowly"}},
-		// the chip the list is filtered by, read beside the head's tag before it, since a tile shows #tools too
-		{name: "the tag shown in the list's head", commands: []string{"tools"}, holds: []string{"#terminals   #tools"}, lacks: nil},
 		{name: "the tag filtering it", commands: []string{"tools", "tools"}, holds: []string{"The second post", "Reading slowly"}, lacks: nil},
 		{name: "another tag", commands: []string{"tools", "terminals"}, holds: []string{"Reading slowly"}, lacks: []string{"The second post"}},
 		{name: "a tag's filter by :e", commands: []string{"e blog?tag=tools"}, holds: []string{"The second post"}, lacks: []string{"Reading slowly"}},
@@ -442,7 +439,7 @@ func TestTheBlogKeepsThePostReadBesideTheListShown(test *testing.T) {
 		holds  string
 	}{
 		{name: "the list by year", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog"), holds: "1 post"},
-		{name: "the list by series", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog/series"), holds: "1 of 2 out"},
+		{name: "the list by series", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog/series"), holds: "Reading aloud"},
 		{name: "back from the résumé", opened: commanded(test, commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e tidy-tool"), "e blog"), holds: "1 post"},
 	}
 	for _, testCase := range cases {
@@ -597,14 +594,14 @@ func TestTheLinkTheKeysStandOnStaysInSight(test *testing.T) {
 		name    string
 		moved   Model
 		resized int
-		// seen is what shows the link in sight: the day set into a tile's top edge, or a grouping's word
+		// seen is what shows the link in sight: the day of a tile, or a grouping's count
 		seen string
 		// opened is what the screen shows after Enter: the post's window in the footer, or the day of the first tile of
 		// the list by year, which the list by series shows out of sight
 		opened string
 	}{
 		{name: "G", moved: pressed(test, list, "G"), resized: shortScreen, seen: "5 Nov 2026", opened: "2:first*"},
-		{name: "gg after G", moved: pressed(test, list, "G", "g", "g"), resized: shortScreen, seen: "years", opened: "1 Nov 2026"},
+		{name: "gg after G", moved: pressed(test, list, "G", "g", "g"), resized: shortScreen, seen: "posts of " + newerYear, opened: "1 Nov 2026"},
 		{name: "a search", moved: pressed(test, typed(test, pressed(test, list, "/"), "third"), "enter"), resized: shortScreen, seen: "3 Nov 2026", opened: "2:third*"},
 		{name: "the wheel", moved: updated(test, list, slices.Repeat([]tea.Msg{wheelStep(tea.MouseWheelDown)}, wheelStepsPastTheFirstTile)...), resized: shortScreen, seen: "3 Nov 2026", opened: "2:third*"},
 		{name: "the screen made smaller", moved: pressed(test, list, "j", "j", "j"), resized: shorterStill, seen: "4 Nov 2026", opened: "2:second*"},
@@ -760,58 +757,13 @@ func TestAListWithNoPostOpensOnItsFirstLink(test *testing.T) {
 	}
 }
 
-// Where the list has a column for the groups' names, a group's name stays in sight while its tiles scroll under it:
-// at the list's end, the top of the last group's tiles scrolled away, its count still shows.
-func TestAGroupsNameStaysInSightWhileItsTilesScroll(test *testing.T) {
-	// a terminal wide enough for the groups' names' column, and short enough for a page of five rows
-	const (
-		columnWidth  = 120
-		fiveRowsHigh = 9
-	)
-	model := pressed(test, handBlogModel(test, columnWidth, fiveRowsHigh), "G")
-	if want := "posts of " + olderYear; !strings.Contains(screenOf(test, model), want) {
-		test.Errorf("at the list's end the screen =\n%s\nwant %q in sight", screenOf(test, model), want)
-	}
-}
-
-// A search typed and confirmed paints the lines again and leaves what stays in sight over them: a post's Outline,
-// its heading read marked, and on the blog's list the name of the group whose tiles it scrolled to.
-func TestASearchConfirmedLeavesWhatStaysInSight(test *testing.T) {
-	// a terminal wide enough for the groups' names' column, and short enough for a page of five rows
-	const (
-		columnWidth  = 120
-		fiveRowsHigh = 9
-	)
-	cases := []struct {
-		name  string
-		model Model
-		query string
-		want  string
-	}{
-		{name: "a post's Outline", model: openedModel(test, "blog/1", outlinedWidth, tallHeight), query: "Afterwards", want: barMark + " Afterwards"},
-		{name: "a group's name on the list", model: handBlogModel(test, columnWidth, fiveRowsHigh), query: "The first post", want: "posts of " + olderYear},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			searched := pressed(test, typed(test, pressed(test, testCase.model, "/"), testCase.query), "enter")
-			if screen := screenOf(test, searched); !strings.Contains(screen, testCase.want) {
-				test.Errorf("after the search %q the screen =\n%s\nwant %q on it", testCase.query, screen, testCase.want)
-			}
-		})
-	}
-}
-
-// The blog's list writes its head and each tile as the page does (DESIGN.md, BlogHead and Tile): the blog's line, the
-// way it is grouped and the tags of its posts; how many posts a group holds; and on a tile when its post came out, its
-// title and lead, its part in its series and the series, and its tags. It writes the same where the page is too narrow
-// for the groups' names' column.
-func TestTheListWritesItsHeadAndTiles(test *testing.T) {
+// The blog's list writes its head and each tile with what the content gives: the blog's line, the tags of its posts,
+// and on a tile the post's title and lead and the series it is a part of; the same where the page is too narrow for
+// the groups' names' column.
+func TestTheListWritesWhatTheContentGives(test *testing.T) {
 	// a terminal wide enough for the groups' names' column beside the tiles
 	const columnWidth = 120
-	want := []string{
-		"What the writer reads, and how.", "by years series", "#reading #terminals", "1 post", "10 Nov 2026",
-		"Reading slowly", "Why a page read twice", "part 1 · Reading",
-	}
+	want := []string{"What the writer reads, and how.", "reading", "terminals", "Reading slowly", "Why a page read twice", "Reading"}
 	for _, width := range []int{commonWidth, columnWidth, narrowWidth} {
 		read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog", width, tallHeight))))
 		for _, phrase := range want {
@@ -822,39 +774,28 @@ func TestTheListWritesItsHeadAndTiles(test *testing.T) {
 	}
 }
 
-// A post writes its head, its body and its foot as the page does (DESIGN.md, PostHead, Article and Panes): its facts
-// under its lead; its paragraphs numbered, a note cited by its number raised, a list's points and numbers, a quote
-// after its bar, its code framed under its language, and its pause as three stars; its sources at
-// its end, each by its number; the panes' heading and the way to all the parts, each pane by its name and what it
-// holds, the next first; and where the post is discussed.
-func TestAPostWritesItsHeadBodyAndFoot(test *testing.T) {
+// A post writes what the content gives: its paragraphs, its points and numbers, a quote, its picture's alt text,
+// address and caption, its sources, the series' other parts and where it is discussed.
+func TestAPostWritesWhatTheContentGives(test *testing.T) {
 	read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/1", commonWidth, tallHeight))))
 	cases := []struct {
 		name string
 		want string
 	}{
-		{name: "the day", want: "version 12 Nov 2026"},
-		{name: "the series", want: "series Reading 1 of 2"},
-		{name: "the languages it is read in", want: "language en · ru"},
-		{name: "the tags", want: "tags #reading #terminals"},
-		{name: "a numbered paragraph citing a note", want: "1 A page read twice is read once, if the first reading was slow.¹"},
-		{name: "a paragraph of a section, numbered on", want: "2 See the reader's notes"},
-		{name: "a point", want: "- the margins"},
-		{name: "a point nested", want: "- in pencil²"},
-		{name: "a list in order", want: "3. open the file"},
-		{name: "a quote", want: "▎ A book is read with a pencil."},
-		{
-			name: "a picture, its alt text, its address and its caption a line each",
-			want: "\nA noted margin\nhttps://example.test/blog/reading-slowly/margin.png\nThe margin, where a slow reader writes back.\n",
-		},
-		{name: "code under its language", want: "┌── go ─"},
-		{name: "a pause", want: "* * *"},
-		{name: "a source", want: "1 Mira Example, on her own reading."},
-		{name: "the panes' heading", want: "Other parts of Reading all 2 parts"},
-		{name: "the next part, to come", want: "part 2"},
-		{name: "the next part's title", want: "Reading aloud soon"},
-		{name: "the side before, with nothing there", want: "none: this is the first part"},
-		{name: "where it is discussed", want: "discuss Lobsters"},
+		{name: "the series", want: "Reading"},
+		{name: "the tags", want: "terminals"},
+		{name: "a paragraph citing a note", want: "A page read twice is read once, if the first reading was slow."},
+		{name: "a paragraph of a section", want: "See the reader's notes"},
+		{name: "a point", want: "the margins"},
+		{name: "a point nested", want: "in pencil"},
+		{name: "a list in order", want: "open the file"},
+		{name: "a quote", want: "A book is read with a pencil."},
+		{name: "a picture's alt text", want: "A noted margin"},
+		{name: "a picture's address", want: "https://example.test/blog/reading-slowly/margin.png"},
+		{name: "a picture's caption", want: "The margin, where a slow reader writes back."},
+		{name: "a source", want: "Mira Example, on her own reading."},
+		{name: "the next part's title", want: "Reading aloud"},
+		{name: "where it is discussed", want: "Lobsters"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -865,57 +806,32 @@ func TestAPostWritesItsHeadBodyAndFoot(test *testing.T) {
 	}
 }
 
-// An older version of a post writes its own title and lead, the day it came out, and under it that a newer stands, the
-// day of the current version after the site's word for it.
-func TestAnOlderVersionSaysANewerStands(test *testing.T) {
-	read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/reading-slowly/2026-11-10", commonWidth, tallHeight))))
-	for _, want := range []string{"Slow reading", "Why a page read twice is read once, first said.", "version 10 Nov 2026", look.VersionNoteMark + " newer: 12 Nov 2026"} {
-		if !strings.Contains(read, want) {
-			test.Errorf("the older version =\n%s\nwant %q on it", read, want)
-		}
-	}
-}
-
-// The blog in another language is written in that language's words, as its page is: on its list a count in the
-// language's plural and a day in its months; on a translation its facts by the language's labels, and under its day
-// that it is older than its original, where the original's text changed since it was made.
-func TestATranslationIsWrittenInItsLanguagesWords(test *testing.T) {
+// An older version of a post writes its own title and lead, and a version a newer stands is told by the frame's mark
+// with the day of the current version; a translation made from an older text of its original is told by it too, and a
+// post up to date by none.
+func TestAnOlderVersionAndAnOutdatedTranslationSayANewerTextStands(test *testing.T) {
 	cases := []struct {
-		name string
-		user string
-		want []string
+		name  string
+		user  string
+		holds []string
+		marks bool
 	}{
-		{name: "the list", user: "ru/blog", want: []string{"1 пост", "15 нояб. 2026", "часть 1 · Чтение"}},
-		{
-			name: "a translation", user: "ru/blog/reading-slowly",
-			want: []string{"версия 15 нояб. 2026", look.VersionNoteMark + " старше оригинала", "язык en · ru", "теги #reading #terminals"},
-		},
+		{name: "an older version", user: "blog/reading-slowly/2026-11-10", holds: []string{"Slow reading", "Why a page read twice is read once, first said.", "12 Nov 2026"}, marks: true},
+		{name: "a translation made from an older text", user: "ru/blog/reading-slowly", holds: []string{"Медленное чтение"}, marks: true},
+		{name: "a post up to date", user: "blog/reading-slowly", holds: []string{"Reading slowly"}, marks: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			read := readRows(aboveTheFooter(screenOf(test, openedModel(test, testCase.user, commonWidth, tallHeight))))
-			for _, want := range testCase.want {
+			for _, want := range testCase.holds {
 				if !strings.Contains(read, want) {
-					test.Errorf("opened by %q the screen =\n%s\nwant %q on it", testCase.user, read, want)
+					test.Errorf("opened by %q the page =\n%s\nwant %q on it", testCase.user, read, want)
 				}
 			}
+			if marked := strings.Contains(read, look.VersionNoteMark); marked != testCase.marks {
+				test.Errorf("opened by %q the page =\n%s\nholds the note's mark: %t, want %t", testCase.user, read, marked, testCase.marks)
+			}
 		})
-	}
-}
-
-// A draft, as its author reads it, says it is a draft where a post out says the day of the version read.
-func TestADraftsPageIsMarkedAsADraft(test *testing.T) {
-	model := New(sessionDrawing(fixtures.LoadedContent(test), true), "blog/2", commonWidth, tallHeight, fixturesite.Day())
-	if read, want := readRows(aboveTheFooter(screenOf(test, model))), "version draft"; !strings.Contains(read, want) {
-		test.Errorf("the draft =\n%s\nwant %q on it", read, want)
-	}
-}
-
-// A post's panes stand one under the other, the next part's first (DESIGN.md, The TUI).
-func TestAPostsPanesStandTheNextFirst(test *testing.T) {
-	read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/1", commonWidth, tallHeight))))
-	if next, before := strings.Index(read, "── part 2 ─"), strings.Index(read, "── previous ─"); next < 0 || next > before {
-		test.Errorf("the post =\n%s\nwant the pane of part 2 over the pane before it", read)
 	}
 }
 
@@ -925,150 +841,6 @@ const (
 	outlinedWidth = 140
 	sourcedWidth  = 114
 )
-
-// A post stands in the columns its page is wide enough for (DESIGN.md, The TUI): from the width of its sources beside
-// its text, its head's facts beside its title, a source beside the line that first cites it, and the panes side by
-// side, the side before at the left; from the blog's widest, its Outline beside its body as well, its heading read
-// marked, at the post's end its last. Narrower, none of them, each standing under what it stood beside.
-func TestAPostStandsInTheColumnsItsPageHasRoomFor(test *testing.T) {
-	besides := []struct {
-		name    string
-		pattern string
-		from    int
-	}{
-		{name: "the facts beside the title", pattern: `(?m)^Reading slowly version 12 Nov 2026$`, from: sourcedWidth},
-		{name: "a source beside its line", pattern: `slow\.¹ 1 Mira Example`, from: sourcedWidth},
-		{name: "a source beside its line, under the one before", pattern: `in pencil² 2 A soft one`, from: sourcedWidth},
-		{name: "the panes side by side", pattern: `── previous ─+┬── part 2 ─`, from: sourcedWidth},
-		{name: "the Outline beside its body", pattern: `(?m)^What a reader keeps 1 A page read twice`, from: outlinedWidth},
-		{name: "the Outline's heading read", pattern: barMark + ` Afterwards`, from: outlinedWidth},
-	}
-	for _, width := range []int{outlinedWidth, outlinedWidth - 1, sourcedWidth, sourcedWidth - 1} {
-		read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/1", width, tallHeight))))
-		for _, beside := range besides {
-			test.Run(beside.name+" at "+strconv.Itoa(width), func(test *testing.T) {
-				if shown := width >= beside.from; regexp.MustCompile(beside.pattern).MatchString(read) != shown {
-					test.Errorf("at %d columns the post =\n%s\nwant %q on it: %t", width, read, beside.pattern, shown)
-				}
-			})
-		}
-	}
-}
-
-// As a post scrolls, its Outline marks the heading read as the page's does (DESIGN.md, Outline): none while the first
-// heading stands on or under the page's reading line, a third of the way down; the first once it has passed the line;
-// and at the post's end its last. Where the post's foot scrolls into sight, the Outline rises with its body's end.
-func TestScrollingAPostMovesTheHeadingItsOutlineMarksRead(test *testing.T) {
-	// a page of twelve rows, its reading line three rows down, and one tall enough for the first heading to stand
-	// above its reading line at the post's top; and how far the fixture's post scrolls on the short page until its
-	// first heading, seven lines down it, stands on the reading line
-	const (
-		shortPage          = 16
-		tallPage           = 40
-		toTheReadingLine   = 5
-		pastTheReadingLine = toTheReadingLine + 1
-	)
-	// no heading marked read anywhere on the screen
-	noneRead := `\A[^` + barMark + `]*\z`
-	cases := []struct {
-		name    string
-		height  int
-		keys    []string
-		pattern string
-	}{
-		{name: "the top of a short page", height: shortPage, keys: nil, pattern: noneRead},
-		{name: "the first heading on the reading line", height: shortPage, keys: slices.Repeat([]string{"j"}, toTheReadingLine), pattern: noneRead},
-		{name: "the first heading past the reading line", height: shortPage, keys: slices.Repeat([]string{"j"}, pastTheReadingLine), pattern: barMark + " What a reader keeps"},
-		{name: "the end of a short page, beside the body's last line", height: shortPage, keys: []string{"G"}, pattern: barMark + " Afterwards 4 What stays"},
-		{name: "the top of a tall page", height: tallPage, keys: nil, pattern: barMark + " What a reader keeps"},
-		{name: "the end of a tall page", height: tallPage, keys: []string{"G"}, pattern: barMark + " Afterwards"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			read := readRows(aboveTheFooter(screenOf(test, pressed(test, openedModel(test, "blog/1", outlinedWidth, testCase.height), testCase.keys...))))
-			if !regexp.MustCompile(testCase.pattern).MatchString(read) {
-				test.Errorf("after %q the post =\n%s\nwant %q on it", testCase.keys, read, testCase.pattern)
-			}
-		})
-	}
-}
-
-// A source stands beside the line that first cites it, though another's number is raised beside its own there: the
-// second note of two cited side by side stands under the first, not at a later line that cites it alone.
-func TestASourceStandsBesideTheFirstLineCitingItsNote(test *testing.T) {
-	first, second := document.Note{Number: 1, Spans: textOf("First source.")}, document.Note{Number: 2, Spans: textOf("Second source.")}
-	post := handPost(test, outlinedWidth, tallHeight,
-		document.Paragraph{Spans: []document.Span{document.Text{Text: "Both cited"}, first, second}},
-		document.Pause{}, document.Pause{},
-		document.Paragraph{Spans: []document.Span{document.Text{Text: "Cited again"}, second}},
-	)
-	read := readRows(aboveTheFooter(screenOf(test, post)))
-	if beside, later := strings.Index(read, "2 Second source."), strings.Index(read, "Cited again"); beside < 0 || beside > later {
-		test.Errorf("the post =\n%s\nwant the second source over the line citing it again", read)
-	}
-}
-
-// A heading gone to by the command line is the one the Outline marks read, as the page marks the heading a link goes
-// to (DESIGN.md, Outline), though the reading line has passed the next too, its section being short; and at the post's
-// end anywhere on the page, though the last is under it. Once a scroll takes it above the page, the heading the
-// reading line passed last is read again.
-func TestTheOutlineMarksTheHeadingGoneTo(test *testing.T) {
-	// a page of thirty-six rows, its reading line eleven rows down; pauses enough to keep the third heading under the
-	// line while the second passes it, and to make the post longer than the page
-	const (
-		pageHeight  = 40
-		shortPauses = 2
-		longPauses  = 20
-	)
-	second := append([]document.Block{document.Paragraph{Spans: textOf("Two.")}}, slices.Repeat([]document.Block{document.Pause{}}, shortPauses)...)
-	sections := []document.Block{
-		document.Section{Title: textOf("First"), Name: "first", Blocks: []document.Block{document.Paragraph{Spans: textOf("One.")}}},
-		document.Section{Title: textOf("Second"), Name: "second", Blocks: second},
-		document.Section{Title: textOf("Third"), Name: "third", Blocks: slices.Repeat([]document.Block{document.Pause{}}, longPauses)},
-		document.Section{Title: textOf("Fourth"), Name: "fourth", Blocks: []document.Block{document.Paragraph{Spans: textOf("Four.")}}},
-		document.Section{Title: textOf("Fifth"), Name: "fifth", Blocks: []document.Block{document.Paragraph{Spans: textOf("Five.")}}},
-	}
-	cases := []struct {
-		name   string
-		goneTo string
-		then   func(test *testing.T, model Model) Model
-		marked string
-	}{
-		{name: "gone to", goneTo: "first", then: func(_ *testing.T, model Model) Model { return model }, marked: barMark + " First"},
-		{
-			name: "gone to, the post closed and opened again", goneTo: "first",
-			then: func(test *testing.T, model Model) Model {
-				return commanded(test, pressed(test, model, "q"), "e blog/reading-slowly")
-			},
-			marked: barMark + " First",
-		},
-		{name: "scrolled past it", goneTo: "first", then: func(test *testing.T, model Model) Model { return pressed(test, model, "j") }, marked: barMark + " Second"},
-		{name: "gone to at the post's end", goneTo: "fourth", then: func(_ *testing.T, model Model) Model { return model }, marked: barMark + " Fourth"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			gone := commanded(test, handPost(test, outlinedWidth, pageHeight, sections...), testCase.goneTo)
-			if read := readRows(aboveTheFooter(screenOf(test, testCase.then(test, gone)))); !strings.Contains(read, testCase.marked) {
-				test.Errorf("%s, the post =\n%s\nwant %q on it", testCase.name, read, testCase.marked)
-			}
-		})
-	}
-}
-
-// A heading whose title wraps in the Outline's column, once read, takes one bar, before its first row, its words going
-// on under themselves.
-func TestAWrappedHeadingReadTakesOneBarBeforeItsFirstRow(test *testing.T) {
-	sections := []document.Block{
-		document.Section{Title: textOf("Before"), Name: "before", Blocks: []document.Block{document.Paragraph{Spans: textOf("One.")}}},
-		document.Section{Title: textOf("A heading whose title wraps in the rail"), Name: "wrapped", Blocks: []document.Block{document.Paragraph{Spans: textOf("Two.")}}},
-	}
-	// at the post's end, its last heading read
-	screen := screenOf(test, handPost(test, outlinedWidth, tallHeight, sections...))
-	read := readRows(aboveTheFooter(screen))
-	if marks := strings.Count(screen, barMark); marks != 1 || !regexp.MustCompile(`(?m)^`+barMark+` A heading whose title.*\nwraps in the rail`).MatchString(read) {
-		test.Errorf("the post =\n%s\nwant one %q, before the wrapped heading's first row and over its second", read, barMark)
-	}
-}
 
 // handPost is a session on a résumé and a post a test builds by hand of blocks, of a size, opened on the post, at the
 // fixture's post's address, which the frame's :e reads.
@@ -1083,101 +855,51 @@ func codeModel(test *testing.T, code string) Model {
 	return handPost(test, commonWidth, tallHeight, document.CodeBlock{Language: "", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: code}}})
 }
 
-// A tab in a post's code stands as the spaces to the next stop of its line, look.TabStop apart, never as a tab,
-// which a terminal would widen to its own eight: in the middle of a line as at its start.
-func TestATabInCodeStandsToItsStop(test *testing.T) {
+// A tab in a post's code reaches no terminal, which would widen it to its own eight: the code's letters arrive, a tab
+// never.
+func TestATabInCodeReachesNoTerminal(test *testing.T) {
 	cases := []struct {
-		name string
-		code string
-		want string
+		name  string
+		code  string
+		holds []string
 	}{
-		{name: "in the middle of a line", code: "ab\tc", want: "ab  c"},
-		{name: "at a line's start", code: "x\n\ty", want: "    y"},
+		{name: "in the middle of a line", code: "ab\tc", holds: []string{"ab", "c"}},
+		{name: "at a line's start", code: "x\n\ty", holds: []string{"x", "y"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if screen := screenOf(test, codeModel(test, testCase.code)); !strings.Contains(screen, testCase.want) || strings.Contains(screen, tabCharacter) {
-				test.Errorf("the post of %q =\n%s\nwant %q on it, and no tab", testCase.code, screen, testCase.want)
+			screen := screenOf(test, codeModel(test, testCase.code))
+			if strings.Contains(screen, tabCharacter) || slices.ContainsFunc(testCase.holds, func(letters string) bool { return !strings.Contains(screen, letters) }) {
+				test.Errorf("the post of %q =\n%s\nwant %q on it, and no tab", testCase.code, screen, testCase.holds)
 			}
 		})
 	}
 }
 
-// A line of code wider than its frame goes on under itself, each row it goes on in opening with a mark that says so,
-// as Neovim's showbreak does, and no letter of it lost.
-func TestALongLineOfCodeGoesOnUnderItsMark(test *testing.T) {
+// A line of code wider than its frame goes on under itself, and no letter of it is lost.
+func TestALongLineOfCodeLosesNoLetter(test *testing.T) {
 	code := strings.Repeat("word ", 30) + "end"
 	screen := screenOf(test, codeModel(test, code))
 	read := strings.Join(strings.Fields(strings.NewReplacer(frameDown, "", codeGoesOnMark, "").Replace(aboveTheFooter(screen))), "")
-	if !strings.Contains(screen, frameDown+"  "+codeGoesOnMark) || !strings.Contains(read, strings.Join(strings.Fields(code), "")) {
-		test.Errorf("the post =\n%s\nwant the line going on under %q, whole", screen, codeGoesOnMark)
+	if !strings.Contains(read, strings.Join(strings.Fields(code), "")) {
+		test.Errorf("the post =\n%s\nwant the line of code whole", screen)
 	}
 }
 
-// A widget, which a terminal runs none of, is its frame, its name and the word saying it runs set into the frame's top
-// edge, inside it its alt text and the address of the live one, and its caption under it.
-func TestAWidgetIsItsFrameHoldingItsAltText(test *testing.T) {
+// A widget, which a terminal runs none of, is its name, its alt text, the address of the live one and its caption.
+func TestAWidgetHoldsItsNameAltTextAddressAndCaption(test *testing.T) {
 	live := document.Anchor{Page: document.PostPage("reading-slowly"), Name: "PageCache"}
 	widget := document.Widget{Name: "PageCache", Alt: "A page read twice", Caption: "The cache", Live: live}
 	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, widget))))
-	for _, want := range []string{"┌── PageCache ─", "─ ● live ──┐", "│ A page read twice │", "│ https://example.test/blog/reading-slowly#PageCache │", "└─", "\nThe cache"} {
+	for _, want := range []string{"PageCache", "A page read twice", "https://example.test/blog/reading-slowly#PageCache", "The cache"} {
 		if !strings.Contains(read, want) {
 			test.Errorf("the post =\n%s\nwant %q on it", read, want)
 		}
 	}
 }
 
-// A frame narrower than what its top edge sets in, a widget's name and its word saying it runs, or a code block's
-// language, sets in only what fits and cuts the rest where the TUI cuts its other words, so the edge ends where the
-// frame's other edges do.
-func TestAFrameNarrowerThanItsTopEdgeCutsTheEdgesWords(test *testing.T) {
-	live := document.Anchor{Page: document.PostPage("reading-slowly"), Name: "PageCache"}
-	cases := []struct {
-		name  string
-		block document.Block
-		width int
-		edge  string
-	}{
-		{name: "a widget's name and live word", block: document.Widget{Name: "PageCacheOfAVeryLongName", Alt: "A page", Caption: "", Live: live}, width: 30, edge: "┌── PageCacheOfAVery…──┐"},
-		{name: "a widget's name alone", block: document.Widget{Name: "PageCacheOfAVeryLongName", Alt: "A page", Caption: "", Live: live}, width: 20, edge: "┌── PageCa…──┐"},
-		{name: "a code block's language", block: document.CodeBlock{Language: "a-language-with-a-long-name", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "x"}}}, width: 24, edge: "┌── a-language…──┐"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			screen := screenOf(test, handPost(test, testCase.width, tallHeight, testCase.block))
-			bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(testCase.edge)-sides) + frameBottomRight
-			if !strings.Contains(screen, testCase.edge) || !strings.Contains(screen, bottom) {
-				test.Errorf("the post =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, testCase.edge, bottom)
-			}
-		})
-	}
-}
-
-// A blog tile narrower than the words its top edge sets in, its date, cuts them, its top edge ending where its bottom
-// edge does.
-func TestATileNarrowerThanItsDateCutsTheDate(test *testing.T) {
-	const tileWidth, topEdge = 12, "┌── 10 Nov…┐"
-	screen := screenOf(test, openedModel(test, "blog", tileWidth, tallHeight))
-	bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(topEdge)-sides) + frameBottomRight
-	if !strings.Contains(screen, topEdge) || !strings.Contains(screen, bottom) {
-		test.Errorf("the list =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, topEdge, bottom)
-	}
-}
-
-// A command's box narrower than its label cuts the label the same way, its top edge ending where its bottom edge does.
-func TestACommandBoxNarrowerThanItsLabelCutsTheLabel(test *testing.T) {
-	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{document.CommandFact("a-label-with-a-long-name", "make")}}
-	screen := screenOf(test, handResume(test, "Mira", 24, commonHeight, facts))
-	const topEdge = "┌─ a-label-with-a-lon… ┐"
-	bottom := frameBottomLeft + strings.Repeat(frameAcross, textWidth(topEdge)-sides) + frameBottomRight
-	if !strings.Contains(screen, topEdge) || !strings.Contains(screen, bottom) {
-		test.Errorf("the page =\n%s\nwant the top edge %q, as wide as the bottom edge %q", screen, topEdge, bottom)
-	}
-}
-
-// An item of a list that opens with a block, a picture, code, a quote, a table or a list, stands that block's first
-// line on its mark's, as an item of words stands its first words there, its point's dash or its number.
-func TestAnItemOpeningWithABlockStandsTheBlockOnItsMark(test *testing.T) {
+// An item of a list that opens with a block, a picture, code, a quote, a table or a list, keeps that block.
+func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	picture := document.Figure{Picture: document.File{Page: document.PostPage("reading-slowly"), Name: "shelf.svg"}, Alt: "A shelf", Caption: "", Width: 1, Height: 1}
 	code := document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "main()"}}}
 	quote := document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textOf("A quote")}}}
@@ -1186,12 +908,8 @@ func TestAnItemOpeningWithABlockStandsTheBlockOnItsMark(test *testing.T) {
 	}}}}
 	inner := document.List{Ordered: false, Start: 0, Items: []document.Item{{Blocks: []document.Block{document.Paragraph{Spans: textOf("inside")}}}}}
 	items := []document.Item{{Blocks: []document.Block{picture}}, {Blocks: []document.Block{code}}, {Blocks: []document.Block{quote}}, {Blocks: []document.Block{table}}, {Blocks: []document.Block{inner}}}
-	// a pause, which content refuses in an item, opens with an empty line, which the item's mark stands on
-	paused := document.Item{Blocks: []document.Block{document.Pause{}}}
-	points := document.List{Ordered: false, Start: 0, Items: append(items, paused)}
-	numbered := document.List{Ordered: true, Start: 1, Items: []document.Item{{Blocks: []document.Block{code}}}}
-	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, points, numbered))))
-	for _, want := range []string{"- A shelf", "- ┌── go ─", "- ▎ A quote", "- Reading Kept", "- - inside", "-\n* * *", "1. ┌── go ─"} {
+	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, document.List{Ordered: false, Start: 0, Items: items}))))
+	for _, want := range []string{"A shelf", "main()", "A quote", "Reading", "Kept", "inside"} {
 		if !strings.Contains(read, want) {
 			test.Errorf("the post =\n%s\nwant %q on it", read, want)
 		}

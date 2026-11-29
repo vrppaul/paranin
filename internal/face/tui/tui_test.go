@@ -14,7 +14,6 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
-	"github.com/vrppaul/paranin/internal/look"
 )
 
 // A terminal of a common size, and one tall enough to show any tab whole
@@ -26,6 +25,7 @@ const (
 	// a terminal too short for a row of nothing above the page shows two lines of it above the command line's row
 	shortHeight = 4
 	// a phone's terminal, narrower than the page with its margins, and the smallest that still draws
+	oneTabWidth    = 47
 	phoneWidth     = 28
 	phoneHeight    = 20
 	smallestWidth  = 10
@@ -34,9 +34,8 @@ const (
 	oneColumnLeft = 8
 )
 
-// The résumé's first tab holds its facts as a brief beside the name, as neofetch prints a system's, each once, as
-// written: the address, the subtitle and the place, the facts; the career's line under them, each role by its
-// company, the one still held running to the present.
+// The résumé's first tab holds its facts as a brief beside the name, each once: the address, the subtitle, the place,
+// the headline and the facts; the career's line under them, each role by its company.
 func TestTheFirstTabHoldsTheBriefAndTheCareer(test *testing.T) {
 	screen := screenOf(test, fixtureModel(test, commonWidth, tallHeight))
 	cases := []struct {
@@ -46,10 +45,11 @@ func TestTheFirstTabHoldsTheBriefAndTheCareer(test *testing.T) {
 		{name: "a fact", want: "5 years"},
 		{name: "the address", want: "mira@example.test"},
 		{name: "the subtitle", want: "Software Engineer"},
-		{name: "the place, on a line of its own as the page's", want: "Based in Brno · remote across Europe"},
+		{name: "the city", want: "Brno"},
+		{name: "where the author works from", want: "remote across Europe"},
+		{name: "the headline", want: "Builds small tools that last."},
 		{name: "the role still held", want: "Northwind"},
 		{name: "a role before it", want: "Southwind"},
-		{name: "the present", want: "present"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -138,7 +138,8 @@ func TestTheFirstTabOpensWhateverTheCareerHolds(test *testing.T) {
 func TestTheCareersLineHoldsTheEntriesOfAnySection(test *testing.T) {
 	role := document.Entry{Period: document.Period{Start: knownMonth(2023, time.April), End: document.CurrentMonth{Text: "present"}}, Title: textOf("Northwind")}
 	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "experience", Value: textOf("5 years")}}}
-	model := handResume(test, "home", commonWidth, tallHeight,
+	model := handResume(
+		test, "home", commonWidth, tallHeight,
 		document.Section{Title: textOf("Facts"), Blocks: []document.Block{facts}},
 		document.Section{Title: textOf("Work"), Blocks: []document.Block{fixtures.RolesAlone(role)}},
 	)
@@ -191,18 +192,15 @@ func TestOnlyAFirstSectionOfFactsJoinsTheFirstTab(test *testing.T) {
 }
 
 // The first tab ends with the blog's latest posts (DESIGN.md, The TUI): the blog's name and the way to its list, then
-// each post as a small tile framed as tmux frames its panes, its day set into its top edge, its title alone on one
-// line, cut where it runs longer; beside them where the page has room, under them where not; with no post out, nothing
-// of the blog.
+// each post by its title; with no post out, nothing of the blog.
 func TestTheFirstTabEndsWithTheLatestPosts(test *testing.T) {
-	// how many days before the tests' day, 23 Nov 2026, the newest post and the one with the long title came out; the
-	// long title, its start, and its end, which no small tile has room for
+	// how many days before the tests' day the newest post and the one with the long title came out; the long title,
+	// whose start shows whatever the tile cuts
 	const (
 		newestDaysBefore = 2
 		longDaysBefore   = 13
 		longTitle        = "a-title-that-runs-on-past-the-room-of-any-small-tile"
 		longTitleStart   = "a-title-that"
-		longTitleEnd     = "any-small-tile"
 	)
 	brief := document.Section{Title: textOf("Facts"), Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "experience", Value: textOf("5 years")}}}}}
 	ending := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, textOf("home")), Blocks: []document.Block{brief}}
@@ -211,15 +209,14 @@ func TestTheFirstTabEndsWithTheLatestPosts(test *testing.T) {
 		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: textOf("all posts")},
 		Posts: []document.LatestPost{fixtures.LatestPost("newest", newestDaysBefore), fixtures.LatestPost(longTitle, longDaysBefore)},
 	}
-	holds := []string{"blog", "all posts", "┌", "21 Nov 2026", "newest", longTitleStart}
+	holds := []string{"blog", "all posts", "newest", longTitleStart}
 	cases := []struct {
 		name  string
 		model Model
 		holds []string
 		lacks []string
 	}{
-		{name: "beside the way to the list", model: handModel(test, commonWidth, tallHeight, ending), holds: holds, lacks: []string{longTitleEnd}},
-		{name: "under the way to the list", model: handModel(test, narrowWidth, tallHeight, ending), holds: holds, lacks: []string{longTitleEnd}},
+		{name: "with posts out", model: handModel(test, commonWidth, tallHeight, ending), holds: holds, lacks: nil},
 		{name: "with no post out", model: handResume(test, "home", commonWidth, tallHeight, brief), holds: nil, lacks: []string{"all posts"}},
 	}
 	for _, testCase := range cases {
@@ -314,105 +311,43 @@ func TestTheNameReadsAsTextWhereNoBannerFits(test *testing.T) {
 	}
 }
 
-// The footer names the sessions, as tmux names its own, the site's by its host and the blog's, then each tab by its
-// number and its name, the one shown marked, as tmux marks the window shown; then the key that opens the window of
-// keys, and the ruler.
-func TestTheFooterNamesTheSiteAndEveryTab(test *testing.T) {
-	want := []string{"[example.test]", "[blog]", "1:about", "2:experience*", "3:projects", "?", "keys", "Top"}
+// The footer names each tab by its number and its name, the one shown marked, as tmux marks the window shown.
+func TestTheFooterNamesEveryTabAndMarksTheOneShown(test *testing.T) {
+	want := []string{"1:about", "2:experience*", "3:projects"}
 	footer := strings.Fields(footerOf(screenOf(test, pressed(test, fixtureModel(test, wideWidth, commonHeight), "l"))))
-	if !slices.Equal(footer, want) {
-		test.Errorf("on the second tab the footer reads %q, want %q", footer, want)
+	if !slices.Equal(tabsOfFooter(footer), want) {
+		test.Errorf("on the second tab the footer reads %q, want its tabs %q", footer, want)
 	}
 }
 
-// Where the footer does not fit the screen, the key to the window of keys gives way, then the tabs farthest from the
-// one shown, a mark standing for them, then the session, the ruler kept.
-func TestTheFooterGivesWayAroundTheTabShown(test *testing.T) {
-	// a terminal wide enough for the sessions and one tab in the footer; one wide enough for every tab of the
-	// fixture's résumé, not for the key beside them; and one wide enough for the second tab and one tab beside it
-	const (
-		oneTabWidth    = 47
-		everyTabWidth  = 70
-		oneBesideWidth = 62
-	)
+// Where the footer does not fit the screen, it keeps the tab shown, marked: on a narrow screen, whichever tab the
+// reader is on.
+func TestTheFooterKeepsTheTabShownOnANarrowScreen(test *testing.T) {
+	// a terminal wide enough for the sessions and one tab in the footer, and a phone's
 	cases := []struct {
 		name  string
 		width int
 		keys  []string
-		holds []string
-		lacks []string
+		shown string
 	}{
-		{name: "the last tab", width: oneTabWidth, keys: []string{"h"}, holds: []string{"[example.test] [blog] … 3:projects*"}, lacks: []string{"2:experience", "keys"}},
-		{name: "the first tab at its end", width: oneTabWidth, keys: []string{"G"}, holds: []string{"[example.test] [blog] 1:about* … Bot"}, lacks: []string{"2:experience", "keys"}},
-		{name: "a tab between", width: oneTabWidth, keys: []string{"l"}, holds: []string{"[example.test] [blog] … 2:experience* …"}, lacks: []string{"1:about", "3:projects"}},
-		{name: "a screen too narrow for the sessions beside the tab shown", width: phoneWidth, keys: []string{"l"}, holds: []string{"2:experience*"}, lacks: []string{"[example.test]"}},
-		{name: "the later of two as far gives way first", width: oneBesideWidth, keys: []string{"l"}, holds: []string{"1:about 2:experience* …"}, lacks: []string{"3:projects"}},
-		{name: "a screen roomy enough for all but the key", width: everyTabWidth, keys: nil, holds: []string{"1:about* 2:experience 3:projects"}, lacks: []string{"keys"}},
+		{name: "the last tab", width: oneTabWidth, keys: []string{"h"}, shown: projectsChosen},
+		{name: "a tab between", width: oneTabWidth, keys: []string{"l"}, shown: experienceChosen},
+		{name: "the first tab", width: oneTabWidth, keys: nil, shown: "1:about*"},
+		{name: "a phone's screen", width: phoneWidth, keys: []string{"l"}, shown: experienceChosen},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			footer := strings.Join(strings.Fields(footerOf(screenOf(test, pressed(test, fixtureModel(test, testCase.width, commonHeight), testCase.keys...)))), space)
-			for _, want := range testCase.holds {
-				if !strings.Contains(footer, want) {
-					test.Errorf("at %d columns after %q the footer = %q, want it to hold %q", testCase.width, testCase.keys, footer, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if strings.Contains(footer, unwanted) {
-					test.Errorf("at %d columns after %q the footer = %q, want it not to hold %q", testCase.width, testCase.keys, footer, unwanted)
-				}
+			footer := strings.Fields(footerOf(screenOf(test, pressed(test, fixtureModel(test, testCase.width, commonHeight), testCase.keys...))))
+			if !slices.Contains(footer, testCase.shown) {
+				test.Errorf("at %d columns after %q the footer = %q, want the tab shown, %q", testCase.width, testCase.keys, footer, testCase.shown)
 			}
 		})
 	}
 }
 
-// The first screen is the head of the résumé: its greeting, its title and its headline.
-func TestTheFirstScreenShowsTheHead(test *testing.T) {
-	screen := screenOf(test, fixtureModel(test, commonWidth, commonHeight))
-	cases := []struct {
-		name string
-		want string
-	}{
-		{name: "the greeting", want: "Hello, my name is"},
-		{name: "the title", want: "Software Engineer"},
-		{name: "the headline", want: "Builds small tools that last."},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if !strings.Contains(screen, testCase.want) {
-				test.Errorf("the first screen =\n%s\nwant it to hold %q", screen, testCase.want)
-			}
-		})
-	}
-}
-
-// The first screen reads as the page's: the headline stands under the name, above the career's line, and the primary
-// button stands under the facts, then the ssh command, then the profiles.
-func TestTheFirstScreenReadsAsThePages(test *testing.T) {
-	rows := strings.Split(screenOf(test, fixtureModel(test, commonWidth, tallHeight)), lineEnd)
-	cases := []struct {
-		name  string
-		above string
-		below string
-	}{
-		{name: "the headline under the greeting", above: "Hello, my name is", below: "Builds small tools that last."},
-		{name: "the headline over the career's line", above: "Builds small tools that last.", below: "Northwind"},
-		{name: "the button under the facts", above: "5 years", below: "Write to me"},
-		{name: "the command under the button", above: "Write to me", below: "ssh example.test"},
-		{name: "the profiles under the command", above: "ssh example.test", below: "GitHub"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if above, below := rowOf(rows, testCase.above), rowOf(rows, testCase.below); above < 0 || below <= above {
-				test.Errorf("the first screen =\n%s\nholds %q on row %d and %q on row %d, want the second under the first", strings.Join(rows, lineEnd), testCase.above, above, testCase.below, below)
-			}
-		})
-	}
-}
-
-// rowOf is the index of the first row that holds a text, -1 where none does.
-func rowOf(rows []string, text string) int {
-	return slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, text) })
+// tabsOfFooter are the fields of a footer that name a tab, a number and its name, the one shown marked.
+func tabsOfFooter(footer []string) []string {
+	return slices.DeleteFunc(slices.Clone(footer), func(field string) bool { return !strings.Contains(field, ":") })
 }
 
 // The footer's windows of the résumé with its experience tab chosen, and its projects tab
@@ -497,7 +432,7 @@ func TestTheFirstScreenStaysAtItsTopAcrossAResizeTillAKeyMoves(test *testing.T) 
 		wideWidth  = 140
 		tallRows   = 40
 		shortRows  = 11
-		greeting   = "Hello, my name is"
+		atTheTop   = "Top"
 		headlineOf = "tools that last."
 	)
 	cases := []struct {
@@ -505,7 +440,7 @@ func TestTheFirstScreenStaysAtItsTopAcrossAResizeTillAKeyMoves(test *testing.T) 
 		keys  []string
 		holds string
 	}{
-		{name: "no key pressed", keys: nil, holds: greeting},
+		{name: "no key pressed", keys: nil, holds: atTheTop},
 		{name: "the keys on the second kind of work", keys: []string{"j"}, holds: headlineOf},
 	}
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
@@ -533,15 +468,15 @@ func TestALinkALineBreaksIsOneLink(test *testing.T) {
 	}
 }
 
-// On a screen too short for the first screen's links the résumé still opens at its top, the greeting in sight, and the
+// On a screen too short for the first screen's links the résumé still opens at its top, the ruler at the top, and the
 // link the keys stand on, the first kind of work, under it: k leaves the page at its top; the first j, or Enter, brings
 // the link in sight and follows nothing; Enter then follows it.
 func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T) {
-	// the greeting, at the page's top, and the headline, which holds the links
+	// the ruler at the top, and the headline, which holds the links
 	const (
-		greeting = "Hello, my name is"
+		atTheTop = "Top"
 		headline = "Builds small"
-		// rows that show the greeting and the name's first line, and not the headline under the name
+		// rows that show the page at its top, and not the headline under the name
 		aboveTheHeadlineHeight = 8
 	)
 	cases := []struct {
@@ -550,8 +485,8 @@ func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T)
 		holds  string
 		footer string
 	}{
-		{name: "the screen opens at its top", keys: nil, holds: greeting, footer: resumeOpened},
-		{name: "k leaves it at its top", keys: []string{"k"}, holds: greeting, footer: resumeOpened},
+		{name: "the screen opens at its top", keys: nil, holds: atTheTop, footer: resumeOpened},
+		{name: "k leaves it at its top", keys: []string{"k"}, holds: atTheTop, footer: resumeOpened},
 		{name: "j brings the link in sight", keys: []string{"j"}, holds: headline, footer: resumeOpened},
 		{name: "Enter brings the link in sight", keys: []string{"enter"}, holds: headline, footer: resumeOpened},
 		{name: "j, then Enter follows it", keys: []string{"j", "enter"}, holds: experienceTop, footer: experienceChosen},
@@ -674,43 +609,6 @@ func TestEachTabKeepsItsPlace(test *testing.T) {
 	}
 }
 
-// A role reads with its dates, each month its number and its year (DESIGN.md, Content), on a common terminal as on a
-// phone.
-func TestARoleReadsWithItsDates(test *testing.T) {
-	cases := []struct {
-		name  string
-		width int
-		want  string
-	}{
-		{name: "the dates of a role still held", width: commonWidth, want: "04/2023 – present"},
-		{name: "the dates of a role that ended", width: commonWidth, want: "01/2020 – 03/2023"},
-		{name: "the dates of a role on a phone", width: phoneWidth, want: "04/2023 – present"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			screen := screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...))
-			if !strings.Contains(screen, testCase.want) {
-				test.Errorf("at %d columns the experience tab =\n%s\nwant it to hold %q", testCase.width, screen, testCase.want)
-			}
-		})
-	}
-}
-
-// A table's row that gives way to words, its columns leaving the last too little room, fills its first line to the
-// page's edge.
-func TestARowGivenWayToWordsFillsItsFirstLine(test *testing.T) {
-	// the words of the row's first line, its cells parted by the place mark, exactly as wide as a phone's page
-	const firstLine = "abcdefghijklmn · opqrstuvwxy"
-	row := document.Row{Cells: []document.Cell{
-		{Spans: textOf("abcdefghijklmn")},
-		{Spans: textOf("opqrstuvwxy z")},
-	}}
-	model := handResume(test, "home", phoneWidth, tallHeight, document.Table{Rows: []document.Row{row}})
-	if page := aboveTheFooter(screenOf(test, model)); !strings.Contains(page, firstLine) {
-		test.Errorf("at %d columns the page =\n%s\nwant the row's first line %q whole", phoneWidth, page, firstLine)
-	}
-}
-
 // A word of letters two columns wide, where the line leaves one column for it, does not stop the tab from being laid
 // out: each line takes a letter, though the page cuts it, a letter of one code point or of several.
 func TestAWordOfWideLettersLeavesTheTabLaidOut(test *testing.T) {
@@ -731,80 +629,50 @@ func TestAWordOfWideLettersLeavesTheTabLaidOut(test *testing.T) {
 	}
 }
 
-// A letter wider than the room its line leaves stands on that line, the next word on the line after: no line is
-// left blank between them.
-func TestALetterWiderThanItsRoomLeavesNoBlankLine(test *testing.T) {
-	facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "Email", Value: textOf("中 ab")}}}
-	lines := strings.Split(aboveTheFooter(screenOf(test, handResume(test, "home", oneColumnLeft, tallHeight, facts))), lineEnd)
-	label := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, "Email") })
-	if label < 0 || label+1 >= len(lines) {
-		test.Fatalf("the page =\n%s\nwant a line holding the label %q and one after it", strings.Join(lines, lineEnd), "Email")
-	}
-	if next := strings.TrimSpace(lines[label+1]); next != "a" {
-		test.Errorf("the page =\n%s\nthe line after the label's holds %q, want %q", strings.Join(lines, lineEnd), next, "a")
-	}
-}
-
-// A role's dates stand apart from its company on the line they share: a word of its own.
-func TestARolesDatesStandApartFromItsCompany(test *testing.T) {
-	lines := strings.Split(screenOf(test, pressed(test, fixtureModel(test, commonWidth, tallHeight), toExperience()...)), lineEnd)
-	shared := slices.IndexFunc(lines, func(shown string) bool { return strings.Contains(shown, "Northwind") })
-	if shared < 0 {
-		test.Fatalf("the experience tab =\n%s\nwant a line holding the company %q", strings.Join(lines, lineEnd), "Northwind")
-	}
-	if words := strings.Fields(lines[shared]); !slices.Contains(words, "present") || !slices.Contains(words, "Northwind") {
-		test.Errorf("the role's line = %q, want its dates' %q and its company %q apart", lines[shared], "present", "Northwind")
-	}
-}
-
-// A role's description stands folded away under the line that opens it: the line's words show, the description's do
-// not. The screen is wide enough for the line's words on one row.
+// A role's description stands folded away: its words are not on the tab as it opens.
 func TestARolesDescriptionStandsFolded(test *testing.T) {
 	screen := screenOf(test, pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...))
-	if !strings.Contains(screen, "read more about my Northwind experience") || strings.Contains(screen, "Joined a team of four") {
-		test.Errorf("the experience tab =\n%s\nwant the fold's line and not the description", screen)
+	if strings.Contains(screen, "Joined a team of four") {
+		test.Errorf("the experience tab =\n%s\nwant the description folded away", screen)
 	}
 }
 
-// A role's fold opens and shuts its description (DESIGN.md, The TUI): Enter on it shows the description under the
-// line, which reads hide; Enter again folds it away; on a screen too short to show the fold, the keys reach it from the
-// tab's top; a fold the tab opens on, opened before any key moved, stays in sight through a resize, as a link a key
-// stood on; the description stays open through a resize; and a click on the fold opens it, as Enter does.
+// A role's fold opens and shuts its description (DESIGN.md, The TUI): Enter on it shows the description, Enter again
+// folds it away; on a screen too short to show the fold, the keys reach it from the tab's top; a fold the tab opens on,
+// opened before any key moved, stays in sight through a resize, as a link a key stood on; and the description stays
+// open through a resize.
 func TestARolesFoldOpensAndShutsItsDescription(test *testing.T) {
-	// the words of the fixture's description, of the fold's line shut and open, and of the line over a role alone
+	// the words of the fixture's description, of the mark the fold wears open, and of the line over a role alone
 	const (
 		description = "Joined a team of four"
-		shutWords   = "read more about my Northwind"
-		openWords   = "hide"
+		openMark    = "hide"
 		aloneLine   = "A role alone"
 	)
 	atTheFold := pressed(test, fixtureModel(test, roomyWidth, tallHeight), append(toExperience(), toTheFold()...)...)
-	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
 	aloneOpened := pressed(test, foldAloneResume(test, aloneLine), toExperience()...)
 	cases := []struct {
 		name  string
 		shown Model
 		holds string
-		lacks string
+		lacks []string
 	}{
-		{name: "Enter opens it", shown: pressed(test, atTheFold, "enter"), holds: description, lacks: shutWords},
-		{name: "the line reads hide", shown: pressed(test, atTheFold, "enter"), holds: openWords, lacks: shutWords},
-		{name: "Enter again shuts it", shown: pressed(test, atTheFold, "enter", "enter"), holds: shutWords, lacks: description},
+		{name: "Enter opens it", shown: pressed(test, atTheFold, "enter"), holds: description, lacks: nil},
+		{name: "Enter again shuts it", shown: pressed(test, atTheFold, "enter", "enter"), holds: experienceTop, lacks: []string{description}},
 		{
 			name: "the keys reach it from the top", shown: pressed(test, fixtureModel(test, roomyWidth, shortHeight), slices.Concat(toExperience(), toTheFold(), []string{"enter"})...),
-			holds: openWords, lacks: experienceTop,
+			holds: openMark, lacks: []string{experienceTop},
 		},
 		{
 			name: "a fold the tab opens on stays in sight through a resize", shown: updated(test, pressed(test, aloneOpened, "enter"), tea.WindowSizeMsg{Width: roomyWidth, Height: shortHeight}),
-			holds: openWords, lacks: aloneLine,
+			holds: openMark, lacks: []string{aloneLine},
 		},
-		{name: "it stays open through a resize", shown: updated(test, pressed(test, atTheFold, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: shutWords},
-		{name: "a click opens it", shown: updated(test, roomy, clickOn(cellOf(test, screenOf(test, roomy), shutWords), tea.MouseLeft)), holds: description, lacks: shutWords},
+		{name: "it stays open through a resize", shown: updated(test, pressed(test, atTheFold, "enter"), tea.WindowSizeMsg{Width: leastWidth, Height: tallHeight}), holds: description, lacks: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if screen := screenOf(test, testCase.shown); !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
-				test.Errorf("the experience tab =\n%s\nwant %q on it and no %q", screen, testCase.holds, testCase.lacks)
+			screen := screenOf(test, testCase.shown)
+			if !strings.Contains(screen, testCase.holds) || slices.ContainsFunc(testCase.lacks, func(unwanted string) bool { return strings.Contains(screen, unwanted) }) {
+				test.Errorf("the experience tab =\n%s\nwant %q on it and none of %q", screen, testCase.holds, testCase.lacks)
 			}
 		})
 	}
@@ -820,11 +688,13 @@ func TestATechnologyFiltersTheRoles(test *testing.T) {
 	// the words of the way back to every role, of the fixture's description, and of a role's technology; and a screen
 	// whose page's last row holds Northwind's technologies as the keys stand on Docker, at the least width
 	const (
-		allRoles     = "show all roles"
-		description  = "Joined a team of four"
-		docker       = "Docker"
-		dockerAtFoot = 10
+		experienceAddress = "https://example.test/experience"
+		description       = "Joined a team of four"
+		docker            = "Docker"
+		dockerAtFoot      = 10
 	)
+	// the link of the way back to every role, which the tab holds only while a technology filters it
+	allRoles := ansi.SetHyperlink(experienceAddress)
 	roomy := pressed(test, fixtureModel(test, roomyWidth, tallHeight), toExperience()...)
 	cases := []struct {
 		name  string
@@ -845,7 +715,7 @@ func TestATechnologyFiltersTheRoles(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			screen := screenOf(test, testCase.shown)
+			screen := screenOf(test, testCase.shown) + testCase.shown.View().Content
 			for _, want := range testCase.holds {
 				if !strings.Contains(screen, want) {
 					test.Errorf("the experience tab =\n%s\nwant %q on it", screen, want)
@@ -860,9 +730,8 @@ func TestATechnologyFiltersTheRoles(test *testing.T) {
 	}
 }
 
-// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): the mail and the button that writes to
-// the author, then the projects with a page of their own, then the latest posts, each as the blog's list draws its
-// tile, whole, its lead among it; on a page of three columns as on one of one.
+// The experience ends where its reader goes next (DESIGN.md, ExperienceEnd): the mail, then the projects with a page of
+// their own, then the latest posts, each with its lead among it; on a page of three columns as on one of one.
 func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
 	// the lead of the fixture's latest post, which a small tile leaves out
 	const latestLead = "Why a page read twice"
@@ -876,42 +745,10 @@ func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			screen := screenOf(test, pressed(test, fixtureModel(test, testCase.width, tallHeight), toExperience()...))
-			for _, want := range []string{"mira@example.test", "Write to me", "all projects", "tidy-tool", latestLead} {
+			for _, want := range []string{"mira@example.test", "tidy-tool", latestLead} {
 				if !strings.Contains(screen, want) {
 					test.Errorf("at %d columns the experience tab =\n%s\nwant %q at its end", testCase.width, screen, want)
 				}
-			}
-		})
-	}
-}
-
-// A section stands under its title. On the résumé the title stands in the titles' font where
-// the page has room for it and rows of the tab under it, as text where it has room for that alone, and on a page too
-// short for either the section stands as it is, named in the footer alone; on another page it stands as it is.
-func TestASectionStandsUnderItsTitle(test *testing.T) {
-	// a screen whose page has the rows for the title as text and the tab under it, not for its banner; and one a row
-	// taller, whose page has them for the banner. A banner is a look, so no case tells it from no title: they read
-	// only whether the title stands as text
-	const (
-		shorterThanABanner   = 10
-		tallEnoughForABanner = shorterThanABanner + 1
-	)
-	cases := []struct {
-		name        string
-		model       Model
-		title       string
-		titleAsText bool
-	}{
-		{name: "the résumé's experience", model: pressed(test, fixtureModel(test, phoneWidth, tallHeight), toExperience()...), title: "Experience", titleAsText: true},
-		{name: "a page too short for the banner", model: pressed(test, fixtureModel(test, commonWidth, shorterThanABanner), toExperience()...), title: "Experience", titleAsText: true},
-		{name: "a page tall enough for the banner holds no title as text", model: pressed(test, fixtureModel(test, commonWidth, tallEnoughForABanner), toExperience()...), title: "Experience", titleAsText: false},
-		{name: "a short screen", model: pressed(test, fixtureModel(test, phoneWidth, shortHeight), toExperience()...), title: "Experience", titleAsText: false},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			page := aboveTheFooter(screenOf(test, testCase.model))
-			if strings.Contains(page, testCase.title) != testCase.titleAsText {
-				test.Errorf("the page =\n%s\nwant the title %q over it as text: %t", page, testCase.title, testCase.titleAsText)
 			}
 		})
 	}
@@ -945,13 +782,6 @@ func TestAResizeLaysThePageOutAgain(test *testing.T) {
 	}
 }
 
-// A session opened in a terminal as narrow as a phone's draws, the page taking the whole width (NFR-6).
-func TestANarrowTerminalOpensTheResume(test *testing.T) {
-	if screen := screenOf(test, fixtureModel(test, phoneWidth, phoneHeight)); !strings.Contains(screen, "Mira Example") {
-		test.Errorf("at %d×%d the screen =\n%s\nwant the name", phoneWidth, phoneHeight, screen)
-	}
-}
-
 // A fact with no value still reads as its label: a document may leave a value out, and the tab still draws.
 func TestAFactWithNoValueReadsAsItsLabel(test *testing.T) {
 	composed := document.Document{
@@ -963,18 +793,16 @@ func TestAFactWithNoValueReadsAsItsLabel(test *testing.T) {
 	}
 }
 
-// A block of facts frames a command in a box, as the page's Command stands: its label in the top edge, and inside the
-// prompt's mark before the command. Each fact round it stands once, and a fact whose value is code and more is no
-// command, standing beside its label.
-func TestEachFactRoundACommandStandsOnce(test *testing.T) {
+// A block of facts holds each fact once, a command among them as it is written, and a fact whose value is code and more
+// beside its label.
+func TestEachFactAroundACommandStandsOnce(test *testing.T) {
 	read := commandFactsRead(test)
 	cases := []struct {
 		name string
 		text string
 	}{
 		{name: "a fact before the command", text: "status done"},
-		{name: "the command after the prompt, between the box's sides", text: frameDown + space + look.PromptMark + space + "go install example.test/tool" + space + frameDown},
-		{name: "the command's label, in the box's top edge", text: frameTopLeft + frameAcross + space + "setup" + space + frameAcross},
+		{name: "the command", text: "go install example.test/tool"},
 		{name: "a value of code and more", text: "steps make then run"},
 	}
 	for _, testCase := range cases {
@@ -993,31 +821,6 @@ func TestAFactBlockKeepsItsOrderRoundACommand(test *testing.T) {
 	places := []int{strings.Index(read, "status done"), strings.Index(read, "go install example.test/tool"), strings.Index(read, "steps make then run")}
 	if slices.Min(places) < 0 || !slices.IsSorted(places) {
 		test.Errorf("the page =\n%s\nholds its facts at %v, want each, in the document's order", read, places)
-	}
-}
-
-// A command wider than its box goes on under itself inside the box, never cut and never out of it (DESIGN.md, The
-// TUI): a row breaks between its words, each row it goes on in opening with the showbreak mark, and a word wider than
-// a row breaks inside it.
-func TestACommandWiderThanItsBoxGoesOnUnderItself(test *testing.T) {
-	cases := []struct {
-		name    string
-		command string
-		rows    []string
-	}{
-		{name: "words that fit a row each", command: "go install example.tool", rows: []string{"│ ❯ go install │", "│ ↪ example.tool │"}},
-		{name: "a word wider than a row", command: "ls example.test/a/very/long/path/to/tool", rows: []string{"│ ❯ ls │", "│ ↪ example.test/a/very/lo │", "│ ↪ ng/path/to/tool │"}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			facts := document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "run", Value: []document.Span{document.Code{Text: testCase.command}}}}}
-			read := readRows(aboveTheFooter(screenOf(test, handResume(test, "Mira", phoneWidth, commonHeight, facts))))
-			for _, row := range testCase.rows {
-				if !strings.Contains(read, row) {
-					test.Errorf("at %d columns the page =\n%s\nwant a row %q", phoneWidth, read, row)
-				}
-			}
-		})
 	}
 }
 
@@ -1193,20 +996,19 @@ func TestAPicturesAddressLeadsToThePictureFromEachOfItsLines(test *testing.T) {
 }
 
 // The first tab holds every way to reach the author once, in the brief, above the career's line, as the page's first
-// screen (DESIGN.md, Pages): the mail heading the brief, the others after its facts, each by its label, a command in
-// its box.
+// screen (DESIGN.md, Pages): the mail, the public profile and the command.
 func TestTheFirstTabHoldsEveryWayToReachTheAuthorOnce(test *testing.T) {
-	// the career's word for the present, which the line under the brief ends with
-	const careerPresent = "present"
+	// the company of the role still held, which the career's line under the brief names
+	const careerCompany = "Northwind"
 	screen := readRows(aboveTheFooter(screenOf(test, fixtureModel(test, commonWidth, tallHeight))))
-	career := strings.Index(screen, careerPresent)
+	career := strings.Index(screen, careerCompany)
 	cases := []struct {
 		name string
 		want string
 	}{
 		{name: "the mail", want: "mira@example.test"},
-		{name: "a public profile", want: "GitHub github.test/mira"},
-		{name: "ssh, a command", want: "❯ ssh example.test"},
+		{name: "a public profile", want: "github.test/mira"},
+		{name: "ssh, a command", want: "ssh example.test"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

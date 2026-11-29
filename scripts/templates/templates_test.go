@@ -6,18 +6,18 @@ import (
 	"testing"
 )
 
-// A template as templ formats it, the same template out of its format, and another as templ formats it
+// A template as templ formats it, the same template unformatted, and another formatted one.
 const (
 	formattedTemplate   = "package views\n\ntempl greeting() {\n\t<p>hello</p>\n}\n"
 	unformattedTemplate = "package views\n\ntempl greeting() {\n<p>hello</p>\n}\n"
 	changedTemplate     = "package views\n\ntempl greeting() {\n\t<p>goodbye</p>\n}\n"
 )
 
-// The template the tests write, under the root's templates folder
+// templatePath is where the tests write the template, under the root.
 const templatePath = "internal/views/greeting.templ"
 
-// A template written passes the check with its Go; the same template put out of its format fails it, and so does
-// one changed after its Go was written.
+// A template written passes the check with its Go; the same template unformatted fails it, and so does one changed
+// after its Go was written.
 func TestTheCheckHoldsEachTemplateToItsFormatAndItsGo(test *testing.T) {
 	cases := []struct {
 		name     string

@@ -26,7 +26,6 @@ const (
 	disclosureLine = "summary"
 	codeTag        = "code"
 	momentTag      = "time"
-	boldTag        = "b"
 )
 
 // The role a pane's grid reads as, a group a screen reader names by its heading
@@ -504,9 +503,9 @@ func TestAPageWithNoDescriptionNamesNone(test *testing.T) {
 }
 
 // The page of an address the site has no page at writes the path asked for as Go quotes a string, so a control
-// character in it reaches the page as its escape and a tag in it as its letters, and links the site's line to where it
-// begins.
-func TestAMissingPageAnswersAsNeovimDoes(test *testing.T) {
+// character in it reaches the page as its escape and a tag in it as its letters, which its text then holds, and links
+// the site's line to where it begins.
+func TestAMissingPageShowsItsPathQuotedAndLeadsToWhereTheSiteBegins(test *testing.T) {
 	const (
 		// the character that opens a terminal's control sequence, which no page may carry
 		controlCharacter = "\x1b"
@@ -533,9 +532,6 @@ func TestAMissingPageAnswersAsNeovimDoes(test *testing.T) {
 			main := mainOf(test, page)
 			if shown := textContent(main); !strings.Contains(shown, testCase.escaped) {
 				test.Errorf("the page of no page for %q shows %q, want %q in it", testCase.path, shown, testCase.escaped)
-			}
-			if bold := elementsNamed(main, boldTag); len(bold) != 0 {
-				test.Errorf("the page of no page for %q holds %d elements of the path's, want none", testCase.path, len(bold))
 			}
 			if links := addressesOf(main); !slices.Equal(links, []string{start}) {
 				test.Errorf("the page of no page for %q leads to %q, want %q", testCase.path, links, start)

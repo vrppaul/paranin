@@ -108,7 +108,7 @@ func TestAClickOnALinkOfTheListFollowsTheLink(test *testing.T) {
 	for _, terminal := range terminals {
 		for _, testCase := range cases {
 			test.Run(terminal.name+"/"+testCase.name, func(test *testing.T) {
-				list := commanded(test, New(drawing, "blog", terminal.width, terminal.height, fixturesite.Day()), "e blog")
+				list := commanded(test, New(HoldingsOf(drawing), "blog", terminal.width, terminal.height, fixturesite.Day()), "e blog")
 				clicked := updated(test, list, clickOn(cellOf(test, screenOf(test, list), testCase.clicked), testCase.button))
 				screen := screenOf(test, pressed(test, clicked, testCase.keys...))
 				if footer := footerOf(screen); !strings.Contains(footer, testCase.footer) {
@@ -140,7 +140,7 @@ func TestAClickOnALinkOfTheFirstScreenFollowsTheLink(test *testing.T) {
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			opened := New(drawing, "", roomyWidth, roomyHeight, fixturesite.Day())
+			opened := New(HoldingsOf(drawing), "", roomyWidth, roomyHeight, fixturesite.Day())
 			clicked := updated(test, opened, clickOn(cellOf(test, screenOf(test, opened), testCase.clicked), tea.MouseLeft))
 			if footer := footerOf(screenOf(test, clicked)); !strings.Contains(footer, testCase.footer) {
 				test.Errorf("after a click on %q the footer = %q, want %q", testCase.clicked, footer, testCase.footer)

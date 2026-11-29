@@ -23,18 +23,18 @@ const (
 	assumedHeight = 24
 )
 
-// Drawing is what a session draws, as its host hands it: the documents it holds, in every language; the site's words of
-// the frame round them in each language, by the translation its pages are in (compose.Site's Frames); and the site
-// that writes their addresses.
+// Drawing is what a host draws of a release, which HoldingsOf works out once for every session of it: the documents,
+// in every language; the site's words of the frame round them in each language, by the translation its pages are in
+// (compose.Site's Frames); and the site that writes their addresses.
 type Drawing struct {
 	Documents []document.Document
 	Frames    map[string]compose.Frame
 	Site      routes.Site
 }
 
-// holdings are what a drawing gives a session, worked out once as it opens and never written after, so the model
-// shares them by pointer however often it is copied.
-type holdings struct {
+// Holdings are what a drawing gives every session of a release, worked out once as the release is drawn and never
+// written after, so its sessions share them, and each model holds them by pointer however often it is copied.
+type Holdings struct {
 	// buffers are the tabs of each page the session holds, in every language
 	buffers map[document.Page][]tab
 	// viewTabs are each view of a page's tab as it stands in the tab's window, by the view's page
@@ -50,17 +50,15 @@ type holdings struct {
 	// (document.Page.Translation), and site writes the addresses links lead to
 	frames map[string]compose.Frame
 	site   routes.Site
-	// today is the day the session opened, which a role still held runs to on the career's line
-	today time.Time
 	// actions are what each key does in normal mode, and commands what the command line runs
 	actions  map[string]action
 	commands []command
 }
 
-// holdingsOf are what a drawing gives a session opened on a day.
-func holdingsOf(drawing Drawing, today time.Time) *holdings {
+// HoldingsOf are what a drawing gives every session of its release.
+func HoldingsOf(drawing Drawing) *Holdings {
 	buffers, own := buffersOf(drawing.Documents), drawing.Frames[document.Untranslated]
-	return &holdings{
+	return &Holdings{
 		buffers:    buffers,
 		viewTabs:   viewTabsOf(drawing.Documents, buffers),
 		pagePlaces: pagePlacesOf(drawing.Documents),
@@ -68,7 +66,6 @@ func holdingsOf(drawing Drawing, today time.Time) *holdings {
 		opened:     openedPages(own.Pages),
 		frames:     drawing.Frames,
 		site:       drawing.Site,
-		today:      today,
 		actions:    normalActions(),
 		commands:   commands(),
 	}
@@ -77,27 +74,26 @@ func holdingsOf(drawing Drawing, today time.Time) *holdings {
 // Model is one reader's session: what its drawing holds, what the reader reads, the screen it is drawn on, what the
 // keys do, and what the command line says after the last key.
 type Model struct {
-	held    *holdings
+	held    *Holdings
 	reading reading
 	screen  screen
 	mode    mode
 	said    commandMessage
 }
 
-// New is a session that draws what a host hands it, the résumé among its documents, opened on the page the name it is
+// New is a session on what a host's release holds, the résumé among its documents, opened on the page the name it is
 // reached by names, an SSH session's user's (D26): a page of the blog in any language; that language's list, saying it
 // finds no page, where the name is under its blog's but names none; the résumé where it names nothing of a blog. In a
 // terminal of a size, a dark one of full colour until it says what it is, on a day, which a role still held runs to on
 // the career's line. A size of nothing is taken for a common terminal's.
-func New(drawing Drawing, reachedBy string, width, height int, today time.Time) Model {
+func New(held *Holdings, reachedBy string, width, height int, today time.Time) Model {
 	if width <= 0 || height <= 0 {
 		width, height = assumedWidth, assumedHeight
 	}
-	held := holdingsOf(drawing, today)
 	model := Model{
 		held:    held,
 		reading: openingReading(),
-		screen:  openingScreen(width, height),
+		screen:  openingScreen(width, height, today),
 		mode:    normalMode{topPending: false},
 		said:    commandMessage{text: "", failed: false},
 	}
@@ -167,7 +163,7 @@ func themeOf(dark bool) look.Theme {
 // screenInputs are what the screen lays out and paints by as the session stands now.
 func (model Model) screenInputs() screenInputs {
 	return screenInputs{
-		site: model.held.site, frames: model.held.frames, today: model.held.today, unfolded: model.reading.unfolded,
+		site: model.held.site, frames: model.held.frames, unfolded: model.reading.unfolded,
 		widest: widestPageOf(model.reading.inBlog), sessions: model.sessionFrame().Sessions, typing: model.incsearch(),
 	}
 }

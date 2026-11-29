@@ -548,8 +548,9 @@ and web routes.
   pages `:e` opens in every language (`Frame.Pages`), so the page's `:e`
   and the TUI's open the same pages, and the page names each language's
   blog folder (`routes.Site.BlogFolders`). The hosts draw each blog in its
-  own frame: the SSH host hands a session every blog's documents
-  (`Blog.Served`) and each frame (`tui.Drawing.Frames`), and the TUI lays
+  own frame: the SSH host builds, once a release, the holdings every
+  session shares from every blog's documents (`Blog.Served`) and each
+  frame (`tui.Drawing.Frames`, `tui.HoldingsOf`), and the TUI lays
   a page out in its language's frame, opens a page of any language by its
   terminal name, which `routes.Site.BlogNamed` reads a language's folder
   off, and holds the blog's session in the language of the list it shows,

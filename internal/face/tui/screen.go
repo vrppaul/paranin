@@ -79,6 +79,8 @@ const (
 // its colours and the search, and where the reader stands in them.
 type screen struct {
 	terminal terminal
+	// today is the day the session opened, which a role still held runs to on the career's line
+	today time.Time
 	// frame and laid are where the page sits and each tab laid out in it, worked out again when the terminal's size
 	// changes; paint and drawn are how it looks and each tab painted, worked out again when its size, its background or
 	// its colours change. Never for a key
@@ -104,23 +106,23 @@ type terminal struct {
 }
 
 // screenInputs are what the screen lays out and paints by beyond itself, handed down by the root to each call that
-// does: the site, its words and the day a layout reads, the roles the reader opened, how wide the session shown
-// stands its page, the sessions the footer names, and the search the reader types.
+// does: the site and its words a layout reads, the roles the reader opened, how wide the session shown stands its
+// page, the sessions the footer names, and the search the reader types.
 type screenInputs struct {
 	site     routes.Site
 	frames   map[string]compose.Frame
-	today    time.Time
 	unfolded map[document.Page]roleSet
 	widest   int
 	sessions []compose.Session
 	typing   incsearch
 }
 
-// openingScreen is the screen of a terminal of a size, a dark one of full colour until it says what it is, nothing
-// yet shown on it.
-func openingScreen(width, height int) screen {
+// openingScreen is the screen of a terminal of a size, a dark one of full colour until it says what it is, as a
+// session opens on a day, nothing yet shown on it.
+func openingScreen(width, height int, today time.Time) screen {
 	return screen{
 		terminal: terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
+		today:    today,
 		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
 		tabs:     nil,
 		laid:     nil,
@@ -140,7 +142,7 @@ func openingScreen(width, height int) screen {
 // into, for the terminal's size as the frame has it, the roles the reader opened on it open.
 func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
 	return layout{
-		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: given.today,
+		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: screen.today,
 		unfolded: given.unfolded[page],
 	}
 }

@@ -381,7 +381,7 @@ func TestTheFirstScreensKeysGoFromLinkToLink(test *testing.T) {
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, New(drawing, "", roomyWidth, roomyHeight, fixturesite.Day()), testCase.keys...)
+			model := pressed(test, New(HoldingsOf(drawing), "", roomyWidth, roomyHeight, fixturesite.Day()), testCase.keys...)
 			if footer := footerOf(screenOf(test, model)); !strings.Contains(footer, testCase.footer) {
 				test.Errorf("after %q the footer = %q, want %q", testCase.keys, footer, testCase.footer)
 			}
@@ -415,7 +415,7 @@ func TestTheLinkTheKeysStandOnOutlivesAResize(test *testing.T) {
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, New(drawing, "", testCase.opened.width, testCase.opened.height, fixturesite.Day()), testCase.keys...)
+			model := pressed(test, New(HoldingsOf(drawing), "", testCase.opened.width, testCase.opened.height, fixturesite.Day()), testCase.keys...)
 			for _, resized := range testCase.resizes {
 				model = updated(test, model, tea.WindowSizeMsg{Width: resized.width, Height: resized.height})
 			}
@@ -448,7 +448,7 @@ func TestTheFirstScreenStaysAtItsTopAcrossAResizeTillAKeyMoves(test *testing.T) 
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, New(drawing, "", wideWidth, tallRows, fixturesite.Day()), testCase.keys...)
+			model := pressed(test, New(HoldingsOf(drawing), "", wideWidth, tallRows, fixturesite.Day()), testCase.keys...)
 			resized := updated(test, model, tea.WindowSizeMsg{Width: wideWidth, Height: shortRows})
 			if screen := screenOf(test, resized); !strings.Contains(screen, testCase.holds) {
 				test.Errorf("after %q and a resize to %d×%d the screen =\n%s\nwant %q on it", testCase.keys, wideWidth, shortRows, screen, testCase.holds)
@@ -464,7 +464,7 @@ func TestALinkALineBreaksIsOneLink(test *testing.T) {
 	// a screen as wide as "Builds small", narrower than "Builds small tools"
 	const breaksSmallTools = 16
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
-	model := pressed(test, New(drawing, "", breaksSmallTools, tallHeight, fixturesite.Day()), "j", "j", "k", "enter")
+	model := pressed(test, New(HoldingsOf(drawing), "", breaksSmallTools, tallHeight, fixturesite.Day()), "j", "j", "k", "enter")
 	if screen := screenOf(test, model); !strings.Contains(screen, experienceTop) {
 		test.Errorf("after j, j, k and Enter the screen =\n%s\nwant the experience tab, %q on it", screen, experienceTop)
 	}
@@ -496,7 +496,7 @@ func TestAShortScreenShowsTheFirstScreensLinkBeforeEnterFollows(test *testing.T)
 	}
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	// the terminal says its size as the session opens, as an SSH session's does
-	sized, _ := New(drawing, "", leastWidth, aboveTheHeadlineHeight, fixturesite.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: aboveTheHeadlineHeight})
+	sized, _ := New(HoldingsOf(drawing), "", leastWidth, aboveTheHeadlineHeight, fixturesite.Day()).Update(tea.WindowSizeMsg{Width: leastWidth, Height: aboveTheHeadlineHeight})
 	opened := as[Model](test, sized)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -908,11 +908,11 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 		},
 		{
 			name: "the blog's list", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
-			model: New(drawn, "blog", commonWidth, tallHeight, fixturesite.Day()), byForm: []string{"blog"},
+			model: New(HoldingsOf(drawn), "blog", commonWidth, tallHeight, fixturesite.Day()), byForm: []string{"blog"},
 		},
 		{
 			name: "a post", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}),
-			model: New(drawn, "blog/1", commonWidth, tallHeight, fixturesite.Day()), byForm: nil,
+			model: New(HoldingsOf(drawn), "blog/1", commonWidth, tallHeight, fixturesite.Day()), byForm: nil,
 		},
 	}
 	for _, testCase := range cases {
@@ -1024,7 +1024,7 @@ func fixtureModel(test *testing.T, width, height int) Model {
 
 // sessionModel is a session on what a snapshot draws, as the SSH server opens one, opened on the résumé.
 func sessionModel(snapshot *content.Snapshot, width, height int) Model {
-	return New(sessionDrawing(snapshot, false), "", width, height, fixturesite.Day())
+	return New(HoldingsOf(sessionDrawing(snapshot, false)), "", width, height, fixturesite.Day())
 }
 
 // sessionDrawing is what the SSH server hands a session of a snapshot on the tests' day, its drafts too where drafts
@@ -1043,7 +1043,7 @@ func sessionDrawing(snapshot *content.Snapshot, drafts bool) Drawing {
 // opened on the résumé.
 func handModel(test *testing.T, width, height int, documents ...document.Document) Model {
 	snapshot := fixtures.LoadedContent(test)
-	return New(Drawing{Documents: documents, Frames: sessionDrawing(snapshot, false).Frames, Site: fixtures.Site(snapshot)}, "", width, height, fixturesite.Day())
+	return New(HoldingsOf(Drawing{Documents: documents, Frames: sessionDrawing(snapshot, false).Frames, Site: fixtures.Site(snapshot)}), "", width, height, fixturesite.Day())
 }
 
 // foldAloneResume is a session on a roomy screen on a résumé a test builds by hand whose experience, under a line,

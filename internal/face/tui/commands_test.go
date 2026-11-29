@@ -179,7 +179,7 @@ func TestASecondColonOpensOnNothing(test *testing.T) {
 func TestTheTUIsOwnCommandKeepsItsName(test *testing.T) {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.ReplaceIn(test, folder, fixturePostFile, fixtureLastHeading, helpHeading)
-	post := New(sessionDrawing(fixtures.LoadedFrom(test, folder), false), fixturePostName, commonWidth, commonHeight, fixturesite.Day())
+	post := New(HoldingsOf(sessionDrawing(fixtures.LoadedFrom(test, folder), false)), fixturePostName, commonWidth, commonHeight, fixturesite.Day())
 	if screen := screenOf(test, commanded(test, post, keysPlace)); !strings.Contains(screen, keysWindowWords) {
 		test.Errorf("on a post with a heading titled Help, after :help the screen =\n%s\nwant the window of keys", screen)
 	}

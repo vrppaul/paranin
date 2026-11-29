@@ -8,18 +8,18 @@ import (
 	"time"
 )
 
-// How many writes one end of a connection in memory holds before a write waits for the other end to read: enough
-// for both ends to write their version line and their first packets at once, as SSH does
+// chunksHeld is how many writes one end holds before a write waits for the other end to read: enough for both ends to
+// write their version line and first packets at once, as SSH does.
 const chunksHeld = 64
 
-// The network a connection in memory names, and its address
+// The network name and the address of a connection in memory.
 const (
 	memoryNetwork = "memory"
 	memoryAddress = "memory"
 )
 
-// memoryConnections are the client's end and the server's of a connection held in memory, so a test in a synctest
-// bubble sees each goroutine of the server blocked as the bubble does, on a channel; a socket's are not.
+// memoryConnections returns both ends of a connection in memory, so a synctest bubble sees the server's goroutines
+// blocked on a channel, which it does not for a socket.
 func memoryConnections() (*memoryConnection, *memoryConnection) {
 	toServer, toClient := make(chan []byte, chunksHeld), make(chan []byte, chunksHeld)
 	clientEnd, serverEnd := newConnectionEnd(), newConnectionEnd()
@@ -34,7 +34,7 @@ func memoryConnections() (*memoryConnection, *memoryConnection) {
 	return client, server
 }
 
-// connectionEnd is one end of a connection in memory, which closes once.
+// connectionEnd is one end of a connection in memory; it closes once.
 type connectionEnd struct {
 	closed  chan struct{}
 	closing *sync.Once
@@ -44,18 +44,18 @@ func newConnectionEnd() connectionEnd {
 	return connectionEnd{closed: make(chan struct{}), closing: new(sync.Once)}
 }
 
-// close closes the end, the first time it is called.
+// close closes the end on its first call.
 func (end connectionEnd) close() {
 	end.closing.Do(func() { close(end.closed) })
 }
 
-// memoryConnection is one end of a connection in memory: each write is a chunk the other end reads.
+// memoryConnection is one end of a connection in memory; each write is a chunk for the other end.
 type memoryConnection struct {
 	incoming <-chan []byte
 	outgoing chan<- []byte
 	own      connectionEnd
 	peer     connectionEnd
-	// unread is what is left of the chunk read last
+	// unread is what is left of the last chunk read.
 	unread  []byte
 	reading *connectionDeadline
 	writing *connectionDeadline
@@ -74,7 +74,7 @@ func (connection *memoryConnection) Read(buffer []byte) (int, error) {
 	return count, nil
 }
 
-// nextChunk is the next chunk the other end wrote, or the end of what it wrote once it has closed.
+// nextChunk returns the next chunk the other end wrote, or the end of its writes once it has closed.
 func (connection *memoryConnection) nextChunk() ([]byte, error) {
 	select {
 	case chunk := <-connection.incoming:
@@ -88,7 +88,7 @@ func (connection *memoryConnection) nextChunk() ([]byte, error) {
 	}
 }
 
-// lastChunk is a chunk the other end wrote before it closed, or the end of what it wrote.
+// lastChunk returns a chunk the other end wrote before it closed, or the end of its writes.
 func (connection *memoryConnection) lastChunk() ([]byte, error) {
 	select {
 	case chunk := <-connection.incoming:
@@ -140,13 +140,12 @@ func (connection *memoryConnection) SetWriteDeadline(moment time.Time) error {
 	return nil
 }
 
-// connectionDeadline is when a connection in memory gives up reading or writing, on the bubble's clock, as
-// charm.land/ssh sets it for its timeouts; built as net.Pipe's, so a read or a write already waiting sees the
-// deadline moved.
+// connectionDeadline is when a connection in memory gives up reading or writing, on the bubble's clock. It is built as
+// net.Pipe's is, so a waiting read or write sees the deadline move.
 type connectionDeadline struct {
 	mutex sync.Mutex
 	timer *time.Timer
-	// passed closes as the deadline passes, and is kept until it has: a fresh one stands only for one closed
+	// passed closes when the deadline passes and is kept until then.
 	passed chan struct{}
 }
 
@@ -154,12 +153,12 @@ func newConnectionDeadline() *connectionDeadline {
 	return &connectionDeadline{mutex: sync.Mutex{}, timer: nil, passed: make(chan struct{})}
 }
 
-// set moves the deadline to a moment, or takes it away with the zero time.
+// set moves the deadline to a time, or removes it with the zero time.
 func (deadline *connectionDeadline) set(moment time.Time) {
 	deadline.mutex.Lock()
 	defer deadline.mutex.Unlock()
 	if deadline.timer != nil && !deadline.timer.Stop() {
-		// the timer has fired: wait for it to close the channel
+		// The timer has fired: wait for it to close the channel.
 		<-deadline.passed
 	}
 	deadline.timer = nil
@@ -176,14 +175,14 @@ func (deadline *connectionDeadline) set(moment time.Time) {
 	close(deadline.passed)
 }
 
-// reached closes as the deadline set now passes.
+// reached returns a channel that closes when the current deadline passes.
 func (deadline *connectionDeadline) reached() <-chan struct{} {
 	deadline.mutex.Lock()
 	defer deadline.mutex.Unlock()
 	return deadline.passed
 }
 
-// isClosed tells whether a channel is closed.
+// isClosed reports whether the channel is closed.
 func isClosed(channel <-chan struct{}) bool {
 	select {
 	case <-channel:

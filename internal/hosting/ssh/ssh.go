@@ -1,25 +1,12 @@
-// Package ssh serves the TUI over SSH (docs/REQUIREMENTS.md): a kiosk, not a shell. Anyone may connect, with no key
-// and no password, since no way to authenticate is installed (FR-1); a session with a terminal reads the résumé,
-// the projects' pages, the TUI's extras and the blog in each language, opening on the blog's page its user's name
-// reaches (D26), and nothing else is served: no shell, no command, no file transfer, no forwarding (SEC-1, SEC-2). A
-// session with no terminal is refused (SEC-3), a panic ends its own session and never the server (SEC-4), a
-// connection too long in starting its session, its handshake with it, and a session idle too long or open too long
-// are closed (SEC-5), a connection opens one session, a terminal larger than a bound is drawn at the bound, a
-// session's input reaches the TUI at a reader's pace and its environment holds only what the colour profile reads, so
-// no connection takes memory or time without end (SEC-7), and each session is logged as it opens and closes, its
-// refused requests once, and each connection refused with its kind: a second session, a subsystem, a close for starting
-// no session in time, a handshake that failed (SEC-13), what its reader sent cut short and quoted by the logger's
-// handler, as slog's handlers quote a value with a control character in it (SEC-15).
+// Package ssh serves the TUI over SSH as a kiosk, not a shell (docs/REQUIREMENTS.md): anyone may connect without a
+// key or a password (FR-1), a session with a terminal reads the site and opens on the blog page its user's name reaches
+// (D26), and nothing else is served (SEC-1, SEC-2). A session with no terminal is refused, a panic ends only its own
+// session, and limits on time and memory bound what a connection can cost (SEC-3 to SEC-7). Each session and refusal
+// is logged (SEC-13, SEC-15).
 //
-// A panic in the TUI's Init, Update or View is logged with its session and its stack, and goes on up to Bubble Tea,
-// which ends the session and gives the reader's terminal back as it found it. Bubble Tea and wish take no logger:
-// Bubble Tea still writes the panic and its stack to standard error, and wish a line of the error the program ended
-// with; a panic in a command Bubble Tea runs reaches only those (TODO.md). The server alone ends its sessions: no
-// session's program answers the server's own signals, so a stop waits for the sessions open before it closes them.
-//
-// The server registers its drawing on the release's store, which gathers the documents of each release's composition
-// before it serves the release, as a reload takes or a post dated later comes out; each session draws the site as it
-// stood when it opened, so a reload, or a post coming out, reaches the sessions that open after it.
+// A panic in the TUI is logged with its session and stack and passed up to Bubble Tea, which ends the session. The
+// server alone ends sessions: no session's program answers the server's signals, so a stop waits for the open ones.
+// Each session draws the site as it stood when it opened, so a reload or a post coming out reaches later sessions.
 package ssh
 
 import (
@@ -44,64 +31,61 @@ import (
 	"github.com/vrppaul/paranin/internal/release"
 )
 
-// The keys of what the log says of a session
+// The keys of the log's values.
 const (
 	remoteKey = "remote"
 	userKey   = "user"
 	lastedKey = "lasted"
 	panicKey  = "panic"
 	stackKey  = "stack"
-	// the kind of refusal a connection met: a second session, a subsystem, no session started in time, a handshake
-	// that failed
+	// refusalKey names the kind of refusal a connection met.
 	refusalKey = "refusal"
-	// how many requests the session refused for each reason: a payload it could not read, a variable of the
-	// environment the colour profile never reads, one set again, and one too long
+	// The counts of requests a session refused, by reason.
 	unreadableKey     = "unreadable"
 	unreadVariableKey = "unread_variable"
 	setAlreadyKey     = "set_already"
 	tooLongKey        = "too_long"
 )
 
-// The most of a client's text the log holds, in bytes, and the mark where it is cut: twice the longest user name a
-// system takes, so a name is whole and a long one costs the log no more
+// longestLoggedText is the most bytes of a client's text the log holds, twice the longest user name a system takes;
+// textCut marks where a longer one is cut.
 const (
 	longestLoggedText = 64
 	textCut           = "…"
 )
 
-// Settings are what the server is run with: where its host key lives, how long a connection may take to start its
-// session from when it connects, its handshake within that, and how long a session may stay idle and stay open.
+// Settings configure the server. OpeningTimeout is how long a connection may take, handshake included, to start its
+// session; IdleTimeout and MaxTimeout bound a session.
 type Settings struct {
-	// HostKeyPath is the file of the server's key, made there on the first start when it is missing (SEC-10)
+	// HostKeyPath is the host key file, created on the first start if missing (SEC-10).
 	HostKeyPath    string
 	OpeningTimeout time.Duration
 	IdleTimeout    time.Duration
 	MaxTimeout     time.Duration
 }
 
-// Server serves the résumé, and the projects' pages a reader opens from it, to each session with a terminal.
+// Server serves the TUI to each session with a terminal.
 type Server struct {
 	server *charmssh.Server
 }
 
-// sessions open each session's TUI on what the release served draws, its panics logged through the logger.
+// sessions open each session's TUI on what the current release draws.
 type sessions struct {
 	logger *slog.Logger
 	drawn  *release.Drawing[tui.Drawing]
 }
 
-// guard logs each session and ends one that panics.
+// guard logs each session and ends one that panics, leaving the server up.
 type guard struct {
 	logger *slog.Logger
 }
 
-// New is a server of the site the store serves, registering its drawing on the store, which has yet to open, and
-// logging through the logger.
+// New returns a server of the site the store serves. It registers its drawing on the store, which must not be open yet.
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
 	opening := sessions{logger: logger, drawn: release.Register(store, draw)}
 	watching := guard{logger: logger}
-	// wish runs the last listed outermost: the log, then the guard against panics, then the refusal of a
-	// session with no terminal, then the TUI
+	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the refusal of a
+	// session with no terminal, the TUI.
 	server, err := wish.NewServer(
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
@@ -121,7 +105,7 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server,
 	return &Server{server: server}, nil
 }
 
-// Serve serves the sessions that come to a listener until the server shuts down.
+// Serve serves sessions on the listener until the server shuts down.
 func (server *Server) Serve(listener net.Listener) error {
 	if err := server.server.Serve(listener); err != nil {
 		return fmt.Errorf("serve SSH at %s: %w", listener.Addr(), err)
@@ -129,9 +113,8 @@ func (server *Server) Serve(listener net.Listener) error {
 	return nil
 }
 
-// Shutdown stops taking sessions and waits for the open ones to end; once the context ends first, it closes the
-// sessions still open and stops cleanly all the same: a reader may keep a session open for as long as the server
-// lets them, so one still open at a stop is no fault, where a request still unanswered is one for the web.
+// Shutdown stops taking sessions and waits for the open ones to end. If the context ends first it closes them and stops
+// cleanly: a session open at a stop is no fault, as a reader may keep one open as long as the limits allow.
 func (server *Server) Shutdown(ctx context.Context) error {
 	err := server.server.Shutdown(ctx)
 	if err == nil {
@@ -146,9 +129,8 @@ func (server *Server) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-// draw is what the sessions of a release draw as its audience reads it: the pages of its composition, their tabs' views
-// filtered by a word, in the site's own language, and the blog in each language, its lists, filtered or not, posts and
-// their older versions, with the site's words of the frame round them in each.
+// draw returns what a release's sessions draw: the pages and their filtered views, and the blog in each language, with
+// the site's words of the frame.
 func draw(composition *release.Composition) tui.Drawing {
 	site := composition.Site
 	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages))
@@ -158,7 +140,7 @@ func draw(composition *release.Composition) tui.Drawing {
 	return tui.Drawing{Documents: documents, Frames: site.Frames(), Site: site.Addresses}
 }
 
-// open is a session's TUI, of the size its terminal said it is, opened on the page its user's name reaches (D26).
+// open starts a session's TUI at the terminal's size, on the page its user's name reaches (D26).
 func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.ProgramOption) {
 	terminal, _, _ := session.Pty()
 	opened := time.Now()
@@ -170,8 +152,8 @@ func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.Program
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}
 }
 
-// watchedModel is a session's TUI whose panics reach the server's log, with the session's address and the stack
-// they came up, on their way to Bubble Tea, which ends the session and gives its terminal back.
+// watchedModel is a session's TUI that logs its panics, with the session's address and the stack, before they reach
+// Bubble Tea, which ends the session.
 type watchedModel struct {
 	logger *slog.Logger
 	model  tea.Model
@@ -195,7 +177,7 @@ func (watched watchedModel) View() tea.View {
 	return watched.model.View()
 }
 
-// passPanicOn logs a panic of the TUI and passes it on to Bubble Tea, whose recover is in place before Init runs.
+// passPanicOn logs a panic of the TUI and passes it on to Bubble Tea, whose recovery is set before Init runs.
 func (watched watchedModel) passPanicOn() {
 	if cause := recover(); cause != nil {
 		logPanic(watched.logger, watched.remote, cause)
@@ -203,23 +185,23 @@ func (watched watchedModel) passPanicOn() {
 	}
 }
 
-// logPanic logs a panic of the session from an address, with its stack. A deferred call reads the stack before
-// the panic has left the frames it came from, so the stack still holds them.
+// logPanic logs a panic with its stack. Deferred calls reach it before the panic leaves its frames, so the stack holds
+// them.
 func logPanic(logger *slog.Logger, remote string, cause any) {
 	logger.Error("a session panicked", remoteKey, remote, panicKey, fmt.Sprint(cause), stackKey, string(debug.Stack()))
 }
 
-// logging logs a session as it opens and as it closes, with how long it lasted.
+// logging logs a session as it opens and as it closes, with its length.
 func (watching guard) logging(next charmssh.Handler) charmssh.Handler {
 	return loggedSession{guard: watching, next: next}.serve
 }
 
-// recovering ends a session that panics, logging the panic, and leaves the server and every other session be.
+// recovering ends a session that panics and logs the panic; the server and other sessions go on.
 func (watching guard) recovering(next charmssh.Handler) charmssh.Handler {
 	return recoveredSession{guard: watching, next: next}.serve
 }
 
-// loggedSession is a session handler whose sessions are logged.
+// loggedSession is a session handler that logs its sessions.
 type loggedSession struct {
 	guard
 	next charmssh.Handler
@@ -233,8 +215,7 @@ func (logged loggedSession) serve(session charmssh.Session) {
 	logged.logger.Info("the session closed", remoteKey, remote, userKey, user, lastedKey, time.Since(opened))
 }
 
-// clientText is a text a client sent, which reaches the log cut to the most of it the log holds, and quoted there
-// by the logger's handler.
+// clientText is text a client sent. The log cuts it to longestLoggedText and its handler quotes it.
 type clientText string
 
 func (text clientText) LogValue() slog.Value {
@@ -248,7 +229,7 @@ func (text clientText) LogValue() slog.Value {
 	return slog.StringValue(string(text[:cut]) + textCut)
 }
 
-// recoveredSession is a session handler whose panics end its own session alone.
+// recoveredSession is a session handler whose panics end only its own session.
 type recoveredSession struct {
 	guard
 	next charmssh.Handler
@@ -259,7 +240,7 @@ func (recovered recoveredSession) serve(session charmssh.Session) {
 	recovered.next(session)
 }
 
-// catch logs a panic of the session, which has ended it.
+// catch logs a panic that ended the session.
 func (recovered recoveredSession) catch(session charmssh.Session) {
 	if cause := recover(); cause != nil {
 		logPanic(recovered.logger, session.RemoteAddr().String(), cause)

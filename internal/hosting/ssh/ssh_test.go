@@ -25,29 +25,29 @@ import (
 	"github.com/vrppaul/paranin/internal/release"
 )
 
-// A terminal's size, and timeouts long enough never to end a test's session
+// A terminal's size, and timeouts too long to end a test's session.
 const (
 	terminalWidth  = 100
 	terminalHeight = 30
 	longTimeout    = time.Hour
-	// more lines than a session logs, so the server never waits on the test
+	// logLines is more lines than a session logs, so the server never waits on the test.
 	logLines = 16
-	// how long a test's connection lasts before the client gives it up, rather than hanging until go test does
+	// testDeadline is how long a connection lasts before the client gives up, instead of hanging until go test does.
 	testDeadline = 10 * time.Second
-	// how long a test waits for the server to log, well within the connection's deadline, so what closes a
-	// session the test waits on is the server
+	// logWait is how long a test waits for the server to log, within the connection's deadline, so the server is what
+	// closes the session.
 	logWait = 3 * time.Second
-	// how long a test's connection may take to start its session, ample on a busy machine and well within the
-	// connection's deadline
+	// openingTimeout is how long a connection may take to start its session: ample on a busy machine, within the
+	// connection's deadline.
 	openingTimeout = 6 * time.Second
-	// how soon after its session a connection is closed, on a synctest bubble's clock, which moves only on the TUI's
-	// frames while the session ends
+	// sessionEndTolerance is how soon after its session a connection closes, on a bubble's clock, which moves only on
+	// the TUI's frames while the session ends.
 	sessionEndTolerance = time.Second
-	// the subsystem a client asks for to move files
+	// sftpSubsystem is the subsystem a client asks for to move files.
 	sftpSubsystem = "sftp"
-	// the line an SSH client opens with, which names its protocol and software
+	// clientVersion is the line an SSH client opens with, naming its protocol and software.
 	clientVersion = "SSH-2.0-test\r\n"
-	// the footer's last window on the résumé, which a test reads up to so the first screen has reached it whole
+	// lastTab is the footer's last window on the résumé; a test reads up to it, so the first screen is whole.
 	lastTab = "3:projects"
 )
 
@@ -56,9 +56,8 @@ func commonTerminal() terminalSize {
 	return terminalSize{width: terminalWidth, height: terminalHeight}
 }
 
-// A session opens on the page of the blog its user's name reaches (D26): the list by blog, a post by blog and its
-// number, the list in the first window, and an older version by its address, its own title shown; the server hands the
-// TUI the blog in every language beside the site's pages, a translation's in its words.
+// A session opens on the blog page its user's name reaches (D26): the list, a post by number, or an older version by
+// its address; the server hands the TUI the blog in every language beside the site's pages.
 func TestASessionOpensOnTheBlogsPageItsUserNames(test *testing.T) {
 	cases := []struct {
 		user  string
@@ -78,8 +77,8 @@ func TestASessionOpensOnTheBlogsPageItsUserNames(test *testing.T) {
 	}
 }
 
-// A draft's number opens the draft only on a server its author runs to read the drafts, the list in the first window;
-// on any other it names no post, and the list is shown alone.
+// A draft's number opens the draft only on a server run to read drafts; on any other it names no post and the list
+// is shown.
 func TestADraftOpensForItsAuthorAlone(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -98,16 +97,16 @@ func TestADraftOpensForItsAuthorAlone(test *testing.T) {
 	}
 }
 
-// Terminals larger than the bound one way, within the most Bubble Tea takes a change of size to (4096 a side, about
-// a million cells); and a terminal too narrow for the footer to name the last tab
+// Terminal sizes beyond the bound in one direction, within what Bubble Tea takes (4096 a side, about a million cells),
+// and a width too narrow for the footer to name the last tab.
 const (
 	widestChange  = 4096
 	tallestChange = 2048
 	narrowWidth   = 30
 )
 
-// What a session may allocate, in bytes, from its opening to its first screen: one drawn at the bound takes about
-// 20 MB, one drawn a size larger than the bound one way more than 140 MB.
+// sessionAllocation is the most a session may allocate, in bytes, from opening to its first screen: at the bound it
+// takes about 20 MB, and a terminal one size over the bound would take more than 140 MB.
 const sessionAllocation = 64 << 20
 
 // A terminal larger than the bound, as it opens or as it grows, takes a session no more memory than the bound's,
@@ -146,7 +145,7 @@ func TestATerminalLargerThanTheBoundTakesTheBoundsMemory(test *testing.T) {
 	}
 }
 
-// strayTerminalRequest is a request for a terminal as RFC 4254 lays it out, with a byte after its end.
+// strayTerminalRequest is a terminal request (RFC 4254) with a byte after its end.
 type strayTerminalRequest struct {
 	Term         string
 	Columns      uint32
@@ -174,13 +173,13 @@ func TestATerminalOfAnUnreadableSizeIsRefused(test *testing.T) {
 	}
 }
 
-// variable is a variable a client sets in its session's environment, as RFC 4254 lays it out.
+// variable is an environment request payload (RFC 4254).
 type variable struct {
 	Name  string
 	Value string
 }
 
-// A byte where a variable's payload should start with the length of its name, too short to hold one
+// strayByte stands where a payload should start with a name's length; it is too short to hold one.
 const strayByte = 0xff
 
 // A variable a client sets in its session's environment, as OpenSSH's SendEnv does, is taken only if the colour
@@ -264,7 +263,7 @@ func TestASessionsRefusedRequestsAreLoggedOnce(test *testing.T) {
 	}
 }
 
-// refusalsCounted are how many requests the log says a session refused, by why.
+// refusalsCounted holds the refused-request counts the log reports, by reason.
 type refusalsCounted struct {
 	unreadable int64
 	unread     int64
@@ -272,7 +271,7 @@ type refusalsCounted struct {
 	tooLong    int64
 }
 
-// countedIn is how many refused requests a record counts, by why, none where it counts nothing.
+// countedIn returns the refused-request counts of a record; zeros if it has none.
 func countedIn(record slog.Record) refusalsCounted {
 	return refusalsCounted{
 		unreadable: countOf(record, unreadableKey), unread: countOf(record, unreadVariableKey),
@@ -280,7 +279,7 @@ func countedIn(record slog.Record) refusalsCounted {
 	}
 }
 
-// countOf is the count a record holds under a key, or none.
+// countOf returns the count under a key in the record, or 0.
 func countOf(record slog.Record, key string) int64 {
 	value, _ := valueOf(record, key)
 	count, _ := value.Any().(int64)
@@ -318,7 +317,7 @@ func TestAClosedSessionLeavesNoGoroutineBehind(test *testing.T) {
 }
 
 // A connection that starts no session, however far it goes, is closed once its time to start one is up, so a client
-// that only connects, or only shakes hands, holds a file of the server's for that time at most.
+// that only connects, or only shakes hands, holds a descriptor of the server's for that time at most.
 func TestAConnectionThatStartsNoSessionIsClosed(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -375,7 +374,7 @@ func askingForASubsystem(test *testing.T, connection net.Conn) {
 }
 
 // A connection ends with its one session, since it may open no other: a client that keeps its connection, as
-// OpenSSH's ControlPersist does, holds no file of the server's for a session it has closed.
+// OpenSSH's ControlPersist does, holds no descriptor of the server's for a session it has closed.
 func TestAConnectionEndsWithItsSession(test *testing.T) {
 	server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
 	synctest.Test(test, func(test *testing.T) {
@@ -397,7 +396,7 @@ func TestAConnectionEndsWithItsSession(test *testing.T) {
 	})
 }
 
-// The idle and the maximum time a session may last, in a test that waits on one of them
+// The idle and maximum times of a session, for a test that waits on one of them.
 const (
 	shortIdleTimeout    = 5 * time.Minute
 	shortMaximumTimeout = 20 * time.Minute
@@ -457,7 +456,7 @@ func TestASessionStartedInTimeOutlivesItsTimeToStart(test *testing.T) {
 	})
 }
 
-// What a test floods a session with, and the bytes that open and close a bracketed paste
+// What a test floods a session with, and the bytes that open and close a bracketed paste.
 const (
 	floodBytes  = 8 << 10
 	floodKey    = "z"
@@ -465,7 +464,7 @@ const (
 	pasteCloses = "\x1b[201~"
 )
 
-// The pace no reader outruns, in bytes a second, and the most of it an ordinary paste sends at once
+// The pace no reader outruns, in bytes a second, and the most an ordinary paste sends at once.
 const (
 	readersPace   = 200
 	ordinaryPaste = 4 << 10
@@ -506,8 +505,8 @@ func TestAFloodOfInputReachesTheTUIAtAReadersPace(test *testing.T) {
 	}
 }
 
-// What of an ordinary paste a test leaves room for: the paste's marks and the command typed after it, and the
-// terminal's answers as the TUI opens; and how soon a paste must reach the TUI to count as at once
+// The room a test leaves for an ordinary paste (its marks, the command after it and the terminal's answers as the TUI
+// opens), and how soon a paste must arrive to count as at once.
 const (
 	pasteRoom  = 256
 	pasteDelay = time.Second
@@ -657,7 +656,7 @@ func TestASessionIsLoggedOpeningAndClosing(test *testing.T) {
 	}
 }
 
-// What the test's screens panic with, and the address of the session they are drawn for
+// The panic message of the test screens, and the address of the session they are drawn for.
 const (
 	breakage      = "the model broke"
 	readerAddress = "203.0.113.7:52100"
@@ -701,7 +700,7 @@ func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
 	}
 }
 
-// brokenInit panics as it starts.
+// brokenInit panics in Init.
 type brokenInit struct{}
 
 func (brokenInit) Init() tea.Cmd { panic(breakage) }
@@ -710,7 +709,7 @@ func (brokenInit) Update(tea.Msg) (tea.Model, tea.Cmd) { return brokenInit{}, ni
 
 func (brokenInit) View() tea.View { return tea.NewView("") }
 
-// brokenUpdate panics as it takes the first message Bubble Tea sends it.
+// brokenUpdate panics on the first message.
 type brokenUpdate struct{}
 
 func (brokenUpdate) Init() tea.Cmd { return nil }
@@ -719,8 +718,7 @@ func (brokenUpdate) Update(tea.Msg) (tea.Model, tea.Cmd) { panic(breakage) }
 
 func (brokenUpdate) View() tea.View { return tea.NewView("") }
 
-// calmModel draws its first frame, and becomes a model that panics drawing the next once it takes the first
-// message Bubble Tea sends it.
+// calmModel draws its first frame, then becomes a model that panics drawing the next once it takes a message.
 type calmModel struct{}
 
 func (calmModel) Init() tea.Cmd { return nil }
@@ -729,7 +727,7 @@ func (calmModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return brokenView{}, nil
 
 func (calmModel) View() tea.View { return tea.NewView("") }
 
-// brokenView panics drawing its frame.
+// brokenView panics in View.
 type brokenView struct{}
 
 func (brokenView) Init() tea.Cmd { return nil }
@@ -738,12 +736,12 @@ func (brokenView) Update(tea.Msg) (tea.Model, tea.Cmd) { return brokenView{}, ni
 
 func (brokenView) View() tea.View { panic(breakage) }
 
-// serving is the address of a server of the fixture, reading no draft, which serves until the test ends.
+// serving starts a server of the fixture that reads no drafts and returns its address; it runs until the test ends.
 func serving(test *testing.T, logger *slog.Logger) string {
 	return listening(test, newServer(test, logger, fixtureSettings(test), false))
 }
 
-// listening is the address a server serves at until the test ends.
+// listening serves the server until the test ends and returns its address.
 func listening(test *testing.T, server *Server) string {
 	listener, err := (&net.ListenConfig{}).Listen(test.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
@@ -754,7 +752,7 @@ func listening(test *testing.T, server *Server) string {
 	return listener.Addr().String()
 }
 
-// fixtureSettings are the settings of a server of the fixture, with timeouts long enough never to end a test's session.
+// fixtureSettings are the settings of a fixture server, with timeouts too long to end a test's session.
 func fixtureSettings(test *testing.T) Settings {
 	return Settings{
 		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
@@ -762,10 +760,9 @@ func fixtureSettings(test *testing.T) Settings {
 	}
 }
 
-// newServer is a server of the fixture, not yet serving, under settings, its sessions reading the drafts where drafts
-// says. Its store opens before any test's bubble: the load prepares the posts' code by chroma (compose.Prepare), whose
-// regexps start a clock goroutine of their own (regexp2's fastclock), a cause outside the server that no bubble
-// outlives.
+// newServer returns a fixture server that is not yet serving; its sessions read drafts if drafts is set. Its store
+// opens before any test's bubble: the load prepares the posts' code with chroma (compose.Prepare), whose regexps start
+// a clock goroutine (regexp2's fastclock) that no bubble outlives.
 func newServer(test *testing.T, logger *slog.Logger, settings Settings, drafts bool) *Server {
 	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
 	store := release.NewStore(folders, drafts)
@@ -779,14 +776,13 @@ func newServer(test *testing.T, logger *slog.Logger, settings Settings, drafts b
 	return server
 }
 
-// terminalSize is the size a client says its terminal is.
+// terminalSize is the size a client says its terminal has.
 type terminalSize struct {
 	width  int
 	height int
 }
 
-// openTerminal asks for a terminal of a size and the TUI in it: what the server writes to it, and what the reader
-// types.
+// openTerminal requests a terminal of the size and returns what the server writes and where the reader types.
 func openTerminal(test *testing.T, session *gossh.Session, size terminalSize) (io.Reader, io.Writer) {
 	if err := session.RequestPty("xterm-256color", size.height, size.width, gossh.TerminalModes{}); err != nil {
 		test.Fatalf("RequestPty(%+v) = %v, want a terminal", size, err)
@@ -805,13 +801,13 @@ func openTerminal(test *testing.T, session *gossh.Session, size terminalSize) (i
 	return output, input
 }
 
-// clientSession is a session of a reader of a name, who offers no key or password, as anyone may.
+// clientSession returns a session of the named user, who offers no key or password, as anyone may.
 func clientSession(test *testing.T, address, user string) *gossh.Session {
 	_, session := sessionOver(test, dialed(test, address), address, user)
 	return session
 }
 
-// dialed is a connection to an address, which the client gives up before go test would.
+// dialed connects to the address; the client gives up before go test would.
 func dialed(test *testing.T, address string) net.Conn {
 	connection, err := (&net.Dialer{}).DialContext(test.Context(), "tcp", address)
 	if err != nil {
@@ -823,8 +819,8 @@ func dialed(test *testing.T, address string) net.Conn {
 	return connection
 }
 
-// sessionOver is a client over a connection to an address, of a reader of a name who offers no key or password,
-// and a session of it; both close as the test ends.
+// sessionOver returns a client over the connection, for the named user with no key or password, and a session of it;
+// both close when the test ends.
 func sessionOver(test *testing.T, connection net.Conn, address, user string) (*gossh.Client, *gossh.Session) {
 	client := clientOver(test, connection, address, user)
 	session, err := client.NewSession()
@@ -835,8 +831,7 @@ func sessionOver(test *testing.T, connection net.Conn, address, user string) (*g
 	return client, session
 }
 
-// clientOver is a client over a connection to an address, its handshake done, of a reader of a name who offers no
-// key or password.
+// clientOver returns a client over the connection, handshake done, for the named user with no key or password.
 func clientOver(test *testing.T, connection net.Conn, address, user string) *gossh.Client {
 	config := &gossh.ClientConfig{User: user, Auth: nil, HostKeyCallback: gossh.InsecureIgnoreHostKey()} //nolint:gosec // a test's own server
 	clientConnection, channels, requests, err := gossh.NewClientConn(connection, address, config)
@@ -846,13 +841,13 @@ func clientOver(test *testing.T, connection net.Conn, address, user string) *gos
 	return gossh.NewClient(clientConnection, channels, requests)
 }
 
-// closeClient closes a session and its client; a test that ends has no use for a fault in closing them.
+// closeClient closes a session and its client, ignoring faults, as the test is ending.
 func closeClient(client *gossh.Client, session *gossh.Session) {
 	_ = session.Close()
 	_ = client.Close()
 }
 
-// readUntil reads what the server writes until it holds a text, its colours gone, and is what was read.
+// readUntil reads what the server writes, colours stripped, until it holds the text, and returns what it read.
 func readUntil(test *testing.T, reader io.Reader, text string) string {
 	var read strings.Builder
 	chunk := make([]byte, 4096)
@@ -866,7 +861,7 @@ func readUntil(test *testing.T, reader io.Reader, text string) string {
 	return ansi.Strip(read.String())
 }
 
-// nextRecord is the next record the server logs, or the test's end once the server has logged nothing for too long.
+// nextRecord returns the next record the server logs; the test fails if it logs nothing for too long.
 func nextRecord(test *testing.T, records <-chan slog.Record) slog.Record {
 	select {
 	case record := <-records:
@@ -877,21 +872,21 @@ func nextRecord(test *testing.T, records <-chan slog.Record) slog.Record {
 	}
 }
 
-// valueOf is the value a record holds under a key, resolved as a handler resolves it, and whether it holds one.
+// valueOf returns the value under a key in the record, resolved as a handler resolves it, and whether there is one.
 func valueOf(record slog.Record, key string) (slog.Value, bool) {
 	search := attributeSearch{key: key, found: slog.Value{}, held: false}
 	record.Attrs(search.look)
 	return search.found, search.held
 }
 
-// attributeSearch is a search of a record's attributes for the one of a key, and what it found.
+// attributeSearch looks for a key among a record's attributes.
 type attributeSearch struct {
 	key   string
 	found slog.Value
 	held  bool
 }
 
-// look takes an attribute if it is the one sought, and goes on while it has not found it.
+// look records the attribute if it has the key; it returns false once found, to stop the walk.
 func (search *attributeSearch) look(attribute slog.Attr) bool {
 	if attribute.Key == search.key {
 		search.found, search.held = attribute.Value.Resolve(), true
@@ -899,20 +894,20 @@ func (search *attributeSearch) look(attribute slog.Attr) bool {
 	return !search.held
 }
 
-// loggedRefusal is a refusal of a connection as the log says it: its kind, and the address of the client it refused.
+// loggedRefusal is a connection refusal as logged: its kind and the client's address.
 type loggedRefusal struct {
 	kind   string
 	remote string
 }
 
-// refusalOf is the refusal a record logs, and whether it logs one.
+// refusalOf returns the refusal a record logs, and whether it logs one.
 func refusalOf(record slog.Record) (loggedRefusal, bool) {
 	kind, refused := valueOf(record, refusalKey)
 	remote, _ := valueOf(record, remoteKey)
 	return loggedRefusal{kind: kind.String(), remote: remote.String()}, refused
 }
 
-// refusalsLogged are the refusals the records already logged hold, in their order.
+// refusalsLogged returns the refusals already logged, in order.
 func refusalsLogged(records <-chan slog.Record) []loggedRefusal {
 	logged := []loggedRefusal{}
 	for len(records) > 0 {

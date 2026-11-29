@@ -14,27 +14,25 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// The largest terminal a session is drawn for, in columns and rows: a cell drawn costs the server about 240 bytes, so
-// a session takes about 20 MB at most, and a 4K screen's terminal at a common font fits whole. A larger terminal is
-// drawn at this size in its top left corner rather than refused, so its reader still reads the site.
+// The largest terminal a session is drawn for, in columns and rows. A cell costs about 240 bytes, so a session takes
+// about 20 MB at most, and a 4K screen at a common font fits. A larger terminal is drawn at this size, not refused.
 const (
 	widestTerminal  = 400
 	tallestTerminal = 150
 )
 
-// How fast a session's input reaches the TUI, in bytes a second, and how much of it may come at once. A reader
-// typing, or holding a key down, sends under two hundred bytes a second, and an ordinary paste, or the terminal's
-// answers to the TUI's questions as it opens, a few kilobytes at most at once. A step of the wheel reports ten to
-// fifteen bytes, so the burst carries about three hundred steps, and the wheel then goes on at about fifteen a second.
-// On the largest terminal the costliest key, a letter typed in a search of a long post, costs the TUI 2.8 ms, so a
-// client flooding at this pace spends up to half a core, and a paste it leaves open grows by under a megabyte an hour.
+// How fast a session's input reaches the TUI, in bytes a second, and how much may come at once. A typist or a held key
+// sends under 200 bytes a second; an ordinary paste, or the terminal's answers as the TUI opens, a few kilobytes at
+// once. A wheel step is 10 to 15 bytes, so the burst carries about 300 steps and the wheel then runs at about 15 a
+// second. At the largest terminal the costliest key costs the TUI 2.8 ms, so a flood at this pace takes up to half a
+// core, and a paste left open grows by under a megabyte an hour.
 const (
 	inputRate  = 192
 	inputBurst = 4 << 10
 )
 
-// The kind of channel a session is, the requests in one that say the size of its terminal, the one that asks for a
-// subsystem, and the one that sets a variable of its environment (RFC 4254, 6.1, 6.2, 6.7, 6.5 and 6.4)
+// The channel kind of a session and its request types: a terminal and its resize, a subsystem, and an environment
+// variable (RFC 4254, 6.1, 6.2, 6.7, 6.5, 6.4).
 const (
 	sessionChannel       = "session"
 	terminalRequestType  = "pty-req"
@@ -43,7 +41,7 @@ const (
 	environmentType      = "env"
 )
 
-// terminalAsked is what a client asks for with a terminal, as RFC 4254 lays it out.
+// terminalAsked is the payload of a terminal request (RFC 4254).
 type terminalAsked struct {
 	Term         string
 	Columns      uint32
@@ -53,7 +51,7 @@ type terminalAsked struct {
 	Modes        string
 }
 
-// windowChange is the size a client's terminal has changed to, as RFC 4254 lays it out.
+// windowChange is the payload of a terminal resize (RFC 4254).
 type windowChange struct {
 	Columns      uint32
 	Rows         uint32
@@ -61,15 +59,15 @@ type windowChange struct {
 	HeightPixels uint32
 }
 
-// sizedPayload is a request's payload that holds the size of a terminal, which it bounds in place.
+// sizedPayload is a request payload holding a terminal size, which bound limits in place.
 type sizedPayload interface {
 	bound()
 }
 
-// Why a second session on a connection is refused, as the client is told
+// secondSessionRefusal is the reason the client is told for a second session.
 const secondSessionRefusal = "one session a connection"
 
-// connectionRefusal is what the server refused of a connection, as the log names it.
+// connectionRefusal is the kind of refusal, as the log names it.
 type connectionRefusal string
 
 const (
@@ -83,36 +81,32 @@ const (
 	handshakeFailed connectionRefusal = "handshake_failed"
 )
 
-// logRefusal logs a connection the server refused, with the kind of refusal and the address of its client.
+// logRefusal logs a refused connection with its kind and client address.
 func logRefusal(logger *slog.Logger, remote net.Addr, kind connectionRefusal) {
 	logger.Warn("the server refused a connection", remoteKey, remote.String(), refusalKey, string(kind))
 }
 
-// The keys under which a connection's context says it has opened the channel of its session, and started the
-// session, its shell or command taken
+// The context keys that mark a connection as having opened its session's channel, and as having started the session.
 type (
 	sessionOpened  struct{}
 	sessionStarted struct{}
 )
 
-// sessionLimits are the limits of a connection's sessions, and the log their refusals reach.
+// sessionLimits are the limits on a connection's sessions.
 type sessionLimits struct {
 	logger *slog.Logger
 }
 
-// apply has the server open one session a connection, with the size of its terminal bounded before
-// charm.land/ssh, Bubble Tea or the TUI reads it, so none of them draws more; no channel of another kind is opened,
-// as by default. Refusing a larger terminal would turn its reader away, and a bound in Bubble Tea's options or in the
-// TUI would come after charm.land/ssh and wish hand the size on.
+// apply limits a connection to one session and bounds the terminal size before charm.land/ssh, Bubble Tea or the TUI
+// reads it; a bound set later would come after they pass the size on.
 func (limits sessionLimits) apply(server *charmssh.Server) error {
 	server.ChannelHandlers = map[string]charmssh.ChannelHandler{sessionChannel: limits.open}
 	return nil
 }
 
-// open opens a connection's first session as charm.land/ssh does, its client's requests checked on their way,
-// refuses every session after it, and closes the connection once its session ends: a reader needs one, and each
-// costs the TUI's memory again. A client that shares one connection among its sessions (OpenSSH's ControlMaster)
-// sees the second refused and opens a connection.
+// open opens a connection's first session as charm.land/ssh does, with its requests checked, refuses any later one,
+// and closes the connection when the session ends: a reader needs one session, and each costs the TUI's memory. A
+// client that shares one connection (OpenSSH's ControlMaster) sees the second refused and opens another.
 func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.ServerConn, channel gossh.NewChannel, ctx charmssh.Context) {
 	if !isFirstSession(ctx) {
 		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
@@ -127,9 +121,9 @@ func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.Serv
 	_ = connection.Close()
 }
 
-// sessionContext is a connection's context as one of its sessions sees it, which ends, its Done and Err, as the
-// session's requests do, when its channel closes: charm.land/ssh hands a session its connection's, so wish would keep
-// its TUI, and read its closed window changes without end, for as long as the connection stays open.
+// sessionContext is the connection's context as its session sees it: it ends when the session's channel closes.
+// charm.land/ssh hands a session its connection's context, so wish would keep the TUI running, reading closed window
+// changes, for as long as the connection stays open.
 type sessionContext struct {
 	charmssh.Context
 	session context.Context
@@ -143,10 +137,9 @@ func (sessionCtx sessionContext) Err() error {
 	return sessionCtx.session.Err() //nolint:wrapcheck // a context's Err is context.Canceled itself, as its contract asks
 }
 
-// isFirstSession tells whether a connection opens its first session, and marks its context as having opened it. The
-// lock is the connection's own, which charm.land/ssh holds for limits per connection: its channels open at once. A
-// session closed leaves its place taken: its TUI ends only after its requests have, so a place freed with them would
-// let a client opening and closing sessions hold more than one.
+// isFirstSession reports whether this is the connection's first session, and marks the connection as having opened
+// one. A closed session keeps its place taken: its TUI ends only after its requests, so a freed place would let a
+// client that opens and closes sessions hold more than one.
 func isFirstSession(ctx charmssh.Context) bool {
 	ctx.Lock()
 	defer ctx.Unlock()
@@ -157,45 +150,43 @@ func isFirstSession(ctx charmssh.Context) bool {
 	return true
 }
 
-// openingLimit is how long a connection may take from connecting to starting its session, an option of the server:
-// past its handshake, charm.land/ssh holds a connection that starts none, with a channel for one or not, until it is
-// idle too long. What it refuses reaches the log.
+// openingLimit is how long a connection may take from connecting to starting its session. Past the handshake,
+// charm.land/ssh would hold a connection that starts none until it is idle too long.
 type openingLimit struct {
 	timeout time.Duration
 	logger  *slog.Logger
 	closed  *closedConnections
 }
 
-// closedConnections are the connections the limit has closed, by their clients' addresses, until each ends: a
-// handshake the limit cut short fails for it, and is not refused a second time.
+// closedConnections holds the client addresses of connections the limit closed, until they end, so the handshake the
+// limit cut short is not logged as a second refusal.
 type closedConnections struct {
 	lock    sync.Mutex
 	clients map[string]bool
 }
 
-// mark notes a connection from a client as closed by the limit.
+// mark records a client's connection as closed by the limit.
 func (closed *closedConnections) mark(client string) {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
 	closed.clients[client] = true
 }
 
-// has tells whether the limit closed a connection from a client.
+// has reports whether the limit closed a connection from the client.
 func (closed *closedConnections) has(client string) bool {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
 	return closed.clients[client]
 }
 
-// forget drops a connection from a client once it has ended.
+// forget drops a client's connection once it has ended.
 func (closed *closedConnections) forget(client string) {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
 	delete(closed.clients, client)
 }
 
-// apply has the server watch each connection for the limit, from before its handshake, so the one limit bounds the
-// handshake too, mark each session as it starts, and log a handshake that fails.
+// apply hooks the limit into the server from before the handshake, so it bounds the handshake too.
 func (limit openingLimit) apply(server *charmssh.Server) error {
 	server.ConnCallback = limit.watch
 	server.SessionRequestCallback = limit.markStarted
@@ -203,25 +194,23 @@ func (limit openingLimit) apply(server *charmssh.Server) error {
 	return nil
 }
 
-// failed logs a connection whose handshake did not finish, unless the limit closed it, which is logged already.
+// failed logs a handshake that did not finish, unless the limit closed the connection and logged it.
 func (limit openingLimit) failed(connection net.Conn, _ error) {
 	if !limit.closed.has(connection.RemoteAddr().String()) {
 		logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
 	}
 }
 
-// watch closes a connection that has started no session once the limit has passed since it connected, and forgets
-// it once the connection ends.
+// watch closes a connection that has started no session within the limit, and forgets it when it ends.
 func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.Conn {
 	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection) })
-	// a timer left to fire would hold the connection and its context for the whole limit, so a flood of short
-	// connections would add them up
+	// A timer left running would hold the connection for the whole limit, and a flood of short connections would add up.
 	context.AfterFunc(ctx, func() { timer.Stop() })
 	context.AfterFunc(ctx, func() { limit.closed.forget(connection.RemoteAddr().String()) })
 	return connection
 }
 
-// closeUnstarted closes a connection unless it has started its session, and logs it.
+// closeUnstarted closes and logs a connection that has not started its session.
 func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn) {
 	ctx.Lock()
 	defer ctx.Unlock()
@@ -232,9 +221,8 @@ func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Co
 	}
 }
 
-// markStarted marks a session's connection as having started its session, its shell or command taken, and takes
-// it: charm.land/ssh asks as each comes, the one moment a session starts. A subsystem is refused and starts
-// nothing, since a kiosk serves none.
+// markStarted marks a connection as having started its session and accepts the request; charm.land/ssh asks for each
+// request, which is the moment a session starts. It refuses a subsystem, as a kiosk serves none.
 func (limit openingLimit) markStarted(session charmssh.Session, requestType string) bool {
 	if requestType == subsystemRequestType {
 		logRefusal(limit.logger, session.RemoteAddr(), subsystemRefused)
@@ -247,9 +235,8 @@ func (limit openingLimit) markStarted(session charmssh.Session, requestType stri
 	return true
 }
 
-// checkedChannel is a session's channel whose requests and input reach charm.land/ssh checked: the size of the
-// terminal bounded, the environment taken only as far as the colour profile reads it, the input paced for as long as
-// the session lasts.
+// checkedChannel is a session's channel that checks what reaches charm.land/ssh: it bounds the terminal size, takes
+// only the environment the colour profile reads, and paces the input.
 type checkedChannel struct {
 	gossh.NewChannel
 	session  context.Context
@@ -267,10 +254,9 @@ func (channel checkedChannel) Accept() (gossh.Channel, <-chan *gossh.Request, er
 	return paced, checked, nil
 }
 
-// passChecked passes each request of a session on, the size of its terminal bounded, and closes the requests passed
-// on once the client's requests end. One refused is answered so here and never passed on: charm.land/ssh would read
-// a size it cannot read whole as far as it could, unbounded, and keep every variable of the environment it was sent.
-// The refusals reach the log once, as the requests end, so a flood of them writes one line.
+// passChecked hands a session's requests to charm.land/ssh only after checking them. A refused request is answered
+// here and never passed on: charm.land/ssh would read as much of an unreadable size as it could, unbounded, and keep
+// every variable sent. The refusals are logged once, so a flood writes one line.
 func passChecked(requests <-chan *gossh.Request, checked chan<- *gossh.Request, refusals refusalLog) {
 	defer close(checked)
 	check := requestCheck{variablesTaken: map[string]bool{}, refused: refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}}
@@ -285,30 +271,29 @@ func passChecked(requests <-chan *gossh.Request, checked chan<- *gossh.Request, 
 	refusals.write(check.refused)
 }
 
-// refusal is whether a session refuses a request, and why.
+// refusal is the reason a session refuses a request, or notRefused.
 type refusal int
 
 const (
-	// notRefused is a request passed on
+	// notRefused is a request passed on.
 	notRefused refusal = iota
-	// unreadablePayload is a request whose payload cannot be read whole
+	// unreadablePayload is a request whose payload cannot be read whole.
 	unreadablePayload
-	// unreadVariable sets a variable of the environment the colour profile never reads
+	// unreadVariable is a request that sets an environment variable the colour profile never reads.
 	unreadVariable
-	// variableSetAlready sets a variable of the environment taken before
+	// variableSetAlready is a request that sets an environment variable taken before.
 	variableSetAlready
-	// valueTooLong sets a variable to a value longer than any the colour profile reads
+	// valueTooLong is a request that sets a variable to a value longer than any the colour profile reads.
 	valueTooLong
 )
 
-// requestCheck is what a session's requests are checked against, the variables of its environment taken so far,
-// and how many it has refused.
+// requestCheck holds the environment variables a session has taken and how many requests it refused.
 type requestCheck struct {
 	variablesTaken map[string]bool
 	refused        refusalCounts
 }
 
-// refusalCounts are how many requests a session refused, by why.
+// refusalCounts counts the requests a session refused, by reason.
 type refusalCounts struct {
 	unreadable int
 	unread     int
@@ -331,14 +316,14 @@ func (counts *refusalCounts) add(refused refusal) {
 	}
 }
 
-// refusalLog is the log a session's refused requests reach, and whose session they were.
+// refusalLog logs a session's refused requests with its client.
 type refusalLog struct {
 	logger *slog.Logger
 	remote string
 	user   clientText
 }
 
-// write logs how many requests a session refused, by why, if it refused any.
+// write logs the counts of refused requests, if there are any.
 func (refusals refusalLog) write(counts refusalCounts) {
 	if counts != (refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}) {
 		refusals.logger.Warn("the session refused requests", remoteKey, refusals.remote, userKey, refusals.user,
@@ -347,8 +332,7 @@ func (refusals refusalLog) write(counts refusalCounts) {
 	}
 }
 
-// checked bounds the size of the terminal a request says, if it says one, and refuses a variable of the environment
-// the session does not take.
+// checked bounds the terminal size in a request and refuses an environment variable the session does not take.
 func (check *requestCheck) checked(request *gossh.Request) refusal {
 	switch request.Type {
 	case terminalRequestType:
@@ -361,9 +345,8 @@ func (check *requestCheck) checked(request *gossh.Request) refusal {
 	return notRefused
 }
 
-// takenVariable takes a variable of the environment the colour profile reads, once and of a value no longer than it
-// reads, and refuses any other: wish hands the colour profile the session's environment, and nothing else of the
-// site reads it.
+// takenVariable takes a variable the colour profile reads, once and with a value no longer than it reads, and refuses
+// any other: wish hands the colour profile the session's environment, and nothing else reads it.
 func (check *requestCheck) takenVariable(request *gossh.Request) refusal {
 	var asked environmentVariable
 	if gossh.Unmarshal(request.Payload, &asked) != nil {
@@ -381,24 +364,24 @@ func (check *requestCheck) takenVariable(request *gossh.Request) refusal {
 	return notRefused
 }
 
-// environmentVariable is a variable a client sets in its session's environment, as RFC 4254 lays it out.
+// environmentVariable is the payload of an environment request (RFC 4254).
 type environmentVariable struct {
 	Name  string
 	Value string
 }
 
-// colourVariables are the variables of the environment charmbracelet/colorprofile reads to choose a terminal's
-// colours from its environment, TERM aside, which wish takes from the request for the terminal.
+// colourVariables are the variables charmbracelet/colorprofile reads to choose colours, apart from TERM, which wish
+// takes from the terminal request.
 func colourVariables() []string {
 	return []string{"NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "WT_SESSION", "GOOGLE_CLOUD_SHELL"}
 }
 
-// The longest value of a variable of the environment taken: the longest the colour profile reads, Windows
-// Terminal's session, is a GUID of 36 letters
+// longestColourValue is the longest value taken; the longest the colour profile reads, Windows Terminal's session, is
+// a GUID of 36 characters.
 const longestColourValue = 64
 
-// pacedChannel is a session's channel whose input reaches charm.land/ssh at a reader's pace, so a flood of it, keys
-// or a paste left open, waits in the channel's window, which x/crypto bounds, and never in the TUI.
+// pacedChannel is a session's channel whose input reaches charm.land/ssh at a reader's pace, so a flood waits in the
+// channel's window, which x/crypto bounds, and never in the TUI.
 type pacedChannel struct {
 	gossh.Channel
 	pace    *rate.Limiter
@@ -413,8 +396,7 @@ func (channel pacedChannel) Read(buffer []byte) (int, error) {
 	return count, err //nolint:wrapcheck // a reader's io.EOF stays io.EOF, as its readers compare it
 }
 
-// boundPayload reads a request's payload into its layout, bounds the size in it and writes it back, and refuses one
-// it cannot read whole.
+// boundPayload bounds the size in a request's payload and writes it back; it refuses a payload it cannot read whole.
 func boundPayload(request *gossh.Request, payload sizedPayload) refusal {
 	if gossh.Unmarshal(request.Payload, payload) != nil {
 		return unreadablePayload
@@ -432,7 +414,7 @@ func (changed *windowChange) bound() {
 	changed.Columns, changed.Rows = boundedSize(changed.Columns, changed.Rows)
 }
 
-// boundedSize is a terminal's columns and rows, each no more than the bound.
+// boundedSize limits columns and rows to the largest terminal.
 func boundedSize(columns, rows uint32) (uint32, uint32) {
 	return min(columns, widestTerminal), min(rows, tallestTerminal)
 }

@@ -1,0 +1,235 @@
+package compose
+
+import (
+	"strconv"
+
+	"github.com/vrppaul/paranin/internal/content"
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/words"
+)
+
+// Choice is one choice of a question: the value a letter's field holds, as the profile writes it, and its label.
+type Choice struct {
+	Value string
+	Label string
+}
+
+// ProblemWords are the words that say what a problem of a letter is, and what to do about it.
+type ProblemWords struct {
+	Problem letter.Problem
+	Words   string
+}
+
+// Answer is how a question is answered. A face draws each kind its own way, and a switch over every kind holds a new
+// kind to a face that draws it.
+//
+//sumtype:decl
+type Answer interface {
+	answer()
+}
+
+// LineAnswer is an answer typed on one line.
+type LineAnswer struct{}
+
+// ChoiceAnswer is one of a few choices.
+type ChoiceAnswer struct {
+	Choices []Choice
+}
+
+// SalaryAnswer is a bracket of the salary and the currency it is in, asked only of a letter whose subject is AskedOf.
+type SalaryAnswer struct {
+	Brackets []Choice
+	Currency SalaryCurrency
+	AskedOf  string
+}
+
+// MessageAnswer is an answer of several lines.
+type MessageAnswer struct{}
+
+func (LineAnswer) answer()    {}
+func (ChoiceAnswer) answer()  {}
+func (SalaryAnswer) answer()  {}
+func (MessageAnswer) answer() {}
+
+// SalaryCurrency is the currency a salary is asked in, which a letter's currency field holds: its label and choices.
+type SalaryCurrency struct {
+	Label   string
+	Choices []Choice
+}
+
+// Question is a question the form asks: the field of the letter it fills, the label that also names the answer once
+// given, the question asked and its hint, how it is answered and the words of each problem its answer may have. Whether
+// a letter may lack it is letter.IsRequired's of its field.
+type Question struct {
+	Field    letter.Field
+	Label    string
+	Ask      string
+	Hint     string
+	Answer   Answer
+	Problems []ProblemWords
+}
+
+// Form is what a face asks a hirer, as the profile and the letter make it. The words round it are the frame's.
+type Form struct {
+	// Questions are in the order the letter reads its fields
+	Questions []Question
+	// NotSent is what is said where the letter did not go, naming the author's mail, which always works
+	NotSent []document.Span
+	// Offer is what a letter is read against
+	Offer letter.Offer
+}
+
+// Says is the words of a problem of a letter, and whether the form has any for it.
+func (form Form) Says(problem letter.Problem) (string, bool) {
+	for _, question := range form.Questions {
+		for _, worded := range question.Problems {
+			if worded.Problem == problem {
+				return worded.Words, true
+			}
+		}
+	}
+	return "", false
+}
+
+// formOf is the form of a profile in a language's words.
+func formOf(profile content.Profile, siteWords words.Words) Form {
+	offer := letter.OfferOf(profile.Contact)
+	mail := profile.Person.Email
+	return Form{
+		Questions: questionsOf(offer, siteWords),
+		NotSent:   spansAround(siteWords.FormNotSent, document.Mail{Address: mail}, mail),
+		Offer:     offer,
+	}
+}
+
+// questionsOf are the questions of a form, one for each field of a letter in the order the letter reads them, but
+// the currency's, which the salary asks.
+func questionsOf(offer letter.Offer, siteWords words.Words) []Question {
+	questions := make([]Question, 0, len(letter.All()))
+	for _, field := range letter.All() {
+		if question, isAsked := questionOf(field, offer, siteWords); isAsked {
+			questions = append(questions, question)
+		}
+	}
+	return questions
+}
+
+// questionOf is the question that asks a field of a letter, and whether the field has one of its own. A switch over
+// every field holds a field added to a question of its own, or to none.
+func questionOf(field letter.Field, offer letter.Offer, siteWords words.Words) (Question, bool) {
+	switch field {
+	case letter.FieldMail:
+		return Question{
+			Field: field, Label: siteWords.FormMailLabel, Ask: siteWords.FormMailQuestion, Hint: siteWords.FormMailHint,
+			Answer: LineAnswer{},
+			Problems: problemsOf(field, siteWords.FormMailMissing,
+				problemWords(field, letter.Malformed, siteWords.FormMailMalformed),
+				problemWords(field, letter.TooLong, siteWords.FormMailTooLong)),
+		}, true
+	case letter.FieldName:
+		return Question{
+			Field: field, Label: siteWords.FormNameLabel, Ask: siteWords.FormNameQuestion, Hint: siteWords.FormNameHint,
+			Answer: LineAnswer{},
+			Problems: problemsOf(field, noMissingWords,
+				problemWords(field, letter.Malformed, siteWords.FormNameMalformed),
+				problemWords(field, letter.TooLong, siteWords.FormNameTooLong)),
+		}, true
+	case letter.FieldAbout:
+		return Question{
+			Field: field, Label: siteWords.FormAboutLabel, Ask: siteWords.FormAboutQuestion, Hint: siteWords.FormAboutHint,
+			Answer: ChoiceAnswer{Choices: choicesOf(offer.About)},
+			Problems: problemsOf(field, noMissingWords,
+				problemWords(field, letter.NotAChoice, siteWords.FormAboutNotAChoice)),
+		}, true
+	case letter.FieldSalary:
+		return salaryQuestion(offer, siteWords), true
+	case letter.FieldMessage:
+		return Question{
+			Field: field, Label: siteWords.FormMessageLabel, Ask: siteWords.FormMessageQuestion, Hint: siteWords.FormMessageHint,
+			Answer: MessageAnswer{},
+			Problems: problemsOf(field, siteWords.FormMessageMissing,
+				problemWords(field, letter.Malformed, siteWords.FormMessageMalformed),
+				problemWords(field, letter.TooLong, siteWords.FormMessageTooLong)),
+		}, true
+	case letter.FieldCurrency:
+	}
+	var unasked Question
+	return unasked, false
+}
+
+// salaryQuestion is the question of the salary: its brackets, then the currency it is in. Its hint names the period the
+// brackets are for.
+func salaryQuestion(offer letter.Offer, siteWords words.Words) Question {
+	currency := SalaryCurrency{Label: siteWords.FormCurrencyLabel, Choices: choicesOf(offer.Currencies)}
+	return Question{
+		Field: letter.FieldSalary, Label: siteWords.FormSalaryLabel, Ask: siteWords.FormSalaryQuestion,
+		Hint:   siteWords.FormSalaryHint.Fill(offer.Period),
+		Answer: SalaryAnswer{Brackets: bracketChoices(offer.Brackets, siteWords), Currency: currency, AskedOf: offer.SalaryAbout},
+		Problems: problemsOf(letter.FieldSalary, noMissingWords,
+			problemWords(letter.FieldSalary, letter.Malformed, siteWords.FormSalaryMalformed),
+			problemWords(letter.FieldSalary, letter.NotAChoice, siteWords.FormSalaryNotAChoice),
+			problemWords(letter.FieldCurrency, letter.Missing, siteWords.FormCurrencyMissing),
+			problemWords(letter.FieldCurrency, letter.NotAChoice, siteWords.FormCurrencyNotAChoice)),
+	}
+}
+
+// noMissingWords stands where a field has no words for being left out, since no letter requires it.
+const noMissingWords = ""
+
+// problemsOf are the problems of a field with their words: the one for a field left out, where the letter requires the
+// field, then the others.
+func problemsOf(field letter.Field, missing string, others ...ProblemWords) []ProblemWords {
+	if letter.IsRequired(field) {
+		return append([]ProblemWords{problemWords(field, letter.Missing, missing)}, others...)
+	}
+	return others
+}
+
+// problemWords are the words of one problem of a field of a letter.
+func problemWords(field letter.Field, kind letter.ProblemKind, written string) ProblemWords {
+	return ProblemWords{Problem: letter.Problem{Field: field, Kind: kind}, Words: written}
+}
+
+// choicesOf are values the profile writes as the choices that name themselves.
+func choicesOf(values []string) []Choice {
+	choices := make([]Choice, 0, len(values))
+	for _, value := range values {
+		choices = append(choices, Choice{Value: value, Label: value})
+	}
+	return choices
+}
+
+// bracketChoices are the salary's brackets as choices: each by its low end, which a letter's salary holds, labelled in
+// the language's words.
+func bracketChoices(brackets []letter.Bracket, siteWords words.Words) []Choice {
+	choices := make([]Choice, 0, len(brackets))
+	for _, bracket := range brackets {
+		choices = append(choices, Choice{Value: strconv.Itoa(bracket.Low), Label: bracketLabel(bracket, siteWords)})
+	}
+	return choices
+}
+
+// bracketLabel is a bracket as the language writes it: both its ends, or its low end alone where it has no high end.
+func bracketLabel(bracket letter.Bracket, siteWords words.Words) string {
+	low := siteWords.FormSalaryThousands.Fill(thousandsOf(bracket.Low))
+	if bracket.High == 0 {
+		return siteWords.FormSalaryOpen.Fill(low)
+	}
+	return siteWords.FormSalaryRange.Fill(low, siteWords.FormSalaryThousands.Fill(thousandsOf(bracket.High)))
+}
+
+// perThousand is how many units a thousand holds.
+const perThousand = 1000
+
+// How an amount in thousands is written: no exponent, as few digits as show it whole, from a 64-bit float
+const (
+	thousandsFormat    = 'f'
+	thousandsPrecision = -1
+	thousandsBits      = 64
+)
+
+// thousandsOf is an amount in thousands, with no fraction where it has none: 150000 is 150.
+func thousandsOf(amount int) string {
+	return strconv.FormatFloat(float64(amount)/perThousand, thousandsFormat, thousandsPrecision, thousandsBits)
+}

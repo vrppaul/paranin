@@ -23,8 +23,9 @@ type OpenedPage struct {
 // Frame is what a face lays round the documents it draws in one language, on every page alike: the site's name, the
 // site's words in the language, which a face reads by their names, the host a terminal reaches the site at over ssh,
 // the page of each project that has one, in the profile's order, every page :e opens, in every language, by each name
-// it reads, the projects' among them, and the site's sessions. Its methods put the words and the site together where
-// every face does alike: a command's button, the way a terminal reaches a page, a day, the list's groupings.
+// it reads, the projects' among them, the site's sessions and the form it asks a hirer. Its methods put the words and
+// the site together where every face does alike: a command's button, the way a terminal reaches a page, a day, the
+// list's groupings.
 type Frame struct {
 	// SiteName is the name a search engine and a link preview show for the site: its person's, as plain text
 	SiteName string
@@ -37,6 +38,8 @@ type Frame struct {
 	// language its page is in
 	Pages    []OpenedPage
 	Sessions []Session
+	// Form is what a face asks of a hirer, in the frame's language
+	Form Form
 }
 
 // What parts a day's number, its month and its year
@@ -126,6 +129,7 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 		sshHost:  snapshot.Profile.Site.SSHHost,
 		Projects: projectPlaces(snapshot.Profile.Projects.List),
 		Pages:    edited,
+		Form:     formOf(snapshot.Profile, siteWords),
 		Sessions: []Session{
 			{Name: snapshot.Profile.Site.BaseURL.Host(), Start: document.PageOf(document.PageResume)},
 			{Name: siteWords.Blog, Start: document.PageOf(document.PageBlog).InLanguage(siteWords.Translation())},

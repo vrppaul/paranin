@@ -597,3 +597,9 @@ func textSpans(text string) []document.Span {
 func linkSpans(target document.Target, text string) []document.Span {
 	return []document.Span{document.Link{Target: target, Spans: textSpans(text)}}
 }
+
+// spansAround are the words of a phrase with a link to a target, its text, in the phrase's place.
+func spansAround(phrase words.Phrase, target document.Target, linked string) []document.Span {
+	before, after := phrase.Around()
+	return append(append(textSpans(before), linkSpans(target, linked)...), textSpans(after)...)
+}

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
@@ -51,8 +50,8 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			if store, err := Open(folders); store != nil || err == nil || !strings.Contains(err.Error(), testCase.want) {
-				test.Errorf("Open = %v, %v; want no store and a fault naming %q", store, err, testCase.want)
+			if err := NewStore(folders, false).Open(); err == nil || !strings.Contains(err.Error(), testCase.want) {
+				test.Errorf("Open = %v, want a fault naming %q", err, testCase.want)
 			}
 		})
 	}
@@ -84,7 +83,7 @@ func TestAReleaseLackingACardIsRefused(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			_, err := Load(folders, fixturesite.Day())
+			_, _, err := Load(folders, fixturesite.Day())
 			var missing missingCards
 			errors.As(err, &missing)
 			if !slices.Equal(missing, testCase.want) {
@@ -158,7 +157,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			_, err := Open(folders)
+			err := NewStore(folders, false).Open()
 			var faults content.Faults
 			if !errors.As(err, &faults) {
 				test.Fatalf("Open = %v, want content faults", err)
@@ -172,111 +171,6 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 			}
 		})
 	}
-}
-
-// A reload that fails in either part keeps the last good snapshot whole, so a page and the files it names are never
-// swapped apart; a good one swaps in the new snapshot.
-func TestTheStoreKeepsTheLastGoodSnapshot(test *testing.T) {
-	folders := fixtureCopies(test)
-	store, err := Open(folders)
-	if err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: Mira Other")
-	faultyBuild(test, folders)
-	if err := store.Reload(); err == nil || store.Current().Content.Profile.Person.Name != "Mira Example" {
-		test.Errorf("a reload with a faulty build = %v with the name %q, want faults and the old name kept", err,
-			store.Current().Content.Profile.Person.Name)
-	}
-	fixtures.ReplaceIn(test, folders.Build, manifestFile, "[", "{")
-	if err := store.Reload(); err != nil || store.Current().Content.Profile.Person.Name != "Mira Other" {
-		test.Errorf("a good reload = %v with the name %q, want the new name", err, store.Current().Content.Profile.Person.Name)
-	}
-}
-
-// A value derived from a release is worked out once for each snapshot: readers of one snapshot share it, whether they
-// ask for the store's current one or hand that snapshot in, and a reload brings the next reader a value of the new one.
-func TestADerivedValueIsWorkedOutOnceForEachSnapshot(test *testing.T) {
-	folders := fixtureCopies(test)
-	store, err := Open(folders)
-	if err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	counter := &workCounter{times: 0, lapses: time.Time{}}
-	names := Derive(store, counter.name)
-	first, again := names.Current(fixturesite.Day()), names.Of(store.Current(), fixturesite.Day())
-	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: Mira Other")
-	if err := store.Reload(); err != nil {
-		test.Fatalf("Reload = %v, want no error", err)
-	}
-	reloaded := names.Current(fixturesite.Day())
-	if first != "Mira Example" || again != first || reloaded != "Mira Other" || counter.times != 2 {
-		test.Errorf("values %q, %q, then %q after a reload, worked out %d times; want %q twice, then %q, worked out twice",
-			first, again, reloaded, counter.times, "Mira Example", "Mira Other")
-	}
-}
-
-// A value derived is held until the moment its work says it lapses at and worked out again from then; one that never
-// lapses is held for as long as its snapshot.
-func TestADerivedValueIsWorkedOutAgainOnceLapsed(test *testing.T) {
-	store, err := Open(fixtureCopies(test))
-	if err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	lapse := fixturesite.Day().Add(time.Hour)
-	counter := &workCounter{times: 0, lapses: lapse}
-	names := Derive(store, counter.name)
-	names.Current(fixturesite.Day())
-	names.Current(lapse.Add(-time.Minute))
-	beforeLapse := counter.times
-	counter.lapses = time.Time{}
-	names.Current(lapse)
-	names.Current(lapse.Add(time.Hour))
-	if beforeLapse != 1 || counter.times != 2 {
-		test.Errorf("worked out %d times before the value lapsed and %d times after; want once, then twice", beforeLapse, counter.times)
-	}
-}
-
-// A value derived from a snapshot's content alone is worked out once for each snapshot and held at every moment after,
-// until a reload brings another.
-func TestAValueOfTheContentAloneLapsesWithItsSnapshot(test *testing.T) {
-	folders := fixtureCopies(test)
-	store, err := Open(folders)
-	if err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	counter := &workCounter{times: 0, lapses: time.Time{}}
-	names := DeriveFromContent(store, counter.contentName)
-	names.Current(fixturesite.Day())
-	names.Current(fixturesite.Day().AddDate(1, 0, 0))
-	beforeReload := counter.times
-	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: Mira Other")
-	if err := store.Reload(); err != nil {
-		test.Fatalf("Reload = %v, want no error", err)
-	}
-	reloaded := names.Current(fixturesite.Day())
-	if beforeReload != 1 || counter.times != 2 || reloaded != "Mira Other" {
-		test.Errorf("worked out %d times before a reload and %d times after it, %q; want once, then twice, %q",
-			beforeReload, counter.times, reloaded, "Mira Other")
-	}
-}
-
-// workCounter counts how many times a value is worked out, and says when each value it works out lapses.
-type workCounter struct {
-	times  int
-	lapses time.Time
-}
-
-// name works out the author's name, lapsing when the counter says, and counts it.
-func (counter *workCounter) name(snapshot *Snapshot, _ time.Time) (string, time.Time) {
-	counter.times++
-	return snapshot.Content.Profile.Person.Name, counter.lapses
-}
-
-// contentName works out the author's name from the content alone, and counts it.
-func (counter *workCounter) contentName(loaded *content.Snapshot) string {
-	counter.times++
-	return loaded.Profile.Person.Name
 }
 
 // fixtureCopies are copies of the three fixtures on disk, which a test may change.

@@ -26,7 +26,6 @@ import (
 	"path"
 	"strings"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/release"
@@ -105,14 +104,15 @@ func drawPages(folder string, paths []string) (err error) {
 	return nil
 }
 
-// fixtureServer is the site's server over a release of the fixture folders.
+// fixtureServer is the site's server over a release of the fixture folders, as the public reads it.
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
-	store, err := release.Open(folders)
-	if err != nil {
+	store := release.NewStore(folders, false)
+	server := web.New(store, "")
+	if err := store.Open(); err != nil {
 		return nil, fmt.Errorf("open the release: %w", err)
 	}
-	return web.New(store, release.DeriveFromContent(store, compose.Prepare), false, ""), nil
+	return server, nil
 }
 
 // writePage writes the body of the answer to a request for a path into a folder opened as a root, at a file.

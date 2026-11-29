@@ -16,7 +16,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -68,32 +67,31 @@ type Settings struct {
 
 // Notifier tells IndexNow, as the site changes, each address a search engine should read again.
 type Notifier struct {
-	store    *release.Store
-	prepared *release.Derived[*compose.Prepared]
+	indexed  *release.Drawing[indexed]
+	swaps    <-chan struct{}
 	logger   *slog.Logger
 	settings Settings
 }
 
-// New is a notifier of the site the store holds, composed from each snapshot as prepared reads it, logging a submission
-// that failed through the logger.
-func New(store *release.Store, prepared *release.Derived[*compose.Prepared], logger *slog.Logger, settings Settings) *Notifier {
-	return &Notifier{store: store, prepared: prepared, logger: logger, settings: settings}
+// New is a notifier of the site the store serves, which composes for the public, registering its drawing on the store,
+// which has yet to open, and logging a submission that failed through the logger.
+func New(store *release.Store, logger *slog.Logger, settings Settings) *Notifier {
+	return &Notifier{indexed: release.Register(store, indexedOf), swaps: store.Swaps(), logger: logger, settings: settings}
 }
 
 // Run tells IndexNow what changed until the context ends. What is indexed as it starts is known already, so a start
-// tells nothing; then, each time a reload takes, as reloads says, and each time a post dated later comes out, it sends
-// every address added, whose day changed or gone since it last looked, in one submission, and none where none did.
-// A submission that failed is logged and never sent again: the next change sends its own.
-func (notifier *Notifier) Run(ctx context.Context, reloads <-chan struct{}) {
-	known := notifier.indexedAt(time.Now())
+// tells nothing; then, each time the store swaps another release in, as a reload takes or a post dated later comes
+// out, it sends every address added, whose day changed or gone since it last looked, in one submission, and none where
+// none did. A submission that failed is logged and never sent again: the next change sends its own.
+func (notifier *Notifier) Run(ctx context.Context) {
+	known := notifier.indexed.Current()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-reloads:
-		case <-changeAt(known.until):
+		case <-notifier.swaps:
 		}
-		latest := notifier.indexedAt(time.Now())
+		latest := notifier.indexed.Current()
 		if changed := latest.changedSince(known); len(changed) > 0 {
 			notifier.submit(ctx, latest.addresses, changed)
 		}
@@ -101,32 +99,21 @@ func (notifier *Notifier) Run(ctx context.Context, reloads <-chan struct{}) {
 	}
 }
 
-// changeAt is when the site next changes by the clock, as a post dated later comes out: never, where none comes later.
-func changeAt(until time.Time) <-chan time.Time {
-	if until.IsZero() {
-		return nil
-	}
-	return time.After(time.Until(until))
-}
-
-// indexed is what a search engine may index of the site the public reads at a moment: each page by its whole address
-// and the day its text last changed, the zero time where it has none, as the sitemap names them; the site's addresses;
-// and when a post dated later next changes it, the zero time where none comes later.
+// indexed is what a search engine may index of a release: each page by its whole address and the day its text last
+// changed, the zero time where it has none, as the sitemap names them; and the site's addresses.
 type indexed struct {
 	days      map[string]time.Time
 	addresses routes.Site
-	until     time.Time
 }
 
-// indexedAt is what a search engine may index of the store's current snapshot at a moment, composed for the public.
-func (notifier *Notifier) indexedAt(moment time.Time) indexed {
-	snapshot := notifier.store.Current()
-	site := compose.SiteOf(notifier.prepared.Of(snapshot, moment), compose.Audience{At: moment, Drafts: false})
+// indexedOf is what a search engine may index of a release's composition.
+func indexedOf(composition *release.Composition) indexed {
+	site := composition.Site
 	days := map[string]time.Time{}
 	for _, page := range site.IndexedPages() {
 		days[site.Addresses.Address(page.Page, routes.FormatChosen)] = page.Changed
 	}
-	return indexed{days: days, addresses: site.Addresses, until: site.Until}
+	return indexed{days: days, addresses: site.Addresses}
 }
 
 // changedSince are the addresses that changed since what was known, in their order: each added, each whose day

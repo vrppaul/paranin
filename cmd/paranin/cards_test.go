@@ -214,7 +214,7 @@ func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	if err != nil {
 		test.Fatalf("draw = %v, want the cards drawn", err)
 	}
-	if _, err := release.Load(folders, fixturesite.Day()); drawn != len(fixtureCardPaths()) || err != nil {
+	if _, _, err := release.Load(folders, fixturesite.Day()); drawn != len(fixtureCardPaths()) || err != nil {
 		test.Errorf("drew %d cards, and a release of them loads with %v; want %d, and no fault", drawn, err, len(fixtureCardPaths()))
 	}
 }

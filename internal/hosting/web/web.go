@@ -1,7 +1,8 @@
-// Package web serves the site over HTTP (docs/ARCHITECTURE.md, ADR-0003, ADR-0004). It draws every page of a release's
-// snapshot once, the first time a request meets that snapshot (release.Derived), as the site stands at the request's
-// moment, and serves the drawing until the store holds another or a post dated later comes out, so no request
-// composes or draws a page; a draft it serves only where its author runs it to read them. Beside the pages it serves
+// Package web serves the site over HTTP (docs/ARCHITECTURE.md, ADR-0003, ADR-0004). It registers its drawing on the
+// release's store, which draws the pages of each release's composition before it serves the release, as a reload
+// takes or a post dated later comes out, so no request composes the site or draws it; a filtered list, a view of a tab
+// and an older version, few of them read, are each drawn once, the first time a request asks for one, so its reader
+// waits for that page alone. A draft it serves only where its author runs it to read them. Beside the pages it serves
 // every file of the snapshot's build at its path and each card of its pages at its address, from memory, for a cache
 // to keep for good, each picture of a post served, beside it, for a cache to ask for again, and each picture of the
 // site, which the HTML face draws once and a cache asks for again. Each page, and each of its tabs alone, is served at
@@ -198,9 +199,8 @@ const (
 
 // Server serves the pages and the built files of the store's current snapshot, and the site's own files.
 type Server struct {
-	// drawn is every page of the store's current snapshot, drawn once for each snapshot and again as a post dated
-	// later comes out
-	drawn *release.Derived[*drawing]
+	// drawn is every page of the release the store serves
+	drawn *release.Drawing[*drawing]
 	// siteFiles are the files no snapshot changes, by the path each is served at: the pictures of the site, drawn
 	// once, and the file of the IndexNow key, where the site has one
 	siteFiles map[string]answer
@@ -336,14 +336,11 @@ func (sent answer) knownAs(head document.Head, site routes.Site) answer {
 	return sent
 }
 
-// New is a server of the site the store holds, composed from each snapshot as prepared reads it, serving its drafts too
-// where drafts says, to their author alone, and the file of the IndexNow key the site is known by, where it has one.
-func New(store *release.Store, prepared *release.Derived[*compose.Prepared], drafts bool, indexNowKey string) *Server {
+// New is a server of the site the store serves, registering its drawing on the store, which has yet to open, and
+// serving the file of the IndexNow key the site is known by, where it has one.
+func New(store *release.Store, indexNowKey string) *Server {
 	mux := http.NewServeMux()
-	drawn := release.Derive(store, func(snapshot *release.Snapshot, moment time.Time) (*drawing, time.Time) {
-		return draw(snapshot, prepared.Of(snapshot, moment), compose.Audience{At: moment, Drafts: drafts})
-	})
-	server := &Server{drawn: drawn, siteFiles: siteFilesOf(html.Icons(), indexNowKey), handler: mux}
+	server := &Server{drawn: release.Register(store, draw), siteFiles: siteFilesOf(html.Icons(), indexNowKey), handler: mux}
 	mux.HandleFunc(pagePattern, server.servePage)
 	return server
 }
@@ -363,7 +360,7 @@ func (server *Server) servePage(writer http.ResponseWriter, request *http.Reques
 		send(writer, request, http.StatusOK, file)
 		return
 	}
-	drawn := server.drawn.Current(time.Now())
+	drawn := server.drawn.Current()
 	if moved, isMoved := server.movedFrom(drawn, request.URL); isMoved {
 		writer.Header().Set(cacheControl, askEveryTime)
 		http.Redirect(writer, request, moved.location, moved.status)
@@ -422,9 +419,9 @@ func (served answers) answerTo(header http.Header, request *http.Request, path s
 }
 
 // laterPage is a page in each format a reader may choose, its manual, its markdown and its HTML, each drawn the first
-// time a request asks for it and kept for those after, once however many ask at the same moment: a filtered list,
-// of which there is one for each tag and series, and an older version of a post, one for each revision, few of either
-// read.
+// time a request asks for it and kept with the release for those after, once however many ask at the same moment: a
+// filtered list or a view of a tab, of which there is one for each tag and technology, and an older version of a post,
+// one for each revision, few of any read. Its reader waits for that one page, and no release holds pages nobody reads.
 type laterPage struct {
 	page     document.Page
 	manual   func() answer
@@ -621,45 +618,43 @@ func statusLine(status int) string {
 	return strconv.Itoa(status) + statusSeparator + http.StatusText(status)
 }
 
-// draw draws every page of a snapshot, as Prepare read it, as an audience reads it, at the address it is served at,
-// beside every file of its build, every card, every picture of its posts served and each feed; and says until when it
-// holds: until the next post dated later comes out, the résumé's career line running to the audience's day until then,
-// or the store holds another snapshot.
-func draw(snapshot *release.Snapshot, prepared *compose.Prepared, audience compose.Audience) (*drawing, time.Time) {
+// draw draws every page of a release's composition at the address it is served at, the résumé's career line running
+// to the moment it was composed at, beside every file of its build, every card, every picture of its posts served and
+// each feed.
+func draw(composition *release.Composition) *drawing {
+	snapshot, site, moment := composition.Snapshot, composition.Site, composition.Audience.At
 	build := snapshot.Build
-	composition := compose.SiteOf(prepared, audience)
-	addresses, frame := composition.Addresses, composition.Own.Frame
-	pageWriter := html.NewPageWriter(addresses, build, snapshot.Cards, frame, audience.At)
+	addresses, frame := site.Addresses, site.Own.Frame
+	pageWriter := html.NewPageWriter(addresses, build, snapshot.Cards, frame, moment)
 	served := answersOf()
-	served.fixed[routes.Path(composition.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(composition.Index, addresses))
+	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(site.Index, addresses))
 	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnAs(routes.PlainType, feed.Robots(addresses))
-	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnAs(routes.SitemapType, feed.Sitemap(composition.IndexedPages(), addresses))
+	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
 	for path, file := range build.Files() {
 		served.fixed[path] = builtAs(file)
 	}
 	for name, card := range snapshot.Cards.Files() {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
-	for _, composed := range composition.Pages {
+	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the
 		// tab an address shows inside its page
 		written := textWriter{site: addresses, manual: frame.Manual}
 		for _, shown := range composed.PageAndTabs() {
 			served.serveEveryFormat(shown, pageWriter.Page(composed.Document, composed.Record, shown.Head.Page.Tab), written)
 		}
-		// a view of a tab is drawn as a request first asks for it: there is one for each technology, and few are read
 		for _, view := range composed.Views {
 			served.serveLater(laterPageOf(view, written, func() string { return pageWriter.View(composed.Document, view) }))
 		}
 	}
-	served.serveProjectFiles(composition.ProjectFiles)
+	served.serveProjectFiles(site.ProjectFiles)
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}
-	for _, blog := range composition.Blogs() {
-		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, audience.At), textWriter{site: addresses, manual: blog.Frame.Manual})
+	for _, blog := range site.Blogs() {
+		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, moment), textWriter{site: addresses, manual: blog.Frame.Manual})
 		notFound[blog.Frame.Translation] = missing.choice(blog.Frame)
 	}
-	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(composition.Filterable())}, composition.Until
+	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(site.Filterable())}
 }
 
 // missingDrawing is what the page of no page is drawn from in any language: the site, the status the host answers
@@ -702,8 +697,6 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	for _, list := range blog.Lists {
 		served.serveEveryFormat(list, pageWriter.List(list), writer)
 	}
-	// a filtered list and an older version of a post are drawn as a request first asks for them: there is one for each
-	// tag and series and each revision, and few are read
 	for _, list := range blog.Filtered {
 		served.serveLater(laterPageOf(list, writer, func() string { return pageWriter.List(list) }))
 	}

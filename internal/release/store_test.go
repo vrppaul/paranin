@@ -1,0 +1,269 @@
+package release
+
+import (
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/vrppaul/paranin/internal/compose"
+	"github.com/vrppaul/paranin/internal/fixtures"
+)
+
+// The names the fixture profile's author takes: its own, and the one a reload brings
+const (
+	ownName   = "Mira Example"
+	otherName = "Mira Other"
+)
+
+// The runs of a drawing that panic: none, the second alone, and the second to the fifth, past which a store that tried
+// a refused post's coming out again and again would swap a release in
+const (
+	panicsNever           int64 = 0
+	panicsOnTheSecond     int64 = 2
+	panicsThroughTheFifth int64 = 5
+)
+
+// A post dated an hour after a synctest bubble's clock starts: its file, its text, its slug and the path it is served
+// at, and how long after the bubble's start it comes out
+const (
+	comingPostFile = "posts/coming/post.en.md"
+	comingPostText = "---\nid: 3\ntitle: Coming\ndescription: About what comes.\nstatus: published\npublished: 2000-01-01T01:00+00:00\n---\nIts text.\n"
+	comingSlug     = "coming"
+	comingPostPath = "/blog/coming"
+	comingIn       = time.Hour
+)
+
+// How many readers race a swap, and how many times each reads the release served
+const (
+	racingReaders = 8
+	readsEach     = 64
+)
+
+// A release is drawn once, as it is loaded and before it is served: reading what a drawing drew, however often, draws
+// nothing, and the first read after a reload finds the new release drawn already.
+func TestAReleaseIsDrawnOnceWhenLoaded(test *testing.T) {
+	folders := fixtureCopies(test)
+	store := NewStore(folders, false)
+	counted := &countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsNever}
+	drawn := Register(store, counted.draw)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	opened := counted.runs.Load()
+	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
+	if err := store.Reload(); err != nil {
+		test.Fatalf("Reload = %v, want no error", err)
+	}
+	reloaded := counted.runs.Load()
+	for range readsEach {
+		drawn.Current()
+	}
+	if got := drawn.Current().name; opened != 1 || reloaded != 2 || counted.runs.Load() != 2 || got != otherName {
+		test.Errorf("drawn %d times as it opened, %d after a reload and %d after %d reads, reading %q; want once, twice and twice, %q",
+			opened, reloaded, counted.runs.Load(), readsEach, got, otherName)
+	}
+}
+
+// A reload that fails at any step, the load of a part or a drawing that panics, keeps the last good release whole, its
+// snapshot and every drawing of it, so a page and the files it names are never swapped apart.
+func TestTheStoreKeepsTheLastGoodRelease(test *testing.T) {
+	cases := []struct {
+		name          string
+		change        func(test *testing.T, folders Folders)
+		panicsThrough int64
+	}{
+		{name: "a faulty build", change: otherNameOnAFaultyBuild, panicsThrough: panicsNever},
+		{name: "a drawing that panics", change: otherNameWritten, panicsThrough: panicsOnTheSecond},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folders := fixtureCopies(test)
+			store := NewStore(folders, false)
+			drawn := Register(store, (&countedDrawing{runs: atomic.Int64{}, panicsThrough: testCase.panicsThrough}).draw)
+			if err := store.Open(); err != nil {
+				test.Fatalf("Open(fixtures) = %v, want no error", err)
+			}
+			testCase.change(test, folders)
+			err := store.Reload()
+			served, drew := store.Current().Snapshot.Content.Profile.Person.Name, drawn.Current().name
+			if err == nil || served != ownName || drew != ownName {
+				test.Errorf("Reload = %v, serving %q drawn as %q; want a fault, serving %q drawn as it was", err, served, drew, ownName)
+			}
+		})
+	}
+}
+
+// otherNameOnAFaultyBuild gives the author another name and leaves a manifest that does not read.
+func otherNameOnAFaultyBuild(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
+	faultyBuild(test, folders)
+}
+
+// otherNameWritten gives the author another name.
+//
+//wrapper:a case of the table names the change it writes
+func otherNameWritten(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
+}
+
+// A store reloads only once Open has loaded it first.
+func TestAStoreNotOpenIsNotReloaded(test *testing.T) {
+	if err := NewStore(fixtureCopies(test), false).Reload(); !errors.Is(err, errNotOpen) {
+		test.Errorf("Reload before Open = %v, want %v", err, errNotOpen)
+	}
+}
+
+// A post dated later coming out composes and draws the release served once again, at its moment and with no reload,
+// swaps it in, the post served, and wakes whoever waits on a swap.
+func TestAPostComingOutIsDrawnOnceAndSwappedIn(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store, counted, drawn := comingPostStore(test, panicsNever)
+		swaps := store.Swaps()
+		go store.Run(test.Context(), slog.New(slog.DiscardHandler))
+		synctest.Wait()
+		before, servedBefore := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
+		time.Sleep(comingIn)
+		synctest.Wait()
+		after, servedAfter := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
+		if before != 1 || servedBefore || after != 2 || !servedAfter || len(swaps) != 1 {
+			test.Errorf("drawn %d times serving the post %t before its moment, %d times serving it %t at it, waking %d; "+
+				"want once and not, twice and served, waking once", before, servedBefore, after, servedAfter, len(swaps))
+		}
+	})
+}
+
+// A post's coming out refused, a drawing panicking, is logged once and tried no more: the release served stays until
+// the next reload, and the store waits for it rather than spin.
+func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store, counted, drawn := comingPostStore(test, panicsThroughTheFifth)
+		records := make(chan slog.Record, readsEach)
+		go store.Run(test.Context(), slog.New(fixtures.RecordedLog{Records: records}))
+		time.Sleep(comingIn)
+		synctest.Wait()
+		time.Sleep(comingIn)
+		synctest.Wait()
+		levels := []slog.Level{}
+		for range len(records) {
+			levels = append(levels, (<-records).Level)
+		}
+		runs, served := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
+		if runs != panicsOnTheSecond || served || !slices.Equal(levels, []slog.Level{slog.LevelError}) {
+			test.Errorf("drawn %d times, serving the post %t, logging %v; want twice, the post not served, logging %v",
+				runs, served, levels, []slog.Level{slog.LevelError})
+		}
+	})
+}
+
+// comingPostStore is an open store of the fixture content with the post dated later beside its own, and its one
+// drawing, which panics on the runs up to the one given, from the second on.
+func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDrawing, *Drawing[drawnName]) {
+	folders := Folders{
+		Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test),
+		Cards: fixtures.CardsWith(test, comingPostPath),
+	}
+	fixtures.WriteIn(test, folders.Content, comingPostFile, comingPostText)
+	store := NewStore(folders, false)
+	counted := &countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsThrough}
+	drawn := Register(store, counted.draw)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	return store, counted, drawn
+}
+
+// servesPost is whether a composition serves the post of a slug in the site's own language.
+func servesPost(composition *Composition, slug string) bool {
+	return slices.ContainsFunc(composition.Site.Own.Posts, func(post compose.Composed) bool { return post.Document.Head.Page.Slug == slug })
+}
+
+// Every drawing of a release draws one composition of it, the one the store serves, and a reload hands every drawing
+// the next.
+func TestEveryDrawingDrawsTheOneCompositionOfARelease(test *testing.T) {
+	store := NewStore(fixtureCopies(test), false)
+	first, second := Register(store, compositionOf), Register(store, compositionOf)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	opened := first.Current()
+	if err := store.Reload(); err != nil {
+		test.Fatalf("Reload = %v, want no error", err)
+	}
+	reloaded := first.Current()
+	if opened == reloaded || second.Current() != reloaded || store.Current() != reloaded {
+		test.Errorf("drawings of %p, then of %p and %p, the store serving %p; want two compositions, one at a time",
+			opened, reloaded, second.Current(), store.Current())
+	}
+}
+
+// compositionOf draws a composition as itself.
+func compositionOf(composition *Composition) *Composition {
+	return composition
+}
+
+// Readers racing a swap each read a release whole, the old or the new, what a drawing drew of it beside the
+// composition it drew from, which -race holds to no read torn by the swap.
+func TestReadersRacingASwapReadAWholeRelease(test *testing.T) {
+	folders := fixtureCopies(test)
+	store := NewStore(folders, false)
+	drawn := Register(store, (&countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsNever}).draw)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
+	reloaded := atomic.Bool{}
+	var readers sync.WaitGroup
+	for range racingReaders {
+		readers.Go(func() { readUntilReloaded(test, drawn, &reloaded) })
+	}
+	err := store.Reload()
+	reloaded.Store(true)
+	readers.Wait()
+	if got := drawn.Current().name; err != nil || got != otherName {
+		test.Errorf("Reload = %v, reading %q; want no error, %q", err, got, otherName)
+	}
+}
+
+// readUntilReloaded reads what a drawing drew of the release served, again and again until the reload is done, each
+// read held whole.
+func readUntilReloaded(test *testing.T, drawn *Drawing[drawnName], reloaded *atomic.Bool) {
+	for !reloaded.Load() {
+		readWhole(test, drawn.Current())
+	}
+}
+
+// readWhole holds what a reader racing a swap read to the old or the new name, drawn from the composition it came with.
+func readWhole(test *testing.T, got drawnName) {
+	if drewFrom := got.composition.Snapshot.Content.Profile.Person.Name; !slices.Contains([]string{ownName, otherName}, got.name) || got.name != drewFrom {
+		test.Errorf("a reader racing a swap read %q drawn from %q, want the old or the new name, drawn from itself", got.name, drewFrom)
+	}
+}
+
+// countedDrawing draws the author's name of each release and counts how many times it drew, panicking on its runs from
+// the second up to panicsThrough, as a face whose template breaks would.
+type countedDrawing struct {
+	runs          atomic.Int64
+	panicsThrough int64
+}
+
+// drawnName is what a counted drawing drew: the author's name, and the composition it drew it from.
+type drawnName struct {
+	name        string
+	composition *Composition
+}
+
+// The first run of a counted drawing, which never panics, so a store opens
+const firstRun int64 = 1
+
+// draw draws the author's name of a composition, and counts it; it panics on the runs it panics on.
+func (counted *countedDrawing) draw(composition *Composition) drawnName {
+	if run := counted.runs.Add(1); run > firstRun && run <= counted.panicsThrough {
+		panic("the drawing breaks") //nolint:forbidigo // a drawing that panics, which the store refuses
+	}
+	return drawnName{name: composition.Snapshot.Content.Profile.Person.Name, composition: composition}
+}

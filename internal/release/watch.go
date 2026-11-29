@@ -51,15 +51,15 @@ func watch(ctx context.Context, folderPaths []string, interval time.Duration, ta
 		current := look(folderPaths)
 		if slices.EqualFunc(current, previous, slices.Equal[[]stamp]) && !slices.EqualFunc(current, taken, slices.Equal[[]stamp]) {
 			taken = current
-			SendUnlessWaiting(changes)
+			sendUnlessWaiting(changes)
 		}
 		previous = current
 	}
 }
 
-// SendUnlessWaiting wakes whoever reads a channel of one place, never waiting on them: where a wake already waits to
+// sendUnlessWaiting wakes whoever reads a channel of one place, never waiting on them: where a wake already waits to
 // be taken, it stands for this one too, so sends that pile up are taken as one.
-func SendUnlessWaiting(wakes chan<- struct{}) {
+func sendUnlessWaiting(wakes chan<- struct{}) {
 	select {
 	case wakes <- struct{}{}:
 	default:

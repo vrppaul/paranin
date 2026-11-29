@@ -215,7 +215,7 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/letter
               desc: a letter's model builds on content, never the other way
-        # A release holds each snapshot to what only the composed site knows, so it builds on compose and routes; the
+        # A release checks, composes and draws each snapshot for the hosts, so it builds on compose and routes; the
         # inbox stands beside it, and neither needs the other
         release-beside-the-inbox:
           files:

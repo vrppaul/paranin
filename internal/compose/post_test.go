@@ -7,7 +7,6 @@ import (
 	"path"
 	"reflect"
 	"slices"
-	"sync"
 	"testing"
 	"time"
 
@@ -837,21 +836,6 @@ func TestAnUnlistedPostIsIndexedByNoSearchEngine(test *testing.T) {
 				test.Errorf("whether the %s post is indexed = %t, want %t", testCase.name, got, testCase.indexed)
 			}
 		})
-	}
-}
-
-// Two goroutines may compose one snapshot's posts at once (release.Derived), reading one parsed tree: they make the
-// same documents, and under -race, as CI runs it, neither writes what the other reads.
-func TestTwoComposesOfOnePostAgree(test *testing.T) {
-	snapshot := fixtures.LoadedContent(test)
-	composed := make([][]Composed, 2)
-	var group sync.WaitGroup
-	for index := range composed {
-		group.Go(func() { composed[index] = SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts })
-	}
-	group.Wait()
-	if !reflect.DeepEqual(composed[0], composed[1]) {
-		test.Errorf("two composes at once = %+v and %+v, want them alike", composed[0], composed[1])
 	}
 }
 

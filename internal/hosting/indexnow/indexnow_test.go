@@ -14,7 +14,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -145,52 +144,50 @@ func movedSubmissionOf(addresses ...string) submission {
 	return submission{Host: movedHost, Key: testKey, KeyLocation: movedKeyFile, URLList: addresses}
 }
 
-// notifiedSite is a site under test: the folder of its content, its store, how it is told of a reload and what its
-// notifier logs.
+// notifiedSite is a site under test: the folder of its content, its store, and what its notifier logs.
 type notifiedSite struct {
 	folder  string
 	store   *release.Store
-	reloads chan struct{}
 	records chan slog.Record
 }
 
-// addPost writes a post into the site's content and tells the notifier the reload that takes it took.
+// addPost writes a post into the site's content and loads it again.
 func (site notifiedSite) addPost(test *testing.T, file, text string) {
 	fixtures.WriteIn(test, site.folder, file, text)
 	site.reload(test)
 }
 
-// reload loads the site's content again and tells the notifier it took.
+// reload loads the site's content again.
 func (site notifiedSite) reload(test *testing.T) {
 	if err := site.store.Reload(); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
-	site.reloads <- struct{}{}
 }
 
-// notify starts a notifier of the fixture content, changed first as start changes it, telling an endpoint, until the
-// test ends; then waits for it to stop.
+// notify starts a notifier of the fixture content, changed first as start changes it, telling an endpoint, and its
+// store, which swaps a post dated later in at its moment, until the test ends; then waits for the notifier to stop.
 func notify(test *testing.T, toldAt endpoint, start func(test *testing.T, folder string)) notifiedSite {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
 	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsWith(test, addedPostPaths()...)}
-	store, err := release.Open(folders)
-	if err != nil {
+	store := release.NewStore(folders, false)
+	site := notifiedSite{folder: folder, store: store, records: make(chan slog.Record, keptPerTest)}
+	notifier := New(store, slog.New(fixtures.RecordedLog{Records: site.records}),
+		Settings{Key: testKey, Endpoint: toldAt.server.URL, Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}})
+	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	site := notifiedSite{folder: folder, store: store, reloads: make(chan struct{}, 1), records: make(chan slog.Record, keptPerTest)}
-	notifier := New(store, release.DeriveFromContent(store, compose.Prepare), slog.New(fixtures.RecordedLog{Records: site.records}),
-		Settings{Key: testKey, Endpoint: toldAt.server.URL, Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}})
 	running, stop := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
-	go runNotifier(running, notifier, site.reloads, stopped)
+	go store.Run(running, slog.New(slog.DiscardHandler))
+	go runNotifier(running, notifier, stopped)
 	test.Cleanup(func() { stopNotifier(stop, stopped) })
 	return site
 }
 
 // runNotifier runs a notifier until its context ends, then says it stopped.
-func runNotifier(ctx context.Context, notifier *Notifier, reloads <-chan struct{}, stopped chan<- struct{}) {
-	notifier.Run(ctx, reloads)
+func runNotifier(ctx context.Context, notifier *Notifier, stopped chan<- struct{}) {
+	notifier.Run(ctx)
 	close(stopped)
 }
 

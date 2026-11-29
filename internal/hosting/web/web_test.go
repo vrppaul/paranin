@@ -5,20 +5,19 @@ import (
 	"fmt"
 	"image"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"golang.org/x/net/html"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -42,7 +41,7 @@ const (
 // Each page is served at its address in each format, the index at llms.txt as plain text, as agents read it, and
 // robots.txt and the sitemap at the paths a crawler asks for them by.
 func TestEveryPageIsServedAtItsAddress(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
 		name        string
 		path        string
@@ -124,7 +123,7 @@ func TestEveryPageIsServedAtItsAddress(test *testing.T) {
 // A tab of a page is served alone at its own address in each format, and as the reader asks at the address it is
 // known by: what it holds, with none of the tabs beside it.
 func TestATabIsServedAlone(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const (
 		markdown = "text/markdown; charset=utf-8"
 		manual   = "text/plain; charset=utf-8"
@@ -173,7 +172,7 @@ const negotiatedVary = "Accept, User-Agent"
 // highest, one it names before one a wildcard reaches, markdown before the manual before HTML among those it names, and
 // the agent's own first among those a wildcard reaches; and a cache keeps one copy for each Accept and User-Agent.
 func TestTheReaderChoosesTheFormat(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const (
 		markdown = "text/markdown; charset=utf-8"
 		manual   = "text/plain; charset=utf-8"
@@ -253,7 +252,7 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 // Each page a browser reads carries its record as linked data: the résumé its person, a tab of it a page about the
 // person, by the @id the résumé's address gives them; a project's page its code.
 func TestEveryPageCarriesItsRecord(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
 		name  string
 		path  string
@@ -352,51 +351,12 @@ func TestAPageOfNoIndexIsSentForNoSearchEngineToIndex(test *testing.T) {
 	}
 }
 
-// Readers who first ask for a filtered list at the same moment, in each format, each get the whole list as one drawing
-// of it, which -race holds to drawing it once without a race.
-func TestAFilteredListAskedForAtOnceIsServedWhole(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
-	formats := []struct {
-		path   string
-		accept string
-		holds  string
-	}{
-		{path: "/blog?tag=reading", accept: "text/html", holds: "<title>blog — posts tagged reading</title>"},
-		{path: "/blog?tag=reading", accept: "text/plain", holds: "blog — posts tagged reading"},
-		{path: "/blog.md?tag=reading", accept: "", holds: "posts tagged reading"},
-	}
-	// how many readers ask for each format at the same moment
-	const readersEach = 8
-	answered := make(chan readersAnswer, readersEach*len(formats))
-	var readers sync.WaitGroup
-	for range readersEach {
-		for _, format := range formats {
-			readers.Go(func() {
-				answered <- readersAnswer{holds: format.holds, body: serve(server, http.MethodGet, format.path, format.accept, "").Body.String()}
-			})
-		}
-	}
-	readers.Wait()
-	close(answered)
-	for got := range answered {
-		if !strings.Contains(got.body, got.holds) {
-			test.Errorf("a reader asking at once got %q, want it holding %q", got.body, got.holds)
-		}
-	}
-}
-
-// readersAnswer is what one of the readers asking at once got, and what it should hold.
-type readersAnswer struct {
-	holds string
-	body  string
-}
-
 // A post's number sends the reader on for good to the post's own address, by its path from the root, and a cache asks
 // again, since the post's slug is its folder's name, which may change; the number of a post not served is no page. The
 // day of a post's current version, the name its versions list it by, sends the reader on for a while to the same face
 // at the post's own address, since the day names an older version once the post is updated.
 func TestAPostsNumberSendsTheReaderOnToItsAddress(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
 		name     string
 		path     string
@@ -427,7 +387,7 @@ func TestAPostsNumberSendsTheReaderOnToItsAddress(test *testing.T) {
 // its end whose path without it is not served is no page, and the site's root is the résumé. A cache asks again, as for
 // every move.
 func TestAPathWithASlashAtItsEndSendsTheReaderOnToThePathWithout(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
 		name     string
 		path     string
@@ -478,7 +438,7 @@ func TestAPathWithASlashAtItsEndSendsTheReaderOnToThePathWithout(test *testing.T
 // would be, in HTML where HTML would, in the language whose folder the path opens with, the site's own where it opens
 // with none the site is translated into; and a cache keeps one copy for each Accept and User-Agent.
 func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const (
 		plain   = "text/plain; charset=utf-8"
 		browsed = "text/html; charset=utf-8"
@@ -550,7 +510,7 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 // Every answer tells a browser not to guess its type, to load nothing and send no form but from and to the site,
 // and to let no site frame it: a page in each format, the page of no page, and a refusal net/http writes itself.
 func TestEveryAnswerTellsBrowsersWhatTheyMayDo(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const policy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	cases := []struct {
 		name   string
@@ -578,7 +538,7 @@ func TestEveryAnswerTellsBrowsersWhatTheyMayDo(test *testing.T) {
 
 // A page and a feed tell a cache to ask again each time, since a reload, or a post coming out, can change them.
 func TestAPageTellsCachesToAskAgain(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	for _, path := range []string{"/index.md", "/blog.atom"} {
 		test.Run(path, func(test *testing.T) {
 			if got := serve(server, http.MethodGet, path, "", "").Header().Get("Cache-Control"); got != "no-cache" {
@@ -591,7 +551,7 @@ func TestAPageTellsCachesToAskAgain(test *testing.T) {
 // A file of the build is served at its path as the type its name says, whatever the request asks for, and a cache
 // keeps it for good: a file changed is built under another name.
 func TestABuiltFileIsServedForCachesToKeepForGood(test *testing.T) {
-	response := serve(serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false), http.MethodGet, stylesheetPath, "*/*", "")
+	response := serve(fixtureServer(test, fixtures.ContentFolder(test), false), http.MethodGet, stylesheetPath, "*/*", "")
 	header := response.Header()
 	const (
 		wantType  = "text/css; charset=utf-8"
@@ -608,7 +568,7 @@ func TestABuiltFileIsServedForCachesToKeepForGood(test *testing.T) {
 // A card is served at its address as a PNG, whatever the request asks for, for a cache to keep for good: a card changed
 // is drawn under another name.
 func TestACardIsServedForCachesToKeepForGood(test *testing.T) {
-	response := serve(serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false), http.MethodGet, cardPath, "text/plain", curlAgent)
+	response := serve(fixtureServer(test, fixtures.ContentFolder(test), false), http.MethodGet, cardPath, "text/plain", curlAgent)
 	header := response.Header()
 	const (
 		wantType  = "image/png"
@@ -624,7 +584,7 @@ func TestACardIsServedForCachesToKeepForGood(test *testing.T) {
 
 // Nothing of the cards' folder is served but the cards: neither its manifest nor a file it names not.
 func TestNothingOfTheCardsFolderIsServedButTheCards(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	for _, path := range []string{"/cards/manifest.json", "/cards/stray-fixture.png"} {
 		test.Run(path, func(test *testing.T) {
 			if got := serve(server, http.MethodGet, path, "", "").Code; got != http.StatusNotFound {
@@ -636,7 +596,7 @@ func TestNothingOfTheCardsFolderIsServedButTheCards(test *testing.T) {
 
 // A page a browser reads, and the page of no page, load the build's stylesheet and its script.
 func TestABrowsedPageLoadsTheStylesheetAndTheScript(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
 		name string
 		path string
@@ -660,7 +620,7 @@ func TestABrowsedPageLoadsTheStylesheetAndTheScript(test *testing.T) {
 // screen and the one a browser asks for by name on a page with no head, as the manual, is served at its path as its
 // type, for a cache to ask for again, since a new build of the server may draw it anew under the same path.
 func TestABrowserFindsTheSiteIcon(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	page := serve(server, http.MethodGet, "/", "text/html", "").Body.String()
 	icons := slices.Concat(linkedFilesOf(test, page, iconRel), linkedFilesOf(test, page, homeScreenIconRel))
 	cases := []struct {
@@ -692,7 +652,7 @@ func TestABrowserFindsTheSiteIcon(test *testing.T) {
 // change it under the same name; under a policy that loads and runs nothing in it, so a drawing opened alone runs no
 // script.
 func TestAPostsPictureIsServedBesideThePost(test *testing.T) {
-	response := serve(serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false), http.MethodGet, picturePath, "image/*", "")
+	response := serve(fixtureServer(test, fixtures.ContentFolder(test), false), http.MethodGet, picturePath, "image/*", "")
 	header := response.Header()
 	const (
 		wantType   = "image/png"
@@ -713,7 +673,7 @@ func TestAPostsPictureIsServedBesideThePost(test *testing.T) {
 // A project's clip, its recording and its still, is served at its files beside the project's page, each as its type,
 // for a cache to ask for again and under the policy that runs nothing in it, as a post's picture is.
 func TestAProjectsClipIsServedBesideItsPage(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const (
 		wantCache  = "no-cache"
 		wantPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
@@ -771,7 +731,7 @@ func TestAFileAnswersARangeOfItsBytes(test *testing.T) {
 		},
 		{name: "the whole", asked: "", status: http.StatusOK, contentRange: "", body: whole},
 	}
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			request := httptest.NewRequest(http.MethodGet, clipPath, nil)
@@ -794,7 +754,7 @@ func TestAFilesValidatorSparesFetchingTheFileAgain(test *testing.T) {
 		resumedRange = "bytes=100-"
 		otherBytes   = `"other"`
 	)
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	whole := httptest.NewRecorder()
 	server.ServeHTTP(whole, httptest.NewRequest(http.MethodGet, clipPath, nil))
 	validator := whole.Header().Get("ETag")
@@ -861,8 +821,7 @@ func TestTheIndexNowKeyIsServedWhereTheSiteHasOne(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			store := fixtureStore(test, fixtures.ContentFolder(test))
-			server := New(store, release.DeriveFromContent(store, compose.Prepare), false, testCase.key)
+			server, _ := fixtureSite(test, fixtures.ContentFolder(test), false, testCase.key)
 			response := serve(server, http.MethodGet, testCase.path, "text/html", "")
 			header := response.Header()
 			got := seenKeyFile{
@@ -894,8 +853,7 @@ func TestAReloadReachesTheNextRequest(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-			store := fixtureStore(test, folder)
-			server := serverOf(store, false)
+			server, store := fixtureSite(test, folder, false, "")
 			serve(server, http.MethodGet, testCase.path, "", "")
 			fixtures.ReplaceIn(test, folder, testCase.file, testCase.original, testCase.replacement)
 			if err := store.Reload(); err != nil {
@@ -948,9 +906,10 @@ func TestAPostComesOutAtItsMoment(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 				fixtures.WriteIn(test, folder, comingPostFile, comingPostText)
-				server := serverOf(fixtureStore(test, folder), testCase.drafts)
+				server := fixtureServer(test, folder, testCase.drafts)
 				before := seenAnswerOf(serve(server, http.MethodGet, testCase.path, "", ""), testCase.holds)
 				time.Sleep(comingIn)
+				synctest.Wait()
 				after := seenAnswerOf(serve(server, http.MethodGet, testCase.path, "", ""), testCase.holds)
 				if before != testCase.before || after != testCase.after {
 					test.Errorf("GET %s before the post's moment and at it = %+v and %+v, want %+v and %+v", testCase.path, before, after,
@@ -979,7 +938,7 @@ func TestADraftIsServedToItsAuthorAlone(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), testCase.drafts)
+			server := fixtureServer(test, fixtures.ContentFolder(test), testCase.drafts)
 			if got := seenAnswerOf(serve(server, http.MethodGet, "/blog/notes-on-tools.md", "", ""), "# Notes on tools"); got != testCase.want {
 				test.Errorf("GET /blog/notes-on-tools.md = %+v, want %+v", got, testCase.want)
 			}
@@ -989,7 +948,7 @@ func TestADraftIsServedToItsAuthorAlone(test *testing.T) {
 
 // A page is only read: a request to change it is refused.
 func TestAPageIsOnlyRead(test *testing.T) {
-	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	if response := serve(server, http.MethodPost, "/index.md", "", ""); response.Code != http.StatusMethodNotAllowed {
 		test.Errorf("POST /index.md = %d, want %d", response.Code, http.StatusMethodNotAllowed)
 	}
@@ -1026,12 +985,6 @@ func pngOfTwoByOne(test *testing.T) []byte {
 	return written.Bytes()
 }
 
-// serverOf is a server of a store, its drafts read where drafts says, composed from each snapshot prepared as the
-// composition root prepares it, with no IndexNow key.
-func serverOf(store *release.Store, drafts bool) *Server {
-	return New(store, release.DeriveFromContent(store, compose.Prepare), drafts, "")
-}
-
 // An unlisted post, out long before any test runs: its file in the content's folder, its text and the path it is
 // served at
 const (
@@ -1044,18 +997,27 @@ const (
 func unlistedPostServer(test *testing.T) *Server {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.WriteIn(test, folder, unlistedPostFile, unlistedPostText)
-	return serverOf(fixtureStore(test, folder), false)
+	return fixtureServer(test, folder, false)
 }
 
-// fixtureStore is a store of a release of the content in a folder, the build's fixture and the cards', with a card for
-// each post a test here adds.
-func fixtureStore(test *testing.T, folder string) *release.Store {
+// fixtureServer is a server of a release of the content in a folder, as fixtureSite opens it, with no IndexNow key.
+func fixtureServer(test *testing.T, folder string, drafts bool) *Server {
+	server, _ := fixtureSite(test, folder, drafts, "")
+	return server
+}
+
+// fixtureSite is a server and its store of a release of the content in a folder, the build's fixture and the cards',
+// with a card for each post a test here adds, its drafts read where drafts says, serving the file of an IndexNow key
+// where one is given; the store is open, and swaps a post dated later in at its moment until the test ends.
+func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string) (*Server, *release.Store) {
 	cards := fixtures.CardsWith(test, comingPostPath, unlistedPostPath)
-	store, err := release.Open(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: cards})
-	if err != nil {
+	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: cards}, drafts)
+	server := New(store, indexNowKey)
+	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	return store
+	go store.Run(test.Context(), slog.New(slog.DiscardHandler))
+	return server, store
 }
 
 // The attribute names and values a test reads a page's links and language by

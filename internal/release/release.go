@@ -1,11 +1,12 @@
 // Package release holds what the site serves: a release's content, its front-end build and its pages' cards, loaded
-// together and held as one snapshot that nothing changes after, which a store swaps whole (docs/ARCHITECTURE.md,
-// ADR-0003, ADR-0004, ADR-0005). A page names the files of the build it was drawn with, so the parts are never swapped
-// apart: a load that fails in any keeps all as they were. Beside each part's own load, a release holds its content to
-// the site's own check and its cards to every page a preview shows, which only a composed site knows. What a host
-// draws from a snapshot is worked out once for each, and again once what it drew lapses (Derived). Watch looks at
-// folders in a goroutine of its own, until its context ends, and says when they changed and held still, for whoever
-// reloads or draws again (watch.go). A folder on disk is read so no read leaves it (ReadFolder).
+// together and held as one snapshot that nothing changes after (docs/ARCHITECTURE.md, ADR-0003, ADR-0004, ADR-0005).
+// A page names the files of the build it was drawn with, so the parts are never swapped apart: a load that fails in any
+// keeps all as they were. Beside each part's own load, a release holds its content to the site's own check and its
+// cards to every page a preview shows, which only a composed site knows. A store composes each snapshot once and runs
+// every drawing a host registered over that composition before it swaps the whole in, so no request or session
+// composes or draws (store.go). Watch looks at folders in a goroutine of its own, until its context ends, and says when
+// they changed and held still, for whoever reloads or draws again (watch.go). A folder on disk is read so no read
+// leaves it (ReadFolder).
 package release
 
 import (
@@ -13,8 +14,6 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
@@ -48,32 +47,37 @@ func ReadFolder[Value any](folderPath string, read func(fs.FS) (Value, error)) (
 	return value, errors.Join(err, root.Close())
 }
 
-// Snapshot is a release as one load read it.
+// Snapshot is a release as one load read it, its content prepared once for every composition of it.
 type Snapshot struct {
-	Content *content.Snapshot
-	Build   *assets.Build
-	Cards   *assets.Cards
+	Content  *content.Snapshot
+	Build    *assets.Build
+	Cards    *assets.Cards
+	Prepared *compose.Prepared
 }
 
 // Load reads the three parts of a release and checks each whole, the content by the site's own check too
 // (compose.Check), from a moment on: a snapshot, or every fault of any part. Once all load, it holds them together: a
 // snapshot, or the faults of every page a preview shows from the moment on whose card the cards lack, and of every
-// widget a post shows whose code the build lacks or whose props its schema refuses.
-func Load(folders Folders, moment time.Time) (*Snapshot, error) {
+// widget a post shows whose code the build lacks or whose props its schema refuses. Beside the snapshot it hands back
+// the site the public reads at the moment, which the check composed, so a store serving the public composes it no more.
+func Load(folders Folders, moment time.Time) (*Snapshot, compose.Site, error) {
 	loaded, contentErr := ReadFolder(folders.Content, content.Load)
+	var prepared *compose.Prepared
 	var sites compose.Sites
 	if contentErr == nil {
-		sites, contentErr = compose.Check(compose.Prepare(loaded), moment)
+		prepared = compose.Prepare(loaded)
+		sites, contentErr = compose.Check(prepared, moment)
 	}
 	build, buildErr := ReadFolder(folders.Build, assets.Load)
 	cards, cardsErr := ReadFolder(folders.Cards, assets.LoadCards)
+	var none compose.Site
 	if err := errors.Join(contentErr, buildErr, cardsErr); err != nil {
-		return nil, err
+		return nil, none, err
 	}
 	if err := errors.Join(missingCardsOf(sites.Settled, cards), widgetFaults(loaded, build)); err != nil {
-		return nil, err
+		return nil, none, err
 	}
-	return &Snapshot{Content: loaded, Build: build, Cards: cards}, nil
+	return &Snapshot{Content: loaded, Build: build, Cards: cards, Prepared: prepared}, sites.At, nil
 }
 
 // What a post is refused with that shows a widget the build holds no code for, by the widget's name and its
@@ -113,100 +117,4 @@ func shownWidgets(loaded *content.Snapshot) []content.ShownWidget {
 		}
 	}
 	return shown
-}
-
-// Store holds the release a running site serves. Each load makes a whole snapshot and swaps it in at once, so a
-// reader sees the old one or the new one, never one half loaded; a load that fails leaves the old in place.
-type Store struct {
-	folders Folders
-	current atomic.Pointer[Snapshot]
-	// reloading lets one load run at a time, so an older read never lands after a newer one
-	reloading sync.Mutex
-}
-
-// Open loads the folders for the first time; a site cannot start on a release that does not load.
-func Open(folders Folders) (*Store, error) {
-	store := &Store{folders: folders, current: atomic.Pointer[Snapshot]{}, reloading: sync.Mutex{}}
-	if err := store.Reload(); err != nil {
-		return nil, err
-	}
-	return store, nil
-}
-
-// Current is the snapshot loaded last.
-func (store *Store) Current() *Snapshot {
-	return store.current.Load()
-}
-
-// Reload loads the folders again and swaps the new snapshot in. On a fault it keeps the one it has and hands back
-// the faults, for whoever asked to log.
-func (store *Store) Reload() error {
-	store.reloading.Lock()
-	defer store.reloading.Unlock()
-	snapshot, err := Load(store.folders, time.Now())
-	if err != nil {
-		return err
-	}
-	store.current.Store(snapshot)
-	return nil
-}
-
-// Derived is a value worked out from the store's snapshots at a moment, once for each snapshot a reader meets, and
-// kept until the store holds another or the moment its work says it lapses at comes: what a host draws from a release,
-// which no request or session works out again.
-type Derived[Value any] struct {
-	store *Store
-	work  Work[Value]
-	// last is the value of the last snapshot a reader met
-	last atomic.Pointer[derivation[Value]]
-}
-
-// Work works a value out from a snapshot at a moment, and says when it lapses: the zero time where it holds as long as
-// its snapshot.
-type Work[Value any] func(snapshot *Snapshot, moment time.Time) (Value, time.Time)
-
-// derivation is a value, the snapshot it was worked out from and when it lapses, the zero time where it never does.
-type derivation[Value any] struct {
-	snapshot *Snapshot
-	value    Value
-	lapses   time.Time
-}
-
-// Derive is a value the store's snapshots make, by the work that makes it.
-func Derive[Value any](store *Store, work Work[Value]) *Derived[Value] {
-	return &Derived[Value]{store: store, work: work, last: atomic.Pointer[derivation[Value]]{}}
-}
-
-// DeriveFromContent is a value the content of the store's snapshots makes alone, which holds as long as its snapshot:
-// the zero time (Work).
-func DeriveFromContent[Value any](store *Store, work func(*content.Snapshot) Value) *Derived[Value] {
-	return Derive(store, func(snapshot *Snapshot, _ time.Time) (Value, time.Time) { return work(snapshot.Content), time.Time{} })
-}
-
-// Current is the value of the store's current snapshot at a moment.
-//
-//wrapper:names the snapshot a reader meets, the store's current one, which Of is handed
-func (derived *Derived[Value]) Current(moment time.Time) Value {
-	return derived.Of(derived.store.Current(), moment)
-}
-
-// Of is the value of a snapshot at a moment, the one kept where it holds: a value worked out from a snapshot another
-// value is worked out from in turn reads the same snapshot, though the store swaps in another meanwhile. The value of
-// the snapshot asked for replaces the one kept, an older snapshot's too, so readers of two snapshots at once may work a
-// value out again; none is ever handed a value of another snapshot.
-func (derived *Derived[Value]) Of(snapshot *Snapshot, moment time.Time) Value {
-	found := derived.last.Load()
-	if found.holds(snapshot, moment) {
-		return found.value
-	}
-	value, lapses := derived.work(snapshot, moment)
-	worked := &derivation[Value]{snapshot: snapshot, value: value, lapses: lapses}
-	derived.last.CompareAndSwap(found, worked)
-	return worked.value
-}
-
-// holds is whether a derivation, none where nothing was worked out yet, is the value of a snapshot at a moment: worked
-// out from it, and not lapsed by then.
-func (found *derivation[Value]) holds(snapshot *Snapshot, moment time.Time) bool {
-	return found != nil && found.snapshot == snapshot && (found.lapses.IsZero() || moment.Before(found.lapses))
 }

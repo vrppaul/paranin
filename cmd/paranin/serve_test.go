@@ -18,27 +18,26 @@ import (
 )
 
 // A reload, asked by SIGHUP or by a change in the folders, takes good content and refuses content with faults,
-// keeping what the site served, and tells IndexNow's notifier of a reload that took alone; a stop then ends the site
-// cleanly. The log tells a reload taken, with what its content warns of, from one refused, by its level.
+// keeping what the site served; a stop then ends the site cleanly. The log tells a reload taken, with what its content
+// warns of, from one refused, by its level.
 func TestTheSiteAnswersItsSignals(test *testing.T) {
 	cases := []struct {
 		name        string
 		replacement string
 		ask         func(tested siteUnderTest)
 		wantName    string
-		wantTold    bool
 		wantLog     []slog.Level
 	}{
 		{
-			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantName: "Mira Other", wantTold: true,
+			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantName: "Mira Other",
 			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 		{
-			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantName: "Mira Example", wantTold: false,
+			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantName: "Mira Example",
 			wantLog: []slog.Level{slog.LevelWarn, slog.LevelError, slog.LevelInfo},
 		},
 		{
-			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantName: "Mira Other", wantTold: true,
+			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantName: "Mira Other",
 			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 	}
@@ -51,10 +50,10 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 				tested := testSite(test, folder)
 				fixtures.ReplaceIn(test, folder, "profile.yaml", "name: Mira Example", testCase.replacement)
 				code, seen := watchUntilStopped(tested, testCase.ask)
-				name, told := tested.running.store.Current().Content.Profile.Person.Name, len(tested.running.reloaded) > 0
-				if code != succeeded || name != testCase.wantName || told != testCase.wantTold || !slices.Equal(seen, testCase.wantLog) {
-					test.Errorf("exit %d with the name %q, logging %+v, IndexNow's notifier told %t; want exit %d with %q, logging %+v, told %t",
-						code, name, seen, told, succeeded, testCase.wantName, testCase.wantLog, testCase.wantTold)
+				name := tested.running.store.Current().Snapshot.Content.Profile.Person.Name
+				if code != succeeded || name != testCase.wantName || !slices.Equal(seen, testCase.wantLog) {
+					test.Errorf("exit %d with the name %q, logging %+v; want exit %d with %q, logging %+v",
+						code, name, seen, succeeded, testCase.wantName, testCase.wantLog)
 				}
 			})
 		})
@@ -202,8 +201,8 @@ type siteUnderTest struct {
 // testSite is a site on a folder of content and the build's and the cards' fixtures that listens nowhere, its reloads
 // and changes unbuffered so a test knows when one is taken.
 func testSite(test *testing.T, folder string) siteUnderTest {
-	store, err := release.Open(fixtureRelease(test, folder))
-	if err != nil {
+	store := release.NewStore(fixtureRelease(test, folder), false)
+	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
 	logger := slog.New(slog.DiscardHandler)
@@ -213,7 +212,6 @@ func testSite(test *testing.T, folder string) siteUnderTest {
 		store:       store,
 		servers:     []server{newServer(http.NotFoundHandler(), logger)},
 		reloads:     make(chan os.Signal),
-		reloaded:    make(chan struct{}, 1),
 		changes:     changes,
 		failures:    make(chan error, 1),
 		stopSignals: keepSignals,

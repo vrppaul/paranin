@@ -278,7 +278,7 @@ func check(contentFolder string, warned io.Writer) int {
 // checkRelease loads a release's folders as the site would, printing to warned what its content warns of where it
 // loads.
 func checkRelease(folders release.Folders, warned io.Writer) int {
-	loaded, err := release.Load(folders, time.Now())
+	loaded, _, err := release.Load(folders, time.Now())
 	if err == nil {
 		warn(warned, loaded.Content.Warnings, folders.Content)
 	}
@@ -461,26 +461,30 @@ func serve(asked servingAsked) int {
 	folders := asked.folders
 	// The watch looks before the first load, so a change made while the site starts is a change it sees
 	changes := release.Watch(stopping, folders.Paths(), lookInterval)
-	store, err := release.Open(folders)
-	if err != nil {
-		return refused(err, folders.Paths()...)
-	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	indexNowKey, err := indexNowKeyOf(asked.drafts)
 	if err != nil {
 		logger.Error("the IndexNow key is refused", errorKey, err)
 		return failed
 	}
+	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
+	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
 		HostKeyPath: fromEnvironment(hostKeyVariable, defaultHostKey), OpeningTimeout: openingTimeout,
-		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout, Drafts: asked.drafts,
+		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
 	}
-	// both hosts compose from one prepared content, so each snapshot's code is split once
-	prepared := release.DeriveFromContent(store, compose.Prepare)
-	sshServer, err := ssh.New(store, prepared, logger, settings)
+	sshServer, err := ssh.New(store, logger, settings)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
+	}
+	webServer := newServer(web.New(store, indexNowKey), logger)
+	var notifier *indexnow.Notifier
+	if indexNowKey != "" {
+		notifier = indexnow.New(store, logger, indexnow.Settings{Key: indexNowKey, Endpoint: indexNowEndpoint, Client: &http.Client{}})
+	}
+	if err := store.Open(); err != nil {
+		return refused(err, folders.Paths()...)
 	}
 	webAddress, sshAddress := fromEnvironment(webAddressVariable, defaultWebAddress), fromEnvironment(sshAddressVariable, defaultSSHAddress)
 	webListener, sshListener, err := listenAt(webAddress, sshAddress)
@@ -488,27 +492,22 @@ func serve(asked servingAsked) int {
 		logger.Error("the addresses cannot be listened at", errorKey, err)
 		return failed
 	}
-	webServer := newServer(web.New(store, prepared, asked.drafts, indexNowKey), logger)
 	servers := []server{webServer, sshServer}
-	// the notifier reads the store's current release as it wakes, so a wake still waiting stands for every reload after
-	// it, and one place is all a reload needs
-	reloaded := make(chan struct{}, 1)
 	running := serving{
 		logger:      logger,
 		store:       store,
 		servers:     servers,
 		reloads:     make(chan os.Signal, 1),
-		reloaded:    reloaded,
 		changes:     changes,
 		failures:    make(chan error, len(servers)),
 		stopSignals: stop,
 	}
 	signal.Notify(running.reloads, syscall.SIGHUP)
+	go store.Run(stopping, logger)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
-	if indexNowKey != "" {
-		notifier := indexnow.New(store, prepared, logger, indexnow.Settings{Key: indexNowKey, Endpoint: indexNowEndpoint, Client: &http.Client{}})
-		go notifier.Run(stopping, reloaded)
+	if notifier != nil {
+		go notifier.Run(stopping)
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, cardsKey, folders.Cards,
 		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "")
@@ -530,7 +529,7 @@ func indexNowKeyOf(drafts bool) (string, error) {
 
 // logWarnings logs what the content served holds wrong that refuses nothing, where it holds any.
 func (running serving) logWarnings() {
-	if warnings := running.store.Current().Content.Warnings; len(warnings) > 0 {
+	if warnings := running.store.Current().Snapshot.Content.Warnings; len(warnings) > 0 {
 		running.logger.Warn("the content warns, refusing nothing", warningsKey, warnings.Error())
 	}
 }
@@ -584,8 +583,6 @@ type serving struct {
 	store   *release.Store
 	servers []server
 	reloads chan os.Signal
-	// reloaded tells IndexNow's notifier, where one runs, that a reload took
-	reloaded chan<- struct{}
 	// changes says the folders changed and held still, as the release's watch saw them
 	changes  <-chan struct{}
 	failures chan error
@@ -621,7 +618,6 @@ func (running serving) reload() {
 		return
 	}
 	running.logger.Info("the release is loaded again")
-	release.SendUnlessWaiting(running.reloaded)
 	running.logWarnings()
 }
 

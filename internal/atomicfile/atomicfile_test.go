@@ -1,0 +1,73 @@
+package atomicfile
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// The names and words of the files a test writes.
+const (
+	fileName   = "page.txt"
+	oldText    = "old"
+	newText    = "new"
+	insideName = "inside.txt"
+	insideText = "inside"
+	// askedMode is a mode no umask of a usual kind changes: the owner alone reads and writes
+	askedMode os.FileMode = 0o600
+)
+
+// openedRoot is the root of a folder of the test.
+func openedRoot(test *testing.T) (*os.Root, string) {
+	folder := test.TempDir()
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		test.Fatalf("OpenRoot(%q) = %v, want a root", folder, err)
+	}
+	test.Cleanup(func() { _ = root.Close() })
+	return root, folder
+}
+
+// A file replaced is the text written whole, in the mode asked, with no leftover beside it.
+func TestAFileIsReplacedWholeWithNoLeftover(test *testing.T) {
+	root, folder := openedRoot(test)
+	if err := os.WriteFile(filepath.Join(folder, fileName), []byte(oldText), FileMode); err != nil {
+		test.Fatalf("write the old file: %v", err)
+	}
+	if err := Replace(root, fileName, []byte(newText), askedMode); err != nil {
+		test.Fatalf("Replace = %v, want the file replaced", err)
+	}
+	got, err := os.ReadFile(filepath.Join(folder, fileName))
+	if err != nil || string(got) != newText {
+		test.Errorf("the file holds %q, %v; want %q", got, err, newText)
+	}
+	if status, err := os.Stat(filepath.Join(folder, fileName)); err != nil || status.Mode().Perm() != askedMode {
+		test.Errorf("the file has the mode %v, %v; want %v", status, err, askedMode)
+	}
+	if _, err := os.Stat(filepath.Join(folder, Leftover(fileName))); !os.IsNotExist(err) {
+		test.Errorf("a leftover stands beside the file after the replace: %v, want none", err)
+	}
+}
+
+// A write that cannot take the file's place leaves what stood there whole and leaves no leftover. Here a folder holding
+// a file stands in the file's place, which no rename can take.
+func TestAFailedReplaceLeavesWhatStoodWholeAndNoLeftover(test *testing.T) {
+	root, folder := openedRoot(test)
+	standing := filepath.Join(folder, fileName)
+	if err := os.Mkdir(standing, FolderMode); err != nil {
+		test.Fatalf("make the folder in the file's place: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(standing, insideName), []byte(insideText), FileMode); err != nil {
+		test.Fatalf("write a file in it: %v", err)
+	}
+	if err := Replace(root, fileName, []byte(newText), FileMode); err == nil {
+		test.Fatalf("Replace over a folder holding a file = nil, want a fault")
+	}
+	kept, err := os.ReadFile(filepath.Join(standing, insideName))
+	if err != nil || string(kept) != insideText {
+		test.Errorf("what stood in the file's place holds %q, %v; want %q whole", kept, err, insideText)
+	}
+	if _, err := os.Stat(filepath.Join(folder, Leftover(fileName))); !os.IsNotExist(err) {
+		test.Errorf("a leftover stands beside after the failed replace: %v, want none", err)
+	}
+}

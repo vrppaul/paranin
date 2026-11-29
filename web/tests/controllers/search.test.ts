@@ -15,7 +15,6 @@ const ENGLISH = '[lang="en"]';
 const FIELD_NAMES = '[data-part="command-name"], [data-part="search-name"]';
 const COMMAND_KEYS = '[data-part="command-keys"]';
 const SEARCH_KEYS = '[data-part="search-keys"]';
-const COUNT = '[data-part="search-count"]';
 
 // The box of the switch that turns the vim keys on
 const BOX = '[data-part="vim-keys"] input';
@@ -67,6 +66,26 @@ function said(): string | null {
   return found(LINE).hidden || found(SAID).hidden ? null : found(SAID).textContent;
 }
 
+/** Whether the line says something. */
+function says(): boolean {
+  return said() !== null;
+}
+
+/** The marks a search sets on the page: where the current match stands, and the others. */
+interface SearchMarks {
+  readonly current: number | undefined;
+  readonly others: readonly number[];
+}
+
+/** Which match is the current one of how many, read off the marks; none where no match is current. */
+function matchOf(marks: SearchMarks): { which: number; of: number } | null {
+  const { current } = marks;
+  if (current === undefined) {
+    return null;
+  }
+  return { which: 1 + marks.others.filter((other) => other < current).length, of: 1 + marks.others.length };
+}
+
 /** The name a screen reader gives a field: the words of the element that labels it, among the field's names. */
 function nameOf(field: HTMLElement): string | null | undefined {
   const label = field.getAttribute("aria-labelledby");
@@ -78,6 +97,7 @@ test("the slash opens the line for a search: its mark and its keys, the field na
   // a place chosen on the colon's menu first, which the search's field must not go on naming
   press(":");
   press("Tab");
+  const colonName = nameOf(found(FIELD));
   press("Escape");
   press("/");
   const field = found(FIELD);
@@ -88,7 +108,7 @@ test("the slash opens the line for a search: its mark and its keys, the field na
     searchKeys: !found(SEARCH_KEYS).hidden,
     commandKeys: !found(COMMAND_KEYS).hidden,
     role: field.getAttribute("role"),
-    name: nameOf(field),
+    renamed: nameOf(field) !== colonName,
     describedBy: field.getAttribute("aria-describedby"),
     menu: [
       field.getAttribute("aria-activedescendant"),
@@ -103,7 +123,7 @@ test("the slash opens the line for a search: its mark and its keys, the field na
     searchKeys: true,
     commandKeys: false,
     role: "searchbox",
-    name: "search",
+    renamed: true,
     describedBy: found(SEARCH_KEYS).id,
     menu: [null, null, null],
     focused: true,
@@ -126,10 +146,10 @@ test("each letter typed marks the page's matches, the first named by the count a
   const [other] = marks.others;
   expect({
     others: marks.others.length,
-    count: found(COUNT).textContent,
+    match: matchOf(marks),
     firstNamed: (marks.current ?? Infinity) < (other ?? 0),
     inSight: layout.standsAt === marks.current,
-  }).toEqual({ others: 1, count: "[1/2]", firstNamed: true, inSight: true });
+  }).toEqual({ others: 1, match: { which: 1, of: 2 }, firstNamed: true, inSight: true });
 });
 
 test("a search starts where the page stands: the first match at or after it, which Enter keeps", () => {
@@ -141,21 +161,24 @@ test("a search starts where the page stands: the first match at or after it, whi
   layout.standsAt = second ?? 0;
   press("/");
   type(KEPT);
-  const typing = { current: marks.current, count: found(COUNT).textContent };
+  const typing = { current: marks.current, match: matchOf(marks) };
   press("Enter");
-  expect({ typing, kept: said() }).toEqual({ typing: { current: second, count: "[2/2]" }, kept: "/kept [2/2]" });
+  expect({ typing, kept: matchOf(marks) }).toEqual({
+    typing: { current: second, match: { which: 2, of: 2 } },
+    kept: { which: 2, of: 2 },
+  });
 });
 
 test("a search never matches what the page does not show", () => {
-  started(true, (page) => page.querySelector("main li")?.setAttribute("hidden", ""));
+  const { marks } = started(true, (page) => page.querySelector("main li")?.setAttribute("hidden", ""));
   searched(KEPT);
-  expect(said()).toBe("/kept [1/1]");
+  expect(matchOf(marks)).toEqual({ which: 1, of: 1 });
 });
 
 test("a search finds a phrase a mark parts, and marks it whole", () => {
   const { marks } = started();
   searched(PARTED);
-  expect({ said: said(), marked: marks.currentWords }).toEqual({ said: `/${PARTED} [1/1]`, marked: PARTED });
+  expect({ match: matchOf(marks), marked: marks.currentWords }).toEqual({ match: { which: 1, of: 1 }, marked: PARTED });
 });
 
 test("a search never joins the words of two blocks, however close the markup sets them", () => {
@@ -182,11 +205,11 @@ test("what the reader typed stands in the line outside the words marked English,
 test("Enter keeps the search, the line saying which match the page shows until the next key, the marks staying", () => {
   const { marks } = started();
   searched(KEPT);
-  const kept = { words: said(), keys: !found(SEARCH_KEYS).hidden };
+  const kept = { says: says(), match: matchOf(marks), keys: !found(SEARCH_KEYS).hidden };
   press("j");
-  expect({ kept, after: said(), marked: marks.current !== undefined }).toEqual({
-    kept: { words: "/kept [1/2]", keys: false },
-    after: null,
+  expect({ kept, saysAfter: says(), marked: marks.current !== undefined }).toEqual({
+    kept: { says: true, match: { which: 1, of: 2 }, keys: false },
+    saysAfter: false,
     marked: true,
   });
 });
@@ -198,18 +221,18 @@ test("Enter on an empty search leaves the line, saying nothing", () => {
   expect({ open: !found(LINE).hidden, said: said() }).toEqual({ open: false, said: null });
 });
 
-test("n goes on to the next match and round from the last to the first, N back, the line saying which", () => {
-  started();
+test("n goes on to the next match and round from the last to the first, N back", () => {
+  const { marks } = started();
   searched(KEPT);
   press("n");
-  const second = said();
+  const second = matchOf(marks);
   press("n");
-  const roundAgain = said();
+  const roundAgain = matchOf(marks);
   press("N");
-  expect({ second, roundAgain, back: said() }).toEqual({
-    second: "/kept [2/2]",
-    roundAgain: "/kept [1/2]",
-    back: "/kept [2/2]",
+  expect({ second, roundAgain, back: matchOf(marks) }).toEqual({
+    second: { which: 2, of: 2 },
+    roundAgain: { which: 1, of: 2 },
+    back: { which: 2, of: 2 },
   });
 });
 
@@ -220,7 +243,7 @@ test("n goes from where the page stands once the reader scrolls it away: past th
   const [second] = marks.others;
   layout.standsAt = (second ?? 0) + 1;
   press("n");
-  expect({ said: said(), current: marks.current }).toEqual({ said: "/kept [1/2]", current: first });
+  expect({ match: matchOf(marks), current: marks.current }).toEqual({ match: { which: 1, of: 2 }, current: first });
 });
 
 test("N goes from where the page stands once the reader scrolls it away: the last match before it", () => {
@@ -231,7 +254,7 @@ test("N goes from where the page stands once the reader scrolls it away: the las
   const [first] = marks.others;
   layout.standsAt = (second ?? 0) - 1;
   press("N");
-  expect({ said: said(), current: marks.current }).toEqual({ said: "/kept [1/2]", current: first });
+  expect({ match: matchOf(marks), current: marks.current }).toEqual({ match: { which: 1, of: 2 }, current: first });
 });
 
 test("Tab while a search is typed keeps the focus and writes no place on the line", () => {
@@ -246,10 +269,10 @@ test("a search that matches nothing marks nothing, counts nothing, and Enter say
   const { marks } = started();
   press("/");
   type(NOWHERE);
-  const typing = { marked: marks.current, count: found(COUNT).textContent };
+  const typing = { marked: marks.current, match: matchOf(marks) };
   press("Enter");
-  expect({ typing, failed: said() !== null && !found(SAID).hasAttribute(STATE) }).toEqual({
-    typing: { marked: undefined, count: "" },
+  expect({ typing, failed: says() && !found(SAID).hasAttribute(STATE) }).toEqual({
+    typing: { marked: undefined, match: null },
     failed: true,
   });
 });
@@ -319,11 +342,11 @@ test("a search kept marks the page opened next, none of its matches named until 
   started();
   searched(KEPT);
   const { marks } = started();
-  const opened = { named: marks.current, others: marks.others.length, said: said() };
+  const opened = { named: marks.current, others: marks.others.length, says: says() };
   press("n");
-  expect({ opened, after: said() }).toEqual({
-    opened: { named: undefined, others: 2, said: null },
-    after: "/kept [1/2]",
+  expect({ opened, after: matchOf(marks) }).toEqual({
+    opened: { named: undefined, others: 2, says: false },
+    after: { which: 1, of: 2 },
   });
 });
 

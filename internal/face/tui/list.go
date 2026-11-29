@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 )
 
@@ -136,13 +137,13 @@ func (layout layout) blogHead(head document.Head, column int) []line {
 	return besideLines(letters, column+nameGap, right)
 }
 
-// waysLines are the ways the list is grouped (compose.Frame.Groupings), after the site's word before them, the
+// waysLines are the ways the list is grouped (compose.Groupings), after the site's word before them, the
 // grouping shown chosen, a filtered list's the one it filters; then its filters, the tags of the posts it lists; the
 // filters on lines of their own where both do not fit a line. Each way and each filter opens the list it leads to.
 func (layout layout) waysLines(head document.Head) []line {
 	grouped, _ := head.Page.Unfiltered()
 	grouping := []word{wordOf(layout.siteWords.Words.By, kindMuted)}
-	for _, way := range layout.siteWords.Groupings() {
+	for _, way := range compose.Groupings(layout.siteWords.Words) {
 		shown := kindText
 		if way.List == grouped {
 			shown = kindChosen

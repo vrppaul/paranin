@@ -105,7 +105,7 @@ func frameOf(site routes.Site, build *assets.Build, composed compose.Frame) fram
 		start:     routes.Reference(document.PageOf(document.PageResume), routes.FormatChosen),
 		folders:   foldersOf(site),
 		blogList:  document.PageOf(document.PageBlog).InLanguage(composed.Words.Translation()),
-		groupings: composed.Groupings(),
+		groupings: compose.Groupings(composed.Words),
 	}
 }
 

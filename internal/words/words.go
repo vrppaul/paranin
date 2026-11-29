@@ -26,32 +26,28 @@ type Words struct {
 	// tag is the language the words are written in, as BCP 47 writes it, which the catalogue's file is named by
 	tag string
 
-	// The résumé: its sections' titles and the index's, the greeting before the author's name, the labels of the ways
-	// to reach the author, of what gets a project and of what tells about it, the links to its newest release and its
-	// history, the heading over a project's other projects and the way to them all, the experience end's row of
-	// projects and the line over its blog, the word over where to write to the author, the end of what still goes on,
-	// how long a skill was used on the side or is still being learnt, the gap a role's technologies stand as where no
-	// skill names its company, and the way back to every role from the experience filtered by a technology
-	About              string `yaml:"about"`
-	Greeting           string `yaml:"greeting"`
-	Experience         string `yaml:"experience"`
-	Projects           string `yaml:"projects"`
-	Skills             string `yaml:"skills"`
-	Mail               string `yaml:"mail"`
-	SSH                string `yaml:"ssh"`
-	Repository         string `yaml:"repository"`
-	Install            string `yaml:"install"`
-	Stack              string `yaml:"stack"`
-	Release            string `yaml:"release"`
-	Latest             string `yaml:"latest"`
-	Changelog          string `yaml:"changelog"`
-	Licence            string `yaml:"licence"`
-	OtherProjects      string `yaml:"other_projects"`
-	AllProjects        string `yaml:"all_projects"`
-	EndProjects        string `yaml:"end_projects"`
-	EndBlogLine        string `yaml:"end_blog_line"`
-	Contact            string `yaml:"contact"`
-	Present            string `yaml:"present"`
+	// The résumé's words
+	About         string `yaml:"about"`
+	Greeting      string `yaml:"greeting"`
+	Experience    string `yaml:"experience"`
+	Projects      string `yaml:"projects"`
+	Skills        string `yaml:"skills"`
+	Mail          string `yaml:"mail"`
+	SSH           string `yaml:"ssh"`
+	Repository    string `yaml:"repository"`
+	Install       string `yaml:"install"`
+	Stack         string `yaml:"stack"`
+	Release       string `yaml:"release"`
+	Latest        string `yaml:"latest"`
+	Changelog     string `yaml:"changelog"`
+	Licence       string `yaml:"licence"`
+	OtherProjects string `yaml:"other_projects"`
+	AllProjects   string `yaml:"all_projects"`
+	EndProjects   string `yaml:"end_projects"`
+	EndBlogLine   string `yaml:"end_blog_line"`
+	Contact       string `yaml:"contact"`
+	Present       string `yaml:"present"`
+	// Side is how long a skill was used, where it was used on the side
 	Side               string `yaml:"side"`
 	Learning           string `yaml:"learning"`
 	TechnologiesToFill string `yaml:"technologies_to_fill"`
@@ -61,9 +57,7 @@ type Words struct {
 	ReadMore           Phrase `yaml:"read_more"`
 	Hide               string `yaml:"hide"`
 
-	// The page's frame: the theme button, a command's button that copies it, the first screen's button that writes to
-	// the author, a project's clip's button, what each way a terminal reaches the site gives, and the line of the page
-	// of an address of no page, round the site's host
+	// The words of the frame round every page
 	DarkTheme     string `yaml:"dark_theme"`
 	Copy          string `yaml:"copy"`
 	Copied        string `yaml:"copied"`
@@ -77,10 +71,7 @@ type Words struct {
 	ReadingGives  string `yaml:"reading_gives"`
 	CheckAddress  Phrase `yaml:"check_address"`
 
-	// A post: the blog's session, the labels of a post's facts, what a draft's version says it is, a code block's
-	// button and its toast, and the series and the panes at its foot: a part's place in its series and where it stands
-	// for the reader, the panes' headings, each side's name and what a side with none says, the word before where the
-	// post is discussed, and the name of its outline
+	// A post's words, its series' and the panes' at its foot
 	Blog       string      `yaml:"blog"`
 	Version    string      `yaml:"version"`
 	Draft      string      `yaml:"draft"`
@@ -106,13 +97,11 @@ type Words struct {
 	Discuss    string      `yaml:"discuss"`
 	Contents   string      `yaml:"contents"`
 
-	// The blog's list: the line it opens with, its window, the way to it beside a post's other posts, the word before
-	// how it groups its posts, its groupings by year and by series, its group of the posts in no series, how many posts
-	// a group holds and how many of a series' parts are out, its name in a grouping, the filter of a list filtered by a
-	// tag and that filter as the way back to the whole list, and the titles of the blog's feed and of a series'
-	BlogLine       string      `yaml:"blog_line"`
-	ListWindow     string      `yaml:"list_window"`
-	AllPosts       string      `yaml:"all_posts"`
+	// The blog's list's words and its feeds' titles
+	BlogLine   string `yaml:"blog_line"`
+	ListWindow string `yaml:"list_window"`
+	AllPosts   string `yaml:"all_posts"`
+	// By is the word before how the blog's list groups its posts: "by years"
 	By             string      `yaml:"by"`
 	Years          string      `yaml:"years"`
 	SeriesGrouping string      `yaml:"series_grouping"`
@@ -125,27 +114,26 @@ type Words struct {
 	BlogFeed       Phrase      `yaml:"blog_feed"`
 	SeriesFeed     PhraseOfTwo `yaml:"series_feed"`
 
-	// A post's versions: the title of the window that lists them, the words that mark the current one and the one
-	// read, what an older one says of the newer, and what a translation older than its original says of it
+	// The words of a post's versions and of a translation older than its original
 	Versions     string `yaml:"versions"`
 	Current      string `yaml:"current"`
 	VersionRead  string `yaml:"version_read"`
 	NewerVersion Phrase `yaml:"newer_version"`
 	Outdated     string `yaml:"outdated"`
 
-	// The language: the label of a post's language, the locale Open Graph marks a page in, language_TERRITORY, and the
-	// months' names as a day writes them, 21 Nov 2026
+	// The language's own words
 	Language string `yaml:"language"`
-	Locale   string `yaml:"locale"`
-	Months   Months `yaml:"months"`
+	// Locale is the locale Open Graph marks a page in, language_TERRITORY
+	Locale string `yaml:"locale"`
+	Months Months `yaml:"months"`
 
-	// The manual's own words, as man-pages(7) names them: the section its pages stand in, the names of the sections each
-	// opens with and of the notes it ends with; and the word in a widget's edge that says it runs
+	// The manual's own words, as man-pages(7) names them
 	ManualSection     string `yaml:"manual_section"`
 	ManualName        string `yaml:"manual_name"`
 	ManualDescription string `yaml:"manual_description"`
 	ManualNotes       string `yaml:"manual_notes"`
-	Live              string `yaml:"live"`
+	// Live is the word in a widget's edge that says it runs
+	Live string `yaml:"live"`
 }
 
 // Tag is the tag of the language the words are written in, as BCP 47 writes it: "en".

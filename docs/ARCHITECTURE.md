@@ -524,7 +524,7 @@ and web routes.
   tag. A frame names its language once, as a page does, by its words
   (`words.Words.Translation`, `document.Untranslated` for the site's own),
   which each host keys its frames by and its list's groupings are worked
-  out from (`Frame.Groupings`). Every frame holds the one list of the
+  out from (`compose.Groupings`). Every frame holds the one list of the
   pages `:e` opens in every language (`Frame.Pages`), so the page's `:e`
   and the TUI's open the same pages, and the page names each language's
   blog folder (`routes.Site.BlogFolders`). The hosts draw each blog in its

@@ -133,15 +133,8 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 	}
 }
 
-// Groupings are the ways the blog's list groups its posts in the frame's language: by year, then by series.
-//
-//wrapper:names the groupings a face reads off the frame it holds, where compose reads them off a blog's words
-func (frame Frame) Groupings() []Grouping {
-	return groupingsOf(frame.Words)
-}
-
-// groupingsOf are the ways the blog's list groups its posts in a language's words: by year, then by series.
-func groupingsOf(siteWords words.Words) []Grouping {
+// Groupings are the ways the blog's list groups its posts in a language's words: by year, then by series.
+func Groupings(siteWords words.Words) []Grouping {
 	translation := siteWords.Translation()
 	byYear, bySeries := document.PageOf(document.PageBlog).InLanguage(translation), document.PageOf(document.PageBlogSeries).InLanguage(translation)
 	return []Grouping{{Words: siteWords.Years, List: byYear}, {Words: siteWords.SeriesGrouping, List: bySeries}}
@@ -188,16 +181,11 @@ func (frame Frame) PartOf(number, parts int) string {
 	return frame.Words.PartOf.Fill(strconv.Itoa(number), strconv.Itoa(parts))
 }
 
-// Part is a part of a series by its number: "part 4".
-func (frame Frame) Part(number int) string {
-	return frame.Words.Part.Fill(strconv.Itoa(number))
-}
-
 // PaneName is the name set into the top edge of a side of a post's foot holding a neighbour: the neighbour's part,
 // where it is one of a series, "part 4"; else the side's own name, "older".
 func (frame Frame) PaneName(side SideWords, neighbour *document.Neighbour) string {
 	if neighbour != nil && neighbour.Part > 0 {
-		return frame.Part(neighbour.Part)
+		return frame.Words.Part.Fill(strconv.Itoa(neighbour.Part))
 	}
 	return side.Name
 }
@@ -252,7 +240,7 @@ func editedPages(snapshot *content.Snapshot, blogs []blog) []OpenedPage {
 // filters, which :e opens though Tab offers none.
 func blogPages(read blog) []OpenedPage {
 	pages := []OpenedPage{}
-	for _, grouping := range groupingsOf(read.words) {
+	for _, grouping := range Groupings(read.words) {
 		pages = append(pages, openedPage(grouping.List, routes.Path(grouping.List, routes.FormatChosen), document.PlaceList, true))
 	}
 	for _, post := range read.newest {

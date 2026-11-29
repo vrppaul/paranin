@@ -105,7 +105,7 @@ func (read blog) postFilters(post content.Post) []document.Filter {
 // first, by its title and its description.
 func blogListings(read blog, words words.Words) []document.Listing {
 	listings := []document.Listing{}
-	for _, grouping := range groupingsOf(read.words) {
+	for _, grouping := range Groupings(read.words) {
 		head := read.listHead(grouping.List, nil, words)
 		title := words.GroupedList.Fill(document.PlainText(head.Title), grouping.Words)
 		listings = append(listings, document.Listing{Target: head.Page, Title: textSpans(title), Note: head.Description})

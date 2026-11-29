@@ -100,3 +100,48 @@ outdated: старше оригинала
 live: вживую
 based_in: "Живу в {}"
 check_address: "Проверьте адрес или начните с {}."
+contact_title: напишите мне
+contact_lead: "Напишите мне на {}."
+contact_form_lead: "Напишите мне здесь или на {}."
+contact_description: Напишите мне о работе или проекте через эту форму или по почте.
+form_privacy: Читаю только я. Письмо хранится год.
+form_busy: Отправляю…
+form_sent: "Отправлено. Отвечу на {}."
+form_not_sent: "Не отправлено. Попробуйте ещё раз или напишите на {}."
+form_next: Дальше
+form_skip: Пропустить
+form_send: Отправить
+form_optional: по желанию
+form_skipped: пропущено
+form_mail_label: почта
+form_mail_question: Куда мне ответить?
+form_mail_hint: Только чтобы ответить вам.
+form_name_label: имя
+form_name_question: Как к вам обращаться?
+form_name_hint: Хватит имени.
+form_about_label: о чём
+form_about_question: О чём письмо?
+form_about_hint: Выберите ближайшее.
+form_salary_label: зарплата
+form_salary_question: Какую зарплату вы предлагаете?
+form_salary_hint: "Вилка за период: {}. Пропустите, если не уверены."
+form_message_label: письмо
+form_message_question: Что вы хотите сказать?
+form_message_hint: Хватит пары строк.
+form_currency_label: в
+form_salary_range: "{}–{}"
+form_salary_open: "{}+"
+form_salary_thousands: "{} тыс."
+form_mail_missing: Напишите почту, на которую я отвечу.
+form_mail_malformed: Почта выглядит неверно. Проверьте опечатки.
+form_mail_too_long: Почта слишком длинная. Укажите короче.
+form_name_malformed: Напишите имя в одну строку, без особых символов.
+form_name_too_long: Имя слишком длинное. Сократите его.
+form_about_not_a_choice: Выберите один из вариантов.
+form_salary_malformed: Выберите одну из вилок.
+form_salary_not_a_choice: Выберите одну из вилок.
+form_currency_missing: Выберите валюту зарплаты.
+form_currency_not_a_choice: Выберите одну из валют.
+form_message_missing: Напишите письмо.
+form_message_malformed: В письме есть символ, который я не могу показать. Уберите его.
+form_message_too_long: Письмо слишком длинное. Сократите его.

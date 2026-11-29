@@ -97,3 +97,48 @@ outdated: older than the original
 live: live
 based_in: "Based in {}"
 check_address: "Check the address, or start from {}."
+contact_title: write me
+contact_lead: "Write to me at {}."
+contact_form_lead: "Write to me here, or at {}."
+contact_description: Write to me about a role, a contract or a project, by this form or by mail.
+form_privacy: Only I read it. It is kept a year.
+form_busy: Sending…
+form_sent: "Sent. I will answer at {}."
+form_not_sent: "Not sent. Try again, or write to me at {}."
+form_next: Next
+form_skip: Skip
+form_send: Send
+form_optional: optional
+form_skipped: skipped
+form_mail_label: mail
+form_mail_question: Where can I answer?
+form_mail_hint: I use it to answer you, nothing else.
+form_name_label: name
+form_name_question: What should I call you?
+form_name_hint: A first name is enough.
+form_about_label: about
+form_about_question: What is it about?
+form_about_hint: Pick the closest one.
+form_salary_label: salary
+form_salary_question: What salary do you offer?
+form_salary_hint: "Brackets are per {}. Skip it if you are not sure."
+form_message_label: message
+form_message_question: What do you want to say?
+form_message_hint: A few lines are enough.
+form_currency_label: in
+form_salary_range: "{}–{}"
+form_salary_open: "{}+"
+form_salary_thousands: "{}k"
+form_mail_missing: Write the mail I can answer at.
+form_mail_malformed: This mail does not look right. Check it for a typo.
+form_mail_too_long: This mail is too long. Use a shorter one.
+form_name_malformed: Write the name on one line, with no special characters.
+form_name_too_long: This name is too long. Shorten it.
+form_about_not_a_choice: Choose one of the options.
+form_salary_malformed: Choose one of the brackets.
+form_salary_not_a_choice: Choose one of the brackets.
+form_currency_missing: Choose a currency for the salary.
+form_currency_not_a_choice: Choose one of the currencies.
+form_message_missing: Write your message.
+form_message_malformed: The message holds a character I cannot show. Remove it.
+form_message_too_long: This message is too long. Shorten it.

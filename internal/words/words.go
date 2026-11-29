@@ -125,6 +125,61 @@ type Words struct {
 	Locale string `yaml:"locale"`
 	Months Months `yaml:"months"`
 
+	// The contact page. ContactFormLead is the lead of a face that draws the form; ContactLead, of every face.
+	ContactTitle       string `yaml:"contact_title"`
+	ContactLead        Phrase `yaml:"contact_lead"`
+	ContactFormLead    Phrase `yaml:"contact_form_lead"`
+	ContactDescription string `yaml:"contact_description"`
+
+	// The contact form.
+	FormPrivacy  string `yaml:"form_privacy"`
+	FormBusy     string `yaml:"form_busy"`
+	FormSent     Phrase `yaml:"form_sent"`
+	FormNotSent  Phrase `yaml:"form_not_sent"`
+	FormNext     string `yaml:"form_next"`
+	FormSkip     string `yaml:"form_skip"`
+	FormSend     string `yaml:"form_send"`
+	FormOptional string `yaml:"form_optional"`
+	FormSkipped  string `yaml:"form_skipped"`
+
+	// The form's questions: each one's label, the question asked and its hint, which the salary's names its period in.
+	FormMailLabel       string `yaml:"form_mail_label"`
+	FormMailQuestion    string `yaml:"form_mail_question"`
+	FormMailHint        string `yaml:"form_mail_hint"`
+	FormNameLabel       string `yaml:"form_name_label"`
+	FormNameQuestion    string `yaml:"form_name_question"`
+	FormNameHint        string `yaml:"form_name_hint"`
+	FormAboutLabel      string `yaml:"form_about_label"`
+	FormAboutQuestion   string `yaml:"form_about_question"`
+	FormAboutHint       string `yaml:"form_about_hint"`
+	FormSalaryLabel     string `yaml:"form_salary_label"`
+	FormSalaryQuestion  string `yaml:"form_salary_question"`
+	FormSalaryHint      Phrase `yaml:"form_salary_hint"`
+	FormMessageLabel    string `yaml:"form_message_label"`
+	FormMessageQuestion string `yaml:"form_message_question"`
+	FormMessageHint     string `yaml:"form_message_hint"`
+	// FormCurrencyLabel stands before the salary's currencies.
+	FormCurrencyLabel string `yaml:"form_currency_label"`
+	// The salary's brackets as they are written.
+	FormSalaryRange     PhraseOfTwo `yaml:"form_salary_range"`
+	FormSalaryOpen      Phrase      `yaml:"form_salary_open"`
+	FormSalaryThousands Phrase      `yaml:"form_salary_thousands"`
+
+	// What is wrong with a field of a letter, by field and kind.
+	FormMailMissing        string `yaml:"form_mail_missing"`
+	FormMailMalformed      string `yaml:"form_mail_malformed"`
+	FormMailTooLong        string `yaml:"form_mail_too_long"`
+	FormNameMalformed      string `yaml:"form_name_malformed"`
+	FormNameTooLong        string `yaml:"form_name_too_long"`
+	FormAboutNotAChoice    string `yaml:"form_about_not_a_choice"`
+	FormSalaryMalformed    string `yaml:"form_salary_malformed"`
+	FormSalaryNotAChoice   string `yaml:"form_salary_not_a_choice"`
+	FormCurrencyMissing    string `yaml:"form_currency_missing"`
+	FormCurrencyNotAChoice string `yaml:"form_currency_not_a_choice"`
+	FormMessageMissing     string `yaml:"form_message_missing"`
+	FormMessageMalformed   string `yaml:"form_message_malformed"`
+	FormMessageTooLong     string `yaml:"form_message_too_long"`
+
 	// The man page, named as man-pages(7) names its parts.
 	ManualSection     string `yaml:"manual_section"`
 	ManualName        string `yaml:"manual_name"`

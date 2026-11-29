@@ -23,29 +23,27 @@ type CountOfTwo struct {
 	counted
 }
 
-// counted is a count's texts by the plural form each is written for, with the line each is written on, and the
-// language whose rule picks a number's form, which the count is bound to once its catalogue is decoded.
+// counted is a count's texts by the plural form each is written for, and the language whose rule picks a number's
+// form.
 type counted struct {
 	forms   []writtenForm
 	plurals language.Tag
-	line    int
 }
 
-// writtenForm is a count's text for one plural form, and the line it is written on.
+// writtenForm is a count's text for one plural form.
 type writtenForm struct {
 	form pluralForm
 	text string
-	line int
 }
 
-// UnmarshalYAML reads a count of one place as its catalogue writes it.
-func (count *Count) UnmarshalYAML(node *yaml.Node) error {
-	return count.decode(node, onePlace)
+// decodeIn reads a count of one place as its catalogue writes it, held to its language's plural rule.
+func (count *Count) decodeIn(node *yaml.Node, plurals language.Tag) refusals {
+	return count.decode(node, plurals, onePlace)
 }
 
-// UnmarshalYAML reads a count of two places as its catalogue writes it.
-func (count *CountOfTwo) UnmarshalYAML(node *yaml.Node) error {
-	return count.decode(node, twoPlaces)
+// decodeIn reads a count of two places as its catalogue writes it, held to its language's plural rule.
+func (count *CountOfTwo) decodeIn(node *yaml.Node, plurals language.Tag) refusals {
+	return count.decode(node, plurals, twoPlaces)
 }
 
 // Of is the count as its language writes a number, in the form its plural rule gives the number.
@@ -69,36 +67,45 @@ func (count counted) textFor(number int) string {
 	return ""
 }
 
-// decode reads a count as a catalogue writes it: a text under each form's name CLDR gives, each with a place for each
-// of its values; a refusal where it is no mapping of texts, a form CLDR does not name, or a text of a form refused.
-func (count *counted) decode(node *yaml.Node, places int) error {
-	count.line = node.Line
+// decode reads a count as a catalogue writes it in a language: a text under each form the language's rule gives a
+// whole number and under no other, each with a place for each of its values; the refusals where it is no mapping of
+// texts, a form is left out, stray or written twice, or a form's text is refused. A count refused takes no texts, so
+// no reader picks a form of it.
+func (count *counted) decode(node *yaml.Node, plurals language.Tag, places int) refusals {
+	whole := wholeForms(plurals)
 	if node.Kind != yaml.MappingNode {
-		return refusals{{within: "", line: 0, kind: FaultNotACount, problem: fmt.Sprintf(formsProblem, formNames(pluralForms()))}}
+		return refusals{{within: "", line: 0, kind: FaultNotACount, problem: fmt.Sprintf(formsProblem, formNames(whole))}}
 	}
-	refused := refusals{}
 	written, again := writtenKeys(node)
+	refused := refusals{}
 	for _, pair := range again {
-		refused = append(refused, refusal{within: formPlace(pair.name), line: pair.key.Line, kind: FaultNamedTwice, problem: namedTwiceProblem})
+		refused = append(refused, refusal{within: formJoint + pair.name, line: pair.key.Line, kind: FaultNamedTwice, problem: namedTwiceProblem})
 	}
+	forms, named := []writtenForm{}, []pluralForm{}
 	for _, pair := range written {
-		within := formPlace(pair.name)
+		within := formJoint + pair.name
 		form, isNamed := pluralFormNamed(pair.name)
 		var text string
 		switch {
-		case !isNamed:
-			refused = append(refused, refusal{within: within, line: pair.key.Line, kind: FaultStrayForm, problem: fmt.Sprintf(strayFormProblem, formNames(pluralForms()))})
+		case !isNamed || !slices.Contains(whole, form):
+			refused = append(refused, refusal{within: within, line: pair.key.Line, kind: FaultStrayForm, problem: fmt.Sprintf(strayFormProblem, formNames(whole))})
 		case pair.value.Decode(&text) != nil:
+			named = append(named, form)
 			refused = append(refused, refusal{within: within, line: pair.value.Line, kind: FaultNotText, problem: textProblem})
 		default:
-			count.forms = append(count.forms, writtenForm{form: form, text: text, line: pair.value.Line})
+			named, forms = append(named, form), append(forms, writtenForm{form: form, text: text})
 			refused = appendPlaceRefusal(refused, within, pair.value.Line, text, places)
 		}
 	}
-	if len(refused) > 0 {
-		return refused
+	for _, given := range whole {
+		if !slices.Contains(named, given) {
+			refused = append(refused, refusal{within: formJoint + given.name, line: 0, kind: FaultEmpty, problem: emptyProblem})
+		}
 	}
-	return nil
+	if len(refused) == 0 {
+		count.forms, count.plurals = forms, plurals
+	}
+	return refused
 }
 
 // appendPlaceRefusal is refusals with the refusal of a form's text, where it is refused, at the form.
@@ -110,33 +117,8 @@ func appendPlaceRefusal(refused refusals, within string, line int, text string, 
 	return refused
 }
 
-// bind binds the count, written under a key, to its language's plural rule, and is the faults of the forms the rule
-// asks of it: each form the language gives a whole number and the catalogue leaves out, and each it writes that the
-// language never gives one.
-func (count *counted) bind(key string, plurals language.Tag) Faults {
-	count.plurals = plurals
-	whole := wholeForms(plurals)
-	faults := Faults{}
-	for _, given := range whole {
-		if !slices.ContainsFunc(count.forms, func(written writtenForm) bool { return written.form == given }) {
-			faults = append(faults, Fault{Field: key + formPlace(given.name), Line: count.line, Kind: FaultEmpty, Problem: emptyProblem})
-		}
-	}
-	for _, written := range count.forms {
-		if !slices.Contains(whole, written.form) {
-			faults = append(faults, Fault{Field: key + formPlace(written.form.name), Line: written.line, Kind: FaultStrayForm, Problem: fmt.Sprintf(strayFormProblem, formNames(whole))})
-		}
-	}
-	return faults
-}
-
 // How a fault names a form of a count after the count's key: posts_count.few
 const formJoint = "."
-
-// formPlace is where a form stands after its count's key.
-func formPlace(name string) string {
-	return formJoint + name
-}
 
 // pluralForm is a plural form as a catalogue names it, by CLDR's name for it.
 type pluralForm struct {

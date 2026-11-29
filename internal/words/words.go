@@ -161,10 +161,10 @@ func (words Words) Translation() string {
 	return words.tag
 }
 
-// pluralBound is a value of the words whose texts hang on the language's plural rule, which it is bound to once
-// decoded, with the faults of the forms the rule asks of it.
-type pluralBound interface {
-	bind(key string, plurals language.Tag) Faults
+// pluralDecoded is a value of the words whose texts hang on the language's plural rule, which decodes itself held to
+// that rule, a count's forms the rule's own.
+type pluralDecoded interface {
+	decodeIn(node *yaml.Node, plurals language.Tag) refusals
 }
 
 // Decode reads a catalogue of the site's words in a language, by its tag, from the catalogue's YAML document: every
@@ -192,15 +192,11 @@ func Decode(tag string, document *yaml.Node) (Words, Faults) {
 			faults = append(faults, Fault{Field: pair.name, Line: pair.key.Line, Kind: FaultUnknownWord, Problem: unknownWordProblem})
 			continue
 		}
-		faults = append(faults, decodeField(pair.name, pair.value, field)...)
+		faults = append(faults, decodeField(pair.name, pair.value, field, plurals)...)
 	}
 	for _, key := range slices.Sorted(maps.Keys(fields)) {
 		if !isWritten(written, key) {
 			faults = append(faults, Fault{Field: key, Line: 0, Kind: FaultEmpty, Problem: emptyProblem})
-			continue
-		}
-		if bound, isBound := reflect.TypeAssert[pluralBound](fields[key].Addr()); isBound {
-			faults = append(faults, bound.bind(key, plurals)...)
 		}
 	}
 	return words, faults
@@ -268,9 +264,13 @@ func fieldsOf(words *Words) map[string]reflect.Value {
 // The tag of a field that names the key a catalogue writes it under
 const yamlTag = "yaml"
 
-// decodeField decodes a value a catalogue writes under a key into its field, and is the faults found: a word written as
-// no text, an empty one, or the faults a phrase, a count or the months find in their own decoding.
-func decodeField(key string, value *yaml.Node, field reflect.Value) Faults {
+// decodeField decodes a value a catalogue writes under a key into its field, a count held to its language's plural
+// rule, and is the faults found: a word written as no text, an empty one, or the faults a phrase, a count or the months
+// find in their own decoding.
+func decodeField(key string, value *yaml.Node, field reflect.Value, plurals language.Tag) Faults {
+	if counting, isCount := reflect.TypeAssert[pluralDecoded](field.Addr()); isCount {
+		return counting.decodeIn(value, plurals).at(key, value.Line)
+	}
 	err := value.Decode(field.Addr().Interface())
 	var found refusals
 	switch {

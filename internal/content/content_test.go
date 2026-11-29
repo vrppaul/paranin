@@ -468,6 +468,16 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 	}
 }
 
+// A count written as one text is one fault, at its key: a count refused is held to no form of its language besides.
+func TestACountWrittenAsOneTextIsOneFault(test *testing.T) {
+	folder := changedFile(test, fixtureFolder(test), wordsFile(english), "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"", `posts_count: "{} posts"`)
+	got := placedFaultsOf(faultsOf(test, folder))
+	want := []placedFault{{file: wordsFile(english), field: "posts_count", line: 0, kind: FaultNotACount}}
+	if !slices.Equal(got, want) {
+		test.Errorf("the faults of a count written as one text = %+v, want %+v", got, want)
+	}
+}
+
 // A catalogue is named by its language's tag, which an address of the site writes before a translated page's path:
 // a file named otherwise is a fault of its own.
 func TestACatalogueIsNamedByItsLanguage(test *testing.T) {

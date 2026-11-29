@@ -270,9 +270,10 @@ cmd/paranin            composition root: config, wiring; commands serve | check 
 ```
 
 - **Content on disk.** `content.Store` swaps whole snapshots and keeps the
-  last good one; the composition root reloads it on SIGHUP and on a change in
-  the folder once the changes settle (a debounce, never a reload per file),
-  and logs a refusal (ADR-0003). `paranin check ./content` runs the same
+  last good one; the composition root reloads it on SIGHUP, and on a change in
+  the folders once the changes settle (a debounce, never a reload per file)
+  only under `paranin serve --watch`, which development runs; production
+  does not watch. It logs a refusal (ADR-0003). `paranin check ./content` runs the same
   loader, so CI refuses what the server would refuse. No copy of the content is embedded:
   tests read `testdata/`.
 - **One document model** (D19, ADR-0003). Every face draws the résumé and

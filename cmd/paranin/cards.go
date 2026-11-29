@@ -18,8 +18,6 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
-	"github.com/vrppaul/paranin/internal/compose"
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -109,20 +107,16 @@ func (drawing cardDrawing) watch(stopping context.Context, changes <-chan struct
 	}
 }
 
-// draw draws the cards of every page that shows a preview from a moment on, as the content stands, and writes them to
-// the cards' folder whole, and is how many it drew; nothing is written where the content has faults or a card cannot
-// be drawn.
+// draw draws the cards of every page that shows a preview from a moment on, a post dated later among them, as the
+// content stands, and writes them to the cards' folder whole, and is how many it drew; nothing is written where the
+// content has faults or a card cannot be drawn. A draft has no card (ADR-0005).
 func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, error) {
-	loaded, err := release.ReadFolder(drawing.content, content.Load)
+	loaded, err := release.LoadContent(drawing.content, moment)
 	if err != nil {
 		return 0, err //nolint:wrapcheck // the content's faults, printed one a line as they come
 	}
-	settled, err := settledCards(loaded, moment)
-	if err != nil {
-		return 0, err
-	}
 	drawn := []drawnCard{}
-	for _, owned := range settled {
+	for _, owned := range card.CardsOf(loaded.Sites.Settled) {
 		picture, err := drawing.drawer.Draw(ctx, owned.Facts)
 		if err != nil {
 			return 0, fmt.Errorf("draw the card of %q: %w", owned.Path, err)
@@ -130,17 +124,6 @@ func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, err
 		drawn = append(drawn, drawnCard{path: owned.Path, picture: picture})
 	}
 	return len(drawn), writeCards(drawing.cards, drawn)
-}
-
-// settledCards are the cards of every page a preview shows from a moment on, now or as a post dated later comes out:
-// those of the site the public reads once the last such post is out, which holds every page it reads before (ADR-0005).
-// A draft has none. Content the site's own check refuses has none either: its faults instead.
-func settledCards(loaded *content.Snapshot, moment time.Time) ([]card.Card, error) {
-	sites, err := compose.Check(compose.Prepare(loaded), moment)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // the content's faults, printed one a line as they come
-	}
-	return card.CardsOf(sites.Settled), nil
 }
 
 // drawnCard is a page's card as drawn: the path its page is served at, and the picture.

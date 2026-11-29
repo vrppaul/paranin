@@ -241,12 +241,9 @@ func commandOf(arguments []string) string {
 // check loads a content folder as the site would, and holds what it loads to the site's own check, as a release's
 // load does, printing to warned what it warns of where it loads.
 func check(contentFolder string, warned io.Writer) int {
-	loaded, err := release.ReadFolder(contentFolder, content.Load)
+	loaded, err := release.LoadContent(contentFolder, time.Now())
 	if err == nil {
-		_, err = compose.Check(compose.Prepare(loaded), time.Now())
-	}
-	if err == nil {
-		warn(warned, loaded.Warnings, contentFolder)
+		warn(warned, loaded.Content.Warnings, contentFolder)
 	}
 	return checked(err, contentFolder)
 }

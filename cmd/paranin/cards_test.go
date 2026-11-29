@@ -17,11 +17,10 @@ import (
 )
 
 // A post published after the tests' day, which comes out on the clock with no build: its file in the content's folder,
-// its text, and the path it is served at
+// and its text
 const (
 	laterPostFile = "posts/coming-soon/post.en.md"
 	laterPostText = "---\nid: 3\ntitle: Coming soon\ndescription: A post to come.\nstatus: published\npublished: 2026-12-01T09:00+00:00\n---\nIts text.\n"
-	laterPostPath = "/blog/coming-soon"
 )
 
 // The pages of the fixture content a preview shows, by the path each is served at: the résumé, the project with a page,
@@ -29,34 +28,6 @@ const (
 func fixtureCardPaths() []string {
 	return []string{
 		"/", "/blog", "/blog/reading-slowly", "/blog/series", "/p/tidy-tool", "/ru/blog", "/ru/blog/reading-slowly", "/ru/blog/series",
-	}
-}
-
-// The cards drawn are those of every page a preview shows from the moment they are drawn on, a post dated later among
-// them, which comes out with no build; a tab shares its page's, and a draft, which no preview shows, has none.
-func TestEveryPageThatWillShowAPreviewHasACard(test *testing.T) {
-	cases := []struct {
-		name   string
-		change func(test *testing.T, folder string)
-		want   []string
-	}{
-		{name: "the fixture, with a draft", change: fixtures.KeepFolder, want: fixtureCardPaths()},
-		{name: "a post dated later", change: writeLaterPost, want: slices.Sorted(slices.Values(append(fixtureCardPaths(), laterPostPath)))},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-			testCase.change(test, folder)
-			settled, err := settledCards(fixtures.LoadedFrom(test, folder), fixturesite.Day())
-			got := []string{}
-			for _, owned := range settled {
-				got = append(got, owned.Path)
-			}
-			slices.Sort(got)
-			if err != nil || !slices.Equal(got, testCase.want) {
-				test.Errorf("the pages with cards = %q, %v; want %q, no fault", got, err, testCase.want)
-			}
-		})
 	}
 }
 
@@ -206,16 +177,32 @@ func folderFiles(test *testing.T, folder string) []string {
 	return names
 }
 
-// The cards drawn over the fixture content, by the Typst found on the path, are the cards a release of it takes.
+// The cards drawn over the content, by the Typst found on the path, are the cards a release of it takes: one for every
+// page a preview shows from the moment they are drawn on, a post dated later among them, which comes out with no build;
+// a draft, which no preview shows, has none.
 func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
-	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
-	drawing := cardDrawing{drawer: typstDrawer(test), content: folders.Content, cards: folders.Cards}
-	drawn, err := drawing.draw(test.Context(), fixturesite.Day())
-	if err != nil {
-		test.Fatalf("draw = %v, want the cards drawn", err)
+	cases := []struct {
+		name   string
+		change func(test *testing.T, folder string)
+		want   int
+	}{
+		{name: "the fixture, with a draft", change: fixtures.KeepFolder, want: len(fixtureCardPaths())},
+		{name: "a post dated later", change: writeLaterPost, want: len(fixtureCardPaths()) + 1},
 	}
-	if _, _, err := release.Load(folders, fixturesite.Day()); drawn != len(fixtureCardPaths()) || err != nil {
-		test.Errorf("drew %d cards, and a release of them loads with %v; want %d, and no fault", drawn, err, len(fixtureCardPaths()))
+	drawer := typstDrawer(test)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folders := release.Folders{Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
+			testCase.change(test, folders.Content)
+			drawing := cardDrawing{drawer: drawer, content: folders.Content, cards: folders.Cards}
+			drawn, err := drawing.draw(test.Context(), fixturesite.Day())
+			if err != nil {
+				test.Fatalf("draw = %v, want the cards drawn", err)
+			}
+			if _, _, err := release.Load(folders, fixturesite.Day()); drawn != testCase.want || err != nil {
+				test.Errorf("drew %d cards, and a release of them loads with %v; want %d, and no fault", drawn, err, testCase.want)
+			}
+		})
 	}
 }
 

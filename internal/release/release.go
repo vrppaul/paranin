@@ -61,23 +61,38 @@ type Snapshot struct {
 // widget a post shows whose code the build lacks or whose props its schema refuses. Beside the snapshot it hands back
 // the site the public reads at the moment, which the check composed, so a store serving the public composes it no more.
 func Load(folders Folders, moment time.Time) (*Snapshot, compose.Site, error) {
-	loaded, contentErr := ReadFolder(folders.Content, content.Load)
-	var prepared *compose.Prepared
-	var sites compose.Sites
-	if contentErr == nil {
-		prepared = compose.Prepare(loaded)
-		sites, contentErr = compose.Check(prepared, moment)
-	}
+	loaded, contentErr := LoadContent(folders.Content, moment)
 	build, buildErr := ReadFolder(folders.Build, assets.Load)
 	cards, cardsErr := ReadFolder(folders.Cards, assets.LoadCards)
 	var none compose.Site
 	if err := errors.Join(contentErr, buildErr, cardsErr); err != nil {
 		return nil, none, err
 	}
-	if err := errors.Join(missingCardsOf(sites.Settled, cards), widgetFaults(loaded, build)); err != nil {
+	if err := errors.Join(missingCardsOf(loaded.Sites.Settled, cards), widgetFaults(loaded.Content, build)); err != nil {
 		return nil, none, err
 	}
-	return &Snapshot{Content: loaded, Build: build, Cards: cards, Prepared: prepared}, sites.At, nil
+	return &Snapshot{Content: loaded.Content, Build: build, Cards: cards, Prepared: loaded.Prepared}, loaded.Sites.At, nil
+}
+
+// LoadedContent is a content folder loaded as the site loads it: its snapshot, the snapshot prepared for composing, and
+// the public's site at the moment of the load and once every post dated later is out, which the check composed.
+type LoadedContent struct {
+	Content  *content.Snapshot
+	Prepared *compose.Prepared
+	Sites    compose.Sites
+}
+
+// LoadContent loads a content folder and holds it to the site's own check as of a moment, as a release's load does:
+// the faults of the folder, one a line, or its snapshot and the sites the check composed.
+func LoadContent(folderPath string, moment time.Time) (LoadedContent, error) {
+	snapshot, err := ReadFolder(folderPath, content.Load)
+	if err != nil {
+		var none LoadedContent
+		return none, err
+	}
+	prepared := compose.Prepare(snapshot)
+	sites, err := compose.Check(prepared, moment)
+	return LoadedContent{Content: snapshot, Prepared: prepared, Sites: sites}, err //nolint:wrapcheck // the content's faults, printed one a line as they come
 }
 
 // What a post is refused with that shows a widget the build holds no code for, by the widget's name and its

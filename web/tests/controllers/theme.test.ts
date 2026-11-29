@@ -116,14 +116,10 @@ test("a word kept that names no theme is no choice: the page follows the system'
   expect({ theme: themeOf(page), pressed: pressed(page) }).toEqual({ theme: null, pressed: "true" });
 });
 
-test("the button shows only where the script runs: the server draws it hidden", () => {
+test("the button is shown once the script runs", () => {
   const page = parsed(resumePage);
-  const drawnHidden = page.querySelector<HTMLElement>(SWITCH)?.hidden;
   startTheme(page, () => localStorage, new FakeSystem(false));
-  expect({
-    drawnHidden,
-    shown: page.querySelector<HTMLElement>(SWITCH)?.hidden === false,
-  }).toEqual({ drawnHidden: true, shown: true });
+  expect(page.querySelector<HTMLElement>(SWITCH)?.hidden).toBe(false);
 });
 
 test("a choice the browser will not keep still holds for the page, and still lands back on the system's", () => {

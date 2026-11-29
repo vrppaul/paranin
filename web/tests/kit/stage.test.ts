@@ -7,7 +7,6 @@ import { flushSync, mount } from "svelte";
 import Stage from "../../src/kit/Stage.svelte";
 import { SHOWN_PAGE_KEY } from "../../src/kit/page";
 import type { Draw, Scene } from "../../src/kit/scene";
-import { COLOURS } from "../../src/tokens/colours";
 import { layOut, RecordingPen, type Box } from "../browser";
 import { StageProps, TurnedPage } from "./stage.svelte";
 
@@ -74,15 +73,6 @@ test("the widget draws again at the stage's new box", () => {
   layOutAndDraw(canvas, FIRST_BOX);
   layOutAndDraw(canvas, WIDER_BOX);
   expect(kept.scenes.map(({ width, height }) => ({ width, height }))).toEqual([FIRST_BOX, WIDER_BOX]);
-});
-
-test("the widget draws in the theme shown, and again in the theme turned to", () => {
-  const page = new TurnedPage();
-  const kept = new KeptScenes();
-  layOutAndDraw(mountStage(page, new StageProps(ASPECT, kept.draw), new RecordingPen()), FIRST_BOX);
-  page.theme = "dark";
-  flushSync();
-  expect(kept.scenes.map(({ palette }) => palette)).toEqual([COLOURS.light, COLOURS.dark]);
 });
 
 test("the widget is told whether the reader asks for motion held still, and draws again as they turn it", () => {

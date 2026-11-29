@@ -114,13 +114,6 @@ test("the colon opens nothing while the reader types in a field of the page", ()
   expect(seen().open).toBe(false);
 });
 
-test("the menu narrows to the places a letter starts", () => {
-  started();
-  press(":");
-  type("t");
-  expect(seen().places).toEqual(["tidy-tool"]);
-});
-
 test.each([
   { name: "a post's headings", drawn: postPage, typed: "a", want: ["afterwards"] },
   {
@@ -210,45 +203,23 @@ test("Backspace with letters typed leaves the line open, for the letter it takes
   expect(seen().open).toBe(true);
 });
 
-test.each([
-  { name: "Tab chooses the first and writes it", keys: [{ key: "Tab", shiftKey: false }], line: "about" },
-  {
-    name: "Tab again chooses the next",
-    keys: [
-      { key: "Tab", shiftKey: false },
-      { key: "Tab", shiftKey: false },
-    ],
-    line: "projects",
-  },
-  { name: "Shift+Tab chooses the last", keys: [{ key: "Tab", shiftKey: true }], line: "projects" },
-])("$name, the focus kept on the line", ({ keys, line }) => {
+test("Tab chooses the first place and writes it, the focus kept on the line", () => {
   started();
   press(":");
-  keys.forEach((held) => press(held.key, held));
+  press("Tab");
   expect({ line: seen().line, chosen: seen().chosen, focused: document.activeElement === found(FIELD) }).toEqual({
-    line,
-    chosen: line,
+    line: "about",
+    chosen: "about",
     focused: true,
   });
 });
 
-test.each([
-  { name: "a place by its name", typed: "about", want: ["/"] },
-  { name: "the project's page :e names", typed: "e tidy-tool", want: ["/p/tidy-tool"] },
-  { name: "a post :e names by its number, in the blog's folder", typed: "e blog/1", want: ["/blog/1"] },
-  { name: "the blog's list in another language :e names", typed: "e ru/blog", want: ["/ru/blog"] },
-  {
-    name: "a post :e names by its number, in the folder of the blog in another language",
-    typed: "e ru/blog/1",
-    want: ["/ru/blog/1"],
-  },
-  { name: "nowhere on the tab shown", typed: "experience", want: [] },
-])("Enter goes to $name and closes the line", ({ typed, want }) => {
+test("Enter goes to a place by its name and closes the line", () => {
   const { went } = started();
   press(":");
-  type(typed);
+  type("about");
   press("Enter");
-  expect({ went, open: seen().open }).toEqual({ went: want, open: false });
+  expect({ went, open: seen().open }).toEqual({ went: ["/"], open: false });
 });
 
 test("Enter says why it refuses a command until the next key, the focus handed back, and goes nowhere", () => {

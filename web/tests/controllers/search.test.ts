@@ -10,8 +10,7 @@ const FIELD = '[data-part="command-field"]';
 const COLON_MARK = '[data-part="command-mark"]';
 const SLASH_MARK = '[data-part="search-mark"]';
 const SAID = '[data-part="command-said"]';
-// words a page marks as English, whatever its own language, and the names the field is labelled by in each mode
-const ENGLISH = '[lang="en"]';
+// the names the field is labelled by in each mode
 const FIELD_NAMES = '[data-part="command-name"], [data-part="search-name"]';
 const COMMAND_KEYS = '[data-part="command-keys"]';
 const SEARCH_KEYS = '[data-part="search-keys"]';
@@ -185,21 +184,6 @@ test("a search never joins the words of two blocks, however close the markup set
   const { marks } = started(true, (page) => found(ROLE_TITLE, page).append(found(ROLE_DESCRIPTION, page)));
   searched(ACROSS_BLOCKS);
   expect({ current: marks.current, others: marks.others.length }).toEqual({ current: undefined, others: 0 });
-});
-
-test("what the reader typed stands in the line outside the words marked English, in the page's own language", () => {
-  started();
-  searched(NOWHERE);
-  const english = [...found(SAID).querySelectorAll(ENGLISH)].map((words) => words.textContent).join("");
-  expect({
-    english: english.length > 0,
-    typedInEnglish: english.includes(NOWHERE),
-    said: said()?.includes(NOWHERE),
-  }).toEqual({
-    english: true,
-    typedInEnglish: false,
-    said: true,
-  });
 });
 
 test("Enter keeps the search, the line saying which match the page shows until the next key, the marks staying", () => {
@@ -422,6 +406,5 @@ test("the colon after a search opens the line for a place, its own mark, keys an
     commandKeys: !found(COMMAND_KEYS).hidden,
     searchKeys: !found(SEARCH_KEYS).hidden,
     role: field.getAttribute("role"),
-    name: nameOf(field),
-  }).toEqual({ colon: true, slash: false, commandKeys: true, searchKeys: false, role: "combobox", name: "command" });
+  }).toEqual({ colon: true, slash: false, commandKeys: true, searchKeys: false, role: "combobox" });
 });

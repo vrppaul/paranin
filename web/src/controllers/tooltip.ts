@@ -28,8 +28,7 @@ export function startTooltips(page: Document): () => readonly HTMLElement[] {
 }
 
 /**
- * Lets Esc hide the tooltips that show while they stand on top of the overlay. jsdom shows no tooltip while a field
- * holds the focus, so their yielding to a field typed in is held by tests/controllers/overlay.test.ts alone.
+ * Lets Esc hide the tooltips that show while they stand on top of the overlay.
  */
 export function hideOnEsc(page: Document, overlay: Overlay): void {
   // heard first, as the top hears Esc before what stands under it

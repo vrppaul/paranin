@@ -22,41 +22,74 @@ const (
 	projectPicture = "the project's card"
 )
 
-// Cards are written into their folder whole, each page's by a name that changes with what it shows, two pages that show
-// the same sharing one, under a manifest naming each; a card no page shows any more leaves the folder, and so does a
-// file a writing that stopped left beside its place, so the folder holds nothing else.
-func TestTheCardsFolderHoldsTheCardsWrittenAlone(test *testing.T) {
+// cardsWrittenTwice writes the cards into a folder, then the cards again over them, and returns the folder.
+func cardsWrittenTwice(test *testing.T, first, second []assets.DrawnCard) string {
+	test.Helper()
 	folder := filepath.Join(test.TempDir(), "cards")
-	before := []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}, {Path: "/blog", Picture: []byte(listPicture)}}
-	after := []assets.DrawnCard{
-		{Path: "/", Picture: []byte(resumePicture)},
-		{Path: "/p/tidy-tool", Picture: []byte(projectPicture)},
-		{Path: "/blog/series", Picture: []byte(projectPicture)},
-	}
-	writeTestCards(test, folder, before)
-	listFile := cardNamed(test, folder, "/blog")
-	fixtures.WriteIn(test, folder, atomicfile.Leftover(listFile), listPicture)
-	writeTestCards(test, folder, after)
+	writeTestCards(test, folder, first)
+	writeTestCards(test, folder, second)
+	return folder
+}
+
+// pictureOf is the picture of a page's card in a folder written.
+func pictureOf(test *testing.T, folder, page string) string {
+	test.Helper()
 	cards, err := assets.LoadCards(os.DirFS(folder))
 	if err != nil {
 		test.Fatalf("LoadCards(%q) = %v, want the cards", folder, err)
 	}
-	pictures := map[string]string{}
-	for name, file := range cards.Files() {
-		pictures[name] = string(file.Body)
+	return string(maps.Collect(cards.Files())[cardNamed(test, folder, page)].Body)
+}
+
+// A card rewritten for a picture that changed takes the new picture under another name, and the old file leaves the
+// folder.
+func TestACardsPictureChangedTakesAnotherNameAndTheOldLeaves(test *testing.T) {
+	folder := filepath.Join(test.TempDir(), "cards")
+	writeTestCards(test, folder, []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}})
+	oldName := cardNamed(test, folder, "/")
+	writeTestCards(test, folder, []assets.DrawnCard{{Path: "/", Picture: []byte(listPicture)}})
+	newName, files := cardNamed(test, folder, "/"), fixtures.FilesIn(test, folder)
+	if shown := pictureOf(test, folder, "/"); newName == oldName || shown != listPicture || len(files) != 2 {
+		test.Errorf("the card is %q before and %q after, showing %q, in the folder %q; want another name, %q and one card beside the manifest",
+			oldName, newName, shown, files, listPicture)
 	}
-	shown := map[string]string{}
-	for _, page := range []string{"/", "/p/tidy-tool", "/blog/series"} {
-		name, _ := cards.NameOf(page)
-		shown[page] = pictures[name]
+}
+
+// Two pages that show the same picture share one file of the folder.
+func TestTwoPagesShowingOnePictureShareOneFile(test *testing.T) {
+	folder := cardsWrittenTwice(test, nil, []assets.DrawnCard{{Path: "/p/tidy-tool", Picture: []byte(projectPicture)}, {Path: "/blog/series", Picture: []byte(projectPicture)}})
+	if first, second := cardNamed(test, folder, "/p/tidy-tool"), cardNamed(test, folder, "/blog/series"); first != second || len(fixtures.FilesIn(test, folder)) != 2 {
+		test.Errorf("the cards of two pages with one picture are %q and %q, the folder %q; want one file beside the manifest", first, second, fixtures.FilesIn(test, folder))
 	}
-	wantShown := map[string]string{"/": resumePicture, "/p/tidy-tool": projectPicture, "/blog/series": projectPicture}
+}
+
+// A card no page shows any more leaves the folder, and the manifest names it no more.
+func TestACardNoPageShowsAnyMoreLeavesTheFolder(test *testing.T) {
+	before := []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}, {Path: "/blog", Picture: []byte(listPicture)}}
+	folder := cardsWrittenTwice(test, before, before[:1])
+	cards, err := assets.LoadCards(os.DirFS(folder))
+	if err != nil {
+		test.Fatalf("LoadCards(%q) = %v, want the cards", folder, err)
+	}
 	_, listKept := cards.NameOf("/blog")
-	wantFiles := []string{cardNamed(test, folder, "/"), cardNamed(test, folder, "/p/tidy-tool"), assets.CardsManifest}
+	wantFiles := []string{cardNamed(test, folder, "/"), assets.CardsManifest}
 	slices.Sort(wantFiles)
-	if files := fixtures.FilesIn(test, folder); !maps.Equal(shown, wantShown) || listKept || !slices.Equal(files, wantFiles) {
-		test.Errorf("the cards shown = %q, the list's kept: %t, the folder holding %q; want %q, none, %q", shown, listKept, files,
-			wantShown, wantFiles)
+	if files := fixtures.FilesIn(test, folder); listKept || !slices.Equal(files, wantFiles) {
+		test.Errorf("the list's card kept: %t, the folder holding %q; want none, %q", listKept, files, wantFiles)
+	}
+}
+
+// A file a writing that stopped left beside its place leaves the folder at the next writing.
+func TestALeftoverOfAStoppedWritingLeavesTheFolder(test *testing.T) {
+	drawn := []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}}
+	folder := filepath.Join(test.TempDir(), "cards")
+	writeTestCards(test, folder, drawn)
+	fixtures.WriteIn(test, folder, atomicfile.Leftover(cardNamed(test, folder, "/")), resumePicture)
+	writeTestCards(test, folder, drawn)
+	wantFiles := []string{cardNamed(test, folder, "/"), assets.CardsManifest}
+	slices.Sort(wantFiles)
+	if files := fixtures.FilesIn(test, folder); !slices.Equal(files, wantFiles) {
+		test.Errorf("the folder holds %q after a leftover and a writing, want %q", files, wantFiles)
 	}
 }
 

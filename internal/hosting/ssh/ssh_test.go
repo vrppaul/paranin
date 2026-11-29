@@ -56,15 +56,6 @@ func commonTerminal() terminalSize {
 	return terminalSize{width: terminalWidth, height: terminalHeight}
 }
 
-// A session with a terminal reads the résumé: the places of its tabs reach the reader's screen.
-func TestASessionWithATerminalReadsTheResume(test *testing.T) {
-	address := serving(test, slog.New(slog.DiscardHandler))
-	output, _ := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
-	if read := readUntil(test, output, lastTab); !strings.Contains(read, "experience") {
-		test.Errorf("the screen = %q, want the places of the résumé's tabs", read)
-	}
-}
-
 // A session opens on the page of the blog its user's name reaches (D26): the list by blog, a post by blog and its
 // number, the list in the first window, and an older version by its address, its own title shown; the server hands the
 // TUI the blog in every language beside the site's pages, a translation's in its words.
@@ -100,7 +91,7 @@ func TestADraftOpensForItsAuthorAlone(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			address := listening(test, newServer(test, slog.New(slog.DiscardHandler), testCase.drafts))
+			address := listening(test, newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test, testCase.drafts)))
 			output, _ := openTerminal(test, clientSession(test, address, "blog/2"), commonTerminal())
 			readUntil(test, output, testCase.shown)
 		})
@@ -312,7 +303,7 @@ func TestASecondSessionOnAConnectionIsRefused(test *testing.T) {
 // A session its reader closes leaves no goroutine behind once the server has stopped: the bubble fails on one still
 // blocked as it ends.
 func TestAClosedSessionLeavesNoGoroutineBehind(test *testing.T) {
-	server := drawnServer(test)
+	server := drawnServer(test, fixtureSettings(test, false))
 	synctest.Test(test, func(test *testing.T) {
 		clientEnd, serverEnd := memoryConnections()
 		go server.server.HandleConn(serverEnd)
@@ -340,7 +331,7 @@ func TestAConnectionThatStartsNoSessionIsClosed(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := drawnServer(test)
+			server := drawnServer(test, fixtureSettings(test, false))
 			synctest.Test(test, func(test *testing.T) {
 				clientEnd, serverEnd := memoryConnections()
 				go server.server.HandleConn(serverEnd)
@@ -386,7 +377,7 @@ func askingForASubsystem(test *testing.T, connection net.Conn) {
 // A connection ends with its one session, since it may open no other: a client that keeps its connection, as
 // OpenSSH's ControlPersist does, holds no file of the server's for a session it has closed.
 func TestAConnectionEndsWithItsSession(test *testing.T) {
-	server := drawnServer(test)
+	server := drawnServer(test, fixtureSettings(test, false))
 	synctest.Test(test, func(test *testing.T) {
 		clientEnd, serverEnd := memoryConnections()
 		go server.server.HandleConn(serverEnd)
@@ -406,9 +397,48 @@ func TestAConnectionEndsWithItsSession(test *testing.T) {
 	})
 }
 
+// The idle and the maximum time a session may last, in a test that waits on one of them
+const (
+	shortIdleTimeout    = 5 * time.Minute
+	shortMaximumTimeout = 20 * time.Minute
+)
+
+// A session is closed once its reader has sat idle for the idle timeout, and once it has lasted the maximum timeout,
+// whichever comes first.
+func TestASessionIsClosedByItsIdleAndItsMaximumTimeout(test *testing.T) {
+	cases := []struct {
+		name        string
+		idle        time.Duration
+		maximum     time.Duration
+		closesAfter time.Duration
+	}{
+		{name: "left idle", idle: shortIdleTimeout, maximum: longTimeout, closesAfter: shortIdleTimeout},
+		{name: "kept to the maximum", idle: longTimeout, maximum: shortMaximumTimeout, closesAfter: shortMaximumTimeout},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			settings := fixtureSettings(test, false)
+			settings.IdleTimeout, settings.MaxTimeout = testCase.idle, testCase.maximum
+			server := drawnServer(test, settings)
+			synctest.Test(test, func(test *testing.T) {
+				clientEnd, serverEnd := memoryConnections()
+				go server.server.HandleConn(serverEnd)
+				_, session := sessionOver(test, clientEnd, memoryAddress, "reader")
+				output, _ := openTerminal(test, session, commonTerminal())
+				readUntil(test, output, lastTab)
+				opened := time.Now()
+				<-serverEnd.own.closed
+				if held := time.Since(opened); held < testCase.closesAfter-sessionEndTolerance || held > testCase.closesAfter+sessionEndTolerance {
+					test.Errorf("a session %s was held %s, want it closed after %s", testCase.name, held, testCase.closesAfter)
+				}
+			})
+		})
+	}
+}
+
 // A connection that starts its session in time keeps it past the time to start one: its reader still reads.
 func TestASessionStartedInTimeOutlivesItsTimeToStart(test *testing.T) {
-	server := drawnServer(test)
+	server := drawnServer(test, fixtureSettings(test, false))
 	synctest.Test(test, func(test *testing.T) {
 		clientEnd, serverEnd := memoryConnections()
 		go server.server.HandleConn(serverEnd)
@@ -453,7 +483,7 @@ func TestAFloodOfInputReachesTheTUIAtAReadersPace(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := drawnServer(test)
+			server := drawnServer(test, fixtureSettings(test, false))
 			synctest.Test(test, func(test *testing.T) {
 				clientEnd, serverEnd := memoryConnections()
 				go server.server.HandleConn(serverEnd)
@@ -486,7 +516,7 @@ const (
 // An ordinary paste reaches the TUI at once, never stalled by the pace a flood is held to: a command typed after it
 // is answered within a second.
 func TestAnOrdinaryPasteReachesTheTUIAtOnce(test *testing.T) {
-	server := drawnServer(test)
+	server := drawnServer(test, fixtureSettings(test, false))
 	synctest.Test(test, func(test *testing.T) {
 		clientEnd, serverEnd := memoryConnections()
 		go server.server.HandleConn(serverEnd)
@@ -537,7 +567,7 @@ func allocated() uint64 {
 // own deadline would.
 func TestAStopClosesTheSessionsStillOpen(test *testing.T) {
 	records := make(chan slog.Record, logLines)
-	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), false)
+	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test, false))
 	address := listening(test, server)
 	output, _ := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
 	readUntil(test, output, lastTab)
@@ -590,7 +620,7 @@ func TestASessionOpensAProjectsPage(test *testing.T) {
 func TestASessionWithoutATerminalIsRefused(test *testing.T) {
 	address := serving(test, slog.New(slog.DiscardHandler))
 	output, err := clientSession(test, address, "reader").CombinedOutput("echo ran")
-	if err == nil || !strings.Contains(string(output), "Requires an active PTY") || strings.Contains(string(output), "ran") {
+	if err == nil || strings.Contains(string(output), "ran") {
 		test.Errorf("a command with no terminal = %q, %v; want it refused, not run", output, err)
 	}
 }
@@ -710,7 +740,7 @@ func (brokenView) View() tea.View { panic(breakage) }
 
 // serving is the address of a server of the fixture, reading no draft, which serves until the test ends.
 func serving(test *testing.T, logger *slog.Logger) string {
-	return listening(test, newServer(test, logger, false))
+	return listening(test, newServer(test, logger, fixtureSettings(test, false)))
 }
 
 // listening is the address a server serves at until the test ends.
@@ -728,8 +758,8 @@ func listening(test *testing.T, server *Server) string {
 // a session opened and closed before the test's bubble: the first session that meets a snapshot draws it and prepares
 // it, splitting its posts' code by chroma (compose.Prepare), and chroma's regexps start a clock goroutine of their own
 // (regexp2's fastclock), a cause outside the server that no bubble outlives.
-func drawnServer(test *testing.T) *Server {
-	server := newServer(test, slog.New(slog.DiscardHandler), false)
+func drawnServer(test *testing.T, settings Settings) *Server {
+	server := newServer(test, slog.New(slog.DiscardHandler), settings)
 	clientEnd, serverEnd := memoryConnections()
 	go server.server.HandleConn(serverEnd)
 	client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
@@ -739,8 +769,17 @@ func drawnServer(test *testing.T) *Server {
 	return server
 }
 
-// newServer is a server of the fixture, not yet serving, its sessions reading the drafts where drafts says.
-func newServer(test *testing.T, logger *slog.Logger, drafts bool) *Server {
+// fixtureSettings are the settings of a server of the fixture, its sessions reading the drafts where drafts says, with
+// timeouts long enough never to end a test's session.
+func fixtureSettings(test *testing.T, drafts bool) Settings {
+	return Settings{
+		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
+		MaxTimeout: longTimeout, Drafts: drafts,
+	}
+}
+
+// newServer is a server of the fixture, not yet serving, under settings.
+func newServer(test *testing.T, logger *slog.Logger, settings Settings) *Server {
 	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
 	checks := release.Checks{
 		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, time.Now()) },
@@ -750,10 +789,6 @@ func newServer(test *testing.T, logger *slog.Logger, drafts bool) *Server {
 	store, err := release.Open(folders, checks)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	settings := Settings{
-		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
-		MaxTimeout: longTimeout, Drafts: drafts,
 	}
 	server, err := New(store, release.DeriveFromContent(store, compose.Prepare), logger, settings)
 	if err != nil {

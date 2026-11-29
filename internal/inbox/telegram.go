@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/vrppaul/paranin/internal/letter"
 )
 
 // BotAPI is the address of Telegram's Bot API, which the composition root hands a Telegram.
@@ -31,15 +33,17 @@ const (
 // The longest text Telegram sends as one message, in the UTF-16 code units it counts characters in
 const longestPart = 4096
 
-// How long an answer to each part is waited for: Telegram answers at once, and the reader waits for the last part
+// How long an answer to each part is waited for: Telegram answers at once, so a longer wait is a fault
 const answerTimeout = 10 * time.Second
 
 // The most of an answer read: Telegram answers a part sent with the message it made, and one refused with a line
 // saying why, each well within it. An answer read to its end lets the client send the next part on its connection.
 const longestAnswer = 16 << 10
 
-// How the owner reads a letter in Telegram: a line for each field it has, then its message after a blank line
+// How the owner reads a letter in Telegram: a line for each field it has, then its message after a blank line; a
+// salary by its bracket's ends, or by its low end and a plus where it is open, then its currency and period
 const (
+	lineBreak    = "\n"
 	sourceLabel  = "From: "
 	mailLabel    = "Mail: "
 	nameLabel    = "Name: "
@@ -48,6 +52,9 @@ const (
 	closedSalary = "%d–%d %s a %s"
 	openSalary   = "%d+ %s a %s"
 )
+
+// What Telegram calls the adapter, in a letter's pending list and in the log
+const telegramName = "telegram"
 
 // What a token is written out as, wherever a host writes a Telegram out
 const maskedToken = "[token]"
@@ -77,45 +84,80 @@ func (Token) MarshalText() ([]byte, error) {
 	return []byte(maskedToken), nil
 }
 
-// refusal is what Telegram says of a part it did not send.
+// refusal is what Telegram says of a part it did not send, and when it asks to try again.
 type refusal struct {
 	Description string `json:"description"`
+	Parameters  struct {
+		RetryAfter int `json:"retry_after"`
+	} `json:"parameters"`
+}
+
+// Name is what the inbox keeps Telegram by.
+func (Telegram) Name() string {
+	return telegramName
 }
 
 // sourceWords say where a letter was written, as the owner reads it.
-func sourceWords() map[Source]string {
-	return map[Source]string{SourceWeb: "the web page", SourceTerminal: "the terminal, over ssh"}
+func sourceWords() map[letter.Source]string {
+	return map[letter.Source]string{letter.SourceWeb: "the web page", letter.SourceTerminal: "the terminal, over ssh"}
 }
 
-// text is a letter as the owner reads it in Telegram.
-func (letter Letter) text() string {
-	lines := []string{sourceLabel + sourceWords()[letter.source], mailLabel + letter.mail}
-	if letter.name != "" {
-		lines = append(lines, nameLabel+letter.name)
+// textOf is a letter as the owner reads it in Telegram: where it came from, then a line for each field it holds.
+func textOf(written letter.Letter) string {
+	lines := []string{sourceLabel + sourceWords()[written.Source()]}
+	for _, field := range letter.All() {
+		if line := fieldLine(written, field); line != "" {
+			lines = append(lines, line)
+		}
 	}
-	if letter.about != "" {
-		lines = append(lines, aboutLabel+letter.about)
-	}
-	if letter.salary != nil {
-		lines = append(lines, salaryLabel+letter.salary.text())
-	}
-	return strings.Join(lines, lineBreak) + lineBreak + lineBreak + letter.message
+	return strings.Join(lines, lineBreak)
 }
 
-// text is a salary as the owner reads it: its bracket's ends, or its low end and a plus where it is open, its currency
-// and its period.
-func (salary *askedSalary) text() string {
-	bracket := salary.bracket
-	if bracket.IsOpen() {
-		return fmt.Sprintf(openSalary, bracket.Low, salary.currency, salary.period)
+// fieldLine is the line of a letter's field as the owner reads it, none where the letter holds none.
+func fieldLine(written letter.Letter, field letter.Field) string {
+	switch field {
+	case letter.FieldMail:
+		return mailLabel + written.Mail()
+	case letter.FieldName:
+		return labelled(nameLabel, written.Name())
+	case letter.FieldAbout:
+		return labelled(aboutLabel, written.About())
+	case letter.FieldSalary:
+		return salaryLine(written)
+	case letter.FieldCurrency:
+		// the salary's line holds it
+		return ""
+	case letter.FieldMessage:
+		return lineBreak + written.Message()
 	}
-	return fmt.Sprintf(closedSalary, bracket.Low, bracket.High, salary.currency, salary.period)
+	return ""
 }
 
-// deliver sends a text to the chat, in as many parts as Telegram needs, in order; an error at the first part not
-// sent.
-func (telegram Telegram) deliver(ctx context.Context, text string) error {
-	for _, part := range partsOf(text) {
+// labelled is a line of a label and its value, none where the value is empty.
+func labelled(label, value string) string {
+	if value == "" {
+		return ""
+	}
+	return label + value
+}
+
+// salaryLine is the line of the salary a letter asks for, none where it asks for none.
+func salaryLine(written letter.Letter) string {
+	salary, hasSalary := written.Salary()
+	switch {
+	case !hasSalary:
+		return ""
+	case salary.IsOpen():
+		return salaryLabel + fmt.Sprintf(openSalary, salary.Low, salary.Currency, salary.Period)
+	default:
+		return salaryLabel + fmt.Sprintf(closedSalary, salary.Low, salary.High, salary.Currency, salary.Period)
+	}
+}
+
+// Deliver sends a letter to the chat as one attempt, in as many parts as Telegram needs, in order; an error at the
+// first part not sent, so a retry sends the parts before it again.
+func (telegram Telegram) Deliver(ctx context.Context, written letter.Letter) error {
+	for _, part := range partsOf(textOf(written)) {
 		if err := telegram.send(ctx, part); err != nil {
 			return err
 		}
@@ -168,7 +210,14 @@ func refusalOf(status int, answer []byte) error {
 	var refused refusal
 	// an answer that does not read leaves the refusal its status alone
 	_ = json.Unmarshal(answer, &refused)
-	return fmt.Errorf("telegram refused a part with %d: %q", status, refused.Description)
+	refusedErr := fmt.Errorf("telegram refused a part with %d: %q", status, refused.Description)
+	if status == http.StatusTooManyRequests && refused.Parameters.RetryAfter > 0 {
+		return &RetryAfter{After: time.Duration(refused.Parameters.RetryAfter) * time.Second, Err: refusedErr}
+	}
+	if status >= http.StatusBadRequest && status < http.StatusInternalServerError && status != http.StatusTooManyRequests {
+		return &Refusal{Err: refusedErr}
+	}
+	return refusedErr
 }
 
 // withoutAddress is an error of a request with the address it went to cut out, since the address holds the token.

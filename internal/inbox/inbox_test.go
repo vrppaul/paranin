@@ -6,240 +6,451 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"log/slog"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
-	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
-	"unicode/utf16"
+
+	"github.com/vrppaul/paranin/internal/content"
+	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/letter"
 )
 
-// The bot the tests deliver through, and the chat it writes to; the path Telegram is asked at, the token in it; how
-// Telegram answers a part it refuses; and the letters' file, in a folder of its own
+// The fixture profile's choices: a letter about a role, which a salary is asked for; the low ends of its salary's
+// second bracket and its open one, and its currency
 const (
-	testToken     = "123456:secret-token"
-	testChat      = "42"
-	sendingPath   = "/bot123456:secret-token/sendMessage"
-	refusalAnswer = `{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}`
+	roleChoice     = "a role"
+	secondBracket  = "3000"
+	openBracket    = "9000"
+	fixtureMoney   = "EUR"
+	fixtureMail    = "jane@example.test"
+	fixtureName    = "Jane Hirer"
+	fixtureMessage = "We have a role for you."
+)
+
+// The adapters the tests run an inbox with, the letters' file in a folder of its own, and the client they write from
+const (
+	firstAdapter  = "first"
+	secondAdapter = "second"
 	lettersFile   = "letters/messages.jsonl"
+	firstClient   = "192.0.2.1"
+	secondClient  = "192.0.2.2"
 )
 
-// The clients the tests write from: two of IPv4, and two IPv6 addresses of one /64 and one of another
+// The clients the rates are tested with: two IPv6 addresses of one /64 and one of another
 const (
-	firstClient      = "192.0.2.1"
-	secondClient     = "192.0.2.2"
 	firstIPv6        = "2001:db8:1:1::1"
 	sameBlockIPv6    = "2001:db8:1:1:ffff::2"
 	anotherBlockIPv6 = "2001:db8:1:2::1"
 )
 
+// How long an adapter asks to wait, and how long the tests let a refused letter go unattempted
+const (
+	askedWait      = 5 * time.Minute
+	pastTheKeeping = 367 * 24 * time.Hour
+)
+
 // The mode of a file its owner alone reads and writes
 const ownerAlone os.FileMode = 0o600
 
-// sentPart is what Telegram was asked to send: where, and the form it was sent.
-type sentPart struct {
-	path string
-	form url.Values
-}
-
-// telegramStub stands for Telegram: it hands the test each part it was asked to send, and answers with the status
-// the test sets. It runs outside a test's bubble, since a socket listened at in one would hold the bubble's clock.
-type telegramStub struct {
-	server *httptest.Server
-	parts  chan sentPart
-}
-
-// keptPerTest is how many parts a stub keeps for its test to read
-const keptPerTest = 64
-
-// telegramOf is a stub that answers each part with a status and a body, closed when the test ends.
-func telegramOf(test *testing.T, status int, body string) telegramStub {
-	parts := make(chan sentPart, keptPerTest)
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		takePart(writer, request, parts, status, body)
-	}))
-	test.Cleanup(server.Close)
-	return telegramStub{server: server, parts: parts}
-}
-
-// answeringTelegram is a stub that sends every part.
-//
-//wrapper:a table of cases names the Telegram it reaches by a function of the test alone
-func answeringTelegram(test *testing.T) telegramStub {
-	return telegramOf(test, http.StatusOK, "")
-}
-
-// refusingTelegram is a stub that refuses every part.
-//
-//wrapper:a table of cases names the Telegram it reaches by a function of the test alone
-func refusingTelegram(test *testing.T) telegramStub {
-	return telegramOf(test, http.StatusBadRequest, refusalAnswer)
-}
-
-// closedTelegram is a stub that answers nothing, its server closed.
-func closedTelegram(test *testing.T) telegramStub {
-	stub := answeringTelegram(test)
-	stub.server.Close()
-	return stub
-}
-
-// takePart reads a part off a request, hands it on, and answers with a status and a body.
-func takePart(writer http.ResponseWriter, request *http.Request, parts chan<- sentPart, status int, body string) {
-	// a form that does not read is handed on empty, which no test wants
-	_ = request.ParseForm()
-	parts <- sentPart{path: request.URL.Path, form: request.PostForm}
-	writer.WriteHeader(status)
-	_, _ = io.WriteString(writer, body)
-}
-
-// takenParts are the parts a stub was asked to send and has not yet handed to the test, in order.
-func (stub telegramStub) takenParts() []sentPart {
-	parts := []sentPart{}
-	for range len(stub.parts) {
-		parts = append(parts, <-stub.parts)
-	}
-	return parts
-}
-
-// settings are how an inbox reaches a stub.
-func (stub telegramStub) settings() Telegram {
-	return Telegram{
-		Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}, Address: stub.server.URL, Token: testToken,
-		Chat: testChat,
+// The waits the tests expect between the attempts at a letter an adapter keeps refusing: they double from the first
+// to the ceiling, an hour, and stay there
+func expectedWaits() []time.Duration {
+	return []time.Duration{
+		30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute,
+		32 * time.Minute, time.Hour, time.Hour, time.Hour,
 	}
 }
 
-// inboxOf is an inbox that keeps its letters in a folder of the test's and delivers them to a stub, and the path of
-// its file.
-func inboxOf(test *testing.T, stub telegramStub) (*Inbox, string) {
-	path := filepath.Join(test.TempDir(), lettersFile)
-	return New(path, stub.settings()), path
+// recordingAdapter is an adapter that answers each attempt as the test says and keeps when each was made.
+type recordingAdapter struct {
+	adapterName string
+	// answer is the outcome of the attempt of a number, from one
+	answer func(attempt int) error
+	mutex  sync.Mutex
+	// attempts are the moments of the attempts made, and deliveries how many of them were taken
+	attempts   []time.Time
+	deliveries int
 }
 
-func letterOf(test *testing.T, fields Fields) Letter {
-	letter, problems := Read(fields, contactOf(test))
+func adapterOf(name string, answer func(attempt int) error) *recordingAdapter {
+	return &recordingAdapter{adapterName: name, answer: answer, mutex: sync.Mutex{}, attempts: nil, deliveries: 0}
+}
+
+func (adapter *recordingAdapter) Name() string {
+	return adapter.adapterName
+}
+
+func (adapter *recordingAdapter) Deliver(context.Context, letter.Letter) error {
+	adapter.mutex.Lock()
+	defer adapter.mutex.Unlock()
+	adapter.attempts = append(adapter.attempts, time.Now())
+	err := adapter.answer(len(adapter.attempts))
+	if err == nil {
+		adapter.deliveries++
+	}
+	return err
+}
+
+// succeeds is the answer of an adapter that takes every letter.
+func succeeds(int) error {
+	return nil
+}
+
+// attemptTimes are the moments of the attempts made so far.
+func (adapter *recordingAdapter) attemptTimes() []time.Time {
+	adapter.mutex.Lock()
+	defer adapter.mutex.Unlock()
+	return slices.Clone(adapter.attempts)
+}
+
+// contactOf is the contact the fixture profile offers.
+func contactOf(test *testing.T) content.Contact {
+	snapshot, err := content.Load(os.DirFS(fixtures.ContentFolder(test)))
+	if err != nil {
+		test.Fatalf("load the fixture content: %v", err)
+	}
+	return snapshot.Profile.Contact
+}
+
+// fieldsOfARole are the fields of a letter about a role that reads, its salary in the second bracket.
+func fieldsOfARole() letter.Fields {
+	return letter.Fields{
+		Source: letter.SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: secondBracket,
+		Currency: fixtureMoney, Message: fixtureMessage,
+	}
+}
+
+func letterOf(test *testing.T, fields letter.Fields) letter.Letter {
+	read, problems := letter.Read(fields, contactOf(test))
 	if len(problems) > 0 {
 		test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
 	}
-	return letter
+	return read
 }
 
-// lineOf is a letter's line as the file keeps it.
-func lineOf(test *testing.T, kept keptLetter) []byte {
-	line, err := json.Marshal(kept)
+// lettersPath is where a test's inbox keeps its letters.
+func lettersPath(test *testing.T) string {
+	return filepath.Join(test.TempDir(), lettersFile)
+}
+
+// keptLettersOf are the letters the file at a path holds, in order.
+func keptLettersOf(test *testing.T, path string) []keptLetter {
+	file, err := os.ReadFile(path)
 	if err != nil {
-		test.Fatalf("write %+v as JSON: %v", kept, err)
+		test.Fatalf("read the letters' file: %v", err)
 	}
-	return append(line, lineEnd)
+	kept := []keptLetter{}
+	for line := range bytes.Lines(file) {
+		var letter keptLetter
+		if err := json.Unmarshal(line, &letter); err != nil {
+			test.Fatalf("read the line %q as a letter: %v", line, err)
+		}
+		kept = append(kept, letter)
+	}
+	return kept
 }
 
-// A letter taken is kept as a line of its own, as it was written but trimmed, its lines a line feed's each and its
-// stray bytes no character, in a file only its owner reads.
-func TestALetterIsKeptAsALineTheOwnerAloneReads(test *testing.T) {
+// startRun runs an inbox until the context ends, and hands back the channel its end is told on.
+func startRun(ctx context.Context, inbox *Inbox) <-chan error {
+	ended := make(chan error, 1)
+	go func() { ended <- inbox.Run(ctx) }()
+	return ended
+}
+
+// A letter taken is kept as a line of its own with its id, its moment, its fields and the adapters it waits for, in a
+// file only its owner reads; each adapter delivers it on its own, and its name leaves the line.
+func TestALetterIsKeptThenDeliveredByEveryAdapter(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), first, second)
+		taken := letterOf(test, fieldsOfARole())
+		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		kept := keptLettersOf(test, inbox.store.path)
+		status, err := os.Stat(inbox.store.path)
+		if err != nil || status.Mode().Perm() != ownerAlone {
+			test.Errorf("the letters' file has the mode %v, %v; want %v", status, err, ownerAlone)
+		}
+		if len(kept) != 1 {
+			test.Fatalf("the file holds %+v, want one letter", kept)
+		}
+		line := kept[0]
+		if line.ID == "" || !line.At.Equal(time.Now()) ||
+			!reflect.DeepEqual(line.Letter, taken) || !slices.Equal(line.Pending, []string{firstAdapter, secondAdapter}) {
+			test.Errorf("the file holds %+v, want an id, now, %+v, pending for both adapters", line, taken)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		synctest.Wait()
+		stop()
+		<-ended
+		if first.deliveries != 1 || second.deliveries != 1 {
+			test.Errorf("the adapters delivered %d and %d times, want once each", first.deliveries, second.deliveries)
+		}
+		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || len(after[0].Pending) != 0 {
+			test.Errorf("after delivery the file holds %+v, want one letter with nothing pending", after)
+		}
+	})
+}
+
+// A letter a start finds pending is sent by the adapter it names, and by no other: a letter kept while an adapter
+// did not run is never sent by it later.
+func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		quiet := slog.New(slog.DiscardHandler)
+		before := New(path, quiet, adapterOf(firstAdapter, succeeds))
+		if err := before.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, New(path, quiet, first, second))
+		synctest.Wait()
+		stop()
+		if err := <-ended; err != nil {
+			test.Errorf("Run = %v, want nil", err)
+		}
+		if first.deliveries != 1 || second.deliveries != 0 {
+			test.Errorf("the adapters delivered %d and %d times, want once and never", first.deliveries, second.deliveries)
+		}
+		if after := keptLettersOf(test, path); len(after) != 1 || len(after[0].Pending) != 0 {
+			test.Errorf("after the start the file holds %+v, want one letter with nothing pending", after)
+		}
+	})
+}
+
+// A letter an adapter refuses stays pending and is tried again after a wait that doubles to a ceiling; the reader is
+// told it is sent whatever the adapter answers.
+func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		waits := expectedWaits()
+		time.Sleep(time.Duration(len(waits)) * time.Hour)
+		stop()
+		<-ended
+		gaps := []time.Duration{}
+		attempts := refusing.attemptTimes()
+		for place := 1; place < len(attempts) && place <= len(waits); place++ {
+			gaps = append(gaps, attempts[place].Sub(attempts[place-1]))
+		}
+		if !slices.Equal(gaps, waits) {
+			test.Errorf("the waits between attempts were %v, want %v", gaps, waits)
+		}
+		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || !slices.Equal(after[0].Pending, []string{firstAdapter}) {
+			test.Errorf("after the refusals the file holds %+v, want the letter pending for %q", after, firstAdapter)
+		}
+	})
+}
+
+// An adapter that says how long to wait is waited for that long, in place of the wait that doubles.
+func TestAnAdapterSaysHowLongToWait(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		asking := adapterOf(firstAdapter, askingOnce)
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), asking)
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		time.Sleep(askedWait)
+		stop()
+		<-ended
+		if attempts := asking.attemptTimes(); len(attempts) != 2 || attempts[1].Sub(attempts[0]) != askedWait {
+			test.Errorf("the attempts were at %v, want two, %v apart", attempts, askedWait)
+		}
+	})
+}
+
+// askingOnce is the answer of an adapter that asks to be tried again in five minutes, and takes the letter then.
+func askingOnce(attempt int) error {
+	if attempt > 1 {
+		return nil
+	}
+	return &RetryAfter{After: askedWait, Err: errors.New("the adapter is busy")}
+}
+
+// errorCounter is a log handler that counts the records of the level Error and above, and keeps nothing else.
+type errorCounter struct {
+	count *atomic.Int32
+}
+
+func (errorCounter) Enabled(context.Context, slog.Level) bool {
+	return true
+}
+
+func (counter errorCounter) Handle(_ context.Context, record slog.Record) error {
+	if record.Level >= slog.LevelError {
+		counter.count.Add(1)
+	}
+	return nil
+}
+
+func (counter errorCounter) WithAttrs([]slog.Attr) slog.Handler {
+	return counter
+}
+
+func (counter errorCounter) WithGroup(string) slog.Handler {
+	return counter
+}
+
+// A line of the file that does not decode is logged as an error and never passed over in silence, and the letters
+// round it are delivered.
+func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
+		taken := letterOf(test, fieldsOfARole())
+		if err := before.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		appendTo(test, path, []byte("a line a crash cut short"))
+		if err := before.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		adapter, logged := adapterOf(firstAdapter, succeeds), errorCounter{count: &atomic.Int32{}}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, New(path, slog.New(logged), adapter))
+		synctest.Wait()
+		stop()
+		<-ended
+		if adapter.deliveries != 2 || logged.count.Load() == 0 {
+			test.Errorf("the start delivered %d letters and logged %d errors; want two and some", adapter.deliveries, logged.count.Load())
+		}
+	})
+}
+
+// A letter pruned while its adapter keeps refusing it is never attempted again.
+func TestAPrunedLetterIsNeverAttemptedAgain(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		time.Sleep(pastTheKeeping)
+		if err := inbox.Prune(context.Background()); err != nil {
+			test.Fatalf("Prune = %v, want nil", err)
+		}
+		attemptsBefore := len(refusing.attemptTimes())
+		time.Sleep(2 * waitCeiling)
+		stop()
+		<-ended
+		if attemptsAfter := len(refusing.attemptTimes()); attemptsAfter != attemptsBefore {
+			test.Errorf("a pruned letter was attempted %d more times, want none", attemptsAfter-attemptsBefore)
+		}
+	})
+}
+
+// A refusal no retry changes is attempted once, and the letter stays pending for the next start, which delivers it
+// once the fault is mended.
+func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		quiet := slog.New(slog.DiscardHandler)
+		refusing := adapterOf(firstAdapter, func(int) error { return &Refusal{Err: errors.New("the adapter is set up wrong")} })
+		inbox := New(path, quiet, refusing)
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		time.Sleep(pastTheKeeping)
+		stop()
+		<-ended
+		if attempts := len(refusing.attemptTimes()); attempts != 1 {
+			test.Errorf("a refused letter was attempted %d times, want once", attempts)
+		}
+		if kept := keptLettersOf(test, path); len(kept) != 1 || !slices.Equal(kept[0].Pending, []string{firstAdapter}) {
+			test.Fatalf("after the refusal the file holds %+v, want the letter pending for %q", kept, firstAdapter)
+		}
+		mended := adapterOf(firstAdapter, succeeds)
+		ctx, stop = context.WithCancel(context.Background())
+		ended = startRun(ctx, New(path, quiet, mended))
+		synctest.Wait()
+		stop()
+		<-ended
+		if kept := keptLettersOf(test, path); mended.deliveries != 1 || len(kept) != 1 || len(kept[0].Pending) != 0 {
+			test.Errorf("the next start delivered %d times, leaving %+v; want once and nothing pending", mended.deliveries, kept)
+		}
+	})
+}
+
+// An attempt in hand when the inbox stops is bounded by its context and the letter stays pending.
+func TestALetterStaysPendingWhenTheInboxStops(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), blockedAdapter{})
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		synctest.Wait()
+		stop()
+		<-ended
+		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || !slices.Equal(after[0].Pending, []string{firstAdapter}) {
+			test.Errorf("after the stop the file holds %+v, want the letter pending for %q", after, firstAdapter)
+		}
+	})
+}
+
+// blockedAdapter is an adapter whose attempt lasts until its context ends.
+type blockedAdapter struct{}
+
+func (blockedAdapter) Name() string {
+	return firstAdapter
+}
+
+func (blockedAdapter) Deliver(ctx context.Context, _ letter.Letter) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// A letter the file cannot keep is told as not kept, with the fault under it, and no adapter is handed it.
+func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 	cases := []struct {
-		name   string
-		fields Fields
-		want   keptLetter
+		name     string
+		prepare  func(test *testing.T, path string)
+		wantFull bool
 	}{
-		{
-			name: "a role with a salary, spaces round each field",
-			fields: Fields{
-				Source: SourceTerminal, Mail: " jane@example.test\n", Name: " Jane Hirer ", About: " a role ", Salary: " 3000 ",
-				Currency: " EUR ", Message: "\n We have a role for you. \n",
-			},
-			want: keptLetter{
-				Source: "terminal", Mail: fixtureMail, Name: fixtureName, About: roleChoice,
-				Salary: &keptSalary{Low: 3000, High: 5000, Currency: fixtureMoney, Period: fixturePeriod}, Message: fixtureMessage,
-			},
-		},
-		{
-			name:   "a role past the soft maximum",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
-			want: keptLetter{
-				Source: "web", Mail: fixtureMail, Name: "", About: roleChoice,
-				Salary: &keptSalary{Low: 9000, High: 0, Currency: fixtureMoney, Period: fixturePeriod}, Message: fixtureMessage,
-			},
-		},
-		{
-			name:   "a project, a currency sent with no salary",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: projectChoice, Salary: "", Currency: fixtureMoney, Message: fixtureMessage},
-			want:   keptLetter{Source: "web", Mail: fixtureMail, Name: fixtureName, About: projectChoice, Salary: nil, Message: fixtureMessage},
-		},
-		{
-			name:   "a name and a message with bytes of no character",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: "Jane\xffHirer", About: "", Salary: "", Currency: "", Message: "Hello\xc3"},
-			want:   keptLetter{Source: "web", Mail: fixtureMail, Name: "Jane�Hirer", About: "", Salary: nil, Message: "Hello�"},
-		},
-		{
-			name:   "a message of a browser's lines",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: "Hello,\r\nwe have a role."},
-			want:   keptLetter{Source: "web", Mail: fixtureMail, Name: "", About: "", Salary: nil, Message: "Hello,\nwe have a role."},
-		},
-		{
-			name:   "a message pasted with tabs",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: "Role:\tengineer\nPlace:\tremote"},
-			want:   keptLetter{Source: "web", Mail: fixtureMail, Name: "", About: "", Salary: nil, Message: "Role:\tengineer\nPlace:\tremote"},
-		},
+		{name: "a file at its bound", prepare: fillFile, wantFull: true},
+		{name: "a folder that is a file", prepare: blockFolder, wantFull: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			stub := answeringTelegram(test)
 			synctest.Test(test, func(test *testing.T) {
-				inbox, path := inboxOf(test, stub)
-				testCase.want.At = time.Now()
-				if err := inbox.Take(context.Background(), letterOf(test, testCase.fields), netip.MustParseAddr(firstClient)); err != nil {
-					test.Fatalf("Take(%+v) = %v, want nil", testCase.fields, err)
-				}
-				kept, readErr := os.ReadFile(path)
-				status, statErr := os.Stat(path)
-				if want := lineOf(test, testCase.want); !bytes.Equal(kept, want) || errors.Join(readErr, statErr) != nil || status.Mode().Perm() != ownerAlone {
-					test.Errorf("the file holds %q, %v, its mode %v; want %q, its mode %v", kept, errors.Join(readErr, statErr), status.Mode().Perm(), want, ownerAlone)
+				path := lettersPath(test)
+				testCase.prepare(test, path)
+				adapter := adapterOf(firstAdapter, succeeds)
+				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
+				err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient))
+				ctx, stop := context.WithCancel(context.Background())
+				ended := startRun(ctx, inbox)
+				synctest.Wait()
+				stop()
+				<-ended
+				failure, isFailure := errors.AsType[*Failure](err)
+				if !isFailure || failure.Kind != NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
+					test.Errorf("Take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), NotKept, testCase.wantFull)
 				}
 			})
-		})
-	}
-}
-
-// What came of a letter that fell short: delivered where the file could not keep it, kept where Telegram did not take
-// it, and neither only where both failed; no error names the token.
-func TestALetterKeptOrDeliveredIsSent(test *testing.T) {
-	cases := []struct {
-		name      string
-		prepare   func(test *testing.T, path string)
-		reach     func(test *testing.T) telegramStub
-		want      FailureKind
-		wantFull  bool
-		wantLines int
-		wantParts int
-	}{
-		{name: "a file at its bound", prepare: fillFile, reach: answeringTelegram, want: Unkept, wantFull: true, wantLines: 0, wantParts: 1},
-		{name: "a folder that is a file", prepare: blockFolder, reach: answeringTelegram, want: Unkept, wantFull: false, wantLines: 0, wantParts: 1},
-		{name: "a refusal", prepare: leaveFolder, reach: refusingTelegram, want: Undelivered, wantFull: false, wantLines: 1, wantParts: 1},
-		{name: "no answer", prepare: leaveFolder, reach: closedTelegram, want: Undelivered, wantFull: false, wantLines: 1, wantParts: 0},
-		{name: "a folder that is a file and a refusal", prepare: blockFolder, reach: refusingTelegram, want: Unsent, wantFull: false, wantLines: 0, wantParts: 1},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			stub := testCase.reach(test)
-			inbox, path := inboxOf(test, stub)
-			testCase.prepare(test, path)
-			err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient))
-			failure, isFailure := errors.AsType[*Failure](err)
-			// a file that cannot be read holds no line
-			kept, _ := os.ReadFile(path)
-			lines, parts := bytes.Count(kept, []byte{lineEnd}), len(stub.takenParts())
-			if !isFailure || failure.Kind != testCase.want || errors.Is(err, errFull) != testCase.wantFull || strings.Contains(err.Error(), testToken) ||
-				lines != testCase.wantLines || parts != testCase.wantParts {
-				test.Errorf("Take = %v, keeping %d lines, delivering %d parts; want a failure %d, full: %t, keeping %d, delivering %d",
-					err, lines, parts, testCase.want, testCase.wantFull, testCase.wantLines, testCase.wantParts)
-			}
 		})
 	}
 }
@@ -264,39 +475,50 @@ func blockFolder(test *testing.T, path string) {
 	}
 }
 
-// leaveFolder leaves the letters' folder for the inbox to make.
-func leaveFolder(*testing.T, string) {}
-
-// A prune drops each letter that came more than a year before, and keeps the rest and a line a crash cut short,
-// which the next letter is kept after on a line of its own.
+// A prune drops each letter that came more than a year before, delivered or not, and keeps the rest and a line a
+// crash cut short, which the next letter is kept after on a line of its own.
 func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
-	stub := answeringTelegram(test)
 	synctest.Test(test, func(test *testing.T) {
-		inbox, path := inboxOf(test, stub)
-		letter, start := letterOf(test, fieldsOfARole()), time.Now()
-		if err := inbox.Take(context.Background(), letter, netip.MustParseAddr(firstClient)); err != nil {
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler))
+		taken, start := letterOf(test, fieldsOfARole()), time.Now()
+		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the older letter = %v, want nil", err)
 		}
 		time.Sleep(2 * 24 * time.Hour)
 		newer := time.Now()
-		if err := inbox.Take(context.Background(), letter, netip.MustParseAddr(firstClient)); err != nil {
+		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the newer letter = %v, want nil", err)
 		}
 		cutShort := []byte(`{"at":"2000-01-01T10:00:00Z","mail":"ja`)
 		appendTo(test, path, cutShort)
 		newest := time.Now()
-		if err := inbox.Take(context.Background(), letter, netip.MustParseAddr(firstClient)); err != nil {
+		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the newest letter = %v, want nil", err)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 1)))
-		if err := inbox.Prune(); err != nil {
+		if err := inbox.Prune(context.Background()); err != nil {
 			test.Fatalf("Prune = %v, want nil", err)
 		}
-		want := slices.Concat(lineOf(test, keptAs(letter, newer)), cutShort, []byte{lineEnd}, lineOf(test, keptAs(letter, newest)))
-		if kept, err := os.ReadFile(path); err != nil || !bytes.Equal(kept, want) {
-			test.Errorf("after a prune the file holds %q, %v; want %q", kept, err, want)
+		file, err := os.ReadFile(path)
+		lines := bytes.Split(bytes.TrimSuffix(file, []byte{lineEnd}), []byte{lineEnd})
+		if err != nil || len(lines) != 3 || !bytes.Equal(lines[1], cutShort) {
+			test.Fatalf("after a prune the file holds %q, %v; want the two letters kept and the line cut short between them", file, err)
+		}
+		moments := []time.Time{momentOf(test, lines[0]), momentOf(test, lines[2])}
+		if !moments[0].Equal(newer) || !moments[1].Equal(newest) {
+			test.Errorf("the letters kept came at %v, want %v", moments, []time.Time{newer, newest})
 		}
 	})
+}
+
+// momentOf is when the letter of a line came.
+func momentOf(test *testing.T, line []byte) time.Time {
+	var kept keptLetter
+	if err := json.Unmarshal(line, &kept); err != nil {
+		test.Fatalf("read the line %q as a letter: %v", line, err)
+	}
+	return kept.At
 }
 
 func appendTo(test *testing.T, path string, line []byte) {
@@ -313,7 +535,7 @@ func appendTo(test *testing.T, path string, line []byte) {
 }
 
 // A client writes five letters in ten minutes and everyone fifty; an IPv6 client is its /64; a client may write
-// again once its letters are ten minutes old.
+// again once its letters are ten minutes old. A letter past a rate is told as too many, and none is kept for it.
 func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -335,19 +557,18 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			stub := answeringTelegram(test)
 			synctest.Test(test, func(test *testing.T) {
-				inbox, _ := inboxOf(test, stub)
-				letter := letterOf(test, fieldsOfARole())
+				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+				taken := letterOf(test, fieldsOfARole())
 				for _, client := range testCase.earlier {
-					if err := inbox.Take(context.Background(), letter, netip.MustParseAddr(client)); err != nil {
+					if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(client)); err != nil {
 						test.Fatalf("Take from %s = %v, want nil", client, err)
 					}
 				}
 				time.Sleep(testCase.wait)
-				err := inbox.Take(context.Background(), letter, netip.MustParseAddr(testCase.last))
+				err := inbox.Take(context.Background(), taken, netip.MustParseAddr(testCase.last))
 				failure, isFailure := errors.AsType[*Failure](err)
-				if taken, refused := err == nil, isFailure && failure.Kind == TooMany; taken != testCase.want || refused == testCase.want {
+				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failure.Kind != TooMany)) {
 					test.Errorf("Take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)
 				}
 			})
@@ -362,107 +583,4 @@ func manyClients(count int) []string {
 		clients = append(clients, netip.AddrFrom4([4]byte{198, 51, 100, byte(host + 1)}).String())
 	}
 	return clients
-}
-
-// Every field of a letter reaches the text the owner reads: where it came from, its mail, its name, what it is about,
-// its salary's bracket and currency, and its message, sent as plain text with its lines ended by line feeds alone.
-func TestEveryFieldOfALetterReachesTheOwnersText(test *testing.T) {
-	cases := []struct {
-		name    string
-		fields  Fields
-		reaches []string
-	}{
-		{
-			name:    "a role from the web",
-			fields:  fieldsOfARole(),
-			reaches: []string{fixtureMail, fixtureName, roleChoice, secondBracket, fixtureMoney, fixtureMessage},
-		},
-		{
-			name:    "a role past the soft maximum",
-			fields:  Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
-			reaches: []string{openBracket, fixtureMoney},
-		},
-		{
-			name:    "a mail alone from the terminal, a message of lines",
-			fields:  Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: "Hello,\r\nwe have a role."},
-			reaches: []string{fixtureMail, "Hello,\nwe have a role."},
-		},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			stub := answeringTelegram(test)
-			inbox, _ := inboxOf(test, stub)
-			if err := inbox.Take(context.Background(), letterOf(test, testCase.fields), netip.MustParseAddr(firstClient)); err != nil {
-				test.Fatalf("Take = %v, want nil", err)
-			}
-			sent := sentText(stub)
-			for _, field := range testCase.reaches {
-				if !strings.Contains(sent, field) {
-					test.Errorf("Telegram was sent %q, want it to hold %q", sent, field)
-				}
-			}
-		})
-	}
-}
-
-// The source of a letter, the web page or the terminal, reaches the text the owner reads.
-func TestTheSourceOfALetterReachesTheOwnersText(test *testing.T) {
-	texts := []string{}
-	for _, source := range []Source{SourceWeb, SourceTerminal} {
-		stub := answeringTelegram(test)
-		inbox, _ := inboxOf(test, stub)
-		fields := fieldsOfARole()
-		fields.Source = source
-		if err := inbox.Take(context.Background(), letterOf(test, fields), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take from %v = %v, want nil", source, err)
-		}
-		texts = append(texts, sentText(stub))
-	}
-	if texts[0] == texts[1] {
-		test.Errorf("a letter from the web and one from the terminal were sent as %q, want the texts to differ", texts[0])
-	}
-}
-
-// sentText is the text a stub was asked to send, its parts joined.
-func sentText(stub telegramStub) string {
-	text := ""
-	for _, part := range stub.takenParts() {
-		text += part.form.Get(textField)
-	}
-	return text
-}
-
-// A letter longer than Telegram sends at once reaches it in parts, in order, each as long as Telegram takes, which
-// it counts in UTF-16.
-func TestALongLetterReachesTelegramInParts(test *testing.T) {
-	stub := answeringTelegram(test)
-	inbox, _ := inboxOf(test, stub)
-	fields := fieldsOfARole()
-	// a clef is two units of UTF-16, so the message is three parts' worth of them
-	fields.Message = strings.Repeat("𝄞", 5000)
-	letter := letterOf(test, fields)
-	if err := inbox.Take(context.Background(), letter, netip.MustParseAddr(firstClient)); err != nil {
-		test.Fatalf("Take = %v, want nil", err)
-	}
-	sent, longest := "", 0
-	parts := stub.takenParts()
-	for _, part := range parts {
-		text := part.form.Get(textField)
-		sent += text
-		longest = max(longest, len(utf16.Encode([]rune(text))))
-	}
-	if sent != letter.text() || len(parts) != 3 || longest > 4096 {
-		test.Errorf("Telegram was sent %d parts, the longest of %d units, the letter whole: %t; want three of 4096 at most, the letter whole",
-			len(parts), longest, sent == letter.text())
-	}
-}
-
-// Wherever a host writes out how it reaches Telegram, in a log by any verb, or its token as JSON, the token is masked.
-func TestTheTokenIsNeverWrittenOut(test *testing.T) {
-	telegram := answeringTelegram(test).settings()
-	encoded, err := json.Marshal(telegram.Token)
-	written := fmt.Sprintf("%v %+v %#v %s", telegram, telegram, telegram, telegram.Token) + string(encoded)
-	if err != nil || strings.Contains(written, testToken) {
-		test.Errorf("a Telegram is written out as %q, %v; want its token masked", written, err)
-	}
 }

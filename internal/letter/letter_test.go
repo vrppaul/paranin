@@ -1,6 +1,7 @@
-package inbox
+package letter
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
 	"strings"
@@ -110,5 +111,99 @@ func TestReadingNamesEachFieldThatDoesNotRead(test *testing.T) {
 				test.Errorf("Read(%+v) has problems %+v, want %+v", fields, got, testCase.want)
 			}
 		})
+	}
+}
+
+// A letter hands over each field as it was written, and its salary as the bracket chosen with the currency and
+// period; none where the writer left the field empty or chose no salary.
+func TestALetterHandsOverEachFieldHeld(test *testing.T) {
+	cases := []struct {
+		name       string
+		fields     Fields
+		wantSalary *Salary
+	}{
+		{
+			name:       "a role with a salary",
+			fields:     fieldsOfARole(),
+			wantSalary: &Salary{Low: 3000, High: 5000, Currency: fixtureMoney, Period: fixturePeriod},
+		},
+		{
+			name:       "a role past the soft maximum",
+			fields:     Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
+			wantSalary: &Salary{Low: 9000, High: 0, Currency: fixtureMoney, Period: fixturePeriod},
+		},
+		{
+			name:       "a mail and a message alone",
+			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: fixtureMessage},
+			wantSalary: nil,
+		},
+	}
+	contact := contactOf(test)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			letter, problems := Read(testCase.fields, contact)
+			if len(problems) > 0 {
+				test.Fatalf("Read(%+v) has problems %+v, want none", testCase.fields, problems)
+			}
+			salary, hasSalary := letter.Salary()
+			if letter.Source() != testCase.fields.Source || letter.Mail() != testCase.fields.Mail || letter.Name() != testCase.fields.Name ||
+				letter.About() != testCase.fields.About || letter.Message() != testCase.fields.Message ||
+				hasSalary != (testCase.wantSalary != nil) || (hasSalary && salary != *testCase.wantSalary) {
+				test.Errorf("Read(%+v) holds %+v, want its fields and the salary %+v", testCase.fields, letter, testCase.wantSalary)
+			}
+		})
+	}
+}
+
+// A letter holds each field as it was written but trimmed, its stray bytes read as no character and the lines of its
+// message a line feed's each, a tab kept.
+func TestALetterHoldsEachFieldCleaned(test *testing.T) {
+	cases := []struct {
+		name        string
+		mail        string
+		author      string
+		message     string
+		wantAuthor  string
+		wantMessage string
+	}{
+		{name: "spaces round each field", mail: " jane@example.test\n", author: " Jane Hirer ", message: "\n We have a role for you. \n", wantAuthor: fixtureName, wantMessage: fixtureMessage},
+		{name: "bytes of no character", mail: fixtureMail, author: "Jane\xffHirer", message: "Hello\xc3", wantAuthor: "Jane�Hirer", wantMessage: "Hello�"},
+		{name: "a browser's lines", mail: fixtureMail, author: "", message: "Hello,\r\nwe have a role.", wantAuthor: "", wantMessage: "Hello,\nwe have a role."},
+		{name: "a message pasted with tabs", mail: fixtureMail, author: "", message: "Role:\tengineer\nPlace:\tremote", wantAuthor: "", wantMessage: "Role:\tengineer\nPlace:\tremote"},
+	}
+	contact := contactOf(test)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			fields := Fields{Source: SourceWeb, Mail: testCase.mail, Name: testCase.author, About: "", Salary: "", Currency: "", Message: testCase.message}
+			letter, problems := Read(fields, contact)
+			if len(problems) > 0 {
+				test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
+			}
+			if letter.Mail() != fixtureMail || letter.Name() != testCase.wantAuthor || letter.Message() != testCase.wantMessage {
+				test.Errorf("Read(%+v) holds %q, %q, %q; want %q, %q, %q", fields, letter.Mail(), letter.Name(), letter.Message(),
+					fixtureMail, testCase.wantAuthor, testCase.wantMessage)
+			}
+		})
+	}
+}
+
+// A letter written as JSON reads back as the same letter, and a record a check would refuse reads back as written,
+// since a check made stricter later must never strand a letter kept.
+func TestALetterReadsBackFromItsJSON(test *testing.T) {
+	written, problems := Read(fieldsOfARole(), contactOf(test))
+	if len(problems) > 0 {
+		test.Fatalf("Read has problems %+v, want none", problems)
+	}
+	encoded, err := json.Marshal(written)
+	if err != nil {
+		test.Fatalf("write %+v as JSON: %v", written, err)
+	}
+	var back Letter
+	if err := json.Unmarshal(encoded, &back); err != nil || !reflect.DeepEqual(back, written) {
+		test.Errorf("%q reads back as %+v, %v; want %+v", encoded, back, err, written)
+	}
+	var stricter Letter
+	if err := json.Unmarshal([]byte(`{"source":"web","mail":"jane","message":""}`), &stricter); err != nil || stricter.Mail() != "jane" {
+		test.Errorf("a record a check would refuse reads as %+v, %v; want it read as written", stricter, err)
 	}
 }

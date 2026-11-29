@@ -139,6 +139,7 @@ linters:
             - "**/internal/compose/**"
             - "**/internal/routes/**"
             - "**/internal/inbox/**"
+            - "**/internal/letter/**"
             - "**/internal/release/**"
           deny:
             - pkg: github.com/vrppaul/paranin/internal/face
@@ -172,6 +173,49 @@ linters:
               desc: the inbox builds on the foundation, never the other way
             - pkg: github.com/vrppaul/paranin/internal/release
               desc: a release holds the content and the build, never the other way
+        # A letter's model stands on content alone, with no file and no network: the form and the inbox read it, and it
+        # reads neither; nothing of the foundation builds on it
+        letter-on-content:
+          files:
+            - "**/internal/letter/**"
+          deny:
+            - pkg: github.com/vrppaul/paranin/internal/document
+              desc: &letter-on-content a letter's model stands on content alone
+            - pkg: github.com/vrppaul/paranin/internal/look
+              desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/assets
+              desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/compose
+              desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/routes
+              desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/inbox
+              desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/release
+              desc: *letter-on-content
+            - pkg: os
+              desc: &letter-alone a letter's model reads no file and reaches no network (ADR-0003)
+            - pkg: net
+              desc: *letter-alone
+            - pkg: syscall
+              desc: *letter-alone
+            - pkg: io/ioutil
+              desc: *letter-alone
+            - pkg: crypto/tls
+              desc: *letter-alone
+            - pkg: path/filepath
+              desc: *letter-alone
+        nothing-below-builds-on-letter:
+          files:
+            - "**/internal/content/**"
+            - "**/internal/document/**"
+            - "**/internal/look/**"
+            - "**/internal/assets/**"
+            - "**/internal/routes/**"
+            - "**/internal/release/**"
+          deny:
+            - pkg: github.com/vrppaul/paranin/internal/letter
+              desc: a letter's model builds on content, never the other way
         # A release holds the content and the build as one snapshot for the hosts; compose, routes and the inbox
         # stand beside it on the foundation, and none of them needs another
         release-beside-composition:
@@ -208,8 +252,8 @@ linters:
               desc: &walks-never-parses content parses a post once; compose walks the tree the snapshot keeps
             - pkg: github.com/yuin/goldmark/extension$
               desc: *walks-never-parses
-        # The inbox stands on the foundation beside compose and routes: it delivers a message, and neither it nor
-        # they need the other
+        # The inbox stands on letter beside compose and routes: it delivers a message, and neither it nor they need
+        # the other
         inbox-alone:
           files:
             - "**/internal/inbox/**"

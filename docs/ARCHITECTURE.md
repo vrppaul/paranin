@@ -1045,7 +1045,7 @@ internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the s
 internal/face/card/      # a page's card: its facts from the document, drawn by a pinned Typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
-internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own until it delivers
+internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own; a refusal no retry mends waits for the next start
 internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and the cards as one snapshot: load, the store, what is derived once, the watch
 internal/document/       # the face-neutral model

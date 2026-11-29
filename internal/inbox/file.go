@@ -2,20 +2,25 @@ package inbox
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
+
+	"github.com/vrppaul/paranin/internal/letter"
 )
 
 // The most bytes the letters' file may hold. A letter of the longest takes some 31 kB, each character of its message
 // one JSON escapes in six bytes, as it does <, so the file holds two thousand of those and many times more of real
 // mail; a flood at the rate for everyone fills it in some seven hours, and never the disk, and a letter past it is
-// still delivered.
+// told as not kept.
 const fileBound = 64 << 20
 
 // Who may read the letters, the owner alone, and the folder they are kept in
@@ -27,7 +32,7 @@ const (
 // How long a letter is kept, in years
 const keptYears = 1
 
-// What ends each letter's line in the file, and what follows the file's name in the name of the file a prune writes
+// What ends each letter's line in the file, and what follows the file's name in the name of the file a rewrite writes
 // anew beside it, its star a random number
 const (
 	lineEnd            = '\n'
@@ -37,73 +42,102 @@ const (
 // errFull is the fault of a letter the file has no room left for.
 var errFull = errors.New("the letters' file holds as many bytes as it may")
 
-// keptLetter is a letter as the file keeps it, one JSON line each: when it came, and what it says.
+// keptLetter is a letter as the file keeps it, one JSON line each: its id, when it came, what it says, and the names
+// of the adapters that have still to deliver it.
 type keptLetter struct {
-	At      time.Time   `json:"at"`
-	Source  string      `json:"source"`
-	Mail    string      `json:"mail"`
-	Name    string      `json:"name,omitempty"`
-	About   string      `json:"about,omitempty"`
-	Salary  *keptSalary `json:"salary,omitempty"`
-	Message string      `json:"message"`
+	ID      string        `json:"id"`
+	At      time.Time     `json:"at"`
+	Letter  letter.Letter `json:"letter"`
+	Pending []string      `json:"pending"`
 }
 
-// keptSalary is a salary a letter asks for as the file keeps it: an open bracket has no high end.
-type keptSalary struct {
-	Low      int    `json:"low"`
-	High     int    `json:"high,omitzero"`
-	Currency string `json:"currency"`
-	Period   string `json:"period"`
+// store owns what is pending: the letters' file, the durable record only the inbox writes, and in memory the letters
+// an adapter has still to deliver, loaded once at the start and changed by keep, mark and prune. Its mutex is held for
+// each change, so a letter kept, a mark and a prune never meet.
+type store struct {
+	path    string
+	logger  *slog.Logger
+	writing sync.Mutex
+	// waiting are the letters with an adapter still to deliver them, by id
+	waiting map[string]keptLetter
 }
 
-// keptMoment is when a letter of the file came, which is all a prune reads of it.
-type keptMoment struct {
-	At time.Time `json:"at"`
+func newStore(path string, logger *slog.Logger) *store {
+	return &store{path: path, logger: logger, writing: sync.Mutex{}, waiting: map[string]keptLetter{}}
 }
 
-// sourceNames name each source as the file keeps it.
-func sourceNames() map[Source]string {
-	return map[Source]string{SourceWeb: "web", SourceTerminal: "terminal"}
+// lineRule is what a rewrite does to each letter of the file and of memory.
+type lineRule interface {
+	apply(kept keptLetter) (keptLetter, outcome)
 }
 
-// keptAs is a letter as the file keeps it, come at a moment.
-func keptAs(letter Letter, at time.Time) keptLetter {
-	kept := keptLetter{
-		At: at, Source: sourceNames()[letter.source], Mail: letter.mail, Name: letter.name, About: letter.about,
-		Salary: nil, Message: letter.message,
-	}
-	if salary := letter.salary; salary != nil {
-		kept.Salary = &keptSalary{
-			Low: salary.bracket.Low, High: salary.bracket.High, Currency: salary.currency, Period: salary.period,
-		}
-	}
-	return kept
-}
-
-// keep appends a letter to the file as one line, come now, making the file and its folder where there are none; an
-// error where it is not kept, errFull where the file has no room for it.
-func (inbox *Inbox) keep(letter Letter) error {
-	line, err := json.Marshal(keptAs(letter, time.Now()))
+// keep appends a letter to the file as one line, making the file and its folder where there are none; an error where
+// it is not kept, errFull where the file has no room for it. Where a sync fails after the line is written, the reader
+// is told the letter is not sent while the line may stay and be delivered at the next start, the safe side of the two.
+func (store *store) keep(kept keptLetter) error {
+	line, err := lineOf(kept)
 	if err != nil {
-		return fmt.Errorf("write the letter as JSON: %w", err)
+		return err
 	}
-	line = append(line, lineEnd)
-	inbox.writing.Lock()
-	defer inbox.writing.Unlock()
-	if err := os.MkdirAll(filepath.Dir(inbox.path), folderMode); err != nil {
+	store.writing.Lock()
+	defer store.writing.Unlock()
+	if err := os.MkdirAll(filepath.Dir(store.path), folderMode); err != nil {
 		return fmt.Errorf("make the letters' folder: %w", err)
 	}
 	// read as well as appended to, so its last byte says whether its last line ends
-	file, err := os.OpenFile(inbox.path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
+	file, err := os.OpenFile(store.path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
 		return fmt.Errorf("open the letters' file: %w", err)
 	}
 	appendErr := appendWithin(file, line)
+	if appendErr == nil {
+		// the reader is told a letter is sent once this returns, so the line is on the disk by then
+		appendErr = syncFile(file)
+	}
 	// a close may write the line appended, so a line is kept only once the file closes
 	if err := file.Close(); err != nil {
 		return errors.Join(appendErr, fmt.Errorf("close the letters' file: %w", err))
 	}
-	return appendErr
+	if appendErr != nil {
+		return appendErr
+	}
+	if err := syncFolder(filepath.Dir(store.path)); err != nil {
+		return err
+	}
+	if len(kept.Pending) > 0 {
+		store.waiting[kept.ID] = kept
+	}
+	return nil
+}
+
+// syncFile makes a file's bytes durable.
+func syncFile(file *os.File) error {
+	if err := file.Sync(); err != nil {
+		return fmt.Errorf("sync the letters' file: %w", err)
+	}
+	return nil
+}
+
+// syncFolder makes a folder's entries durable: a file made in it, or renamed over another.
+func syncFolder(path string) error {
+	folder, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return fmt.Errorf("open the letters' folder: %w", err)
+	}
+	syncErr := folder.Sync()
+	if err := errors.Join(syncErr, folder.Close()); err != nil {
+		return fmt.Errorf("sync the letters' folder: %w", err)
+	}
+	return nil
+}
+
+// lineOf is a letter as the file keeps it: one line of JSON.
+func lineOf(kept keptLetter) ([]byte, error) {
+	line, err := json.Marshal(kept)
+	if err != nil {
+		return nil, fmt.Errorf("write the letter as JSON: %w", err)
+	}
+	return append(line, lineEnd), nil
 }
 
 // appendWithin appends a line to a file opened to append to, where the file has room for it, on a line of its own
@@ -142,51 +176,199 @@ func endsInLine(file *os.File, size int64) (bool, error) {
 	return last[0] == lineEnd, nil
 }
 
-// Prune drops from the file each letter that came longer than a year ago: the host calls it as it starts and once a
-// day. A line that reads as no letter stays, since it may be one a crash cut short, and the owner reads it.
-func (inbox *Inbox) Prune() error {
-	inbox.writing.Lock()
-	defer inbox.writing.Unlock()
-	kept, err := os.ReadFile(inbox.path)
+// read is what the file holds, none where there is no file; the caller holds the lock.
+func (store *store) read() ([]byte, error) {
+	file, err := os.ReadFile(store.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return nil, nil
 	}
 	if err != nil {
-		return fmt.Errorf("read the letters' file: %w", err)
+		return nil, fmt.Errorf("read the letters' file: %w", err)
 	}
-	staying := linesSince(kept, time.Now().AddDate(-keptYears, 0, 0))
-	if len(staying) == len(kept) {
-		return nil
-	}
-	return inbox.replace(staying)
+	return file, nil
 }
 
-// linesSince are the lines of a file's letters that came at a moment or after it, and those that read as none.
-func linesSince(kept []byte, since time.Time) []byte {
-	staying := []byte{}
-	for line := range bytes.Lines(kept) {
-		var moment keptMoment
-		if err := json.Unmarshal(line, &moment); err != nil || !moment.At.Before(since) {
-			staying = append(staying, line...)
+// load reads the letters' file once, at the start, into the store's memory, and gives back the letters an adapter has
+// still to deliver, in the file's order. Each line that does not decode is logged, and all of them counted.
+func (store *store) load(ctx context.Context) ([]keptLetter, error) {
+	store.writing.Lock()
+	defer store.writing.Unlock()
+	file, err := store.read()
+	if err != nil {
+		return nil, err
+	}
+	pending := []keptLetter{}
+	undecoded := 0
+	for line := range bytes.Lines(file) {
+		kept, isDecoded := store.decode(ctx, line)
+		switch {
+		case !isDecoded:
+			undecoded++
+		case len(kept.Pending) > 0:
+			store.waiting[kept.ID] = kept
+			pending = append(pending, kept)
 		}
 	}
-	return staying
+	if undecoded > 0 {
+		store.logger.ErrorContext(ctx, "lines of the letters' file do not decode", slog.Int(keyCount, undecoded))
+	}
+	return pending, nil
+}
+
+// keptIdentity is the one part of a line of the file that tells which letter it is.
+type keptIdentity struct {
+	ID string `json:"id"`
+}
+
+// decode reads a line of the file as a letter. A line that does not decode is logged at Error with its id where it
+// has one, never passed over in silence.
+func (store *store) decode(ctx context.Context, line []byte) (keptLetter, bool) {
+	var kept keptLetter
+	err := json.Unmarshal(line, &kept)
+	if err == nil {
+		return kept, true
+	}
+	var identity keptIdentity
+	// a line too broken to name its letter has no id to log
+	_ = json.Unmarshal(line, &identity)
+	store.logger.ErrorContext(ctx, "a line of the letters' file does not decode",
+		slog.String(keyID, identity.ID), slog.Any(keyError, err))
+	return kept, false
+}
+
+// find is the letter of an id that an adapter has still to deliver: the store's memory owns what is pending, and a
+// worker asks it before each attempt. A letter that is gone, delivered, or none waits for no adapter, so its pending
+// is empty.
+func (store *store) find(id string) keptLetter {
+	store.writing.Lock()
+	defer store.writing.Unlock()
+	return store.waiting[id]
+}
+
+// markDelivered takes an adapter's name out of the pending of the letter of an id; nothing changes where the file has
+// no such letter, as where a prune has dropped it. A mark rewrites the whole file, which its bound keeps small.
+func (store *store) markDelivered(ctx context.Context, id, adapter string) error {
+	return store.rewrite(ctx, marking{id: id, adapter: adapter})
+}
+
+// outcome is what a rule does to a letter.
+type outcome int
+
+const (
+	// stays leaves the letter as it is
+	stays outcome = iota
+	// changes replaces the letter with the one the rule gives back
+	changes
+	// drops removes the letter
+	drops
+)
+
+// pruning drops each letter that came before a moment. A line that reads as no letter stays, since it may be one a
+// crash cut short, and the owner reads it.
+type pruning struct {
+	since time.Time
+}
+
+func (rule pruning) apply(kept keptLetter) (keptLetter, outcome) {
+	if kept.At.Before(rule.since) {
+		return kept, drops
+	}
+	return kept, stays
+}
+
+// marking takes an adapter's name out of the pending of the letter of an id.
+type marking struct {
+	id      string
+	adapter string
+}
+
+func (rule marking) apply(kept keptLetter) (keptLetter, outcome) {
+	if kept.ID != rule.id || !slices.Contains(kept.Pending, rule.adapter) {
+		return kept, stays
+	}
+	kept.Pending = slices.DeleteFunc(slices.Clone(kept.Pending), func(name string) bool { return name == rule.adapter })
+	return kept, changes
+}
+
+// rewrite applies a rule to each letter of the file and writes the file anew where a line changed, then applies it to
+// the letters in memory; nothing is written where no line changed.
+func (store *store) rewrite(ctx context.Context, rule lineRule) error {
+	store.writing.Lock()
+	defer store.writing.Unlock()
+	kept, err := store.read()
+	if err != nil {
+		return err
+	}
+	staying := []byte{}
+	for line := range bytes.Lines(kept) {
+		ruled, err := store.ruled(ctx, rule, line)
+		if err != nil {
+			return err
+		}
+		staying = append(staying, ruled...)
+	}
+	if !bytes.Equal(staying, kept) {
+		if err := store.replace(staying); err != nil {
+			return err
+		}
+	}
+	store.settle(rule)
+	return nil
+}
+
+// ruled is a line of the file as a rule leaves it; a line that does not decode stays.
+func (store *store) ruled(ctx context.Context, rule lineRule, line []byte) ([]byte, error) {
+	kept, isDecoded := store.decode(ctx, line)
+	if !isDecoded {
+		return line, nil
+	}
+	ruled, result := rule.apply(kept)
+	switch result {
+	case stays:
+		return line, nil
+	case changes:
+		return lineOf(ruled)
+	case drops:
+		return nil, nil
+	}
+	return line, nil
+}
+
+// settle applies a rule to the letters in memory, which a letter with nothing pending leaves.
+func (store *store) settle(rule lineRule) {
+	for id, kept := range store.waiting {
+		ruled, result := rule.apply(kept)
+		switch result {
+		case stays:
+		case changes:
+			if len(ruled.Pending) == 0 {
+				delete(store.waiting, id)
+			} else {
+				store.waiting[id] = ruled
+			}
+		case drops:
+			delete(store.waiting, id)
+		}
+	}
 }
 
 // replace writes the letters' file anew whole, through a file beside it renamed over it, so a crash leaves the one or
 // the other.
-func (inbox *Inbox) replace(staying []byte) error {
+func (store *store) replace(staying []byte) error {
 	// os.CreateTemp makes the file the owner's alone, as fileMode is
-	replacement, err := os.CreateTemp(filepath.Dir(inbox.path), filepath.Base(inbox.path)+replacementPattern)
+	replacement, err := os.CreateTemp(filepath.Dir(store.path), filepath.Base(store.path)+replacementPattern)
 	if err != nil {
 		return fmt.Errorf("make the letters' file anew: %w", err)
 	}
 	_, writeErr := replacement.Write(staying)
+	if writeErr == nil {
+		writeErr = syncFile(replacement)
+	}
 	if err := errors.Join(writeErr, replacement.Close()); err != nil {
 		return errors.Join(fmt.Errorf("write the letters' file anew: %w", err), os.Remove(replacement.Name()))
 	}
-	if err := os.Rename(replacement.Name(), inbox.path); err != nil {
+	if err := os.Rename(replacement.Name(), store.path); err != nil {
 		return errors.Join(fmt.Errorf("put the letters' file anew in place: %w", err), os.Remove(replacement.Name()))
 	}
-	return nil
+	return syncFolder(filepath.Dir(store.path))
 }

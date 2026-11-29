@@ -1,6 +1,10 @@
-package inbox
+// Package letter is what a hirer's letter holds and how each field is checked, with no file and no network: the form
+// asks its questions and the inbox keeps and delivers a letter by the one list of fields read here.
+package letter
 
 import (
+	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -38,12 +42,13 @@ const (
 // The one character a message may hold beyond what a value of the content may
 const tab = '\t'
 
-// Source is where a letter was written: on the web page or in the terminal, over ssh.
-type Source int
+// Source is where a letter was written: on the web page or in the terminal, over ssh. It is written as the inbox
+// keeps it.
+type Source string
 
 const (
-	SourceWeb Source = iota
-	SourceTerminal
+	SourceWeb      Source = "web"
+	SourceTerminal Source = "terminal"
 )
 
 // Fields are what a face hands over of a letter, each as the reader wrote or chose it.
@@ -97,41 +102,120 @@ type Problem struct {
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
 type Problems []Problem
 
-// Letter is a letter read and checked, which Take keeps and delivers.
-type Letter struct {
-	source  Source
-	mail    string
-	name    string
-	about   string
-	salary  *askedSalary
-	message string
+// All are the fields of a letter in the order it reads them, so an adapter writes a letter by walking them through a
+// switch that names each: a field added is a fault of every adapter that does not say what it does with it.
+func All() []Field {
+	return []Field{FieldMail, FieldName, FieldAbout, FieldSalary, FieldCurrency, FieldMessage}
 }
 
-// askedSalary is the salary a letter asks for, a year or another period as the profile offers it.
-type askedSalary struct {
-	bracket  content.Bracket
-	currency string
-	period   string
+// Salary is the salary a letter asks for: a bracket of the profile's range from its low end to its high end, or from
+// its low end up where the high end is zero, in a currency, over a period.
+type Salary struct {
+	Low      int    `json:"low"`
+	High     int    `json:"high,omitzero"`
+	Currency string `json:"currency"`
+	Period   string `json:"period"`
+}
+
+// IsOpen is whether the salary runs from its low end up with no end.
+func (salary Salary) IsOpen() bool {
+	return salary.High == 0
+}
+
+// Letter is a letter read and checked, which an inbox keeps and its adapters deliver.
+type Letter struct {
+	facts facts
+}
+
+// facts are what a letter holds, written once, with the names it is kept under as JSON.
+type facts struct {
+	Source  Source  `json:"source"`
+	Mail    string  `json:"mail"`
+	Name    string  `json:"name,omitempty"`
+	About   string  `json:"about,omitempty"`
+	Salary  *Salary `json:"salary,omitempty"`
+	Message string  `json:"message"`
+}
+
+// Source is where the letter was written.
+func (letter Letter) Source() Source {
+	return letter.facts.Source
+}
+
+// Mail is the address a reply reaches the writer at.
+func (letter Letter) Mail() string {
+	return letter.facts.Mail
+}
+
+// Name is the writer's name, empty where none is given.
+func (letter Letter) Name() string {
+	return letter.facts.Name
+}
+
+// About is what the letter is about, empty where the writer chose nothing.
+func (letter Letter) About() string {
+	return letter.facts.About
+}
+
+// Salary is the salary the letter asks for, and whether it asks for one.
+func (letter Letter) Salary() (Salary, bool) {
+	if letter.facts.Salary == nil {
+		return Salary{Low: 0, High: 0, Currency: "", Period: ""}, false
+	}
+	return *letter.facts.Salary, true
+}
+
+// Message is what the writer says.
+func (letter Letter) Message() string {
+	return letter.facts.Message
+}
+
+// MarshalJSON writes the letter's facts, each as it is held.
+func (letter Letter) MarshalJSON() ([]byte, error) {
+	encoded, err := json.Marshal(letter.facts)
+	if err != nil {
+		return nil, fmt.Errorf("write the letter as JSON: %w", err)
+	}
+	return encoded, nil
+}
+
+// UnmarshalJSON reads a letter an inbox kept. It checks nothing: the inbox wrote the letter from one Read checked, and
+// a check made stricter later must never strand a letter kept.
+func (letter *Letter) UnmarshalJSON(encoded []byte) error {
+	if err := json.Unmarshal(encoded, &letter.facts); err != nil {
+		return fmt.Errorf("read a letter from JSON: %w", err)
+	}
+	return nil
 }
 
 // Read is the letter of the fields a face hands over, each trimmed, and what is wrong with it, held to what the
-// profile's contact offers. A host hands Take a letter only where nothing is.
+// profile's contact offers. A host hands an inbox a letter only where nothing is.
 func Read(fields Fields, contact content.Contact) (Letter, Problems) {
 	problems := Problems{}
-	letter := Letter{
-		source:  fields.Source,
-		mail:    cleaned(fields.Mail),
-		name:    cleaned(fields.Name),
-		about:   cleaned(fields.About),
-		salary:  nil,
-		message: cleaned(strings.ReplaceAll(fields.Message, browserLineBreak, lineBreak)),
-	}
-	problems.checkMail(letter.mail)
-	problems.checkName(letter.name)
-	problems.checkAbout(letter.about, contact.About)
-	letter.salary = problems.salaryOf(cleaned(fields.Salary), cleaned(fields.Currency), letter.about, contact.Salary)
-	problems.checkMessage(letter.message)
+	fields = cleanedFields(fields)
+	problems.checkMail(fields.Mail)
+	problems.checkName(fields.Name)
+	problems.checkAbout(fields.About, contact.About)
+	salary := problems.salaryOf(fields.Salary, fields.Currency, fields.About, contact.Salary)
+	problems.checkMessage(fields.Message)
+	letter := Letter{facts: facts{
+		Source: fields.Source, Mail: fields.Mail, Name: fields.Name, About: fields.About, Salary: salary,
+		Message: fields.Message,
+	}}
 	return letter, problems
+}
+
+// cleanedFields are the fields as they are read: each cleaned, a message's lines a line feed's each.
+func cleanedFields(fields Fields) Fields {
+	return Fields{
+		Source:   fields.Source,
+		Mail:     cleaned(fields.Mail),
+		Name:     cleaned(fields.Name),
+		About:    cleaned(fields.About),
+		Salary:   cleaned(fields.Salary),
+		Currency: cleaned(fields.Currency),
+		Message:  cleaned(strings.ReplaceAll(fields.Message, browserLineBreak, lineBreak)),
+	}
 }
 
 // cleaned is a field as it is read: its stray bytes read as no character, its spaces round it cut.
@@ -200,10 +284,10 @@ func refusedInMessage(character rune) bool {
 	return character != tab && content.RefusedCharacter(character)
 }
 
-// salaryOf is the salary a letter asks for, of the bracket chosen by its low end and a currency offered, and only of
-// a letter about what the salary is asked for; none where none is chosen, and none where it has a problem. A
-// currency comes with a salary alone, and is passed over without one, as a form that offers both sends it.
-func (problems *Problems) salaryOf(low, currency, about string, offered content.Salary) *askedSalary {
+// salaryOf is the salary a letter asks for, of the bracket chosen by its low end and a currency offered, and only of a
+// letter about what the salary is asked for; none where none is chosen, and none where it has a problem. A currency
+// comes with a salary alone, and is passed over without one, as a form that offers both sends it.
+func (problems *Problems) salaryOf(low, currency, about string, offered content.Salary) *Salary {
 	if low == "" {
 		return nil
 	}
@@ -216,7 +300,7 @@ func (problems *Problems) salaryOf(low, currency, about string, offered content.
 	if !isKnown || !isOffered {
 		return nil
 	}
-	return &askedSalary{bracket: bracket, currency: currency, period: offered.Period}
+	return &Salary{Low: bracket.Low, High: bracket.High, Currency: currency, Period: offered.Period}
 }
 
 // bracketOf is the bracket whose low end is written, and whether there is one.

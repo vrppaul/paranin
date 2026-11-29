@@ -129,6 +129,13 @@ func letterOf(test *testing.T, fields letter.Fields) letter.Letter {
 	return read
 }
 
+// letterNumbered is a letter that reads, set apart from the letters of other numbers by its message.
+func letterNumbered(test *testing.T, number int) letter.Letter {
+	fields := fieldsOfARole()
+	fields.Message = fmt.Sprintf("%s (%d)", fixtureMessage, number)
+	return letterOf(test, fields)
+}
+
 // lettersPath is where a test's inbox keeps its letters.
 func lettersPath(test *testing.T) string {
 	return filepath.Join(test.TempDir(), lettersFile)
@@ -391,6 +398,31 @@ func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
 		moments := []time.Time{momentOf(test, lines[0]), momentOf(test, lines[2])}
 		if !moments[0].Equal(newer) || !moments[1].Equal(newest) {
 			test.Errorf("the letters kept came at %v, want %v", moments, []time.Time{newer, newest})
+		}
+	})
+}
+
+// A letter the file does not keep costs its client no rate: once the file keeps letters again, as many as the rate
+// allows are taken.
+func TestALetterNotKeptCostsNoRate(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		blockFolder(test, path)
+		inbox := New(path, slog.New(slog.DiscardHandler))
+		client := netip.MustParseAddr(firstClient)
+		for number := range clientLetters + 1 {
+			err := inbox.Take(context.Background(), letterNumbered(test, number), client)
+			if failure, isFailure := errors.AsType[*Failure](err); !isFailure || failure.Kind != NotKept {
+				test.Fatalf("Take of the letter %d = %v, want a failure %d", number, err, NotKept)
+			}
+		}
+		if err := os.Remove(filepath.Dir(path)); err != nil {
+			test.Fatalf("clear the letters' folder's place: %v", err)
+		}
+		for number := range clientLetters {
+			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("Take of the letter %d once the file keeps = %v, want nil", number, err)
+			}
 		}
 	})
 }

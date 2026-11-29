@@ -13,6 +13,7 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/letter"
@@ -32,8 +33,10 @@ const (
 // Inbox takes letters into one file and has its adapters deliver them. A process holds one for its file, since the
 // inbox alone knows when it writes there.
 type Inbox struct {
-	store  *store
-	rates  *rates
+	store *store
+	// taking holds one Take at a time, so the rates and the file agree on each letter taken
+	taking sync.Mutex
+	recent recentLetters
 	logger *slog.Logger
 	outbox *outbox.Outbox[letter.Letter]
 	// names are the adapters' names in the order they were handed, which a letter kept waits for
@@ -45,7 +48,7 @@ type Inbox struct {
 func New(path string, logger *slog.Logger, adapters ...outbox.Adapter[letter.Letter]) *Inbox {
 	letters := newStore(path, logger)
 	delivery := outbox.New(letters, logger, adapters...)
-	return &Inbox{store: letters, rates: newRates(), logger: logger, outbox: delivery, names: delivery.Names()}
+	return &Inbox{store: letters, taking: sync.Mutex{}, recent: recentLetters{kept: nil}, logger: logger, outbox: delivery, names: delivery.Names()}
 }
 
 // FailureKind is how Take fell short of a letter kept: a host turns each into what the reader is told. A letter kept
@@ -84,19 +87,25 @@ func (failure *Failure) Unwrap() error {
 	return failure.Err
 }
 
-// Take takes a letter Read made from a client: it holds the client to its rate and keeps the letter with the adapters
-// that run, which Run then has deliver it. It is nil where the letter is kept and a *Failure otherwise. The client is
-// the address the host trusts as the writer's; an IPv6 one is counted by its /64. The context bounds the log alone.
-func (inbox *Inbox) Take(ctx context.Context, incoming letter.Letter, client netip.Addr) error {
-	if !inbox.rates.admit(client) {
+// Take keeps a letter Read made from a client, once the client is within its rate: nil where it is kept, a *Failure
+// otherwise. Only a letter kept counts to the rate. The client is the address the host trusts; an IPv6 one counts by
+// its /64.
+func (inbox *Inbox) Take(ctx context.Context, incoming letter.Letter, address netip.Addr) error {
+	client := clientOf(address)
+	inbox.taking.Lock()
+	defer inbox.taking.Unlock()
+	now := time.Now()
+	inbox.recent.forget(now)
+	if inbox.recent.isFull(client) {
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
 		return &Failure{Kind: TooMany, Err: nil}
 	}
-	kept := keptLetter{ID: rand.Text(), At: time.Now(), Letter: incoming, Pending: slices.Clone(inbox.names)}
+	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names)}
 	if err := inbox.keepAndQueue(kept); err != nil {
 		inbox.logger.ErrorContext(ctx, "a letter was not kept", slog.String(keyID, kept.ID), slog.Any(keyError, err))
 		return &Failure{Kind: NotKept, Err: err}
 	}
+	inbox.recent.add(client, now)
 	inbox.logger.InfoContext(ctx, "a letter was kept",
 		slog.String(keyID, kept.ID), slog.String(keySource, string(incoming.Source())), slog.Int(keySize, sizeOf(incoming)))
 	return nil

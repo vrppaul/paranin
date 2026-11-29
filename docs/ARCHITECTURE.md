@@ -177,16 +177,37 @@ and web routes.
 
 - **Content lives on disk.** `content` loads a folder (the profile, the
   posts and their series, the word catalogues), checks it whole and makes an immutable
-  snapshot. `release.Store` holds it beside the page's build (ADR-0004),
-  the two loaded as one snapshot, so the pages of a snapshot name only files
-  that snapshot serves; it swaps snapshots whole, in an `atomic.Pointer`,
-  and keeps the last good one when a load of either part fails (amended
-  2026-11-03, when the build arrived; the store was `content.Store` until
-  then). A page fetched before a swap that asks for a file after it finds
-  the file gone, until the files of the snapshot before are kept beside the
+  snapshot. `release.Store` holds it beside the page's build (ADR-0004) and
+  the cards (ADR-0005), the three loaded as one snapshot, so the pages of a
+  snapshot name only files that snapshot serves. A release is built, then
+  swapped in: the folders change or SIGHUP comes; the store loads the three
+  parts and checks them whole, the site's own check (below) and the cards'
+  (ADR-0005) among them; composes the site once, for the audience the process
+  serves, the public, or the author under `paranin serve --drafts`; runs
+  over that one composition every drawing a host registered on the store
+  before it opened (`release.Register`, typed by the host's drawing, since
+  `release` knows no face); and only then swaps the whole, the snapshot,
+  its composition and every drawing, in one `atomic.Pointer`. A host reads
+  its drawing of the release served by a lookup (`Drawing.Current`), so no
+  request or session composes or draws the site, and every host draws one
+  composition of a snapshot; a page few read the drawing may draw the
+  first time it is asked for, once, so its reader waits for that page
+  alone. Where any step fails, a load, a check or a drawing that panics,
+  the last good release stays served and the refusal is logged with the
+  panic's stack: a reload's by the composition root, a post's coming out
+  by the store itself, which then waits for the next reload rather than
+  try that post again. A reload composes the public's site once: the
+  check's site at the load's moment is the one served. The store works
+  out one swap at a time, and opens by `Open` alone, so a post
+  coming out during a reload lands before it or after it, never mixed with
+  it. A page fetched before a swap that asks for a file after it finds the
+  file gone, until the files of the snapshot before are kept beside the
   current ones (TODO). The composition root calls `Reload` on SIGHUP and on
-  a change in the folders once the changes settle, and logs a refusal.
-  Nothing of the content is embedded; tests read fixtures.
+  a change in the folders once the changes settle. Nothing of the content
+  is embedded; tests read fixtures. Way weighed: a memo each host kept of
+  the snapshot a reader met, which composed and drew the whole site inside
+  the first request after each reload, once for each request racing it,
+  and composed it again for each host.
 - **A post is read once, by `content`** (amended 2026-11-22), which owns
   the posts' format as it owns the profile's. It decodes a post's front
   matter strictly, parses its body once with goldmark set up as the format
@@ -194,9 +215,9 @@ and web routes.
   alone, and refuses what falls outside it, each fault at its file and
   line. The snapshot keeps the body's source and goldmark's tree, which
   `compose` walks into blocks. The tree is read and never changed after
-  the load, by no transformer, attribute or id set later, since two
-  goroutines may compose one snapshot (`release.Derived`), and `compose`'s
-  tests run under `-race` in CI. One table in `content`
+  the load, by no transformer, attribute or id set later, since every
+  composition of a snapshot reads it, the check's and each one the store
+  makes as a post comes out. One table in `content`
   (`PostKinds`) names the kinds of node a post may hold: the load refuses
   any other (FOUNDATION §5.4), raw HTML among them, and `compose`'s walk
   has a case for each, a test holding the two to one list, so a kind an
@@ -219,9 +240,9 @@ and web routes.
   whole, so the post's format is written in one layer.
 - **`paranin check`** runs the same loader, of the content or of a whole
   release, so CI refuses what the server would refuse. Both hold the
-  content to the site's own check more, `compose.Check`, which the
-  composition root hands the release's load since `release` knows nothing
-  over it (amended 2026-11-23): no two pages `compose` makes share an
+  content to the site's own check more, `compose.Check`, which a release's
+  load runs itself, since `release` builds on `compose`: no two pages
+  `compose` makes share an
   address `routes` writes, in any format, as a post slugged `series` would
   share the list by series'; and each link inside the site of a post
   leads to a page served at its path and, where it names an anchor, to a
@@ -251,27 +272,23 @@ and web routes.
   whether they read the drafts, as the author does under
   `paranin serve --drafts`; the hosts read the clock and hand the moment
   in. It says until when what it makes holds, the moment the next post
-  dated later comes out, and each host keeps what it drew until then or
-  the next snapshot (`release.Derived`), so a post comes out on time and
-  no request composes. Ways weighed, on the fixture's one post: composing
-  per request, about 3 ms a request to compose and draw the site, growing
-  with every post; composing per snapshot and minute, as FOUNDATION
-  planned, a composition each minute for the few moments the site
+  dated later comes out (`Site.Until`), when the store composes and draws
+  the snapshot again in the background and swaps it in, so a post comes
+  out on time and no request composes. Ways weighed, on the fixture's one
+  post: composing per request, about 3 ms a request to compose and draw
+  the site, growing with every post; composing per snapshot and minute, as
+  FOUNDATION planned, a composition each minute for the few moments the site
   changes, and a post up to a minute late.
   A composition reads its snapshot through `compose.Prepare`, which splits
-  every post's code into its kinds of word once a snapshot (amended
-  2026-11-23). The composition root prepares each snapshot once for both
-  hosts: it hands them one `release.Derived` of the content alone
-  (`release.DeriveFromContent`), which each reads `Of` the
-  snapshot it draws (amended 2026-11-24, the owner's word), so neither a
-  second host nor a site composed again as a post comes out lexes the
-  code again. A lexer is slow, and chroma's regexps start a clock goroutine of
-  their own (regexp2's fastclock), which a test's bubble would see outlive
-  it. Ways weighed: splitting the code as `content` loads, which takes
-  chroma out of `compose`, against this ADR; the prepared content held by
-  `release`, which knows nothing of `compose`; each host preparing its
-  own, the code split twice; the check's split kept with the snapshot, a
-  type parameter on every part of `release` for one split a load saves.
+  every post's code into its kinds of word once a snapshot. A release's
+  load prepares it once, for the check and for every composition after
+  (`release.Snapshot.Prepared`), so neither a host nor a site composed
+  again as a post comes out lexes the code again. A lexer is slow, and
+  chroma's regexps start a clock goroutine of their own (regexp2's
+  fastclock), which a test's bubble would see outlive it. Ways weighed:
+  splitting the code as `content` loads, which takes chroma out of
+  `compose`, against this ADR; each host preparing its own, the code split
+  twice.
 - **A document is a head and its blocks.** The head holds the page it is,
   where it is one; the language it is written in; its title, a subtitle,
   a place and a lead (the résumé's are the name, the title, where the
@@ -440,12 +457,15 @@ and web routes.
     filters in that order and the list's places are its tags among them,
     so no face works out where a tag leads. `compose` composes one for
     each tag, with the site, so no request composes; the web host draws
-    each filter's formats the first time a request asks for one, once a
-    drawing however many ask at once (`sync.OnceValue`): on 72 posts, 45
-    tags and 2 series, drawing them all with the site took 52 ms and 53 MB
-    of allocations a snapshot, not 23 ms and 27 MB, where drawing them
-    when asked takes 22 ms and 30 MB. Ways
-    weighed: the filter a field of every page, which every page written by
+    each filter's formats inside the release's drawing the first time a
+    request asks for one, once however many ask at once (`sync.OnceValue`),
+    so its reader waits for that one page, never the site, and no release
+    holds pages nobody reads: on 72 posts, 45 tags and 2 series, drawing
+    them all with the site took 52 ms and 53 MB of allocations a snapshot,
+    not 23 ms and 27 MB. A view of a tab and an older version of a post are
+    drawn so too. Ways weighed: every filter drawn with the release, which
+    doubles what each release holds for pages few read; the filter a field
+    of every page, which every page written by
     hand would carry; a filter composed per request, a request that
     composes; the TUI filtering the list's buffer in place, a list no
     other face could name; a filter by series too, which repeated the
@@ -646,10 +666,10 @@ and web routes.
   with `routes`. `content` reads each such link once, at the load, and
   keeps it by its node. `compose.SiteOf` composes a snapshot's pages for
   an audience, its lists, its frame and then its posts once, keeping the
-  table, and both hosts draw on that one composition, `compose.Check` on
-  one for each moment it checks. Ways weighed: the anchor
-  a field of the page, which every comparison of a page with a head's
-  would have to leave out; `routes` parsing a path back into a page, a
+  table, and every host draws on that one composition, which the store
+  makes once a release, `compose.Check` on one for each moment it checks.
+  Ways weighed: the anchor a field of the page, which every comparison of a
+  page with a head's would have to leave out; `routes` parsing a path back into a page, a
   second copy of its paths; a list of the served pages made apart from
   their composition, a second account of which tabs a page has; the
   table built on its own and handed beside the documents, which composed
@@ -714,10 +734,12 @@ and web routes.
   asks, and on `routes`, through which it finds two pages at one address
   and reads a post's links inside the site back into targets; `inbox`,
   which keeps a letter and then fans it out to its adapters, on `letter`,
-  beside `compose` and `routes`; `release`, which holds the
-  content and the build as one snapshot, on the foot beside them; the faces
-  and `brain` side by side on those, no face on another nor on `release`;
-  `hosting` over everything but the composition root. depguard holds each
+  beside `compose` and `routes`; the faces and `brain` side by side on
+  those, no face on another; `release`, which loads the content, the build
+  and the cards as one snapshot, checks it, composes it and runs the hosts'
+  drawings over it, on `compose` and `routes`, beside the faces and the
+  inbox, none of which it reads nor they it; `hosting` over everything but
+  the composition root (owner, 2026-11-29). depguard holds each
   border once its package lands (`.golangci.yml`).
 
 ### Rationale
@@ -923,16 +945,19 @@ description on request, and every page and post needs a card of its own.
 ```
 cmd/paranin
   hosting/web · hosting/ssh · hosting/indexnow
-    face/html · face/text · face/feed · face/tui · face/card
-      compose · routes · release
+    face/html · face/text · face/feed · face/tui · face/card · release
+      compose · routes
         document · content · look · assets
 ```
 
 Each part builds only on those below it, as ADR-0003 draws them; what each
 does is in the project layout below. A face draws documents and never reads
 the content they are made from, nor the release a host hands it; `release`
-stands beside `compose` and `routes`, `compose` building on `routes` to find
-two pages at one address, and the hosts bring them together. The parts
+stands beside the faces, on `compose` and `routes`, `compose` building on
+`routes` to find two pages at one address. It composes each snapshot once
+and runs over that composition every drawing a host registers on its store,
+each drawn by a face, so the hosts bring the faces and the release
+together. The parts
 still to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where
 §5.2 places them: `face/print` beside the faces, the brain beside the faces.
 
@@ -999,12 +1024,12 @@ sessions on a stop.
   `release.Store`, the content folder, the page's build and the cards,
   reloads it on `SIGHUP` and once a change in the folders holds still for
   a look (`release.Watch`), and stops both on `SIGINT` or `SIGTERM`.
-- `hosting/web` composes each snapshot of the store with `compose` and
-  `routes`, the first time a request meets it, and hands the documents and
-  the build to the faces to draw (two requests meeting a new snapshot at
-  once may each draw it, `release.Derived`). A request only reads the
-  drawing; the page of no page alone is drawn for each request, since it
-  quotes the path asked for.
+- `hosting/web` registers its drawing on the store, which hands it each
+  release's one composition before the release is served, and hands the
+  documents and the build to the faces to draw. A request only reads the
+  drawing, but for a filtered list, a view of a tab and an older version,
+  each drawn once, the first time a request asks for it, and the page of no
+  page, drawn for each request, since it quotes the path asked for.
 - `face/html` draws each document with templ, in the build's stylesheet
   and running its script, with the frame round each page in the site's
   words (`compose.FrameOf`), and its record as JSON-LD, and the site's
@@ -1047,7 +1072,7 @@ internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
 internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own; a refusal no retry mends waits for the next start
 internal/letter/         # what a hirer's letter holds and how each field is checked
-internal/release/        # the content, the build and the cards as one snapshot: load, the store, what is derived once, the watch
+internal/release/        # the content, the build and the cards as one snapshot: load and check, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts

@@ -7,10 +7,10 @@ package tui
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/colorprofile"
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
@@ -75,38 +75,14 @@ func holdingsOf(drawing Drawing, today time.Time) *holdings {
 	}
 }
 
-// Model is one reader's session: what its drawing holds, the tabs of the page shown, the terminal it is drawn in, and
-// where the reader is.
+// Model is one reader's session: what its drawing holds, what the reader reads, the screen it is drawn on, what the
+// keys do, and what the command line says after the last key.
 type Model struct {
 	held    *holdings
 	reading reading
-	// tabs are the windows of the session shown, and chosen, scrolls and links below where the reader stands in them
-	tabs     []tab
-	terminal terminal
-	// frame and laid are where the page sits and each tab laid out in it, worked out again when the terminal's
-	// size changes; paint and drawn are how it looks and each tab painted, worked out again when its size, its
-	// background or its colours change. Never for a key
-	frame  frame
-	laid   []laidTab
-	paint  paint
-	drawn  drawnScreen
-	chosen int
-	// positions are where the reader stands in each tab, by the tab's place
-	positions []tabPosition
-	// places are where the command line goes from the tabs shown
-	places shownPlaces
-	mode   mode
-	search searchState
-	// said is what the command line says after the last key
+	screen
+	mode mode
 	said commandMessage
-}
-
-// terminal is what the session knows of the reader's terminal: its size, its background, the colours it shows.
-type terminal struct {
-	width   int
-	height  int
-	theme   look.Theme
-	profile colorprofile.Profile
 }
 
 // New is a session that draws what a host hands it, the résumé among its documents, opened on the page the name it is
@@ -120,23 +96,11 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 	}
 	held := holdingsOf(drawing, today)
 	model := Model{
-		held:     held,
-		reading:  readingOf(held.buffers),
-		tabs:     nil,
-		terminal: terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
-		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
-		laid:     nil,
-		paint:    paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedGround: nil, pointedUnderline: nil, matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
-		drawn: drawnScreen{
-			tabs: nil, crossRow: "", blankRow: "", track: "", thumb: "",
-			footer: paintedFooter{place: footerPlace{margin: 0, keysShown: false, room: 0}, gutter: "", keys: footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}},
-		},
-		chosen:    0,
-		positions: nil,
-		places:    shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
-		mode:      normalMode{topPending: false},
-		search:    searchState{query: "", shown: nil},
-		said:      commandMessage{text: "", failed: false},
+		held:    held,
+		reading: readingOf(held.buffers),
+		screen:  openingScreen(width, height),
+		mode:    normalMode{topPending: false},
+		said:    commandMessage{text: "", failed: false},
 	}
 	return model.reached(reachedBy)
 }
@@ -156,10 +120,12 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.BackgroundColorMsg:
 		model.terminal.theme = themeOf(typed.IsDark())
-		return model.repainted(), nil
+		model.screen = model.repainted(model.screenInputs())
+		return model, nil
 	case tea.ColorProfileMsg:
 		model.terminal.profile = typed.Profile
-		return model.repainted(), nil
+		model.screen = model.repainted(model.screenInputs())
+		return model, nil
 	case tea.KeyPressMsg:
 		return model.pressed(typed)
 	case tea.MouseClickMsg:
@@ -170,12 +136,24 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	return model, nil
 }
 
-// View is the screen as the reader sees it, over the whole terminal.
+// View is the screen as the reader sees it, over the whole terminal: the page and the footer, the command line over
+// the footer where it shows, and over the page its menu, or the window of keys where it is open; and the cursor, where
+// the reader types.
 func (model Model) View() tea.View {
-	screen, cursor := model.screen()
-	view := tea.NewView(screen)
+	rows, command := model.rows(), model.commandRow()
+	if row, shown := model.frame.commandRow(); shown && command.row != "" {
+		rows[row] = command.row
+	}
+	switch typing := model.mode.(type) {
+	case commandMode:
+		rows = typing.completion.withMenu(rows, command, model.frame, model.paint)
+	case keysMode:
+		rows = model.withKeys(rows)
+	case normalMode, searchMode:
+	}
+	view := tea.NewView(strings.Join(rows, lineEnd))
 	view.AltScreen = true
-	view.Cursor = cursor
+	view.Cursor = command.cursor
 	// clicks and the wheel; all motion would report each move of the pointer, which nothing here draws
 	view.MouseMode = tea.MouseModeCellMotion
 	return view
@@ -188,15 +166,17 @@ func themeOf(dark bool) look.Theme {
 	return look.ThemeLight
 }
 
-// relaid is the model with every tab laid out again for the terminal's size, then painted, each tab with links scrolled
-// to keep the link the keys stand on in sight (withLinksInSight).
-func (model Model) relaid() Model {
-	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.reading.inBlog))
-	model.laid, model.search.shown = make([]laidTab, len(model.tabs)), make([]shownMatch, len(model.tabs))
-	for place := range model.tabs {
-		model = model.withTabLaidOut(place)
+// screenInputs are what the screen lays out and paints by as the session stands now.
+func (model Model) screenInputs() screenInputs {
+	return screenInputs{
+		site: model.held.site, frames: model.held.frames, today: model.held.today, unfolded: model.reading.unfolded,
+		widest: widestPageOf(model.reading.inBlog), sessions: model.sessionFrame().Sessions, typing: model.incsearch(),
 	}
-	model = model.clamped().withLinksPlaced().repainted().withLinksInSight()
+}
+
+// relaid is the model with every tab laid out again for the terminal's size, then painted, and the mode held to it.
+func (model Model) relaid() Model {
+	model.screen = model.screen.relaid(model.screenInputs())
 	return model.modeSettled()
 }
 
@@ -222,67 +202,14 @@ func (model Model) modeSettled() Model {
 	return model
 }
 
-// layoutOf is how the tabs shown of a page are laid out: in the site's words in the language the page is translated
-// into, for the terminal's size as the frame has it, the roles the reader opened on it open.
-func (model Model) layoutOf(page document.Page) layout {
-	return layout{
-		site: model.held.site, siteFrame: model.held.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.held.today,
-		unfolded: model.reading.unfolded[page],
-	}
-}
-
-// withTabLaidOut is the model with a tab laid out anew as the session holds its page now, the matches it showed
-// forgotten, which were places among the matches of the layout gone.
-func (model Model) withTabLaidOut(place int) Model {
-	shown := model.tabs[place]
-	model.laid, model.search.shown = slices.Clone(model.laid), slices.Clone(model.search.shown)
-	model.laid[place] = model.layoutOf(shown.page).tab(shown)
-	model.search.shown[place] = shownMatch{place: 0, scroll: 0, shown: false}
-	return model
-}
-
 // toggled is the model with a role's description on the chosen tab opened where it stood folded and folded where it
 // stood open, the keys on that fold, held as a link a key stood on.
 func (model Model) toggled(role roleKey) Model {
 	page := model.tabs[model.chosen].page
 	stoodOn := chosenLinkOf(model.laid[model.chosen].links, model.linkStoodOn(model.chosen))
 	model.reading = model.reading.withUnfolded(page, model.reading.unfolded[page].toggled(role))
-	model = model.withTabLaidOut(model.chosen)
-	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].link = stoodOn
-	model = model.withLinksPlaced().clamped()
-	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	model.drawn.tabs[model.chosen].paintedTab = model.paintedTab(model.chosen, model.incsearch())
+	model.screen = model.withChosenRelaid(stoodOn, model.screenInputs())
 	return model
-}
-
-// repainted is the model with every tab and the frame around it painted again, for the terminal's background
-// and colours.
-func (model Model) repainted() Model {
-	model.paint = paintFor(model.terminal.theme, model.terminal.profile)
-	painted, typing := make([]paintedTab, 0, len(model.tabs)), model.incsearch()
-	for place := range model.tabs {
-		painted = append(painted, model.paintedTab(place, typing))
-	}
-	model.drawn = model.drawnScreen(painted)
-	return model.clamped()
-}
-
-// repaintedChosen is the model with the chosen tab's page painted again, for the search it marks.
-func (model Model) repaintedChosen() Model {
-	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	model.drawn.tabs[model.chosen].paintedPage = model.paintedPage(model.chosen, model.incsearch())
-	return model
-}
-
-// repaintedPages is the model with every tab's page painted again, for the search they mark.
-func (model Model) repaintedPages() Model {
-	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	typing := model.incsearch()
-	for place := range model.drawn.tabs {
-		model.drawn.tabs[place].paintedPage = model.paintedPage(place, typing)
-	}
-	return model.clamped()
 }
 
 // choose shows a tab by its place, round from the last to the first and back.
@@ -311,21 +238,6 @@ func (model Model) scrolledTo(line int) Model {
 func (model Model) scrolledToward(line int, near spot) Model {
 	model.positions = slices.Clone(model.positions)
 	model.positions[model.chosen].scroll = line
-	return model.clamped().withChosenLinkNear(near)
-}
-
-// clamped is the model with each tab scrolled within it, as the tab is laid out now.
-func (model Model) clamped() Model {
-	positions := slices.Clone(model.positions)
-	for place := range positions {
-		positions[place].scroll = model.scrollWithin(place, positions[place].scroll)
-	}
-	model.positions = positions
-	return model
-}
-
-// scrollWithin is a scroll of a tab held between its start and the last line that fills the page, as the tab is laid
-// out now.
-func (model Model) scrollWithin(place, scroll int) int {
-	return min(max(scroll, 0), max(len(model.laid[place].lines)-model.frame.rows, 0))
+	model.screen = model.clamped()
+	return model.withChosenLinkNear(near)
 }

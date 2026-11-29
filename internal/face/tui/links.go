@@ -286,33 +286,33 @@ func (laid laidTab) placeOf(chosen chosenLink) int {
 }
 
 // linkStoodOn is the place among a tab's links of the one the keys stand on, as the tab is laid out now.
-func (model Model) linkStoodOn(place int) int {
-	return model.positions[place].linkPlace
+func (screen screen) linkStoodOn(place int) int {
+	return screen.positions[place].linkPlace
 }
 
 // pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links.
-func (model Model) pointedLink(place int) laidLink {
-	links := model.laid[place].links
+func (screen screen) pointedLink(place int) laidLink {
+	links := screen.laid[place].links
 	if len(links) == 0 {
 		return laidLink{action: nil, top: 0, bottom: 0, ground: nil}
 	}
-	return links[model.linkStoodOn(place)]
+	return links[screen.linkStoodOn(place)]
 }
 
-// withLinksPlaced is the model with the link the keys stand on found among each tab's links, once a layout is made;
+// withLinksPlaced is the screen with the link the keys stand on found among each tab's links, once a layout is made;
 // where the layout holds it no more, as a small tile on a screen too narrow for one, the keys stand on the link nearest
 // the top of the page shown, among those in sight where any is, as a move off a link chooses.
-func (model Model) withLinksPlaced() Model {
-	model.positions = slices.Clone(model.positions)
-	for place, laid := range model.laid {
-		position := &model.positions[place]
+func (screen screen) withLinksPlaced() screen {
+	screen.positions = slices.Clone(screen.positions)
+	for place, laid := range screen.laid {
+		position := &screen.positions[place]
 		position.linkPlace = laid.placeOf(position.link)
 		if len(laid.links) > 0 && position.linkPlace == noLink {
-			position.linkPlace = model.nearestLink(place, spot{line: position.scroll, column: 0})
+			position.linkPlace = screen.nearestLink(place, spot{line: position.scroll, column: 0})
 			position.link = chosenLinkOf(laid.links, position.linkPlace)
 		}
 	}
-	return model
+	return screen
 }
 
 // walksLinks is whether the keys go from link to link on the tab chosen: whether it holds any.
@@ -369,7 +369,8 @@ func (model Model) choseLink(chosen int) Model {
 	marks.pointed = link
 	model.positions = slices.Clone(model.positions)
 	model.positions[model.chosen].link, model.positions[model.chosen].linkPlace = chosenLinkOf(laid.links, chosen), chosen
-	return model.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
+	model.screen = model.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
+	return model
 }
 
 // withChosenLinkNear is the model where, on a tab with links chosen, the link the keys stand on has gone out of sight:
@@ -382,12 +383,12 @@ func (model Model) withChosenLinkNear(near spot) Model {
 }
 
 // nearestLink is the place among a tab's links of the one nearest a spot, among those in sight where any is.
-func (model Model) nearestLink(place int, near spot) int {
-	links, nearest := model.laid[place].links, 0
+func (screen screen) nearestLink(place int, near spot) int {
+	links, nearest := screen.laid[place].links, 0
 	for index, link := range links {
 		best := links[nearest]
-		if model.inSight(place, link) != model.inSight(place, best) {
-			if model.inSight(place, link) {
+		if screen.inSight(place, link) != screen.inSight(place, best) {
+			if screen.inSight(place, link) {
 				nearest = index
 			}
 			continue
@@ -410,23 +411,23 @@ func (model Model) withFirstLinkFrom(line int) Model {
 }
 
 // inSight is whether a line of a link shows on a tab's page at its scroll.
-func (model Model) inSight(place int, link laidLink) bool {
-	scroll := model.positions[place].scroll
-	return link.bottom >= scroll && link.top < scroll+model.frame.rows
+func (screen screen) inSight(place int, link laidLink) bool {
+	scroll := screen.positions[place].scroll
+	return link.bottom >= scroll && link.top < scroll+screen.frame.rows
 }
 
-// withLinksInSight is the model laid out anew with each tab whose link the keys stand on is out of sight scrolled as
+// withLinksInSight is the screen laid out anew with each tab whose link the keys stand on is out of sight scrolled as
 // little as shows it whole; a tab whose link shows stays where it stands, and so does one that opens at its top while
 // no key has stood on a link, as the first screen under a short screen's last row.
-func (model Model) withLinksInSight() Model {
-	model.positions = slices.Clone(model.positions)
-	for place, laid := range model.laid {
-		pointed, position := model.pointedLink(place), model.positions[place]
-		if len(laid.links) > 0 && !model.inSight(place, pointed) && (position.link.chosen() || !laid.opensAtTop) {
-			model.positions[place].scroll = model.scrollShowing(place, pointed)
+func (screen screen) withLinksInSight() screen {
+	screen.positions = slices.Clone(screen.positions)
+	for place, laid := range screen.laid {
+		pointed, position := screen.pointedLink(place), screen.positions[place]
+		if len(laid.links) > 0 && !screen.inSight(place, pointed) && (position.link.chosen() || !laid.opensAtTop) {
+			screen.positions[place].scroll = screen.scrollShowing(place, pointed)
 		}
 	}
-	return model.clamped()
+	return screen.clamped()
 }
 
 // broughtInSight is the model with the chosen tab scrolled to show the link the keys stand on, which they now hold as
@@ -459,8 +460,8 @@ func linesBetween(first, last int) []int {
 
 // scrollShowing is the scroll of a tab nearest its own that shows a link whole, a tile's edges with it, or its top
 // where the page is too short for the whole.
-func (model Model) scrollShowing(place int, link laidLink) int {
-	return min(max(model.positions[place].scroll, link.bottom+1-model.frame.rows), link.top)
+func (screen screen) scrollShowing(place int, link laidLink) int {
+	return min(max(screen.positions[place].scroll, link.bottom+1-screen.frame.rows), link.top)
 }
 
 // followLink is Enter's: on a tab with links it does what the link the keys stand on does, once that link is in sight.

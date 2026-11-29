@@ -5,10 +5,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
-	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/vrppaul/paranin/internal/compose"
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/look"
+	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // How wide the page stands at most: the site's at a text's measure, the blog's as wide as a post's columns, its
@@ -68,6 +74,196 @@ const (
 	percentMark  = "%"
 	wholePercent = 100
 )
+
+// screen is the reader's screen: the terminal, the windows of the session shown laid out for its size and painted for
+// its colours and the search, and where the reader stands in them.
+type screen struct {
+	terminal terminal
+	// frame and laid are where the page sits and each tab laid out in it, worked out again when the terminal's size
+	// changes; paint and drawn are how it looks and each tab painted, worked out again when its size, its background or
+	// its colours change. Never for a key
+	frame frame
+	tabs  []tab
+	laid  []laidTab
+	paint paint
+	drawn drawnScreen
+	// chosen is the tab shown, and positions where the reader stands in each tab, by the tab's place
+	chosen    int
+	positions []tabPosition
+	// places are where the command line goes from the tabs shown
+	places shownPlaces
+	marks  searchMarks
+}
+
+// terminal is what the session knows of the reader's terminal: its size, its background, the colours it shows.
+type terminal struct {
+	width   int
+	height  int
+	theme   look.Theme
+	profile colorprofile.Profile
+}
+
+// screenInputs are what the screen lays out and paints by beyond itself, handed down by the root to each call that
+// does: the site, its words and the day a layout reads, the roles the reader opened, how wide the session shown
+// stands its page, the sessions the footer names, and the search the reader types.
+type screenInputs struct {
+	site     routes.Site
+	frames   map[string]compose.Frame
+	today    time.Time
+	unfolded map[document.Page]roleSet
+	widest   int
+	sessions []compose.Session
+	typing   incsearch
+}
+
+// openingScreen is the screen of a terminal of a size, a dark one of full colour until it says what it is, nothing
+// yet shown on it.
+func openingScreen(width, height int) screen {
+	return screen{
+		terminal: terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
+		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
+		tabs:     nil,
+		laid:     nil,
+		paint:    paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedGround: nil, pointedUnderline: nil, matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
+		drawn: drawnScreen{
+			tabs: nil, crossRow: "", blankRow: "", track: "", thumb: "",
+			footer: paintedFooter{place: footerPlace{margin: 0, keysShown: false, room: 0}, gutter: "", keys: footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}},
+		},
+		chosen:    0,
+		positions: nil,
+		places:    shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
+		marks:     searchMarks{query: "", shown: nil},
+	}
+}
+
+// layoutOf is how the tabs shown of a page are laid out: in the site's words in the language the page is translated
+// into, for the terminal's size as the frame has it, the roles the reader opened on it open.
+func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
+	return layout{
+		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: given.today,
+		unfolded: given.unfolded[page],
+	}
+}
+
+// relaid is the screen with every tab laid out again for the terminal's size, then painted, each tab with links
+// scrolled to keep the link the keys stand on in sight (withLinksInSight).
+func (screen screen) relaid(given screenInputs) screen {
+	screen.frame = frameOf(screen.terminal.width, screen.terminal.height, given.widest)
+	screen.laid, screen.marks.shown = make([]laidTab, len(screen.tabs)), make([]shownMatch, len(screen.tabs))
+	for place := range screen.tabs {
+		screen = screen.withTabLaidOut(place, given)
+	}
+	return screen.clamped().withLinksPlaced().repainted(given).withLinksInSight()
+}
+
+// withTabLaidOut is the screen with a tab laid out anew as the session holds its page now, the matches it showed
+// forgotten, which were places among the matches of the layout gone.
+func (screen screen) withTabLaidOut(place int, given screenInputs) screen {
+	shown := screen.tabs[place]
+	screen.laid, screen.marks.shown = slices.Clone(screen.laid), slices.Clone(screen.marks.shown)
+	screen.laid[place] = screen.layoutOf(shown.page, given).tab(shown)
+	screen.marks.shown[place] = shownMatch{place: 0, scroll: 0, shown: false}
+	return screen
+}
+
+// showing is the screen showing tabs, one of them chosen, the reader standing in each where a position says, the
+// command line going to places from them. A tab shown already keeps its layout and its paint, so only a tab newly
+// shown is laid out and painted; the frame round them is painted again, and all of it is laid out again where the
+// session shown stands its page at another width.
+func (screen screen) showing(tabs []tab, chosen int, positions []tabPosition, places shownPlaces, given screenInputs) screen {
+	before := screen
+	screen.tabs, screen.chosen, screen.positions, screen.places = tabs, chosen, positions, places
+	if frameOf(screen.terminal.width, screen.terminal.height, given.widest) != screen.frame {
+		return screen.relaid(given)
+	}
+	screen.laid, screen.marks.shown = make([]laidTab, 0, len(tabs)), make([]shownMatch, 0, len(tabs))
+	reused := map[int]paintedTab{}
+	for place, shown := range tabs {
+		if old := before.placeOf(shown); old != noPlace {
+			screen.laid, screen.marks.shown = append(screen.laid, before.laid[old]), append(screen.marks.shown, before.marks.shown[old])
+			reused[place] = before.drawn.tabs[old].paintedTab
+			continue
+		}
+		laid := screen.layoutOf(shown.page, given).tab(shown)
+		screen.laid, screen.marks.shown = append(screen.laid, laid), append(screen.marks.shown, shownMatch{place: 0, scroll: 0, shown: false})
+	}
+	// a tab laid out anew, for a size other than the one its reader left it at, holds their link at another place or
+	// not at all
+	screen = screen.clamped().withLinksPlaced()
+	painted := make([]paintedTab, 0, len(tabs))
+	for place := range tabs {
+		kept, isReused := reused[place]
+		if !isReused {
+			kept = screen.paintedTab(place, given.typing)
+		}
+		painted = append(painted, kept)
+	}
+	screen.drawn = screen.drawnScreen(painted, given.sessions)
+	return screen.clamped()
+}
+
+// placeOf is the place among the tabs shown of a tab of a page, the same view of it, noPlace where none of them is.
+func (screen screen) placeOf(wanted tab) int {
+	return slices.IndexFunc(screen.tabs, func(shown tab) bool {
+		return shown.page == wanted.page && shown.place == wanted.place && shown.view == wanted.view
+	})
+}
+
+// withChosenRelaid is the screen with the chosen tab laid out and painted anew, as a role's fold opened or shut
+// leaves it, the keys on a link they stood on.
+func (screen screen) withChosenRelaid(stoodOn chosenLink, given screenInputs) screen {
+	screen = screen.withTabLaidOut(screen.chosen, given)
+	screen.positions = slices.Clone(screen.positions)
+	screen.positions[screen.chosen].link = stoodOn
+	screen = screen.withLinksPlaced().clamped()
+	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
+	screen.drawn.tabs[screen.chosen].paintedTab = screen.paintedTab(screen.chosen, given.typing)
+	return screen
+}
+
+// repainted is the screen with every tab and the frame around it painted again, for the terminal's background and
+// colours.
+func (screen screen) repainted(given screenInputs) screen {
+	screen.paint = paintFor(screen.terminal.theme, screen.terminal.profile)
+	painted := make([]paintedTab, 0, len(screen.tabs))
+	for place := range screen.tabs {
+		painted = append(painted, screen.paintedTab(place, given.typing))
+	}
+	screen.drawn = screen.drawnScreen(painted, given.sessions)
+	return screen.clamped()
+}
+
+// repaintedChosen is the screen with the chosen tab's page painted again, for the search it marks.
+func (screen screen) repaintedChosen(typing incsearch) screen {
+	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
+	screen.drawn.tabs[screen.chosen].paintedPage = screen.paintedPage(screen.chosen, typing)
+	return screen
+}
+
+// repaintedPages is the screen with every tab's page painted again, for the search they mark.
+func (screen screen) repaintedPages(typing incsearch) screen {
+	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
+	for place := range screen.drawn.tabs {
+		screen.drawn.tabs[place].paintedPage = screen.paintedPage(place, typing)
+	}
+	return screen.clamped()
+}
+
+// clamped is the screen with each tab scrolled within it, as the tab is laid out now.
+func (screen screen) clamped() screen {
+	positions := slices.Clone(screen.positions)
+	for place := range positions {
+		positions[place].scroll = screen.scrollWithin(place, positions[place].scroll)
+	}
+	screen.positions = positions
+	return screen
+}
+
+// scrollWithin is a scroll of a tab held between its start and the last line that fills the page, as the tab is laid
+// out now.
+func (screen screen) scrollWithin(place, scroll int) int {
+	return min(max(scroll, 0), max(len(screen.laid[place].lines)-screen.frame.rows, 0))
+}
 
 // frame is where the page sits on a screen of a size: its left edge and width, the rows of nothing above it, the rows
 // it shows and the command line's row under them, which a screen of one row has not; and whether corner crosses stand
@@ -213,109 +409,96 @@ type keysPainted struct {
 	window paintedWindow
 }
 
-// drawnScreen paints the frame around the tabs' pages, painted already, all but what a key moves: the ruler, the
-// scrollbar's place and the command line.
-func (model Model) drawnScreen(painted []paintedTab) drawnScreen {
-	footer := model.paintedFooter()
+// drawnScreen paints the frame around the tabs' pages, painted already, the footer naming sessions, all but what a
+// key moves: the ruler, the scrollbar's place and the command line.
+func (screen screen) drawnScreen(painted []paintedTab, sessions []compose.Session) drawnScreen {
+	footer := screen.paintedFooter(sessions)
 	tabs, windows := make([]drawnTab, 0, len(painted)), []keysPainted{}
 	for place, page := range painted {
-		notes := model.keyNotes(place)
+		notes := screen.keyNotes(place)
 		// tabs that name the same keys share one window of them, painted once
 		found := slices.IndexFunc(windows, func(painted keysPainted) bool { return slices.Equal(painted.notes, notes) })
 		if found < 0 {
-			found, windows = len(windows), append(windows, keysPainted{notes: notes, window: model.paint.keyWindow(notes)})
+			found, windows = len(windows), append(windows, keysPainted{notes: notes, window: screen.paint.keyWindow(notes)})
 		}
-		footerTabs := model.footerTabs(place, footer.place)
+		footerTabs := screen.footerTabs(place, footer.place, sessions)
 		tabs = append(tabs, drawnTab{
 			paintedTab: page, footerTabs: footerTabs.painted, footerSpots: slices.Concat(footerTabs.spots, footer.keys.spots),
 			keyWindow: windows[found].window,
 		})
 	}
 	crossRow := ""
-	if model.frame.crosses {
-		crossRow = model.paint.crossRow(model.frame)
+	if screen.frame.crosses {
+		crossRow = screen.paint.crossRow(screen.frame)
 	}
 	return drawnScreen{
 		tabs:     tabs,
 		crossRow: crossRow,
-		blankRow: strings.Repeat(space, model.frame.width),
-		track:    model.paint.parts[partTrack].Render(trackMark),
-		thumb:    model.paint.parts[partThumb].Render(thumbMark),
+		blankRow: strings.Repeat(space, screen.frame.width),
+		track:    screen.paint.parts[partTrack].Render(trackMark),
+		thumb:    screen.paint.parts[partThumb].Render(thumbMark),
 		footer:   footer,
 	}
 }
 
 // paintedTab paints a tab's page, as the search typed marks it, and what stays in sight over it.
-func (model Model) paintedTab(place int, typing incsearch) paintedTab {
-	return paintedTab{paintedPage: model.paintedPage(place, typing), stuck: model.stuckPaint(place)}
+func (screen screen) paintedTab(place int, typing incsearch) paintedTab {
+	return paintedTab{paintedPage: screen.paintedPage(place, typing), stuck: screen.stuckPaint(place)}
 }
 
 // paintedPage paints a tab's lines, each match of the search it marks marked, the one its count names apart, and on
 // a tab with links the link the keys stand on.
-func (model Model) paintedPage(place int, typing incsearch) paintedPage {
-	laid := model.laid[place]
-	marked := markedLines(laid.lines, model.markedQuery(place, typing))
+func (screen screen) paintedPage(place int, typing incsearch) paintedPage {
+	laid := screen.laid[place]
+	marked := markedLines(laid.lines, screen.markedQuery(place, typing))
 	matches := matchLines(marked)
-	marks := pageMarks{named: model.namedMatchOf(place, matches, typing), pointed: model.pointedLink(place), split: laid.split, overLines: laid.overLines(), margin: laid.margin}
-	return paintedPage{lines: model.paint.tab(marked, model.frame, marks), marked: marked, matches: matches, marks: marks}
+	marks := pageMarks{named: screen.namedMatchOf(place, matches, typing), pointed: screen.pointedLink(place), split: laid.split, overLines: laid.overLines(), margin: laid.margin}
+	return paintedPage{lines: screen.paint.tab(marked, screen.frame, marks), marked: marked, matches: matches, marks: marks}
 }
 
 // stuckPaint paints what stays in sight over a tab's lines' left part: the names of the blog's list's groups and a
 // post's Outline.
-func (model Model) stuckPaint(place int) stuckPaint {
-	laid := model.laid[place]
-	return stuckPaint{groups: model.paint.groupNames(laid.groups, laid.split, model.frame), outline: model.paint.outline(laid.outline, laid.split, model.frame)}
+func (screen screen) stuckPaint(place int) stuckPaint {
+	laid := screen.laid[place]
+	return stuckPaint{groups: screen.paint.groupNames(laid.groups, laid.split, screen.frame), outline: screen.paint.outline(laid.outline, laid.split, screen.frame)}
 }
 
-// screen draws the whole screen: the page between its crosses, the footer under it, the command line over the footer
-// where it shows, and over the page its menu, or the window of keys where it is open; and the cursor, where the reader
-// types. All of it is painted already but what a key moves.
-func (model Model) screen() (string, *tea.Cursor) {
-	frame, drawn := model.frame, model.drawn.tabs[model.chosen]
-	rows := slices.Repeat([]string{model.drawn.blankRow}, frame.above)
+// rows are the rows of the whole screen but what the command line and the windows over the page add: the page
+// between its crosses and the footer under it, all of it painted already but what a key moves.
+func (screen screen) rows() []string {
+	frame, drawn := screen.frame, screen.drawn.tabs[screen.chosen]
+	rows := slices.Repeat([]string{screen.drawn.blankRow}, frame.above)
 	if frame.crosses {
-		rows = append(rows, model.drawn.crossRow)
+		rows = append(rows, screen.drawn.crossRow)
 	}
-	rows = append(rows, model.pageRows(drawn)...)
-	under := model.drawn.blankRow
+	rows = append(rows, screen.pageRows(drawn)...)
+	under := screen.drawn.blankRow
 	if frame.crosses {
-		under = model.drawn.crossRow
+		under = screen.drawn.crossRow
 	}
 	rows = append(rows, slices.Repeat([]string{under}, frame.under)...)
-	rows = append(rows, model.footerRow(drawn))
-	command := model.commandRow()
-	if row, shown := frame.commandRow(); shown && command.row != "" {
-		rows[row] = command.row
-	}
-	switch typing := model.mode.(type) {
-	case commandMode:
-		rows = typing.completion.withMenu(rows, command, model.frame, model.paint)
-	case keysMode:
-		rows = model.withKeys(rows)
-	case normalMode, searchMode:
-	}
-	return strings.Join(rows, lineEnd), command.cursor
+	return append(rows, screen.footerRow(drawn))
 }
 
 // pageRows are the rows of the page the chosen tab shows at its scroll: its lines, the last two faded where more
 // lies below, the page shows a few lines more than those and the terminal shows the colours to fade in; what stays in
 // sight, a group's name on the blog's list or a post's Outline, painted already, beside the rest of its rows; and the
 // scrollbar at the right where the tab is taller than the page and there is room; rows of nothing past its end.
-func (model Model) pageRows(drawn drawnTab) []string {
-	frame, scroll := model.frame, model.positions[model.chosen].scroll
-	fading, bar := frame.rows >= roomyPageRows && model.linesBelow() > 0 && !model.paint.fewColours, model.scrollbar()
-	stuck := stuckRows(drawn.stuck, readerView{scroll: scroll, rows: frame.rows, lines: len(drawn.lines), goneTo: model.goneToLine()})
+func (screen screen) pageRows(drawn drawnTab) []string {
+	frame, scroll := screen.frame, screen.positions[screen.chosen].scroll
+	fading, bar := frame.rows >= roomyPageRows && screen.linesBelow() > 0 && !screen.paint.fewColours, screen.scrollbar()
+	stuck := stuckRows(drawn.stuck, readerView{scroll: scroll, rows: frame.rows, lines: len(drawn.lines), goneTo: screen.goneToLine()})
 	rows := make([]string, 0, frame.rows)
 	for row := range frame.rows {
 		if scroll+row >= len(drawn.lines) {
-			rows = append(rows, model.drawn.blankRow)
+			rows = append(rows, screen.drawn.blankRow)
 			continue
 		}
-		shown, faded := drawn.lines[scroll+row], model.fadedAt(row, fading)
+		shown, faded := drawn.lines[scroll+row], screen.fadedAt(row, fading)
 		if faded != nil {
-			shown = model.paint.pageLine(drawn.marked[scroll+row], frame, faded, drawn.marks.on(scroll+row))
+			shown = screen.paint.pageLine(drawn.marked[scroll+row], frame, faded, drawn.marks.on(scroll+row))
 		}
-		left := model.leftOf(shown, stuck[row], faded, drawn.marks.split)
+		left := screen.leftOf(shown, stuck[row], faded, drawn.marks.split)
 		rows = append(rows, left.text+shown.right.text+bar.rest(left.width+shown.right.width, row))
 	}
 	return rows
@@ -323,30 +506,30 @@ func (model Model) pageRows(drawn drawnTab) []string {
 
 // leftOf is a row's part up to the column what stays in sight ends at, a split of the page's lines: the line's own,
 // or what stays in sight over it where anything does, faded as the row fades.
-func (model Model) leftOf(shown paintedLine, over stuckLine, faded color.Color, split int) paintedBar {
+func (screen screen) leftOf(shown paintedLine, over stuckLine, faded color.Color, split int) paintedBar {
 	switch {
 	case over.painted == "":
 		return shown.left
 	case faded != nil:
-		return paintedBar{text: model.paint.stuckRow(over.marked, over.hang, split, model.frame, faded), width: model.frame.left + split}
+		return paintedBar{text: screen.paint.stuckRow(over.marked, over.hang, split, screen.frame, faded), width: screen.frame.left + split}
 	}
-	return paintedBar{text: over.painted, width: model.frame.left + split}
+	return paintedBar{text: over.painted, width: screen.frame.left + split}
 }
 
 // fadedAt is the colour a row of the page fades its text to where the page fades its last two, none on any other.
-func (model Model) fadedAt(row int, fading bool) color.Color {
+func (screen screen) fadedAt(row int, fading bool) color.Color {
 	switch {
-	case fading && model.frame.rows-row == fadedMostFromBottom:
-		return model.paint.fadedMost
-	case fading && model.frame.rows-row == fadedLessFromBottom:
-		return model.paint.fadedLess
+	case fading && screen.frame.rows-row == fadedMostFromBottom:
+		return screen.paint.fadedMost
+	case fading && screen.frame.rows-row == fadedLessFromBottom:
+		return screen.paint.fadedLess
 	}
 	return nil
 }
 
 // linesBelow is how many lines of the chosen tab lie below the page.
-func (model Model) linesBelow() int {
-	return max(len(model.drawn.tabs[model.chosen].lines)-model.positions[model.chosen].scroll-model.frame.rows, 0)
+func (screen screen) linesBelow() int {
+	return max(len(screen.drawn.tabs[screen.chosen].lines)-screen.positions[screen.chosen].scroll-screen.frame.rows, 0)
 }
 
 // scrollbar is the scrollbar as the chosen tab stands: whether it shows, where the tab is taller than the page and
@@ -362,14 +545,14 @@ type scrollbar struct {
 }
 
 // scrollbar is the scrollbar of the chosen tab at its scroll.
-func (model Model) scrollbar() scrollbar {
-	rows, lines := model.frame.rows, len(model.drawn.tabs[model.chosen].lines)
-	column, room := model.frame.scrollbarColumn()
-	bar := scrollbar{shown: false, column: column, thumbRows: thumbSpan{start: 0, end: rows}, width: model.frame.width, track: model.drawn.track, thumb: model.drawn.thumb}
+func (screen screen) scrollbar() scrollbar {
+	rows, lines := screen.frame.rows, len(screen.drawn.tabs[screen.chosen].lines)
+	column, room := screen.frame.scrollbarColumn()
+	bar := scrollbar{shown: false, column: column, thumbRows: thumbSpan{start: 0, end: rows}, width: screen.frame.width, track: screen.drawn.track, thumb: screen.drawn.thumb}
 	if !room || lines <= rows {
 		return bar
 	}
-	bar.shown, bar.thumbRows = true, thumbOf(rows, lines, model.positions[model.chosen].scroll)
+	bar.shown, bar.thumbRows = true, thumbOf(rows, lines, screen.positions[screen.chosen].scroll)
 	return bar
 }
 
@@ -434,9 +617,9 @@ const (
 
 // position says how far down the tab the page shows, as Neovim's ruler does: all of it, its top, its bottom,
 // or how far between them.
-func (model Model) position() string {
-	last := len(model.drawn.tabs[model.chosen].lines) - model.frame.rows
-	scroll := model.positions[model.chosen].scroll
+func (screen screen) position() string {
+	last := len(screen.drawn.tabs[screen.chosen].lines) - screen.frame.rows
+	scroll := screen.positions[screen.chosen].scroll
 	switch {
 	case last <= 0:
 		return wholeShown

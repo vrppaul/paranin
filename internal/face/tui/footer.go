@@ -141,21 +141,21 @@ func placeAt(frame frame, margin int, keysShown bool, keysWidth int) footerPlace
 	return footerPlace{margin: margin, keysShown: keysShown, room: max(frame.width-sides*margin-right, 0)}
 }
 
-// paintedFooter paints what the footer holds on any tab, where the session and the tabs leave it room.
-func (model Model) paintedFooter() paintedFooter {
+// paintedFooter paints what the footer holds on any tab, where the sessions and the tabs leave it room.
+func (screen screen) paintedFooter(sessions []compose.Session) paintedFooter {
 	keys := []footerItem{
 		{pieces: []piece{{text: keyWindowKey, part: partPanelKey}, {text: space + keysTitle, part: partPanelNote}}, leads: keysTarget{}},
 		{pieces: []piece{{text: strings.Repeat(space, keysGap), part: partPanelNote}}, leads: noTarget{}},
 	}
-	whole := slices.Concat(model.sessionItems(), slices.Concat(model.tabItems(anyTab)...))
+	whole := slices.Concat(screen.sessionItems(sessions), slices.Concat(screen.tabItems(anyTab)...))
 	keysWidth := itemsWidth(keys)
-	place := footerPlaceOf(model.frame, itemsWidth(whole), keysWidth)
+	place := footerPlaceOf(screen.frame, itemsWidth(whole), keysWidth)
 	shownKeys := footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}
 	if place.keysShown {
 		// the key stands just before the ruler's cell (footerRow)
-		shownKeys = model.paint.footerItems(keys, keysWidth, model.frame.width-place.margin-widestRuler-keysWidth)
+		shownKeys = screen.paint.footerItems(keys, keysWidth, screen.frame.width-place.margin-widestRuler-keysWidth)
 	}
-	return paintedFooter{place: place, gutter: model.paint.parts[partPanel].Render(strings.Repeat(space, place.margin)), keys: shownKeys}
+	return paintedFooter{place: place, gutter: screen.paint.parts[partPanel].Render(strings.Repeat(space, place.margin)), keys: shownKeys}
 }
 
 // A tab whose items the footer's width is worked out from: the tabs take as many columns whichever is shown
@@ -163,10 +163,10 @@ const anyTab = 0
 
 // sessionItems are the sessions the footer opens with, as tmux names its sessions (compose.Frame.Sessions), in the
 // language the blog's session reads, a space between each two, the one shown standing out and leading nowhere.
-func (model Model) sessionItems() []footerItem {
-	shown := model.tabs[model.chosen].page
+func (screen screen) sessionItems(sessions []compose.Session) []footerItem {
+	shown := screen.tabs[screen.chosen].page
 	items := []footerItem{}
-	for _, session := range model.sessionFrame().Sessions {
+	for _, session := range sessions {
 		if len(items) > 0 {
 			items = append(items, footerItem{pieces: []piece{{text: space, part: partPanel}}, leads: noTarget{}})
 		}
@@ -181,11 +181,11 @@ func (model Model) sessionItems() []footerItem {
 
 // tabItems are each tab as the footer shows it while one is shown, as tmux shows each window: a gap, then its number
 // and its name, the one shown marked, on a plate that leads to the window.
-func (model Model) tabItems(shown int) [][]footerItem {
+func (screen screen) tabItems(shown int) [][]footerItem {
 	gap := footerItem{pieces: []piece{{text: strings.Repeat(space, tabGap), part: partPanel}}, leads: noTarget{}}
 	padding := strings.Repeat(space, tabPadding)
-	items := make([][]footerItem, 0, len(model.tabs))
-	for place, named := range model.tabs {
+	items := make([][]footerItem, 0, len(screen.tabs))
+	for place, named := range screen.tabs {
 		number := strconv.Itoa(place+firstTabNumber) + numberMark
 		plate := []piece{{text: padding + number, part: partTabNumber}, {text: named.slug + padding, part: partTabName}}
 		if place == shown {
@@ -199,13 +199,13 @@ func (model Model) tabItems(shown int) [][]footerItem {
 // footerTabs paints the footer's left part while a tab is shown: the session, then the tabs that fit the room a place
 // of the footer has; where the session leaves the tab shown no room, the tabs alone, their marks kept over the
 // session, since they say more tabs lie beside the one shown.
-func (model Model) footerTabs(shown int, place footerPlace) footerBar {
-	session, items := model.sessionItems(), model.tabItems(shown)
+func (screen screen) footerTabs(shown int, place footerPlace, sessions []compose.Session) footerBar {
+	session, items := screen.sessionItems(sessions), screen.tabItems(shown)
 	opening := slices.Concat(session, fittedTabs(items, shown, place.room-itemsWidth(session)))
 	if itemsWidth(opening) > place.room {
 		opening = fittedTabs(items, shown, place.room)
 	}
-	return model.paint.footerItems(opening, place.room, place.margin)
+	return screen.paint.footerItems(opening, place.room, place.margin)
 }
 
 // fittedTabs are the items of the tabs that fit a room, the one shown always among them: where all do not, those
@@ -238,14 +238,14 @@ func tabsBetween(items [][]footerItem, first, last int) []footerItem {
 
 // footerRow is the footer as the chosen tab and its scroll leave it: its session and tabs, painted already, the key
 // to the window of keys, and the ruler at the right.
-func (model Model) footerRow(drawn drawnTab) string {
-	footer := model.drawn.footer
-	inside := model.frame.width - sides*footer.place.margin
-	keys, panel := footer.keys.painted, model.paint.parts[partPanel]
+func (screen screen) footerRow(drawn drawnTab) string {
+	footer := screen.drawn.footer
+	inside := screen.frame.width - sides*footer.place.margin
+	keys, panel := footer.keys.painted, screen.paint.parts[partPanel]
 	// the ruler takes a cell as wide as its widest word, its word at the right, so the key before it stands where
 	// paintedFooter placed it however far the page has scrolled
 	rulerCell := max(min(widestRuler, inside-drawn.footerTabs.width-keys.width), 0)
-	ruler := model.paint.cut([]piece{{text: model.position(), part: partRuler}}, rulerCell)
+	ruler := screen.paint.cut([]piece{{text: screen.position(), part: partRuler}}, rulerCell)
 	fill := strings.Repeat(space, max(inside-drawn.footerTabs.width-keys.width-rulerCell, 0))
 	rulerPadding := strings.Repeat(space, rulerCell-ruler.width)
 	return footer.gutter + drawn.footerTabs.text + panel.Render(fill) + keys.text + panel.Render(rulerPadding) + ruler.text + footer.gutter

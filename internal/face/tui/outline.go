@@ -185,8 +185,8 @@ func stuckRows(painted stuckPaint, view readerView) []stuckLine {
 
 // goneToLine is the line of the section the command line last went to in the chosen tab, noneGoneTo where it went to
 // none, which no tab's sections are named by.
-func (model Model) goneToLine() int {
-	line, laid := model.laid[model.chosen].sections[model.positions[model.chosen].goneTo]
+func (screen screen) goneToLine() int {
+	line, laid := screen.laid[screen.chosen].sections[screen.positions[screen.chosen].goneTo]
 	if !laid {
 		return noneGoneTo
 	}

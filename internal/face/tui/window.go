@@ -39,18 +39,18 @@ type paintedWindow struct {
 
 // withWindow lays a window over the rows of a screen, its bottom edge above the footer and its left edge at a
 // column, held within the screen, where it shows.
-func (model Model) withWindow(rows []string, window paintedWindow, left int) []string {
-	if !model.shows(window) {
+func (screen screen) withWindow(rows []string, window paintedWindow, left int) []string {
+	if !screen.shows(window) {
 		return rows
 	}
 	top := len(rows) - footerRows - len(window.rows)
-	return laidOver(rows, window.rows, top, min(max(left, 0), model.frame.width-window.width), model.frame.width)
+	return laidOver(rows, window.rows, top, min(max(left, 0), screen.frame.width-window.width), screen.frame.width)
 }
 
 // shows is whether a window shows whole on the screen: no wider than it, and no taller than the rows the frame
 // leaves the page.
-func (model Model) shows(window paintedWindow) bool {
-	return window.width <= model.frame.width && len(window.rows) <= model.frame.height-model.frame.above-footerRows
+func (screen screen) shows(window paintedWindow) bool {
+	return window.width <= screen.frame.width && len(window.rows) <= screen.frame.height-screen.frame.above-footerRows
 }
 
 // framed is a window of a heading over rows, each painted as wide as its inside, with the border round them and a

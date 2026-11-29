@@ -33,13 +33,13 @@ func windowKeys() []string {
 // a tab with links j and k go from link to link, as the list's ways, tags and posts, and Enter follows one; the keys
 // between tabs only where more than one tab shows; and what q does on the tab's page. The arrows, Home, End, Shift+Tab
 // and Ctrl+C, which only stand in for keys the window names, are left out.
-func (model Model) keyNotes(place int) []hint {
+func (screen screen) keyNotes(place int) []hint {
 	moving := []hint{{key: downKey + space + upKey, does: "line down / up"}}
-	if len(model.laid[place].links) > 0 {
+	if len(screen.laid[place].links) > 0 {
 		moving = []hint{{key: downKey + space + upKey, does: "link after / before"}, {key: enterMark, does: "follow the link"}}
 	}
 	notes := append(moving, hint{key: topKey + topKey + space + bottomKey, does: "top / bottom"})
-	if lastTab := len(model.tabs) - 1 + firstTabNumber; lastTab > firstTabNumber {
+	if lastTab := len(screen.tabs) - 1 + firstTabNumber; lastTab > firstTabNumber {
 		notes = append(notes,
 			hint{key: previousKey + space + nextKey, does: "tab before / after"},
 			hint{key: strconv.Itoa(firstTabNumber) + keyRangeMark + strconv.Itoa(lastTab), does: "go to a tab"},
@@ -52,7 +52,7 @@ func (model Model) keyNotes(place int) []hint {
 		hint{key: nextMatchKey + space + previousMatchKey, does: "next / prior match"},
 		hint{key: copyKey, does: "copy a found value"},
 		hint{key: escapeKey, does: "end the search"},
-		hint{key: quitKey, does: closingHint(model.tabs[place].page)},
+		hint{key: quitKey, does: closingHint(screen.tabs[place].page)},
 	)
 }
 
@@ -79,9 +79,9 @@ func (model Model) keyInWindow(key string) (Model, tea.Cmd) {
 }
 
 // withKeys lays the window of keys over the rows of a screen, its right edge by the page's right crosses.
-func (model Model) withKeys(rows []string) []string {
-	window := model.drawn.tabs[model.chosen].keyWindow
-	return model.withWindow(rows, window, model.frame.left+model.frame.inner+crossRoom-window.width)
+func (screen screen) withKeys(rows []string) []string {
+	window := screen.drawn.tabs[screen.chosen].keyWindow
+	return screen.withWindow(rows, window, screen.frame.left+screen.frame.inner+crossRoom-window.width)
 }
 
 // keyWindow paints the window of keys: its title, and how it closes, at the right; a rule; then each row, its keys

@@ -109,7 +109,9 @@ func (model Model) viewed(filtered, view document.Page) Model {
 	model.reading.sitePage, _ = filtered.Whole()
 	model.reading.inBlog = false
 	model = model.windowed()
-	return model.choose(model.tabShowing(filtered)).withLinksInSight()
+	model = model.choose(model.tabShowing(filtered))
+	model.screen = model.withLinksInSight()
+	return model
 }
 
 // switchedTo is the model showing a session as its reader left it, as tmux switches a client to a session: the site's
@@ -223,45 +225,16 @@ func (model Model) blogWindows() ([]tab, int) {
 	return tabs, chosen
 }
 
-// windowed is the model showing the windows of the session shown, where the reader stood in each coming back. A tab
-// shown already keeps its layout and its paint, so only a tab newly shown is laid out and painted; the frame round
-// them is painted again, and all of it is laid out again where the session shown takes a page of another width.
+// windowed is the model showing the windows of the session shown, where the reader stood in each coming back.
 func (model Model) windowed() Model {
 	tabs, chosen := model.windows()
-	before := model
-	model.tabs, model.chosen = tabs, chosen
-	model.positions = make([]tabPosition, 0, len(tabs))
+	positions := make([]tabPosition, 0, len(tabs))
 	for _, shown := range tabs {
-		model.positions = append(model.positions, model.reading.left[shown.page].positions[shown.place])
+		positions = append(positions, model.reading.left[shown.page].positions[shown.place])
 	}
-	model.places = shownPlacesOf(tabs, model.held.sitePlaces, model.held.pagePlaces)
-	if frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.reading.inBlog)) != model.frame {
-		return model.relaid()
-	}
-	model.laid, model.search.shown = make([]laidTab, 0, len(tabs)), make([]shownMatch, 0, len(tabs))
-	reused := map[int]paintedTab{}
-	for place, shown := range tabs {
-		if old := before.placeOf(shown); old != noPlace {
-			model.laid, model.search.shown = append(model.laid, before.laid[old]), append(model.search.shown, before.search.shown[old])
-			reused[place] = before.drawn.tabs[old].paintedTab
-			continue
-		}
-		laid := model.layoutOf(shown.page).tab(shown)
-		model.laid, model.search.shown = append(model.laid, laid), append(model.search.shown, shownMatch{place: 0, scroll: 0, shown: false})
-	}
-	// a tab laid out anew, for a size other than the one its reader left it at, holds their link at another place or
-	// not at all
-	model = model.clamped().withLinksPlaced()
-	painted, typing := make([]paintedTab, 0, len(tabs)), model.incsearch()
-	for place := range tabs {
-		kept, isReused := reused[place]
-		if !isReused {
-			kept = model.paintedTab(place, typing)
-		}
-		painted = append(painted, kept)
-	}
-	model.drawn = model.drawnScreen(painted)
-	return model.clamped().modeSettled()
+	places := shownPlacesOf(tabs, model.held.sitePlaces, model.held.pagePlaces)
+	model.screen = model.screen.showing(tabs, chosen, positions, places, model.screenInputs())
+	return model.modeSettled()
 }
 
 // tabShowing is the place among the tabs shown of the tab a page shows alone, by its name, noPlace where the page
@@ -272,13 +245,6 @@ func (model Model) tabShowing(page document.Page) int {
 		return noPlace
 	}
 	return slices.IndexFunc(model.tabs, func(shown tab) bool { return shown.page == whole && shown.slug == page.Tab })
-}
-
-// placeOf is the place among the tabs shown of a tab of a page, the same view of it, noPlace where none of them is.
-func (model Model) placeOf(wanted tab) int {
-	return slices.IndexFunc(model.tabs, func(shown tab) bool {
-		return shown.page == wanted.page && shown.place == wanted.place && shown.view == wanted.view
-	})
 }
 
 // reached is the model opened on the page a name from outside reaches (New), its letters a terminal does not show as

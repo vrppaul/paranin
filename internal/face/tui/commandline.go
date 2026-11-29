@@ -49,24 +49,24 @@ func (model Model) commandRow() commandRow {
 }
 
 // saidRow is the command line saying what a key said, alone on the row, so it has the row's whole width; or nothing.
-func (model Model) saidRow(message commandMessage) commandRow {
-	margin := model.drawn.footer.place.margin
+func (screen screen) saidRow(message commandMessage) commandRow {
+	margin := screen.drawn.footer.place.margin
 	// what is said longer than the row, a long value copied, is cut at its right margin with the mark that says so
-	said := piece{text: ansi.Truncate(message.text, model.frame.width-sides*margin, cutMark), part: partSaid}
+	said := piece{text: ansi.Truncate(message.text, screen.frame.width-sides*margin, cutMark), part: partSaid}
 	if message.failed {
 		said.part = partFailure
 	}
 	if said.text == "" {
 		return commandRow{row: "", typedEnd: 0, cursor: nil}
 	}
-	return commandRow{row: model.paint.panelLine([]piece{said}, nil, margin, model.frame.width), typedEnd: 0, cursor: nil}
+	return commandRow{row: screen.paint.panelLine([]piece{said}, nil, margin, screen.frame.width), typedEnd: 0, cursor: nil}
 }
 
 // searchHints are what the command line names at its right while the reader types a search: which of how many
 // matches the page shows, where what is typed matches, as the chosen tab marks it, then what Enter and Esc do.
-func (model Model) searchHints() []piece {
+func (screen screen) searchHints() []piece {
 	hints := hintPieces([]hint{{key: enterMark, does: findHint}, {key: escapeKey, does: cancelHint}})
-	drawn := model.drawn.tabs[model.chosen]
+	drawn := screen.drawn.tabs[screen.chosen]
 	if drawn.marks.named.occurrence == noMatch {
 		return hints
 	}
@@ -78,22 +78,22 @@ func (model Model) searchHints() []piece {
 // fit beside what is typed, and the terminal's own cursor after what they typed, held within the screen: a bar the
 // terminal blinks, so the program writes nothing to blink it and an idle session's timeout still runs out, in the
 // accent where the terminal shows many colours; none where the screen has no row for it.
-func (model Model) typedRow(mark, typed string, hints []piece) commandRow {
-	margin := model.drawn.footer.place.margin
+func (screen screen) typedRow(mark, typed string, hints []piece) commandRow {
+	margin := screen.drawn.footer.place.margin
 	opening := []piece{{text: mark, part: partCommandMark}}
-	room := model.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
+	room := screen.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
 	shown, shownWidth := shownTyping(typed, room)
 	if shownWidth+hintGap+piecesWidth(hints) > room {
 		hints = nil
 	}
-	row := model.paint.panelLine(append(opening, piece{text: shown, part: partTyped}), hints, margin, model.frame.width)
+	row := screen.paint.panelLine(append(opening, piece{text: shown, part: partTyped}), hints, margin, screen.frame.width)
 	end := margin + piecesWidth(opening) + shownWidth
-	line, lineShown := model.frame.commandRow()
+	line, lineShown := screen.frame.commandRow()
 	if !lineShown {
 		return commandRow{row: row, typedEnd: end, cursor: nil}
 	}
-	position := tea.Position{X: max(min(end, model.frame.width-cursorWidth), 0), Y: line}
-	return commandRow{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: model.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
+	position := tea.Position{X: max(min(end, screen.frame.width-cursorWidth), 0), Y: line}
+	return commandRow{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: screen.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
 }
 
 // shownTyping is the end of what is typed that fits in the room, from a whole letter, and how wide it is.

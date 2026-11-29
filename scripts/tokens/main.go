@@ -1,29 +1,12 @@
-// Command tokens writes the design's tokens, design/tokens.yaml, into the files the faces read them from
-// (docs/FOUNDATION.md §5.5), and checks that those files are the ones the tokens make:
+// Command tokens makes the files every face reads the design from, so the TUI, the page and the cards draw from one
+// source (docs/FOUNDATION.md §5.5). It writes them from design/tokens.yaml and design/letters.yaml, and checks them.
 //
-//   - internal/look/fonts.go, for the TUI, the page and the cards: the block fonts of
-//     design/letters.yaml, checked as they are read (readLetters);
-//   - internal/look/palette.go, cells.go, grid.go, shares.go and counts.go, for the TUI: the colours as constants and
-//     shades per theme and terminal kind (whole, nearest of xterm's 256, one of sixteen), and the lengths, grid
-//     shares, screen shares and counts a terminal lays out by;
-//   - web/src/tokens/tokens.css, for the page: custom properties for the colours, blends, mixes, faces, text styles,
-//     lengths, times, counts and layers, and a font face for each face file under design/;
-//   - web/src/tokens/times.ts, shares.ts and colours.ts, for the page's scripts: the times in milliseconds and the
-//     screen shares in percent, which the stylesheet cannot give them, and the colours as #rrggbb for a canvas;
-//   - internal/face/card/tokens.typ, for the cards' template: the face, the colours in the dark theme as #rrggbb, and
-//     the lengths in rem.
-//
-// Its usage:
-//
-//	go run ./scripts/tokens           checks every file against the tokens: the pre-commit hook
+//	go run ./scripts/tokens           checks every file against the sources: the pre-commit hook
 //	go run ./scripts/tokens -write    writes them, as `go generate ./internal/look` does
 //
-// It refuses, as a fault of the tokens, a colour that reads under the least contrast it needs over a ground it names,
-// and a face file the repository lacks.
-//
-// Run it in the repository's root. It prints a fault of the tokens, or which generated file is out of step, and exits
-// 0 when the files match the tokens or have just been written, 1 when one does not or the tokens have a fault, and 2
-// when the command is written wrong.
+// Run it in the repository's root. It refuses a fault of the sources, a colour under the contrast it needs over its
+// ground or a face file the repository lacks, and names a generated file out of step. It exits 0 when the files match
+// or have just been written, 1 when one does not or a source has a fault, and 2 when the command is written wrong.
 package main
 
 import (

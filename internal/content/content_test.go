@@ -106,8 +106,8 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedProfile(test, testCase.original, testCase.replacement))
-			want := kindedFault{file: profileFile, field: testCase.field, kind: testCase.kind}
-			if !slices.Contains(kindedFaultsOf(faults), want) {
+			want := placedFault{file: profileFile, field: testCase.field, line: 0, kind: testCase.kind}
+			if !slices.Contains(placedFaultsOf(faults), want) {
 				test.Errorf("faults with %q = %q, want one %+v", testCase.replacement, faults, want)
 			}
 		})
@@ -147,28 +147,21 @@ func TestACharacterAReaderWouldActOnIsAFaultAtItsField(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			want := []kindedFault{{file: testCase.file, field: testCase.field, kind: FaultActedOnCharacter}}
-			if !slices.Equal(kindedFaultsOf(faults), want) {
+			want := []placedFault{{file: testCase.file, field: testCase.field, line: 0, kind: FaultActedOnCharacter}}
+			if !slices.Equal(placedFaultsOf(faults), want) {
 				test.Errorf("faults with %q = %q, want %+v alone", testCase.replacement, faults, want)
 			}
 		})
 	}
 }
 
-// kindedFault is where a fault stands, in a file at a field, and its kind.
-type kindedFault struct {
-	file  string
-	field string
-	kind  FaultKind
-}
-
-// kindedFaultsOf are the faults as a test reads them: where each stands and its kind, never its words.
-func kindedFaultsOf(faults Faults) []kindedFault {
-	kinded := make([]kindedFault, 0, len(faults))
+// placedFaultsOf are the faults as a test reads them: where each stands and its kind, never its words.
+func placedFaultsOf(faults Faults) []placedFault {
+	placed := make([]placedFault, 0, len(faults))
 	for _, fault := range faults {
-		kinded = append(kinded, kindedFault{file: fault.File, field: fault.Field, kind: fault.Kind})
+		placed = append(placed, placedOf(fault))
 	}
-	return kinded
+	return placed
 }
 
 // A fault's line reaches a terminal, and a key or the decoder's words in it come from the file: each fault stands on a
@@ -340,14 +333,14 @@ func TestAMissingOrEmptyProfileIsAFaultOfTheFile(test *testing.T) {
 	cases := []struct {
 		name   string
 		folder fstest.MapFS
-		want   kindedFault
+		want   placedFault
 	}{
-		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(english): fixtureFolder(test)[wordsFile(english)]}, want: kindedFault{file: profileFile, field: "", kind: FaultUnreadable}},
-		{name: "an empty profile", folder: writtenFile(fixtureFolder(test), profileFile, ""), want: kindedFault{file: profileFile, field: "", kind: FaultEmpty}},
+		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(english): fixtureFolder(test)[wordsFile(english)]}, want: placedFault{file: profileFile, field: "", line: 0, kind: FaultUnreadable}},
+		{name: "an empty profile", folder: writtenFile(fixtureFolder(test), profileFile, ""), want: placedFault{file: profileFile, field: "", line: 0, kind: FaultEmpty}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if faults := kindedFaultsOf(faultsOf(test, testCase.folder)); !slices.Equal(faults, []kindedFault{testCase.want}) {
+			if faults := placedFaultsOf(faultsOf(test, testCase.folder)); !slices.Equal(faults, []placedFault{testCase.want}) {
 				test.Errorf("Load faults = %+v, want %+v alone", faults, testCase.want)
 			}
 		})
@@ -357,8 +350,8 @@ func TestAMissingOrEmptyProfileIsAFaultOfTheFile(test *testing.T) {
 // A key no field takes is a fault of the file, for each key.
 func TestEveryUnknownKeyIsAFault(test *testing.T) {
 	folder := changedProfile(test, "headline:", "tagline:")
-	faults := kindedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "location: Brno", "place: Brno")))
-	want := []kindedFault{{file: profileFile, field: "", kind: FaultMisshapen}, {file: profileFile, field: "", kind: FaultMisshapen}}
+	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "location: Brno", "place: Brno")))
+	want := []placedFault{{file: profileFile, field: "", line: 0, kind: FaultMisshapen}, {file: profileFile, field: "", line: 0, kind: FaultMisshapen}}
 	if !slices.Equal(faults, want) {
 		test.Errorf("faults = %+v, want %+v", faults, want)
 	}
@@ -366,8 +359,8 @@ func TestEveryUnknownKeyIsAFault(test *testing.T) {
 
 func TestEveryFaultIsReportedAtOnce(test *testing.T) {
 	folder := changedProfile(test, "ssh_host: example.test", `ssh_host: ""`)
-	faults := kindedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: Software Engineer", `title: ""`)))
-	want := []kindedFault{{file: profileFile, field: "site.ssh_host", kind: FaultEmpty}, {file: profileFile, field: "person.title", kind: FaultEmpty}}
+	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: Software Engineer", `title: ""`)))
+	want := []placedFault{{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty}, {file: profileFile, field: "person.title", line: 0, kind: FaultEmpty}}
 	if !slices.Equal(faults, want) {
 		test.Errorf("faults = %+v, want %+v", faults, want)
 	}
@@ -395,8 +388,8 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			want := kindedFault{file: testCase.file, field: testCase.field, kind: testCase.kind}
-			if !slices.Contains(kindedFaultsOf(faults), want) {
+			want := placedFault{file: testCase.file, field: testCase.field, line: 0, kind: testCase.kind}
+			if !slices.Contains(placedFaultsOf(faults), want) {
 				test.Errorf("faults with %q = %q, want one %+v", testCase.replacement, faults, want)
 			}
 		})
@@ -451,49 +444,49 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 		file        string
 		original    string
 		replacement string
-		want        faultPlace
+		want        placedFault
 	}{
 		{
 			name: "a count written as one text", file: wordsFile(english), original: "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"",
-			replacement: `posts_count: "{} posts"`, want: faultPlace{file: wordsFile(english), field: "posts_count", line: 0},
+			replacement: `posts_count: "{} posts"`, want: placedFault{file: wordsFile(english), field: "posts_count", line: 0, kind: FaultNotACount},
 		},
 		{
 			name: "a form its language gives left out", file: wordsFile(russian), original: "  few: \"{} поста\"\n", replacement: "",
-			want: faultPlace{file: wordsFile(russian), field: "posts_count.few", line: 0},
+			want: placedFault{file: wordsFile(russian), field: "posts_count.few", line: 0, kind: FaultEmpty},
 		},
 		{
 			name: "a form its language never gives a whole count", file: wordsFile(english), original: "  other: \"{} posts\"",
-			replacement: "  other: \"{} posts\"\n  few: \"{} posts\"", want: faultPlace{file: wordsFile(english), field: "posts_count.few", line: 0},
+			replacement: "  other: \"{} posts\"\n  few: \"{} posts\"", want: placedFault{file: wordsFile(english), field: "posts_count.few", line: 0, kind: FaultStrayForm},
 		},
 		{
 			name: "a form of no name CLDR gives", file: wordsFile(english), original: "  other: \"{} posts\"",
-			replacement: "  other: \"{} posts\"\n  several: \"{} posts\"", want: faultPlace{file: wordsFile(english), field: "posts_count.several", line: 0},
+			replacement: "  other: \"{} posts\"\n  several: \"{} posts\"", want: placedFault{file: wordsFile(english), field: "posts_count.several", line: 0, kind: FaultStrayForm},
 		},
 		{
 			name: "a form with no place for its count", file: wordsFile(english), original: `one: "{} post"`, replacement: `one: "a post"`,
-			want: faultPlace{file: wordsFile(english), field: "posts_count.one", line: 0},
+			want: placedFault{file: wordsFile(english), field: "posts_count.one", line: 0, kind: FaultPlaceCount},
 		},
 		{
 			name: "a word written as forms", file: wordsFile(english), original: "about: About", replacement: "about: {one: About}",
-			want: faultPlace{file: wordsFile(english), field: "about", line: 0},
+			want: placedFault{file: wordsFile(english), field: "about", line: 0, kind: FaultNotText},
 		},
 		{
 			name: "eleven months", file: wordsFile(english), original: "Nov, Dec]", replacement: "Nov]",
-			want: faultPlace{file: wordsFile(english), field: "months", line: 0},
+			want: placedFault{file: wordsFile(english), field: "months", line: 0, kind: FaultNotTheMonths},
 		},
 		{
 			name: "a month left empty", file: wordsFile(english), original: "Apr,", replacement: `"",`,
-			want: faultPlace{file: wordsFile(english), field: "months[3]", line: 0},
+			want: placedFault{file: wordsFile(english), field: "months[3]", line: 0, kind: FaultEmpty},
 		},
 		{
 			name: "months written as one text", file: wordsFile(english), original: "months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]",
-			replacement: "months: Jan", want: faultPlace{file: wordsFile(english), field: "months", line: 0},
+			replacement: "months: Jan", want: placedFault{file: wordsFile(english), field: "months", line: 0, kind: FaultNotTheMonths},
 		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == testCase.want }) {
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == testCase.want }) {
 				test.Errorf("faults with %q = %q, want one at %+v", testCase.replacement, faults, testCase.want)
 			}
 		})
@@ -506,19 +499,20 @@ func TestACatalogueIsNamedByItsLanguage(test *testing.T) {
 	cases := []struct {
 		name string
 		file string
+		kind FaultKind
 	}{
-		{name: "a language written whole", file: "i18n/russian.yaml"},
-		{name: "a language with its region", file: "i18n/pt-br.yaml"},
-		{name: "a tag in capitals", file: "i18n/RU.yaml"},
-		{name: "a file of no catalogue", file: "i18n/notes.txt"},
-		{name: "a tag of no language", file: "i18n/xx.yaml"},
+		{name: "a language written whole", file: "i18n/russian.yaml", kind: FaultStrayFile},
+		{name: "a language with its region", file: "i18n/pt-br.yaml", kind: FaultStrayFile},
+		{name: "a tag in capitals", file: "i18n/RU.yaml", kind: FaultStrayFile},
+		{name: "a file of no catalogue", file: "i18n/notes.txt", kind: FaultStrayFile},
+		{name: "a tag of no language", file: "i18n/xx.yaml", kind: FaultUnknownLanguage},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, writtenFile(fixtureFolder(test), testCase.file, "about: About\n"))
-			want := faultPlace{file: testCase.file, field: "", line: 0}
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == want }) {
-				test.Errorf("faults with %s = %q, want one at the file", testCase.file, faults)
+			want := placedFault{file: testCase.file, field: "", line: 0, kind: testCase.kind}
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == want }) {
+				test.Errorf("faults with %s = %q, want one at %+v", testCase.file, faults, want)
 			}
 		})
 	}

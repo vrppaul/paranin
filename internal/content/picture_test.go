@@ -124,61 +124,60 @@ func TestAPostsPictureLoadsWithItsTypeAndSize(test *testing.T) {
 // as, named otherwise than a slug, over the size a picture may hold, that does not read as its type, or a drawing of no
 // size; a caption holding a character no value may hold; and a picture of the folder no line shows.
 func TestEveryFaultOfAPictureStandsAtItsPlace(test *testing.T) {
-	atTheLine := faultPlace{file: samplePostFile, field: "", line: 12}
 	cases := []struct {
 		name    string
 		body    string
 		file    string
 		picture []byte
-		want    faultPlace
+		want    placedFault
 	}{
-		{name: "no alt text", body: "![](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "alt text of spaces alone", body: "![  ](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "a mark in the alt text", body: "![A *slow* page](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "among words", body: "Its ![A page](margin.png) text.", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "inside a link", body: "[![A page](margin.png)](https://example.test)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
+		{name: "no alt text", body: "![](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoAlt}},
+		{name: "alt text of spaces alone", body: "![  ](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoAlt}},
+		{name: "a mark in the alt text", body: "![A *slow* page](margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMarkInAlt}},
+		{name: "among words", body: "Its ![A page](margin.png) text.", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
+		{name: "inside a link", body: "[![A page](margin.png)](https://example.test)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{
 			name: "in a footnote", body: "Its text.[^note]\n\n[^note]: ![A page](margin.png)", file: samplePictureName, picture: fixturePicture(test),
-			want: faultPlace{file: samplePostFile, field: "", line: 14},
+			want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock},
 		},
-		{name: "a file missing", body: "![A page](margin.png)", file: "other.png", picture: fixturePicture(test), want: atTheLine},
-		{name: "a path out of the folder", body: "![A page](../reading-slowly/margin.png)", file: "", picture: nil, want: atTheLine},
-		{name: "a path from the root", body: "![A page](/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "a path into a folder", body: "![A page](figures/margin.png)", file: "figures/margin.png", picture: fixturePicture(test), want: atTheLine},
-		{name: "a remote address", body: "![A page](https://example.test/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
-		{name: "a type the site serves no picture as", body: "![A page](margin.gif)", file: "margin.gif", picture: fixturePicture(test), want: atTheLine},
-		{name: "a name in capitals", body: "![A page](Margin.png)", file: "Margin.png", picture: fixturePicture(test), want: atTheLine},
+		{name: "a file missing", body: "![A page](margin.png)", file: "other.png", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnreadable}},
+		{name: "a path out of the folder", body: "![A page](../reading-slowly/margin.png)", file: "", picture: nil, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
+		{name: "a path from the root", body: "![A page](/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
+		{name: "a path into a folder", body: "![A page](figures/margin.png)", file: "figures/margin.png", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
+		{name: "a remote address", body: "![A page](https://example.test/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
+		{name: "a type the site serves no picture as", body: "![A page](margin.gif)", file: "margin.gif", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnservedType}},
+		{name: "a name in capitals", body: "![A page](Margin.png)", file: "Margin.png", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
 		{
 			name: "a file past the size", body: "![A page](margin.png)", file: samplePictureName,
-			picture: append(fixturePicture(test), make([]byte, pastTheLargest)...), want: atTheLine,
+			picture: append(fixturePicture(test), make([]byte, pastTheLargest)...), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultTooLarge},
 		},
-		{name: "a file that is not its type", body: "![A page](margin.png)", file: samplePictureName, picture: []byte(`<svg/>`), want: atTheLine},
-		{name: "a JPEG named a PNG", body: "![A page](margin.png)", file: samplePictureName, picture: jpegOfFiveByThree(test), want: atTheLine},
+		{name: "a file that is not its type", body: "![A page](margin.png)", file: samplePictureName, picture: []byte(`<svg/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture}},
+		{name: "a JPEG named a PNG", body: "![A page](margin.png)", file: samplePictureName, picture: jpegOfFiveByThree(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture}},
 		{
 			name: "a drawing of no size", body: "![A page](margin.svg)", file: "margin.svg",
-			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="4em" height="2em"/>`), want: atTheLine,
+			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="4em" height="2em"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture},
 		},
 		{
 			name: "a drawing of a width below nothing", body: "![A page](margin.svg)", file: "margin.svg",
-			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="-4" height="2"/>`), want: atTheLine,
+			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="-4" height="2"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture},
 		},
 		{
 			name: "a drawing wider than a size holds", body: "![A page](margin.svg)", file: "margin.svg",
-			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="1e12" height="2"/>`), want: atTheLine,
+			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="1e12" height="2"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture},
 		},
 		{
 			name: "a drawing of a width that is no number", body: "![A page](margin.svg)", file: "margin.svg",
-			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="NaN" height="2"/>`), want: atTheLine,
+			picture: []byte(`<svg xmlns="http://www.w3.org/2000/svg" width="NaN" height="2"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture},
 		},
 		{
 			name: "a drawing outside SVG's namespace", body: "![A page](margin.svg)", file: "margin.svg",
-			picture: []byte(`<svg width="4" height="2"/>`), want: atTheLine,
+			picture: []byte(`<svg width="4" height="2"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture},
 		},
-		{name: "a drawing that is no SVG", body: "![A page](margin.svg)", file: "margin.svg", picture: []byte(`<html width="4" height="2"/>`), want: atTheLine},
-		{name: "a caption holding a control character", body: `![A page](margin.png "A &#27; caption")`, file: samplePictureName, picture: fixturePicture(test), want: atTheLine},
+		{name: "a drawing that is no SVG", body: "![A page](margin.svg)", file: "margin.svg", picture: []byte(`<html width="4" height="2"/>`), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAPicture}},
+		{name: "a caption holding a control character", body: `![A page](margin.png "A &#27; caption")`, file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{
 			name: "a picture no line shows", body: "Its text.", file: samplePictureName, picture: fixturePicture(test),
-			want: faultPlace{file: samplePictureFile, field: "", line: 0},
+			want: placedFault{file: samplePictureFile, field: "", line: 0, kind: FaultStrayFile},
 		},
 	}
 	for _, testCase := range cases {
@@ -188,7 +187,7 @@ func TestEveryFaultOfAPictureStandsAtItsPlace(test *testing.T) {
 				folder = writtenFile(folder, "posts/sample-post/"+testCase.file, string(testCase.picture))
 			}
 			faults := faultsOf(test, folder)
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == testCase.want }) {
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == testCase.want }) {
 				test.Errorf("faults with %q beside %q = %q, want one at %+v", testCase.body, testCase.file, faults, testCase.want)
 			}
 		})
@@ -206,12 +205,12 @@ func TestAPictureThatIsNoRegularFileIsRefused(test *testing.T) {
 		{name: "a named pipe", file: samplePictureFile, entry: &fstest.MapFile{Data: fixturePicture(test), Mode: fs.ModeNamedPipe}},
 		{name: "a folder", file: samplePictureFile + "/inside.png", entry: &fstest.MapFile{Data: fixturePicture(test)}},
 	}
-	want := faultPlace{file: samplePostFile, field: "", line: 12}
+	want := placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotPlainFile}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folder := writtenFile(fixtureFolder(test), samplePostFile, sampleWith(test, samplePost, "Its text.", "![A page](margin.png)"))
 			folder[testCase.file] = testCase.entry
-			if faults := faultsOf(test, folder); !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == want }) {
+			if faults := faultsOf(test, folder); !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == want }) {
 				test.Errorf("faults with %s at %s = %q, want one at %+v", testCase.name, samplePictureFile, faults, want)
 			}
 		})
@@ -226,8 +225,8 @@ func TestAPictureIsReadNoFurtherThanAPictureMayHold(test *testing.T) {
 	counted := map[string]*countedFile{samplePictureFile: large}
 	_, err := Load(largeFolder{files: writtenFile(folder, samplePictureFile, ""), counted: counted})
 	var faults Faults
-	want := faultPlace{file: samplePostFile, field: "", line: 12}
-	if !errors.As(err, &faults) || !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == want }) ||
+	want := placedFault{file: samplePostFile, field: "", line: 12, kind: FaultTooLarge}
+	if !errors.As(err, &faults) || !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == want }) ||
 		large.read != pastTheLargest {
 		test.Errorf("Load with a picture of %d bytes = %v, %d bytes read; want a fault at %+v, %d bytes read",
 			twiceTheLargest, err, large.read, want, pastTheLargest)

@@ -67,30 +67,30 @@ func TestEveryFaultOfARevisionStandsAtItsPlace(test *testing.T) {
 		file        string
 		original    string
 		replacement string
-		want        faultPlace
+		want        placedFault
 	}{
-		{name: "raw HTML", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "<b>A text</b>.", want: faultPlace{file: sampleRevisionFile, field: "", line: 5}},
-		{name: "a link to no address", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "A [text](p/tidy-tool).", want: faultPlace{file: sampleRevisionFile, field: "", line: 5}},
-		{name: "a picture of no file", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "![A page](missing.png)", want: faultPlace{file: sampleRevisionFile, field: "", line: 5}},
-		{name: "no title", file: sampleRevisionFile, original: "title: Reading slowly, the second time\n", replacement: "", want: faultPlace{file: sampleRevisionFile, field: "title", line: 0}},
-		{name: "no description", file: sampleRevisionFile, original: "description: A lead since rewritten.\n", replacement: "", want: faultPlace{file: sampleRevisionFile, field: "description", line: 0}},
-		{name: "a field of the post's", file: sampleRevisionFile, original: "title:", replacement: "id: 1\ntitle:", want: faultPlace{file: sampleRevisionFile, field: "", line: 0}},
-		{name: "an escape in a field", file: sampleRevisionFile, original: "title: Reading slowly, the second time", replacement: `title: "Reading \e[2J"`, want: faultPlace{file: sampleRevisionFile, field: "title", line: 0}},
-		{name: "a day before the post was published", file: "posts/reading-slowly/revisions/2026-10-01.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-10-01.en.md", field: "", line: 0}},
-		{name: "the current version's day", file: "posts/reading-slowly/revisions/2026-11-12.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-11-12.en.md", field: "", line: 0}},
-		{name: "a day after the current version's", file: "posts/reading-slowly/revisions/2026-11-13.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-11-13.en.md", field: "", line: 0}},
-		{name: "a name of no day", file: "posts/reading-slowly/revisions/first.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/first.en.md", field: "", line: 0}},
-		{name: "a day of no calendar", file: "posts/reading-slowly/revisions/2026-11-31.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-11-31.en.md", field: "", line: 0}},
-		{name: "a revision in a language of no words", file: "posts/reading-slowly/revisions/2026-11-11.de.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-11-11.de.md", field: "", line: 0}},
-		{name: "a revision in a language the post is not in", file: "posts/notes-on-tools/revisions/2026-11-11.ru.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/notes-on-tools/revisions/2026-11-11.ru.md", field: "", line: 0}},
-		{name: "a translation's revision before the translation", file: "posts/reading-slowly/revisions/2026-11-11.ru.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/2026-11-11.ru.md", field: "", line: 0}},
-		{name: "a folder among the revisions", file: "posts/reading-slowly/revisions/old/2026-11-11.en.md", original: "title:", replacement: "title:", want: faultPlace{file: "posts/reading-slowly/revisions/old", field: "", line: 0}},
+		{name: "raw HTML", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "<b>A text</b>.", want: placedFault{file: sampleRevisionFile, field: "", line: 5, kind: FaultRawHTML}},
+		{name: "a link to no address", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "A [text](p/tidy-tool).", want: placedFault{file: sampleRevisionFile, field: "", line: 5, kind: FaultNotAnAddress}},
+		{name: "a picture of no file", file: sampleRevisionFile, original: "A text since rewritten.", replacement: "![A page](missing.png)", want: placedFault{file: sampleRevisionFile, field: "", line: 5, kind: FaultUnreadable}},
+		{name: "no title", file: sampleRevisionFile, original: "title: Reading slowly, the second time\n", replacement: "", want: placedFault{file: sampleRevisionFile, field: "title", line: 0, kind: FaultEmpty}},
+		{name: "no description", file: sampleRevisionFile, original: "description: A lead since rewritten.\n", replacement: "", want: placedFault{file: sampleRevisionFile, field: "description", line: 0, kind: FaultEmpty}},
+		{name: "a field of the post's", file: sampleRevisionFile, original: "title:", replacement: "id: 1\ntitle:", want: placedFault{file: sampleRevisionFile, field: "", line: 0, kind: FaultMisshapen}},
+		{name: "an escape in a field", file: sampleRevisionFile, original: "title: Reading slowly, the second time", replacement: `title: "Reading \e[2J"`, want: placedFault{file: sampleRevisionFile, field: "title", line: 0, kind: FaultActedOnCharacter}},
+		{name: "a day before the post was published", file: "posts/reading-slowly/revisions/2026-10-01.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-10-01.en.md", field: "", line: 0, kind: FaultTooEarly}},
+		{name: "the current version's day", file: "posts/reading-slowly/revisions/2026-11-12.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-11-12.en.md", field: "", line: 0, kind: FaultTooLate}},
+		{name: "a day after the current version's", file: "posts/reading-slowly/revisions/2026-11-13.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-11-13.en.md", field: "", line: 0, kind: FaultTooLate}},
+		{name: "a name of no day", file: "posts/reading-slowly/revisions/first.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/first.en.md", field: "", line: 0, kind: FaultStrayFile}},
+		{name: "a day of no calendar", file: "posts/reading-slowly/revisions/2026-11-31.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-11-31.en.md", field: "", line: 0, kind: FaultStrayFile}},
+		{name: "a revision in a language of no words", file: "posts/reading-slowly/revisions/2026-11-11.de.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-11-11.de.md", field: "", line: 0, kind: FaultNoWords}},
+		{name: "a revision in a language the post is not in", file: "posts/notes-on-tools/revisions/2026-11-11.ru.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/notes-on-tools/revisions/2026-11-11.ru.md", field: "", line: 0, kind: FaultNoOriginal}},
+		{name: "a translation's revision before the translation", file: "posts/reading-slowly/revisions/2026-11-11.ru.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/2026-11-11.ru.md", field: "", line: 0, kind: FaultTooEarly}},
+		{name: "a folder among the revisions", file: "posts/reading-slowly/revisions/old/2026-11-11.en.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/reading-slowly/revisions/old", field: "", line: 0, kind: FaultStrayFile}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			written := sampleWith(test, sampleRevision, testCase.original, testCase.replacement)
 			faults := faultsOf(test, writtenFile(fixtureFolder(test), testCase.file, written))
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == testCase.want }) {
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == testCase.want }) {
 				test.Errorf("faults with %q at %s = %q, want one at %+v", testCase.replacement, testCase.file, faults, testCase.want)
 			}
 		})
@@ -100,8 +100,8 @@ func TestEveryFaultOfARevisionStandsAtItsPlace(test *testing.T) {
 // A post's revisions are a folder of its own: a file in its place is a fault of the post's folder.
 func TestARevisionsFileInPlaceOfItsFolderIsAFault(test *testing.T) {
 	faults := faultsOf(test, writtenFile(fixtureFolder(test), "posts/notes-on-tools/revisions", sampleRevision))
-	want := faultPlace{file: "posts/notes-on-tools/revisions", field: "", line: 0}
-	if !slices.ContainsFunc(faults, func(fault Fault) bool { return placeOf(fault) == want }) {
+	want := placedFault{file: "posts/notes-on-tools/revisions", field: "", line: 0, kind: FaultUnreadable}
+	if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == want }) {
 		test.Errorf("faults with a file of revisions = %q, want one at %+v", faults, want)
 	}
 }

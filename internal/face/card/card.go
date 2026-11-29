@@ -108,7 +108,7 @@ func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 		return List{Mark: writer.mark, Line: document.PlainText(head.Lead), WayIn: wayIn}, true
 	case document.HeadPost:
 		return writer.postFacts(head, kind, frame, wayIn)
-	case document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return nil, false
 }

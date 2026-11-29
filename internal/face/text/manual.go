@@ -133,9 +133,9 @@ func detailsApart(blocks []document.Block) ([]document.Block, []document.Referen
 }
 
 // pageName is what a page's manual is called: the site's own name for the résumé, its slug for a project's page and
-// a post, its path from the root for the blog's list, its folders joined by a hyphen (blog-series), and a filtered
-// view's the page's it filters, as man(1) names a page by its name and never by how it was asked for; the index,
-// served in markdown alone, has no manual to name.
+// a post, its path from the root for the blog's list and the contact page, its folders joined by a hyphen
+// (blog-series), and a filtered view's the page's it filters, as man(1) names a page by its name and never by how it
+// was asked for; the index, served in markdown alone, has no manual to name.
 func (writer manualWriter) pageName(shown document.Page) string {
 	page, _ := shown.Unfiltered()
 	switch page.Kind {
@@ -143,7 +143,7 @@ func (writer manualWriter) pageName(shown document.Page) string {
 		return writer.site.Host()
 	case document.PageProject, document.PagePost:
 		return page.Slug
-	case document.PageBlog, document.PageBlogSeries:
+	case document.PageBlog, document.PageBlogSeries, document.PageContact:
 		return strings.ReplaceAll(strings.TrimPrefix(routes.Path(page, routes.FormatChosen), pathRoot), pathRoot, nameJoint)
 	case document.PageNone, document.PageIndex:
 	}
@@ -183,7 +183,7 @@ func (writer manualWriter) description(head document.Head, others []document.Blo
 		lines = append(lines, writer.tagLines(kind.Filters)...)
 	case document.HeadProject:
 		lines = append(lines, writer.project(kind.Project)...)
-	case document.HeadResume, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadResume, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	lines = trimBlank(append(lines, writer.blocks(others, sectionIndent)...))
 	if len(lines) == 0 {

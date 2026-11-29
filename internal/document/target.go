@@ -54,10 +54,12 @@ const (
 	PageBlog
 	// PageBlogSeries is the blog's list, its posts by series; it has no slug and no tabs
 	PageBlogSeries
+	// PageContact is the page of the form that writes to the author; it has no slug and no tabs
+	PageContact
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's
-// list by year or by series; PageNone's, no page.
+// list by year or by series, the contact page; PageNone's, no page.
 func PageOf(kind PageKind) Page {
 	return Page{Kind: kind, Slug: "", Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
@@ -93,7 +95,7 @@ func (page Page) InBlog() bool {
 	switch page.Kind {
 	case PagePost, PageBlog, PageBlogSeries:
 		return true
-	case PageNone, PageResume, PageProject, PageIndex:
+	case PageNone, PageResume, PageProject, PageIndex, PageContact:
 	}
 	return false
 }
@@ -104,7 +106,7 @@ func (page Page) InBlog() bool {
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
-	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries:
+	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact:
 		return page.Revision == "" && page.Filter == ""
 	case PageNone, PageIndex:
 	}

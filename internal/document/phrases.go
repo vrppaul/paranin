@@ -45,7 +45,7 @@ func headPhrases(head Head) []string {
 	case HeadView:
 		phrases = spanPhrases(phrases, kind.Subtitle)
 		phrases = spanPhrases(phrases, head.Lead)
-	case HeadIndex, HeadTab:
+	case HeadContact, HeadIndex, HeadTab:
 		phrases = spanPhrases(phrases, head.Lead)
 	}
 	return phrases

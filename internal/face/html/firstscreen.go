@@ -33,7 +33,7 @@ func (writer PageWriter) openingPart(composed document.Document, opening documen
 			return writer.resumeMain(head, kind, partsOf(opening.Brief, writer.today))
 		}
 		return writer.plainMain(head, kind.Subtitle, kind.Location, blocks)
-	case document.HeadList, document.HeadView, document.HeadPost, document.HeadIndex, document.HeadTab:
+	case document.HeadList, document.HeadView, document.HeadPost, document.HeadContact, document.HeadIndex, document.HeadTab:
 	}
 	return writer.plainMain(head, head.Subtitle(), nil, blocks)
 }

@@ -335,7 +335,7 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 		unfiltered, _ := page.Unfiltered()
 		path := routes.Path(unfiltered, routes.FormatChosen)
 		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHBlogGives)
-	case document.HeadResume, document.HeadProject, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadResume, document.HeadProject, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return frame.SSH()
 }

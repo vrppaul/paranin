@@ -66,6 +66,12 @@ type HeadList struct {
 	Feeds       []Link
 }
 
+// HeadContact is the head of the contact page: its description. Its lead is the head's. The page's card is the
+// résumé's (Head.CardPage).
+type HeadContact struct {
+	Description []Span
+}
+
 // HeadIndex is the head of the site's index, which no browser reads: it holds nothing of its own.
 type HeadIndex struct{}
 
@@ -88,6 +94,7 @@ func (HeadResume) headKind()  {}
 func (HeadProject) headKind() {}
 func (HeadPost) headKind()    {}
 func (HeadList) headKind()    {}
+func (HeadContact) headKind() {}
 func (HeadIndex) headKind()   {}
 func (HeadTab) headKind()     {}
 func (HeadView) headKind()    {}
@@ -104,7 +111,7 @@ func (head Head) Subtitle() []Span {
 		return kind.Subtitle
 	case HeadView:
 		return kind.Subtitle
-	case HeadPost, HeadIndex, HeadTab:
+	case HeadPost, HeadContact, HeadIndex, HeadTab:
 	}
 	return nil
 }
@@ -125,6 +132,8 @@ func (head Head) Description() []Span {
 		return kind.Description
 	case HeadView:
 		return kind.Description
+	case HeadContact:
+		return kind.Description
 	case HeadIndex:
 	}
 	return nil
@@ -144,7 +153,7 @@ func (head Head) Feeds() []Link {
 		return kind.Feeds
 	case HeadView:
 		return kind.Feeds
-	case HeadProject, HeadIndex:
+	case HeadProject, HeadContact, HeadIndex:
 	}
 	return nil
 }
@@ -187,10 +196,14 @@ func (head Head) Previewed() bool {
 }
 
 // CardPage is the page whose card a page of a head shows (DESIGN.md, Social cards): its own, a tab its page's; none,
-// the page of no kind, on a page no preview shows, an older version, a filtered list, a draft.
+// the page of no kind, on a page no preview shows, an older version, a filtered list, a draft; the contact page's the
+// résumé's, in the language it is read in.
 func (head Head) CardPage() Page {
 	if !head.Previewed() {
 		return PageOf(PageNone)
+	}
+	if _, contact := head.Kind.(HeadContact); contact {
+		return PageOf(PageResume).InLanguage(head.Page.Translation)
 	}
 	whole, _ := head.Page.Whole()
 	return whole

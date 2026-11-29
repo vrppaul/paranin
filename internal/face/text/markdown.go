@@ -169,7 +169,7 @@ func (writer markdownWriter) head(head document.Head) []string {
 	case document.HeadView:
 		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
 		return appendChunk(chunks, lead)
-	case document.HeadIndex, document.HeadTab:
+	case document.HeadContact, document.HeadIndex, document.HeadTab:
 	}
 	return appendChunk(chunks, lead)
 }

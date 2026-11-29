@@ -77,8 +77,8 @@ const (
 
 // How the site's paths are written: the résumé at the site's root and in its files, a project's folder, the blog's
 // list, by year at the blog's own name and by series in its folder, where a post stands by its slug and by its number,
-// the slash before a tab's name in its page's folder, the index where agents look for it (llmstxt.org), the files a
-// crawler asks for by name, and the endings of the formats
+// the contact page, the slash before a tab's name in its page's folder, the index where agents look for it
+// (llmstxt.org), the files a crawler asks for by name, and the endings of the formats
 const (
 	resumeRoot     = "/"
 	resumeFile     = "/index"
@@ -89,6 +89,7 @@ const (
 	blogList       = "/blog"
 	blogFolder     = blogList + folderEnd
 	seriesList     = blogFolder + "series"
+	contactPage    = "/contact"
 	folderEnd      = "/"
 	markdownEnding = ".md"
 	manualEnding   = ".txt"
@@ -245,7 +246,7 @@ func FilePath(file document.File) string {
 	case document.PageProject:
 		return fileIn(projectPaths(file.Page.Slug), file.Name)
 	case document.PageNone, document.PageResume, document.PageIndex,
-		document.PageBlog, document.PageBlogSeries:
+		document.PageBlog, document.PageBlogSeries, document.PageContact:
 	}
 	return ""
 }
@@ -275,6 +276,8 @@ func ownPath(page document.Page, format Format) string {
 		return listPaths().inFormat(format)
 	case document.PageBlogSeries:
 		return paths{chosen: seriesList, files: seriesList}.inFormat(format)
+	case document.PageContact:
+		return paths{chosen: contactPage, files: contactPage}.inFormat(format)
 	}
 	return ""
 }
@@ -297,7 +300,7 @@ func filterKey(kind document.PageKind) string {
 	case document.PageResume:
 		return technologyKey
 	case document.PageNone, document.PageProject, document.PageIndex,
-		document.PagePost, document.PageBlogSeries:
+		document.PagePost, document.PageBlogSeries, document.PageContact:
 	}
 	return ""
 }

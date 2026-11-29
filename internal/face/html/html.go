@@ -505,7 +505,7 @@ func openGraphTypeOf(kind document.HeadKind) string {
 	switch kind.(type) {
 	case document.HeadPost:
 		return articleType
-	case document.HeadResume, document.HeadProject, document.HeadList, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadResume, document.HeadProject, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return websiteType
 }

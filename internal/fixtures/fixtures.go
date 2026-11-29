@@ -134,7 +134,13 @@ func wholePageKinds() map[document.PageKind]document.HeadKind {
 		document.PagePost:       EmptyPost(),
 		document.PageBlog:       EmptyList(),
 		document.PageBlogSeries: EmptyList(),
+		document.PageContact:    EmptyContact(),
 	}
+}
+
+// EmptyContact is what the contact page's head holds, all of it empty, for a test to fill the part it reads.
+func EmptyContact() document.HeadContact {
+	return document.HeadContact{Description: nil}
 }
 
 // EmptyResume is what the résumé's head holds, all of it empty, for a test to fill the part it reads.

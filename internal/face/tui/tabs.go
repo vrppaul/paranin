@@ -170,7 +170,7 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 		return postBody{post: composed, kind: kind}
 	case document.HeadList:
 		return listBody{head: head, list: kind, groups: blocks}
-	case document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return plainOpening{head: head, blocks: blocks}
 }
@@ -267,7 +267,7 @@ func (layout layout) head(head document.Head) []line {
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
 		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Subtitle, kind.Location))
-	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
 		lines = slices.Concat(layout.fill(title, 0), layout.subtitleLines(head.Subtitle(), nil))
 	}
 	return stacked(lines, layout.lead(head))

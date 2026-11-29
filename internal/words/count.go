@@ -12,51 +12,48 @@ import (
 	"golang.org/x/text/language"
 )
 
-// Count is a phrase of the site that counts something, written in each plural form its language gives a whole number
-// (CLDR), the number in its one place.
+// Count is a phrase that counts something, written once for each plural form (CLDR) its language has; {} takes the
+// number.
 type Count struct {
 	counted
 }
 
-// CountOfTwo is a counting phrase of two places: the number counted, which picks its form, then another value.
+// CountOfTwo is a Count with a second {}, which takes another value; the first takes the number.
 type CountOfTwo struct {
 	counted
 }
 
-// counted is a count's texts by the plural form each is written for, and the language whose rule picks a number's
-// form.
+// counted holds a count's texts and the language whose plural rule picks one.
 type counted struct {
 	forms   []writtenForm
 	plurals language.Tag
 }
 
-// writtenForm is a count's text for one plural form.
 type writtenForm struct {
 	form pluralForm
 	text string
 }
 
-// decodeIn reads a count of one place as its catalogue writes it, held to its language's plural rule.
+// decodeIn reads a count of one place from the catalogue.
 func (count *Count) decodeIn(node *yaml.Node, plurals language.Tag) refusals {
 	return count.decode(node, plurals, onePlace)
 }
 
-// decodeIn reads a count of two places as its catalogue writes it, held to its language's plural rule.
+// decodeIn reads a count of two places from the catalogue.
 func (count *CountOfTwo) decodeIn(node *yaml.Node, plurals language.Tag) refusals {
 	return count.decode(node, plurals, twoPlaces)
 }
 
-// Of is the count as its language writes a number, in the form its plural rule gives the number.
+// Of is the count's text for the number, in the form its language gives that number.
 func (count Count) Of(number int) string {
 	return filled(count.textFor(number), strconv.Itoa(number))
 }
 
-// Of is the count as its language writes a number, in the form its plural rule gives it, the other value after.
+// Of is the count's text for the number, with the other value in the second place.
 func (count CountOfTwo) Of(number int, other string) string {
 	return filled(count.textFor(number), strconv.Itoa(number), other)
 }
 
-// textFor is the count's text in the form its language's rule gives a number.
 func (count counted) textFor(number int) string {
 	given := formOf(count.plurals, number)
 	for _, written := range count.forms {
@@ -67,10 +64,8 @@ func (count counted) textFor(number int) string {
 	return ""
 }
 
-// decode reads a count as a catalogue writes it in a language: a text under each form the language's rule gives a
-// whole number and under no other, each with a place for each of its values; the refusals where it is no mapping of
-// texts, a form is left out, stray or written twice, or a form's text is refused. A count refused takes no texts, so
-// no reader picks a form of it.
+// decode reads the count's texts, one under each form the language gives a whole number and under no other. A refused
+// count keeps no texts.
 func (count *counted) decode(node *yaml.Node, plurals language.Tag, places int) refusals {
 	whole := wholeForms(plurals)
 	if node.Kind != yaml.MappingNode {
@@ -108,7 +103,7 @@ func (count *counted) decode(node *yaml.Node, plurals language.Tag, places int) 
 	return refused
 }
 
-// appendPlaceRefusal is refusals with the refusal of a form's text, where it is refused, at the form.
+// appendPlaceRefusal adds the refusal of a form's text, located at that form, when the text has one.
 func appendPlaceRefusal(refused refusals, within string, line int, text string, places int) refusals {
 	if found := placeRefusal(text, places); found != nil {
 		found.within, found.line = within, line
@@ -117,16 +112,16 @@ func appendPlaceRefusal(refused refusals, within string, line int, text string, 
 	return refused
 }
 
-// How a fault names a form of a count after the count's key: posts_count.few
+// formJoint joins a count's key to a form in a fault's field: posts_count.few
 const formJoint = "."
 
-// pluralForm is a plural form as a catalogue names it, by CLDR's name for it.
+// pluralForm is a plural form with the name a catalogue writes it by.
 type pluralForm struct {
 	name string
 	form plural.Form
 }
 
-// pluralForms are CLDR's plural forms, in CLDR's order.
+// pluralForms are all plural forms, in CLDR order.
 func pluralForms() []pluralForm {
 	return []pluralForm{
 		{name: "zero", form: plural.Zero},
@@ -138,7 +133,7 @@ func pluralForms() []pluralForm {
 	}
 }
 
-// pluralFormNamed is the plural form CLDR names so, and whether it names one.
+// pluralFormNamed finds the plural form of a name, and reports whether there is one.
 func pluralFormNamed(name string) (pluralForm, bool) {
 	forms := pluralForms()
 	if index := slices.IndexFunc(forms, func(form pluralForm) bool { return form.name == name }); index >= 0 {
@@ -148,25 +143,24 @@ func pluralFormNamed(name string) (pluralForm, bool) {
 	return none, false
 }
 
-// The numbers a language's forms are read off, from nought: CLDR's rule for a whole number reads the number below a
-// thousand, its last digit and its last two, so every form it gives a whole number shows by a thousand. Breton's alone
-// reads a million's multiples, which a catalogue in it would have to leave out
+// lastNumberRead is the highest number tried to find a language's forms: every form shows below 1000. Breton's rule
+// reaches multiples of a million, which a Breton catalogue would have to leave out.
 const lastNumberRead = 1000
 
-// A whole number has no digits after its point, which CLDR's rule reads as its operands v, w, f and t
+// noFraction is the value of CLDR's operands v, w, f and t for a whole number.
 const noFraction = 0
 
-// What separates the forms a fault names
+// formSeparator separates the form names in a fault.
 const formSeparator = ", "
 
-// formOf is the plural form a language's rule gives a whole number.
+// formOf is the plural form a language gives a whole number.
 //
-//wrapper:names a whole number's form, where CLDR's rule asks for the operands of a number with a fraction
+//wrapper:names the form of a whole number, where CLDR's rule asks for the operands of a fraction
 func formOf(plurals language.Tag, number int) plural.Form {
 	return plural.Cardinal.MatchPlural(plurals, number, noFraction, noFraction, noFraction, noFraction)
 }
 
-// wholeForms are the plural forms a language gives a whole number, in CLDR's order.
+// wholeForms are the plural forms a language gives whole numbers, in CLDR order.
 func wholeForms(plurals language.Tag) []pluralForm {
 	given := make([]plural.Form, 0, lastNumberRead+1)
 	for number := range lastNumberRead + 1 {
@@ -175,7 +169,7 @@ func wholeForms(plurals language.Tag) []pluralForm {
 	return slices.DeleteFunc(pluralForms(), func(form pluralForm) bool { return !slices.Contains(given, form.form) })
 }
 
-// formNames are plural forms by their names, as a fault lists them.
+// formNames lists the forms' names for a fault.
 func formNames(forms []pluralForm) string {
 	names := make([]string, 0, len(forms))
 	for _, form := range forms {
@@ -184,18 +178,18 @@ func formNames(forms []pluralForm) string {
 	return strings.Join(names, formSeparator)
 }
 
-// Months are the months' names as a day in a language writes them, January first: 21 Nov 2026.
+// Months are the names of the twelve months in a language, January first.
 type Months struct {
 	names []string
 }
 
-// How many months a catalogue names, and how a fault names one of them after its key: months[3]
+// yearMonths is how many names a catalogue holds; monthFormat names one in a fault's field: months[3]
 const (
 	yearMonths  = 12
 	monthFormat = "[%d]"
 )
 
-// UnmarshalYAML reads the months' names as a catalogue writes them: a list of twelve, each a name on one line.
+// UnmarshalYAML reads a list of twelve names, each on one line.
 func (months *Months) UnmarshalYAML(node *yaml.Node) error {
 	if err := node.Decode(&months.names); err != nil || len(months.names) != yearMonths {
 		return refusals{{within: "", line: 0, kind: FaultNotTheMonths, problem: fmt.Sprintf(monthsProblem, yearMonths)}}
@@ -216,10 +210,10 @@ func (months *Months) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// The character that ends a line
+// lineFeed ends a line.
 const lineFeed = '\n'
 
-// Of is a month's name as a day writes it.
+// Of is the name of a month.
 func (months Months) Of(month time.Month) string {
 	return months.names[month-time.January]
 }

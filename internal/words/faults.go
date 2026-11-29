@@ -1,7 +1,7 @@
 package words
 
-// Fault is one thing wrong with a catalogue: at a key, a form or a month of it, as the YAML writes it, and the line
-// it is written on, nought where it is written nowhere; its kind; and what is wrong, for whoever edits the catalogue.
+// Fault is one problem in a catalogue: where (a key, a form or a month), the line there (0 where the YAML writes
+// nothing), its kind and a message for whoever edits the catalogue.
 type Fault struct {
 	Field   string
 	Line    int
@@ -9,37 +9,37 @@ type Fault struct {
 	Problem string
 }
 
-// Faults are every fault a catalogue's decoding found.
+// Faults are the problems found decoding a catalogue.
 type Faults []Fault
 
-// FaultKind is what is wrong with a catalogue, one kind for each thing that can be.
+// FaultKind tells what kind of problem a Fault is.
 type FaultKind int
 
-// The kinds of fault
+// The kinds of fault.
 const (
-	// FaultEmpty is a word, a form or a month left out or written empty
+	// FaultEmpty is a word, a form or a month that is missing or blank.
 	FaultEmpty FaultKind = iota
-	// FaultNotOneLine is a month's name of more lines than one
+	// FaultNotOneLine is a month's name that spans several lines.
 	FaultNotOneLine
-	// FaultUnknownWord is a key the site has no word for
+	// FaultUnknownWord is a key the site has no word for.
 	FaultUnknownWord
-	// FaultNotText is a word or a phrase written as no text
+	// FaultNotText is a word or a phrase that is not text.
 	FaultNotText
-	// FaultNotACount is a count written as no forms of a number
+	// FaultNotACount is a count that is not a mapping of forms.
 	FaultNotACount
-	// FaultStrayForm is a form of a count the language never gives a whole number, or one CLDR does not name
+	// FaultStrayForm is a form the language never gives a whole number, or one CLDR does not name.
 	FaultStrayForm
-	// FaultNotTheMonths is the months' names written as no list of twelve
+	// FaultNotTheMonths is a months entry that is not a list of twelve.
 	FaultNotTheMonths
-	// FaultUnknownLanguage is a catalogue's language BCP 47 does not know
+	// FaultUnknownLanguage is a catalogue language BCP 47 does not know.
 	FaultUnknownLanguage
-	// FaultPlaceCount is a phrase, or a form of a count, whose places its values do not fill
+	// FaultPlaceCount is a phrase, or a form of a count, with the wrong number of {}.
 	FaultPlaceCount
-	// FaultNamedTwice is a word, or a form of a count, written again under a key written already
+	// FaultNamedTwice is a key written more than once.
 	FaultNamedTwice
 )
 
-// What a fault says is wrong, as a person editing the catalogue reads it
+// The messages of the faults, read after the fault's field.
 const (
 	emptyProblem       = "is empty"
 	lineProblem        = "holds more than one line"
@@ -53,8 +53,8 @@ const (
 	unknownLanguage    = "%q is no language BCP 47 knows, whose plural rule picks a count's form"
 )
 
-// refusal is a fault a value of the words finds as it decodes itself: within the key it is written under, a form or a
-// month, none where it is the value whole; the line, nought for the value's own.
+// refusal is a fault a value finds decoding itself. within locates it inside the value's key (a form or a month, empty
+// for the value as a whole); line is 0 for the value's own line.
 type refusal struct {
 	within  string
 	line    int
@@ -62,18 +62,17 @@ type refusal struct {
 	problem string
 }
 
-// refusals are every fault a value of the words found as it decoded itself, which it hands back as its error.
+// refusals are the faults one value found; it returns them as its error.
 type refusals []refusal
 
-// The words a refusal is written in where it reaches no catalogue's faults
+// refusalsMessage is the text of the error, which no caller reads: at turns refusals into Faults.
 const refusalsMessage = "the catalogue's value is refused"
 
 func (refused refusals) Error() string {
 	return refusalsMessage
 }
 
-// at are the refusals as faults of a catalogue, at the key the value is written under, on the value's line where a
-// refusal names none.
+// at turns the refusals into Faults of the key, on the value's line where a refusal has none.
 func (refused refusals) at(key string, line int) Faults {
 	faults := make(Faults, 0, len(refused))
 	for _, found := range refused {
@@ -82,7 +81,7 @@ func (refused refusals) at(key string, line int) Faults {
 	return faults
 }
 
-// lineOr is a line, or a fallback where it is none.
+// lineOr is line, or fallback when line is 0.
 func lineOr(line, fallback int) int {
 	if line == 0 {
 		return fallback

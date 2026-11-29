@@ -1,7 +1,6 @@
-// Package words holds the site's own words in one language, which every face shows beside the facts: a typed value,
-// one field for each word, phrase and count, decoded strictly from a catalogue's YAML, so a word added is one field and
-// a line in each catalogue, and a face reads it by its name (docs/ARCHITECTURE.md, ADR-0003). It reads no file: content
-// hands it each catalogue's document, and turns each fault it finds into a fault of the content.
+// Package words holds the site's own words (labels, phrases, counts, month names) in one language, as a typed value
+// decoded strictly from a catalogue's YAML (ADR-0003). A face reads a word by its field name. The package reads no
+// file: content hands it the document and turns its faults into its own.
 package words
 
 import (
@@ -16,17 +15,16 @@ import (
 	"golang.org/x/text/language"
 )
 
-// English is the tag of the site's own language (D12), whose pages are translated into no other
+// English is the tag of the site's own language (D12).
 const English = "en"
 
-// Words are the site's words in one language, every one of them there (D12), each by the key its catalogue writes it
-// under. A plain text is a word; a Phrase holds a place for a value the site fills in, a PhraseOfTwo for two; a Count
-// is written in each plural form a whole number takes in the language; Months are the months' names a day writes.
+// Words are the site's words in one language, each under the key its catalogue writes it by (D12). Every field must
+// be present.
 type Words struct {
-	// tag is the language the words are written in, as BCP 47 writes it, which the catalogue's file is named by
+	// tag is the BCP 47 tag of the language; the catalogue's file is named by it.
 	tag string
 
-	// The résumé's words
+	// The résumé.
 	About         string `yaml:"about"`
 	Greeting      string `yaml:"greeting"`
 	Experience    string `yaml:"experience"`
@@ -47,7 +45,7 @@ type Words struct {
 	EndBlogLine   string `yaml:"end_blog_line"`
 	Contact       string `yaml:"contact"`
 	Present       string `yaml:"present"`
-	// Side is how long a skill was used, where it was used on the side
+	// Side labels a skill used on the side.
 	Side               string `yaml:"side"`
 	Learning           string `yaml:"learning"`
 	TechnologiesToFill string `yaml:"technologies_to_fill"`
@@ -57,7 +55,7 @@ type Words struct {
 	ReadMore           Phrase `yaml:"read_more"`
 	Hide               string `yaml:"hide"`
 
-	// The words of the frame round every page
+	// The frame round every page.
 	DarkTheme     string `yaml:"dark_theme"`
 	Copy          string `yaml:"copy"`
 	Copied        string `yaml:"copied"`
@@ -71,7 +69,7 @@ type Words struct {
 	ReadingGives  string `yaml:"reading_gives"`
 	CheckAddress  Phrase `yaml:"check_address"`
 
-	// A post's words, its series' and the panes' at its foot
+	// A post, its series and the panes at its foot.
 	Blog       string      `yaml:"blog"`
 	Version    string      `yaml:"version"`
 	Draft      string      `yaml:"draft"`
@@ -97,11 +95,11 @@ type Words struct {
 	Discuss    string      `yaml:"discuss"`
 	Contents   string      `yaml:"contents"`
 
-	// The blog's list's words and its feeds' titles
+	// The blog's list and its feeds' titles.
 	BlogLine   string `yaml:"blog_line"`
 	ListWindow string `yaml:"list_window"`
 	AllPosts   string `yaml:"all_posts"`
-	// By is the word before how the blog's list groups its posts: "by years"
+	// By comes before the grouping of the blog's list: "by years".
 	By             string      `yaml:"by"`
 	Years          string      `yaml:"years"`
 	SeriesGrouping string      `yaml:"series_grouping"`
@@ -114,34 +112,34 @@ type Words struct {
 	BlogFeed       Phrase      `yaml:"blog_feed"`
 	SeriesFeed     PhraseOfTwo `yaml:"series_feed"`
 
-	// The words of a post's versions and of a translation older than its original
+	// A post's versions, and a translation older than its original.
 	Versions     string `yaml:"versions"`
 	Current      string `yaml:"current"`
 	VersionRead  string `yaml:"version_read"`
 	NewerVersion Phrase `yaml:"newer_version"`
 	Outdated     string `yaml:"outdated"`
 
-	// The language's own words
+	// The language itself.
 	Language string `yaml:"language"`
-	// Locale is the locale Open Graph marks a page in, language_TERRITORY
+	// Locale is the Open Graph locale, language_TERRITORY.
 	Locale string `yaml:"locale"`
 	Months Months `yaml:"months"`
 
-	// The manual's own words, as man-pages(7) names them
+	// The man page, named as man-pages(7) names its parts.
 	ManualSection     string `yaml:"manual_section"`
 	ManualName        string `yaml:"manual_name"`
 	ManualDescription string `yaml:"manual_description"`
 	ManualNotes       string `yaml:"manual_notes"`
-	// Live is the word in a widget's edge that says it runs
+	// Live is the word on a widget's edge that says it runs.
 	Live string `yaml:"live"`
 }
 
-// Tag is the tag of the language the words are written in, as BCP 47 writes it: "en".
+// Tag is the BCP 47 tag of the language: "en".
 func (words Words) Tag() string {
 	return words.tag
 }
 
-// Translation is the language a page in these words is translated into: their tag, none for English, the site's own.
+// Translation is the language a page in these words is translated into: the tag, or "" for English.
 func (words Words) Translation() string {
 	if words.tag == English {
 		return ""
@@ -149,19 +147,16 @@ func (words Words) Translation() string {
 	return words.tag
 }
 
-// pluralDecoded is a value of the words whose texts hang on the language's plural rule, which decodes itself held to
-// that rule, a count's forms the rule's own.
+// pluralDecoded is a value that needs the language's plural rule to decode.
 type pluralDecoded interface {
 	decodeIn(node *yaml.Node, plurals language.Tag) refusals
 }
 
-// Decode reads a catalogue of the site's words in a language, by its tag, from the catalogue's YAML document: every
-// word, phrase and count under its key, none empty, each phrase and each form of a count with a place for each value
-// it takes, every count in each form the language gives a whole number and no other, and no key the site has no word
-// for.
-// It hands back the words and every fault found, each at its key and line.
+// Decode reads the catalogue of a language from its YAML document. It returns the words and every fault found, each at
+// its key and line: a missing, blank, unknown or repeated key, a phrase with the wrong places, a count with a missing
+// or stray form.
 func Decode(tag string, document *yaml.Node) (Words, Faults) {
-	// every other field is decoded from the catalogue, so no literal names them
+	// The catalogue fills every other field.
 	var words Words
 	words.tag = tag
 	faults := Faults{}
@@ -190,16 +185,16 @@ func Decode(tag string, document *yaml.Node) (Words, Faults) {
 	return words, faults
 }
 
-// keyPair is a key a catalogue writes, by its name as the decoder reads it, which a tag such as !!binary turns into
-// other bytes than written, and the value it writes under it.
+// keyPair is a key of the catalogue with its value. name is the key as the decoder reads it, which a tag such as
+// !!binary can make differ from the text written.
 type keyPair struct {
 	name  string
 	key   *yaml.Node
 	value *yaml.Node
 }
 
-// writtenKeys are the keys a catalogue's mapping writes and their values, in the order written, each name once; and
-// each key written again under a name already seen, which stands for nothing. None where it is no mapping.
+// writtenKeys splits a mapping's keys into the first of each name, in order, and the repeats; both are empty when
+// the document is no mapping.
 func writtenKeys(document *yaml.Node) (written, again []keyPair) {
 	mapping := document
 	if mapping != nil && mapping.Kind == yaml.DocumentNode && len(mapping.Content) > 0 {
@@ -212,7 +207,7 @@ func writtenKeys(document *yaml.Node) (written, again []keyPair) {
 	for index := 0; index+1 < len(mapping.Content); index += pairStep {
 		key := mapping.Content[index]
 		name := key.Value
-		// a key that decodes as no text keeps the name it is written with
+		// A key that is no text keeps the name as written.
 		_ = key.Decode(&name)
 		pair := keyPair{name: name, key: key, value: mapping.Content[index+1]}
 		if isWritten(written, name) {
@@ -224,10 +219,10 @@ func writtenKeys(document *yaml.Node) (written, again []keyPair) {
 	return written, again
 }
 
-// How far a mapping's content steps from one key to the next: a key, then its value
+// pairStep is the distance from one key to the next in a mapping's content: a key, then its value.
 const pairStep = 2
 
-// isWritten is whether a catalogue writes a key.
+// isWritten reports whether the keys include key.
 func isWritten(written []keyPair, key string) bool {
 	for _, pair := range written {
 		if pair.name == key {
@@ -237,7 +232,7 @@ func isWritten(written []keyPair, key string) bool {
 	return false
 }
 
-// fieldsOf are the fields of words a catalogue writes, by the key each is written under, each settable.
+// fieldsOf maps each catalogue key to its field of words.
 func fieldsOf(words *Words) map[string]reflect.Value {
 	value := reflect.ValueOf(words).Elem()
 	fields := map[string]reflect.Value{}
@@ -249,12 +244,10 @@ func fieldsOf(words *Words) map[string]reflect.Value {
 	return fields
 }
 
-// The tag of a field that names the key a catalogue writes it under
+// yamlTag is the struct tag that names a field's key.
 const yamlTag = "yaml"
 
-// decodeField decodes a value a catalogue writes under a key into its field, a count held to its language's plural
-// rule, and is the faults found: a word written as no text, an empty one, or the faults a phrase, a count or the months
-// find in their own decoding.
+// decodeField decodes the value under a key into its field and returns the faults found.
 func decodeField(key string, value *yaml.Node, field reflect.Value, plurals language.Tag) Faults {
 	if counting, isCount := reflect.TypeAssert[pluralDecoded](field.Addr()); isCount {
 		return counting.decodeIn(value, plurals).at(key, value.Line)
@@ -272,7 +265,7 @@ func decodeField(key string, value *yaml.Node, field reflect.Value, plurals lang
 	return nil
 }
 
-// blank is whether a text holds nothing but spaces.
+// blank reports whether the text is only whitespace.
 func blank(text string) bool {
 	return strings.TrimSpace(text) == ""
 }

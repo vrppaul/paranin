@@ -8,11 +8,10 @@ import (
 	"github.com/vrppaul/paranin/internal/words"
 )
 
-// The language a case's catalogue is written in, besides English
+// russian tags the second catalogue the cases use.
 const russian = "ru"
 
-// Catalogues of the counts alone, in English and in Russian, each in the forms its language gives a whole number; the
-// words they leave out are faults no case here reads
+// Catalogues with the counts only, in English and in Russian; the missing words are faults these cases ignore.
 const (
 	englishCounts = "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"\n" +
 		"all_parts:\n  one: \"{} part\"\n  other: \"all {} parts\"\n" +
@@ -22,8 +21,7 @@ const (
 		"parts_out:\n  one: \"вышла {} из {}\"\n  few: \"вышли {} из {}\"\n  many: \"вышли {} из {}\"\n"
 )
 
-// A count is written in the form its language's plural rule (CLDR) gives the number, the number in its first place:
-// English writes two forms, Russian three for a whole count.
+// A count picks the form its language's plural rule gives the number: two in English, three in Russian.
 func TestACountIsWrittenInTheFormItsLanguageGivesTheNumber(test *testing.T) {
 	wordsIn := map[string]words.Words{words.English: decoded(test, words.English, englishCounts), russian: decoded(test, russian, russianCounts)}
 	cases := []struct {
@@ -53,7 +51,7 @@ func TestACountIsWrittenInTheFormItsLanguageGivesTheNumber(test *testing.T) {
 	}
 }
 
-// decoded are the words of a catalogue written in a language.
+// decoded decodes a catalogue in a language, ignoring its faults.
 func decoded(test *testing.T, tag, catalogue string) words.Words {
 	test.Helper()
 	var document yaml.Node

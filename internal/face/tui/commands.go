@@ -94,15 +94,15 @@ func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
 	if typed == "" {
 		return model, nil
 	}
-	if goes, chosen := typing.completion.chosenGoing(typed); chosen {
-		return goes(model)
+	if chosen := typing.completion.chosenOn(typed); chosen != nil {
+		return model.atPlace(chosen.leads)
 	}
 	name, argument, _ := commandParts(typed)
 	if known, found := commandNamed(model.held.commands, name); found {
 		return model.ranWith(known, strings.TrimSpace(argument))
 	}
-	if known, found := model.screen.placeNamed(typed); found {
-		return known.act(model)
+	if known := model.screen.placeNamed(typed); known != nil {
+		return model.atPlace(known.leads)
 	}
 	model.said = commandMessage{text: unknownCommand + typed, failed: true}
 	return model, nil

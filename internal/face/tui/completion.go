@@ -14,9 +14,9 @@ type completion struct {
 	written string
 	name    string
 	kind    string
-	// goes is what Enter does where Tab chose the completion, so a place among those a name names goes where it was
-	// chosen; none for a page :e opens, which the command opens by the name written
-	goes action
+	// leads is where Enter goes where Tab chose the completion, so a place among those a name names goes where it was
+	// chosen
+	leads placeLead
 }
 
 // completionState is what Tab goes round on the command line: what the reader typed, the completions for it, what of
@@ -82,7 +82,7 @@ func (offered offers) placesFor(typed string) []completion {
 		if known.tab == offered.chosenTab || !strings.HasPrefix(known.name, typed) || typed == "" && !known.offeredIdle {
 			continue
 		}
-		listed = append(listed, completion{written: known.name, name: known.name, kind: known.kind, goes: known.act})
+		listed = append(listed, completion{written: known.name, name: known.name, kind: known.kind, leads: known.leads})
 	}
 	return listed
 }
@@ -96,7 +96,8 @@ func (offered offers) pagesFor(name, typed string) []completion {
 	}
 	for _, page := range offered.pages {
 		if page.Offered && strings.HasPrefix(page.Place.Name, typed) {
-			listed = append(listed, completion{written: name + space + page.Place.Name, name: page.Place.Name, kind: string(page.Place.Kind), goes: nil})
+			lead := pageLead{name: page.Place.Name, page: page.Place.Page}
+			listed = append(listed, completion{written: name + space + page.Place.Name, name: page.Place.Name, kind: string(page.Place.Kind), leads: lead})
 		}
 	}
 	return listed
@@ -112,14 +113,13 @@ func commandNamed(commands []command, name string) (command, bool) {
 	return command{names: nil, takesArgument: false, act: nil}, false
 }
 
-// chosenGoing is where the place Tab chose goes, where the line is still what Tab wrote for it, so among places a name
-// two share Enter goes to the one chosen; none where nothing is chosen, or a page :e opens is, which the command opens.
-func (state completionState) chosenGoing(line string) (action, bool) {
-	if state.chosen == noneChosen {
-		return nil, false
+// chosenOn is the completion Tab chose, where the line is still what Tab wrote for it, so among places a name two
+// share Enter goes to the one chosen; nil where nothing chosen stands on the line.
+func (state completionState) chosenOn(line string) *completion {
+	if state.chosen == noneChosen || state.listed[state.chosen].written != line {
+		return nil
 	}
-	chosen := state.listed[state.chosen]
-	return chosen.goes, chosen.written == line && chosen.goes != nil
+	return &state.listed[state.chosen]
 }
 
 // hints are what the command line names at its right while the reader types a place or a command: Tab where there

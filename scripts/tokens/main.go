@@ -32,6 +32,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/vrppaul/paranin/internal/atomicfile"
 )
 
 // The exit codes.
@@ -58,8 +60,6 @@ const (
 	sharesScriptPath  = "web/src/tokens/shares.ts"
 	coloursScriptPath = "web/src/tokens/colours.ts"
 	cardTokensPath    = "internal/face/card/tokens.typ"
-	// generatedMode lets anyone read a generated file, as the rest of the tree.
-	generatedMode = 0o644
 )
 
 // outOfStep is the message for a generated file that does not match the tokens.
@@ -181,7 +181,7 @@ func fontsFile(folder fs.FS) (generatedFile, error) {
 }
 
 func write(target string, generated []byte) int {
-	if err := os.WriteFile(target, generated, generatedMode); err != nil {
+	if err := os.WriteFile(target, generated, atomicfile.FileMode); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return failed
 	}

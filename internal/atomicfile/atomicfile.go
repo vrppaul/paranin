@@ -9,6 +9,13 @@ import (
 	"strings"
 )
 
+// The modes of a file and a folder the repository writes, as git checks a file out: the owner reads and writes, anyone
+// reads, and a folder's owner lists and enters it too.
+const (
+	FileMode   os.FileMode = 0o644
+	FolderMode os.FileMode = 0o755
+)
+
 // leftoverEnding is what a file written in place of another is called beside it until it takes the other's place: the
 // other's name and this ending.
 const leftoverEnding = ".replacing"

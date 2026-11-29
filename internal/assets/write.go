@@ -12,13 +12,6 @@ import (
 	"github.com/vrppaul/paranin/internal/atomicfile"
 )
 
-// Who may read and write what is written to the cards' folder: its owner reads and writes, anyone reads, and a
-// folder's owner lists and enters it too
-const (
-	cardFileMode   = 0o644
-	cardFolderMode = 0o755
-)
-
 // How the cards' manifest is written, for a person to read: each page on a line of its own
 const manifestIndent = "  "
 
@@ -34,7 +27,7 @@ type DrawnCard struct {
 
 // WriteCards writes cards into their folder, made where it is missing, as writeCardsIn has it.
 func WriteCards(folderPath string, drawn []DrawnCard) error {
-	if err := os.MkdirAll(folderPath, cardFolderMode); err != nil {
+	if err := os.MkdirAll(folderPath, atomicfile.FolderMode); err != nil {
 		return fmt.Errorf("make the cards' folder %q: %w", folderPath, err)
 	}
 	root, err := os.OpenRoot(folderPath)
@@ -101,7 +94,7 @@ func writeChanged(root *os.Root, name string, text []byte) error {
 	if held, err := root.ReadFile(name); err == nil && bytes.Equal(held, text) {
 		return nil
 	}
-	return atomicfile.Replace(root, name, text, cardFileMode) //nolint:wrapcheck // its error names both files
+	return atomicfile.Replace(root, name, text, atomicfile.FileMode) //nolint:wrapcheck // its error names both files
 }
 
 // removeStale takes away the files a cards' folder held that its manifest names no more: cards no page shows, and any

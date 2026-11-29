@@ -20,6 +20,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/release"
@@ -41,14 +42,11 @@ const (
 	browserAccept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
 )
 
-// The file names and modes in the folder: the file of the site's root, the ending of every file, the manifest, and the
-// permissions of files and folders.
+// The file names in the folder: the file of the site's root, the ending of every file, and the manifest.
 const (
 	rootFile     = "index"
 	fileEnding   = ".html"
 	manifestFile = "manifest.json"
-	fileMode     = 0o644
-	folderMode   = 0o755
 )
 
 func main() {
@@ -91,7 +89,7 @@ func drawPages(folder string, paths []string) (err error) {
 	if err != nil {
 		return fmt.Errorf("write the manifest: %w", err)
 	}
-	if err := root.WriteFile(manifestFile, manifest, fileMode); err != nil {
+	if err := root.WriteFile(manifestFile, manifest, atomicfile.FileMode); err != nil {
 		return fmt.Errorf("write the manifest %q: %w", manifestFile, err)
 	}
 	return nil
@@ -114,10 +112,10 @@ func writePage(server http.Handler, root *os.Root, requested, file string) error
 	request.Header.Set("Accept", browserAccept)
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
-	if err := root.MkdirAll(path.Dir(file), folderMode); err != nil {
+	if err := root.MkdirAll(path.Dir(file), atomicfile.FolderMode); err != nil {
 		return fmt.Errorf("make the folder of %q: %w", file, err)
 	}
-	if err := root.WriteFile(file, response.Body.Bytes(), fileMode); err != nil {
+	if err := root.WriteFile(file, response.Body.Bytes(), atomicfile.FileMode); err != nil {
 		return fmt.Errorf("write %q: %w", file, err)
 	}
 	return nil

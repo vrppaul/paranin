@@ -10,13 +10,6 @@ import (
 	"github.com/vrppaul/paranin/internal/atomicfile"
 )
 
-// Who may read and write what the content writes, as git checks a file of the repository out: its owner reads and
-// writes, anyone reads, and a folder's owner lists and enters it too
-const (
-	revisionFileMode   = 0o644
-	revisionFolderMode = 0o755
-)
-
 // How a revision's file is written: once, and only where none is there yet
 const newFileOnly = os.O_WRONLY | os.O_CREATE | os.O_EXCL
 
@@ -49,10 +42,10 @@ func TakeRevision(folderPath string, post Post, now time.Time) (string, error) {
 // it as it refuses the whole one, which the post's current version's day names, until the post is dated by a later
 // update.
 func writeRevisionIn(root *os.Root, taken revisionFile) error {
-	if err := root.MkdirAll(path.Dir(taken.path), revisionFolderMode); err != nil {
+	if err := root.MkdirAll(path.Dir(taken.path), atomicfile.FolderMode); err != nil {
 		return fmt.Errorf("make the revisions folder of %q: %w", taken.path, err)
 	}
-	file, err := root.OpenFile(taken.path, newFileOnly, revisionFileMode)
+	file, err := root.OpenFile(taken.path, newFileOnly, atomicfile.FileMode)
 	if err != nil {
 		return fmt.Errorf("make the revision %q: %w", taken.path, err)
 	}

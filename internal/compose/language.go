@@ -3,6 +3,7 @@ package compose
 import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The fewest languages a post's Switch offers: the one read, and another to go to
@@ -10,7 +11,7 @@ const switchedLanguages = 2
 
 // language is the blog in one language as a post's Switch reads it: the language's words, and the posts its lists name.
 type language struct {
-	words  content.Words
+	words  words.Words
 	listed map[string]bool
 }
 
@@ -47,13 +48,13 @@ func (read blog) languagesOf(version postVersion) []document.Language {
 	offered := []document.Language{}
 	for _, other := range read.languages {
 		words := other.words
-		isRead := words.Language() == read.words.Language()
+		isRead := words.Tag() == read.words.Tag()
 		page := version.page
 		if !isRead {
 			page = postPage(version.post).InLanguage(words.Translation())
 		}
 		if isRead || other.listed[version.post.Slug] {
-			offered = append(offered, document.Language{Tag: words.Language(), Locale: words.Text(content.WordLocale), Page: page, Read: isRead})
+			offered = append(offered, document.Language{Tag: words.Tag(), Locale: words.Locale, Page: page, Read: isRead})
 		}
 	}
 	if len(offered) < switchedLanguages {

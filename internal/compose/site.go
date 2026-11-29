@@ -118,7 +118,7 @@ func (site Site) Served() []document.Document {
 func (site Site) Filterable() []document.Page {
 	pages := []document.Page{}
 	for _, blog := range site.Blogs() {
-		pages = append(pages, document.PageOf(document.PageBlog).InLanguage(blog.Frame.Translation))
+		pages = append(pages, document.PageOf(document.PageBlog).InLanguage(blog.Frame.Words.Translation()))
 	}
 	for _, composed := range site.Pages {
 		for _, view := range composed.Views {
@@ -133,7 +133,7 @@ func (site Site) Filterable() []document.Page {
 func (site Site) Frames() map[string]Frame {
 	frames := make(map[string]Frame, len(site.Translations)+1)
 	for _, blog := range site.Blogs() {
-		frames[blog.Frame.Translation] = blog.Frame
+		frames[blog.Frame.Words.Translation()] = blog.Frame
 	}
 	return frames
 }

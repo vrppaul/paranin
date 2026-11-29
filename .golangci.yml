@@ -132,6 +132,7 @@ linters:
               desc: hosting builds on every other part, and only the composition root builds on it
         faces-and-brain-over-composition:
           files:
+            - "**/internal/words/**"
             - "**/internal/content/**"
             - "**/internal/document/**"
             - "**/internal/look/**"
@@ -160,6 +161,7 @@ linters:
               desc: the composition root hands the brain its grounding as text (docs/FOUNDATION.md §5.2)
         composition-over-the-foundation:
           files:
+            - "**/internal/words/**"
             - "**/internal/content/**"
             - "**/internal/document/**"
             - "**/internal/look/**"
@@ -390,25 +392,41 @@ linters:
           deny:
             - pkg: github.com/santhosh-tekuri/jsonschema
               desc: assets alone holds a widget's props to its schema; every other part asks the build what it refuses
-        # content alone reads a language's plural rule, by x/text's CLDR tables, as a catalogue loads (ADR-0003); every
-        # other part writes a count through the words content read
-        plurals-in-content-alone:
+        # words alone reads a language's plural rule, by x/text's CLDR tables, as a catalogue decodes (ADR-0003); every
+        # other part writes a count through the words it decoded
+        plurals-in-words-alone:
           files:
             - "**/internal/**"
-            - "!**/internal/content/**"
+            - "!**/internal/words/**"
           deny:
             - pkg: golang.org/x/text
-              desc: content alone reads a count's plural form; every other part writes a count through content.Words
-        content-reads-plural-rules-alone:
+              desc: words alone reads a count's plural form; every other part writes a count through words.Count
+        words-reads-plural-rules-alone:
           list-mode: lax
           files:
-            - "**/internal/content/**"
+            - "**/internal/words/**"
           allow:
             - golang.org/x/text/feature/plural$
             - golang.org/x/text/language$
           deny:
             - pkg: golang.org/x/text
-              desc: content takes x/text's plural rules and the language tags they are read by alone
+              desc: words takes x/text's plural rules and the language tags they are read by alone
+        # The site's words stand under every other part: content loads each catalogue through them, and the faces read
+        # them by their names; they read no file, which content reads for them, and build on no part of the site
+        words-alone:
+          files:
+            - "**/internal/words/**"
+          allow:
+            - $gostd
+            - go.yaml.in/yaml/v3
+            - golang.org/x/text
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the site's words build on no other part of it
+            - pkg: os
+              desc: &words-read-no-file the site's words read no file; content hands them each catalogue's document
+            - pkg: io/fs
+              desc: *words-read-no-file
         routes-read-documents-alone:
           files:
             - "**/internal/routes/**"

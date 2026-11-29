@@ -8,6 +8,7 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // What parts a command's program from the words after it
@@ -19,92 +20,32 @@ type OpenedPage struct {
 	Offered bool
 }
 
-// Frame is what a face lays round the documents it draws in one language, on every page alike, in the site's words in
-// it: the site's name, the language's tag, the language its pages are translated into, the name of the theme button,
-// which is pressed while the page is dark, the locale Open Graph marks a page in, the words of the button that copies a
-// command or a block of code, the way a terminal reaches the site over ssh, and the host it reaches, which a page's own
-// ssh way names too (SSHWayTo), with what it gives of a post and of the blog, the blog's name, what reading a page in
-// a terminal gives, whose command a face writes with the page's address, the words of the button that writes to the
-// author, the word that plays a project's clip, the words of the line that folds a role's description, the page of each
-// project that has one, in the profile's order, a place of every page's command line by its slug, and every page :e
-// opens, in every language, by each name it reads, the projects' among them, the site's sessions, the labels of a
-// post's facts, the words of its series and of the panes at its foot, the name of its outline, the words of the blog's
-// list, how a day is written, the manual's own words, and the word in a widget's edge that says it runs.
+// Frame is what a face lays round the documents it draws in one language, on every page alike: the site's name, the
+// site's words in the language, which a face reads by their names, the host a terminal reaches the site at over ssh,
+// the page of each project that has one, in the profile's order, every page :e opens, in every language, by each name
+// it reads, the projects' among them, and the site's sessions. Its methods put the words and the site together where
+// every face does alike: a command's button, the way a terminal reaches a page, a day, the list's groupings.
 type Frame struct {
 	// SiteName is the name a search engine and a link preview show for the site: its person's, as plain text
 	SiteName string
-	// Language is the tag of the language of the frame's words, as BCP 47 writes it: "en"
-	Language string
-	// Translation is the language the frame's pages are translated into, as a page names it (document.Page), which a
-	// host keys a frame by; document.Untranslated in the site's own
-	Translation string
-	DarkTheme   string
-	// Locale is the locale Open Graph marks a page in, language_TERRITORY, as the language's words write it
-	Locale       string
-	CopyWords    CopyWords
-	SSH          Way
-	sshHost      string
-	sshPostGives string
-	sshBlogGives string
-	BlogName     string
-	ReadingGives string
-	WriteTo      string
-	// Play is the word on a project's clip that plays it
-	Play string
-	// Fold is the words of the line that folds a role's description away on the page
-	Fold FoldWords
-	// CheckAddress is the site's line on the page of an address of no page, the words round the host a face links to
-	// the start
-	CheckAddress document.Around
-	Projects     []document.Place
+	// Words are the site's words in the frame's language, the language its pages are translated into among them
+	Words   words.Words
+	sshHost string
+	// Projects are the pages of the projects that have one, each a place by its slug
+	Projects []document.Place
 	// Pages are every page :e opens, in every language, each once, so a face's :e opens the same pages whichever
 	// language its page is in
-	Pages        []OpenedPage
-	Sessions     []Session
-	PostLabels   PostLabels
-	VersionWords VersionWords
-	SeriesWords  SeriesWords
-	PaneWords    PaneWords
-	Contents     string
-	ListWords    ListWords
-	Days         DayWords
-	Manual       ManualWords
-	LiveWord     string
-}
-
-// DayWords write a day as a reader of their language reads it (DESIGN.md, Content): its number, its month's name as the
-// language's words write it in a day, and its year, 21 Nov 2026.
-type DayWords struct {
-	words content.Words
+	Pages    []OpenedPage
+	Sessions []Session
 }
 
 // What parts a day's number, its month and its year
 const dayJoint = " "
 
-// Of is a day as its language writes it, in the zone the moment holds.
-func (dayWords DayWords) Of(day time.Time) string {
-	return strconv.Itoa(day.Day()) + dayJoint + dayWords.words.Month(day.Month()) + dayJoint + strconv.Itoa(day.Year())
-}
-
-// FoldWords are the words of the line under a role's points that folds its description away (DESIGN.md, Position).
-type FoldWords struct {
-	// Open is what the line says while the description stands open
-	Open  string
-	words content.Words
-}
-
-// Shut is what the line says while the description is folded away, naming the role's company.
-func (foldWords FoldWords) Shut(company string) string {
-	return foldWords.words.Phrase(content.PhraseReadMore, company)
-}
-
-// ManualWords are the manual's own words in a language: the section of the manual its pages stand in, and the names of
-// the sections every page opens with and of the notes it ends with where it cites any, as man-pages(7) names them.
-type ManualWords struct {
-	Section     string
-	Name        string
-	Description string
-	Notes       string
+// Day is a day as the frame's language writes it (DESIGN.md, Content), in the zone the moment holds: its number, its
+// month's name as the language's words write it in a day, and its year, 21 Nov 2026.
+func (frame Frame) Day(day time.Time) string {
+	return strconv.Itoa(day.Day()) + dayJoint + frame.Words.Months.Of(day.Month()) + dayJoint + strconv.Itoa(day.Year())
 }
 
 // Session is one of the site's sessions, as a face's foot line names them after tmux's (DESIGN.md, FootLine): its
@@ -133,57 +74,10 @@ type Window struct {
 	Page document.Page
 }
 
-// ListWords are the site's words a face lays round the blog's list in their language: its window, the way to it beside
-// a post's other posts, the word before how it groups its posts, and the name of each grouping, by year and by series.
-type ListWords struct {
-	Window   string
-	AllPosts string
-	By       string
-	Years    string
-	Series   string
-}
-
-// PostLabels are the site's words a face labels a post's facts with: the version a reader reads, its series, the
-// language it is read in, and its tags.
-type PostLabels struct {
-	Version  string
-	Series   string
-	Language string
-	Tags     string
-}
-
-// VersionWords are the site's words of a post's versions as a face lists them (DESIGN.md, Pick): the title of the
-// window that lists them, and what marks the current version and the version read.
-type VersionWords struct {
-	Title   string
-	Current string
-	Reading string
-}
-
-// State is where a version stands for its reader, as a face writes it beside the version's day: the current version,
-// read or not; an older one read; nothing for any other.
-func (versionWords VersionWords) State(version document.PostVersion) string {
-	switch {
-	case version.Current:
-		return versionWords.Current
-	case version.Read:
-		return versionWords.Reading
-	}
-	return ""
-}
-
-// SeriesWords are the site's words a face writes a post's series in, each with the values the series gives it.
-type SeriesWords struct {
-	words content.Words
-}
-
-// PaneWords are the site's words of the panes at a post's foot: each side's in a series and outside one, the panes'
-// heading outside a series, and the word before where the post is discussed.
+// PaneWords are the site's words of the panes at a post's foot: each side's in a series and outside one.
 type PaneWords struct {
-	Parts      PaneSides
-	Posts      PaneSides
-	OtherPosts string
-	Discuss    string
+	Parts PaneSides
+	Posts PaneSides
 }
 
 // PaneSides are the words of the two sides of a post's foot, the posts before it and after it.
@@ -197,12 +91,6 @@ type PaneSides struct {
 type SideWords struct {
 	Name string
 	None string
-}
-
-// CopyWords are the site's words for the button that copies a command or a block of code, which a face lays beside
-// each it draws to copy.
-type CopyWords struct {
-	words content.Words
 }
 
 // CopyButton is the words of a button that copies text whole, a command or a post's block of code: the word on the
@@ -231,137 +119,100 @@ type Way struct {
 
 // frameOf is the frame of a site's pages in a blog's language, with the pages :e opens in every language.
 func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
-	words := read.words
-	copyWords := CopyWords{words: words}
-	beforeHost, afterHost := words.Around(content.PhraseCheckAddress)
+	siteWords := read.words
 	return Frame{
-		SiteName:     plainText(snapshot.Profile.Person.Name),
-		Language:     words.Language(),
-		Translation:  words.Translation(),
-		DarkTheme:    words.Text(content.WordDarkTheme),
-		Locale:       words.Text(content.WordLocale),
-		CopyWords:    copyWords,
-		SSH:          copyWords.Way(sshCommand(snapshot.Profile.Site.SSHHost, anyUser), words.Text(content.WordSSHGives)),
-		sshHost:      snapshot.Profile.Site.SSHHost,
-		sshPostGives: words.Text(content.WordSSHPostGives),
-		sshBlogGives: words.Text(content.WordSSHBlogGives),
-		BlogName:     words.Text(content.WordBlog),
-		ReadingGives: words.Text(content.WordReadingGives),
-		WriteTo:      words.Text(content.WordWriteTo),
-		Play:         words.Text(content.WordPlay),
-		Fold:         FoldWords{Open: words.Text(content.WordHide), words: words},
-		CheckAddress: document.Around{Before: beforeHost, After: afterHost},
-		Projects:     projectPlaces(snapshot.Profile.Projects.List),
-		Pages:        edited,
+		SiteName: plainText(snapshot.Profile.Person.Name),
+		Words:    siteWords,
+		sshHost:  snapshot.Profile.Site.SSHHost,
+		Projects: projectPlaces(snapshot.Profile.Projects.List),
+		Pages:    edited,
 		Sessions: []Session{
 			{Name: snapshot.Profile.Site.BaseURL.Host(), Start: document.PageOf(document.PageResume)},
-			{Name: words.Text(content.WordBlog), Start: document.PageOf(document.PageBlog).InLanguage(words.Translation())},
+			{Name: siteWords.Blog, Start: document.PageOf(document.PageBlog).InLanguage(siteWords.Translation())},
 		},
-		PostLabels: PostLabels{
-			Version: words.Text(content.WordVersion), Series: words.Text(content.WordSeries), Language: words.Text(content.WordLanguage),
-			Tags: words.Text(content.WordTags),
-		},
-		VersionWords: VersionWords{
-			Title: words.Text(content.WordVersions), Current: words.Text(content.WordCurrent), Reading: words.Text(content.WordVersionRead),
-		},
-		SeriesWords: SeriesWords{words: words},
-		PaneWords:   paneWords(words),
-		Contents:    words.Text(content.WordContents),
-		ListWords:   read.listWords(),
-		Days:        DayWords{words: words},
-		Manual: ManualWords{
-			Section: words.Text(content.WordManualSection), Name: words.Text(content.WordManualName),
-			Description: words.Text(content.WordManualDescription), Notes: words.Text(content.WordManualNotes),
-		},
-		LiveWord: words.Text(content.WordLive),
 	}
 }
 
-// listWords are the site's words of the blog's list in the blog's language.
-func (read blog) listWords() ListWords {
-	words := read.words
-	return ListWords{
-		Window:   words.Text(content.WordListWindow),
-		AllPosts: words.Text(content.WordAllPosts),
-		By:       words.Text(content.WordBy),
-		Years:    words.Text(content.WordYears),
-		Series:   words.Text(content.WordSeriesGrouping),
-	}
+// Groupings are the ways the blog's list groups its posts in the frame's language: by year, then by series.
+//
+//wrapper:names the groupings a face reads off the frame it holds, where compose reads them off a blog's words
+func (frame Frame) Groupings() []Grouping {
+	return groupingsOf(frame.Words)
 }
 
-// Groupings are the ways the blog's list groups its posts in the words' language, by the language a page is translated
-// into: by year, then by series.
-func (listWords ListWords) Groupings(translation string) []Grouping {
+// groupingsOf are the ways the blog's list groups its posts in a language's words: by year, then by series.
+func groupingsOf(siteWords words.Words) []Grouping {
+	translation := siteWords.Translation()
 	byYear, bySeries := document.PageOf(document.PageBlog).InLanguage(translation), document.PageOf(document.PageBlogSeries).InLanguage(translation)
-	return []Grouping{{Words: listWords.Years, List: byYear}, {Words: listWords.Series, List: bySeries}}
+	return []Grouping{{Words: siteWords.Years, List: byYear}, {Words: siteWords.SeriesGrouping, List: bySeries}}
 }
 
 // BlogWindows are the windows of the blog's session showing a list, and a post read beside it, PageNone where none
 // is: the list first, by the site's word for its window, then the post by its slug.
-func (listWords ListWords) BlogWindows(list, post document.Page) []Window {
-	windows := []Window{{Name: listWords.Window, Page: list}}
+func (frame Frame) BlogWindows(list, post document.Page) []Window {
+	windows := []Window{{Name: frame.Words.ListWindow, Page: list}}
 	if post.Kind == document.PageNone {
 		return windows
 	}
 	return append(windows, Window{Name: post.Slug, Page: post})
 }
 
-// paneWords are the words of the panes at a post's foot, in a language.
-func paneWords(words content.Words) PaneWords {
+// VersionState is where a version stands for its reader, as a face writes it beside the version's day: the current
+// version, read or not; an older one read; nothing for any other.
+func (frame Frame) VersionState(version document.PostVersion) string {
+	switch {
+	case version.Current:
+		return frame.Words.Current
+	case version.Read:
+		return frame.Words.VersionRead
+	}
+	return ""
+}
+
+// Panes are the words of the panes at a post's foot in the frame's language: each side's in a series and outside one.
+func (frame Frame) Panes() PaneWords {
 	return PaneWords{
 		Parts: PaneSides{
-			Before: SideWords{Name: words.Text(content.WordPrevious), None: words.Text(content.WordFirstPart)},
-			After:  SideWords{Name: words.Text(content.WordNext), None: words.Text(content.WordLastPart)},
+			Before: SideWords{Name: frame.Words.Previous, None: frame.Words.FirstPart},
+			After:  SideWords{Name: frame.Words.Next, None: frame.Words.LastPart},
 		},
 		Posts: PaneSides{
-			Before: SideWords{Name: words.Text(content.WordOlder), None: words.Text(content.WordFirstPost)},
-			After:  SideWords{Name: words.Text(content.WordNewer), None: words.Text(content.WordNewestPost)},
+			Before: SideWords{Name: frame.Words.Older, None: frame.Words.FirstPost},
+			After:  SideWords{Name: frame.Words.Newer, None: frame.Words.NewestPost},
 		},
-		OtherPosts: words.Text(content.WordOtherPosts),
-		Discuss:    words.Text(content.WordDiscuss),
 	}
 }
 
 // PartOf is a part's place in its series, by its number and the count of the series' parts: "1 of 11".
-func (seriesWords SeriesWords) PartOf(number, parts int) string {
-	return seriesWords.words.Phrase(content.PhrasePartOf, strconv.Itoa(number), strconv.Itoa(parts))
-}
-
-// OtherParts is the heading of the panes at the foot of a part of a series, by the series' title.
-func (seriesWords SeriesWords) OtherParts(title string) string {
-	return seriesWords.words.Phrase(content.PhraseOtherParts, title)
-}
-
-// AllParts is the pick that lists every part of a series, by their count.
-func (seriesWords SeriesWords) AllParts(parts int) string {
-	return seriesWords.words.Count(content.CountAllParts, parts)
+func (frame Frame) PartOf(number, parts int) string {
+	return frame.Words.PartOf.Fill(strconv.Itoa(number), strconv.Itoa(parts))
 }
 
 // Part is a part of a series by its number: "part 4".
-func (seriesWords SeriesWords) Part(number int) string {
-	return seriesWords.words.Phrase(content.PhrasePart, strconv.Itoa(number))
+func (frame Frame) Part(number int) string {
+	return frame.Words.Part.Fill(strconv.Itoa(number))
 }
 
 // PaneName is the name set into the top edge of a side of a post's foot holding a neighbour: the neighbour's part,
 // where it is one of a series, "part 4"; else the side's own name, "older".
-func (seriesWords SeriesWords) PaneName(side SideWords, neighbour *document.Neighbour) string {
+func (frame Frame) PaneName(side SideWords, neighbour *document.Neighbour) string {
 	if neighbour != nil && neighbour.Part > 0 {
-		return seriesWords.Part(neighbour.Part)
+		return frame.Part(neighbour.Part)
 	}
 	return side.Name
 }
 
-// State is where a part stands for the reader of the part read, as a face writes it beside the part's title: the part
-// read, the part to read next, a part to come, and nothing for any other part out. exhaustive holds the switch to
+// PartState is where a part stands for the reader of the part read, as a face writes it beside the part's title: the
+// part read, the part to read next, a part to come, and nothing for any other part out. exhaustive holds the switch to
 // every state.
-func (seriesWords SeriesWords) State(state document.PartState) string {
+func (frame Frame) PartState(state document.PartState) string {
 	switch state {
 	case document.PartReading:
-		return seriesWords.words.Text(content.WordReading)
+		return frame.Words.Reading
 	case document.PartNext:
-		return seriesWords.words.Text(content.WordNext)
+		return frame.Words.Next
 	case document.PartToCome:
-		return seriesWords.words.Text(content.WordSoon)
+		return frame.Words.Soon
 	case document.PartOut:
 	}
 	return ""
@@ -401,7 +252,7 @@ func editedPages(snapshot *content.Snapshot, blogs []blog) []OpenedPage {
 // filters, which :e opens though Tab offers none.
 func blogPages(read blog) []OpenedPage {
 	pages := []OpenedPage{}
-	for _, grouping := range read.listWords().Groupings(read.words.Translation()) {
+	for _, grouping := range groupingsOf(read.words) {
 		pages = append(pages, openedPage(grouping.List, routes.Path(grouping.List, routes.FormatChosen), document.PlaceList, true))
 	}
 	for _, post := range read.newest {
@@ -432,16 +283,16 @@ func openedPage(page document.Page, path string, kind document.PlaceKind, offere
 	return OpenedPage{Place: document.Place{Name: routes.TerminalName(path), Kind: kind, Page: page, Section: ""}, Offered: offered}
 }
 
-// Of is a command with the words of the button that copies it: the word on it and the word it turns to, then its name
-// and what the toast says, which both name the command.
-func (copyWords CopyWords) Of(command string) Copyable {
+// Copy is a command with the words of the button that copies it: the word on it and the word it turns to, then its
+// name and what the toast says, which both name the command.
+func (frame Frame) Copy(command string) Copyable {
 	return Copyable{
 		Text: command,
 		Button: CopyButton{
-			Copy:     copyWords.words.Text(content.WordCopy),
-			Copied:   copyWords.words.Text(content.WordCopied),
-			CopyName: copyWords.words.Phrase(content.PhraseCopyCommand, command),
-			Toast:    copyWords.words.Phrase(content.PhraseCopiedCommand, command),
+			Copy:     frame.Words.Copy,
+			Copied:   frame.Words.Copied,
+			CopyName: frame.Words.CopyCommand.Fill(command),
+			Toast:    frame.Words.CopiedCommand.Fill(command),
 		},
 	}
 }
@@ -449,12 +300,12 @@ func (copyWords CopyWords) Of(command string) Copyable {
 // CodeButton is the button that copies a block of code: the word on it and the word it turns to, as a command's; its
 // name, which names the block by its number among a page's, counted from one, so a screen reader tells two apart; and
 // what the toast says, which names the code by what it is, not by its lines.
-func (copyWords CopyWords) CodeButton(number int) CopyButton {
+func (frame Frame) CodeButton(number int) CopyButton {
 	return CopyButton{
-		Copy:     copyWords.words.Text(content.WordCopy),
-		Copied:   copyWords.words.Text(content.WordCopied),
-		CopyName: copyWords.words.Phrase(content.PhraseCopyCode, strconv.Itoa(number)),
-		Toast:    copyWords.words.Text(content.WordCopiedCode),
+		Copy:     frame.Words.Copy,
+		Copied:   frame.Words.Copied,
+		CopyName: frame.Words.CopyCode.Fill(strconv.Itoa(number)),
+		Toast:    frame.Words.CopiedCode,
 	}
 }
 
@@ -472,6 +323,11 @@ func sshCommand(host, user string) string {
 		return sshProgram + programEnd + host
 	}
 	return sshProgram + programEnd + user + sshUserEnd + host
+}
+
+// SSH is the site's own way a terminal reaches it over ssh, which opens the résumé.
+func (frame Frame) SSH() Way {
+	return frame.Way(sshCommand(frame.sshHost, anyUser), frame.Words.SSHGives)
 }
 
 // SSHCommandTo is the command a terminal reaches a page by over ssh. A page of the blog is reached as the user the
@@ -494,20 +350,20 @@ func (frame Frame) SSHCommandTo(head document.Head) string {
 // SSHWayTo is the way a terminal reaches a page over ssh, by SSHCommandTo's command, giving what the page is: a post,
 // the blog or, as the site's own command opens it, the résumé. exhaustive holds the switch to every kind of page.
 func (frame Frame) SSHWayTo(head document.Head) Way {
-	gives := frame.SSH.Gives
+	gives := frame.Words.SSHGives
 	switch head.Page.Kind {
 	case document.PagePost:
-		gives = frame.sshPostGives
+		gives = frame.Words.SSHPostGives
 	case document.PageBlog, document.PageBlogSeries:
-		gives = frame.sshBlogGives
+		gives = frame.Words.SSHBlogGives
 	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex:
 	}
-	return frame.CopyWords.Way(frame.SSHCommandTo(head), gives)
+	return frame.Way(frame.SSHCommandTo(head), gives)
 }
 
 // Way is the way a command reaches the site, giving what the words say: named by its program, the command's first
 // word.
-func (copyWords CopyWords) Way(command, gives string) Way {
+func (frame Frame) Way(command, gives string) Way {
 	program, _, _ := strings.Cut(command, programEnd)
-	return Way{Program: program, Command: copyWords.Of(command), Gives: gives}
+	return Way{Program: program, Command: frame.Copy(command), Gives: gives}
 }

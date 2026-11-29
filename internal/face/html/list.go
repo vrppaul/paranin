@@ -33,8 +33,8 @@ func (writer PageWriter) List(composed document.Document) string {
 	head := composed.Head
 	page := head.Page
 	around := writer.frame
-	windows := around.blogWindowsOf(around.listWords.BlogWindows(page, document.PageOf(document.PageNone)), page)
-	foot := footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(page), windows, page, document.PlacesOf(composed))
+	windows := around.blogWindowsOf(around.BlogWindows(page, document.PageOf(document.PageNone)), page)
+	foot := footLineOf(around, around.SSHWayTo(head), around.sessionsOf(page), windows, page, document.PlacesOf(composed))
 	main := writer.listMain(head, around.groupingsOf(around.groupings, page), composed.Blocks)
 	return rendered(writer.page(head.Language, writer.metadataOf(head, around.listTitle(head), nil), main, foot))
 }

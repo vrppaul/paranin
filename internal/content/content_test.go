@@ -406,46 +406,6 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 	}
 }
 
-// A count is written in the form its language's plural rule (CLDR) gives the number, the number in its first place:
-// English writes two forms, Russian three for a whole count.
-func TestACountIsWrittenInTheFormItsLanguageGivesTheNumber(test *testing.T) {
-	snapshot, err := Load(fixtureFolder(test))
-	if err != nil {
-		test.Fatalf("Load of the fixture = %v, want no error", err)
-	}
-	wordsIn := map[string]Words{}
-	for _, edition := range snapshot.Editions() {
-		wordsIn[edition.Words.Language()] = edition.Words
-	}
-	cases := []struct {
-		name     string
-		language string
-		count    Count
-		number   int
-		values   []string
-		want     string
-	}{
-		{name: "one post in English", language: english, count: CountPosts, number: 1, values: nil, want: "1 post"},
-		{name: "no post in English", language: english, count: CountPosts, number: 0, values: nil, want: "0 posts"},
-		{name: "two posts in English", language: english, count: CountPosts, number: 2, values: nil, want: "2 posts"},
-		{name: "one post in Russian", language: russian, count: CountPosts, number: 1, values: nil, want: "1 пост"},
-		{name: "three posts in Russian", language: russian, count: CountPosts, number: 3, values: nil, want: "3 поста"},
-		{name: "five posts in Russian", language: russian, count: CountPosts, number: 5, values: nil, want: "5 постов"},
-		{name: "eleven posts in Russian", language: russian, count: CountPosts, number: 11, values: nil, want: "11 постов"},
-		{name: "twenty-one posts in Russian", language: russian, count: CountPosts, number: 21, values: nil, want: "21 пост"},
-		{name: "twenty-two posts in Russian", language: russian, count: CountPosts, number: 22, values: nil, want: "22 поста"},
-		{name: "a part of two out in Russian", language: russian, count: CountPartsOut, number: 1, values: []string{"2"}, want: "вышла 1 из 2"},
-		{name: "every part of a series of one", language: english, count: CountAllParts, number: 1, values: nil, want: "1 part"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if got := wordsIn[testCase.language].Count(testCase.count, testCase.number, testCase.values...); got != testCase.want {
-				test.Errorf("Count(%d, %d, %q) in %s = %q, want %q", testCase.count, testCase.number, testCase.values, testCase.language, got, testCase.want)
-			}
-		})
-	}
-}
-
 // Every fault of a catalogue's count or months stands at its key, and at the form or the month it names: a form the
 // language's rule gives a whole count and the catalogue leaves out, or one the rule never gives.
 func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {

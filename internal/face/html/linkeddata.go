@@ -186,7 +186,7 @@ func (writer PageWriter) webSiteOf() webSite {
 	return webSite{
 		Context:       vocabulary,
 		Kind:          webSiteKind,
-		Name:          writer.frame.siteName,
+		Name:          writer.frame.SiteName,
 		AlternateName: site.Host(),
 		URL:           site.Address(document.PageOf(document.PageResume), routes.FormatChosen),
 	}

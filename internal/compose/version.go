@@ -6,6 +6,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // postVersion is a version of a post as compose reads it (docs/FOUNDATION.md §5.4, Revisions): the post; the version's
@@ -78,11 +79,11 @@ func listedVersion(version postVersion, shown document.Page) document.PostVersio
 // for one; or a version out, by the day it came out, with every version its reader may go to, the current one of a
 // translation older than its original saying so, an older one with the current one it says stands over it, in the
 // site's words round that version's day. exhaustive holds the switch to every status.
-func (read blog) versionOf(version postVersion, words content.Words, languages []document.Language) document.Version {
+func (read blog) versionOf(version postVersion, words words.Words, languages []document.Language) document.Version {
 	// the post's own status, not statusOf's: a post dated later, a draft to its author, shows the day it comes out
 	switch version.post.Status {
 	case content.StatusDraft:
-		return document.VersionDraft{Word: words.Text(content.WordDraft)}
+		return document.VersionDraft{Word: words.Draft}
 	case content.StatusPublished, content.StatusUnlisted:
 	}
 	day, versions := version.text.Day.Start(), read.versionsOf(version.post, version.page)
@@ -92,19 +93,19 @@ func (read blog) versionOf(version postVersion, words content.Words, languages [
 		}
 	}
 	newer := listedVersion(currentOf(version.post), version.page)
-	before, after := words.Around(content.PhraseNewerVersion)
+	before, after := words.NewerVersion.Around()
 	return document.VersionOlder{Day: day, Newer: newer, NewerWords: document.Around{Before: before, After: after}, Versions: versions}
 }
 
 // outdatedOf is what a translation older than its original says, leading to the original where its Switch offers the
 // original, among the languages it is read in; none where it is no stale translation, or its Switch leads nowhere.
-func outdatedOf(post content.Post, words content.Words, languages []document.Language) *document.Outdated {
+func outdatedOf(post content.Post, words words.Words, languages []document.Language) *document.Outdated {
 	if !post.Stale {
 		return nil
 	}
 	for _, offered := range languages {
 		if offered.Page.Translation == document.Untranslated {
-			return &document.Outdated{Original: offered.Page, Language: offered.Tag, Words: words.Text(content.WordOutdated)}
+			return &document.Outdated{Original: offered.Page, Language: offered.Tag, Words: words.Outdated}
 		}
 	}
 	return nil

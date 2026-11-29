@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // Composed is a page a person reads, as compose makes it: its document, its tabs past the opening, each a document
@@ -46,7 +47,7 @@ func (composed Composed) PageAndTabs() []document.Document {
 }
 
 // composedPage is a page of a document and its record, with the document's tabs and their views, in the site's words.
-func composedPage(composed document.Document, record Record, words content.Words) Composed {
+func composedPage(composed document.Document, record Record, words words.Words) Composed {
 	tabs := tabDocuments(composed)
 	return Composed{Document: composed, Tabs: tabs, Views: viewsOf(tabs, words), Record: record}
 }
@@ -119,11 +120,11 @@ type resumeTitles struct {
 }
 
 // resumeTitlesOf are the titles of the résumé's sections in the site's words.
-func resumeTitlesOf(words content.Words) resumeTitles {
+func resumeTitlesOf(words words.Words) resumeTitles {
 	return resumeTitles{
-		about:      textSpans(words.Text(content.WordAbout)),
-		experience: textSpans(words.Text(content.WordExperience)),
-		projects:   textSpans(words.Text(content.WordProjects)),
+		about:      textSpans(words.About),
+		experience: textSpans(words.Experience),
+		projects:   textSpans(words.Projects),
 	}
 }
 
@@ -188,20 +189,20 @@ func aboutSection(profile content.Profile, reach []document.Fact, title []docume
 func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 	words := snapshot.Own.Words
 	resume := resumeHead(snapshot.Profile, words, workTabsOf(resumeTitlesOf(words)), nil, nil)
-	blocks := []document.Block{section(words.Text(content.WordResume), document.Contents{Listings: []document.Listing{listing(resume)}})}
+	blocks := []document.Block{section(words.Resume, document.Contents{Listings: []document.Listing{listing(resume)}})}
 	projects := []document.Listing{}
 	for _, project := range projectsWithPages(snapshot.Profile.Projects.List) {
 		projects = append(projects, listing(projectHead(project, snapshot.Profile, words)))
 	}
 	if len(projects) > 0 {
-		blocks = append(blocks, section(words.Text(content.WordProjects), document.Contents{Listings: projects}))
+		blocks = append(blocks, section(words.Projects, document.Contents{Listings: projects}))
 	}
-	blocks = append(blocks, section(words.Text(content.WordBlog), document.Contents{Listings: blogListings(read, words)}))
+	blocks = append(blocks, section(words.Blog, document.Contents{Listings: blogListings(read, words)}))
 	return document.Document{
 		Head: document.Head{
 			Page:        document.PageOf(document.PageIndex),
 			Number:      0,
-			Language:    words.Language(),
+			Language:    words.Tag(),
 			Greeting:    "",
 			Title:       resume.Title,
 			Subtitle:    nil,
@@ -228,14 +229,14 @@ func listing(head document.Head) document.Listing {
 // resumeHead is the résumé's head, its headline its description, its words for each kind of work leading to a tab: it
 // greets the reader before the author's name, names its opening, in the site's words, the feeds handed it, and the
 // latest posts its first screen ends with.
-func resumeHead(profile content.Profile, words content.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts) document.Head {
+func resumeHead(profile content.Profile, words words.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts) document.Head {
 	person := profile.Person
 	headline := headlineSpans(person, tabs)
 	return document.Head{
 		Page:        document.PageOf(document.PageResume),
 		Number:      0,
-		Language:    words.Language(),
-		Greeting:    words.Text(content.WordGreeting),
+		Language:    words.Tag(),
+		Greeting:    words.Greeting,
 		Title:       markedSpans(person.Name),
 		Subtitle:    markedSpans(person.Title),
 		Place:       placeOf(person, words),
@@ -253,28 +254,28 @@ func resumeHead(profile content.Profile, words content.Words, tabs workTabs, fee
 
 // placeOf is where the author is (DESIGN.md, Pages): the city they are based in, in the site's words, then where they
 // work from, none where the profile says nowhere; none where it names no city.
-func placeOf(person content.Person, words content.Words) *document.Location {
+func placeOf(person content.Person, words words.Words) *document.Location {
 	if person.Location == "" {
 		return nil
 	}
-	return &document.Location{BasedIn: words.Phrase(content.PhraseBasedIn, person.Location), WorksFrom: person.WorksFrom}
+	return &document.Location{BasedIn: words.BasedIn.Fill(person.Location), WorksFrom: person.WorksFrom}
 }
 
 // ways are the ways to reach the author, in the order a reader tries them: mail, the public profiles, ssh.
-func ways(person content.Person, site content.Site, words content.Words) []document.Fact {
+func ways(person content.Person, site content.Site, words words.Words) []document.Fact {
 	mail := document.Mail{Address: person.Email}
-	list := []document.Fact{{Label: words.Text(content.WordMail), Value: linkSpans(mail, person.Email)}}
+	list := []document.Fact{{Label: words.Mail, Value: linkSpans(mail, person.Email)}}
 	for _, link := range person.Links {
 		list = append(list, document.Fact{Label: link.Label, Value: linkSpans(document.Address{URL: link.URL}, link.Text)})
 	}
-	return append(list, document.Fact{Label: words.Text(content.WordSSH), Value: []document.Span{document.Code{Text: sshCommand(site.SSHHost, anyUser)}}})
+	return append(list, document.Fact{Label: words.SSH, Value: []document.Span{document.Code{Text: sshCommand(site.SSHHost, anyUser)}}})
 }
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
 // puts forward, each by its name and how long it was used; then each role, with the technologies it worked with. Each
 // technology a role names leads to the experience's tab filtered by it.
 func experienceSection(
-	experience content.Experience, groups []content.SkillGroup, words content.Words, title []document.Span, tab document.Page, end document.ExperienceEnd,
+	experience content.Experience, groups []content.SkillGroup, words words.Words, title []document.Span, tab document.Page, end document.ExperienceEnd,
 ) document.Section {
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
@@ -293,29 +294,29 @@ func experienceSection(
 }
 
 // experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd).
-func experienceEnd(profile content.Profile, words content.Words, reach []document.Fact, latest *document.LatestPosts) document.ExperienceEnd {
+func experienceEnd(profile content.Profile, words words.Words, reach []document.Fact, latest *document.LatestPosts) document.ExperienceEnd {
 	end := document.ExperienceEnd{
 		Contact:  contactOf(profile.Person, words),
 		Profiles: document.ProfilesOf(reach),
-		Projects: projectPanes(profile.Projects.List, noProjectLeftOut, words.Text(content.WordEndProjects), words),
+		Projects: projectPanes(profile.Projects.List, noProjectLeftOut, words.EndProjects, words),
 		Blog:     nil,
 	}
 	if latest != nil {
-		end.Blog = &document.EndBlog{Line: markedSpans(words.Text(content.WordEndBlogLine)), Latest: *latest}
+		end.Blog = &document.EndBlog{Line: markedSpans(words.EndBlogLine), Latest: *latest}
 	}
 	return end
 }
 
 // contactOf is the author's mail under the site's word for contact.
-func contactOf(person content.Person, words content.Words) document.Contact {
-	return document.Contact{Title: textSpans(words.Text(content.WordContact)), Mail: document.Mail{Address: person.Email}}
+func contactOf(person content.Person, words words.Words) document.Contact {
+	return document.Contact{Title: textSpans(words.Contact), Mail: document.Mail{Address: person.Email}}
 }
 
 // The slug no project has, which leaves no project out of the panes
 const noProjectLeftOut = ""
 
 // projectPanes are the projects with a page of their own but the one left out, as panes; none where none is left.
-func projectPanes(projects []content.Project, leftOut, title string, words content.Words) *document.ProjectPanes {
+func projectPanes(projects []content.Project, leftOut, title string, words words.Words) *document.ProjectPanes {
 	panes := []document.OtherProject{}
 	for _, project := range projectsWithPages(projects) {
 		if project.Slug != leftOut {
@@ -327,7 +328,7 @@ func projectPanes(projects []content.Project, leftOut, title string, words conte
 	if len(panes) == 0 {
 		return nil
 	}
-	all := document.Link{Target: workTabsOf(resumeTitlesOf(words)).projects, Spans: textSpans(words.Text(content.WordAllProjects))}
+	all := document.Link{Target: workTabsOf(resumeTitlesOf(words)).projects, Spans: textSpans(words.AllProjects)}
 	return &document.ProjectPanes{Title: textSpans(title), All: all, List: panes}
 }
 
@@ -349,9 +350,9 @@ func technologiesOf(company string, groups []content.SkillGroup, tab document.Pa
 
 // roleTechnologiesOf are what a role worked with: the technologies named, or, where none is, the site's gap still to
 // fill, which naming one in a skill's sources fills.
-func roleTechnologiesOf(named []document.Technology, words content.Words) document.RoleTechnologies {
+func roleTechnologiesOf(named []document.Technology, words words.Words) document.RoleTechnologies {
 	if len(named) == 0 {
-		return document.TechnologiesToFill{Gap: document.Gap{Text: words.Text(content.WordTechnologiesToFill)}}
+		return document.TechnologiesToFill{Gap: document.Gap{Text: words.TechnologiesToFill}}
 	}
 	return document.NamedTechnologies{List: named}
 }
@@ -364,7 +365,7 @@ func technologyOf(name string, tab document.Page) document.Technology {
 // putForward are the skills of names the groups list as technologies, each by its name and how long it was used, as
 // the skills' list writes it, leading where the roles' technology of its name leads, nowhere where no role names it;
 // the check holds every name to a skill of a group.
-func putForward(names []string, groups []content.SkillGroup, words content.Words, roles []document.Entry) []document.UsedTechnology {
+func putForward(names []string, groups []content.SkillGroup, words words.Words, roles []document.Entry) []document.UsedTechnology {
 	durations := map[string]content.Duration{}
 	for _, group := range groups {
 		for _, skill := range group.Skills {
@@ -424,7 +425,7 @@ func projectList(projects content.Projects) document.ProjectList {
 
 // projectDocument is a project's own page, one of the profile's: its head, then its story's sections, then its details,
 // where it has any, all named from one set of anchors, so no two share a name.
-func projectDocument(project content.Project, profile content.Profile, words content.Words) document.Document {
+func projectDocument(project content.Project, profile content.Profile, words words.Words) document.Document {
 	blocks, taken, page := make([]document.Block, 0, len(project.Sections)+1), anchors{}, projectPage(project)
 	for _, section := range project.Sections {
 		blocks = append(blocks, projectSection(section, page, taken))
@@ -512,12 +513,12 @@ func linkListings(links []content.Link) []document.Listing {
 
 // projectHead is the head of a project's page, in the language of the site's words: its name, what it is in a
 // line, what it does, its description, what gets it and tells about it, and where its reader goes next.
-func projectHead(project content.Project, profile content.Profile, words content.Words) document.Head {
+func projectHead(project content.Project, profile content.Profile, words words.Words) document.Head {
 	description := markedSpans(project.Description)
 	return document.Head{
 		Page:        projectPage(project),
 		Number:      0,
-		Language:    words.Language(),
+		Language:    words.Tag(),
 		Greeting:    "",
 		Title:       markedSpans(project.Name),
 		Subtitle:    markedSpans(project.Tagline),
@@ -538,7 +539,7 @@ func projectHead(project content.Project, profile content.Profile, words content
 // its code lives; its install's command and the other ways, each note as prose and each command as written; what it is
 // made of, where its releases are read and its licence; and where its reader goes next, the profile's other projects
 // with a page, the way to them all on the résumé's tab of them, and the author's mail.
-func projectPart(project content.Project, profile content.Profile, words content.Words) *document.Project {
+func projectPart(project content.Project, profile content.Profile, words words.Words) *document.Project {
 	install, alternatives := projectInstall(project.Install)
 	return &document.Project{
 		Repository:   projectRepository(project, words),
@@ -547,13 +548,13 @@ func projectPart(project content.Project, profile content.Profile, words content
 		Stack:        projectMadeOf(project),
 		Release:      projectRelease(project.Release, words),
 		Licence:      project.Licence,
-		Others:       projectPanes(profile.Projects.List, project.Slug, words.Text(content.WordOtherProjects), words),
+		Others:       projectPanes(profile.Projects.List, project.Slug, words.OtherProjects, words),
 		Contact:      contactOf(profile.Person, words),
 		Labels: document.ProjectLabels{
-			Install: words.Text(content.WordInstall),
-			Stack:   words.Text(content.WordStack),
-			Release: words.Text(content.WordRelease),
-			Licence: words.Text(content.WordLicence),
+			Install: words.Install,
+			Stack:   words.Stack,
+			Release: words.Release,
+			Licence: words.Licence,
 		},
 	}
 }
@@ -573,13 +574,13 @@ func projectInstall(install *content.Install) (string, []document.Alternative) {
 
 // projectRelease is where a project's releases are read: a link to the newest and one to their history, each by the
 // site's word, with no number, which would go stale; none where the profile gives no release.
-func projectRelease(release *content.Release, words content.Words) *document.Release {
+func projectRelease(release *content.Release, words words.Words) *document.Release {
 	if release == nil {
 		return nil
 	}
 	return &document.Release{
-		Latest:    document.Link{Target: document.Address{URL: release.Latest.Written()}, Spans: textSpans(words.Text(content.WordLatest))},
-		Changelog: document.Link{Target: document.Address{URL: release.Changelog.Written()}, Spans: textSpans(words.Text(content.WordChangelog))},
+		Latest:    document.Link{Target: document.Address{URL: release.Latest.Written()}, Spans: textSpans(words.Latest)},
+		Changelog: document.Link{Target: document.Address{URL: release.Changelog.Written()}, Spans: textSpans(words.Changelog)},
 	}
 }
 
@@ -602,25 +603,25 @@ func projectPage(project content.Project) document.Page {
 
 // projectRepository is where a project's code lives, under the site's word for it; none where the project names no
 // place.
-func projectRepository(project content.Project, words content.Words) *document.Repository {
+func projectRepository(project content.Project, words words.Words) *document.Repository {
 	if project.Repo == "" {
 		return nil
 	}
-	return &document.Repository{Label: words.Text(content.WordRepository), Address: document.Address{URL: project.Repo}}
+	return &document.Repository{Label: words.Repository, Address: document.Address{URL: project.Repo}}
 }
 
 // durationSpans are how long a skill was used, by every kind a snapshot holds: a span as written, a gap as a gap
 // still to fill, and a skill used on the side or still being learnt in the site's words.
-func durationSpans(duration content.Duration, words content.Words) []document.Span {
+func durationSpans(duration content.Duration, words words.Words) []document.Span {
 	switch duration.Kind() {
 	case content.DurationMeasured:
 		return textSpans(duration.Written())
 	case content.DurationGap:
 		return markedSpans(duration.Written())
 	case content.DurationSide:
-		return textSpans(words.Text(content.WordSide))
+		return textSpans(words.Side)
 	case content.DurationLearning:
-		return textSpans(words.Text(content.WordLearning))
+		return textSpans(words.Learning)
 	}
 	// A snapshot holds no other kind: a load refuses a duration it cannot read and one left out alike. Shown as
 	// written, such a duration would say what the content says

@@ -7,10 +7,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // How a manual page is laid out, as man(1) lays one out in a terminal of eighty columns
@@ -76,7 +76,7 @@ const (
 // manual's own words name its sections in the page's language.
 type manualWriter struct {
 	site routes.Site
-	own  compose.ManualWords
+	own  words.Words
 }
 
 // Manual writes a document as a manual page laid out as text, in the manual's own words of its language: a title line
@@ -84,12 +84,12 @@ type manualWriter struct {
 // section for each of its sections and of a project's end, NOTES where its blocks cite any, each section's
 // name in capitals, and a closing line, the version a post's reader reads in its middle, its day or a draft's word,
 // where man(1) writes a page's date.
-func Manual(composed document.Document, site routes.Site, own compose.ManualWords) string {
+func Manual(composed document.Document, site routes.Site, own words.Words) string {
 	writer := manualWriter{site: site, own: own}
 	title := strings.ToUpper(writer.pageName(composed.Head.Page)) + manualSection
 	loose, sections := document.SectionsOf(composed.Blocks)
 	others, details := detailsApart(loose)
-	lines := []string{columns(title, own.Section, title)}
+	lines := []string{columns(title, own.ManualSection, title)}
 	lines = append(lines, writer.name(composed.Head)...)
 	lines = append(lines, writer.description(composed.Head, others)...)
 	for _, section := range sections {
@@ -158,7 +158,7 @@ func (writer manualWriter) name(head document.Head) []string {
 	for _, part := range head.Place.Parts() {
 		place = append(place, strings.Fields(part))
 	}
-	lines := append([]string{"", strings.ToUpper(writer.own.Name)}, paragraph(sectionIndent, 0, name)...)
+	lines := append([]string{"", strings.ToUpper(writer.own.ManualName)}, paragraph(sectionIndent, 0, name)...)
 	return append(lines, paragraph(sectionIndent, 0, joinedWords(dotWord, place...))...)
 }
 
@@ -190,7 +190,7 @@ func (writer manualWriter) description(head document.Head, others []document.Blo
 	if len(lines) == 0 {
 		return nil
 	}
-	return append([]string{"", strings.ToUpper(writer.own.Description)}, lines...)
+	return append([]string{"", strings.ToUpper(writer.own.ManualDescription)}, lines...)
 }
 
 // project writes what gets a project and what tells about it, a blank line before each part: where its code lives
@@ -572,7 +572,7 @@ func (writer manualWriter) notes(notes []document.Note) []string {
 	if len(notes) == 0 {
 		return nil
 	}
-	lines := []string{"", strings.ToUpper(writer.own.Notes)}
+	lines := []string{"", strings.ToUpper(writer.own.ManualNotes)}
 	for _, note := range notes {
 		mark := noteMark(note.Number)
 		lines = append(lines, paragraph(sectionIndent, textWidth(mark)+1, append([]string{mark}, writer.words(note.Spans)...))...)

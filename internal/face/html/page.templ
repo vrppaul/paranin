@@ -128,7 +128,7 @@ templ footLineMarkup(foot footLine) {
 				<a class="way-chip" href={ foot.markdown }>{ foot.markdownName }</a>
 			</div>
 			@vimKeysSwitch()
-			@themeButton(foot.frame.darkTheme)
+			@themeButton(foot.frame.Words.DarkTheme)
 		</nav>
 		@toast()
 	</div>
@@ -253,8 +253,8 @@ templ themeMark() {
 // the page names a card.
 templ (writer PageWriter) openGraph(metadata pageMetadata, address string) {
 	<meta property="og:type" content={ metadata.openGraphType }/>
-	<meta property="og:site_name" content={ writer.frame.siteName }/>
-	<meta property="og:locale" content={ writer.frame.locale }/>
+	<meta property="og:site_name" content={ writer.frame.SiteName }/>
+	<meta property="og:locale" content={ writer.frame.Words.Locale }/>
 	for _, locale := range metadata.otherLocales {
 		<meta property="og:locale:alternate" content={ locale }/>
 	}
@@ -414,8 +414,8 @@ templ (writer PageWriter) introduction(head document.Head, parts resumeParts) {
 			@writer.facts(parts.brief)
 		}
 		<div class="actions">
-			<button type="button" class="button-primary">{ writer.frame.writeTo }</button>
-			@command(writer.frame.ssh.Command)
+			<button type="button" class="button-primary">{ writer.frame.Words.WriteTo }</button>
+			@command(writer.frame.SSH().Command)
 		</div>
 		if len(parts.profiles) > 0 {
 			<p class="profiles">
@@ -545,7 +545,7 @@ templ (writer PageWriter) projectEnd(project document.Project) {
 			</div>
 		}
 		@writer.mailLink(project.Contact.Mail, true)
-		<button type="button" class="button-primary">{ writer.frame.writeTo }</button>
+		<button type="button" class="button-primary">{ writer.frame.Words.WriteTo }</button>
 	</footer>
 }
 
@@ -627,14 +627,14 @@ templ (writer PageWriter) projectGets(project document.Project) {
 			@repositoryLink(*project.Repository)
 		}
 		if project.Install != "" {
-			@command(writer.frame.copyWords.Of(project.Install))
+			@command(writer.frame.Copy(project.Install))
 		}
 		for _, alternative := range project.Alternatives {
 			<p class="project-note">
 				@writer.spans(alternative.Note)
 				@text(noteEnd)
 			</p>
-			@command(writer.frame.copyWords.Of(alternative.Command))
+			@command(writer.frame.Copy(alternative.Command))
 		}
 	</div>
 }
@@ -731,7 +731,7 @@ templ (writer PageWriter) clip(clip document.Clip) {
 	<figure class="clip" data-part="clip">
 		<video class="clip-recording" src={ routes.Reference(clip.Recording, routes.FormatChosen) } poster={ routes.Reference(clip.Still, routes.FormatChosen) } width={ strconv.Itoa(clip.StillWidth) } height={ strconv.Itoa(clip.StillHeight) } controls preload="none" aria-labelledby={ clipShowsID(clip) } data-part="clip-recording"></video>
 		<figcaption class="clip-about">
-			<button type="button" class="clip-play" data-part="clip-play" hidden><span class="clip-mark" aria-hidden="true">{ playMark }</span> <span class="clip-word">{ writer.frame.play }</span></button>
+			<button type="button" class="clip-play" data-part="clip-play" hidden><span class="clip-mark" aria-hidden="true">{ playMark }</span> <span class="clip-word">{ writer.frame.Words.Play }</span></button>
 			<span class="clip-length">{ clipLength(clip.Length) }</span>
 			<span id={ clipShowsID(clip) } class="clip-shows">
 				@writer.spans(clip.Shows)
@@ -784,7 +784,7 @@ templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
 			}
 		</div>
 		// the first screen's button, which does nothing until the form is there
-		<button type="button" class="button-primary end-write">{ writer.frame.writeTo }</button>
+		<button type="button" class="button-primary end-write">{ writer.frame.Words.WriteTo }</button>
 	</div>
 	if projects := end.Projects; projects != nil {
 		<div class="experience-row experience-end">
@@ -928,7 +928,7 @@ templ (writer PageWriter) position(role document.Entry, depth int) {
 // what a press does, each kept for the state it names; under it the description's paragraphs.
 templ (writer PageWriter) fold(role document.Entry) {
 	<details class="fold">
-		<summary class="fold-line"><span class="fold-mark fold-shut" aria-hidden="true">{ look.FoldShutMark }</span><span class="fold-mark fold-open" aria-hidden="true">{ look.FoldOpenMark }</span><span class="fold-words fold-shut">{ writer.frame.fold.Shut(document.PlainText(role.Title)) }</span><span class="fold-words fold-open">{ writer.frame.fold.Open }</span></summary>
+		<summary class="fold-line"><span class="fold-mark fold-shut" aria-hidden="true">{ look.FoldShutMark }</span><span class="fold-mark fold-open" aria-hidden="true">{ look.FoldOpenMark }</span><span class="fold-words fold-shut">{ writer.frame.Words.ReadMore.Fill(document.PlainText(role.Title)) }</span><span class="fold-words fold-open">{ writer.frame.Words.Hide }</span></summary>
 		<div class="fold-body">
 			for _, passage := range role.Description {
 				<p>

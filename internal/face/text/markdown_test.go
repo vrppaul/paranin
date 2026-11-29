@@ -11,13 +11,14 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // format is one format this package writes, the function that writes it in a language's manual words, and how a
 // reader finds a phrase in it.
 type format struct {
 	format routes.Format
-	write  func(document.Document, routes.Site, compose.ManualWords) string
+	write  func(document.Document, routes.Site, words.Words) string
 	holds  func(text, phrase string) bool
 }
 
@@ -25,7 +26,7 @@ func formats() []format {
 	return []format{
 		{
 			format: routes.FormatMarkdown, holds: strings.Contains,
-			write: func(composed document.Document, site routes.Site, _ compose.ManualWords) string {
+			write: func(composed document.Document, site routes.Site, _ words.Words) string {
 				return Markdown(composed, site)
 			},
 		},
@@ -36,13 +37,13 @@ func formats() []format {
 // framedPage is a page a text face writes, and the manual's own words in its language.
 type framedPage struct {
 	document document.Document
-	manual   compose.ManualWords
+	manual   words.Words
 }
 
 // ownManual is the manual's own words in the site's own language, as the fixture writes them.
-func ownManual(test *testing.T) compose.ManualWords {
+func ownManual(test *testing.T) words.Words {
 	test.Helper()
-	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Frame.Manual
+	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Frame.Words
 }
 
 // manualHolds tells a manual that holds a phrase: its lines may break inside the phrase, and a section's title
@@ -57,15 +58,15 @@ func manualHolds(text, phrase string) bool {
 // grouping, in every language, each with the manual's own words in its language.
 func textPages(snapshot *content.Snapshot) []framedPage {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: true})
-	pages := framedPages(compose.DocumentsOf(site.Pages), site.Own.Frame.Manual)
+	pages := framedPages(compose.DocumentsOf(site.Pages), site.Own.Frame.Words)
 	for _, blog := range site.Blogs() {
-		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), blog.Versions, blog.Lists), blog.Frame.Manual)...)
+		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), blog.Versions, blog.Lists), blog.Frame.Words)...)
 	}
 	return pages
 }
 
 // framedPages are documents, each with the manual's own words of their language.
-func framedPages(documents []document.Document, manual compose.ManualWords) []framedPage {
+func framedPages(documents []document.Document, manual words.Words) []framedPage {
 	pages := make([]framedPage, 0, len(documents))
 	for _, composed := range documents {
 		pages = append(pages, framedPage{document: composed, manual: manual})
@@ -82,7 +83,7 @@ func TestAProjectsEndLeadsToTheOtherProjectsInEachFormat(test *testing.T) {
 	leadsTo := []document.Page{{Kind: document.PageProject, Slug: "tame-tool", Tab: ""}, {Kind: document.PageResume, Slug: "", Tab: "projects"}}
 	for _, written := range formats() {
 		test.Run(routes.Path(project.Head.Page, written.format), func(test *testing.T) {
-			text := written.write(project, fixtures.Site(snapshot), site.Own.Frame.Manual)
+			text := written.write(project, fixtures.Site(snapshot), site.Own.Frame.Words)
 			for _, page := range leadsTo {
 				if address := fixtures.Site(snapshot).Address(page, written.format); !strings.Contains(text, address) {
 					test.Errorf("the project's page = %q, want it to lead to %q", text, address)

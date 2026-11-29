@@ -13,6 +13,8 @@ import (
 	"path"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The files of the folder: the profile, and the site's words in each language, English, the site's own (D12), and
@@ -45,7 +47,7 @@ type Snapshot struct {
 // slugs, which no edit of a post's fields changes, and the series in it, in the order of their names, as their folder
 // lists them.
 type Edition struct {
-	Words  Words
+	Words  words.Words
 	Posts  []Post
 	Series []Series
 }
@@ -59,7 +61,7 @@ func (snapshot *Snapshot) Editions() []Edition {
 func (snapshot *Snapshot) TranslatedInto() []string {
 	tags := []string{}
 	for _, edition := range snapshot.Translations {
-		tags = append(tags, edition.Words.Language())
+		tags = append(tags, edition.Words.Tag())
 	}
 	return tags
 }
@@ -90,7 +92,7 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	if len(faults) > 0 {
 		return nil, faults
 	}
-	words, wordFaults := inspectCatalogues(catalogues)
+	decodedWords, wordFaults := decodeCatalogues(catalogues)
 	profilePlaces := indexPlaces(&profile, profileDocument)
 	faults = inspectProfile(&profile, profilePlaces)
 	faults = append(faults, readClips(folder, profile.Projects.List, profilePlaces)...)
@@ -108,9 +110,9 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	profile.Contact.Salary.Brackets = bracketsOf(profile.Contact.Salary)
 	editions := []Edition{}
 	for _, language := range translated {
-		editions = append(editions, Edition{Words: words[language], Posts: inspected.translations[language], Series: series.seriesIn(language)})
+		editions = append(editions, Edition{Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language)})
 	}
-	own := Edition{Words: words[english], Posts: inspected.originals, Series: series.seriesIn(english)}
+	own := Edition{Words: decodedWords[english], Posts: inspected.originals, Series: series.seriesIn(english)}
 	return &Snapshot{Profile: profile, Own: own, Translations: editions, Warnings: inspected.warnings}, nil
 }
 

@@ -170,8 +170,8 @@ func (layout layout) brief(opening briefOpening) []line {
 	}
 	role, place := layout.fill(layout.words(opening.head.Subtitle, kindText), 0), layout.fill(placeWords(opening.head.Place), 0)
 	facts := slices.Concat(lines, role, place, layout.facts(opening.brief, 0, kindLabel))
-	button := []line{buttonLine(layout.siteWords.WriteTo)}
-	way := layout.siteWords.SSH
+	button := []line{buttonLine(layout.siteWords.Words.WriteTo)}
+	way := layout.siteWords.SSH()
 	command := layout.commandBox(document.CommandFact(way.Program, way.Command.Text), 0)
 	return stacked(stacked(stacked(facts, button), command), layout.factBlock(document.ProfileFacts(opening.ways), 0))
 }

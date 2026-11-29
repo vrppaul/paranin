@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
@@ -146,7 +145,7 @@ func TestTheListsHeadNamesTheTagsOfTheListedPosts(test *testing.T) {
 	pages := []document.PageKind{document.PageBlog, document.PageBlogSeries}
 	for index, list := range SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Lists {
 		head := list.Head
-		if head.Page.Kind != pages[index] || !reflect.DeepEqual(head.Tags(), want) || document.PlainText(head.Title) != snapshot.Own.Words.Text(content.WordBlog) ||
+		if head.Page.Kind != pages[index] || !reflect.DeepEqual(head.Tags(), want) || document.PlainText(head.Title) != snapshot.Own.Words.Blog ||
 			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description) != "What the writer reads, and how." {
 			test.Errorf("the list's head = %+v, want the page of kind %d, the tags %q and the blog's name and line", head, pages[index], want)
 		}
@@ -335,7 +334,7 @@ func TestThePagesEditOpensAreTheProjectsThenTheBlogs(test *testing.T) {
 	}
 	for _, blog := range SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), publicOnTheDay()).Blogs() {
 		if got := blog.Frame.Pages; !reflect.DeepEqual(got, want) {
-			test.Errorf("the pages :e opens in the frame of %q = %+v, want %+v", blog.Frame.Language, got, want)
+			test.Errorf("the pages :e opens in the frame of %q = %+v, want %+v", blog.Frame.Words.Tag(), got, want)
 		}
 	}
 }

@@ -41,12 +41,13 @@ type NotFound struct {
 // build's stylesheet and running its script, in the frame of every page in a language.
 func NewNotFound(site routes.Site, status string, build *assets.Build, composed compose.Frame) NotFound {
 	around, resume := frameOf(site, build, composed), document.PageOf(document.PageResume)
+	beforeHost, afterHost := composed.Words.CheckAddress.Around()
 	return NotFound{
 		status:       status,
-		language:     composed.Language,
-		foot:         footLineOf(around, around.ssh, around.sessionsOf(resume), nil, resume, nil),
+		language:     composed.Words.Tag(),
+		foot:         footLineOf(around, around.SSH(), around.sessionsOf(resume), nil, resume, nil),
 		heading:      titleHeading(status, text(status)),
-		checkAddress: composed.CheckAddress,
+		checkAddress: document.Around{Before: beforeHost, After: afterHost},
 	}
 }
 

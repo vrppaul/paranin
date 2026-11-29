@@ -273,7 +273,7 @@ func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) [
 		pages = append(pages, writtenPage{name: routes.Path(list.Head.Page, routes.FormatChosen), markup: writer.List(list)})
 	}
 	missing := NewNotFound(fixtures.Site(snapshot), missingStatus, build, blog.Frame).For(missingPath)
-	return append(pages, writtenPage{name: missingStatus + " in " + blog.Frame.Language, markup: missing})
+	return append(pages, writtenPage{name: missingStatus + " in " + blog.Frame.Words.Tag(), markup: missing})
 }
 
 // A link whose target has no address, as one to no page has none, reads as its words, never as a link to nowhere.

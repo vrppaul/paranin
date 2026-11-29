@@ -151,7 +151,7 @@ func (read blog) postRecord(post content.Post, author Author) PostRecord {
 		Published:   post.Published.At(),
 		VersionOut:  versionOutAt(post),
 		Author:      author,
-		Language:    read.words.Language(),
+		Language:    read.words.Tag(),
 		Tags:        post.Tags,
 		Series:      series,
 	}

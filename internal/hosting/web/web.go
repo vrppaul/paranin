@@ -50,6 +50,7 @@ import (
 	"github.com/vrppaul/paranin/internal/face/text"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The headers every page is sent with: what it is, text of UTF-8 whatever its media type, and that a cache asks
@@ -215,7 +216,7 @@ type drawing struct {
 	served answers
 	moved  map[string]move
 	// notFound are the page of no page in each language, by the language a page is translated into, which names its
-	// folder (compose.Frame.Translation)
+	// folder (words.Words.Translation)
 	notFound map[string]byFormat[missingFormat]
 	site     routes.Site
 	filtered routes.Filtered
@@ -639,7 +640,7 @@ func draw(composition *release.Composition) *drawing {
 	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the
 		// tab an address shows inside its page
-		written := textWriter{site: addresses, manual: frame.Manual}
+		written := textWriter{site: addresses, words: frame.Words}
 		for _, shown := range composed.PageAndTabs() {
 			served.serveEveryFormat(shown, pageWriter.Page(composed.Document, composed.Record, shown.Head.Page.Tab), written)
 		}
@@ -651,8 +652,8 @@ func draw(composition *release.Composition) *drawing {
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}
 	for _, blog := range site.Blogs() {
-		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, moment), textWriter{site: addresses, manual: blog.Frame.Manual})
-		notFound[blog.Frame.Translation] = missing.choice(blog.Frame)
+		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, moment), textWriter{site: addresses, words: blog.Frame.Words})
+		notFound[blog.Frame.Words.Translation()] = missing.choice(blog.Frame)
 	}
 	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(site.Filterable())}
 }
@@ -749,11 +750,11 @@ func (served answers) serveEveryFormat(shown document.Document, browsed string, 
 	}
 }
 
-// textWriter is what the text faces write a page with: the site, which writes its addresses, and the manual's own
-// words in the page's language.
+// textWriter is what the text faces write a page with: the site, which writes its addresses, and the site's words in
+// the page's language, which name the manual's own sections.
 type textWriter struct {
-	site   routes.Site
-	manual compose.ManualWords
+	site  routes.Site
+	words words.Words
 }
 
 // markdownOf is a page in markdown, as the site writes its addresses, naming the address the page is known by.
@@ -763,5 +764,5 @@ func (writer textWriter) markdownOf(shown document.Document) answer {
 
 // manualOf is a page as a manual, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) manualOf(shown document.Document) answer {
-	return drawnAs(routes.PlainType, text.Manual(shown, writer.site, writer.manual)).knownAs(shown.Head, writer.site)
+	return drawnAs(routes.PlainType, text.Manual(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
 }

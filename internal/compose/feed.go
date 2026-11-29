@@ -7,6 +7,7 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The most posts a feed holds, its newest: a reader that polls keeps what it read, so it needs only what came since,
@@ -47,13 +48,13 @@ func (read blog) feedsOf(snapshot *content.Snapshot) ([]Feed, map[document.Feed]
 		return nil, nil
 	}
 	words, translation, author := read.words, read.words.Translation(), plainText(snapshot.Profile.Person.Name)
-	blogTitle := words.Phrase(content.PhraseBlogFeed, author)
+	blogTitle := words.BlogFeed.Fill(author)
 	ofBlog := document.Feed{Series: noSeries, Translation: translation}
-	feeds := []Feed{feedOf(ofBlog, blogTitle, words.Text(content.WordBlogLine), document.PageOf(document.PageBlog).InLanguage(translation), read.words, author)}
+	feeds := []Feed{feedOf(ofBlog, blogTitle, words.BlogLine, document.PageOf(document.PageBlog).InLanguage(translation), read.words, author)}
 	posts := map[document.Feed][]content.Post{ofBlog: newestOf(read.newest)}
 	for _, series := range read.seriesNewestFirst() {
 		ofSeries := document.Feed{Series: series.Name, Translation: translation}
-		title := words.Phrase(content.PhraseSeriesFeed, series.Title, blogTitle)
+		title := words.SeriesFeed.Fill(series.Title, blogTitle)
 		feeds = append(feeds, feedOf(ofSeries, title, series.Line, read.seriesGroup(series), read.words, author))
 		posts[ofSeries] = newestOf(read.partsOut(series))
 	}
@@ -62,9 +63,9 @@ func (read blog) feedsOf(snapshot *content.Snapshot) ([]Feed, map[document.Feed]
 
 // feedOf is a feed by its title, its line and where a person reads what it holds, written by its author in the words'
 // language, holding no post yet.
-func feedOf(target document.Feed, title, line string, shown document.Target, words content.Words, author string) Feed {
+func feedOf(target document.Feed, title, line string, shown document.Target, words words.Words, author string) Feed {
 	return Feed{
-		Target: target, Language: words.Language(), Title: textSpans(title), Subtitle: textSpans(line),
+		Target: target, Language: words.Tag(), Title: textSpans(title), Subtitle: textSpans(line),
 		Author: author, AuthorPage: document.PageOf(document.PageResume), Shown: shown, Updated: time.Time{}, Posts: nil,
 	}
 }

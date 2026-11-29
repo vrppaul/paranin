@@ -146,7 +146,7 @@ func TestATranslationLoadsWithItsOwnTextAndItsOriginalsFacts(test *testing.T) {
 	}
 	languages := []string{}
 	for _, edition := range snapshot.Editions() {
-		languages = append(languages, edition.Words.Language()+":"+edition.Words.Translation())
+		languages = append(languages, edition.Words.Tag()+":"+edition.Words.Translation())
 	}
 	if want := []string{"en:", "ru:ru"}; !slices.Equal(languages, want) {
 		test.Fatalf("the editions' languages = %q, want %q", languages, want)
@@ -253,7 +253,7 @@ func TestASeriesLoadsInEachLanguageWithItsPartsInOrder(test *testing.T) {
 			}
 			got := map[string][]Series{}
 			for _, edition := range snapshot.Editions() {
-				got[edition.Words.Language()] = edition.Series
+				got[edition.Words.Tag()] = edition.Series
 			}
 			if !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the series by language = %+v, want %+v", got, testCase.want)

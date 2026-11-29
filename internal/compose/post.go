@@ -92,7 +92,7 @@ func postHead(version postVersion, read blog) document.Head {
 	return document.Head{
 		Page:        version.page,
 		Number:      post.ID,
-		Language:    words.Language(),
+		Language:    words.Tag(),
 		Greeting:    "",
 		Title:       textSpans(version.text.Title),
 		Subtitle:    nil,

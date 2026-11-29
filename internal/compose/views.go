@@ -3,14 +3,14 @@ package compose
 import (
 	"slices"
 
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // viewsOf are the views of tabs filtered by a word, each a view of its tab with no address of its own: a tab holding
 // the experience filtered by each technology it names (DESIGN.md, Position), as the blog's list is by each tag; a tab
 // that holds none has no view.
-func viewsOf(tabs []document.Document, words content.Words) []document.Document {
+func viewsOf(tabs []document.Document, words words.Words) []document.Document {
 	views := []document.Document{}
 	for _, tab := range tabs {
 		for _, technology := range technologiesNamed(tab.Blocks) {
@@ -56,10 +56,10 @@ func experienceTechnologies(experience document.Experience) []document.Technolog
 // experienceView is a tab holding the experience filtered by a technology: its head the tab's, at the view, the
 // technology's name under the tab's title, as a face that draws no filter of its own names it; the experience as
 // filteredExperience shows it, the way back to every role leading to the tab.
-func experienceView(tab document.Document, technology document.Technology, words content.Words) document.Document {
+func experienceView(tab document.Document, technology document.Technology, words words.Words) document.Document {
 	head := tab.Head
 	head.Page, head.Subtitle = technology.View, textSpans(technology.Name)
-	allRoles := document.Link{Target: tab.Head.Page, Spans: textSpans(words.Text(content.WordAllRoles))}
+	allRoles := document.Link{Target: tab.Head.Page, Spans: textSpans(words.AllRoles)}
 	blocks := make([]document.Block, 0, len(tab.Blocks))
 	for _, block := range tab.Blocks {
 		if experience, isExperience := block.(document.Experience); isExperience {

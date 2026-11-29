@@ -46,7 +46,7 @@ templ (writer PageWriter) postMain(parts postParts) {
 // outline is a post's headings of its top level (DESIGN.md, Outline), each a link to its heading, which the site's
 // script marks as the heading read while the article scrolls; without the script none is marked.
 templ (writer PageWriter) outline(headings []outlined) {
-	<nav class="outline" aria-label={ writer.frame.contents } data-part={ outlinePart }>
+	<nav class="outline" aria-label={ writer.frame.Words.Contents } data-part={ outlinePart }>
 		<ol class="outline-headings">
 			for _, heading := range headings {
 				<li>
@@ -80,7 +80,7 @@ templ (writer PageWriter) postHead(head document.Head) {
 		<dl class="facts post-facts">
 			switch version := head.Version.(type) {
 				case document.VersionOut:
-					<dt>{ writer.frame.postLabels.Version }</dt>
+					<dt>{ writer.frame.Words.Version }</dt>
 					<dd>
 						@writer.versionPick(version.Day, version.Versions)
 						if version.Outdated != nil {
@@ -88,29 +88,29 @@ templ (writer PageWriter) postHead(head document.Head) {
 						}
 					</dd>
 				case document.VersionOlder:
-					<dt>{ writer.frame.postLabels.Version }</dt>
+					<dt>{ writer.frame.Words.Version }</dt>
 					<dd>
 						@writer.versionPick(version.Day, version.Versions)
 						@writer.newer(version)
 					</dd>
 				case document.VersionDraft:
-					<dt>{ writer.frame.postLabels.Version }</dt>
+					<dt>{ writer.frame.Words.Version }</dt>
 					<dd>{ version.Word }</dd>
 			}
 			if head.Post != nil && head.Post.Series != nil {
-				<dt>{ writer.frame.postLabels.Series }</dt>
+				<dt>{ writer.frame.Words.Series }</dt>
 				<dd>
 					@writer.seriesPick(writer.headPick(*head.Post.Series))
 				</dd>
 			}
 			if len(head.Languages) > 0 {
-				<dt>{ writer.frame.postLabels.Language }</dt>
+				<dt>{ writer.frame.Words.Language }</dt>
 				<dd>
 					@writer.languageSwitch(head.Languages)
 				</dd>
 			}
 			if len(head.Filters) > 0 {
-				<dt>{ writer.frame.postLabels.Tags }</dt>
+				<dt>{ writer.frame.Words.Tags }</dt>
 				<dd>
 					@writer.filters(head.Filters)
 				</dd>
@@ -139,7 +139,7 @@ templ (writer PageWriter) languageSwitch(languages []document.Language) {
 
 // day is a post's day as a time: as a reader of the page's language reads it, and as a machine does.
 templ (writer PageWriter) day(published time.Time) {
-	<time datetime={ published.Format(machineDayLayout) }>{ writer.frame.days.Of(published) }</time>
+	<time datetime={ published.Format(machineDayLayout) }>{ writer.frame.Day(published) }</time>
 }
 
 // versionPick is the versions' Pick (DESIGN.md, Pick): the day of the version read and a mark saying it opens a
@@ -152,7 +152,7 @@ templ (writer PageWriter) versionPick(read time.Time, versions []document.PostVe
 		<span class="pick-mark" aria-hidden="true">{ pickMark }</span>
 	</button>
 	<div id={ ownID(versionsPickID) } class="pick" popover role="dialog" aria-labelledby={ ownID(versionsPickID + pickTitleEnd) }>
-		<p id={ ownID(versionsPickID + pickTitleEnd) } class="pick-title">{ writer.frame.versionWords.Title }</p>
+		<p id={ ownID(versionsPickID + pickTitleEnd) } class="pick-title">{ writer.frame.Words.Versions }</p>
 		<ol class="pick-parts">
 			for _, version := range versions {
 				@writer.pickVersion(version)
@@ -186,7 +186,7 @@ templ (writer PageWriter) pickVersion(version document.PostVersion) {
 // versionRow is a version's row in its pick's window: its day, and where it stands, none for an older one not read.
 templ (writer PageWriter) versionRow(version document.PostVersion) {
 	@writer.day(version.Day)
-	if state := writer.frame.versionWords.State(version); state != "" {
+	if state := writer.frame.VersionState(version); state != "" {
 		@text(wordSpace)
 		<span class="version-state">{ state }</span>
 	}
@@ -308,7 +308,7 @@ templ (writer PageWriter) partRow(part document.Part) {
 	<span class="part-title">
 		@writer.spans(part.Title)
 	</span>
-	<span class="part-state">{ writer.frame.seriesWords.State(part.State) }</span>
+	<span class="part-state">{ writer.frame.PartState(part.State) }</span>
 }
 
 // panes are the foot of a post's article (DESIGN.md, Panes): a heading saying where they lead, the series' pick beside
@@ -322,7 +322,7 @@ templ (writer PageWriter) panes(foot panesFoot) {
 				@writer.seriesPick(*foot.pick)
 			}
 			if foot.allPosts != "" {
-				<a class="panes-all" href={ foot.allPosts }>{ writer.frame.listWords.AllPosts }</a>
+				<a class="panes-all" href={ foot.allPosts }>{ writer.frame.Words.AllPosts }</a>
 			}
 		</div>
 		<nav class="panes" aria-labelledby={ ownID(panesHeadingID) }>
@@ -331,7 +331,7 @@ templ (writer PageWriter) panes(foot panesFoot) {
 		</nav>
 		if len(foot.discussions) > 0 {
 			<p class="discussions">
-				<span class="discuss">{ writer.frame.paneWords.Discuss }</span>
+				<span class="discuss">{ writer.frame.Words.Discuss }</span>
 				@text(wordSpace)
 				@writer.linkLine(foot.discussions)
 			</p>
@@ -354,7 +354,7 @@ templ (writer PageWriter) pane(side paneSide) {
 			<span class="pane-title pane-to-come">
 				@writer.spans(side.neighbour.Title)
 				@text(wordSpace)
-				<span class="pane-soon">{ writer.frame.seriesWords.State(document.PartToCome) }</span>
+				<span class="pane-soon">{ writer.frame.PartState(document.PartToCome) }</span>
 			</span>
 		</div>
 	} else {
@@ -498,7 +498,7 @@ templ (writer PageWriter) widget(shown document.Widget) {
 				</span>
 				<span class="widget-live" data-part={ widgetLivePart } hidden>
 					<span class="widget-live-mark" aria-hidden="true">{ look.LiveMark }</span>
-					{ writer.frame.liveWord }
+					{ writer.frame.Words.Live }
 				</span>
 			</span>
 			<div class="widget-body" data-part={ widgetBodyPart }>

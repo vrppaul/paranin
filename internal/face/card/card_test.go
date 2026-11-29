@@ -39,7 +39,7 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	site := siteOf(fixtures.LoadedContent(test), false)
 	unlisted := siteOf(fixtures.LoadedFrom(test, unlistedCopy(test)), false)
 	// the cards' mark is the blog's name in the site's own words, which the same site gives the facts
-	mark := site.Own.Frame.BlogName
+	mark := site.Own.Frame.Words.Blog
 	post := Post{
 		Mark: mark, Day: "10 Nov 2026", Series: "Reading", Title: "Reading slowly", Lead: "Why a page read twice is read once.",
 		WayIn: postWay,

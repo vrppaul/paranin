@@ -7,6 +7,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The number of a series' first part, as a reader counts them
@@ -20,7 +21,7 @@ const firstPart = 1
 type blog struct {
 	audience Audience
 	// words are the site's words in the blog's language, and languages every language the blog is read in
-	words     content.Words
+	words     words.Words
 	languages []language
 	posts     map[string]content.Post
 	served    []content.Post

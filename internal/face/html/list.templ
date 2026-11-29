@@ -29,7 +29,7 @@ templ (writer PageWriter) blogHead(head document.Head, groupings []grouping) {
 				@writer.spans(head.Lead)
 			</p>
 			<div class="blog-ways">
-				<span class="blog-by">{ writer.frame.listWords.By }</span>
+				<span class="blog-by">{ writer.frame.Words.By }</span>
 				<span class="switch">
 					for _, shown := range groupings {
 						<a

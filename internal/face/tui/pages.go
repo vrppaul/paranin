@@ -240,7 +240,7 @@ func (model Model) siteWindows() []tab {
 // the one the reader stands at.
 func (model Model) blogWindows() ([]tab, int) {
 	tabs, chosen := []tab{}, 0
-	for _, window := range model.sessionWords().ListWords.BlogWindows(model.blog.list, model.blog.post) {
+	for _, window := range model.sessionWords().BlogWindows(model.blog.list, model.blog.post) {
 		held, isHeld := model.buffers[window.Page]
 		if !isHeld {
 			continue

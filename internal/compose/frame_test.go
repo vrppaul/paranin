@@ -48,7 +48,7 @@ func TestTheSiteIsNamedAfterItsPerson(test *testing.T) {
 	marked.Profile.Person.Name = "==Mira== Example"
 	for _, composed := range SiteOf(Prepare(&marked), publicOnTheDay()).Blogs() {
 		if got, want := composed.Frame.SiteName, "Mira Example"; got != want {
-			test.Errorf("the site's name in the frame of %q = %q, want %q", composed.Frame.Language, got, want)
+			test.Errorf("the site's name in the frame of %q = %q, want %q", composed.Frame.Words.Tag(), got, want)
 		}
 	}
 }

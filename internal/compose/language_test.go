@@ -74,7 +74,7 @@ func TestATranslationIsABlogOfItsOwnLanguage(test *testing.T) {
 func seenBlogOf(composed Blog) seenBlog {
 	seen := seenBlog{
 		lists: []document.Page{}, listTitle: document.PlainText(composed.Lists[0].Head.Title), posts: []document.Page{}, languages: []string{},
-		feeds: []document.Feed{}, frameIn: composed.Frame.Translation, locale: composed.Frame.Locale,
+		feeds: []document.Feed{}, frameIn: composed.Frame.Words.Translation(), locale: composed.Frame.Words.Locale,
 	}
 	for _, list := range composed.Lists {
 		seen.lists = append(seen.lists, list.Head.Page)
@@ -173,7 +173,7 @@ func TestABlogWritesDaysAndSeriesInItsLanguage(test *testing.T) {
 	day := fixtures.MomentOf(test, "2026-11-15T10:00+03:00")
 	russianPost := fixtures.DocumentOf(test, DocumentsOf(site.Translations[russianBlog].Posts), document.PostPage(fixturePostSlug).InLanguage(russian))
 	got := []string{
-		site.Own.Frame.Days.Of(day), site.Translations[russianBlog].Frame.Days.Of(day),
+		site.Own.Frame.Day(day), site.Translations[russianBlog].Frame.Day(day),
 		document.PlainText(postNamed(test, site.Own.Posts, fixturePostSlug).Head.Post.Series.Title), document.PlainText(russianPost.Head.Post.Series.Title),
 	}
 	if want := []string{"15 Nov 2026", "15 нояб. 2026", "Reading", "Чтение"}; !slices.Equal(got, want) {

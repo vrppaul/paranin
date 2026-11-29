@@ -120,7 +120,7 @@ func pickOf(name, words, count string, series document.Series) pick {
 
 // headPick is the pick of a post's series in its head: the series' title, then the post's place in it.
 func (writer PageWriter) headPick(series document.Series) pick {
-	count := writer.frame.seriesWords.PartOf(series.Reading(), len(series.Parts))
+	count := writer.frame.PartOf(series.Reading(), len(series.Parts))
 	return pickOf(headPickID, document.PlainText(series.Title), count, series)
 }
 
@@ -131,12 +131,12 @@ func (writer PageWriter) panesOf(place *document.PostPlace) *panesFoot {
 	if place == nil {
 		return nil
 	}
-	words, seriesWords := writer.frame.paneWords, writer.frame.seriesWords
-	sides, heading, allPosts := words.Posts, words.OtherPosts, routes.Reference(writer.frame.blogList, routes.FormatChosen)
+	panes, siteWords := writer.frame.Panes(), writer.frame.Words
+	sides, heading, allPosts := panes.Posts, siteWords.OtherPosts, routes.Reference(writer.frame.blogList, routes.FormatChosen)
 	var allParts *pick
 	if series := place.Series; series != nil {
-		sides, heading, allPosts = words.Parts, seriesWords.OtherParts(document.PlainText(series.Title)), ""
-		footPick := pickOf(footPickID, seriesWords.AllParts(len(series.Parts)), "", *series)
+		sides, heading, allPosts = panes.Parts, siteWords.OtherParts.Fill(document.PlainText(series.Title)), ""
+		footPick := pickOf(footPickID, siteWords.AllParts.Of(len(series.Parts)), "", *series)
 		allParts = &footPick
 	}
 	return &panesFoot{
@@ -149,9 +149,9 @@ func (writer PageWriter) panesOf(place *document.PostPlace) *panesFoot {
 	}
 }
 
-// paneSideOf is a side of a post's foot holding a neighbour, named as compose.SeriesWords.PaneName names it.
-func (writer PageWriter) paneSideOf(words compose.SideWords, neighbour *document.Neighbour, after bool) paneSide {
-	return paneSide{name: writer.frame.seriesWords.PaneName(words, neighbour), neighbour: neighbour, none: words.None, after: after}
+// paneSideOf is a side of a post's foot holding a neighbour, named as compose.Frame.PaneName names it.
+func (writer PageWriter) paneSideOf(side compose.SideWords, neighbour *document.Neighbour, after bool) paneSide {
+	return paneSide{name: writer.frame.PaneName(side, neighbour), neighbour: neighbour, none: side.None, after: after}
 }
 
 // postFoot is the foot line of a post's page, in the blog's session: the blog's list by year its first window, since a
@@ -159,8 +159,8 @@ func (writer PageWriter) paneSideOf(words compose.SideWords, neighbour *document
 // its command line going to the post's own places too.
 func (writer PageWriter) postFoot(head document.Head, own []document.Place) footLine {
 	around, page := writer.frame, head.Page
-	windows := around.blogWindowsOf(around.listWords.BlogWindows(around.blogList, page), page)
-	return footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(page), windows, page, own)
+	windows := around.blogWindowsOf(around.BlogWindows(around.blogList, page), page)
+	return footLineOf(around, around.SSHWayTo(head), around.sessionsOf(page), windows, page, own)
 }
 
 // article draws a post's body, each part as it is met: each paragraph at the body's top or a section's numbered, from
@@ -228,7 +228,7 @@ func (drawing *article) block(block document.Block) templ.Component {
 		return drawing.writer.table(typed)
 	case document.CodeBlock:
 		drawing.codes++
-		return copyableCode(typed, drawing.writer.frame.copyWords.CodeButton(drawing.codes))
+		return copyableCode(typed, drawing.writer.frame.CodeButton(drawing.codes))
 	case document.List:
 		items := make([]listedItem, 0, len(typed.Items))
 		for index, item := range typed.Items {

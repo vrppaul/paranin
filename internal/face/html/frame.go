@@ -25,53 +25,20 @@ const (
 	hintTitleEnding = "-title"
 )
 
-// frame is what every page of a site lays round its main part, worked out once for the site (DESIGN.md, FootLine):
-// what each page includes to run the site's script, so it is seen in the theme the reader chose; the site, which
-// writes a page's addresses whole and names the site, and where it begins, which the page of no address leads to; the
-// name a search engine and a link preview show for the site; the theme button's name; the locale Open Graph marks a
-// page in; the words of the button that copies a command or a block of code; the way a terminal reaches the site over
-// ssh, whose command the first screen offers as a chip too, and the way it reaches each page, which compose writes
-// (sshWays); what reading a page in a terminal gives; the words of the first screen's button that writes to the
-// author, of a project's clip and of the line that folds a role's description; the projects' pages, places of every
-// page's command line, the pages its :e opens in every language, and the blog's folder in each, where :e opens a post
-// a page does not list; the site's sessions, which the foot line names; the labels of a post's facts, the words of its
-// versions, of its series and of the panes at its foot, the name of its outline, the words round the blog's list, the
-// list and its groupings, how a day is written, and the word in a widget's edge that says it runs. Each is in the
-// language of the pages it frames.
+// frame is what every page of a site lays round its main part, worked out once for the site (DESIGN.md, FootLine): the
+// frame compose writes in the pages' language, its words and its sessions, the pages :e opens and the ways a terminal
+// reaches each page among it; beside it what each page includes to run the site's script, so it is seen in the theme
+// the reader chose; the site, which writes a page's addresses whole and names the site, and where it begins, which the
+// page of no address leads to; the blog's folder in each language, where :e opens a post a page does not list; and the
+// blog's list and its groupings in the pages' language.
 type frame struct {
-	included     assets.Included
-	site         routes.Site
-	start        string
-	siteName     string
-	darkTheme    string
-	locale       string
-	copyWords    compose.CopyWords
-	ssh          compose.Way
-	sshWays      sshWays
-	readingGives string
-	writeTo      string
-	play         string
-	fold         compose.FoldWords
-	projects     []document.Place
-	pages        []compose.OpenedPage
-	folders      []folder
-	sessions     []compose.Session
-	postLabels   compose.PostLabels
-	versionWords compose.VersionWords
-	seriesWords  compose.SeriesWords
-	paneWords    compose.PaneWords
-	contents     string
-	listWords    compose.ListWords
-	blogList     document.Page
-	groupings    []compose.Grouping
-	days         compose.DayWords
-	liveWord     string
-}
-
-// sshWays writes the way a terminal reaches a page over ssh, the one rule compose keeps for every face (the cards read
-// it too), so the face holds the rule's frame no wider than that.
-type sshWays interface {
-	SSHWayTo(head document.Head) compose.Way
+	compose.Frame
+	included  assets.Included
+	site      routes.Site
+	start     string
+	folders   []folder
+	blogList  document.Page
+	groupings []compose.Grouping
 }
 
 // folder is a folder of the blog, in a language, where :e opens a post by its name though the menu lists none: the
@@ -132,33 +99,13 @@ type window struct {
 // frameOf is the frame of a site's pages, drawn in a build's stylesheet and running its script.
 func frameOf(site routes.Site, build *assets.Build, composed compose.Frame) frame {
 	return frame{
-		included:     build.Includes(assets.Site),
-		site:         site,
-		start:        routes.Reference(document.PageOf(document.PageResume), routes.FormatChosen),
-		siteName:     composed.SiteName,
-		darkTheme:    composed.DarkTheme,
-		locale:       composed.Locale,
-		copyWords:    composed.CopyWords,
-		ssh:          composed.SSH,
-		sshWays:      composed,
-		readingGives: composed.ReadingGives,
-		writeTo:      composed.WriteTo,
-		play:         composed.Play,
-		fold:         composed.Fold,
-		projects:     composed.Projects,
-		pages:        composed.Pages,
-		folders:      foldersOf(site),
-		sessions:     composed.Sessions,
-		postLabels:   composed.PostLabels,
-		versionWords: composed.VersionWords,
-		seriesWords:  composed.SeriesWords,
-		paneWords:    composed.PaneWords,
-		contents:     composed.Contents,
-		listWords:    composed.ListWords,
-		blogList:     document.PageOf(document.PageBlog).InLanguage(composed.Translation),
-		groupings:    composed.ListWords.Groupings(composed.Translation),
-		days:         composed.Days,
-		liveWord:     composed.LiveWord,
+		Frame:     composed,
+		included:  build.Includes(assets.Site),
+		site:      site,
+		start:     routes.Reference(document.PageOf(document.PageResume), routes.FormatChosen),
+		folders:   foldersOf(site),
+		blogList:  document.PageOf(document.PageBlog).InLanguage(composed.Words.Translation()),
+		groupings: composed.Groupings(),
 	}
 }
 
@@ -174,8 +121,8 @@ func foldersOf(site routes.Site) []folder {
 // sessionsOf are the foot line's sessions on a page, each leading to where it begins, the one the page belongs to
 // current.
 func (around frame) sessionsOf(page document.Page) []session {
-	sessions := make([]session, 0, len(around.sessions))
-	for _, held := range around.sessions {
+	sessions := make([]session, 0, len(around.Sessions))
+	for _, held := range around.Sessions {
 		sessions = append(sessions, session{name: held.Name, address: routes.Reference(held.Start, routes.FormatChosen), current: held.Holds(page)})
 	}
 	return sessions
@@ -192,7 +139,7 @@ func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs do
 	for _, tab := range tabs.Rest {
 		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, whole.InTab(tab.Slug), shownTab))
 	}
-	return footLineOf(around, around.sshWays.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)
+	return footLineOf(around, around.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)
 }
 
 // blogWindowsOf are the blog session's windows as the foot line shows them, numbered in their order, the one showing
@@ -209,7 +156,7 @@ func (around frame) blogWindowsOf(windows []compose.Window, shown document.Page)
 // way given, by curl at its address, and as markdown; its command line going to the page's own places too.
 func footLineOf(around frame, ssh compose.Way, sessions []session, windows []window, page document.Page, own []document.Place) footLine {
 	markdown := routes.Reference(page, routes.FormatMarkdown)
-	reading := around.copyWords.Way(around.site.ReadCommand(page), around.readingGives)
+	reading := around.Way(around.site.ReadCommand(page), around.Words.ReadingGives)
 	return footLine{
 		frame:        around,
 		sessions:     sessions,
@@ -238,14 +185,14 @@ func hintOf(way compose.Way) hint {
 // page is a place even where a window takes its name, since :e opens it by its slug, as the TUI's does; the page's
 // script leaves a name to the first place that has it.
 func placesOf(windows []window, own []document.Place, around frame, shown document.Page) []place {
-	places := make([]place, 0, len(windows)+len(own)+len(around.projects)+len(around.pages))
+	places := make([]place, 0, len(windows)+len(own)+len(around.Projects)+len(around.Pages))
 	for _, window := range windows {
 		places = append(places, place{name: window.name, kind: document.PlaceTab, address: window.address, current: window.current, edited: false})
 	}
-	for _, named := range slices.Concat(own, around.projects) {
+	for _, named := range slices.Concat(own, around.Projects) {
 		places = append(places, around.placeOf(named, windows, false))
 	}
-	for _, opened := range around.pages {
+	for _, opened := range around.Pages {
 		if pageOffered(opened, shown) {
 			places = append(places, around.placeOf(opened.Place, windows, true))
 		}

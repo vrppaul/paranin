@@ -552,7 +552,7 @@ func (writer PageWriter) block(block document.Block, depth int) templ.Component 
 // Command), one link to a mailbox as the Mail in the size of the text round it, anything else as its spans.
 func (writer PageWriter) factValue(fact document.Fact) templ.Component {
 	if text, isCommand := fact.Command(); isCommand {
-		return command(writer.frame.copyWords.Of(text))
+		return command(writer.frame.Copy(text))
 	}
 	if mail, isMail := document.MailOf(fact.Value); isMail {
 		return writer.mailLink(mail, false)

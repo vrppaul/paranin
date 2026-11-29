@@ -69,7 +69,7 @@ type Writer struct {
 
 // NewWriter writes the facts of the cards of a site's pages.
 func NewWriter(site compose.Site) Writer {
-	return Writer{frames: site.Frames(), mark: site.Own.Frame.BlogName}
+	return Writer{frames: site.Frames(), mark: site.Own.Frame.Words.Blog}
 }
 
 // Card is a page's card to draw: the path its page is served at, which the cards' manifest names it by, and its facts.
@@ -107,7 +107,7 @@ func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 	case document.PageBlog, document.PageBlogSeries:
 		return List{Mark: writer.mark, Line: document.PlainText(head.Lead), WayIn: wayIn}, true
 	case document.PagePost:
-		return writer.postFacts(head, frame.Days, wayIn)
+		return writer.postFacts(head, frame, wayIn)
 	case document.PageNone, document.PageIndex:
 	}
 	return nil, false
@@ -115,11 +115,11 @@ func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 
 // postFacts are the facts of a post's card, its current version's, its day written in its language's words: an older
 // version and a draft show no preview. gochecksumtype holds the switch to every kind of version.
-func (writer Writer) postFacts(head document.Head, days compose.DayWords, wayIn string) (Facts, bool) {
+func (writer Writer) postFacts(head document.Head, frame compose.Frame, wayIn string) (Facts, bool) {
 	switch version := head.Version.(type) {
 	case document.VersionOut:
 		return Post{
-			Mark: writer.mark, Day: days.Of(version.Published), Series: seriesTitle(head.Post),
+			Mark: writer.mark, Day: frame.Day(version.Published), Series: seriesTitle(head.Post),
 			Title: document.PlainText(head.Title), Lead: document.PlainText(head.Lead), WayIn: wayIn,
 		}, true
 	case document.VersionOlder, document.VersionDraft:

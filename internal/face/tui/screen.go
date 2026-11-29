@@ -151,9 +151,10 @@ func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
 // scrolled to keep the link the keys stand on in sight (withLinksInSight).
 func (screen screen) relaid(given screenInputs) screen {
 	screen.frame = frameOf(screen.terminal.width, screen.terminal.height, given.widest)
+	// fresh slices: no tab has shown a match, and each tab is laid out straight into its place
 	screen.laid, screen.marks.shown = make([]laidTab, len(screen.tabs)), make([]shownMatch, len(screen.tabs))
-	for place := range screen.tabs {
-		screen = screen.withTabLaidOut(place, given)
+	for place, shown := range screen.tabs {
+		screen.laid[place] = screen.layoutOf(shown.page, given).tab(shown)
 	}
 	return screen.clamped().withLinksPlaced().repainted(given).withLinksInSight()
 }

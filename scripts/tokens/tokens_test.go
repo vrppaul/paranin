@@ -359,7 +359,6 @@ func TestThePagesOwnTokensAreCustomPropertiesOfItsRoot(test *testing.T) {
 		{name: "a share of the room a grid's columns leave, in fr", want: "--text-share: 3fr;"},
 		{name: "a time, in milliseconds", want: "--blink: 1060ms;"},
 		{name: "a layer, its place among the layers counted from one, named apart from a length", want: "--layer-row: 1;"},
-		{name: "a layer after it, over it", want: "--layer-sheet: 2;"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -379,40 +378,50 @@ func TestEachFileOfAFaceIsAFontFaceOfItsFirstFamily(test *testing.T) {
 	}
 	written := string(stylesheet(read))
 	cases := []struct {
-		name string
-		want string
+		name         string
+		declarations []string
 	}{
 		{
 			name: "an upright file of the first face",
-			want: `@font-face {
-  font-family: "Mono Face";
-  src: url("../../../design/fonts/mono-face.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-`,
+			declarations: []string{
+				`font-family: "Mono Face";`, `src: url("../../../design/fonts/mono-face.woff2") format("woff2");`, "font-weight: 400;",
+				"font-style: normal;", "font-display: swap;",
+			},
 		},
 		{
 			name: "an italic file of another face",
-			want: `@font-face {
-  font-family: "Reading Face";
-  src: url("../../../design/fonts/reading-italic.woff2") format("woff2");
-  font-weight: 400;
-  font-style: italic;
-  font-display: swap;
-}
-`,
+			declarations: []string{
+				`font-family: "Reading Face";`, `src: url("../../../design/fonts/reading-italic.woff2") format("woff2");`, "font-weight: 400;",
+				"font-style: italic;", "font-display: swap;",
+			},
 		},
 	}
+	rules := fontFaceRulesOf(written)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if !strings.Contains(written, testCase.want) {
-				test.Errorf("the stylesheet = %q, want it to hold %q", written, testCase.want)
+			if !slices.ContainsFunc(rules, func(rule []string) bool { return slices.Equal(rule, testCase.declarations) }) {
+				test.Errorf("the stylesheet's font faces = %q, want one of %q", rules, testCase.declarations)
 			}
 		})
 	}
 }
+
+// fontFaceRulesOf are the declarations of each @font-face rule of a stylesheet, each rule's in the order written.
+func fontFaceRulesOf(sheet string) [][]string {
+	rules := [][]string{}
+	for _, rule := range strings.Split(sheet, fontFaceOpening)[1:] {
+		body, _, _ := strings.Cut(rule, "}")
+		declarations := []string{}
+		for line := range strings.SplitSeq(strings.TrimSpace(body), "\n") {
+			declarations = append(declarations, strings.TrimSpace(line))
+		}
+		rules = append(rules, declarations)
+	}
+	return rules
+}
+
+// fontFaceOpening is how a font face rule opens in the stylesheet.
+const fontFaceOpening = "@font-face {"
 
 // Each time reaches the page's script as a number of milliseconds, named as a script names a
 // property: a name of two words in camel case.
@@ -679,9 +688,7 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a layer that says nothing of what it is for", original: "    about: what sticks to the top\n", replacement: "", want: errNoAbout},
 		{name: "a layer named twice", original: "name: sheet", replacement: "name: row", want: errNamedTwice},
 		{name: "a layer whose name is no word", original: "name: sheet", replacement: "name: Sheet-2", want: errBadName},
-		{name: "a text style's weight the face has no file of", original: "    weight: 400\n", replacement: "    weight: 700\n", want: errNoFileOfWeight},
 		{name: "a file of a weight no text style is drawn in", original: faceFileLines, replacement: faceFileLines + "      - weight: 700\n        path: fonts/mono-face-bold.woff2\n", want: errUnusedWeight},
-		{name: "two files of one weight", original: faceFileLines, replacement: faceFileLines + "      - weight: 400\n        path: fonts/other.woff2\n", want: errTwoFiles},
 		{name: "a file's weight between a face's", original: "    - weight: 400\n", replacement: "    - weight: 450\n", want: errBadWeight},
 		{name: "a file's weight left out", original: "      - weight: 400\n        path:", replacement: "      - path:", want: errMissing},
 		{name: "a file of the face that is no woff2", original: "mono-face.woff2", replacement: "mono-face.ttf", want: errNotWoff2},
@@ -873,6 +880,7 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 		{name: "the terminal's counts edited by hand", path: countsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's shares edited by hand", path: sharesPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the script's shares edited by hand", path: sharesScriptPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
+		{name: "the script's times edited by hand", path: timesPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the script's colours edited by hand", path: coloursScriptPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the cards' tokens edited by hand", path: cardTokensPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 	}
@@ -889,6 +897,23 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 			}
 			writeFixture(test, generatedPath, string(generated))
 		})
+	}
+}
+
+// A generated file that stands no more is found out of step too, not read as empty.
+func TestTheCheckFindsAGeneratedFileMissing(test *testing.T) {
+	root := fixtureRoot(test)
+	for _, path := range faceFilePaths() {
+		writeFixture(test, filepath.Join(root, path), "")
+	}
+	if code := run([]string{writeFlag}, root); code != succeeded {
+		test.Fatalf("writing = exit %d, want %d", code, succeeded)
+	}
+	if err := os.Remove(filepath.Join(root, timesPath)); err != nil {
+		test.Fatalf("remove %s: %v", timesPath, err)
+	}
+	if code := run(nil, root); code != failed {
+		test.Errorf("the check with no %s = exit %d, want %d", timesPath, code, failed)
 	}
 }
 

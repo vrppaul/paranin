@@ -16,24 +16,22 @@ import (
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // Where the fixtures live, from the module's root, the file the root is known by, and who may write a changed file of
 // a copy and a folder made in it
 const (
-	contentFromRoot = "internal/content/testdata/content"
-	buildFromRoot   = "internal/assets/testdata/build"
-	cardsFromRoot   = "internal/assets/testdata/cards"
-	moduleFile      = "go.mod"
-	fileMode        = 0o600
-	folderMode      = 0o700
+	moduleFile = "go.mod"
+	fileMode   = 0o600
+	folderMode = 0o700
 )
 
 // ContentFolder is the folder of the fixture content: a profile, the site's words, a post published and a draft, and
 // a series.
 func ContentFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), contentFromRoot)
+	return filepath.Join(moduleRoot(test), fixed.ContentFolder)
 }
 
 // BuildFolder is the folder of the build's fixture: a manifest naming the site's entry, the chunks it imports, two
@@ -41,14 +39,14 @@ func ContentFolder(test *testing.T) string {
 // lazily; the file each was built into, with the stylesheets each imports and a font the entry's stylesheet loads; and
 // the widget's props' schema, as the build writes it from web/tests/widgets/ReadingPace.props.ts.
 func BuildFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), buildFromRoot)
+	return filepath.Join(moduleRoot(test), fixed.BuildFolder)
 }
 
 // CardsFolder is the folder of the cards' fixture: a manifest naming a card of each page of the fixture content that a
 // preview shows, at the fixture's day and after, the résumé's a file of its own and every other page's one file they
 // share; and a file the manifest names not.
 func CardsFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), cardsFromRoot)
+	return filepath.Join(moduleRoot(test), fixed.CardsFolder)
 }
 
 // InModule is a path from the module's root made whole, for a test that reads a folder of the repository itself, as the
@@ -57,20 +55,6 @@ func CardsFolder(test *testing.T) string {
 //wrapper:names a path of the repository a test reads, whatever folder go test runs it in
 func InModule(test *testing.T, fromRoot string) string {
 	return filepath.Join(moduleRoot(test), fromRoot)
-}
-
-// The year and the day of the month the tests draw on, in November
-const (
-	dayYear       = 2026
-	dayOfTheMonth = 23
-)
-
-// Day is the day the tests draw on, a TUI's session opening and the page's career line, the fixture's role still
-// held running to it, and read the site on, after the fixture's post, and every post a test dates, has come out.
-//
-//wrapper:names the one day every test draws on
-func Day() time.Time {
-	return time.Date(dayYear, time.November, dayOfTheMonth, 0, 0, 0, 0, time.UTC)
 }
 
 // Site is the site of a snapshot, at the address its profile gives.
@@ -104,7 +88,7 @@ func LatestPost(slug string, daysBefore int) document.LatestPost {
 		Title: []document.Span{document.Text{Text: slug}}, Lead: nil, Part: nil, Series: nil,
 		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil,
 	}
-	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
+	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: fixed.Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
 }
 
 // TabPhrases are the phrases of a document a face that shows it tab by tab (document.TabsOf) must show, as the page

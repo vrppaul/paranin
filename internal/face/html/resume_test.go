@@ -10,6 +10,7 @@ import (
 	xhtml "golang.org/x/net/html"
 
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -133,7 +134,7 @@ func TestTheFirstScreenEndsWithTheLatestPosts(test *testing.T) {
 
 // daysBeforeTheTestsDay is the day a number of days before the tests' day, as a page's moment writes it.
 func daysBeforeTheTestsDay(days int) string {
-	return fixtures.Day().AddDate(0, 0, -days).Format(time.DateOnly)
+	return fixed.Day().AddDate(0, 0, -days).Format(time.DateOnly)
 }
 
 // The brief is headed by the first way to reach the author: a link that writes to its mailbox, by the address; an

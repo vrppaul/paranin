@@ -11,17 +11,16 @@ export const DRAWN_PATHS = ["/", "/experience", "/nothing", "/p/tidy-tool", "/bl
 /** A path of the site the tests draw. */
 export type DrawnPath = (typeof DRAWN_PATHS)[number];
 
-// How scripts/pages names the file of a page: the root's is the index, every file ends in .html
-const ROOT_FILE = "index";
-const FILE_ENDING = ".html";
-
-/** The file scripts/pages writes the page of a path to, in the folder it draws into. */
-function fileOf(path: string): string {
-  const name = path.replace(/^\/+|\/+$/g, "");
-  return `${name === "" ? ROOT_FILE : name}${FILE_ENDING}`;
-}
+// What scripts/pages writes beside the pages: the file of each path, by the path
+const MANIFEST_FILE = "manifest.json";
 
 /** The page the server drew for a path of the fixture site, as a browser was served it. */
 export function drawnPage(path: DrawnPath): string {
-  return readFileSync(join(inject("pagesFolder"), fileOf(path)), "utf8");
+  const folder = inject("pagesFolder");
+  const files = JSON.parse(readFileSync(join(folder, MANIFEST_FILE), "utf8")) as Record<string, string>;
+  const file = files[path];
+  if (file === undefined) {
+    throw new Error(`scripts/pages drew no page for ${path}`);
+  }
+  return readFileSync(join(folder, file), "utf8");
 }

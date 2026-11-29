@@ -13,6 +13,7 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -152,7 +153,7 @@ func TestAFeedAndItsPostsKeepTheirNamesWhereverTheyMove(test *testing.T) {
 
 // feedsOf are the feeds of a snapshot's site as the public reads it on the tests' day: the blog's, and its series'.
 func feedsOf(snapshot *content.Snapshot) []compose.Feed {
-	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Own.Feeds
+	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Own.Feeds
 }
 
 // namesOf are the ids of the blog's feed of a snapshot's site, its own and then its posts'.
@@ -207,7 +208,7 @@ type readSitemap struct {
 func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := fixtures.Site(snapshot)
-	composed := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false})
+	composed := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false})
 	var read readSitemap
 	if err := xml.Unmarshal([]byte(Sitemap(composed.IndexedPages(), site)), &read); err != nil {
 		test.Fatalf("the sitemap reads as no XML: %v", err)

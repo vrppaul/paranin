@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -82,7 +83,7 @@ func postTranslatedBlog(test *testing.T) postTranslated {
 	snapshot := fixtures.LoadedContent(test)
 	// the fixture is translated into Russian alone
 	blog := siteOnTheDay(snapshot).Translations[0]
-	writer := NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), blog.Frame, fixtures.Day())
+	writer := NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), blog.Frame, fixed.Day())
 	return postTranslated{blog: blog, writer: writer}
 }
 

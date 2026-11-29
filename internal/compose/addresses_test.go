@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/content"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -84,7 +85,7 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 				test.Fatalf("load the fixture changed: %v", err)
 			}
 			var clashes AddressClashes
-			errors.As(Check(snapshot, fixtures.Day()), &clashes)
+			errors.As(Check(snapshot, fixed.Day()), &clashes)
 			paths := []string{}
 			for _, clash := range clashes {
 				paths = append(paths, clash.Path)
@@ -166,7 +167,7 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 				test.Fatalf("load the fixture with the body %q: %v", testCase.body, err)
 			}
 			var faults content.Faults
-			errors.As(Check(snapshot, fixtures.Day()), &faults)
+			errors.As(Check(snapshot, fixed.Day()), &faults)
 			got := []faultSpot{}
 			for _, fault := range faults {
 				got = append(got, faultSpot{file: fault.File, line: fault.Line, kind: fault.Kind})

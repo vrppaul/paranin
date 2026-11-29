@@ -8,6 +8,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -71,7 +72,7 @@ func TestEachPageHasItsRecord(test *testing.T) {
 		},
 		{name: "an unlisted part of a series", snapshot: changedFixture(test, fixturePostUnlisted), audience: publicOnTheDay(), page: post, want: unlistedPart},
 		{
-			name: "a draft its author reads", snapshot: snapshot, audience: Audience{At: fixtures.Day(), Drafts: true}, page: document.PostPage(samplePostSlug),
+			name: "a draft its author reads", snapshot: snapshot, audience: Audience{At: fixed.Day(), Drafts: true}, page: document.PostPage(samplePostSlug),
 			want: PostRecord{
 				Title: "Notes on tools", Description: "The tools a writer keeps.", Page: document.PostPage(samplePostSlug),
 				Published: time.Time{}, VersionOut: time.Time{}, Author: author, Language: "en", Tags: nil, Series: nil,

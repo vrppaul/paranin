@@ -8,6 +8,7 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -41,7 +42,7 @@ type framedPage struct {
 // ownManual is the manual's own words in the site's own language, as the fixture writes them.
 func ownManual(test *testing.T) compose.ManualWords {
 	test.Helper()
-	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixtures.Day(), Drafts: false}).Own.Frame.Manual
+	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixed.Day(), Drafts: false}).Own.Frame.Manual
 }
 
 // manualHolds tells a manual that holds a phrase: its lines may break inside the phrase, and a section's title
@@ -55,7 +56,7 @@ func manualHolds(text, phrase string) bool {
 // résumé and its projects, the posts, its draft among them, their older versions, and the blog's list in each
 // grouping, in every language, each with the manual's own words in its language.
 func textPages(snapshot *content.Snapshot) []framedPage {
-	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: true})
+	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: true})
 	pages := framedPages(compose.DocumentsOf(site.Pages), site.Own.Frame.Manual)
 	for _, blog := range site.Blogs() {
 		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), blog.Versions, blog.Lists), blog.Frame.Manual)...)
@@ -76,7 +77,7 @@ func framedPages(documents []document.Document, manual compose.ManualWords) []fr
 // and to the list of all projects.
 func TestAProjectsEndLeadsToTheOtherProjectsInEachFormat(test *testing.T) {
 	snapshot := fixtures.WithTwoProjectPages(test)
-	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false})
+	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false})
 	project := fixtures.DocumentOf(test, compose.DocumentsOf(site.Pages), document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""})
 	leadsTo := []document.Page{{Kind: document.PageProject, Slug: "tame-tool", Tab: ""}, {Kind: document.PageResume, Slug: "", Tab: "projects"}}
 	for _, written := range formats() {
@@ -94,7 +95,7 @@ func TestAProjectsEndLeadsToTheOtherProjectsInEachFormat(test *testing.T) {
 // A tab filtered by a technology keeps the roles that worked with it alone, in each format.
 func TestAFilteredTabKeepsTheRolesThatWorkedWithTheTechnology(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	views := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Pages[0].Views
+	views := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Pages[0].Views
 	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
 	const (
 		withDocker    = "Northwind"
@@ -114,7 +115,7 @@ func TestAFilteredTabKeepsTheRolesThatWorkedWithTheTechnology(test *testing.T) {
 // A list filtered by a tag leads to the posts it keeps, in each format, at the address that format serves them at.
 func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Own.Filtered
+	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Own.Filtered
 	page := document.PageOf(document.PageBlog).FilteredBy("reading")
 	kept := document.PostPage("reading-slowly")
 	for _, written := range formats() {
@@ -130,7 +131,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 // The index, llms.txt, leads to every page it lists, at the address of its markdown.
 func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Index
+	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Index
 	text := Markdown(index, fixtures.Site(snapshot))
 	listings := listingsOf(index.Blocks)
 	if len(listings) == 0 {
@@ -161,7 +162,7 @@ func listingsOf(blocks []document.Block) []document.Listing {
 // document holds, found as each format writes them.
 func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Own.Filtered
+	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Own.Filtered
 	pages, site := slices.Concat(textPages(snapshot), framedPages(filtered, ownManual(test))), fixtures.Site(snapshot)
 	for _, written := range formats() {
 		for _, page := range pages {
@@ -179,7 +180,7 @@ func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 // lists, by its title and its line.
 func TestEveryPhraseOfTheIndexReachesItsMarkdown(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Index
+	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false}).Index
 	text := Markdown(index, fixtures.Site(snapshot))
 	for _, phrase := range document.Phrases(index) {
 		if !strings.Contains(text, phrase) {

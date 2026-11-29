@@ -6,6 +6,7 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -53,13 +54,13 @@ func unlistedPost(test *testing.T) compose.Composed {
 //
 //wrapper:names the one site every test of the page draws
 func siteOnTheDay(snapshot *content.Snapshot) compose.Site {
-	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false})
+	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: false})
 }
 
 // fixtureWriter writes the pages of the fixture's site, with the build's fixture and the fixture's words.
 func fixtureWriter(test *testing.T) PageWriter {
 	snapshot := fixtures.LoadedContent(test)
-	return NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), siteOnTheDay(snapshot).Own.Frame, fixtures.Day())
+	return NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), siteOnTheDay(snapshot).Own.Frame, fixed.Day())
 }
 
 // composedOf is a page of the fixture among those compose made, its document and its record.

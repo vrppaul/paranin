@@ -14,6 +14,7 @@ import (
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -148,7 +149,7 @@ func TestAPageNotIndexedNamesNoAddress(test *testing.T) {
 	lists := slices.Concat(site.Own.Lists, site.Own.Filtered)
 	writer := fixtureWriter(test)
 	unlisted, published := unlistedPost(test), fixturePost(test)
-	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixtures.Day(), Drafts: true})
+	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixed.Day(), Drafts: true})
 	draft := composedOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
 	const (
 		listAddress   = "https://example.test/blog"
@@ -272,7 +273,7 @@ func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 	resume := composedOf(test, site.Pages, document.PageOf(document.PageResume))
 	published, unlisted := fixturePost(test), unlistedPost(test)
 	undated := document.Document{Head: fixtures.HeadOf(document.PostPage("undated"), textOf("Undated")), Blocks: nil}
-	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixtures.Day(), Drafts: true})
+	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixed.Day(), Drafts: true})
 	draft := composedOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
 	cases := []struct {
 		name         string

@@ -11,6 +11,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/content"
+	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
@@ -156,12 +157,12 @@ func TestADerivedValueIsWorkedOutOnceForEachSnapshot(test *testing.T) {
 	}
 	counter := &workCounter{times: 0, lapses: time.Time{}}
 	names := Derive(store, counter.name)
-	first, again := names.Current(fixtures.Day()), names.Of(store.Current(), fixtures.Day())
+	first, again := names.Current(fixed.Day()), names.Of(store.Current(), fixed.Day())
 	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: Mira Other")
 	if err := store.Reload(); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
-	reloaded := names.Current(fixtures.Day())
+	reloaded := names.Current(fixed.Day())
 	if first != "Mira Example" || again != first || reloaded != "Mira Other" || counter.times != 2 {
 		test.Errorf("values %q, %q, then %q after a reload, worked out %d times; want %q twice, then %q, worked out twice",
 			first, again, reloaded, counter.times, "Mira Example", "Mira Other")
@@ -175,10 +176,10 @@ func TestADerivedValueIsWorkedOutAgainOnceLapsed(test *testing.T) {
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	lapse := fixtures.Day().Add(time.Hour)
+	lapse := fixed.Day().Add(time.Hour)
 	counter := &workCounter{times: 0, lapses: lapse}
 	names := Derive(store, counter.name)
-	names.Current(fixtures.Day())
+	names.Current(fixed.Day())
 	names.Current(lapse.Add(-time.Minute))
 	beforeLapse := counter.times
 	counter.lapses = time.Time{}
@@ -199,14 +200,14 @@ func TestAValueOfTheContentAloneLapsesWithItsSnapshot(test *testing.T) {
 	}
 	counter := &workCounter{times: 0, lapses: time.Time{}}
 	names := DeriveFromContent(store, counter.contentName)
-	names.Current(fixtures.Day())
-	names.Current(fixtures.Day().AddDate(1, 0, 0))
+	names.Current(fixed.Day())
+	names.Current(fixed.Day().AddDate(1, 0, 0))
 	beforeReload := counter.times
 	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: Mira Other")
 	if err := store.Reload(); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
-	reloaded := names.Current(fixtures.Day())
+	reloaded := names.Current(fixed.Day())
 	if beforeReload != 1 || counter.times != 2 || reloaded != "Mira Other" {
 		test.Errorf("worked out %d times before a reload and %d times after it, %q; want once, then twice, %q",
 			beforeReload, counter.times, reloaded, "Mira Other")

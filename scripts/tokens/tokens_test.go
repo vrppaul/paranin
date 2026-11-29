@@ -388,18 +388,21 @@ func TestEachTimeReachesThePagesScriptInMilliseconds(test *testing.T) {
 	}
 }
 
-// Each colour reaches the page's script, which draws on a canvas, in an object of each theme, the page's own colour
-// first: its value #rrggbb, named as a script names a property.
+// Each colour reaches the page's script, which draws on a canvas, in an object of each theme: its value #rrggbb in the
+// theme's own object, named as a script names a property.
 func TestEachColourReachesThePagesScriptInEachTheme(test *testing.T) {
 	cases := []struct {
 		name   string
 		tokens string
+		theme  string
 		want   string
 	}{
-		{name: "the page's own colour", tokens: fixtureTokens, want: "background: \"#000000\","},
-		{name: "a colour in the light theme", tokens: fixtureTokens, want: "accent: \"#ffffff\","},
-		{name: "a colour in the dark theme", tokens: fixtureTokens, want: "accent: \"#ff8700\","},
-		{name: "a colour of two words", tokens: strings.ReplaceAll(fixtureTokens, ": accent\n", ": on_accent\n"), want: "    onAccent: \"#ff8700\",\n"},
+		{name: "the page's own colour in the light theme", tokens: fixtureTokens, theme: "light", want: "background: \"#000000\","},
+		{name: "the page's own colour in the dark theme", tokens: fixtureTokens, theme: "dark", want: "background: \"#000000\","},
+		{name: "a colour in the light theme", tokens: fixtureTokens, theme: "light", want: "text: \"#767676\","},
+		{name: "a colour in the dark theme", tokens: fixtureTokens, theme: "dark", want: "text: \"#000000\","},
+		{name: "a colour with a value of its own in the dark theme", tokens: fixtureTokens, theme: "dark", want: "accent: \"#ff8700\","},
+		{name: "a colour of two words", tokens: strings.ReplaceAll(fixtureTokens, ": accent\n", ": on_accent\n"), theme: "dark", want: "onAccent: \"#ff8700\","},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -407,11 +410,17 @@ func TestEachColourReachesThePagesScriptInEachTheme(test *testing.T) {
 			if err != nil {
 				test.Fatalf("readTokens = %v, want no fault", err)
 			}
-			if got := string(coloursScript(read)); !strings.Contains(got, testCase.want) {
-				test.Errorf("the colours' script = %q, want it to hold %q", got, testCase.want)
+			if got := themeObjectOf(string(coloursScript(read)), testCase.theme); !strings.Contains(got, testCase.want) {
+				test.Errorf("the %s theme of the colours' script = %q, want it to hold %q", testCase.theme, got, testCase.want)
 			}
 		})
 	}
+}
+
+// themeObjectOf is the object a colours' script writes a theme's colours in, from its name to its closing brace.
+func themeObjectOf(script, theme string) string {
+	opening := strings.Index(script, theme+": {")
+	return script[opening : opening+strings.Index(script[opening:], "}")]
 }
 
 // The page's face reaches the cards' template by its first family; each colour in the dark theme, the one the cards

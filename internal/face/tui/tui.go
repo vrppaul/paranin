@@ -269,7 +269,7 @@ func (model Model) toggled(role roleKey) Model {
 	model.positions[model.chosen].link = stoodOn
 	model = model.withLinksPlaced().clamped()
 	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	model.drawn.tabs[model.chosen].paintedTab = model.paintedTab(model.chosen)
+	model.drawn.tabs[model.chosen].paintedTab = model.paintedTab(model.chosen, model.incsearch())
 	return model
 }
 
@@ -277,9 +277,9 @@ func (model Model) toggled(role roleKey) Model {
 // and colours.
 func (model Model) repainted() Model {
 	model.paint = paintFor(model.terminal.theme, model.terminal.profile)
-	painted := make([]paintedTab, 0, len(model.tabs))
+	painted, typing := make([]paintedTab, 0, len(model.tabs)), model.incsearch()
 	for place := range model.tabs {
-		painted = append(painted, model.paintedTab(place))
+		painted = append(painted, model.paintedTab(place, typing))
 	}
 	model.drawn = model.drawnScreen(painted)
 	return model.clamped()
@@ -288,15 +288,16 @@ func (model Model) repainted() Model {
 // repaintedChosen is the model with the chosen tab's page painted again, for the search it marks.
 func (model Model) repaintedChosen() Model {
 	model.drawn.tabs = slices.Clone(model.drawn.tabs)
-	model.drawn.tabs[model.chosen].paintedPage = model.paintedPage(model.chosen)
+	model.drawn.tabs[model.chosen].paintedPage = model.paintedPage(model.chosen, model.incsearch())
 	return model
 }
 
 // repaintedPages is the model with every tab's page painted again, for the search they mark.
 func (model Model) repaintedPages() Model {
 	model.drawn.tabs = slices.Clone(model.drawn.tabs)
+	typing := model.incsearch()
 	for place := range model.drawn.tabs {
-		model.drawn.tabs[place].paintedPage = model.paintedPage(place)
+		model.drawn.tabs[place].paintedPage = model.paintedPage(place, typing)
 	}
 	return model.clamped()
 }

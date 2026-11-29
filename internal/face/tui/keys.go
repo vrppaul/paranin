@@ -3,10 +3,8 @@ package tui
 import (
 	"strconv"
 	"unicode"
-	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // The keys a reader presses, as Bubble Tea names them
@@ -37,55 +35,6 @@ const (
 	escapeKey        = "esc"
 	enterKey         = "enter"
 	backspaceKey     = "backspace"
-)
-
-// The most code points the line typed after a slash or a colon holds: far past any place, command or search here,
-// and few enough that the work each key does on the line stays small however long a session types.
-const typedLimit = 256
-
-// mode is what the keys do, with what the keys pressed so far leave pending in it: move through the page, type a
-// search, type a command, or close the window of keys.
-//
-//sumtype:decl
-type mode interface {
-	mode()
-}
-
-// normalMode moves through the page and between tabs; topPending is whether a first g waits for its second.
-type normalMode struct {
-	topPending bool
-}
-
-// searchMode types a search after the slash: what is typed, and the line the chosen tab's page stood at when the
-// reader typed the slash, which what they type seeks its first match from, and the page goes back to while what is
-// typed matches nothing and once the reader leaves the search line unconfirmed.
-type searchMode struct {
-	typed   string
-	begunAt int
-}
-
-// commandMode types a place to go to, or a command, after the colon: the line as it stands, and what Tab goes round
-// for it.
-type commandMode struct {
-	typed      string
-	completion completionState
-}
-
-// keysMode shows the window of keys, which the next key closes.
-type keysMode struct{}
-
-func (normalMode) mode()  {}
-func (searchMode) mode()  {}
-func (commandMode) mode() {}
-func (keysMode) mode()    {}
-
-// lineEdit is what a key does to the line the reader types: nothing, a change to it, or leaving it.
-type lineEdit int
-
-const (
-	lineKept lineEdit = iota
-	lineChanged
-	lineLeft
 )
 
 // action is what a key does in normal mode. No number before a key counts it, as the page's vim keys take none.
@@ -147,36 +96,6 @@ func (model Model) pressed(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return model.normalKey(typing, key.String())
 	}
 	return model, nil
-}
-
-// edited is the line the reader types after a key, and what the key did to it: a letter a terminal shows as it is
-// adds itself, up to the line's limit, a backspace takes the last letter back, whole as the terminal shows it, and
-// Esc, Ctrl+C, as in Neovim, or a backspace on nothing leaves the line. Anything else, a control character among it,
-// is passed over, so it never reaches the screen.
-func edited(typing string, key tea.KeyPressMsg) (string, lineEdit) {
-	switch key.String() {
-	case escapeKey, interruptKey:
-		return typing, lineLeft
-	case backspaceKey:
-		if typing == "" {
-			return typing, lineLeft
-		}
-		return withoutLastLetter(typing), lineChanged
-	}
-	if !printable(key.Text) || utf8.RuneCountInString(typing)+utf8.RuneCountInString(key.Text) > typedLimit {
-		return typing, lineKept
-	}
-	return typing + key.Text, lineChanged
-}
-
-// withoutLastLetter is a text with its last letter, a grapheme cluster of one code point or more, taken off.
-func withoutLastLetter(text string) string {
-	lastStart := 0
-	for rest := text; rest != ""; {
-		letter, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
-		lastStart, rest = len(text)-len(rest), rest[len(letter):]
-	}
-	return text[:lastStart]
 }
 
 // normalKey is the model after a key in normal mode: a digit choosing its tab, a first g, or a key's action.

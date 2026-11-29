@@ -26,35 +26,40 @@ const (
 // The columns the terminal's cursor takes on the command line, after what is typed
 const cursorWidth = 1
 
-// commandLine is the command line as the keys leave it, over the footer as Neovim's stands with no row of its own:
+// commandRow is the command line as the keys leave it, over the footer as Neovim's stands with no row of its own:
 // the row painted, nothing where it does not show; and where the reader types on it, the column what is typed ends
 // at, which the menu over it stands by, and the terminal's cursor.
-type commandLine struct {
+type commandRow struct {
 	row      string
 	typedEnd int
 	cursor   *tea.Cursor
 }
 
-// commandLine is the command line while the reader types after a slash or a colon; or, where they type nothing,
-// what the last key said, alone on the row, so it has the row's whole width; or nothing.
-func (model Model) commandLine() commandLine {
+// commandRow is the command line while the reader types after a slash or a colon; or, where they type nothing, what
+// the last key said.
+func (model Model) commandRow() commandRow {
 	switch typing := model.mode.(type) {
 	case searchMode:
-		return model.typedLine(searchMark, typing.typed, model.searchHints())
+		return model.typedRow(searchMark, typing.typed, model.searchHints())
 	case commandMode:
-		return model.typedLine(commandKey, typing.typed, commandHints(typing.completion))
+		return model.typedRow(commandKey, typing.typed, typing.completion.hints())
 	case normalMode, keysMode:
 	}
+	return model.saidRow(model.said)
+}
+
+// saidRow is the command line saying what a key said, alone on the row, so it has the row's whole width; or nothing.
+func (model Model) saidRow(message commandMessage) commandRow {
 	margin := model.drawn.footer.place.margin
 	// what is said longer than the row, a long value copied, is cut at its right margin with the mark that says so
-	said := piece{text: ansi.Truncate(model.said.text, model.frame.width-sides*margin, cutMark), part: partSaid}
-	if model.said.failed {
+	said := piece{text: ansi.Truncate(message.text, model.frame.width-sides*margin, cutMark), part: partSaid}
+	if message.failed {
 		said.part = partFailure
 	}
 	if said.text == "" {
-		return commandLine{row: "", typedEnd: 0, cursor: nil}
+		return commandRow{row: "", typedEnd: 0, cursor: nil}
 	}
-	return commandLine{row: model.paint.panelLine([]piece{said}, nil, margin, model.frame.width), typedEnd: 0, cursor: nil}
+	return commandRow{row: model.paint.panelLine([]piece{said}, nil, margin, model.frame.width), typedEnd: 0, cursor: nil}
 }
 
 // searchHints are what the command line names at its right while the reader types a search: which of how many
@@ -69,21 +74,11 @@ func (model Model) searchHints() []piece {
 	return append([]piece{{text: count, part: partCount}, {text: strings.Repeat(space, countGap), part: partPanel}}, hints...)
 }
 
-// commandHints are what the command line names at its right while the reader types a place or a command: Tab where
-// there are places to go round, then what Enter and Esc do.
-func commandHints(completion completionState) []piece {
-	hints := []hint{{key: enterMark, does: goHint}, {key: escapeKey, does: cancelHint}}
-	if len(completion.listed) > 0 {
-		hints = append([]hint{{key: tabKey, does: nextHint}}, hints...)
-	}
-	return hintPieces(hints)
-}
-
-// typedLine is the command line as the reader types on it after a mark, the keys it names at its right where they
+// typedRow is the command line as the reader types on it after a mark, the keys it names at its right where they
 // fit beside what is typed, and the terminal's own cursor after what they typed, held within the screen: a bar the
 // terminal blinks, so the program writes nothing to blink it and an idle session's timeout still runs out, in the
 // accent where the terminal shows many colours; none where the screen has no row for it.
-func (model Model) typedLine(mark, typed string, hints []piece) commandLine {
+func (model Model) typedRow(mark, typed string, hints []piece) commandRow {
 	margin := model.drawn.footer.place.margin
 	opening := []piece{{text: mark, part: partCommandMark}}
 	room := model.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
@@ -95,10 +90,10 @@ func (model Model) typedLine(mark, typed string, hints []piece) commandLine {
 	end := margin + piecesWidth(opening) + shownWidth
 	line, lineShown := model.frame.commandRow()
 	if !lineShown {
-		return commandLine{row: row, typedEnd: end, cursor: nil}
+		return commandRow{row: row, typedEnd: end, cursor: nil}
 	}
 	position := tea.Position{X: max(min(end, model.frame.width-cursorWidth), 0), Y: line}
-	return commandLine{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: model.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
+	return commandRow{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: model.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
 }
 
 // shownTyping is the end of what is typed that fits in the room, from a whole letter, and how wide it is.

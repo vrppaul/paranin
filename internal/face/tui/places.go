@@ -3,7 +3,6 @@ package tui
 import (
 	"iter"
 	"maps"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -141,20 +140,6 @@ func handedOn(places []place, keeps, yield func(place) bool) bool {
 // kept keeps every place handed on, as the tabs and a page's own are, each name once already (shownPlacesOf).
 func kept(place) bool {
 	return true
-}
-
-// placesFor are the places Tab goes round for what is typed while a tab is chosen, as completions: before anything
-// is typed, those offered idle; after, every place whose name starts with what is typed; never the tab chosen, where
-// the reader already is.
-func (model Model) placesFor(chosen int, typed string) []completion {
-	listed := []completion{}
-	for known := range model.places.from(chosen) {
-		if known.tab == chosen || !strings.HasPrefix(known.name, typed) || typed == "" && !known.offeredIdle {
-			continue
-		}
-		listed = append(listed, completion{written: known.name, name: known.name, kind: known.kind, goes: known.act})
-	}
-	return listed
 }
 
 // placeNamed is the place of a name from the tab chosen, and whether there is one.

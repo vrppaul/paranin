@@ -284,11 +284,11 @@ func (model Model) windowed() Model {
 	// a tab laid out anew, for a size other than the one its reader left it at, holds their link at another place or
 	// not at all
 	model = model.clamped().withLinksPlaced()
-	painted := make([]paintedTab, 0, len(tabs))
+	painted, typing := make([]paintedTab, 0, len(tabs)), model.incsearch()
 	for place := range tabs {
 		kept, isReused := reused[place]
 		if !isReused {
-			kept = model.paintedTab(place)
+			kept = model.paintedTab(place, typing)
 		}
 		painted = append(painted, kept)
 	}

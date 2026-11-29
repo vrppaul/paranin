@@ -80,16 +80,15 @@ func (model Model) endSearch() (Model, tea.Cmd) {
 // typedInSearch is the model after a key while the reader types a search: Enter searches; any other key edits the
 // line, or leaves it unsought.
 func (model Model) typedInSearch(typing searchMode, key tea.KeyPressMsg) Model {
-	if key.String() == enterKey {
-		return model.searched(typing)
-	}
-	typed, edit := edited(typing.typed, key)
+	typing, edit := typing.key(key)
 	switch edit {
 	case lineChanged:
-		model.mode = searchMode{typed: typed, begunAt: typing.begunAt}
+		model.mode = typing
 		return model.retyped(typing.begunAt)
 	case lineLeft:
 		return model.searchLeft(typing.begunAt)
+	case lineEntered:
+		return model.searched(typing)
 	case lineKept:
 	}
 	return model
@@ -191,7 +190,7 @@ func (model Model) toMatch(choose func(matches []int) int) Model {
 func (model Model) renamed() Model {
 	drawn := model.drawn.tabs[model.chosen]
 	marks := drawn.marks
-	marks.named = model.namedMatchOf(model.chosen, drawn.matches)
+	marks.named = model.namedMatchOf(model.chosen, drawn.matches, model.incsearch())
 	changed := []int{}
 	for _, named := range []namedMatch{drawn.marks.named, marks.named} {
 		if named.occurrence != noMatch {
@@ -220,15 +219,29 @@ func matchCount(place, count int) string {
 	return matchOpening + strconv.Itoa(place+1) + matchOf + strconv.Itoa(count) + matchClosing
 }
 
-// markedQuery is the search a tab marks: what the reader types, on the chosen tab while they type it; the search
-// confirmed last everywhere else.
-func (model Model) markedQuery(place int) string {
+// incsearch is the search the reader types, as the chosen tab marks it while they type, as Neovim's incsearch does:
+// what is typed, the line the search began at, and whether they type one at all.
+type incsearch struct {
+	typed   string
+	begunAt int
+	on      bool
+}
+
+// incsearch is the search the mode types, off in any mode but the search's.
+func (model Model) incsearch() incsearch {
 	switch typing := model.mode.(type) {
 	case searchMode:
-		if place == model.chosen {
-			return typing.typed
-		}
+		return incsearch{typed: typing.typed, begunAt: typing.begunAt, on: true}
 	case normalMode, commandMode, keysMode:
+	}
+	return incsearch{typed: "", begunAt: 0, on: false}
+}
+
+// markedQuery is the search a tab marks: what the reader types, on the chosen tab while they type it; the search
+// confirmed last everywhere else.
+func (model Model) markedQuery(place int, typing incsearch) string {
+	if typing.on && place == model.chosen {
+		return typing.typed
 	}
 	return model.search.query
 }
@@ -281,13 +294,9 @@ func (named namedMatch) occurrenceOn(line int) int {
 
 // namedMatchOf is the match a tab's count names among its matches: on the chosen tab while the reader types, the
 // first at or after the line the search began at, as the line counts it; else the one the tab showed last.
-func (model Model) namedMatchOf(place int, matches []int) namedMatch {
-	switch typing := model.mode.(type) {
-	case searchMode:
-		if place == model.chosen {
-			return namedAt(matches, matchAtOrAfter(matches, typing.begunAt))
-		}
-	case normalMode, commandMode, keysMode:
+func (model Model) namedMatchOf(place int, matches []int, typing incsearch) namedMatch {
+	if typing.on && place == model.chosen {
+		return namedAt(matches, matchAtOrAfter(matches, typing.begunAt))
 	}
 	if place < len(model.search.shown) && model.search.shown[place].shown {
 		return namedAt(matches, model.search.shown[place].place)

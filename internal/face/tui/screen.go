@@ -245,18 +245,18 @@ func (model Model) drawnScreen(painted []paintedTab) drawnScreen {
 	}
 }
 
-// paintedTab paints a tab's page and what stays in sight over it.
-func (model Model) paintedTab(place int) paintedTab {
-	return paintedTab{paintedPage: model.paintedPage(place), stuck: model.stuckPaint(place)}
+// paintedTab paints a tab's page, as the search typed marks it, and what stays in sight over it.
+func (model Model) paintedTab(place int, typing incsearch) paintedTab {
+	return paintedTab{paintedPage: model.paintedPage(place, typing), stuck: model.stuckPaint(place)}
 }
 
 // paintedPage paints a tab's lines, each match of the search it marks marked, the one its count names apart, and on
 // a tab with links the link the keys stand on.
-func (model Model) paintedPage(place int) paintedPage {
+func (model Model) paintedPage(place int, typing incsearch) paintedPage {
 	laid := model.laid[place]
-	marked := markedLines(laid.lines, model.markedQuery(place))
+	marked := markedLines(laid.lines, model.markedQuery(place, typing))
 	matches := matchLines(marked)
-	marks := pageMarks{named: model.namedMatchOf(place, matches), pointed: model.pointedLink(place), split: laid.split, overLines: laid.overLines(), margin: laid.margin}
+	marks := pageMarks{named: model.namedMatchOf(place, matches, typing), pointed: model.pointedLink(place), split: laid.split, overLines: laid.overLines(), margin: laid.margin}
 	return paintedPage{lines: model.paint.tab(marked, model.frame, marks), marked: marked, matches: matches, marks: marks}
 }
 
@@ -283,13 +283,13 @@ func (model Model) screen() (string, *tea.Cursor) {
 	}
 	rows = append(rows, slices.Repeat([]string{under}, frame.under)...)
 	rows = append(rows, model.footerRow(drawn))
-	command := model.commandLine()
+	command := model.commandRow()
 	if row, shown := frame.commandRow(); shown && command.row != "" {
 		rows[row] = command.row
 	}
 	switch typing := model.mode.(type) {
 	case commandMode:
-		rows = model.withMenu(rows, command, typing.completion)
+		rows = typing.completion.withMenu(rows, command, model.frame, model.paint)
 	case keysMode:
 		rows = model.withKeys(rows)
 	case normalMode, searchMode:

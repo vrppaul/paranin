@@ -184,8 +184,8 @@ func TestATranslationMadeFromAnOlderTextIsStale(test *testing.T) {
 		warnings []placedFault
 	}{
 		{name: "made from the original as it stands", source: currentSource, stale: false, warnings: []placedFault{}},
-		{name: "made from a version a revision keeps", source: revisionSource, stale: true, warnings: []placedFault{{file: translationFile, field: "source", line: 0, kind: FaultStale}}},
-		{name: "made from a text kept nowhere", source: "en@000000000000", stale: true, warnings: []placedFault{{file: translationFile, field: "source", line: 0, kind: FaultStale}}},
+		{name: "made from a version a revision keeps", source: revisionSource, stale: true, warnings: []placedFault{{file: translationFile, field: "source", line: 6, kind: FaultStale}}},
+		{name: "made from a text kept nowhere", source: "en@000000000000", stale: true, warnings: []placedFault{{file: translationFile, field: "source", line: 6, kind: FaultStale}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -464,61 +464,61 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a link with a title", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: `Its [text](https://other.test "a title").`, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultLinkTitle}},
 		{name: "a reference to a control character", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its &#27;[2J text.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a reference to a control character in a link's address", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://other.test/&#27;).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
-		{name: "an escape in a field", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: "A \e[2J post"`, want: placedFault{file: samplePostFile, field: "title", line: 0, kind: FaultActedOnCharacter}},
+		{name: "an escape in a field", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: "A \e[2J post"`, want: placedFault{file: samplePostFile, field: "title", line: 3, kind: FaultActedOnCharacter}},
 		{name: "no front matter", sample: samplePost, file: samplePostFile, original: "---\nid: 3\n", replacement: "id: 3\n", want: placedFault{file: samplePostFile, field: "", line: 1, kind: FaultNoFrontMatter}},
 		{name: "front matter never closed", sample: samplePost, file: samplePostFile, original: "---\nA paragraph.", replacement: "A paragraph.", want: placedFault{file: samplePostFile, field: "", line: 1, kind: FaultUnclosedFrontMatter}},
 		{name: "a field no post has", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 3\nauthor: Mira", want: placedFault{file: samplePostFile, field: "", line: 0, kind: FaultMisshapen}},
-		{name: "a number another post has", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 1", want: placedFault{file: samplePostFile, field: "id", line: 0, kind: FaultNamedTwice}},
-		{name: "no number", sample: samplePost, file: samplePostFile, original: "id: 3\n", replacement: "", want: placedFault{file: samplePostFile, field: "id", line: 0, kind: FaultNotPositive}},
-		{name: "an empty title", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: ""`, want: placedFault{file: samplePostFile, field: "title", line: 0, kind: FaultEmpty}},
-		{name: "a title of two lines", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: "A sample\npost"`, want: placedFault{file: samplePostFile, field: "title", line: 0, kind: FaultNotOneLine}},
-		{name: "no description", sample: samplePost, file: samplePostFile, original: "description: What a sample says.\n", replacement: "", want: placedFault{file: samplePostFile, field: "description", line: 0, kind: FaultEmpty}},
-		{name: "a status of no kind", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: posted", want: placedFault{file: samplePostFile, field: "status", line: 0, kind: FaultNoneOfTheChoices}},
-		{name: "no status", sample: samplePost, file: samplePostFile, original: "status: published\n", replacement: "", want: placedFault{file: samplePostFile, field: "status", line: 0, kind: FaultNoneOfTheChoices}},
-		{name: "a published post with no date", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00\n", replacement: "", want: placedFault{file: samplePostFile, field: "published", line: 0, kind: FaultEmpty}},
-		{name: "a date with no zone", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00", want: placedFault{file: samplePostFile, field: "published", line: 0, kind: FaultNotAMoment}},
-		{name: "an update before the post", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00+01:00\nupdated: 2026-11-09", want: placedFault{file: samplePostFile, field: "updated", line: 0, kind: FaultTooEarly}},
-		{name: "an update of no date", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00+01:00\nupdated: soon", want: placedFault{file: samplePostFile, field: "updated", line: 0, kind: FaultNotADay}},
-		{name: "a tag in capitals", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ntags: [Reading]", want: placedFault{file: samplePostFile, field: "tags[0]", line: 0, kind: FaultNotASlug}},
-		{name: "a tag twice", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ntags: [reading, reading]", want: placedFault{file: samplePostFile, field: "tags[1]", line: 0, kind: FaultNamedTwice}},
-		{name: "a discussion over plain HTTP", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ndiscussions: [{site: Lobsters, address: \"http://lobsters.example.test/s/x\"}]", want: placedFault{file: samplePostFile, field: "discussions[0].address", line: 0, kind: FaultNotSecure}},
-		{name: "a discussion at no site", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ndiscussions: [{site: \"\", address: \"https://lobsters.example.test/s/x\"}]", want: placedFault{file: samplePostFile, field: "discussions[0].site", line: 0, kind: FaultEmpty}},
+		{name: "a number another post has", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 1", want: placedFault{file: samplePostFile, field: "id", line: 2, kind: FaultNamedTwice}},
+		{name: "no number", sample: samplePost, file: samplePostFile, original: "id: 3\n", replacement: "", want: placedFault{file: samplePostFile, field: "id", line: 2, kind: FaultNotPositive}},
+		{name: "an empty title", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: ""`, want: placedFault{file: samplePostFile, field: "title", line: 3, kind: FaultEmpty}},
+		{name: "a title of two lines", sample: samplePost, file: samplePostFile, original: "title: A sample post", replacement: `title: "A sample\npost"`, want: placedFault{file: samplePostFile, field: "title", line: 3, kind: FaultNotOneLine}},
+		{name: "no description", sample: samplePost, file: samplePostFile, original: "description: What a sample says.\n", replacement: "", want: placedFault{file: samplePostFile, field: "description", line: 2, kind: FaultEmpty}},
+		{name: "a status of no kind", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: posted", want: placedFault{file: samplePostFile, field: "status", line: 5, kind: FaultNoneOfTheChoices}},
+		{name: "no status", sample: samplePost, file: samplePostFile, original: "status: published\n", replacement: "", want: placedFault{file: samplePostFile, field: "status", line: 2, kind: FaultNoneOfTheChoices}},
+		{name: "a published post with no date", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00\n", replacement: "", want: placedFault{file: samplePostFile, field: "published", line: 2, kind: FaultEmpty}},
+		{name: "a date with no zone", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00", want: placedFault{file: samplePostFile, field: "published", line: 6, kind: FaultNotAMoment}},
+		{name: "an update before the post", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00+01:00\nupdated: 2026-11-09", want: placedFault{file: samplePostFile, field: "updated", line: 7, kind: FaultTooEarly}},
+		{name: "an update of no date", sample: samplePost, file: samplePostFile, original: "published: 2026-11-10T09:00+01:00", replacement: "published: 2026-11-10T09:00+01:00\nupdated: soon", want: placedFault{file: samplePostFile, field: "updated", line: 7, kind: FaultNotADay}},
+		{name: "a tag in capitals", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ntags: [Reading]", want: placedFault{file: samplePostFile, field: "tags[0]", line: 6, kind: FaultNotASlug}},
+		{name: "a tag twice", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ntags: [reading, reading]", want: placedFault{file: samplePostFile, field: "tags[1]", line: 6, kind: FaultNamedTwice}},
+		{name: "a discussion over plain HTTP", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ndiscussions: [{site: Lobsters, address: \"http://lobsters.example.test/s/x\"}]", want: placedFault{file: samplePostFile, field: "discussions[0].address", line: 6, kind: FaultNotSecure}},
+		{name: "a discussion at no site", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\ndiscussions: [{site: \"\", address: \"https://lobsters.example.test/s/x\"}]", want: placedFault{file: samplePostFile, field: "discussions[0].site", line: 6, kind: FaultEmpty}},
 		{name: "a slug in capitals", sample: samplePost, file: "posts/Sample-Post/post.en.md", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/Sample-Post", field: "", line: 0, kind: FaultNotASlug}},
 		{name: "a slug of digits alone", sample: samplePost, file: "posts/12/post.en.md", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/12", field: "", line: 0, kind: FaultNumberName}},
 		{name: "a translation into a language of no words", sample: samplePost, file: "posts/reading-slowly/post.de.md", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/reading-slowly/post.de.md", field: "", line: 0, kind: FaultNoWords}},
 		{name: "a translation of no original", sample: sampleTranslation, file: "posts/empty-post/post.ru.md", original: "title:", replacement: "title:", want: placedFault{file: "posts/empty-post/post.en.md", field: "", line: 0, kind: FaultUnreadable}},
 		{name: "a translation's number, the post's own", sample: sampleTranslation, file: translationFile, original: "title:", replacement: "id: 1\ntitle:", want: placedFault{file: translationFile, field: "", line: 0, kind: FaultMisshapen}},
-		{name: "a translation with no title", sample: sampleTranslation, file: translationFile, original: "title: Пример", replacement: `title: ""`, want: placedFault{file: translationFile, field: "title", line: 0, kind: FaultEmpty}},
-		{name: "a translation with no status", sample: sampleTranslation, file: translationFile, original: "status: published\n", replacement: "", want: placedFault{file: translationFile, field: "status", line: 0, kind: FaultNoneOfTheChoices}},
+		{name: "a translation with no title", sample: sampleTranslation, file: translationFile, original: "title: Пример", replacement: `title: ""`, want: placedFault{file: translationFile, field: "title", line: 2, kind: FaultEmpty}},
+		{name: "a translation with no status", sample: sampleTranslation, file: translationFile, original: "status: published\n", replacement: "", want: placedFault{file: translationFile, field: "status", line: 2, kind: FaultNoneOfTheChoices}},
 		{name: "a translation's heading of the title's level", sample: sampleTranslation, file: translationFile, original: "## Раздел", replacement: "# Раздел", want: placedFault{file: translationFile, field: "", line: 10, kind: FaultTitleLevel}},
 		{name: "raw HTML in a translation", sample: sampleTranslation, file: translationFile, original: "Его текст.", replacement: "<b>Его</b> текст.", want: placedFault{file: translationFile, field: "", line: 12, kind: FaultRawHTML}},
 		{name: "a translation's picture of no file", sample: sampleTranslation, file: translationFile, original: "Его текст.", replacement: "![Страница](missing.png)", want: placedFault{file: translationFile, field: "", line: 12, kind: FaultUnreadable}},
-		{name: "a translation with no source", sample: sampleTranslation, file: translationFile, original: sourceLine + "\n", replacement: "", want: placedFault{file: translationFile, field: "source", line: 0, kind: FaultEmpty}},
+		{name: "a translation with no source", sample: sampleTranslation, file: translationFile, original: sourceLine + "\n", replacement: "", want: placedFault{file: translationFile, field: "source", line: 2, kind: FaultEmpty}},
 		{
 			name: "a translation's source in its own language", sample: sampleTranslation, file: translationFile, original: "source: en@", replacement: "source: ru@",
-			want: placedFault{file: translationFile, field: "source", line: 0, kind: FaultNotASource},
+			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{
 			name: "a translation's source of a short hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "en@520f975",
-			want: placedFault{file: translationFile, field: "source", line: 0, kind: FaultNotASource},
+			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{
 			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "e77425251563",
-			want: placedFault{file: translationFile, field: "source", line: 0, kind: FaultNotASource},
+			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{name: "an original naming a source", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 3\n" + sourceLine, want: placedFault{file: samplePostFile, field: "", line: 0, kind: FaultMisshapen}},
 		{name: "a widget's file", sample: samplePost, file: "posts/reading-slowly/widgets/Cache.svelte", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/reading-slowly/widgets", field: "", line: 0, kind: FaultStrayFile}},
 		{name: "a file of no part of a post", sample: samplePost, file: "posts/reading-slowly/notes.txt", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/reading-slowly/notes.txt", field: "", line: 0, kind: FaultStrayFile}},
 		{name: "a post's folder with no post", sample: samplePost, file: "posts/empty-post/notes.txt", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/empty-post/post.en.md", field: "", line: 0, kind: FaultUnreadable}},
 		{name: "a file among the posts' folders", sample: samplePost, file: "posts/README.md", original: "id: 3", replacement: "id: 3", want: placedFault{file: "posts/README.md", field: "", line: 0, kind: FaultStrayFile}},
-		{name: "a series naming no post", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, no-such-post]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 0, kind: FaultNamesNothing}},
-		{name: "a post twice in a series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, notes-on-tools]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 0, kind: FaultNamedTwice}},
-		{name: "a post in two series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [reading-slowly]", want: placedFault{file: sampleSeriesFile, field: "posts[0]", line: 0, kind: FaultInOtherSeries}},
-		{name: "a series of no posts", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: []", want: placedFault{file: sampleSeriesFile, field: "posts", line: 0, kind: FaultEmpty}},
-		{name: "a series with no title", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: `title: ""`, want: placedFault{file: sampleSeriesFile, field: "title", line: 0, kind: FaultEmpty}},
-		{name: "a series with no line", sample: sampleSeries, file: sampleSeriesFile, original: "line: On the tools a writer keeps.\n", replacement: "", want: placedFault{file: sampleSeriesFile, field: "line", line: 0, kind: FaultEmpty}},
-		{name: "a part to come with no title", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools]\nto_come: [\"\"]", want: placedFault{file: sampleSeriesFile, field: "to_come[0]", line: 0, kind: FaultEmpty}},
-		{name: "an escape in a series", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: `title: "To\aols"`, want: placedFault{file: sampleSeriesFile, field: "title", line: 0, kind: FaultActedOnCharacter}},
+		{name: "a series naming no post", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, no-such-post]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 3, kind: FaultNamesNothing}},
+		{name: "a post twice in a series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, notes-on-tools]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 3, kind: FaultNamedTwice}},
+		{name: "a post in two series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [reading-slowly]", want: placedFault{file: sampleSeriesFile, field: "posts[0]", line: 3, kind: FaultInOtherSeries}},
+		{name: "a series of no posts", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: []", want: placedFault{file: sampleSeriesFile, field: "posts", line: 3, kind: FaultEmpty}},
+		{name: "a series with no title", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: `title: ""`, want: placedFault{file: sampleSeriesFile, field: "title", line: 1, kind: FaultEmpty}},
+		{name: "a series with no line", sample: sampleSeries, file: sampleSeriesFile, original: "line: On the tools a writer keeps.\n", replacement: "", want: placedFault{file: sampleSeriesFile, field: "line", line: 1, kind: FaultEmpty}},
+		{name: "a part to come with no title", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools]\nto_come: [\"\"]", want: placedFault{file: sampleSeriesFile, field: "to_come[0]", line: 4, kind: FaultEmpty}},
+		{name: "an escape in a series", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: `title: "To\aols"`, want: placedFault{file: sampleSeriesFile, field: "title", line: 1, kind: FaultActedOnCharacter}},
 		{name: "a field no series has", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: "title: Tools\nauthor: Mira", want: placedFault{file: sampleSeriesFile, field: "", line: 0, kind: FaultMisshapen}},
 		{name: "a series name in capitals", sample: sampleSeries, file: "series/Tools.yaml", original: "title: Tools", replacement: "title: Tools", want: placedFault{file: "series/Tools.yaml", field: "", line: 0, kind: FaultNotASlug}},
 		{name: "a series name of digits alone", sample: sampleSeries, file: "series/12.yaml", original: "title: Tools", replacement: "title: Tools", want: placedFault{file: "series/12.yaml", field: "", line: 0, kind: FaultNumberName}},
@@ -542,15 +542,15 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		},
 		{
 			name: "a series' translation with no title", sample: sampleSeriesTranslation, file: fixtureSeriesTranslation, original: "title: Чтение",
-			replacement: `title: ""`, want: placedFault{file: fixtureSeriesTranslation, field: "title", line: 0, kind: FaultEmpty},
+			replacement: `title: ""`, want: placedFault{file: fixtureSeriesTranslation, field: "title", line: 1, kind: FaultEmpty},
 		},
 		{
 			name: "a series' translation with no line", sample: sampleSeriesTranslation, file: fixtureSeriesTranslation,
-			original: "line: Как читатель удерживает прочитанное.\n", replacement: "", want: placedFault{file: fixtureSeriesTranslation, field: "line", line: 0, kind: FaultEmpty},
+			original: "line: Как читатель удерживает прочитанное.\n", replacement: "", want: placedFault{file: fixtureSeriesTranslation, field: "line", line: 1, kind: FaultEmpty},
 		},
 		{
 			name: "a series' translation's part to come with no title", sample: sampleSeriesTranslation, file: fixtureSeriesTranslation, original: "title: Чтение",
-			replacement: "title: Чтение\nto_come: [\"\"]", want: placedFault{file: fixtureSeriesTranslation, field: "to_come[0]", line: 0, kind: FaultEmpty},
+			replacement: "title: Чтение\nto_come: [\"\"]", want: placedFault{file: fixtureSeriesTranslation, field: "to_come[0]", line: 2, kind: FaultEmpty},
 		},
 		{
 			name: "a series' name of digits alone in a translation", sample: sampleSeriesTranslation, file: "series/12.ru.yaml", original: "title:",
@@ -607,12 +607,7 @@ func TestAFileBesideThePostsHoldsBackNoFaultOfWhatTheySay(test *testing.T) {
 	}
 }
 
-// placedOf is a fault as most tests read it: where it stands, by its field, or by its line where it names no field, and
-// its kind. The line of a fault at a field is held by TestAFaultAtAFieldNamesItsLine alone.
 func placedOf(fault Fault) placedFault {
-	if fault.Field != "" {
-		fault.Line = 0
-	}
 	return placedFault{file: fault.File, field: fault.Field, line: fault.Line, kind: fault.Kind}
 }
 
@@ -642,4 +637,10 @@ func kindsOf(node ast.Node) []ast.NodeKind {
 		kinds = append(kinds, kindsOf(child)...)
 	}
 	return kinds
+}
+
+// fieldPlacedOf is a fault as a test reads it where the fault stands at a field: its file, field and kind. The line of
+// a fault at a field is held by TestAFaultAtAFieldNamesItsLine alone.
+func fieldPlacedOf(fault Fault) placedFault {
+	return placedFault{file: fault.File, field: fault.Field, line: 0, kind: fault.Kind}
 }

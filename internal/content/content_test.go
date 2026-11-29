@@ -159,7 +159,7 @@ func TestACharacterAReaderWouldActOnIsAFaultAtItsField(test *testing.T) {
 func placedFaultsOf(faults Faults) []placedFault {
 	placed := make([]placedFault, 0, len(faults))
 	for _, fault := range faults {
-		placed = append(placed, placedOf(fault))
+		placed = append(placed, fieldPlacedOf(fault))
 	}
 	return placed
 }
@@ -496,7 +496,7 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == testCase.want }) {
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return fieldPlacedOf(fault) == testCase.want }) {
 				test.Errorf("faults with %q = %q, want one at %+v", testCase.replacement, faults, testCase.want)
 			}
 		})
@@ -521,7 +521,7 @@ func TestACatalogueIsNamedByItsLanguage(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, writtenFile(fixtureFolder(test), testCase.file, "about: About\n"))
 			want := placedFault{file: testCase.file, field: "", line: 0, kind: testCase.kind}
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == want }) {
+			if !slices.ContainsFunc(faults, func(fault Fault) bool { return fieldPlacedOf(fault) == want }) {
 				test.Errorf("faults with %s = %q, want one at %+v", testCase.file, faults, want)
 			}
 		})

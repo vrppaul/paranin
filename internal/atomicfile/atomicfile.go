@@ -1,5 +1,9 @@
-// Package atomicfile writes a file of a folder whole, so a reader of the folder meets the file as it was or as written,
-// never half written. It stands on nothing of ours: the parts that write a folder their own format reads share it.
+// Package atomicfile replaces a file of a folder whole: it writes the new text beside the file, then renames it over
+// the file, so a reader meets the file as it was or as written, never half written. A write that stops leaves its
+// leftover beside the file, which a reader of the folder must refuse or clean. A file that must never be replaced is
+// no concern of this package. It stands on nothing of ours: the parts that write a folder their own format reads share
+// it, and with it the modes of a written file and folder, which every writer of the repository's folders uses, the
+// replace among them.
 package atomicfile
 
 import (

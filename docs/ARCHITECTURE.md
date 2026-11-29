@@ -288,20 +288,30 @@ and web routes.
   splitting the code as `content` loads, which takes chroma out of
   `compose`, against this ADR; each host preparing its own, the code split
   twice.
-- **A document is a head and its blocks.** The head holds the page it is,
-  where it is one; the language it is written in; its title, a subtitle,
-  a place and a lead (the résumé's are the name, the title, where the
-  author lives, the headline); a description for the page's metadata; on
-  a project's page its project part (amended 2026-11-26, the owner's
-  word): what gets the project, a repository typed as its address and the
-  site's word for it, and each way to install it, the first under the
-  site's word and each later one under a note on when to take it; then
-  what tells about it, facts under the site's words, each where the
-  profile gives it: its stack, the language it is written in first, its
-  releases, a link to the newest and one to their history, and its
-  licence; on a post's page its
-  number, its tags as filters of the list, its description as its lead, and the version read, a
-  closed set (amended 2026-11-23): out, by when it came out, which each
+- **A document is a head and its blocks.** The head holds what every page has: the
+  page it is; the language it is written in; its title and its lead (the résumé's are
+  the name and the headline); and by the kind of page a part of its own, one of a
+  closed set (`HeadKind`, `//sumtype:decl`), so a face reads a head by a switch that
+  names every kind, and a new kind of page, as the contact page, is a fault in every
+  face until each says what it does with it. No kind holds a field another leaves
+  empty; what several kinds share, a face reads through the head's own methods
+  (`Subtitle`, `Description`, `Feeds`, `Languages`), which name every kind too.
+  A face that draws one kind of page, the post's or the blog's list, is handed its kind
+  beside the document by the one that made it (`compose.Headed`, `ComposedPost`,
+  `FeedPost`), never reading it off the head. `Page.Kind` names an address and
+  `Head.Kind` what the document holds; a test holds the two to one table of pairs.
+  The résumé's head holds a greeting before its title, a subtitle (the author's
+  title), a place (where the author lives), a description, the feeds a reader handed
+  the site's address finds, and the blog's latest posts. A project's holds its
+  tagline, a description and its project part (amended 2026-11-26, the owner's word):
+  what gets the project, a repository typed as its address and the site's word for
+  it, and each way to install it, the first under the site's word and each later one
+  under a note on when to take it; then what tells about it, facts under the site's
+  words, each where the profile gives it: its stack, the language it is written in
+  first, its releases, a link to the newest and one to their history, and its
+  licence. A post's holds its number, its tags as filters of the list, its
+  description, the feeds that follow it, the languages it is read in, and the version
+  read, a closed set (amended 2026-11-23): out, by when it came out, which each
   face writes its own way, or a draft, by the site's word for one, which a
   face writes where it would write the day; and an older version, which
   names the current one and the site's words round its day that lead
@@ -315,13 +325,19 @@ and web routes.
   older version as a page of a kind of its own, which every switch over
   the kinds would name again for what is a post; the versions a field of
   `PostPlace`, which a draft, with no version out, carries too.
-  The head holds too, in one field only a post fills, none on every other page, where it
-  stands in the blog: its series, every part with where it stands for
-  the post's reader; the posts beside it, which its foot leads to; and
-  where it is discussed. `compose` reads them once from every post and
+  The post's head holds too where it stands in the blog: its series, every part with
+  where it stands for the post's reader; the posts beside it, which its foot leads
+  to; and where it is discussed. `compose` reads them once from every post and
   series of a snapshot, so no face picks a post's neighbours again
-  (FOUNDATION §5.4). The ways to reach the author (mail, the profiles,
-  `ssh`, the CV) are facts of their own kind, in the résumé's first
+  (FOUNDATION §5.4). The blog's list holds the filter in the site's words on a
+  filtered list, the tags it offers, a description and its feeds; the index holds
+  nothing of its own. A tab of a page, shown alone, and a tab filtered by a word, a
+  view, are kinds of their own: each holds the description and the feeds of its page,
+  and the view the word. Ways weighed: one head with a field for every kind, which
+  most pages leave empty and a face reads by a nil, a post's number on the résumé as
+  0; a head that is an interface with a kind's struct each, which a face cannot read
+  the page, the title and the lead of without naming the kind. The ways to reach the
+  author (mail, the profiles, `ssh`, the CV) are facts of their own kind, in the résumé's first
   section, about the author, which a face finds by that kind and shows
   where it chooses: on the first screen, and at the experience's end once
   it lands (amended 2026-11-26, the owner's word).

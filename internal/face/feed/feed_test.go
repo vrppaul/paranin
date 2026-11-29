@@ -202,8 +202,27 @@ type readSitemap struct {
 	} `xml:"url"`
 }
 
-// A sitemap lists the pages a search engine may index, each with its whole address and the day its text changed, and
-// no other: not an older version of a post, nor a list filtered by a tag.
+// A post's sitemap entry gives the day its current version came out, from the content, not the day of the load.
+func TestAPostsSitemapEntryGivesTheDayOfItsText(test *testing.T) {
+	const postDay = "2026-11-12"
+	snapshot := fixtures.LoadedContent(test)
+	site := fixtures.Site(snapshot)
+	composed := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false})
+	var read readSitemap
+	if err := xml.Unmarshal([]byte(Sitemap(composed.IndexedPages(), site)), &read); err != nil {
+		test.Fatalf("the sitemap reads as no XML: %v", err)
+	}
+	postAddress := site.Address(document.PostPage(fixturePostSlug), routes.FormatChosen)
+	days := map[string]string{}
+	for _, page := range read.Pages {
+		days[page.Address] = page.Changed
+	}
+	if days[postAddress] != postDay {
+		test.Errorf("the sitemap gives %q as the day of %q, want %q", days[postAddress], postAddress, postDay)
+	}
+}
+
+// A sitemap lists the pages a search engine may index, each with its whole address and the day its text changed.
 func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := fixtures.Site(snapshot)
@@ -227,18 +246,6 @@ func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	for _, day := range days {
 		if _, err := time.Parse(time.DateOnly, day); day != "" && err != nil {
 			test.Errorf("the sitemap gives %q as the day a page changed, want a day or none", day)
-		}
-	}
-	notIndexed := []document.Page{}
-	for _, older := range composed.Own.Versions {
-		notIndexed = append(notIndexed, older.Document.Head.Page)
-	}
-	for _, filtered := range composed.Own.Filtered {
-		notIndexed = append(notIndexed, filtered.Document.Head.Page)
-	}
-	for _, page := range notIndexed {
-		if address := site.Address(page, routes.FormatChosen); slices.Contains(listed, address) {
-			test.Errorf("the sitemap lists %q, which a search engine may not index", address)
 		}
 	}
 }

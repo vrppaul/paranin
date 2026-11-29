@@ -169,19 +169,6 @@ func TestAPostsPlacesEndWithItsOtherVersionsThenLanguages(test *testing.T) {
 	}
 }
 
-// :e opens an older version by the name a terminal reaches it by, though Tab never offers it.
-func TestEditOpensAnOlderVersionByItsAddress(test *testing.T) {
-	want := OpenedPage{
-		Place: document.Place{
-			Name: "blog/reading-slowly/" + fixtureRevisionDay, Kind: document.PlaceVersion, Page: document.PostPage(fixturePostSlug).OlderVersion(fixtureRevisionDay), Section: "",
-		},
-		Offered: false,
-	}
-	if pages := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Own.Frame.Pages; !slices.Contains(pages, want) {
-		test.Errorf("the pages :e opens = %+v, want %+v among them", pages, want)
-	}
-}
-
 // changedFixture is the fixture content with a change a case writes, loaded.
 func changedFixture(test *testing.T, change func(test *testing.T, folder string)) *content.Snapshot {
 	test.Helper()

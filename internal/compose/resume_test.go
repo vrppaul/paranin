@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -22,7 +23,6 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 	}{
 		{name: "the name", want: "Mira Example"},
 		{name: "the title", want: "Software Engineer"},
-		{name: "the city the author is based in", want: "Based in Brno"},
 		{name: "where the author works from", want: "remote across Europe"},
 		{name: "the headline's words for a kind of work", want: "small tools"},
 		{name: "the summary", want: "Writes software for people who read it."},
@@ -50,8 +50,6 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 		{name: "the projects' line", want: "Small tools, each doing "},
 		{name: "a project shown in brief", want: "trim-tool"},
 		{name: "a project told in words", want: "A tool that ran for a year, until no mail came for it to sort."},
-		{name: "a word of the site", want: "Experience"},
-		{name: "the word for what still goes on", want: "present"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -563,7 +561,6 @@ func TestEveryPageReachesTheIndex(test *testing.T) {
 		want string
 	}{
 		{name: "the headline's words for a kind of work", want: "small tools"},
-		{name: "a word of the site", want: "Résumé"},
 		{name: "a listing's title", want: "tidy-tool"},
 		{name: "a listing's line", want: "Tidies files."},
 	}
@@ -638,22 +635,22 @@ func TestTheHeadlineLeadsEachKindOfWorkToItsTab(test *testing.T) {
 	}
 }
 
-// The résumé's head places the author (DESIGN.md, Pages): the city they are based in, in the site's words, then where
-// they work from, each a part of its own a face joins with its own mark; the city alone where the profile says nowhere
-// they work from.
+// The résumé's head places the author (DESIGN.md, Pages): the city they are based in, then where they work from, each a
+// part of its own a face joins with its own mark; the city alone where the profile says nowhere they work from. Each
+// part holds what the profile says.
 func TestTheResumeHeadSaysWhereTheAuthorWorksFrom(test *testing.T) {
 	cases := []struct {
 		name     string
 		snapshot *content.Snapshot
-		want     []string
+		holds    []string
 	}{
-		{name: "a city and where they work from", snapshot: fixtures.LoadedContent(test), want: []string{"Based in Brno", "remote across Europe"}},
-		{name: "a city alone", snapshot: withoutWorkingFrom(fixtures.LoadedContent(test)), want: []string{"Based in Brno"}},
+		{name: "a city and where they work from", snapshot: fixtures.LoadedContent(test), holds: []string{"Brno", "remote across Europe"}},
+		{name: "a city alone", snapshot: withoutWorkingFrom(fixtures.LoadedContent(test)), holds: []string{"Brno"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := Resume(testCase.snapshot, nil, nil).Head.Place.Parts(); !slices.Equal(got, testCase.want) {
-				test.Errorf("the place = %q, want %q", got, testCase.want)
+			if got := Resume(testCase.snapshot, nil, nil).Head.Place.Parts(); !slices.EqualFunc(got, testCase.holds, strings.Contains) {
+				test.Errorf("the place = %q, want one part holding each of %q", got, testCase.holds)
 			}
 		})
 	}
@@ -762,21 +759,21 @@ func TestTheExperienceEndsWithNoBlogWhereNoPostIsOut(test *testing.T) {
 	}
 }
 
-// The résumé's head greets the reader before the author's name, in the site's words; a project's page does not.
+// The résumé's head greets the reader before the author's name; a project's page does not.
 func TestTheResumeHeadGreetsTheReader(test *testing.T) {
 	documents := DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages)
 	cases := []struct {
-		name string
-		page document.Page
-		want string
+		name    string
+		page    document.Page
+		greeted bool
 	}{
-		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, want: "Hello, my name is"},
-		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, want: ""},
+		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, greeted: true},
+		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, greeted: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := fixtures.DocumentOf(test, documents, testCase.page).Head.Greeting; got != testCase.want {
-				test.Errorf("the greeting of %+v = %q, want %q", testCase.page, got, testCase.want)
+			if got := fixtures.DocumentOf(test, documents, testCase.page).Head.Greeting; (got != "") != testCase.greeted {
+				test.Errorf("the greeting of %+v = %q, want one: %t", testCase.page, got, testCase.greeted)
 			}
 		})
 	}

@@ -68,6 +68,25 @@ type sizedPayload interface {
 // Why a second session on a connection is refused, as the client is told
 const secondSessionRefusal = "one session a connection"
 
+// connectionRefusal is what the server refused of a connection, as the log names it.
+type connectionRefusal string
+
+const (
+	// secondSessionRefused is a second session on a connection
+	secondSessionRefused connectionRefusal = "second_session"
+	// subsystemRefused is a subsystem a session asked for, which a kiosk serves none of
+	subsystemRefused connectionRefusal = "subsystem"
+	// openingTimedOut is a connection closed for starting no session within the opening limit
+	openingTimedOut connectionRefusal = "opening_timed_out"
+	// handshakeFailed is a connection whose handshake did not finish
+	handshakeFailed connectionRefusal = "handshake_failed"
+)
+
+// logRefusal logs a connection the server refused, with the kind of refusal and the address of its client.
+func logRefusal(logger *slog.Logger, remote net.Addr, kind connectionRefusal) {
+	logger.Warn("the server refused a connection", remoteKey, remote.String(), refusalKey, string(kind))
+}
+
 // The keys under which a connection's context says it has opened the channel of its session, and started the
 // session, its shell or command taken
 type (
@@ -96,6 +115,7 @@ func (limits sessionLimits) apply(server *charmssh.Server) error {
 func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.ServerConn, channel gossh.NewChannel, ctx charmssh.Context) {
 	if !isFirstSession(ctx) {
 		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
+		logRefusal(limits.logger, connection.RemoteAddr(), secondSessionRefused)
 		return
 	}
 	session, end := context.WithCancel(ctx)
@@ -138,41 +158,52 @@ func isFirstSession(ctx charmssh.Context) bool {
 
 // openingLimit is how long a connection may take from connecting to starting its session, an option of the server:
 // past its handshake, charm.land/ssh holds a connection that starts none, with a channel for one or not, until it is
-// idle too long.
-type openingLimit time.Duration
+// idle too long. What it refuses reaches the log.
+type openingLimit struct {
+	timeout time.Duration
+	logger  *slog.Logger
+}
 
 // apply has the server watch each connection for the limit, from before its handshake, so the one limit bounds the
-// handshake too, and mark each session as it starts.
+// handshake too, mark each session as it starts, and log a handshake that fails.
 func (limit openingLimit) apply(server *charmssh.Server) error {
 	server.ConnCallback = limit.watch
-	server.SessionRequestCallback = markStarted
+	server.SessionRequestCallback = limit.markStarted
+	server.ConnectionFailedCallback = limit.failed
 	return nil
+}
+
+// failed logs a connection whose handshake did not finish.
+func (limit openingLimit) failed(connection net.Conn, _ error) {
+	logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
 }
 
 // watch closes a connection that has started no session once the limit has passed since it connected, and forgets
 // it once the connection ends.
 func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.Conn {
-	timer := time.AfterFunc(time.Duration(limit), func() { closeUnstarted(ctx, connection) })
+	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection) })
 	// a timer left to fire would hold the connection and its context for the whole limit, so a flood of short
 	// connections would add them up
 	context.AfterFunc(ctx, func() { timer.Stop() })
 	return connection
 }
 
-// closeUnstarted closes a connection unless it has started its session.
-func closeUnstarted(ctx charmssh.Context, connection net.Conn) {
+// closeUnstarted closes a connection unless it has started its session, and logs it.
+func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn) {
 	ctx.Lock()
 	defer ctx.Unlock()
 	if ctx.Value(sessionStarted{}) == nil {
 		_ = connection.Close()
+		logRefusal(limit.logger, connection.RemoteAddr(), openingTimedOut)
 	}
 }
 
 // markStarted marks a session's connection as having started its session, its shell or command taken, and takes
 // it: charm.land/ssh asks as each comes, the one moment a session starts. A subsystem is refused and starts
 // nothing, since a kiosk serves none.
-func markStarted(session charmssh.Session, requestType string) bool {
+func (limit openingLimit) markStarted(session charmssh.Session, requestType string) bool {
 	if requestType == subsystemRequestType {
+		logRefusal(limit.logger, session.RemoteAddr(), subsystemRefused)
 		return false
 	}
 	ctx := session.Context()

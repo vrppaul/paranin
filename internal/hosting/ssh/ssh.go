@@ -6,9 +6,10 @@
 // connection too long in starting its session, its handshake with it, and a session idle too long or open too long
 // are closed (SEC-5), a connection opens one session, a terminal larger than a bound is drawn at the bound, a
 // session's input reaches the TUI at a reader's pace and its environment holds only what the colour profile reads, so
-// no connection takes memory or time without end (SEC-7), and each session is logged as it opens and closes, and its
-// refused requests once (SEC-13), what its reader sent cut short and quoted by the logger's handler, as slog's
-// handlers quote a value with a control character in it (SEC-15).
+// no connection takes memory or time without end (SEC-7), and each session is logged as it opens and closes, its
+// refused requests once, and each connection refused with its kind: a second session, a subsystem, a close for starting
+// no session in time, a handshake that failed (SEC-13), what its reader sent cut short and quoted by the logger's
+// handler, as slog's handlers quote a value with a control character in it (SEC-15).
 //
 // A panic in the TUI's Init, Update or View is logged with its session and its stack, and goes on up to Bubble Tea,
 // which ends the session and gives the reader's terminal back as it found it. Bubble Tea and wish take no logger:
@@ -49,6 +50,9 @@ const (
 	lastedKey = "lasted"
 	panicKey  = "panic"
 	stackKey  = "stack"
+	// the kind of refusal a connection met: a second session, a subsystem, no session started in time, a handshake
+	// that failed
+	refusalKey = "refusal"
 	// how many requests the session refused for each reason: a payload it could not read, a variable of the
 	// environment the colour profile never reads, one set again, and one too long
 	unreadableKey     = "unreadable"
@@ -107,7 +111,7 @@ func New(store *release.Store, prepared *release.Derived[*compose.Prepared], log
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
-		openingLimit(settings.OpeningTimeout).apply,
+		openingLimit{timeout: settings.OpeningTimeout, logger: logger}.apply,
 		sessionLimits{logger: logger}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),

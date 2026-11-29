@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -47,6 +48,8 @@ const (
 	sessionEndTolerance = time.Second
 	// the subsystem a client asks for to move files
 	sftpSubsystem = "sftp"
+	// the line an SSH client opens with, which names its protocol and software
+	clientVersion = "SSH-2.0-test\r\n"
 	// the footer's last window on the résumé, which a test reads up to so the first screen has reached it whole
 	lastTab = "3:projects"
 )
@@ -915,4 +918,85 @@ func (search *attributeSearch) look(attribute slog.Attr) bool {
 		search.found, search.held = attribute.Value.Resolve(), true
 	}
 	return !search.held
+}
+
+// loggedRefusal is a refusal of a connection as the log says it: its kind, and the address of the client it refused.
+type loggedRefusal struct {
+	kind   string
+	remote string
+}
+
+// refusalOf is the refusal a record logs, and whether it logs one.
+func refusalOf(record slog.Record) (loggedRefusal, bool) {
+	kind, refused := valueOf(record, refusalKey)
+	remote, _ := valueOf(record, remoteKey)
+	return loggedRefusal{kind: kind.String(), remote: remote.String()}, refused
+}
+
+// refusalsLogged are the refusals the records already logged hold, in their order.
+func refusalsLogged(records <-chan slog.Record) []loggedRefusal {
+	logged := []loggedRefusal{}
+	for len(records) > 0 {
+		if refusal, refused := refusalOf(<-records); refused {
+			logged = append(logged, refusal)
+		}
+	}
+	return logged
+}
+
+// A second session on a connection, refused, reaches the log with its kind and the client's address (SEC-13).
+func TestASecondSessionOnAConnectionIsLogged(test *testing.T) {
+	records := make(chan slog.Record, logLines)
+	address := serving(test, slog.New(fixtures.RecordedLog{Records: records}))
+	connection := dialed(test, address)
+	client, first := sessionOver(test, connection, address, "reader")
+	output, _ := openTerminal(test, first, commonTerminal())
+	readUntil(test, output, lastTab)
+	if _, err := client.NewSession(); err == nil {
+		test.Fatalf("a second session on the connection = %v, want it refused", err)
+	}
+	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String()}
+	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
+		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
+	}
+}
+
+// What a connection the server refuses is logged as, by what it did: a subsystem asked, no session started in time,
+// a handshake that failed (SEC-13).
+func TestAConnectionsRefusalIsLoggedWithItsKind(test *testing.T) {
+	cases := []struct {
+		name    string
+		reaches func(test *testing.T, connection net.Conn)
+		want    connectionRefusal
+	}{
+		{name: "asking for a subsystem", reaches: askingForASubsystem, want: subsystemRefused},
+		{name: "shaking hands and starting no session", reaches: shakingHands, want: openingTimedOut},
+		{name: "leaving the handshake", reaches: leavingTheHandshake, want: handshakeFailed},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			records := make(chan slog.Record, logLines)
+			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test, false))
+			synctest.Test(test, func(test *testing.T) {
+				clientEnd, serverEnd := memoryConnections()
+				go server.server.HandleConn(serverEnd)
+				testCase.reaches(test, clientEnd)
+				<-serverEnd.own.closed
+			})
+			want := loggedRefusal{kind: string(testCase.want), remote: memoryAddress}
+			if logged := refusalsLogged(records); !slices.Contains(logged, want) {
+				test.Errorf("the log of a connection %s holds the refusals %+v, want %+v among them", testCase.name, logged, want)
+			}
+		})
+	}
+}
+
+// leavingTheHandshake is a client that sends its version, then leaves before the handshake is done.
+func leavingTheHandshake(test *testing.T, connection net.Conn) {
+	if _, err := io.WriteString(connection, clientVersion); err != nil {
+		test.Fatalf("send the client's version = %v, want it sent", err)
+	}
+	if err := connection.Close(); err != nil {
+		test.Fatalf("Close of the client's end = %v, want it closed", err)
+	}
 }

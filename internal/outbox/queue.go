@@ -7,20 +7,20 @@ import (
 	"time"
 )
 
-// waiting is something an adapter has to deliver, by its id alone, since the store owns it and what waits for it: how
-// many attempts have been made, and when the next may be, which is any moment past for one not yet tried.
+// waiting is an item to deliver, known by its id; the store owns the item. due is the earliest time of the next
+// attempt, any past time for an item not yet tried.
 type waiting struct {
 	id      string
 	attempt int
 	due     time.Time
 }
 
-// queue holds the ids of what one adapter has still to deliver, the one due first at the head. One worker takes
-// from it; any goroutine adds.
+// queue holds the items one adapter has to deliver, the one due first at the head. One worker takes from it; any
+// goroutine adds.
 type queue struct {
 	mutex   sync.Mutex
 	waiting []waiting
-	// wake tells the worker that an item came while it waited; one token is enough, since it looks at them all
+	// wake tells the worker an item came while it waited; one token is enough, as it then looks at every item.
 	wake chan struct{}
 }
 
@@ -28,7 +28,7 @@ func newQueue() *queue {
 	return &queue{mutex: sync.Mutex{}, waiting: nil, wake: make(chan struct{}, 1)}
 }
 
-// add queues an item after those due as early, unless one of its id is queued already.
+// add queues an item after those due as early, unless its id is queued already.
 func (queue *queue) add(item waiting) {
 	queue.mutex.Lock()
 	defer queue.mutex.Unlock()
@@ -43,8 +43,7 @@ func (queue *queue) add(item waiting) {
 	}
 }
 
-// dueBeforeOrWith orders a queued item before one added where it is due no later, so items due together
-// keep the order they came in.
+// dueBeforeOrWith keeps items due together in the order they came.
 func dueBeforeOrWith(queued, added waiting) int {
 	if queued.due.After(added.due) {
 		return 1
@@ -52,7 +51,7 @@ func dueBeforeOrWith(queued, added waiting) int {
 	return -1
 }
 
-// next is the item due first, taken out of the queue once it is due; nil where the context ends first.
+// next waits for the item due first, removes it and returns it; nil when the context ends first.
 func (queue *queue) next(ctx context.Context) *waiting {
 	for {
 		if item := queue.takeDue(time.Now()); item != nil {
@@ -64,7 +63,7 @@ func (queue *queue) next(ctx context.Context) *waiting {
 	}
 }
 
-// takeDue takes out the head, where it is due by a moment.
+// takeDue removes and returns the head if it is due by now.
 func (queue *queue) takeDue(now time.Time) *waiting {
 	queue.mutex.Lock()
 	defer queue.mutex.Unlock()
@@ -76,7 +75,7 @@ func (queue *queue) takeDue(now time.Time) *waiting {
 	return &head
 }
 
-// sleep waits until the head is due, an item comes or the context ends; false where it ended.
+// sleep waits until the head is due, an item comes or the context ends; it returns false at the end.
 func (queue *queue) sleep(ctx context.Context) bool {
 	var expiry <-chan time.Time
 	if wait, isAny := queue.untilHead(); isAny {
@@ -93,7 +92,7 @@ func (queue *queue) sleep(ctx context.Context) bool {
 	return true
 }
 
-// untilHead is how long until the head is due, where there is one.
+// untilHead is the time until the head is due; false when the queue is empty.
 func (queue *queue) untilHead() (time.Duration, bool) {
 	queue.mutex.Lock()
 	defer queue.mutex.Unlock()

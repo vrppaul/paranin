@@ -12,21 +12,22 @@ import (
 	"time"
 )
 
-// The adapters a test runs an outbox with, and the item it hands them
+// The adapter names and the item id the tests use.
 const (
 	firstAdapter  = "first"
 	secondAdapter = "second"
 	someItem      = "item"
 )
 
-// How long an adapter asks to wait, and how long a test lets an item go unattempted: past the longest wait
+// askedWait is the wait an adapter asks for; pastTheCeiling is how long a test waits to show that nothing more is
+// attempted, longer than the longest wait.
 const (
 	askedWait      = 5 * time.Minute
 	pastTheCeiling = 2 * WaitCeiling
 )
 
-// The waits the tests expect between the attempts at an item an adapter keeps failing: they double from the first to
-// the ceiling, and stay there
+// expectedWaits are the waits between attempts at an item an adapter keeps failing: they double to the ceiling and
+// stay there.
 func expectedWaits() []time.Duration {
 	return []time.Duration{
 		FirstWait, 2 * FirstWait, 4 * FirstWait, 8 * FirstWait, 16 * FirstWait, 32 * FirstWait, 64 * FirstWait, WaitCeiling,
@@ -34,12 +35,12 @@ func expectedWaits() []time.Duration {
 	}
 }
 
-// memoryStore is a store of items that keeps what waits for each adapter in memory.
+// memoryStore is a Store that keeps in memory what waits for each adapter.
 type memoryStore struct {
 	mutex sync.Mutex
-	// waiting are the adapters each item, by id, still waits for
+	// waiting maps an item id to the adapters it still waits for.
 	waiting map[string][]string
-	// refused are the ids the outbox told the store were refused for good
+	// refused holds the ids the outbox reported as refused for good.
 	refused []string
 }
 
@@ -73,31 +74,31 @@ func (store *memoryStore) Delivered(_ context.Context, id, adapter string) error
 	return nil
 }
 
-// Refused keeps the id the outbox says an adapter refused for good, leaving the item pending as a file would.
+// Refused records the id and leaves the item pending, as a file store would.
 func (store *memoryStore) Refused(_ context.Context, id, _ string) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	store.refused = append(store.refused, id)
 }
 
-// drop forgets an item, as a store that has lost it does.
+// drop forgets an item, as a store that lost it would.
 func (store *memoryStore) drop(id string) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	delete(store.waiting, id)
 }
 
-// waitingFor are the adapters an item still waits for.
+// waitingFor returns the adapters an item still waits for.
 func (store *memoryStore) waitingFor(id string) []string {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	return slices.Clone(store.waiting[id])
 }
 
-// recordingAdapter is an adapter that answers each attempt as the test says and keeps when each was made.
+// recordingAdapter answers each attempt as the test says and records when each was made.
 type recordingAdapter struct {
 	adapterName string
-	// answer is the outcome of the attempt of a number, from one
+	// answer returns the outcome of the numbered attempt, counted from 1.
 	answer   func(attempt int) error
 	mutex    sync.Mutex
 	attempts []time.Time
@@ -118,33 +119,32 @@ func (adapter *recordingAdapter) Deliver(context.Context, string) error {
 	return adapter.answer(len(adapter.attempts))
 }
 
-// attemptTimes are the moments of the attempts made so far.
+// attemptTimes returns the times of the attempts so far.
 func (adapter *recordingAdapter) attemptTimes() []time.Time {
 	adapter.mutex.Lock()
 	defer adapter.mutex.Unlock()
 	return slices.Clone(adapter.attempts)
 }
 
-// succeeds is the answer of an adapter that takes everything.
+// succeeds is the answer of an adapter that accepts everything.
 func succeeds(int) error {
 	return nil
 }
 
-// startRun runs an outbox until the context ends, and hands back the channel its end is told on.
+// startRun runs the outbox until the context ends, and returns a channel closed when it has stopped.
 func startRun(ctx context.Context, outbox *Outbox[string]) <-chan struct{} {
 	ended := make(chan struct{})
 	go runThenSignal(ctx, outbox, ended)
 	return ended
 }
 
-// runThenSignal runs an outbox until the context ends, then closes a channel.
+// runThenSignal runs the outbox until the context ends, then closes the channel.
 func runThenSignal(ctx context.Context, outbox *Outbox[string], ended chan<- struct{}) {
 	outbox.Run(ctx)
 	close(ended)
 }
 
-// Each adapter delivers the items the store holds pending for it, as a start finds them, and by no other: the item's
-// name leaves what waits for it.
+// Each adapter delivers the items the store holds pending for it, and no other adapter does.
 func TestAStartDeliversWhatTheStoreHoldsPendingForEachAdapter(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
@@ -160,7 +160,7 @@ func TestAStartDeliversWhatTheStoreHoldsPendingForEachAdapter(test *testing.T) {
 	})
 }
 
-// An item queued while the outbox runs is delivered by each adapter it waits for, and by no other.
+// An item queued while the outbox runs goes to each adapter it waits for, and to no other.
 func TestAQueuedItemGoesToTheAdaptersTheStoreHoldsPending(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter, "unknown"}})
@@ -179,8 +179,7 @@ func TestAQueuedItemGoesToTheAdaptersTheStoreHoldsPending(test *testing.T) {
 	})
 }
 
-// An item an adapter fails is tried again after a wait that doubles to a ceiling, and stays pending; nothing is lost
-// while the outbox runs, however long the adapter stays down.
+// A failed item is tried again after a wait that doubles to a ceiling, however long the adapter stays down.
 func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
@@ -202,7 +201,7 @@ func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
 	})
 }
 
-// An adapter that says how long to wait is waited for that long, in place of the wait that doubles.
+// An adapter that asks for a wait gets it, in place of the doubling wait.
 func TestAnAdapterSaysHowLongToWait(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
@@ -218,7 +217,7 @@ func TestAnAdapterSaysHowLongToWait(test *testing.T) {
 	})
 }
 
-// askingOnce is the answer of an adapter that asks to be tried again in five minutes, and takes the item then.
+// askingOnce is the answer of an adapter that asks for five minutes, then accepts the item.
 func askingOnce(attempt int) error {
 	if attempt > 1 {
 		return nil
@@ -226,7 +225,7 @@ func askingOnce(attempt int) error {
 	return &RetryAfter{After: askedWait, Err: errors.New("the adapter is busy")}
 }
 
-// A refusal no retry changes is attempted once, and the store is told of it, which settles the item's fate.
+// An item refused for good is attempted once, and the store is told.
 func TestARefusedItemIsAttemptedOnceAndTheStoreTold(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
@@ -242,7 +241,7 @@ func TestARefusedItemIsAttemptedOnceAndTheStoreTold(test *testing.T) {
 	})
 }
 
-// An item the store has dropped while its adapter keeps failing it is never attempted again.
+// An item the store has dropped is never attempted again.
 func TestADroppedItemIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
@@ -261,7 +260,7 @@ func TestADroppedItemIsNeverAttemptedAgain(test *testing.T) {
 	})
 }
 
-// An attempt in hand when the outbox stops is bounded by its context, and the item stays pending.
+// An attempt under way when the outbox stops is cut off by its context, and the item stays pending.
 func TestAnItemStaysPendingWhenTheOutboxStops(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})

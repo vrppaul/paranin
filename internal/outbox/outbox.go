@@ -1,8 +1,5 @@
-// Package outbox delivers what leaves the process: for each adapter a worker takes the ids of what waits for it from a
-// queue by due time, makes an attempt, and either marks the item delivered in the caller's store or queues it again
-// after a wait that grows to a ceiling, or the wait the attempt itself asks for; an attempt refused for good is logged
-// once and left. It keeps no file and reaches no network: what is pending, and how an attempt is made, are the
-// caller's, as a letter's file and Telegram are the inbox's.
+// Package outbox delivers items out of the process, one worker per adapter, and retries what fails. It keeps no
+// file and opens no connection: the caller's store holds what is pending, and its adapters make the attempts.
 package outbox
 
 import (
@@ -12,7 +9,7 @@ import (
 	"time"
 )
 
-// What the log lines call each value they carry
+// The keys of the log lines' values.
 const (
 	keyAdapter  = "adapter"
 	keyID       = "id"
@@ -21,37 +18,34 @@ const (
 	keyError    = "error"
 )
 
-// Adapter is one way to deliver a payload: a name the store keeps what is pending by, and one attempt to deliver. The
-// outbox retries a failed attempt; an adapter never does.
+// Adapter is one way to deliver a payload. The outbox retries a failed attempt; an adapter never does.
 type Adapter[Payload any] interface {
-	// Name is what the store's pending names the adapter by; it never changes
+	// Name is the key the store keeps the adapter's pending items by; it never changes.
 	Name() string
-	// Deliver makes one attempt, bounded by the context, and is nil where the payload is delivered
+	// Deliver makes one attempt, bounded by the context, and returns nil when the payload is delivered.
 	Deliver(ctx context.Context, payload Payload) error
 }
 
-// Store is what the caller owns: which items wait for an adapter, each item by its id. The outbox keeps only the ids
-// it is to attempt.
+// Store is the caller's record of which items wait for which adapter. The outbox keeps only the ids it is to attempt.
 type Store[Payload any] interface {
-	// Pending are the ids of the items an adapter has still to deliver, as a start finds them
+	// Pending returns the ids of the items the adapter has still to deliver.
 	Pending(adapter string) []string
-	// Find is the payload of an item an adapter has still to deliver, asked before each attempt; false where the item
-	// is gone, delivered or none
+	// Find returns the payload before each attempt, and false when the item is gone or the adapter has delivered it.
 	Find(id, adapter string) (Payload, bool)
-	// Delivered takes an adapter out of what waits for an item
+	// Delivered records that the adapter has delivered the item.
 	Delivered(ctx context.Context, id, adapter string) error
-	// Refused says that an adapter refused an item for good, which the store settles: keeps it pending for the next
-	// start, or forgets it
+	// Refused records that the adapter refused the item for good; the store keeps it pending for the next start, or
+	// forgets it.
 	Refused(ctx context.Context, id, adapter string)
 }
 
-// Outbox has each adapter deliver what its store holds pending, one worker per adapter, in the order they were handed.
+// Outbox has each adapter deliver what its store holds pending.
 type Outbox[Payload any] struct {
 	store   Store[Payload]
 	workers []*worker[Payload]
 }
 
-// New is an outbox of adapters over a store. It delivers nothing until Run.
+// New returns an outbox of the adapters over the store. It delivers nothing until Run.
 func New[Payload any](store Store[Payload], logger *slog.Logger, adapters ...Adapter[Payload]) *Outbox[Payload] {
 	outbox := &Outbox[Payload]{store: store, workers: make([]*worker[Payload], 0, len(adapters))}
 	for _, adapter := range adapters {
@@ -60,7 +54,7 @@ func New[Payload any](store Store[Payload], logger *slog.Logger, adapters ...Ada
 	return outbox
 }
 
-// Names are the adapters' names in the order they were handed, which what is kept for delivery waits for.
+// Names returns the adapters' names in the order they were given.
 func (outbox *Outbox[Payload]) Names() []string {
 	names := make([]string, 0, len(outbox.workers))
 	for _, worker := range outbox.workers {
@@ -69,16 +63,16 @@ func (outbox *Outbox[Payload]) Names() []string {
 	return names
 }
 
-// Queue queues an item for every adapter. An adapter the item does not wait for passes it by when its turn comes, and a
-// queue takes an item once while it waits there, whoever hands it.
+// Queue queues an item for every adapter. An adapter the item does not wait for skips it, and an id already queued is
+// not queued twice.
 func (outbox *Outbox[Payload]) Queue(id string) {
 	for _, worker := range outbox.workers {
 		worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}})
 	}
 }
 
-// Run delivers until the context ends: first what the store holds pending for each adapter, then what is queued. An
-// attempt in hand when the context ends is bounded by it, and what is left stays pending in the store.
+// Run delivers what the store holds pending, then what is queued, until the context ends. What is left stays pending in
+// the store.
 func (outbox *Outbox[Payload]) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	for _, worker := range outbox.workers {

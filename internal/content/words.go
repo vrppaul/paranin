@@ -390,10 +390,10 @@ func inspectCatalogues(written catalogues) (map[string]Words, Faults) {
 // alone; the months; and no key the site has no word for. The faults come in the order of the words, then of the
 // phrases, the counts, the months, then of the keys.
 func readWords(language string, written writtenWords) (Words, Faults) {
-	inspection := &inspection{file: wordsFile(language), faults: nil}
+	inspection := &inspection{file: wordsFile(language), places: nil, faults: nil}
 	plurals, isKnown := pluralRuleOf(language)
 	if !isKnown {
-		inspection.add("", FaultUnknownLanguage, unknownLanguage, language)
+		inspection.add(wholeFile(), FaultUnknownLanguage, unknownLanguage, language)
 	}
 	keys := wordKeys()
 	texts := make(map[Word]string, len(keys))
@@ -406,7 +406,7 @@ func readWords(language string, written writtenWords) (Words, Faults) {
 	for _, phrase := range slices.Sorted(maps.Keys(forms)) {
 		form := forms[phrase]
 		phrases[phrase] = inspection.text(written, form.key)
-		inspection.requirePlaces(form.key, form.values, phrases[phrase])
+		inspection.requirePlaces(wordPosition(written, form.key), form.values, phrases[phrase])
 		known = append(known, form.key)
 	}
 	whole := wholeForms(plurals)
@@ -419,7 +419,7 @@ func readWords(language string, written writtenWords) (Words, Faults) {
 	months := inspection.months(written)
 	for _, key := range slices.Sorted(maps.Keys(written)) {
 		if !slices.Contains(known, key) {
-			inspection.add(key, FaultUnknownWord, unknownWordProblem)
+			inspection.add(wordPosition(written, key), FaultUnknownWord, unknownWordProblem)
 		}
 	}
 	return Words{language: language, plurals: plurals, texts: texts, phrases: phrases, counts: counts, months: months}, inspection.faults
@@ -428,22 +428,33 @@ func readWords(language string, written writtenWords) (Words, Faults) {
 // text is the text a catalogue writes under a key, a fault where it writes none, or something else there.
 func (inspection *inspection) text(written writtenWords, key string) string {
 	node, isWritten := written[key]
+	here := wordPosition(written, key)
 	var text string
 	switch {
 	case !isWritten:
-		inspection.add(key, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 	case node.Decode(&text) != nil:
-		inspection.add(key, FaultNotText, textProblem)
+		inspection.add(here, FaultNotText, textProblem)
 	case blank(text):
-		inspection.add(key, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 	}
 	return text
 }
 
-// requirePlaces finds a phrase at a field that holds a count of places other than the count of values it takes; an
-// empty one is a fault already.
-func (inspection *inspection) requirePlaces(field string, values int, phrase string) {
+// wordPosition is where a catalogue writes the word under a key: the key, and the line its value is written on, none
+// where the catalogue writes none.
+func wordPosition(written writtenWords, key string) position {
+	node, isWritten := written[key]
+	if !isWritten {
+		return position{field: key, line: 0}
+	}
+	return position{field: key, line: node.Line}
+}
+
+// requirePlaces finds a phrase written at a position that holds a count of places other than the count of values it
+// takes; an empty one is a fault already.
+func (inspection *inspection) requirePlaces(here position, values int, phrase string) {
 	if places := strings.Count(phrase, phrasePlace); !blank(phrase) && places != values {
-		inspection.add(field, FaultPlaceCount, placeProblem, phrase, phrasePlace, places, values)
+		inspection.add(here, FaultPlaceCount, placeProblem, phrase, phrasePlace, places, values)
 	}
 }

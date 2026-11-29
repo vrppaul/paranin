@@ -20,7 +20,9 @@ const (
 	manifestFile = "manifest.json"
 	schemasFile  = "props.schema.json"
 	authorName   = "name: Mira Example"
-	cardFile     = "page-fixture.png"
+	// the line of the fixture profile that writes it
+	authorNameLine = 9
+	cardFile       = "page-fixture.png"
 )
 
 // The fixture post's picture, by its name and its file in the content's folder, and who may read the copy a case
@@ -78,7 +80,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 		change func(test *testing.T, folders Folders)
 		want   placedFault
 	}{
-		{name: "faulty content", change: faultyContent, want: placedFault{file: profileFile, field: "person.name", line: 0, kind: content.FaultEmpty}},
+		{name: "faulty content", change: faultyContent, want: placedFault{file: profileFile, field: "person.name", line: authorNameLine, kind: content.FaultEmpty}},
 		{name: "a post showing a widget the build holds no code for", change: widgetLeftOut, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultNamesNothing}},
 		{name: "a build holding the component in another folder", change: componentMoved, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultNamesNothing}},
 		{

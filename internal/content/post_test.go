@@ -607,7 +607,12 @@ func TestAFileBesideThePostsHoldsBackNoFaultOfWhatTheySay(test *testing.T) {
 	}
 }
 
+// placedOf is a fault as most tests read it: where it stands, by its field, or by its line where it names no field, and
+// its kind. The line of a fault at a field is held by TestAFaultAtAFieldNamesItsLine alone.
 func placedOf(fault Fault) placedFault {
+	if fault.Field != "" {
+		fault.Line = 0
+	}
 	return placedFault{file: fault.File, field: fault.Field, line: fault.Line, kind: fault.Kind}
 }
 

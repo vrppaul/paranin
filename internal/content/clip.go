@@ -2,7 +2,6 @@ package content
 
 import (
 	"bytes"
-	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -22,34 +21,25 @@ const (
 // plays it; the clips, 1280px wide with their sound, are encoded to about 1.5 MB, and this leaves them room
 const largestRecording = 4 << 20
 
-// sectionList is a list of a project's page's sections at its field of the profile: its story's or its details'.
-type sectionList struct {
-	field    string
-	sections []Section
-}
-
-// sectionListsOf are the sections of the page of a project at a field, its story's and its details', at their fields of
-// the profile.
-func sectionListsOf(projectField string, project Project) []sectionList {
-	return []sectionList{
-		{field: projectField + ".sections", sections: project.Sections},
-		{field: projectField + ".details", sections: project.Details},
-	}
+// sectionListsOf are the sections of the page of a project, its story's and its details'; each list shares its items
+// with the project's, so the position of an item is the project's.
+func sectionListsOf(project *Project) [][]Section {
+	return [][]Section{project.Sections, project.Details}
 }
 
 // readClips reads each clip of a project's page from the project's folder, its recording's length from the file, and
 // keeps both files with the clip; a fault at the clip's field where a file is missing, of no type it may be, too
 // large, or unread.
-func readClips(folder fs.FS, projects []Project) Faults {
-	inspection := &inspection{file: profileFile, faults: nil}
-	for projectIndex, project := range projects {
+func readClips(folder fs.FS, projects []Project, places placeIndex) Faults {
+	inspection := &inspection{file: profileFile, places: places, faults: nil}
+	for projectIndex := range projects {
+		project := &projects[projectIndex]
 		place := path.Join(projectsFolder, project.Slug)
-		for _, list := range sectionListsOf(fmt.Sprintf(projectPlaceFormat, projectIndex), project) {
-			for sectionIndex, section := range list.sections {
+		for _, sections := range sectionListsOf(project) {
+			for _, section := range sections {
 				if section.Clip != nil {
-					field := fmt.Sprintf("%s[%d].clip", list.field, sectionIndex)
-					readRecording(inspection, folder, place, field+".file", section.Clip)
-					readStill(inspection, folder, place, field+".still", section.Clip)
+					readRecording(inspection, folder, place, section.Clip)
+					readStill(inspection, folder, place, section.Clip)
 				}
 			}
 		}
@@ -58,8 +48,8 @@ func readClips(folder fs.FS, projects []Project) Faults {
 }
 
 // readRecording reads a clip's recording from its project's folder and its length from the file, and keeps it.
-func readRecording(inspection *inspection, folder fs.FS, place, field string, clip *Clip) {
-	name := clip.File
+func readRecording(inspection *inspection, folder fs.FS, place string, clip *Clip) {
+	name, field := clip.File, at(inspection, &clip.File)
 	if path.Ext(name) != recordingEnding || !namedInFolder(name, recordingEnding) {
 		inspection.add(field, FaultBadFileName, recordingNameProblem, name)
 		return
@@ -77,8 +67,8 @@ func readRecording(inspection *inspection, folder fs.FS, place, field string, cl
 }
 
 // readStill reads a clip's still from its project's folder, a picture of a type a post's picture may be, and keeps it.
-func readStill(inspection *inspection, folder fs.FS, place, field string, clip *Clip) {
-	name := clip.Still
+func readStill(inspection *inspection, folder fs.FS, place string, clip *Clip) {
+	name, field := clip.Still, at(inspection, &clip.Still)
 	types := pictureTypes()
 	format, known := types[path.Ext(name)]
 	switch {
@@ -103,7 +93,7 @@ func readStill(inspection *inspection, folder fs.FS, place, field string, clip *
 
 // readProjectFile reads a file of a project's folder by its name, no larger than the most it may hold, and whether it
 // could; a fault at its field where it could not.
-func readProjectFile(inspection *inspection, folder fs.FS, place, field, name string, most int) ([]byte, bool) {
+func readProjectFile(inspection *inspection, folder fs.FS, place string, field position, name string, most int) ([]byte, bool) {
 	body, err := readHeld(folder, path.Join(place, name), most)
 	switch {
 	case err != nil:

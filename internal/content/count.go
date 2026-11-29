@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
 	"golang.org/x/text/feature/plural"
 	"golang.org/x/text/language"
 )
@@ -117,44 +118,52 @@ func formNames(forms []pluralForm) string {
 // with a place for each of its values, and none for any other form; its texts by their forms.
 func (inspection *inspection) count(written writtenWords, counted phraseForm, whole []pluralForm) map[plural.Form]string {
 	node, isWritten := written[counted.key]
+	here := wordPosition(written, counted.key)
 	texts := map[string]string{}
 	switch {
 	case !isWritten:
-		inspection.add(counted.key, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 		return nil
 	case node.Decode(&texts) != nil:
-		inspection.add(counted.key, FaultNotACount, formsProblem, formNames(whole))
+		inspection.add(here, FaultNotACount, formsProblem, formNames(whole))
 		return nil
 	}
 	read := make(map[plural.Form]string, len(whole))
 	for _, given := range whole {
-		field := keyPlace(counted.key, given.name)
+		form := formPosition(here, &node, given.name)
 		read[given.form] = texts[given.name]
-		inspection.require(field, read[given.form])
-		inspection.requirePlaces(field, counted.values, read[given.form])
+		inspection.requireAt(form, read[given.form])
+		inspection.requirePlaces(form, counted.values, read[given.form])
 	}
 	for _, name := range slices.Sorted(maps.Keys(texts)) {
 		if !slices.ContainsFunc(whole, func(given pluralForm) bool { return given.name == name }) {
-			inspection.add(keyPlace(counted.key, name), FaultStrayForm, strayFormProblem, formNames(whole))
+			inspection.add(formPosition(here, &node, name), FaultStrayForm, strayFormProblem, formNames(whole))
 		}
 	}
 	return read
 }
 
+// formPosition is where a count's mapping, at a position, writes the text of a form: the form's key after the count's,
+// and the line it is written on, or the count's where it is written none.
+func formPosition(count position, mapping *yaml.Node, name string) position {
+	return position{field: keyPlace(count.field, name), line: lineOf(heldBy(mapping, name), count.line)}
+}
+
 // months reads the months' names a catalogue writes, January first, each a line.
 func (inspection *inspection) months(written writtenWords) []string {
 	node, isWritten := written[monthsKey]
+	here := wordPosition(written, monthsKey)
 	var months []string
 	switch {
 	case !isWritten:
-		inspection.add(monthsKey, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 		return nil
 	case node.Decode(&months) != nil || len(months) != yearMonths:
-		inspection.add(monthsKey, FaultNotTheMonths, monthsProblem, yearMonths)
+		inspection.add(here, FaultNotTheMonths, monthsProblem, yearMonths)
 		return nil
 	}
 	for index, month := range months {
-		inspection.requireLine(fmt.Sprintf(itemPlace, monthsKey, index), month)
+		inspection.requireLineAt(position{field: fmt.Sprintf(itemPlace, monthsKey, index), line: lineOf(itemOf(&node, index), node.Line)}, month)
 	}
 	return months
 }

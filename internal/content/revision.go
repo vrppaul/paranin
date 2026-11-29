@@ -105,9 +105,9 @@ func inspectRevisions(folder fs.FS, site WebAddress, post Post, written writtenP
 	revisions := make([]Revision, 0, len(written.revisions))
 	for _, taken := range written.revisions {
 		revision := taken.revision
-		inspection := &inspection{file: taken.file, faults: nil}
-		inspection.requireLine(titleField, revision.Title)
-		inspection.requireLine(descriptionField, revision.Description)
+		inspection := &inspection{file: taken.file, places: indexPlaces(&revision, taken.frontMatter), faults: nil}
+		inspection.requireLine(&revision.Title)
+		inspection.requireLine(&revision.Description)
 		inspectRevisionDay(inspection, post, revision.Day)
 		pictures, links := inspectBody(inspection, writtenBody{
 			body: revision.Body, firstLine: taken.bodyLine, folder: folder, place: path.Dir(written.file), site: site,
@@ -125,9 +125,9 @@ func inspectRevisions(folder fs.FS, site WebAddress, post Post, written writtenP
 func inspectRevisionDay(inspection *inspection, post Post, day Day) {
 	switch current := post.VersionDay(); {
 	case post.Published.known && day.start.Before(post.Published.day()):
-		inspection.add("", FaultTooEarly, earlyRevisionProblem, day.written, post.Published.written)
+		inspection.add(wholeFile(), FaultTooEarly, earlyRevisionProblem, day.written, post.Published.written)
 	case current.known && !day.start.Before(current.start):
-		inspection.add("", FaultTooLate, lateRevisionProblem, day.written, current.written)
+		inspection.add(wholeFile(), FaultTooLate, lateRevisionProblem, day.written, current.written)
 	}
 }
 

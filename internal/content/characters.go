@@ -31,10 +31,10 @@ const lineFeed = '\n'
 // types' fields, so a field a type gains is checked as well. A key needs no check of its own: one that no type or
 // catalogue knows is a fault already, and a fault's line writes it escaped.
 func inspectCharacters(file string, document *yaml.Node) Faults {
-	inspection := &inspection{file: file, faults: nil}
+	inspection := &inspection{file: file, places: nil, faults: nil}
 	for place, node := range valueNodes("", document) {
 		if node.Kind == yaml.ScalarNode {
-			inspectScalar(inspection, place, node)
+			inspectScalar(inspection, position{field: place, line: node.Line}, node)
 		}
 	}
 	return inspection.faults
@@ -42,7 +42,7 @@ func inspectCharacters(file string, document *yaml.Node) Faults {
 
 // inspectScalar checks a scalar's text as each reader of it gets it: as written, which a type's own reader takes, and
 // as the decoder hands it to a string, which a tag such as !!binary turns into other bytes.
-func inspectScalar(inspection *inspection, place string, node *yaml.Node) {
+func inspectScalar(inspection *inspection, here position, node *yaml.Node) {
 	texts := []string{node.Value}
 	var decoded string
 	// a scalar no string can take reaches a type only as written
@@ -51,7 +51,7 @@ func inspectScalar(inspection *inspection, place string, node *yaml.Node) {
 	}
 	for _, text := range texts {
 		if refusedText(text) {
-			inspection.add(place, FaultActedOnCharacter, characterProblem, text)
+			inspection.add(here, FaultActedOnCharacter, characterProblem, text)
 		}
 	}
 }

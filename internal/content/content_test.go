@@ -586,3 +586,73 @@ func faultsOf(test *testing.T, folder fstest.MapFS) Faults {
 	}
 	return faults
 }
+
+// A fault at a field of a YAML file names the line the field is written on, as a compiler names a place; a field the
+// file leaves out stands on the line of the mapping that should hold it.
+func TestAFaultAtAFieldNamesItsLine(test *testing.T) {
+	cases := []struct {
+		name        string
+		file        string
+		original    string
+		replacement string
+		// where is the text whose line the fault stands on, in the file as changed
+		where string
+		field string
+		kind  FaultKind
+	}{
+		{
+			name: "a field of the profile", file: profileFile, original: "title: Software Engineer", replacement: `title: ""`,
+			where: `title: ""`, field: "person.title", kind: FaultEmpty,
+		},
+		{
+			name: "a field of a list's item", file: profileFile, original: "title: Senior Engineer", replacement: `title: ""`,
+			where: `title: ""`, field: "experience.roles[0].title", kind: FaultEmpty,
+		},
+		{
+			name: "a field left out of the profile", file: profileFile, original: "\n      level: told", replacement: "",
+			where: "- slug: other-tool", field: "projects.list[0].level", kind: FaultNoneOfTheChoices,
+		},
+		{
+			name: "a field of a post's front matter", file: "posts/reading-slowly/post.en.md", original: "status: published", replacement: "status: lost",
+			where: "status: lost", field: "status", kind: FaultNoneOfTheChoices,
+		},
+		{
+			name: "a field of a translation's front matter", file: "posts/reading-slowly/post.ru.md", original: "status: published", replacement: "status: lost",
+			where: "status: lost", field: "status", kind: FaultNoneOfTheChoices,
+		},
+		{
+			name: "a field of a revision's front matter", file: "posts/reading-slowly/revisions/2026-11-10.en.md", original: "title: Slow reading", replacement: `title: ""`,
+			where: `title: ""`, field: "title", kind: FaultEmpty,
+		},
+		{
+			name: "an item of a series' list", file: "series/reading.yaml", original: "posts: [reading-slowly]", replacement: "posts: [lost-post]",
+			where: "posts: [lost-post]", field: "posts[0]", kind: FaultNamesNothing,
+		},
+		{
+			name: "a word of a catalogue", file: wordsFile(english), original: "experience: Experience", replacement: `experience: ""`,
+			where: `experience: ""`, field: "experience", kind: FaultEmpty,
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement)
+			text := string(folder[testCase.file].Data)
+			want := strings.Count(text[:strings.Index(text, testCase.where)], "\n") + 1
+			faults := faultsOf(test, folder)
+			got := placedFault{file: testCase.file, field: testCase.field, line: want, kind: testCase.kind}
+			if !slices.Contains(lineFaultsOf(faults), got) {
+				test.Errorf("faults = %q, want one of kind %q at %q on line %d", faults, testCase.kind, testCase.field, want)
+			}
+		})
+	}
+}
+
+// lineFaultsOf are the faults as a test reads them where it holds their lines: where each stands, down to its line,
+// and its kind.
+func lineFaultsOf(faults Faults) []placedFault {
+	placed := make([]placedFault, 0, len(faults))
+	for _, fault := range faults {
+		placed = append(placed, placedFault{file: fault.File, field: fault.Field, line: fault.Line, kind: fault.Kind})
+	}
+	return placed
+}

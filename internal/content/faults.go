@@ -7,8 +7,9 @@ import (
 	"unicode/utf8"
 )
 
-// Fault is one thing wrong with the content: in a file, at a field of it or a line of a post's body where the fault
-// has one. A line counts from the file's first, as an editor does; nought is none.
+// Fault is one thing wrong with the content: in a file, at a field of it, its path from the file's root as the YAML
+// writes it, and the line the field is written on, or at a line of a post's body. A line counts from the file's first,
+// as an editor does; nought is none.
 type Fault struct {
 	File  string
 	Field string
@@ -117,6 +118,8 @@ const byteOfNoCharacter = 1
 // writes one, so an editor opens the file there, and what is wrong.
 func (fault Fault) String() string {
 	switch {
+	case fault.Line > 0 && fault.Field != "":
+		return escaped(fmt.Sprintf("%s:%d: %s %s", fault.File, fault.Line, fault.Field, fault.Problem))
 	case fault.Line > 0:
 		return escaped(fmt.Sprintf("%s:%d: %s", fault.File, fault.Line, fault.Problem))
 	case fault.Field == "":

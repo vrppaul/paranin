@@ -3,7 +3,6 @@ package content
 import (
 	"cmp"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"regexp"
@@ -40,14 +39,10 @@ func textPath(slug, translation string) string {
 	return path.Join(postsFolder, slug, textFile(fileLanguage(translation)))
 }
 
-// The fields the checks name more than once: of a post's front matter, a post's and a series' title, and a post's and
-// a revision's description
+// The fields of a post's front matter that `paranin revise` reads and writes by their names
 const (
-	titleField       = "title"
-	descriptionField = "description"
-	idField          = "id"
-	publishedField   = "published"
-	updatedField     = "updated"
+	publishedField = "published"
+	updatedField   = "updated"
 )
 
 // Post is an article of the blog in one language: its slug, its folder's name; what its front matter says; its body.
@@ -122,12 +117,12 @@ type translatedFields struct {
 	Source      string `yaml:"source"`
 }
 
-// writtenPost is a post's text in one language as its file writes it, the text of its original a translation names as
-// its source, none for the original, the line its body starts on, and its revisions.
+// writtenPost is a post's text in one language as its file writes it, the fields of a translation's front matter as
+// they were decoded, none for the original, the line its body starts on, and its revisions.
 type writtenPost struct {
 	file        string
 	post        Post
-	source      string
+	translated  translatedFields
 	frontMatter *yaml.Node
 	bodyLine    int
 	revisions   []writtenRevision
@@ -209,7 +204,8 @@ func readText(folder fs.FS, postParser parser.Parser, slug, translation string) 
 func decodePost(file string, frontMatter []byte, translation string) (writtenPost, Faults) {
 	if translation == "" {
 		post, document, faults := decodeStrictly[Post](file, frontMatter)
-		return writtenPost{file: file, post: post, source: "", frontMatter: document, bodyLine: 0, revisions: nil}, faults
+		var noFields translatedFields
+		return writtenPost{file: file, post: post, translated: noFields, frontMatter: document, bodyLine: 0, revisions: nil}, faults
 	}
 	fields, document, faults := decodeStrictly[translatedFields](file, frontMatter)
 	post := Post{
@@ -217,7 +213,7 @@ func decodePost(file string, frontMatter []byte, translation string) (writtenPos
 		Published: fields.Published, Updated: fields.Updated, Tags: nil, Discussions: nil, Body: Markdown{Source: nil, Tree: nil},
 		Pictures: nil, Widgets: nil, SiteLinks: nil, Revisions: nil, Stale: false,
 	}
-	return writtenPost{file: file, post: post, source: fields.Source, frontMatter: document, bodyLine: 0, revisions: nil}, faults
+	return writtenPost{file: file, post: post, translated: fields, frontMatter: document, bodyLine: 0, revisions: nil}, faults
 }
 
 // partFaults say why each part of a post's folder but its texts, revisions and pictures shown is not read.
@@ -260,12 +256,12 @@ func inspectPosts(folder fs.FS, site WebAddress, folders []writtenFolder) inspec
 	numbered := map[int]bool{}
 	for _, written := range folders {
 		original := written.original
-		folderInspection := &inspection{file: path.Dir(original.file), faults: nil}
+		folderInspection := &inspection{file: path.Dir(original.file), places: nil, faults: nil}
 		folderInspection.requireName(written.slug)
-		originalInspection := &inspection{file: original.file, faults: nil}
-		inspectPostFields(originalInspection, original.post)
+		originalInspection := &inspection{file: original.file, places: indexPlaces(&original.post, original.frontMatter), faults: nil}
+		inspectPostFields(originalInspection, &original.post)
 		if numbered[original.post.ID] {
-			originalInspection.add(idField, FaultNamedTwice, sharedNumberProblem, original.post.ID)
+			originalInspection.add(at(originalInspection, &original.post.ID), FaultNamedTwice, sharedNumberProblem, original.post.ID)
 		}
 		numbered[original.post.ID] = true
 		post, shown, textFaults := inspectText(folder, site, originalInspection, original)
@@ -297,10 +293,11 @@ type inspectedTranslation struct {
 // the source it names, which finds it stale or not.
 func inspectTranslation(folder fs.FS, site WebAddress, original Post, written writtenPost) inspectedTranslation {
 	written.post.ID, written.post.Tags, written.post.Discussions = original.ID, original.Tags, original.Discussions
-	translationInspection := &inspection{file: written.file, faults: nil}
-	warnings := &inspection{file: written.file, faults: nil}
-	inspectTextFields(translationInspection, written.post)
-	written.post.Stale = inspectSource(translationInspection, warnings, original, written.source)
+	places := indexPlaces(&written.translated, written.frontMatter)
+	translationInspection := &inspection{file: written.file, places: places, faults: nil}
+	warnings := &inspection{file: written.file, places: places, faults: nil}
+	inspectTextFields(translationInspection, translatedTextFields(&written.translated))
+	written.post.Stale = inspectSource(translationInspection, warnings, original, &written.translated.Source)
 	post, shown, faults := inspectText(folder, site, translationInspection, written)
 	return inspectedTranslation{post: post, shown: shown, faults: faults, warnings: warnings.faults}
 }
@@ -317,47 +314,68 @@ func inspectText(folder fs.FS, site WebAddress, inspection *inspection, written 
 }
 
 // inspectPostFields checks what an original's front matter says, field by field.
-func inspectPostFields(inspection *inspection, post Post) {
+func inspectPostFields(inspection *inspection, post *Post) {
 	if post.ID <= 0 {
-		inspection.add(idField, FaultNotPositive, positiveProblem, post.ID)
+		inspection.add(at(inspection, &post.ID), FaultNotPositive, positiveProblem, post.ID)
 	}
-	inspectTextFields(inspection, post)
+	inspectTextFields(inspection, postTextFields(post))
 	inspectTags(inspection, post.Tags)
-	for index, discussion := range post.Discussions {
-		place := fmt.Sprintf("discussions[%d].", index)
-		inspection.requireLine(place+"site", discussion.Site)
-		inspection.requireSecureWebAddress(place+"address", discussion.Address)
+	for index := range post.Discussions {
+		discussion := &post.Discussions[index]
+		inspection.requireLine(&discussion.Site)
+		inspection.requireSecureWebAddress(at(inspection, &discussion.Address), discussion.Address)
 	}
 }
 
+// textFields are the fields of a post's text in one language that its front matter writes: its title, lead, status
+// and dates, which an original and a translation both write.
+type textFields struct {
+	title       *string
+	description *string
+	status      *Status
+	published   *Moment
+	updated     *Day
+}
+
+// postTextFields are the text fields of an original.
+func postTextFields(post *Post) textFields {
+	return textFields{title: &post.Title, description: &post.Description, status: &post.Status, published: &post.Published, updated: &post.Updated}
+}
+
+// translatedTextFields are the text fields of a translation.
+func translatedTextFields(fields *translatedFields) textFields {
+	return textFields{title: &fields.Title, description: &fields.Description, status: &fields.Status, published: &fields.Published, updated: &fields.Updated}
+}
+
 // inspectTextFields checks the title, lead, status and dates of a post's text in one language.
-func inspectTextFields(inspection *inspection, post Post) {
-	inspection.requireLine(titleField, post.Title)
-	inspection.requireLine(descriptionField, post.Description)
-	if !statuses()[post.Status] {
-		inspection.add("status", FaultNoneOfTheChoices, noneOfProblem, post.Status, kindList(statuses()))
+func inspectTextFields(inspection *inspection, fields textFields) {
+	inspection.requireLine(fields.title)
+	inspection.requireLine(fields.description)
+	if !statuses()[*fields.status] {
+		inspection.add(at(inspection, fields.status), FaultNoneOfTheChoices, noneOfProblem, *fields.status, kindList(statuses()))
 	}
-	inspectDates(inspection, post)
+	inspectDates(inspection, fields)
 }
 
 // inspectDates holds a post to when it was published, which a draft may leave out, and to a day it was updated on
 // no earlier than that.
-func inspectDates(inspection *inspection, post Post) {
+func inspectDates(inspection *inspection, fields textFields) {
+	published, updated := fields.published, fields.updated
 	switch {
-	case post.Published.written == "" && post.Status == StatusDraft:
+	case published.written == "" && *fields.status == StatusDraft:
 		// a draft not yet dated
-	case post.Published.written == "":
-		inspection.add(publishedField, FaultEmpty, emptyProblem)
-	case !post.Published.known:
-		inspection.add(publishedField, FaultNotAMoment, unknownMoment, post.Published.written)
+	case published.written == "":
+		inspection.add(at(inspection, published), FaultEmpty, emptyProblem)
+	case !published.known:
+		inspection.add(at(inspection, published), FaultNotAMoment, unknownMoment, published.written)
 	}
 	switch {
-	case post.Updated.written == "":
+	case updated.written == "":
 		// a post never updated
-	case !post.Updated.known:
-		inspection.add(updatedField, FaultNotADay, unknownDay, post.Updated.written)
-	case post.Published.known && post.Updated.start.Before(post.Published.day()):
-		inspection.add(updatedField, FaultTooEarly, updatedProblem, post.Updated.written, post.Published.written)
+	case !updated.known:
+		inspection.add(at(inspection, updated), FaultNotADay, unknownDay, updated.written)
+	case published.known && updated.start.Before(published.day()):
+		inspection.add(at(inspection, updated), FaultTooEarly, updatedProblem, updated.written, published.written)
 	}
 }
 
@@ -365,14 +383,14 @@ func inspectDates(inspection *inspection, post Post) {
 func inspectTags(inspection *inspection, tags []string) {
 	tagForm := regexp.MustCompile(slugPattern)
 	seen := map[string]bool{}
-	for index, tag := range tags {
-		field := fmt.Sprintf("tags[%d]", index)
+	for index := range tags {
+		tag := &tags[index]
 		switch {
-		case !tagForm.MatchString(tag):
-			inspection.add(field, FaultNotASlug, tagProblem, tag)
-		case seen[tag]:
-			inspection.add(field, FaultNamedTwice, sharedTagProblem, tag)
+		case !tagForm.MatchString(*tag):
+			inspection.add(at(inspection, tag), FaultNotASlug, tagProblem, *tag)
+		case seen[*tag]:
+			inspection.add(at(inspection, tag), FaultNamedTwice, sharedTagProblem, *tag)
 		}
-		seen[tag] = true
+		seen[*tag] = true
 	}
 }

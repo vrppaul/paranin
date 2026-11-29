@@ -91,8 +91,9 @@ func Load(folder fs.FS) (*Snapshot, error) {
 		return nil, faults
 	}
 	words, wordFaults := inspectCatalogues(catalogues)
-	faults = inspectProfile(profile)
-	faults = append(faults, readClips(folder, profile.Projects.List)...)
+	profilePlaces := indexPlaces(&profile, profileDocument)
+	faults = inspectProfile(&profile, profilePlaces)
+	faults = append(faults, readClips(folder, profile.Projects.List, profilePlaces)...)
 	faults = append(faults, inspectCharacters(profileFile, profileDocument)...)
 	faults = append(faults, wordFaults...)
 	faults = append(faults, misplacedWords...)

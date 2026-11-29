@@ -138,26 +138,13 @@ const (
 // What separates the kinds a fault lists where a value is none of them
 const kindSeparator = ", "
 
-// The field of the site's address, which two checks read
-const baseAddressField = "site.base_url"
+// What it is where the host a terminal reaches the site at over ssh is no domain
+const sshHostProblem = "%q is no host: a domain alone, as example.org, with no command, user or port"
 
-// The field of the salary's soft maximum, which two checks read
-const softMaxField = "contact.salary.soft_max"
-
-// Where a project stands in the profile, by its index in the projects' list
-const projectPlaceFormat = "projects.list[%d]"
-
-// The host a terminal reaches the site at over ssh: its field, and what it is where it is no domain
+// The site's tag authority (RFC 4151): what parts its domain from the day its author held it on; how a domain is
+// written, words of small letters and digits joined by hyphens, two or more parted by dots; and how its day is written,
+// a year alone, which RFC 4151 reads as its 1 January, or a date
 const (
-	sshHostField   = "site.ssh_host"
-	sshHostProblem = "%q is no host: a domain alone, as example.org, with no command, user or port"
-)
-
-// The site's tag authority (RFC 4151): its field; what parts its domain from the day its author held it on; how a
-// domain is written, words of small letters and digits joined by hyphens, two or more parted by dots; and how its day
-// is written, a year alone, which RFC 4151 reads as its 1 January, or a date
-const (
-	tagAuthorityField   = "site.tag_authority"
 	tagAuthorityComma   = ","
 	domainPattern       = `^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)+$`
 	tagYearLayout       = "2006"
@@ -165,23 +152,24 @@ const (
 		"example.org,2026-11-24"
 )
 
-// inspection gathers the faults of one file, each at its field, so every one is reported at once.
+// inspection gathers the faults of one file, each at its place, so every one is reported at once. Its places are those
+// of the value it checks, which the file's YAML was decoded into.
 type inspection struct {
 	file   string
+	places placeIndex
 	faults Faults
 }
 
 // add writes a fault of a kind from its problem's format and the values it names. It takes the format whole, as
 // Sprintf does, so vet refuses a format whose values are missing.
-func (inspection *inspection) add(field string, kind FaultKind, format string, values ...any) {
+func (inspection *inspection) add(here position, kind FaultKind, format string, values ...any) {
 	problem := fmt.Sprintf(format, values...)
-	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: field, Line: 0, Kind: kind, Problem: problem})
+	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: here.field, Line: here.line, Kind: kind, Problem: problem})
 }
 
 // addAtLine writes a fault at a line of the file, as add writes one at a field.
 func (inspection *inspection) addAtLine(line int, kind FaultKind, format string, values ...any) {
-	problem := fmt.Sprintf(format, values...)
-	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: line, Kind: kind, Problem: problem})
+	inspection.add(position{field: "", line: line}, kind, format, values...)
 }
 
 // addReading writes a fault a widget's reading found as the post was parsed, worded already, at the line of the file
@@ -190,19 +178,30 @@ func (inspection *inspection) addReading(fenceLine int, fault readingFault) {
 	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: fenceLine + fault.offset, Kind: fault.kind, Problem: fault.problem})
 }
 
-func (inspection *inspection) require(field, value string) {
+// require holds a field to some text.
+func (inspection *inspection) require(field *string) {
+	inspection.requireAt(at(inspection, field), *field)
+}
+
+// requireAt holds a value to some text, the fault standing at a place.
+func (inspection *inspection) requireAt(here position, value string) {
 	if blank(value) {
-		inspection.add(field, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 	}
 }
 
-// requireLine holds a value to some text on one line: a title, a line about a post or a series, a site's name.
-func (inspection *inspection) requireLine(field, value string) {
+// requireLine holds a field to some text on one line: a title, a line about a post or a series, a site's name.
+func (inspection *inspection) requireLine(field *string) {
+	inspection.requireLineAt(at(inspection, field), *field)
+}
+
+// requireLineAt holds a value to some text on one line, the fault standing at a place.
+func (inspection *inspection) requireLineAt(here position, value string) {
 	switch {
 	case blank(value):
-		inspection.add(field, FaultEmpty, emptyProblem)
+		inspection.add(here, FaultEmpty, emptyProblem)
 	case strings.ContainsRune(value, lineFeed):
-		inspection.add(field, FaultNotOneLine, lineProblem)
+		inspection.add(here, FaultNotOneLine, lineProblem)
 	}
 }
 
@@ -211,9 +210,9 @@ func (inspection *inspection) requireLine(field, value string) {
 func (inspection *inspection) requireName(name string) {
 	switch {
 	case !regexp.MustCompile(slugPattern).MatchString(name):
-		inspection.add("", FaultNotASlug, slugProblem, name)
+		inspection.add(wholeFile(), FaultNotASlug, slugProblem, name)
 	case regexp.MustCompile(numberPattern).MatchString(name):
-		inspection.add("", FaultNumberName, numberNameProblem, name)
+		inspection.add(wholeFile(), FaultNumberName, numberNameProblem, name)
 	}
 }
 
@@ -222,64 +221,66 @@ func blank(value string) bool {
 	return strings.TrimSpace(value) == ""
 }
 
-func (inspection *inspection) requireWebAddress(field string, address WebAddress) {
+// requireWebAddress holds an address, written at a place, to an absolute one.
+func (inspection *inspection) requireWebAddress(here position, address WebAddress) {
 	if !address.absolute() {
-		inspection.add(field, FaultNotAnAddress, addressProblem, address.Written())
+		inspection.add(here, FaultNotAnAddress, addressProblem, address.Written())
 	}
 }
 
-// requireSecureWebAddress holds an address to an absolute one of https.
-func (inspection *inspection) requireSecureWebAddress(field string, address WebAddress) {
+// requireSecureWebAddress holds an address, written at a place, to an absolute one of https.
+func (inspection *inspection) requireSecureWebAddress(here position, address WebAddress) {
 	switch {
 	case !address.absolute():
-		inspection.add(field, FaultNotAnAddress, addressProblem, address.Written())
+		inspection.add(here, FaultNotAnAddress, addressProblem, address.Written())
 	case !address.secure:
-		inspection.add(field, FaultNotSecure, insecureProblem, address.Written())
+		inspection.add(here, FaultNotSecure, insecureProblem, address.Written())
 	}
 }
 
 // inspectProfile checks what the schema cannot say: what must be there, how it is written, and how its parts
-// agree with each other.
-func inspectProfile(profile Profile) Faults {
-	inspection := &inspection{file: profileFile, faults: nil}
-	inspectSite(inspection, profile.Site)
-	inspectPerson(inspection, profile.Person)
-	inspectExperience(inspection, profile.Experience, profile.SkillGroups)
+// agree with each other. The profile is the value its places, the index, were found for.
+func inspectProfile(profile *Profile, places placeIndex) Faults {
+	inspection := &inspection{file: profileFile, places: places, faults: nil}
+	inspectSite(inspection, &profile.Site)
+	inspectPerson(inspection, &profile.Person)
+	inspectExperience(inspection, &profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
-	inspectContact(inspection, profile.Contact)
+	inspectContact(inspection, &profile.Contact)
 	return inspection.faults
 }
 
-func inspectSite(inspection *inspection, site Site) {
-	inspection.requireWebAddress(baseAddressField, site.BaseURL)
+func inspectSite(inspection *inspection, site *Site) {
+	baseAddress := at(inspection, &site.BaseURL)
+	inspection.requireWebAddress(baseAddress, site.BaseURL)
 	if strings.HasSuffix(site.BaseURL.Written(), "/") {
-		inspection.add(baseAddressField, FaultTrailingSlash, slashProblem, site.BaseURL.Written())
+		inspection.add(baseAddress, FaultTrailingSlash, slashProblem, site.BaseURL.Written())
 	}
-	inspectSSHHost(inspection, site.SSHHost)
-	inspectTagAuthority(inspection, site.TagAuthority)
+	inspectSSHHost(inspection, &site.SSHHost)
+	inspectTagAuthority(inspection, &site.TagAuthority)
 }
 
 // inspectSSHHost holds the host a terminal reaches the site at over ssh to a domain alone, which the site writes every
 // ssh command from: no command, user or port.
-func inspectSSHHost(inspection *inspection, host string) {
+func inspectSSHHost(inspection *inspection, host *string) {
 	switch {
-	case blank(host):
-		inspection.add(sshHostField, FaultEmpty, emptyProblem)
-	case !regexp.MustCompile(domainPattern).MatchString(host):
-		inspection.add(sshHostField, FaultNotAHost, sshHostProblem, host)
+	case blank(*host):
+		inspection.add(at(inspection, host), FaultEmpty, emptyProblem)
+	case !regexp.MustCompile(domainPattern).MatchString(*host):
+		inspection.add(at(inspection, host), FaultNotAHost, sshHostProblem, *host)
 	}
 }
 
 // inspectTagAuthority holds the site's tag authority to the one form of RFC 4151's it takes: a domain, a comma, and a
 // day its author held it on, a year or a date.
-func inspectTagAuthority(inspection *inspection, authority string) {
-	domain, day, _ := strings.Cut(authority, tagAuthorityComma)
+func inspectTagAuthority(inspection *inspection, authority *string) {
+	domain, day, _ := strings.Cut(*authority, tagAuthorityComma)
 	switch {
-	case blank(authority):
-		inspection.add(tagAuthorityField, FaultEmpty, emptyProblem)
+	case blank(*authority):
+		inspection.add(at(inspection, authority), FaultEmpty, emptyProblem)
 	case !regexp.MustCompile(domainPattern).MatchString(domain), !readsAsTagDay(day):
-		inspection.add(tagAuthorityField, FaultNotATagAuthority, tagAuthorityProblem, authority)
+		inspection.add(at(inspection, authority), FaultNotATagAuthority, tagAuthorityProblem, *authority)
 	}
 }
 
@@ -293,49 +294,45 @@ func readsAsTagDay(day string) bool {
 	return false
 }
 
-func inspectPerson(inspection *inspection, person Person) {
-	inspection.require("person.name", person.Name)
-	inspection.require("person.title", person.Title)
-	inspectHeadlineLinks(inspection, person.Headline, person.HeadlineLinks)
+func inspectPerson(inspection *inspection, person *Person) {
+	inspection.require(&person.Name)
+	inspection.require(&person.Title)
+	inspectHeadlineLinks(inspection, person.Headline, &person.HeadlineLinks)
 	if !bareMail(person.Email) {
-		inspection.add("person.email", FaultNotAMail, mailProblem, person.Email)
+		inspection.add(at(inspection, &person.Email), FaultNotAMail, mailProblem, person.Email)
 	}
-	for index, link := range person.Links {
-		inspection.require(fmt.Sprintf("person.links[%d].label", index), link.Label)
-		inspection.require(fmt.Sprintf("person.links[%d].text", index), link.Text)
-		inspection.requireWebAddress(fmt.Sprintf("person.links[%d].url", index), readWebAddress(link.URL))
+	for index := range person.Links {
+		link := &person.Links[index]
+		inspection.require(&link.Label)
+		inspection.require(&link.Text)
+		inspection.requireWebAddress(at(inspection, &link.URL), readWebAddress(link.URL))
 	}
 }
-
-// The fields of the headline's words that lead to the tabs, where a fault of them stands
-const (
-	experienceLinkField = "person.headline_links.experience"
-	projectsLinkField   = "person.headline_links.projects"
-)
 
 // inspectHeadlineLinks holds the words of each kind of work to words the headline holds once, apart from the other
 // kind's, so each stands in it as one link.
-func inspectHeadlineLinks(inspection *inspection, headline string, links HeadlineLinks) {
-	experience, experienceHeld := inspection.heldOnce(experienceLinkField, headline, links.Experience)
-	projects, projectsHeld := inspection.heldOnce(projectsLinkField, headline, links.Projects)
+func inspectHeadlineLinks(inspection *inspection, headline string, links *HeadlineLinks) {
+	experience, experienceHeld := inspection.heldOnce(&links.Experience, headline)
+	projects, projectsHeld := inspection.heldOnce(&links.Projects, headline)
 	if experienceHeld && projectsHeld && experience.overlaps(projects) {
-		inspection.add(projectsLinkField, FaultHeadlineOverlap, headlineShared, links.Projects, experienceLinkField, links.Experience)
+		inspection.add(at(inspection, &links.Projects), FaultHeadlineOverlap, headlineShared, links.Projects, at(inspection, &links.Experience).field, links.Experience)
 	}
 }
 
-// heldOnce is where words at a field stand in the headline, held where it holds them once; a fault at the field where
-// they are empty, missing or there more than once.
-func (inspection *inspection) heldOnce(field, headline, words string) (headlineSpan, bool) {
-	switch count := strings.Count(headline, words); {
-	case blank(words):
-		inspection.add(field, FaultEmpty, emptyProblem)
+// heldOnce is where the words of a field stand in the headline, held where it holds them once; a fault at the field
+// where they are empty, missing or there more than once.
+func (inspection *inspection) heldOnce(words *string, headline string) (headlineSpan, bool) {
+	here := at(inspection, words)
+	switch count := strings.Count(headline, *words); {
+	case blank(*words):
+		inspection.add(here, FaultEmpty, emptyProblem)
 	case count == 0:
-		inspection.add(field, FaultNotInHeadline, headlineMissing, words)
+		inspection.add(here, FaultNotInHeadline, headlineMissing, *words)
 	case count > 1:
-		inspection.add(field, FaultTwiceInHeadline, headlineTwice, words, count)
+		inspection.add(here, FaultTwiceInHeadline, headlineTwice, *words, count)
 	default:
-		start := strings.Index(headline, words)
-		return headlineSpan{start: start, end: start + len(words)}, true
+		start := strings.Index(headline, *words)
+		return headlineSpan{start: start, end: start + len(*words)}, true
 	}
 	return headlineSpan{start: 0, end: 0}, false
 }
@@ -353,14 +350,15 @@ func (span headlineSpan) overlaps(other headlineSpan) bool {
 
 // inspectExperience holds each skill put forward to one a group lists, which gives how long it was used, and each
 // role to known months, its end a month or current: a role is dated, never a gap.
-func inspectExperience(inspection *inspection, experience Experience, groups []SkillGroup) {
-	for index, name := range experience.PutForward {
-		if !listsSkill(groups, name) {
-			inspection.add(fmt.Sprintf("experience.put_forward[%d]", index), FaultNamesNothing, unknownSkillProblem, name)
+func inspectExperience(inspection *inspection, experience *Experience, groups []SkillGroup) {
+	for index := range experience.PutForward {
+		name := &experience.PutForward[index]
+		if !listsSkill(groups, *name) {
+			inspection.add(at(inspection, name), FaultNamesNothing, unknownSkillProblem, *name)
 		}
 	}
-	for index, role := range experience.Roles {
-		inspectRole(inspection, fmt.Sprintf("experience.roles[%d]", index), role)
+	for index := range experience.Roles {
+		inspectRole(inspection, &experience.Roles[index])
 	}
 }
 
@@ -374,14 +372,14 @@ func listsSkill(groups []SkillGroup, name string) bool {
 	return false
 }
 
-// inspectRole holds a role at a place to its company, its title, and its months to known ones in order.
-func inspectRole(inspection *inspection, place string, role Role) {
-	inspection.require(place+".company", role.Company)
-	inspection.require(place+".title", role.Title)
+// inspectRole holds a role to its company, its title, and its months to known ones in order.
+func inspectRole(inspection *inspection, role *Role) {
+	inspection.require(&role.Company)
+	inspection.require(&role.Title)
 	if role.Start.Kind() != MonthKnown {
-		inspection.add(place+".start", FaultNotAMonth, unknownMonth, role.Start.Written())
+		inspection.add(at(inspection, &role.Start), FaultNotAMonth, unknownMonth, role.Start.Written())
 	}
-	end := place + ".end"
+	end := at(inspection, &role.End)
 	switch {
 	case role.End.Kind() == MonthCurrent:
 	case role.End.Kind() != MonthKnown:
@@ -391,96 +389,94 @@ func inspectRole(inspection *inspection, place string, role Role) {
 	}
 }
 
-// inspectProjects holds each project, at its place in the profile, to a slug no project has before it, a name, its
-// level as inspectLevel holds it, and a web address where it names a repository; then its stack, its install, its
-// page's sections and its release as their own checks do.
+// inspectProjects holds each project to a slug no project has before it, a name, its level as inspectLevel holds it,
+// and a web address where it names a repository; then its stack, its install, its page's sections and its release as
+// their own checks do.
 func inspectProjects(inspection *inspection, projects []Project) {
 	slug := regexp.MustCompile(slugPattern)
 	seen := map[string]bool{}
-	for index, project := range projects {
-		place := fmt.Sprintf(projectPlaceFormat, index)
+	for index := range projects {
+		project := &projects[index]
 		switch {
 		case !slug.MatchString(project.Slug):
-			inspection.add(place+".slug", FaultNotASlug, slugProblem, project.Slug)
+			inspection.add(at(inspection, &project.Slug), FaultNotASlug, slugProblem, project.Slug)
 		case seen[project.Slug]:
-			inspection.add(place+".slug", FaultNamedTwice, sharedSlugProblem, project.Slug)
+			inspection.add(at(inspection, &project.Slug), FaultNamedTwice, sharedSlugProblem, project.Slug)
 		}
 		seen[project.Slug] = true
-		inspection.require(place+".name", project.Name)
-		inspectLevel(inspection, place, project)
+		inspection.require(&project.Name)
+		inspectLevel(inspection, project)
 		if project.Repo != "" {
-			inspection.requireWebAddress(place+".repo", readWebAddress(project.Repo))
+			inspection.requireWebAddress(at(inspection, &project.Repo), readWebAddress(project.Repo))
 		}
-		inspectStack(inspection, place, project)
-		inspectInstall(inspection, place, project.Install)
-		for _, list := range sectionListsOf(place, project) {
-			inspectSections(inspection, list.field, list.sections)
+		inspectStack(inspection, project)
+		inspectInstall(inspection, project.Install)
+		for _, sections := range sectionListsOf(project) {
+			inspectSections(inspection, sections)
 		}
 		if project.Release != nil {
-			inspection.requireWebAddress(place+".release.latest", project.Release.Latest)
-			inspection.requireWebAddress(place+".release.changelog", project.Release.Changelog)
+			inspection.requireWebAddress(at(inspection, &project.Release.Latest), project.Release.Latest)
+			inspection.requireWebAddress(at(inspection, &project.Release.Changelog), project.Release.Changelog)
 		}
 	}
 }
 
-// inspectLevel holds a project at a place to a level of the known ones, and an auxiliary one to a repository, where its
-// tile leads.
-func inspectLevel(inspection *inspection, place string, project Project) {
+// inspectLevel holds a project to a level of the known ones, and an auxiliary one to a repository, where its tile
+// leads.
+func inspectLevel(inspection *inspection, project *Project) {
 	if !projectLevels()[project.Level] {
-		inspection.add(place+".level", FaultNoneOfTheChoices, noneOfProblem, project.Level, kindList(projectLevels()))
+		inspection.add(at(inspection, &project.Level), FaultNoneOfTheChoices, noneOfProblem, project.Level, kindList(projectLevels()))
 	}
 	if project.Level == ProjectAuxiliary && project.Repo == "" {
-		inspection.add(place+".repo", FaultEmpty, auxiliaryRepositoryProblem)
+		inspection.add(at(inspection, &project.Repo), FaultEmpty, auxiliaryRepositoryProblem)
 	}
 }
 
-// inspectSections holds each section of a project's page, of its story or of its details, at a field, to a title and
-// to some words, a paragraph or a point, its clip to a line on what it shows (readClips reads its files), and each of
-// its links to a name, an absolute web address and a line.
-func inspectSections(inspection *inspection, field string, sections []Section) {
-	for sectionIndex, section := range sections {
-		place := fmt.Sprintf("%s[%d]", field, sectionIndex)
-		inspection.require(place+".title", section.Title)
+// inspectSections holds each section of a project's page, of its story or of its details, to a title and to some
+// words, a paragraph or a point, its clip to a line on what it shows (readClips reads its files), and each of its
+// links to a name, an absolute web address and a line.
+func inspectSections(inspection *inspection, sections []Section) {
+	for sectionIndex := range sections {
+		section := &sections[sectionIndex]
+		inspection.require(&section.Title)
 		if len(section.Paragraphs) == 0 && len(section.Points) == 0 {
-			inspection.add(place, FaultEmpty, wordlessSectionProblem)
+			inspection.add(at(inspection, section), FaultEmpty, wordlessSectionProblem)
 		}
 		if section.Clip != nil {
-			inspection.require(place+".clip.shows", section.Clip.Shows)
+			inspection.require(&section.Clip.Shows)
 		}
-		for linkIndex, link := range section.Links {
-			linkPlace := fmt.Sprintf("%s.links[%d]", place, linkIndex)
-			inspection.require(linkPlace+".name", link.Name)
-			inspection.requireWebAddress(linkPlace+".url", link.URL)
-			inspection.require(linkPlace+".line", link.Line)
+		for linkIndex := range section.Links {
+			link := &section.Links[linkIndex]
+			inspection.require(&link.Name)
+			inspection.requireWebAddress(at(inspection, &link.URL), link.URL)
+			inspection.require(&link.Line)
 		}
 	}
 }
 
-// inspectInstall holds the install of a project at a field, where it gives one, to its command, and each other way to
-// a note on when to take it and a command.
-func inspectInstall(inspection *inspection, projectField string, install *Install) {
+// inspectInstall holds the install of a project, where it gives one, to its command, and each other way to a note on
+// when to take it and a command.
+func inspectInstall(inspection *inspection, install *Install) {
 	if install == nil {
 		return
 	}
-	place := projectField + ".install"
-	inspection.require(place+".command", install.Command)
-	for alternativeIndex, alternative := range install.Alternatives {
-		alternativePlace := fmt.Sprintf("%s.alternatives[%d]", place, alternativeIndex)
-		inspection.require(alternativePlace+".note", alternative.Note)
-		inspection.require(alternativePlace+".command", alternative.Command)
+	inspection.require(&install.Command)
+	for alternativeIndex := range install.Alternatives {
+		alternative := &install.Alternatives[alternativeIndex]
+		inspection.require(&alternative.Note)
+		inspection.require(&alternative.Command)
 	}
 }
 
-// inspectStack holds each name of the stack of a project at a field to some text, and to another than the project's
-// language.
-func inspectStack(inspection *inspection, projectField string, project Project) {
-	for stackIndex, name := range project.Stack {
-		field := fmt.Sprintf("%s.stack[%d]", projectField, stackIndex)
+// inspectStack holds each name of the stack of a project to some text, and to another than the project's language.
+func inspectStack(inspection *inspection, project *Project) {
+	for stackIndex := range project.Stack {
+		name := &project.Stack[stackIndex]
 		switch {
-		case blank(name):
-			inspection.add(field, FaultEmpty, emptyProblem)
-		case name == project.Language:
-			inspection.add(field, FaultRepeatsLanguage, stackLanguageProblem, name)
+		case blank(*name):
+			inspection.add(at(inspection, name), FaultEmpty, emptyProblem)
+		case *name == project.Language:
+			inspection.add(at(inspection, name), FaultRepeatsLanguage, stackLanguageProblem, *name)
 		}
 	}
 }
@@ -489,36 +485,36 @@ func inspectStack(inspection *inspection, projectField string, project Project) 
 // group has before it, since the experience and a role read skills by name, and every skill as inspectSkill does.
 func inspectSkills(inspection *inspection, groups []SkillGroup) {
 	seenTitles, seenNames := map[string]bool{}, map[string]bool{}
-	for groupIndex, group := range groups {
-		title := fmt.Sprintf("skill_groups[%d].title", groupIndex)
-		inspection.require(title, group.Title)
+	for groupIndex := range groups {
+		group := &groups[groupIndex]
+		inspection.require(&group.Title)
 		if seenTitles[group.Title] {
-			inspection.add(title, FaultNamedTwice, sharedGroupProblem, group.Title)
+			inspection.add(at(inspection, &group.Title), FaultNamedTwice, sharedGroupProblem, group.Title)
 		}
 		seenTitles[group.Title] = true
 		if len(group.Skills) == 0 {
-			inspection.add(fmt.Sprintf("skill_groups[%d].skills", groupIndex), FaultEmpty, emptyGroupProblem)
+			inspection.add(at(inspection, &group.Skills), FaultEmpty, emptyGroupProblem)
 		}
-		for skillIndex, skill := range group.Skills {
-			place := fmt.Sprintf("skill_groups[%d].skills[%d]", groupIndex, skillIndex)
+		for skillIndex := range group.Skills {
+			skill := &group.Skills[skillIndex]
 			if seenNames[skill.Name] {
-				inspection.add(place+".name", FaultNamedTwice, sharedSkillProblem, skill.Name)
+				inspection.add(at(inspection, &skill.Name), FaultNamedTwice, sharedSkillProblem, skill.Name)
 			}
 			seenNames[skill.Name] = true
-			inspectSkill(inspection, place, skill)
+			inspectSkill(inspection, skill)
 		}
 	}
 }
 
-// inspectSkill holds a skill, at its place in the profile, to its name and to a duration it reads, which says a
-// skill is still being learnt only of one whose learning says so too.
-func inspectSkill(inspection *inspection, place string, skill Skill) {
-	inspection.require(place+".name", skill.Name)
+// inspectSkill holds a skill to its name and to a duration it reads, which says a skill is still being learnt only of
+// one whose learning says so too.
+func inspectSkill(inspection *inspection, skill *Skill) {
+	inspection.require(&skill.Name)
 	switch {
 	case skill.Duration.Kind() == durationUnread:
-		inspection.add(place+".duration", FaultNotASpan, unknownDuration, skill.Duration.Written())
+		inspection.add(at(inspection, &skill.Duration), FaultNotASpan, unknownDuration, skill.Duration.Written())
 	case skill.Duration.Kind() == DurationLearning && !skill.Learning:
-		inspection.add(place+".duration", FaultUnflaggedLearning, unflaggedLearning, skill.Duration.Written())
+		inspection.add(at(inspection, &skill.Duration), FaultUnflaggedLearning, unflaggedLearning, skill.Duration.Written())
 	}
 }
 
@@ -533,21 +529,22 @@ func kindList[Kind ~string](kinds map[Kind]bool) string {
 	return strings.Join(words, kindSeparator)
 }
 
-func inspectContact(inspection *inspection, contact Contact) {
-	salary := contact.Salary
+func inspectContact(inspection *inspection, contact *Contact) {
+	salary := &contact.Salary
 	if !slices.Contains(contact.About, salary.For) {
-		inspection.add("contact.salary.for", FaultNoneOfTheChoices, noChoiceProblem, salary.For)
+		inspection.add(at(inspection, &salary.For), FaultNoneOfTheChoices, noChoiceProblem, salary.For)
 	}
 	if salary.Min <= 0 {
-		inspection.add("contact.salary.min", FaultNotPositive, positiveProblem, salary.Min)
+		inspection.add(at(inspection, &salary.Min), FaultNotPositive, positiveProblem, salary.Min)
 	}
+	softMax := at(inspection, &salary.SoftMax)
 	switch {
 	case salary.SoftMax <= salary.Min:
-		inspection.add(softMaxField, FaultNotAboveMin, rangeProblem, salary.SoftMax, salary.Min)
+		inspection.add(softMax, FaultNotAboveMin, rangeProblem, salary.SoftMax, salary.Min)
 	case salary.SoftMax-salary.Min < closedBrackets:
-		inspection.add(softMaxField, FaultTooNarrow, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
+		inspection.add(softMax, FaultTooNarrow, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
 	}
 	if len(salary.Currencies) == 0 {
-		inspection.add("contact.salary.currencies", FaultEmpty, emptyProblem)
+		inspection.add(at(inspection, &salary.Currencies), FaultEmpty, emptyProblem)
 	}
 }

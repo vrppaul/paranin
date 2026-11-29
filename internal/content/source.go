@@ -32,16 +32,16 @@ func sourceHashForm() *regexp.Regexp {
 // inspectSource holds a translation's source to the form a source takes, a fault where not, and finds it stale where
 // it names a text of its original other than the one that stands, a warning, which refuses nothing: a version a
 // revision keeps, or one edited since and kept nowhere. It says whether the translation is stale.
-func inspectSource(inspection, warnings *inspection, original Post, source string) bool {
+func inspectSource(inspection, warnings *inspection, original Post, source *string) bool {
 	current := sourceOf(original.Current())
-	language, hash, isParted := strings.Cut(source, sourceJoint)
+	language, hash, isParted := strings.Cut(*source, sourceJoint)
 	switch {
-	case blank(source):
-		inspection.add(sourceField, FaultEmpty, noSourceProblem, current)
+	case blank(*source):
+		inspection.add(at(inspection, source), FaultEmpty, noSourceProblem, current)
 	case !isParted || language != english || !sourceHashForm().MatchString(hash):
-		inspection.add(sourceField, FaultNotASource, sourceProblem, source, current)
-	case source != current:
-		warnings.add(sourceField, FaultStale, staleProblem, source, madeFrom(original, source), current)
+		inspection.add(at(inspection, source), FaultNotASource, sourceProblem, *source, current)
+	case *source != current:
+		warnings.add(at(warnings, source), FaultStale, staleProblem, *source, madeFrom(original, *source), current)
 		return true
 	}
 	return false

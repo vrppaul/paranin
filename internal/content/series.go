@@ -1,7 +1,6 @@
 package content
 
 import (
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -106,52 +105,69 @@ func inspectSeries(series seriesFiles, posts []writtenFolder) Faults {
 	faults := Faults{}
 	names := map[string]bool{}
 	for _, written := range series.originals {
-		inspection := &inspection{file: written.file, faults: nil}
+		inspection := &inspection{file: written.file, places: indexPlaces(&written.series, written.document), faults: nil}
 		inspection.requireName(written.series.Name)
-		inspectSeriesText(inspection, seriesText{Title: written.series.Title, Line: written.series.Line, ToCome: written.series.ToCome})
-		inspectParts(inspection, written.series, slugs, seriesOfPost)
+		inspectSeriesText(inspection, seriesWordsOf(&written.series))
+		inspectParts(inspection, &written.series, slugs, seriesOfPost)
 		faults = slices.Concat(faults, inspection.faults, inspectCharacters(written.file, written.document))
 		names[written.series.Name] = true
 	}
 	for _, written := range series.translations {
-		inspection := &inspection{file: written.file, faults: nil}
+		inspection := &inspection{file: written.file, places: indexPlaces(&written.text, written.document), faults: nil}
 		inspection.requireName(written.name)
 		if !names[written.name] {
-			inspection.add("", FaultNoOriginal, untranslatedSeriesProblem, path.Join(seriesFolder, written.name+yamlEnding))
+			inspection.add(wholeFile(), FaultNoOriginal, untranslatedSeriesProblem, path.Join(seriesFolder, written.name+yamlEnding))
 		}
-		inspectSeriesText(inspection, written.text)
+		inspectSeriesText(inspection, translatedSeriesWords(&written.text))
 		faults = slices.Concat(faults, inspection.faults, inspectCharacters(written.file, written.document))
 	}
 	return faults
 }
 
+// seriesWords are the fields of a series' words in one language, which an original and a translation both write.
+type seriesWords struct {
+	title  *string
+	line   *string
+	toCome []string
+}
+
+// seriesWordsOf are the words of a series' original's file.
+func seriesWordsOf(series *Series) seriesWords {
+	return seriesWords{title: &series.Title, line: &series.Line, toCome: series.ToCome}
+}
+
+// translatedSeriesWords are the words of a series' translation's file.
+func translatedSeriesWords(text *seriesText) seriesWords {
+	return seriesWords{title: &text.Title, line: &text.Line, toCome: text.ToCome}
+}
+
 // inspectSeriesText holds a series' words in a language to a title and a line, and each part to come to a title.
-func inspectSeriesText(inspection *inspection, text seriesText) {
-	inspection.requireLine(titleField, text.Title)
-	inspection.requireLine("line", text.Line)
-	for index, title := range text.ToCome {
-		inspection.requireLine(fmt.Sprintf("to_come[%d]", index), title)
+func inspectSeriesText(inspection *inspection, words seriesWords) {
+	inspection.requireLine(words.title)
+	inspection.requireLine(words.line)
+	for index := range words.toCome {
+		inspection.requireLine(&words.toCome[index])
 	}
 }
 
 // inspectParts holds a series to a post at least, and each of its parts to a post of the content, in this series
 // once and in no other. The series each post is a part of gathers in seriesOfPost as the series are inspected.
-func inspectParts(inspection *inspection, series Series, slugs map[string]bool, seriesOfPost map[string]string) {
+func inspectParts(inspection *inspection, series *Series, slugs map[string]bool, seriesOfPost map[string]string) {
 	if len(series.Posts) == 0 {
-		inspection.add("posts", FaultEmpty, emptySeriesProblem)
+		inspection.add(at(inspection, &series.Posts), FaultEmpty, emptySeriesProblem)
 	}
-	for index, slug := range series.Posts {
-		field := fmt.Sprintf("posts[%d]", index)
-		other, isPart := seriesOfPost[slug]
+	for index := range series.Posts {
+		slug := &series.Posts[index]
+		other, isPart := seriesOfPost[*slug]
 		switch {
-		case !slugs[slug]:
-			inspection.add(field, FaultNamesNothing, unknownPostProblem, slug)
+		case !slugs[*slug]:
+			inspection.add(at(inspection, slug), FaultNamesNothing, unknownPostProblem, *slug)
 		case isPart && other == series.Name:
-			inspection.add(field, FaultNamedTwice, sharedPartProblem, slug)
+			inspection.add(at(inspection, slug), FaultNamedTwice, sharedPartProblem, *slug)
 		case isPart:
-			inspection.add(field, FaultInOtherSeries, otherSeriesProblem, slug, other)
+			inspection.add(at(inspection, slug), FaultInOtherSeries, otherSeriesProblem, *slug, other)
 		default:
-			seriesOfPost[slug] = series.Name
+			seriesOfPost[*slug] = series.Name
 		}
 	}
 }

@@ -15,7 +15,7 @@ paths:
 - It is written before its code and seen failing. A refactor gets no new test: the old ones pass unchanged.
 - A test rewritten is seen failing too: with the line of code it holds broken, then restored.
 - No test written to a change: that a line was edited, or that what the code did before it no longer does. A test holds what the code does.
-- A test checks what the code does, never what its output looks like or says: one that fails where the look or the words change and the function does not is deleted (owner, 2026-11-28).
+- A test checks what the code does, never what its output looks like or says: one that fails where the look or the words change and the function does not is deleted.
 - No snapshot of a whole output, a page, a text, a screen, a feed or a generated file: a test reads the one thing its behaviour names.
 - Never how it looks: no markup, class, glyph, layout, colour, size or position read back.
 - The one position a test reads back is the terminal's cursor: it stands where the next letter typed goes. Its shape and colour are looks.
@@ -42,7 +42,7 @@ paths:
 
 ## Runs
 
-- No commit runs a test; CI runs every test, Go's and the page's, on what a commit carries (owner, 2026-11-29).
+- No commit runs a test; CI runs every test, Go's and the page's, on what a commit carries.
 - The cards' tests draw with Typst, which `go run ./scripts/typst` puts in the folder it is given, ~/.local/bin.
 - At a chunk's end the author runs the tests of every package it touched once; the reviewer reads that run and never
   redoes it.

@@ -40,5 +40,5 @@ The look itself is `DESIGN.md`; its tokens are `design/tokens.yaml`; the steps f
 - A control is seen at rest, and its words say what it opens; no count or time that is not true of it.
 - A page ends with where its reader goes next.
 - A way to every part of the site is seen on the page, so a reader who knows none of its keys finds it, and it is reached without a mouse.
-- Words the owner has not given are written once, the best the author finds, and he changes what he wants; variants only where he asks for them (owner, 2026-11-29).
+- Words the owner has not given are written once, the best the author finds, and he changes what he wants; variants only where he asks for them.
 - A fact about him the profile lacks stays a gap until he gives it.

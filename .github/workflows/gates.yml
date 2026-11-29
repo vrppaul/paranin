@@ -46,7 +46,7 @@ jobs:
       # pre-commit and everything it needs, each file checked against its hash
       - run: pip install --require-hashes -r .github/pre-commit-requirements.txt
       - run: pre-commit run --all-files --show-diff-on-failure
-      # Every test, which no commit runs (owner, 2026-11-29). compose and the web host draw one snapshot from two
+      # Every test, which no commit runs. compose and the web host draw one snapshot from two
       # goroutines at once (release.Derived, ADR-0003), so their tests run under the race detector too; the rest do
       # not, since charm.land/ssh's window, written with no lock, races wish's read of it (TODO.md, Upstream)
       - run: go test ./...

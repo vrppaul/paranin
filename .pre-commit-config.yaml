@@ -1,7 +1,7 @@
 # Every hook runs once, before the commit; the two message checks run on the message, and `pre-commit install`
 # installs both stages. A hook that cannot run fails: leave one out only on purpose, by naming it in SKIP. The hooks
 # read the working tree, so CI (.github/workflows/gates.yml) runs them again on what a commit carries, with the check
-# that needs the network and every test, which no hook runs (owner, 2026-11-29); a message, CI never sees. Each repo of hooks runs at the commit its tag named when it was
+# that needs the network and every test, which no hook runs; a message, CI never sees. Each repo of hooks runs at the commit its tag named when it was
 # pinned, in the form `pre-commit autoupdate --freeze` writes, and each package a hook's environment holds is
 # pinned exactly, so a moved tag or a new release runs nothing new
 default_install_hook_types: [pre-commit, commit-msg]

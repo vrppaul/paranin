@@ -52,7 +52,7 @@ func firstInSight(first, chosen, room, count int) int {
 // withMenu lays the menu of what Tab goes round over the page's rows, where anything fits what is typed: its last row
 // over the command line and its names under where the command line writes them, held within the screen; as many items
 // as the page has rows, the one chosen among them, and a scrollbar where some are left out.
-func (state completionState) withMenu(rows []string, command commandRow, frame frame, paint paint) []string {
+func (state completionState) withMenu(rows []string, command commandLine, frame frame, paint paint) []string {
 	listed, room := state.listed, frame.rows
 	line, shown := frame.commandRow()
 	if len(listed) == 0 || room == 0 || !shown {

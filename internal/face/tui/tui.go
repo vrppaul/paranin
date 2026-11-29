@@ -134,7 +134,7 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 // the reader types.
 func (model Model) View() tea.View {
 	shown := model.screen
-	rows, command := shown.rows(), model.commandRow()
+	rows, command := shown.rows(), model.commandLine()
 	if row, onScreen := shown.frame.commandRow(); onScreen && command.row != "" {
 		rows[row] = command.row
 	}

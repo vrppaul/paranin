@@ -26,31 +26,31 @@ const (
 // The columns the terminal's cursor takes on the command line, after what is typed
 const cursorWidth = 1
 
-// commandRow is the command line as the keys leave it, over the footer as Neovim's stands with no row of its own:
+// commandLine is the command line as the keys leave it, over the footer as Neovim's stands with no row of its own:
 // the row painted, nothing where it does not show; and where the reader types on it, the column what is typed ends
 // at, which the menu over it stands by, and the terminal's cursor.
-type commandRow struct {
+type commandLine struct {
 	row      string
 	typedEnd int
 	cursor   *tea.Cursor
 }
 
-// commandRow is the command line while the reader types after a slash or a colon; or, where they type nothing, what
+// commandLine is the command line while the reader types after a slash or a colon; or, where they type nothing, what
 // the last key said.
-func (model Model) commandRow() commandRow {
+func (model Model) commandLine() commandLine {
 	shown := model.screen
 	switch typing := model.mode.(type) {
 	case searchMode:
-		return shown.typedRow(searchMark, typing.typed, shown.searchHints())
+		return shown.typedLine(searchMark, typing.typed, shown.searchHints())
 	case commandMode:
-		return shown.typedRow(commandKey, typing.typed, typing.completion.hints())
+		return shown.typedLine(commandKey, typing.typed, typing.completion.hints())
 	case normalMode, keysMode:
 	}
-	return shown.saidRow(model.said)
+	return shown.saidLine(model.said)
 }
 
-// saidRow is the command line saying what a key said, alone on the row, so it has the row's whole width; or nothing.
-func (screen screen) saidRow(message commandMessage) commandRow {
+// saidLine is the command line saying what a key said, alone on the row, so it has the row's whole width; or nothing.
+func (screen screen) saidLine(message commandMessage) commandLine {
 	margin := screen.drawn.footer.place.margin
 	// what is said longer than the row, a long value copied, is cut at its right margin with the mark that says so
 	said := piece{text: ansi.Truncate(message.text, screen.frame.width-sides*margin, cutMark), part: partSaid}
@@ -58,9 +58,9 @@ func (screen screen) saidRow(message commandMessage) commandRow {
 		said.part = partFailure
 	}
 	if said.text == "" {
-		return commandRow{row: "", typedEnd: 0, cursor: nil}
+		return commandLine{row: "", typedEnd: 0, cursor: nil}
 	}
-	return commandRow{row: screen.paint.panelLine([]piece{said}, nil, margin, screen.frame.width), typedEnd: 0, cursor: nil}
+	return commandLine{row: screen.paint.panelLine([]piece{said}, nil, margin, screen.frame.width), typedEnd: 0, cursor: nil}
 }
 
 // searchHints are what the command line names at its right while the reader types a search: which of how many
@@ -75,11 +75,11 @@ func (screen screen) searchHints() []piece {
 	return append([]piece{{text: count, part: partCount}, {text: strings.Repeat(space, countGap), part: partPanel}}, hints...)
 }
 
-// typedRow is the command line as the reader types on it after a mark, the keys it names at its right where they
+// typedLine is the command line as the reader types on it after a mark, the keys it names at its right where they
 // fit beside what is typed, and the terminal's own cursor after what they typed, held within the screen: a bar the
 // terminal blinks, so the program writes nothing to blink it and an idle session's timeout still runs out, in the
 // accent where the terminal shows many colours; none where the screen has no row for it.
-func (screen screen) typedRow(mark, typed string, hints []piece) commandRow {
+func (screen screen) typedLine(mark, typed string, hints []piece) commandLine {
 	margin := screen.drawn.footer.place.margin
 	opening := []piece{{text: mark, part: partCommandMark}}
 	room := screen.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
@@ -91,10 +91,10 @@ func (screen screen) typedRow(mark, typed string, hints []piece) commandRow {
 	end := margin + piecesWidth(opening) + shownWidth
 	line, lineShown := screen.frame.commandRow()
 	if !lineShown {
-		return commandRow{row: row, typedEnd: end, cursor: nil}
+		return commandLine{row: row, typedEnd: end, cursor: nil}
 	}
 	position := tea.Position{X: max(min(end, screen.frame.width-cursorWidth), 0), Y: line}
-	return commandRow{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: screen.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
+	return commandLine{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: screen.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
 }
 
 // shownTyping is the end of what is typed that fits in the room, from a whole letter, and how wide it is.

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -173,17 +174,17 @@ func startRun(ctx context.Context, inbox *Inbox) <-chan error {
 }
 
 // A letter taken is kept as a line of its own with its id, its moment, its fields and the adapters it waits for, in a
-// file only its owner reads; each adapter delivers it on its own, and its name leaves the line.
-func TestALetterIsKeptThenDeliveredByEveryAdapter(test *testing.T) {
+// file only its owner reads.
+func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), first, second)
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds))
 		taken := letterOf(test, fieldsOfARole())
 		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take = %v, want nil", err)
 		}
-		kept := keptLettersOf(test, inbox.store.path)
-		status, err := os.Stat(inbox.store.path)
+		kept := keptLettersOf(test, path)
+		status, err := os.Stat(path)
 		if err != nil || status.Mode().Perm() != ownerAlone {
 			test.Errorf("the letters' file has the mode %v, %v; want %v", status, err, ownerAlone)
 		}
@@ -195,6 +196,18 @@ func TestALetterIsKeptThenDeliveredByEveryAdapter(test *testing.T) {
 			!reflect.DeepEqual(line.Letter, taken) || !slices.Equal(line.Pending, []string{firstAdapter, secondAdapter}) {
 			test.Errorf("the file holds %+v, want an id, now, %+v, pending for both adapters", line, taken)
 		}
+	})
+}
+
+// A letter kept is delivered by each adapter on its own, whose name then leaves the letter's line.
+func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler), first, second)
+		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
 		synctest.Wait()
@@ -203,10 +216,42 @@ func TestALetterIsKeptThenDeliveredByEveryAdapter(test *testing.T) {
 		if first.deliveries != 1 || second.deliveries != 1 {
 			test.Errorf("the adapters delivered %d and %d times, want once each", first.deliveries, second.deliveries)
 		}
-		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || len(after[0].Pending) != 0 {
+		if after := keptLettersOf(test, path); len(after) != 1 || len(after[0].Pending) != 0 {
 			test.Errorf("after delivery the file holds %+v, want one letter with nothing pending", after)
 		}
 	})
+}
+
+// A letter refused as too many lately leaves no line in the file.
+func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler))
+		client := netip.MustParseAddr(firstClient)
+		for number := range clientLetters {
+			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("Take of the letter %d = %v, want nil", number, err)
+			}
+		}
+		err := inbox.Take(context.Background(), letterNumbered(test, clientLetters), client)
+		failure, isFailure := errors.AsType[*Failure](err)
+		if kept := keptLettersOf(test, path); !isFailure || failure.Kind != TooMany || len(kept) != clientLetters {
+			test.Errorf("Take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), TooMany, clientLetters)
+		}
+	})
+}
+
+// A run is an error where the letters' file cannot be read, and delivers nothing.
+func TestARunFailsWhereTheLettersFileIsUnreadable(test *testing.T) {
+	path := lettersPath(test)
+	if err := os.MkdirAll(path, folderMode); err != nil {
+		test.Fatalf("put a folder in the letters' file's place: %v", err)
+	}
+	adapter := adapterOf(firstAdapter, succeeds)
+	inbox := New(path, slog.New(slog.DiscardHandler), adapter)
+	if err := inbox.Run(context.Background()); !errors.Is(err, syscall.EISDIR) || adapter.deliveries != 0 {
+		test.Errorf("Run over an unreadable file = %v after %d deliveries, want the fault %v and none", err, adapter.deliveries, syscall.EISDIR)
+	}
 }
 
 // A letter a start finds pending is sent by the adapter it names, and by no other: a letter kept while an adapter
@@ -426,7 +471,8 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				adapter := adapterOf(firstAdapter, succeeds)
-				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), adapter)
+				path := lettersPath(test)
+				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
 				taken := letterNumbered(test, 0)
 				if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 					test.Fatalf("Take = %v, want nil", err)
@@ -440,7 +486,7 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 				synctest.Wait()
 				stop()
 				<-ended
-				if kept := keptLettersOf(test, inbox.store.path); len(kept) != testCase.wantKept || adapter.deliveries != testCase.wantKept {
+				if kept := keptLettersOf(test, path); len(kept) != testCase.wantKept || adapter.deliveries != testCase.wantKept {
 					test.Errorf("the file holds %d letters and %d were delivered; want %d of each", len(kept), adapter.deliveries, testCase.wantKept)
 				}
 			})
@@ -485,14 +531,15 @@ func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
 // A letter sent several times at once is kept once: the check and the keeping are one step.
 func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler))
 		taken := letterNumbered(test, 0)
 		var sending sync.WaitGroup
 		for range clientLetters {
 			sending.Go(func() { expectTaken(test, inbox, taken, netip.MustParseAddr(firstClient)) })
 		}
 		sending.Wait()
-		if kept := keptLettersOf(test, inbox.store.path); len(kept) != 1 {
+		if kept := keptLettersOf(test, path); len(kept) != 1 {
 			test.Errorf("the file holds %d letters, want one", len(kept))
 		}
 	})

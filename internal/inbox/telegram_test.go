@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -35,33 +34,47 @@ type sentPart struct {
 	form url.Values
 }
 
-// telegramStub stands for Telegram: it hands the test each part it was asked to send, and answers with the status
-// the test sets.
+// telegramStub stands for Telegram: it is the client's transport, in process, and hands the test each part it was asked
+// to send, and answers with the status and body the test sets, or with no answer.
 type telegramStub struct {
-	server *httptest.Server
-	parts  chan sentPart
+	status      int
+	body        string
+	unreachable bool
+	parts       chan sentPart
 }
 
 // keptPerTest is how many parts a stub keeps for its test to read
 const keptPerTest = 64
 
-// telegramOf is a stub that answers each part with a status and a body, closed when the test ends.
-func telegramOf(test *testing.T, status int, body string) telegramStub {
-	parts := make(chan sentPart, keptPerTest)
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		takePart(writer, request, parts, status, body)
-	}))
-	test.Cleanup(server.Close)
-	return telegramStub{server: server, parts: parts}
+// stubAddress is where the settings of a stub say Telegram stands; no request leaves the process.
+const stubAddress = "https://telegram.test"
+
+// telegramOf is a stub that answers each part with a status and a body.
+func telegramOf(status int, body string) telegramStub {
+	return telegramStub{status: status, body: body, unreachable: false, parts: make(chan sentPart, keptPerTest)}
 }
 
-// takePart reads a part off a request, hands it on, and answers with a status and a body.
-func takePart(writer http.ResponseWriter, request *http.Request, parts chan<- sentPart, status int, body string) {
+// unreachableTelegram is a stub that answers nothing.
+func unreachableTelegram() telegramStub {
+	stub := telegramOf(http.StatusOK, "")
+	stub.unreachable = true
+	return stub
+}
+
+// RoundTrip hands on the part a request asks to send and answers with the stub's status and body, or fails as a network
+// would where the stub is unreachable.
+func (stub telegramStub) RoundTrip(request *http.Request) (*http.Response, error) {
+	if stub.unreachable {
+		return nil, errors.New("no route to Telegram")
+	}
+	sent, err := io.ReadAll(request.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read the part: %w", err)
+	}
 	// a form that does not read is handed on empty, which no test wants
-	_ = request.ParseForm()
-	parts <- sentPart{path: request.URL.Path, form: request.PostForm}
-	writer.WriteHeader(status)
-	_, _ = io.WriteString(writer, body)
+	form, _ := url.ParseQuery(string(sent))
+	stub.parts <- sentPart{path: request.URL.Path, form: form}
+	return &http.Response{StatusCode: stub.status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(stub.body)), Request: request}, nil
 }
 
 // takenParts are the parts a stub was asked to send and has not yet handed to the test, in order.
@@ -75,10 +88,7 @@ func (stub telegramStub) takenParts() []sentPart {
 
 // settings are how an inbox reaches a stub.
 func (stub telegramStub) settings() Telegram {
-	return Telegram{
-		Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}, Address: stub.server.URL, Token: testToken,
-		Chat: testChat,
-	}
+	return Telegram{Client: &http.Client{Transport: stub}, Address: stubAddress, Token: testToken, Chat: testChat}
 }
 
 // sentText is the text a stub was asked to send, its parts joined.
@@ -115,7 +125,7 @@ func TestEveryEntryOfALetterReachesTelegram(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			stub := telegramOf(test, http.StatusOK, "")
+			stub := telegramOf(http.StatusOK, "")
 			if err := stub.settings().Deliver(context.Background(), letterOf(test, testCase.fields)); err != nil {
 				test.Fatalf("Deliver = %v, want nil", err)
 			}
@@ -133,7 +143,7 @@ func TestEveryEntryOfALetterReachesTelegram(test *testing.T) {
 func TestTheSourceOfALetterReachesTelegram(test *testing.T) {
 	texts := []string{}
 	for _, source := range []letter.Source{letter.SourceWeb, letter.SourceTerminal} {
-		stub := telegramOf(test, http.StatusOK, "")
+		stub := telegramOf(http.StatusOK, "")
 		fields := fieldsOfARole()
 		fields.Source = source
 		if err := stub.settings().Deliver(context.Background(), letterOf(test, fields)); err != nil {
@@ -148,7 +158,7 @@ func TestTheSourceOfALetterReachesTelegram(test *testing.T) {
 
 // A part goes to the bot's sendMessage, written to the chat.
 func TestAPartGoesToTheChatThroughTheBot(test *testing.T) {
-	stub := telegramOf(test, http.StatusOK, "")
+	stub := telegramOf(http.StatusOK, "")
 	if err := stub.settings().Deliver(context.Background(), letterOf(test, fieldsOfARole())); err != nil {
 		test.Fatalf("Deliver = %v, want nil", err)
 	}
@@ -161,20 +171,18 @@ func TestAPartGoesToTheChatThroughTheBot(test *testing.T) {
 // A refusal no retry changes is told as such; a rate limit and a fault of the network are not.
 func TestOnlyARefusalOfTheRequestIsFinal(test *testing.T) {
 	cases := []struct {
-		name  string
-		reach func(test *testing.T) telegramStub
-		want  bool
+		name string
+		stub telegramStub
+		want bool
 	}{
-		{name: "a bad request", reach: func(test *testing.T) telegramStub { return telegramOf(test, http.StatusBadRequest, refusalAnswer) }, want: true},
-		{name: "a rate limit", reach: func(test *testing.T) telegramStub {
-			return telegramOf(test, http.StatusTooManyRequests, rateLimitAnswer)
-		}, want: false},
-		{name: "a server fault", reach: func(test *testing.T) telegramStub { return telegramOf(test, http.StatusBadGateway, "") }, want: false},
-		{name: "no answer", reach: closedTelegram, want: false},
+		{name: "a bad request", stub: telegramOf(http.StatusBadRequest, refusalAnswer), want: true},
+		{name: "a rate limit", stub: telegramOf(http.StatusTooManyRequests, rateLimitAnswer), want: false},
+		{name: "a server fault", stub: telegramOf(http.StatusBadGateway, ""), want: false},
+		{name: "no answer", stub: unreachableTelegram(), want: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			err := testCase.reach(test).settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
+			err := testCase.stub.settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
 			if _, isFinal := errors.AsType[*outbox.Refusal](err); isFinal != testCase.want {
 				test.Errorf("Deliver = %v, final: %t; want final: %t", err, isFinal, testCase.want)
 			}
@@ -185,7 +193,7 @@ func TestOnlyARefusalOfTheRequestIsFinal(test *testing.T) {
 // A letter longer than Telegram sends at once reaches it in parts, in order, each as long as Telegram takes, which
 // it counts in UTF-16.
 func TestALongLetterReachesTelegramInParts(test *testing.T) {
-	stub := telegramOf(test, http.StatusOK, "")
+	stub := telegramOf(http.StatusOK, "")
 	fields := fieldsOfARole()
 	// a clef is two units of UTF-16, so the message is three parts' worth of them
 	fields.Message = strings.Repeat("𝄞", 5000)
@@ -205,15 +213,15 @@ func TestALongLetterReachesTelegramInParts(test *testing.T) {
 // A part Telegram refuses, or cannot be reached with, is an error that never holds the token.
 func TestAFaultOfTelegramIsAnErrorWithoutTheToken(test *testing.T) {
 	cases := []struct {
-		name  string
-		reach func(test *testing.T) telegramStub
+		name string
+		stub telegramStub
 	}{
-		{name: "a refusal", reach: func(test *testing.T) telegramStub { return telegramOf(test, http.StatusBadRequest, refusalAnswer) }},
-		{name: "no answer", reach: closedTelegram},
+		{name: "a refusal", stub: telegramOf(http.StatusBadRequest, refusalAnswer)},
+		{name: "no answer", stub: unreachableTelegram()},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			err := testCase.reach(test).settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
+			err := testCase.stub.settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
 			if err == nil || strings.Contains(err.Error(), testToken) {
 				test.Errorf("Deliver = %v, want an error that names no token", err)
 			}
@@ -221,16 +229,9 @@ func TestAFaultOfTelegramIsAnErrorWithoutTheToken(test *testing.T) {
 	}
 }
 
-// closedTelegram is a stub that answers nothing, its server closed.
-func closedTelegram(test *testing.T) telegramStub {
-	stub := telegramOf(test, http.StatusOK, "")
-	stub.server.Close()
-	return stub
-}
-
 // A part Telegram asks to send again later is an error that says how long to wait, as Telegram says.
 func TestARateLimitedPartAsksToWaitAsLongAsTelegramSays(test *testing.T) {
-	stub := telegramOf(test, http.StatusTooManyRequests, rateLimitAnswer)
+	stub := telegramOf(http.StatusTooManyRequests, rateLimitAnswer)
 	err := stub.settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
 	asked, isAsked := errors.AsType[*outbox.RetryAfter](err)
 	if !isAsked || asked.After != rateLimitSeconds*time.Second {
@@ -240,7 +241,7 @@ func TestARateLimitedPartAsksToWaitAsLongAsTelegramSays(test *testing.T) {
 
 // Wherever a host writes out how it reaches Telegram, in a log by any verb, or its token as JSON, the token is masked.
 func TestTheTokenIsNeverWrittenOut(test *testing.T) {
-	telegram := telegramOf(test, http.StatusOK, "").settings()
+	telegram := Telegram{Client: nil, Address: stubAddress, Token: testToken, Chat: testChat}
 	encoded, err := json.Marshal(telegram.Token)
 	written := fmt.Sprintf("%v %+v %#v %s", telegram, telegram, telegram, telegram.Token) + string(encoded)
 	if err != nil || strings.Contains(written, testToken) {

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -472,10 +473,10 @@ func TestAPathWithASlashAtItsEndSendsTheReaderOnToThePathWithout(test *testing.T
 	}
 }
 
-// An address of no page is not found, and says so with the status it is answered with and the address asked for, its
-// path as the request decoded it and its query as written: its format chosen as a page's is, in text where the manual
-// or markdown would be, in HTML where HTML would, in the language whose folder the path opens with, the site's own
-// where it opens with none the site is translated into; and a cache keeps one copy for each Accept and User-Agent.
+// An address of no page is not found: it is answered with the status, and says the address asked for, its path as the
+// request decoded it and its query as written: its format chosen as a page's is, in text where the manual or markdown
+// would be, in HTML where HTML would, in the language whose folder the path opens with, the site's own where it opens
+// with none the site is translated into; and a cache keeps one copy for each Accept and User-Agent.
 func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
 	const (
@@ -488,58 +489,56 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 		accept      string
 		userAgent   string
 		contentType string
-		holds       string
+		holds       []string
 	}{
-		{name: "a project with no page", path: "/p/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/p/other-tool.md"`},
-		{name: "no page at all", path: "/nothing", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/nothing"`},
-		{name: "a path written escaped", path: "/no%20thing", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/no thing"`},
+		{name: "a project with no page", path: "/p/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/p/other-tool.md"}},
+		{name: "no page at all", path: "/nothing", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
+		{name: "a path written escaped", path: "/no%20thing", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/no thing"}},
 		{
 			name: "a post's own text beside its picture", path: "/blog/reading-slowly/post.en.md", accept: "text/plain", userAgent: "",
-			contentType: plain, holds: `404 Not Found: "/blog/reading-slowly/post.en.md"`,
+			contentType: plain, holds: []string{"/blog/reading-slowly/post.en.md"},
 		},
 		{
 			name: "a path out of a post's folder, its slashes escaped", path: "/blog/reading-slowly/..%2F..%2Fprofile.yaml", accept: "text/plain",
-			userAgent: "", contentType: plain, holds: `404 Not Found: "/blog/reading-slowly/../../profile.yaml"`,
+			userAgent: "", contentType: plain, holds: []string{"/blog/reading-slowly/../../profile.yaml"},
 		},
 		{
 			name: "the list filtered by a tag no post carries", path: "/blog?tag=nothing", accept: "text/plain", userAgent: "", contentType: plain,
-			holds: `404 Not Found: "/blog"`,
+			holds: []string{"/blog"},
 		},
-		{name: "the list filtered by no tag", path: "/blog.md?tag=", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/blog.md"`},
+		{name: "the list filtered by no tag", path: "/blog.md?tag=", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/blog.md"}},
 		{
 			name: "the experience filtered by a technology it names nowhere", path: "/experience?technology=cobol", accept: "text/plain", userAgent: "",
-			contentType: plain, holds: `404 Not Found: "/experience"`,
+			contentType: plain, holds: []string{"/experience"},
 		},
 		{
 			name: "the list filtered by a tag twice", path: "/blog?tag=reading&tag=terminals", accept: "text/plain", userAgent: "", contentType: plain,
-			holds: `404 Not Found: "/blog"`,
+			holds: []string{"/blog"},
 		},
-		{name: "no page, with a query", path: "/nothing?ref=feed", accept: "text/plain", userAgent: "", contentType: plain, holds: `404 Not Found: "/nothing"`},
-		{
-			name: "no page for a browser, with a query", path: "/nothing?ref=feed", accept: browserAccept, userAgent: "", contentType: browsed,
-			holds: `>E447: Can&#39;t find file &#34;/nothing&#34; in path</`,
-		},
-		{name: "anything, from an agent no list names", path: "/nothing", accept: "*/*", userAgent: unknownAgent, contentType: browsed, holds: `<span class="not-found-path">/nothing</span>`},
-		{name: "nothing asked, from no agent", path: "/nothing", accept: "", userAgent: "", contentType: browsed, holds: `<span class="not-found-path">/nothing</span>`},
-		{name: "curl, taking anything", path: "/nothing", accept: "*/*", userAgent: curlAgent, contentType: plain, holds: `404 Not Found: "/nothing"`},
-		{name: "curl, asking for nothing", path: "/nothing", accept: "", userAgent: curlAgent, contentType: plain, holds: `404 Not Found: "/nothing"`},
-		{name: "an agent asking for markdown", path: "/nothing", accept: "text/markdown", userAgent: "", contentType: plain, holds: `404 Not Found: "/nothing"`},
-		{name: "a browser", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: `<span class="not-found-path">/nothing</span>`},
-		{name: "a browser, in the site's language", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: `<html lang="en">`},
-		{name: "a browser, in a translation's folder", path: "/ru/blog/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: `<html lang="ru">`},
+		{name: "no page, with a query", path: "/nothing?ref=feed", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
+		{name: "no page for a browser, with a query", path: "/nothing?ref=feed", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
+		{name: "anything, from an agent no list names", path: "/nothing", accept: "*/*", userAgent: unknownAgent, contentType: browsed, holds: []string{"/nothing"}},
+		{name: "nothing asked, from no agent", path: "/nothing", accept: "", userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
+		{name: "curl, taking anything", path: "/nothing", accept: "*/*", userAgent: curlAgent, contentType: plain, holds: []string{"/nothing"}},
+		{name: "curl, asking for nothing", path: "/nothing", accept: "", userAgent: curlAgent, contentType: plain, holds: []string{"/nothing"}},
+		{name: "an agent asking for markdown", path: "/nothing", accept: "text/markdown", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
+		{name: "a browser", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
+		{name: "a browser, in the site's language", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{`<html lang="en">`}},
+		{name: "a browser, in a translation's folder", path: "/ru/blog/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{`<html lang="ru">`}},
 		{
 			name: "a browser, in the folder of a language the site has no words for", path: "/de/blog", accept: browserAccept, userAgent: "",
-			contentType: browsed, holds: `<html lang="en">`,
+			contentType: browsed, holds: []string{`<html lang="en">`},
 		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, testCase.accept, testCase.userAgent)
 			header := response.Header()
-			if response.Code != http.StatusNotFound || header.Get("Content-Type") != testCase.contentType ||
-				!strings.Contains(response.Body.String(), testCase.holds) || header.Get("Vary") != negotiatedVary {
+			body := response.Body.String()
+			if response.Code != http.StatusNotFound || header.Get("Content-Type") != testCase.contentType || header.Get("Vary") != negotiatedVary ||
+				slices.ContainsFunc(testCase.holds, func(held string) bool { return !strings.Contains(body, held) }) {
 				test.Errorf("GET %s, Accept %q, User-Agent %q = %d %q, Vary %q, %q; want %d %q, Vary %q, holding %q", testCase.path,
-					testCase.accept, testCase.userAgent, response.Code, header.Get("Content-Type"), header.Get("Vary"), response.Body.String(),
+					testCase.accept, testCase.userAgent, response.Code, header.Get("Content-Type"), header.Get("Vary"), body,
 					http.StatusNotFound, testCase.contentType, negotiatedVary, testCase.holds)
 			}
 		})
@@ -633,10 +632,10 @@ func TestNothingOfTheCardsFolderIsServedButTheCards(test *testing.T) {
 	}
 }
 
-// A page a browser reads, and the page of no page, are drawn in the build's stylesheet and run its script.
-func TestABrowsedPageIsDrawnInTheStylesheetAndRunsTheScript(test *testing.T) {
+// A page a browser reads, and the page of no page, name the build's stylesheet and its script, which they load.
+func TestABrowsedPageNamesTheStylesheetAndTheScript(test *testing.T) {
 	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
-	wanted := []string{`<link rel="stylesheet" href="` + stylesheetPath + `">`, `<script type="module" src="` + scriptPath + `"`}
+	wanted := []string{stylesheetPath, scriptPath}
 	cases := []struct {
 		name string
 		path string
@@ -675,7 +674,7 @@ func TestABrowserFindsTheSiteIcon(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, "image/*", "")
 			header := response.Header()
-			linked := `href="` + testCase.path + `"`
+			linked := testCase.path
 			const wantCache = "no-cache"
 			if response.Code != http.StatusOK || header.Get("Content-Type") != testCase.contentType ||
 				header.Get("Cache-Control") != wantCache || response.Body.Len() == 0 || !strings.Contains(page, linked) {

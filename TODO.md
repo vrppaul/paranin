@@ -42,7 +42,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## Content
 
-- The cards' template states each choice it made as metadata labelled `<choice>` (`internal/face/card/card.typ`, `chosen`), and `Drawer.typst` takes the words of a query, both for a test of the cards' line breaks and cuts that is deleted: remove what nothing reads.
 - The content holds the site's words in English alone, `content/i18n/en.yaml`: `ru.yaml`, every word of it, comes with the owner's first Russian post, as the tests' fixture holds one.
 
 ## Before the design work

@@ -1,9 +1,8 @@
 // A card, the picture a link's preview shows of a page (DESIGN.md, Social cards). internal/face/card hands it the
 // card's facts as JSON in sys.inputs.facts, block letters already laid out as rectangles, and the template fits them to
 // the card: it measures the words it sets and cuts them where they run past their lines, chooses a title's size, and
-// chooses how a name in block letters stands and at what cell. It states each choice as metadata labelled <choice>,
-// which the face's tests query. A card's size in pixels is handed in as sys.inputs.width and height; at 72 ppi a point
-// is a pixel.
+// chooses how a name in block letters stands and at what cell. A card's size in pixels is handed in as sys.inputs.width
+// and height; at 72 ppi a point is a pixel.
 //
 // Two looks, so the résumé and the blog read as two sides of the site: the résumé's side, the résumé, a project and
 // the blog's list, a title in the name's block letters over the line under it; and a post, a header across the top,
@@ -86,9 +85,6 @@
 #let side() = cell() * margin-cells
 #let room() = card-width - 2 * side()
 
-// A choice the card made, stated for whoever queries it: the part it made it for and what it chose
-#let chosen(choice) = [#metadata(choice) <choice>]
-
 // ---------------------------------------------------------------------------------------------------------------------
 // Words fitted to their lines
 
@@ -128,21 +124,10 @@
   measure(block(width: room(), styled(style, ink, range(lines).map(_ => "X").join(linebreak())))).height
 }
 
-// How many lines words balanced in a style take
-#let line-count(style, ink, shown) = {
-  let height = measure(balanced(style, ink, shown)).height
-  let count = 1
-  while lines-height(style, ink, count) < height {
-    count += 1
-  }
-  count
-}
-
-// Words balanced in a style on some lines at most, for a part of the card: past them, cut after the last whole word
-// that leaves room for an ellipsis; nothing where there are none. It states the words shown, whether they were cut and
-// how many lines they take
-#let fitted(part, style, ink, words, lines) = context {
-  if words == "" { return chosen((part: part, words: words, cut: false, lines: 0)) }
+// Words balanced in a style on some lines at most: past them, cut after the last whole word that leaves room for an
+// ellipsis; nothing where there are none
+#let fitted(style, ink, words, lines) = context {
+  if words == "" { return [] }
   let most = lines-height(style, ink, lines)
   let all = within-room(style, ink, words.split(" "))
   let count = all.len()
@@ -150,7 +135,6 @@
     count -= 1
   }
   let shown = words-shown(all, count)
-  chosen((part: part, words: shown, cut: shown != words, lines: line-count(style, ink, shown)))
   balanced(style, ink, shown)
 }
 
@@ -161,7 +145,7 @@
 // its smaller on two lines at most
 #let text-title(title, one-line) = {
   let style = if one-line { title-style-one-line } else { title-style-two-lines }
-  fitted("title", style, title-gradient, title, title-lines)
+  fitted(style, title-gradient, title, title-lines)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -177,14 +161,12 @@
   arrangements.slice(1).sorted(key: drawing => drawing.width).first()
 }
 
-// Block letters for a part of the card in an arrangement at a cell, smaller only where it would not fit, in a block as
-// tall as their ink, the cursor among it where one follows them. It states the rows they stand on and whether they
-// shrank
-#let block-letters(part, arrangements, letter-cell, ink) = context {
+// Block letters in an arrangement at a cell, smaller only where it would not fit, in a block as tall as their ink, the
+// cursor among it where one follows them
+#let block-letters(arrangements, letter-cell, ink) = context {
   let drawing = arranged(arrangements, room() / letter-cell)
   let shown-cell = calc.min(letter-cell, room() / drawing.width)
   let half = shown-cell * drawing.half_row_units / drawing.cell_units
-  chosen((part: part, rows: drawing.lines, shrank: shown-cell < letter-cell))
   block(width: drawing.width * shown-cell, height: drawing.foot * half, {
     for run in drawing.rectangles {
       place(dx: run.left * shown-cell, dy: run.top * half,
@@ -215,12 +197,12 @@
   context place(dx: side(), dy: space-over-title, block(width: room(), {
     let title = facts.title
     if title.arrangements.len() > 0 {
-      block-letters("title", title.arrangements, letter-cells.at(facts.kind), letters-gradient)
+      block-letters(title.arrangements, letter-cells.at(facts.kind), letters-gradient)
     } else {
       text-title(title.words, stands-on-one-line(title.words))
     }
     v(title-gap)
-    fitted("line", words-style, colours.text, facts.line, line-lines)
+    fitted(words-style, colours.text, facts.line, line-lines)
   }))
   way-in(facts.way_in)
 }
@@ -234,7 +216,7 @@
   let when = if facts.series == "" { day } else { day + series }
   context place(dx: side(), block(width: room(), height: header-height, grid(
     columns: (auto, 1fr), rows: header-height, align: (left + horizon, right + horizon),
-    block-letters("mark", (facts.mark,), mark-cell, colours.faint),
+    block-letters((facts.mark,), mark-cell, colours.faint),
     text(size: words-style.size, top-edge: "cap-height", bottom-edge: "baseline", when),
   )))
   place(dy: header-height, line(length: card-width, stroke: hairline + colours.quiet))
@@ -247,7 +229,7 @@
     let one-line = stands-on-one-line(facts.title)
     text-title(facts.title, one-line)
     v(title-gap)
-    fitted("lead", words-style, colours.text, facts.lead, if one-line { lead-lines-under-one } else { lead-lines-under-two })
+    fitted(words-style, colours.text, facts.lead, if one-line { lead-lines-under-one } else { lead-lines-under-two })
   }))
   way-in(facts.way_in)
 }

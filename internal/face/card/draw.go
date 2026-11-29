@@ -111,16 +111,15 @@ func NewDrawer(ctx context.Context, program, faces string) (Drawer, error) {
 
 // Draw draws a card's facts as a PNG of the size assets names.
 func (drawer Drawer) Draw(ctx context.Context, facts Facts) ([]byte, error) {
-	drawn, err := drawer.typst(ctx, facts, compileCommand, []string{standardOutput}, pixelsOption, pixelsPerInch, formatOption, pictureFormat)
+	drawn, err := drawer.compile(ctx, facts)
 	if err != nil {
 		return nil, fmt.Errorf("draw the card of %+v: %w", facts, err)
 	}
 	return drawn, nil
 }
 
-// typst runs a command of Typst's on the template with a card's facts, the words its command takes after the template
-// and then its options, and is what it writes to its standard output.
-func (drawer Drawer) typst(ctx context.Context, facts Facts, command string, after []string, options ...string) ([]byte, error) {
+// compile runs Typst on the template with a card's facts, and is the PNG it writes to its standard output.
+func (drawer Drawer) compile(ctx context.Context, facts Facts) ([]byte, error) {
 	read, err := inputOf(facts)
 	if err != nil {
 		return nil, err
@@ -137,12 +136,13 @@ func (drawer Drawer) typst(ctx context.Context, facts Facts, command string, aft
 	if err := os.CopyFS(folder, templateFiles); err != nil {
 		return nil, fmt.Errorf("lay the cards' template out in %s: %w", folder, err)
 	}
-	arguments := slices.Concat([]string{command, filepath.Join(folder, templateFile)}, after, []string{
+	arguments := slices.Concat([]string{compileCommand, filepath.Join(folder, templateFile), standardOutput}, []string{
 		rootOption, folder, noSystemFonts, noEmbeddedFonts, fontsOption, drawer.faces,
 		inputOption, factsKey + inputJoint + string(input),
 		inputOption, widthKey + inputJoint + strconv.Itoa(assets.CardWidth),
 		inputOption, heightKey + inputJoint + strconv.Itoa(assets.CardHeight),
-	}, options)
+		pixelsOption, pixelsPerInch, formatOption, pictureFormat,
+	})
 	return run(ctx, drawer.program, arguments...)
 }
 

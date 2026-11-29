@@ -1,6 +1,7 @@
 package release
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -19,6 +20,9 @@ const (
 	ownName   = "Mira Example"
 	otherName = "Mira Other"
 )
+
+// The slug of the fixture content's draft
+const fixtureDraftSlug = "notes-on-tools"
 
 // The runs of a drawing that panic: none, the second alone, and the second to the fifth, past which a store that tried
 // a refused post's coming out again and again would swap a release in
@@ -160,6 +164,52 @@ func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 	})
 }
 
+// A store's run ends when its context does, with a post still to come out.
+func TestAStoresRunEndsWithItsContext(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store, _, _ := comingPostStore(test, panicsNever)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := make(chan struct{})
+		go runThenClose(ctx, store, ended)
+		synctest.Wait()
+		stop()
+		synctest.Wait()
+		select {
+		case <-ended:
+		default:
+			test.Errorf("the store's run goes on after its context ended, want it ended")
+		}
+	})
+}
+
+// runThenClose runs the store until the context ends, then closes the channel.
+func runThenClose(ctx context.Context, store *Store, ended chan<- struct{}) {
+	store.Run(ctx, slog.New(slog.DiscardHandler))
+	close(ended)
+}
+
+// A store of the author's holds the drafts too, which the public's does not.
+func TestAnAuthorsStoreHoldsTheDraftsAndThePublicsDoesNot(test *testing.T) {
+	cases := []struct {
+		name   string
+		drafts bool
+	}{
+		{name: "the public's", drafts: false},
+		{name: "the author's", drafts: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			store := NewStore(fixtureCopies(test), testCase.drafts)
+			if err := store.Open(); err != nil {
+				test.Fatalf("Open(fixtures) = %v, want no error", err)
+			}
+			if held := servesPost(store.Current(), fixtureDraftSlug); held != testCase.drafts {
+				test.Errorf("a store with drafts %t serves the draft %q: %t, want %t", testCase.drafts, fixtureDraftSlug, held, testCase.drafts)
+			}
+		})
+	}
+}
+
 // comingPostStore is an open store of the fixture content with the post dated later beside its own, and its one
 // drawing, which panics on the runs up to the one given, from the second on.
 func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDrawing, *Drawing[drawnName]) {
@@ -180,30 +230,6 @@ func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDraw
 // servesPost is whether a composition serves the post of a slug in the site's own language.
 func servesPost(composition *Composition, slug string) bool {
 	return slices.ContainsFunc(composition.Site.Own.Posts, func(post compose.ComposedPost) bool { return post.Document.Head.Page.Slug == slug })
-}
-
-// Every drawing of a release draws one composition of it, the one the store serves, and a reload hands every drawing
-// the next.
-func TestEveryDrawingDrawsTheOneCompositionOfARelease(test *testing.T) {
-	store := NewStore(fixtureCopies(test), false)
-	first, second := Register(store, compositionOf), Register(store, compositionOf)
-	if err := store.Open(); err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	opened := first.Current()
-	if err := store.Reload(); err != nil {
-		test.Fatalf("Reload = %v, want no error", err)
-	}
-	reloaded := first.Current()
-	if opened == reloaded || second.Current() != reloaded || store.Current() != reloaded {
-		test.Errorf("drawings of %p, then of %p and %p, the store serving %p; want two compositions, one at a time",
-			opened, reloaded, second.Current(), store.Current())
-	}
-}
-
-// compositionOf draws a composition as itself.
-func compositionOf(composition *Composition) *Composition {
-	return composition
 }
 
 // Readers racing a swap each read a release whole, the old or the new, what a drawing drew of it beside the

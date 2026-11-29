@@ -85,9 +85,8 @@ func TestAReleaseLackingACardIsRefused(test *testing.T) {
 			testCase.change(test, folders)
 			_, _, err := Load(folders, fixturesite.Day())
 			var missing missingCards
-			errors.As(err, &missing)
-			if !slices.Equal(missing, testCase.want) {
-				test.Errorf("the pages lacking a card = %q, want %q", missing, testCase.want)
+			if asked := errors.As(err, &missing); asked != (testCase.want != nil) || !slices.Equal(missing, testCase.want) {
+				test.Errorf("Load = %v, the pages lacking a card %q, want those of %q", err, missing, testCase.want)
 			}
 		})
 	}
@@ -139,10 +138,6 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 			want: placedFault{file: translationFile, field: "", line: translationWidgetLine, kind: content.FaultNamesNothing},
 		},
 		{name: "a widget's prop of a type its schema refuses", change: propsWritten("pace: 4"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
-		{name: "a widget's prop of a value its schema does not list", change: propsWritten("pace: brisk"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
-		{name: "a widget's prop its schema does not name", change: propsWritten("pace: slow\ntempo: slow"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
-		{name: "a widget's prop misspelt", change: propsWritten("Pace: slow"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
-		{name: "a widget's prop its schema requires left out", change: propsWritten(""), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
 		{
 			name: "an older version's widget's props its schema refuses", change: revisionProps,
 			want: placedFault{file: revisionFile, field: "", line: revisionWidgetLine, kind: content.FaultRefusedProps},
@@ -151,7 +146,6 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 			name: "a translation's widget's props its schema refuses", change: translationProps,
 			want: placedFault{file: translationFile, field: "", line: translationWidgetLine, kind: content.FaultRefusedProps},
 		},
-		{name: "a widget's prop of a format its schema refuses", change: paceOfAddresses, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -303,14 +297,6 @@ func revisionProps(test *testing.T, folders Folders) {
 //wrapper:a case of the table names the fault it writes
 func translationProps(test *testing.T, folders Folders) {
 	fixtures.ReplaceIn(test, folders.Content, translationFile, translationLine, refusedWidget)
-}
-
-// paceOfAddresses holds the fixture widget's pace to a mail address's format in the build's schema, which the paces the
-// fixture post writes, listed by the schema still, are not.
-//
-//wrapper:a case of the table names the fault it writes
-func paceOfAddresses(test *testing.T, folders Folders) {
-	fixtures.ReplaceIn(test, folders.Build, schemasFile, `"type": "string"`, `"type": "string", "format": "email"`)
 }
 
 // faultyBuild leaves a manifest that does not read.

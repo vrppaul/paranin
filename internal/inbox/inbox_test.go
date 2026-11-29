@@ -235,12 +235,11 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
-		taken := letterOf(test, fieldsOfARole())
-		if err := before.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+		if err := before.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take = %v, want nil", err)
 		}
 		appendTo(test, path, []byte("a line a crash cut short"))
-		if err := before.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+		if err := before.Take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take = %v, want nil", err)
 		}
 		adapter, logged := adapterOf(firstAdapter, succeeds), fixtures.ErrorCounter{Count: &atomic.Int32{}}
@@ -371,19 +370,19 @@ func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler))
-		taken, start := letterOf(test, fieldsOfARole()), time.Now()
-		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+		start := time.Now()
+		if err := inbox.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the older letter = %v, want nil", err)
 		}
 		time.Sleep(2 * 24 * time.Hour)
 		newer := time.Now()
-		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+		if err := inbox.Take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the newer letter = %v, want nil", err)
 		}
 		cutShort := []byte(`{"at":"2000-01-01T10:00:00Z","mail":"ja`)
 		appendTo(test, path, cutShort)
 		newest := time.Now()
-		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+		if err := inbox.Take(context.Background(), letterNumbered(test, 2), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take of the newest letter = %v, want nil", err)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 1)))
@@ -400,6 +399,104 @@ func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
 			test.Errorf("the letters kept came at %v, want %v", moments, []time.Time{newer, newest})
 		}
 	})
+}
+
+// A letter sent again by its client within the rate window is told as kept and is kept once, and delivered once: a
+// refresh, a double click or a key pressed twice sends it so. Another client's, or one after the window, is another
+// letter.
+func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
+	cases := []struct {
+		name       string
+		resentFrom string
+		wait       time.Duration
+		wantKept   int
+	}{
+		{name: "the same client at once", resentFrom: firstClient, wait: 0, wantKept: 1},
+		{name: "the same client nearly a window on", resentFrom: firstClient, wait: rateWindow - time.Second, wantKept: 1},
+		{name: "the same client a window on", resentFrom: firstClient, wait: rateWindow, wantKept: 2},
+		{name: "another client", resentFrom: secondClient, wait: 0, wantKept: 2},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				adapter := adapterOf(firstAdapter, succeeds)
+				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), adapter)
+				taken := letterNumbered(test, 0)
+				if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+					test.Fatalf("Take = %v, want nil", err)
+				}
+				time.Sleep(testCase.wait)
+				if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(testCase.resentFrom)); err != nil {
+					test.Fatalf("Take of the letter again = %v, want nil", err)
+				}
+				ctx, stop := context.WithCancel(context.Background())
+				ended := startRun(ctx, inbox)
+				synctest.Wait()
+				stop()
+				<-ended
+				if kept := keptLettersOf(test, inbox.store.path); len(kept) != testCase.wantKept || adapter.deliveries != testCase.wantKept {
+					test.Errorf("the file holds %d letters and %d were delivered; want %d of each", len(kept), adapter.deliveries, testCase.wantKept)
+				}
+			})
+		})
+	}
+}
+
+// A letter sent again costs its client no rate, so as many other letters as the rate allows are still taken.
+func TestAResentLetterCostsNoRate(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		client := netip.MustParseAddr(firstClient)
+		for range clientLetters + 1 {
+			if err := inbox.Take(context.Background(), letterNumbered(test, 0), client); err != nil {
+				test.Fatalf("Take of the letter again = %v, want nil", err)
+			}
+		}
+		for number := 1; number < clientLetters; number++ {
+			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("Take of the letter %d after the resent one = %v, want nil", number, err)
+			}
+		}
+	})
+}
+
+// A client at its rate that sends its last letter again is told it is kept, not told it writes too much.
+func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		client := netip.MustParseAddr(firstClient)
+		for number := range clientLetters {
+			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("Take of the letter %d = %v, want nil", number, err)
+			}
+		}
+		if err := inbox.Take(context.Background(), letterNumbered(test, clientLetters-1), client); err != nil {
+			test.Errorf("Take of the last letter again at the rate = %v, want nil", err)
+		}
+	})
+}
+
+// A letter sent several times at once is kept once: the check and the keeping are one step.
+func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		taken := letterNumbered(test, 0)
+		var sending sync.WaitGroup
+		for range clientLetters {
+			sending.Go(func() { expectTaken(test, inbox, taken, netip.MustParseAddr(firstClient)) })
+		}
+		sending.Wait()
+		if kept := keptLettersOf(test, inbox.store.path); len(kept) != 1 {
+			test.Errorf("the file holds %d letters, want one", len(kept))
+		}
+	})
+}
+
+// expectTaken fails the test, without ending it, where a letter is not taken.
+func expectTaken(test *testing.T, inbox *Inbox, taken letter.Letter, client netip.Addr) {
+	if err := inbox.Take(context.Background(), taken, client); err != nil {
+		test.Errorf("Take = %v, want nil", err)
+	}
 }
 
 // A letter the file does not keep costs its client no rate: once the file keeps letters again, as many as the rate
@@ -474,14 +571,13 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
-				taken := letterOf(test, fieldsOfARole())
-				for _, client := range testCase.earlier {
-					if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(client)); err != nil {
+				for number, client := range testCase.earlier {
+					if err := inbox.Take(context.Background(), letterNumbered(test, number), netip.MustParseAddr(client)); err != nil {
 						test.Fatalf("Take from %s = %v, want nil", client, err)
 					}
 				}
 				time.Sleep(testCase.wait)
-				err := inbox.Take(context.Background(), taken, netip.MustParseAddr(testCase.last))
+				err := inbox.Take(context.Background(), letterNumbered(test, len(testCase.earlier)), netip.MustParseAddr(testCase.last))
 				failure, isFailure := errors.AsType[*Failure](err)
 				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failure.Kind != TooMany)) {
 					test.Errorf("Take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)

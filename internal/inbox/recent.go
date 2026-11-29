@@ -25,12 +25,14 @@ const (
 
 // recentLetter is a letter kept within the window, by the client who wrote it.
 type recentLetter struct {
-	client netip.Prefix
-	keptAt time.Time
+	client  netip.Prefix
+	encoded string
+	keptAt  time.Time
 }
 
-// recentLetters are the letters kept within the window, the one record the rates read: everyone's rate and each
-// client's are counted off it, and its length is bounded by allLetters. The caller serialises its calls.
+// recentLetters are the letters kept within the window, the one record the rates and the resent letters are read off:
+// everyone's rate and each client's are counted from it, and its length is bounded by allLetters. The caller
+// serialises its calls.
 type recentLetters struct {
 	kept []recentLetter
 }
@@ -39,6 +41,13 @@ type recentLetters struct {
 func (recent *recentLetters) forget(now time.Time) {
 	since := now.Add(-rateWindow)
 	recent.kept = slices.DeleteFunc(recent.kept, func(letter recentLetter) bool { return !letter.keptAt.After(since) })
+}
+
+// isResent is whether the client had this letter kept within the window.
+func (recent *recentLetters) isResent(client netip.Prefix, encoded string) bool {
+	return slices.ContainsFunc(recent.kept, func(letter recentLetter) bool {
+		return letter.client == client && letter.encoded == encoded
+	})
 }
 
 // isFull is whether as many letters have been kept within the window as everyone, or the client, may write.
@@ -53,8 +62,8 @@ func (recent *recentLetters) isFull(client netip.Prefix) bool {
 }
 
 // add takes in a letter a client had kept at a moment.
-func (recent *recentLetters) add(client netip.Prefix, keptAt time.Time) {
-	recent.kept = append(recent.kept, recentLetter{client: client, keptAt: keptAt})
+func (recent *recentLetters) add(client netip.Prefix, encoded string, keptAt time.Time) {
+	recent.kept = append(recent.kept, recentLetter{client: client, encoded: encoded, keptAt: keptAt})
 }
 
 // clientOf is the block of addresses one client writes from; every address of no kind is one client.

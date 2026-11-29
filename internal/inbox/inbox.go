@@ -8,6 +8,7 @@ package inbox
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -29,6 +30,9 @@ const (
 	keyError   = "error"
 	keyCount   = "count"
 )
+
+// What the log says of a letter the file did not keep, whether it could not be encoded or not written
+const notKeptLog = "a letter was not kept"
 
 // Inbox takes letters into one file and has its adapters deliver them. A process holds one for its file, since the
 // inbox alone knows when it writes there.
@@ -88,24 +92,33 @@ func (failure *Failure) Unwrap() error {
 }
 
 // Take keeps a letter Read made from a client, once the client is within its rate: nil where it is kept, a *Failure
-// otherwise. Only a letter kept counts to the rate. The client is the address the host trusts; an IPv6 one counts by
-// its /64.
+// otherwise. A letter the client had kept within the window is answered as kept, not kept again; only a letter kept
+// counts to the rate. The client is the address the host trusts; an IPv6 one counts by its /64.
 func (inbox *Inbox) Take(ctx context.Context, incoming letter.Letter, address netip.Addr) error {
+	encoded, err := json.Marshal(incoming)
+	if err != nil {
+		inbox.logger.ErrorContext(ctx, notKeptLog, slog.Any(keyError, err))
+		return &Failure{Kind: NotKept, Err: err}
+	}
 	client := clientOf(address)
 	inbox.taking.Lock()
 	defer inbox.taking.Unlock()
 	now := time.Now()
 	inbox.recent.forget(now)
+	if inbox.recent.isResent(client, string(encoded)) {
+		inbox.logger.InfoContext(ctx, "a letter sent again was answered as kept", slog.Int(keySize, sizeOf(incoming)))
+		return nil
+	}
 	if inbox.recent.isFull(client) {
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
 		return &Failure{Kind: TooMany, Err: nil}
 	}
 	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names)}
 	if err := inbox.keepAndQueue(kept); err != nil {
-		inbox.logger.ErrorContext(ctx, "a letter was not kept", slog.String(keyID, kept.ID), slog.Any(keyError, err))
+		inbox.logger.ErrorContext(ctx, notKeptLog, slog.String(keyID, kept.ID), slog.Any(keyError, err))
 		return &Failure{Kind: NotKept, Err: err}
 	}
-	inbox.recent.add(client, now)
+	inbox.recent.add(client, string(encoded), now)
 	inbox.logger.InfoContext(ctx, "a letter was kept",
 		slog.String(keyID, kept.ID), slog.String(keySource, string(incoming.Source())), slog.Int(keySize, sizeOf(incoming)))
 	return nil

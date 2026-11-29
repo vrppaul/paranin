@@ -152,7 +152,7 @@ func readPosts(folder fs.FS, languages []string) ([]writtenFolder, Faults, Fault
 	misplaced := Faults{}
 	for _, entry := range entries {
 		if !entry.IsDir() {
-			misplaced = append(misplaced, fileFault(path.Join(postsFolder, entry.Name()), strayPostProblem))
+			misplaced = append(misplaced, fileFault(path.Join(postsFolder, entry.Name()), FaultStrayFile, strayPostProblem))
 			continue
 		}
 		written, postFaults := readPostFolder(folder, postParser, entry.Name(), languages)
@@ -172,7 +172,7 @@ func readPostFolder(folder fs.FS, postParser parser.Parser, slug string, languag
 	for _, language := range languages {
 		if _, err := fs.Stat(folder, path.Join(postsFolder, slug, textFile(language))); errors.Is(err, fs.ErrNotExist) {
 			for _, revision := range revisions[language] {
-				written.strayRevisions = append(written.strayRevisions, fileFault(revision.file, noTextProblem))
+				written.strayRevisions = append(written.strayRevisions, fileFault(revision.file, FaultNoOriginal, noTextProblem))
 			}
 			continue
 		}
@@ -235,11 +235,11 @@ func partFaults(folder fs.FS, written writtenFolder, shown map[string]bool) Faul
 			// the post itself, its translations and its revisions, which readPostFolder reads, and a picture one of its
 			// versions shows, which its inspection reads
 		case name == widgetsFolder:
-			faults = append(faults, fileFault(file, widgetsProblem))
+			faults = append(faults, fileFault(file, FaultStrayFile, widgetsProblem))
 		case strings.HasPrefix(name, postFilePrefix) && strings.HasSuffix(name, markdownEnding):
-			faults = append(faults, fileFault(file, noWordsProblem))
+			faults = append(faults, fileFault(file, FaultNoWords, noWordsProblem))
 		default:
-			faults = append(faults, fileFault(file, strayPartProblem))
+			faults = append(faults, fileFault(file, FaultStrayFile, strayPartProblem))
 		}
 	}
 	return faults
@@ -265,7 +265,7 @@ func inspectPosts(folder fs.FS, site WebAddress, folders []writtenFolder) inspec
 		originalInspection := &inspection{file: original.file, faults: nil}
 		inspectPostFields(originalInspection, original.post)
 		if numbered[original.post.ID] {
-			originalInspection.add(idField, sharedNumberProblem, original.post.ID)
+			originalInspection.add(idField, FaultNamedTwice, sharedNumberProblem, original.post.ID)
 		}
 		numbered[original.post.ID] = true
 		post, shown, textFaults := inspectText(folder, site, originalInspection, original)
@@ -319,7 +319,7 @@ func inspectText(folder fs.FS, site WebAddress, inspection *inspection, written 
 // inspectPostFields checks what an original's front matter says, field by field.
 func inspectPostFields(inspection *inspection, post Post) {
 	if post.ID <= 0 {
-		inspection.add(idField, positiveProblem, post.ID)
+		inspection.add(idField, FaultNotPositive, positiveProblem, post.ID)
 	}
 	inspectTextFields(inspection, post)
 	inspectTags(inspection, post.Tags)
@@ -335,7 +335,7 @@ func inspectTextFields(inspection *inspection, post Post) {
 	inspection.requireLine(titleField, post.Title)
 	inspection.requireLine(descriptionField, post.Description)
 	if !statuses()[post.Status] {
-		inspection.add("status", noneOfProblem, post.Status, kindList(statuses()))
+		inspection.add("status", FaultNoneOfTheChoices, noneOfProblem, post.Status, kindList(statuses()))
 	}
 	inspectDates(inspection, post)
 }
@@ -347,17 +347,17 @@ func inspectDates(inspection *inspection, post Post) {
 	case post.Published.written == "" && post.Status == StatusDraft:
 		// a draft not yet dated
 	case post.Published.written == "":
-		inspection.add(publishedField, emptyProblem)
+		inspection.add(publishedField, FaultEmpty, emptyProblem)
 	case !post.Published.known:
-		inspection.add(publishedField, unknownMoment, post.Published.written)
+		inspection.add(publishedField, FaultNotAMoment, unknownMoment, post.Published.written)
 	}
 	switch {
 	case post.Updated.written == "":
 		// a post never updated
 	case !post.Updated.known:
-		inspection.add(updatedField, unknownDay, post.Updated.written)
+		inspection.add(updatedField, FaultNotADay, unknownDay, post.Updated.written)
 	case post.Published.known && post.Updated.start.Before(post.Published.day()):
-		inspection.add(updatedField, updatedProblem, post.Updated.written, post.Published.written)
+		inspection.add(updatedField, FaultTooEarly, updatedProblem, post.Updated.written, post.Published.written)
 	}
 }
 
@@ -369,9 +369,9 @@ func inspectTags(inspection *inspection, tags []string) {
 		field := fmt.Sprintf("tags[%d]", index)
 		switch {
 		case !tagForm.MatchString(tag):
-			inspection.add(field, tagProblem, tag)
+			inspection.add(field, FaultNotASlug, tagProblem, tag)
 		case seen[tag]:
-			inspection.add(field, sharedTagProblem, tag)
+			inspection.add(field, FaultNamedTwice, sharedTagProblem, tag)
 		}
 		seen[tag] = true
 	}

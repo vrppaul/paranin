@@ -46,7 +46,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 - The content holds the site's words in English alone, `content/i18n/en.yaml`: `ru.yaml`, every word of it, comes with the owner's first Russian post, as the tests' fixture holds one.
 - A fault of a YAML file, a post's front matter among them, names its field by a path written by hand beside the yaml tags (`experience[0].end`), where a fault of a post's body names its line. yaml.v3's `Node` knows the line and column of each value, which would name the place (`profile.yaml:171:`) with no second copy of the schema; every file is parsed into a `Node` already, for the check of its characters, and a fault has its line.
-- Content's faults are told apart by their words in tests (`TestEveryFaultSaysItsFieldAndProblem`), which `.claude/rules/tests.md` refuses: a kind for each fault would let a test read which fault came.
 
 ## Before the design work
 

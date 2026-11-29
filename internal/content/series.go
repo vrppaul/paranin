@@ -76,11 +76,11 @@ func readSeries(folder fs.FS, languages []string) (seriesFiles, Faults, Faults) 
 		name, language, isTranslation := strings.Cut(stem, seriesLanguageJoint)
 		switch {
 		case !isYAML:
-			misplaced = append(misplaced, fileFault(file, straySeriesProblem))
+			misplaced = append(misplaced, fileFault(file, FaultStrayFile, straySeriesProblem))
 		case isTranslation && language == english:
-			misplaced = append(misplaced, fileFault(file, englishSeriesProblem))
+			misplaced = append(misplaced, fileFault(file, FaultTranslatedIntoEnglish, englishSeriesProblem))
 		case isTranslation && !slices.Contains(languages, language):
-			misplaced = append(misplaced, fileFault(file, noWordsProblem))
+			misplaced = append(misplaced, fileFault(file, FaultNoWords, noWordsProblem))
 		case isTranslation:
 			text, document, textFaults := readFile[seriesText](folder, file)
 			written.translations = append(written.translations, writtenSeriesText{file: file, name: name, language: language, text: text, document: document})
@@ -117,7 +117,7 @@ func inspectSeries(series seriesFiles, posts []writtenFolder) Faults {
 		inspection := &inspection{file: written.file, faults: nil}
 		inspection.requireName(written.name)
 		if !names[written.name] {
-			inspection.add("", untranslatedSeriesProblem, path.Join(seriesFolder, written.name+yamlEnding))
+			inspection.add("", FaultNoOriginal, untranslatedSeriesProblem, path.Join(seriesFolder, written.name+yamlEnding))
 		}
 		inspectSeriesText(inspection, written.text)
 		faults = slices.Concat(faults, inspection.faults, inspectCharacters(written.file, written.document))
@@ -138,18 +138,18 @@ func inspectSeriesText(inspection *inspection, text seriesText) {
 // once and in no other. The series each post is a part of gathers in seriesOfPost as the series are inspected.
 func inspectParts(inspection *inspection, series Series, slugs map[string]bool, seriesOfPost map[string]string) {
 	if len(series.Posts) == 0 {
-		inspection.add("posts", emptySeriesProblem)
+		inspection.add("posts", FaultEmpty, emptySeriesProblem)
 	}
 	for index, slug := range series.Posts {
 		field := fmt.Sprintf("posts[%d]", index)
 		other, isPart := seriesOfPost[slug]
 		switch {
 		case !slugs[slug]:
-			inspection.add(field, unknownPostProblem, slug)
+			inspection.add(field, FaultNamesNothing, unknownPostProblem, slug)
 		case isPart && other == series.Name:
-			inspection.add(field, sharedPartProblem, slug)
+			inspection.add(field, FaultNamedTwice, sharedPartProblem, slug)
 		case isPart:
-			inspection.add(field, otherSeriesProblem, slug, other)
+			inspection.add(field, FaultInOtherSeries, otherSeriesProblem, slug, other)
 		default:
 			seriesOfPost[slug] = series.Name
 		}

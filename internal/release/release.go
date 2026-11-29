@@ -100,10 +100,10 @@ func widgetFaults(loaded *content.Snapshot, build *assets.Build) error {
 	for _, shown := range shownWidgets(loaded) {
 		name := shown.Widget.Name
 		if !build.HoldsWidget(name) {
-			faults = append(faults, content.Fault{File: shown.File, Field: "", Line: shown.Line, Problem: fmt.Sprintf(noCodeProblem, name, assets.WidgetSource(name))})
+			faults = append(faults, content.Fault{File: shown.File, Field: "", Line: shown.Line, Kind: content.FaultNamesNothing, Problem: fmt.Sprintf(noCodeProblem, name, assets.WidgetSource(name))})
 		}
 		for _, refused := range build.RefusedProps(name, shown.Widget.Props) {
-			faults = append(faults, content.Fault{File: shown.File, Field: "", Line: shown.Line, Problem: fmt.Sprintf(refusedPropsProblem, name, refused.Prop, refused.Rule)})
+			faults = append(faults, content.Fault{File: shown.File, Field: "", Line: shown.Line, Kind: content.FaultRefusedProps, Problem: fmt.Sprintf(refusedPropsProblem, name, refused.Prop, refused.Rule)})
 		}
 	}
 	if len(faults) > 0 {

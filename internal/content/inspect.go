@@ -171,27 +171,28 @@ type inspection struct {
 	faults Faults
 }
 
-// add writes a fault from its problem's format and the values it names. It takes the format whole, as Sprintf
-// does, so vet refuses a format whose values are missing.
-func (inspection *inspection) add(field, format string, values ...any) {
+// add writes a fault of a kind from its problem's format and the values it names. It takes the format whole, as
+// Sprintf does, so vet refuses a format whose values are missing.
+func (inspection *inspection) add(field string, kind FaultKind, format string, values ...any) {
 	problem := fmt.Sprintf(format, values...)
-	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: field, Line: 0, Problem: problem})
+	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: field, Line: 0, Kind: kind, Problem: problem})
 }
 
 // addAtLine writes a fault at a line of the file, as add writes one at a field.
-func (inspection *inspection) addAtLine(line int, format string, values ...any) {
-	inspection.addProblemAtLine(line, fmt.Sprintf(format, values...))
+func (inspection *inspection) addAtLine(line int, kind FaultKind, format string, values ...any) {
+	problem := fmt.Sprintf(format, values...)
+	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: line, Kind: kind, Problem: problem})
 }
 
-// addProblemAtLine writes a fault worded already at a line of the file: one a widget's reading found as the post was
-// parsed.
-func (inspection *inspection) addProblemAtLine(line int, problem string) {
-	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: line, Problem: problem})
+// addReading writes a fault a widget's reading found as the post was parsed, worded already, at the line of the file
+// its offset counts from the widget's fence at.
+func (inspection *inspection) addReading(fenceLine int, fault readingFault) {
+	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: fenceLine + fault.offset, Kind: fault.kind, Problem: fault.problem})
 }
 
 func (inspection *inspection) require(field, value string) {
 	if blank(value) {
-		inspection.add(field, emptyProblem)
+		inspection.add(field, FaultEmpty, emptyProblem)
 	}
 }
 
@@ -199,9 +200,9 @@ func (inspection *inspection) require(field, value string) {
 func (inspection *inspection) requireLine(field, value string) {
 	switch {
 	case blank(value):
-		inspection.add(field, emptyProblem)
+		inspection.add(field, FaultEmpty, emptyProblem)
 	case strings.ContainsRune(value, lineFeed):
-		inspection.add(field, lineProblem)
+		inspection.add(field, FaultNotOneLine, lineProblem)
 	}
 }
 
@@ -210,9 +211,9 @@ func (inspection *inspection) requireLine(field, value string) {
 func (inspection *inspection) requireName(name string) {
 	switch {
 	case !regexp.MustCompile(slugPattern).MatchString(name):
-		inspection.add("", slugProblem, name)
+		inspection.add("", FaultNotASlug, slugProblem, name)
 	case regexp.MustCompile(numberPattern).MatchString(name):
-		inspection.add("", numberNameProblem, name)
+		inspection.add("", FaultNumberName, numberNameProblem, name)
 	}
 }
 
@@ -223,7 +224,7 @@ func blank(value string) bool {
 
 func (inspection *inspection) requireWebAddress(field string, address WebAddress) {
 	if !address.absolute() {
-		inspection.add(field, addressProblem, address.Written())
+		inspection.add(field, FaultNotAnAddress, addressProblem, address.Written())
 	}
 }
 
@@ -231,9 +232,9 @@ func (inspection *inspection) requireWebAddress(field string, address WebAddress
 func (inspection *inspection) requireSecureWebAddress(field string, address WebAddress) {
 	switch {
 	case !address.absolute():
-		inspection.add(field, addressProblem, address.Written())
+		inspection.add(field, FaultNotAnAddress, addressProblem, address.Written())
 	case !address.secure:
-		inspection.add(field, insecureProblem, address.Written())
+		inspection.add(field, FaultNotSecure, insecureProblem, address.Written())
 	}
 }
 
@@ -253,7 +254,7 @@ func inspectProfile(profile Profile) Faults {
 func inspectSite(inspection *inspection, site Site) {
 	inspection.requireWebAddress(baseAddressField, site.BaseURL)
 	if strings.HasSuffix(site.BaseURL.Written(), "/") {
-		inspection.add(baseAddressField, slashProblem, site.BaseURL.Written())
+		inspection.add(baseAddressField, FaultTrailingSlash, slashProblem, site.BaseURL.Written())
 	}
 	inspectSSHHost(inspection, site.SSHHost)
 	inspectTagAuthority(inspection, site.TagAuthority)
@@ -264,9 +265,9 @@ func inspectSite(inspection *inspection, site Site) {
 func inspectSSHHost(inspection *inspection, host string) {
 	switch {
 	case blank(host):
-		inspection.add(sshHostField, emptyProblem)
+		inspection.add(sshHostField, FaultEmpty, emptyProblem)
 	case !regexp.MustCompile(domainPattern).MatchString(host):
-		inspection.add(sshHostField, sshHostProblem, host)
+		inspection.add(sshHostField, FaultNotAHost, sshHostProblem, host)
 	}
 }
 
@@ -276,9 +277,9 @@ func inspectTagAuthority(inspection *inspection, authority string) {
 	domain, day, _ := strings.Cut(authority, tagAuthorityComma)
 	switch {
 	case blank(authority):
-		inspection.add(tagAuthorityField, emptyProblem)
+		inspection.add(tagAuthorityField, FaultEmpty, emptyProblem)
 	case !regexp.MustCompile(domainPattern).MatchString(domain), !readsAsTagDay(day):
-		inspection.add(tagAuthorityField, tagAuthorityProblem, authority)
+		inspection.add(tagAuthorityField, FaultNotATagAuthority, tagAuthorityProblem, authority)
 	}
 }
 
@@ -297,7 +298,7 @@ func inspectPerson(inspection *inspection, person Person) {
 	inspection.require("person.title", person.Title)
 	inspectHeadlineLinks(inspection, person.Headline, person.HeadlineLinks)
 	if !bareMail(person.Email) {
-		inspection.add("person.email", mailProblem, person.Email)
+		inspection.add("person.email", FaultNotAMail, mailProblem, person.Email)
 	}
 	for index, link := range person.Links {
 		inspection.require(fmt.Sprintf("person.links[%d].label", index), link.Label)
@@ -318,7 +319,7 @@ func inspectHeadlineLinks(inspection *inspection, headline string, links Headlin
 	experience, experienceHeld := inspection.heldOnce(experienceLinkField, headline, links.Experience)
 	projects, projectsHeld := inspection.heldOnce(projectsLinkField, headline, links.Projects)
 	if experienceHeld && projectsHeld && experience.overlaps(projects) {
-		inspection.add(projectsLinkField, headlineShared, links.Projects, experienceLinkField, links.Experience)
+		inspection.add(projectsLinkField, FaultHeadlineOverlap, headlineShared, links.Projects, experienceLinkField, links.Experience)
 	}
 }
 
@@ -327,11 +328,11 @@ func inspectHeadlineLinks(inspection *inspection, headline string, links Headlin
 func (inspection *inspection) heldOnce(field, headline, words string) (headlineSpan, bool) {
 	switch count := strings.Count(headline, words); {
 	case blank(words):
-		inspection.add(field, emptyProblem)
+		inspection.add(field, FaultEmpty, emptyProblem)
 	case count == 0:
-		inspection.add(field, headlineMissing, words)
+		inspection.add(field, FaultNotInHeadline, headlineMissing, words)
 	case count > 1:
-		inspection.add(field, headlineTwice, words, count)
+		inspection.add(field, FaultTwiceInHeadline, headlineTwice, words, count)
 	default:
 		start := strings.Index(headline, words)
 		return headlineSpan{start: start, end: start + len(words)}, true
@@ -355,7 +356,7 @@ func (span headlineSpan) overlaps(other headlineSpan) bool {
 func inspectExperience(inspection *inspection, experience Experience, groups []SkillGroup) {
 	for index, name := range experience.PutForward {
 		if !listsSkill(groups, name) {
-			inspection.add(fmt.Sprintf("experience.put_forward[%d]", index), unknownSkillProblem, name)
+			inspection.add(fmt.Sprintf("experience.put_forward[%d]", index), FaultNamesNothing, unknownSkillProblem, name)
 		}
 	}
 	for index, role := range experience.Roles {
@@ -378,15 +379,15 @@ func inspectRole(inspection *inspection, place string, role Role) {
 	inspection.require(place+".company", role.Company)
 	inspection.require(place+".title", role.Title)
 	if role.Start.Kind() != MonthKnown {
-		inspection.add(place+".start", unknownMonth, role.Start.Written())
+		inspection.add(place+".start", FaultNotAMonth, unknownMonth, role.Start.Written())
 	}
 	end := place + ".end"
 	switch {
 	case role.End.Kind() == MonthCurrent:
 	case role.End.Kind() != MonthKnown:
-		inspection.add(end, unknownEnd, role.End.Written())
+		inspection.add(end, FaultNotAMonth, unknownEnd, role.End.Written())
 	case role.Start.Kind() == MonthKnown && role.End.Before(role.Start):
-		inspection.add(end, orderProblem, role.End.Written(), role.Start.Written())
+		inspection.add(end, FaultTooEarly, orderProblem, role.End.Written(), role.Start.Written())
 	}
 }
 
@@ -400,9 +401,9 @@ func inspectProjects(inspection *inspection, projects []Project) {
 		place := fmt.Sprintf(projectPlaceFormat, index)
 		switch {
 		case !slug.MatchString(project.Slug):
-			inspection.add(place+".slug", slugProblem, project.Slug)
+			inspection.add(place+".slug", FaultNotASlug, slugProblem, project.Slug)
 		case seen[project.Slug]:
-			inspection.add(place+".slug", sharedSlugProblem, project.Slug)
+			inspection.add(place+".slug", FaultNamedTwice, sharedSlugProblem, project.Slug)
 		}
 		seen[project.Slug] = true
 		inspection.require(place+".name", project.Name)
@@ -426,10 +427,10 @@ func inspectProjects(inspection *inspection, projects []Project) {
 // tile leads.
 func inspectLevel(inspection *inspection, place string, project Project) {
 	if !projectLevels()[project.Level] {
-		inspection.add(place+".level", noneOfProblem, project.Level, kindList(projectLevels()))
+		inspection.add(place+".level", FaultNoneOfTheChoices, noneOfProblem, project.Level, kindList(projectLevels()))
 	}
 	if project.Level == ProjectAuxiliary && project.Repo == "" {
-		inspection.add(place+".repo", auxiliaryRepositoryProblem)
+		inspection.add(place+".repo", FaultEmpty, auxiliaryRepositoryProblem)
 	}
 }
 
@@ -441,7 +442,7 @@ func inspectSections(inspection *inspection, field string, sections []Section) {
 		place := fmt.Sprintf("%s[%d]", field, sectionIndex)
 		inspection.require(place+".title", section.Title)
 		if len(section.Paragraphs) == 0 && len(section.Points) == 0 {
-			inspection.add(place, wordlessSectionProblem)
+			inspection.add(place, FaultEmpty, wordlessSectionProblem)
 		}
 		if section.Clip != nil {
 			inspection.require(place+".clip.shows", section.Clip.Shows)
@@ -477,9 +478,9 @@ func inspectStack(inspection *inspection, projectField string, project Project) 
 		field := fmt.Sprintf("%s.stack[%d]", projectField, stackIndex)
 		switch {
 		case blank(name):
-			inspection.add(field, emptyProblem)
+			inspection.add(field, FaultEmpty, emptyProblem)
 		case name == project.Language:
-			inspection.add(field, stackLanguageProblem, name)
+			inspection.add(field, FaultNamedTwice, stackLanguageProblem, name)
 		}
 	}
 }
@@ -492,16 +493,16 @@ func inspectSkills(inspection *inspection, groups []SkillGroup) {
 		title := fmt.Sprintf("skill_groups[%d].title", groupIndex)
 		inspection.require(title, group.Title)
 		if seenTitles[group.Title] {
-			inspection.add(title, sharedGroupProblem, group.Title)
+			inspection.add(title, FaultNamedTwice, sharedGroupProblem, group.Title)
 		}
 		seenTitles[group.Title] = true
 		if len(group.Skills) == 0 {
-			inspection.add(fmt.Sprintf("skill_groups[%d].skills", groupIndex), emptyGroupProblem)
+			inspection.add(fmt.Sprintf("skill_groups[%d].skills", groupIndex), FaultEmpty, emptyGroupProblem)
 		}
 		for skillIndex, skill := range group.Skills {
 			place := fmt.Sprintf("skill_groups[%d].skills[%d]", groupIndex, skillIndex)
 			if seenNames[skill.Name] {
-				inspection.add(place+".name", sharedSkillProblem, skill.Name)
+				inspection.add(place+".name", FaultNamedTwice, sharedSkillProblem, skill.Name)
 			}
 			seenNames[skill.Name] = true
 			inspectSkill(inspection, place, skill)
@@ -515,9 +516,9 @@ func inspectSkill(inspection *inspection, place string, skill Skill) {
 	inspection.require(place+".name", skill.Name)
 	switch {
 	case skill.Duration.Kind() == durationUnread:
-		inspection.add(place+".duration", unknownDuration, skill.Duration.Written())
+		inspection.add(place+".duration", FaultNotASpan, unknownDuration, skill.Duration.Written())
 	case skill.Duration.Kind() == DurationLearning && !skill.Learning:
-		inspection.add(place+".duration", unflaggedLearning, skill.Duration.Written())
+		inspection.add(place+".duration", FaultUnflaggedLearning, unflaggedLearning, skill.Duration.Written())
 	}
 }
 
@@ -535,18 +536,18 @@ func kindList[Kind ~string](kinds map[Kind]bool) string {
 func inspectContact(inspection *inspection, contact Contact) {
 	salary := contact.Salary
 	if !slices.Contains(contact.About, salary.For) {
-		inspection.add("contact.salary.for", noChoiceProblem, salary.For)
+		inspection.add("contact.salary.for", FaultNoneOfTheChoices, noChoiceProblem, salary.For)
 	}
 	if salary.Min <= 0 {
-		inspection.add("contact.salary.min", positiveProblem, salary.Min)
+		inspection.add("contact.salary.min", FaultNotPositive, positiveProblem, salary.Min)
 	}
 	switch {
 	case salary.SoftMax <= salary.Min:
-		inspection.add(softMaxField, rangeProblem, salary.SoftMax, salary.Min)
+		inspection.add(softMaxField, FaultNotAboveMin, rangeProblem, salary.SoftMax, salary.Min)
 	case salary.SoftMax-salary.Min < closedBrackets:
-		inspection.add(softMaxField, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
+		inspection.add(softMaxField, FaultTooNarrow, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
 	}
 	if len(salary.Currencies) == 0 {
-		inspection.add("contact.salary.currencies", emptyProblem)
+		inspection.add("contact.salary.currencies", FaultEmpty, emptyProblem)
 	}
 }

@@ -63,11 +63,11 @@ func pictureTypes() map[string]pictureType {
 func (checked *bodyInspection) inspectPicture(picture *ast.Image) {
 	line := checked.lineOf(picture)
 	if !standsAlone(picture) {
-		checked.inspection.addAtLine(line, pictureAloneProblem)
+		checked.inspection.addAtLine(line, FaultMisplacedBlock, pictureAloneProblem)
 	}
 	checked.inspectAlt(picture, line)
 	if caption := Resolved(picture.Title); referencedCharacters(picture.Title, caption) {
-		checked.inspection.addAtLine(line, characterProblem, caption)
+		checked.inspection.addAtLine(line, FaultActedOnCharacter, characterProblem, caption)
 	}
 	name := ResolvedAddress(picture.Destination)
 	checked.shown.named[name] = true
@@ -88,12 +88,12 @@ func standsAlone(picture *ast.Image) bool {
 func (checked *bodyInspection) inspectAlt(picture *ast.Image, line int) {
 	for child := picture.FirstChild(); child != nil; child = child.NextSibling() {
 		if child.Kind() != ast.KindText {
-			checked.inspection.addAtLine(line, altMarkProblem)
+			checked.inspection.addAtLine(line, FaultMarkInAlt, altMarkProblem)
 			return
 		}
 	}
 	if blank(checked.body.AltText(picture)) {
-		checked.inspection.addAtLine(line, altMissingProblem)
+		checked.inspection.addAtLine(line, FaultNoAlt, altMissingProblem)
 	}
 }
 
@@ -106,9 +106,9 @@ func (checked *bodyInspection) inspectPictureName(name string, line int) (pictur
 	format, known := types[ending]
 	switch {
 	case !known:
-		checked.inspection.addAtLine(line, pictureTypeProblem, name, strings.Join(slices.Sorted(maps.Keys(types)), kindSeparator))
+		checked.inspection.addAtLine(line, FaultUnservedType, pictureTypeProblem, name, strings.Join(slices.Sorted(maps.Keys(types)), kindSeparator))
 	case !namedInFolder(name, ending):
-		checked.inspection.addAtLine(line, pictureNameProblem, name)
+		checked.inspection.addAtLine(line, FaultBadFileName, pictureNameProblem, name)
 	default:
 		return format, true
 	}
@@ -127,18 +127,18 @@ func (checked *bodyInspection) readPicture(name string, format pictureType, line
 	body, err := readHeld(checked.folder, path.Join(checked.place, name), largestPicture)
 	switch {
 	case errors.Is(err, errIrregularFile):
-		checked.inspection.addAtLine(line, pictureFileProblem, name)
+		checked.inspection.addAtLine(line, FaultNotPlainFile, pictureFileProblem, name)
 		return
 	case err != nil:
-		checked.inspection.addAtLine(line, pictureReadProblem, name, err)
+		checked.inspection.addAtLine(line, FaultUnreadable, pictureReadProblem, name, err)
 		return
 	case len(body) > largestPicture:
-		checked.inspection.addAtLine(line, largePictureProblem, name, largestPicture)
+		checked.inspection.addAtLine(line, FaultTooLarge, largePictureProblem, name, largestPicture)
 		return
 	}
 	size, err := format.readSize(bytes.NewReader(body))
 	if err != nil {
-		checked.inspection.addAtLine(line, unreadPictureProblem, name, err)
+		checked.inspection.addAtLine(line, FaultNotAPicture, unreadPictureProblem, name, err)
 		return
 	}
 	checked.shown.read[name] = Picture{MediaType: format.mediaType, Width: size.Width, Height: size.Height, Body: body}

@@ -51,7 +51,7 @@ func inspectScalar(inspection *inspection, place string, node *yaml.Node) {
 	}
 	for _, text := range texts {
 		if refusedText(text) {
-			inspection.add(place, characterProblem, text)
+			inspection.add(place, FaultActedOnCharacter, characterProblem, text)
 		}
 	}
 }

@@ -129,7 +129,7 @@ func (checked *bodyInspection) refuseKind(node ast.Node) {
 	case *ast.RawHTML:
 		checked.addRawHTML(node, typed.Segments.Value(checked.body.Source))
 	default:
-		checked.inspection.addAtLine(checked.lineOf(node), kindProblem, node.Kind())
+		checked.inspection.addAtLine(checked.lineOf(node), FaultUnknownNode, kindProblem, node.Kind())
 	}
 }
 
@@ -165,10 +165,10 @@ func (checked *bodyInspection) inspectNode(node ast.Node) ast.WalkStatus {
 		checked.inspectFootnote(typed)
 	case *extensionast.FootnoteLink:
 		if inside(typed, extensionast.KindFootnote) {
-			checked.inspection.addAtLine(checked.lineOf(node), noteCitingProblem)
+			checked.inspection.addAtLine(checked.lineOf(node), FaultMisplacedCitation, noteCitingProblem)
 		}
 		if inside(typed, ast.KindHeading) {
-			checked.inspection.addAtLine(checked.lineOf(node), noteHeadingProblem)
+			checked.inspection.addAtLine(checked.lineOf(node), FaultMisplacedCitation, noteHeadingProblem)
 		}
 	}
 	return ast.WalkContinue
@@ -180,7 +180,7 @@ func (checked *bodyInspection) inspectPause(pause *ast.ThematicBreak) {
 	between := pause.Parent().Kind() == ast.KindDocument &&
 		hasBlockToward(pause, ast.Node.PreviousSibling) && hasBlockToward(pause, ast.Node.NextSibling)
 	if !between {
-		checked.inspection.addAtLine(checked.lineOf(pause), pausePlaceProblem)
+		checked.inspection.addAtLine(checked.lineOf(pause), FaultMisplacedBlock, pausePlaceProblem)
 	}
 }
 
@@ -214,18 +214,18 @@ func (checked *bodyInspection) inspectRow(row *extensionast.TableRow) {
 	}
 	rest, _, _ := bytes.Cut(checked.body.Source[end:], []byte{lineFeed})
 	if strings.Trim(string(rest), rowEdges) != "" {
-		checked.inspection.addAtLine(checked.lineOf(row), extraCellsProblem)
+		checked.inspection.addAtLine(checked.lineOf(row), FaultExtraCells, extraCellsProblem)
 	}
 }
 
 // inspectText finds a line broken hard, and a reference that reads as a character no value may hold.
 func (checked *bodyInspection) inspectText(written *ast.Text) {
 	if written.HardLineBreak() {
-		checked.inspection.addAtLine(checked.lineOf(written), lineBreakProblem)
+		checked.inspection.addAtLine(checked.lineOf(written), FaultHardBreak, lineBreakProblem)
 	}
 	source := written.Segment.Value(checked.body.Source)
 	if resolved := Resolved(source); referencedCharacters(source, resolved) {
-		checked.inspection.addAtLine(checked.lineOf(written), characterProblem, resolved)
+		checked.inspection.addAtLine(checked.lineOf(written), FaultActedOnCharacter, characterProblem, resolved)
 	}
 }
 
@@ -233,7 +233,7 @@ func (checked *bodyInspection) inspectText(written *ast.Text) {
 func (checked *bodyInspection) inspectLink(link *ast.Link) {
 	line := checked.lineOf(link)
 	if link.Title != nil {
-		checked.inspection.addAtLine(line, linkTitleProblem, link.Title)
+		checked.inspection.addAtLine(line, FaultLinkTitle, linkTitleProblem, link.Title)
 	}
 	address := ResolvedAddress(link.Destination)
 	_, isMail := Mailbox(address)
@@ -241,14 +241,14 @@ func (checked *bodyInspection) inspectLink(link *ast.Link) {
 	web := readWebAddress(address)
 	switch {
 	case referencedCharacters(link.Destination, address):
-		checked.inspection.addAtLine(line, characterProblem, address)
+		checked.inspection.addAtLine(line, FaultActedOnCharacter, characterProblem, address)
 	case isMail:
 	case isInside:
 		checked.links[link] = WrittenLink{Link: inside, File: checked.inspection.file, Line: line}
 	case !web.absolute():
-		checked.inspection.addAtLine(line, linkProblem, address)
+		checked.inspection.addAtLine(line, FaultNotAnAddress, linkProblem, address)
 	case web.sameMachine(checked.site):
-		checked.inspection.addAtLine(line, ownAddressProblem, address)
+		checked.inspection.addAtLine(line, FaultOwnAddress, ownAddressProblem, address)
 	}
 }
 
@@ -260,9 +260,9 @@ func (checked *bodyInspection) inspectAutoLink(link *ast.AutoLink) {
 	web := readWebAddress(string(link.URL(checked.body.Source)))
 	switch {
 	case !web.absolute():
-		checked.inspection.addAtLine(checked.lineOf(link), addressProblem, web.Written())
+		checked.inspection.addAtLine(checked.lineOf(link), FaultNotAnAddress, addressProblem, web.Written())
 	case web.sameMachine(checked.site):
-		checked.inspection.addAtLine(checked.lineOf(link), ownAddressProblem, web.Written())
+		checked.inspection.addAtLine(checked.lineOf(link), FaultOwnAddress, ownAddressProblem, web.Written())
 	}
 }
 
@@ -276,10 +276,10 @@ func referencedCharacters(written []byte, resolved string) bool {
 // line holds.
 func (checked *bodyInspection) inspectFootnote(footnote *extensionast.Footnote) {
 	if footnote.Index < 0 {
-		checked.inspection.addAtLine(checked.lineOf(footnote), uncitedProblem, footnote.Ref)
+		checked.inspection.addAtLine(checked.lineOf(footnote), FaultUncited, uncitedProblem, footnote.Ref)
 	}
 	if footnote.ChildCount() != 1 || footnote.FirstChild().Kind() != ast.KindParagraph {
-		checked.inspection.addAtLine(checked.lineOf(footnote), noteFormProblem, footnote.Ref)
+		checked.inspection.addAtLine(checked.lineOf(footnote), FaultNotOneParagraph, noteFormProblem, footnote.Ref)
 	}
 }
 
@@ -297,7 +297,7 @@ func inside(node ast.Node, kind ast.NodeKind) bool {
 // line apart.
 func (checked *bodyInspection) addRawHTML(node ast.Node, written []byte) {
 	firstLine, _, _ := strings.Cut(string(written), string(lineFeed))
-	checked.inspection.addAtLine(checked.lineOf(node), rawHTMLProblem, firstLine)
+	checked.inspection.addAtLine(checked.lineOf(node), FaultRawHTML, rawHTMLProblem, firstLine)
 }
 
 // inspectHeading holds a heading to the post's own blocks, never inside a quote or a list's item, where it opens no
@@ -306,14 +306,14 @@ func (checked *bodyInspection) addRawHTML(node ast.Node, written []byte) {
 func (checked *bodyInspection) inspectHeading(heading *ast.Heading) {
 	switch {
 	case heading.Parent().Kind() != ast.KindDocument:
-		checked.inspection.addAtLine(checked.lineOf(heading), nestedHeadingProblem)
+		checked.inspection.addAtLine(checked.lineOf(heading), FaultMisplacedBlock, nestedHeadingProblem)
 		return
 	case heading.Level == titleLevel:
-		checked.inspection.addAtLine(checked.lineOf(heading), titleLevelProblem)
+		checked.inspection.addAtLine(checked.lineOf(heading), FaultTitleLevel, titleLevelProblem)
 		checked.headingLevel = deepestLevel
 		return
 	case heading.Level > checked.headingLevel+1:
-		checked.inspection.addAtLine(checked.lineOf(heading), skippedLevelProblem, heading.Level, checked.headingLevel)
+		checked.inspection.addAtLine(checked.lineOf(heading), FaultSkippedLevel, skippedLevelProblem, heading.Level, checked.headingLevel)
 	}
 	checked.headingLevel = heading.Level
 }
@@ -363,7 +363,7 @@ func (checked *bodyInspection) inspectRun(run []*ast.Text) {
 	}
 	for _, match := range checked.reference.FindAllSubmatchIndex(joined, -1) {
 		after, _ := slices.BinarySearch(starts, match[referenceStart]+1)
-		checked.inspection.addAtLine(checked.lineOf(run[after-1]), unansweredProblem, joined[match[referenceStart]:match[referenceEnd]])
+		checked.inspection.addAtLine(checked.lineOf(run[after-1]), FaultUnanswered, unansweredProblem, joined[match[referenceStart]:match[referenceEnd]])
 	}
 }
 
@@ -373,7 +373,7 @@ func (checked *bodyInspection) inspectCharacters() {
 	line := checked.firstLine
 	for written := range bytes.Lines(withoutCodeTabs(checked.body.Source, checked.code)) {
 		if text := strings.TrimSuffix(string(written), string(lineFeed)); refusedText(text) {
-			checked.inspection.addAtLine(line, characterProblem, text)
+			checked.inspection.addAtLine(line, FaultActedOnCharacter, characterProblem, text)
 		}
 		line++
 	}

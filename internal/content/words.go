@@ -354,7 +354,7 @@ func readCatalogues(folder fs.FS) (catalogues, Faults, Faults) {
 		language, isYAML := strings.CutSuffix(entry.Name(), yamlEnding)
 		switch {
 		case entry.IsDir() || !isYAML || !languageForm.MatchString(language):
-			misplaced = append(misplaced, fileFault(path.Join(wordsFolder, entry.Name()), strayWordsProblem))
+			misplaced = append(misplaced, fileFault(path.Join(wordsFolder, entry.Name()), FaultStrayFile, strayWordsProblem))
 		case language != english:
 			written, document, faults := readFile[writtenWords](folder, wordsFile(language))
 			read.translations = append(read.translations, writtenCatalogue{language: language, written: written, document: document})
@@ -393,7 +393,7 @@ func readWords(language string, written writtenWords) (Words, Faults) {
 	inspection := &inspection{file: wordsFile(language), faults: nil}
 	plurals, isKnown := pluralRuleOf(language)
 	if !isKnown {
-		inspection.add("", unknownLanguage, language)
+		inspection.add("", FaultUnknownLanguage, unknownLanguage, language)
 	}
 	keys := wordKeys()
 	texts := make(map[Word]string, len(keys))
@@ -419,7 +419,7 @@ func readWords(language string, written writtenWords) (Words, Faults) {
 	months := inspection.months(written)
 	for _, key := range slices.Sorted(maps.Keys(written)) {
 		if !slices.Contains(known, key) {
-			inspection.add(key, unknownWordProblem)
+			inspection.add(key, FaultUnknownWord, unknownWordProblem)
 		}
 	}
 	return Words{language: language, plurals: plurals, texts: texts, phrases: phrases, counts: counts, months: months}, inspection.faults
@@ -431,11 +431,11 @@ func (inspection *inspection) text(written writtenWords, key string) string {
 	var text string
 	switch {
 	case !isWritten:
-		inspection.add(key, emptyProblem)
+		inspection.add(key, FaultEmpty, emptyProblem)
 	case node.Decode(&text) != nil:
-		inspection.add(key, textProblem)
+		inspection.add(key, FaultNotText, textProblem)
 	case blank(text):
-		inspection.add(key, emptyProblem)
+		inspection.add(key, FaultEmpty, emptyProblem)
 	}
 	return text
 }
@@ -444,6 +444,6 @@ func (inspection *inspection) text(written writtenWords, key string) string {
 // empty one is a fault already.
 func (inspection *inspection) requirePlaces(field string, values int, phrase string) {
 	if places := strings.Count(phrase, phrasePlace); !blank(phrase) && places != values {
-		inspection.add(field, placeProblem, phrase, phrasePlace, places, values)
+		inspection.add(field, FaultPlaceCount, placeProblem, phrase, phrasePlace, places, values)
 	}
 }

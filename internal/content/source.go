@@ -37,11 +37,11 @@ func inspectSource(inspection, warnings *inspection, original Post, source strin
 	language, hash, isParted := strings.Cut(source, sourceJoint)
 	switch {
 	case blank(source):
-		inspection.add(sourceField, noSourceProblem, current)
+		inspection.add(sourceField, FaultEmpty, noSourceProblem, current)
 	case !isParted || language != english || !sourceHashForm().MatchString(hash):
-		inspection.add(sourceField, sourceProblem, source, current)
+		inspection.add(sourceField, FaultNotASource, sourceProblem, source, current)
 	case source != current:
-		warnings.add(sourceField, staleProblem, source, madeFrom(original, source), current)
+		warnings.add(sourceField, FaultStale, staleProblem, source, madeFrom(original, source), current)
 		return true
 	}
 	return false

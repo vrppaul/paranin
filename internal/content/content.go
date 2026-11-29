@@ -132,7 +132,7 @@ func decodeStrictly[Target any](file string, data []byte) (Target, *yaml.Node, F
 	decoder.KnownFields(true)
 	err := decoder.Decode(&target)
 	if errors.Is(err, io.EOF) {
-		return target, nil, Faults{fileFault(file, emptyProblem)}
+		return target, nil, Faults{fileFault(file, FaultEmpty, emptyProblem)}
 	}
 	if err != nil {
 		return target, nil, decodingFaults(file, err)
@@ -140,37 +140,38 @@ func decodeStrictly[Target any](file string, data []byte) (Target, *yaml.Node, F
 	var document yaml.Node
 	err = yaml.Unmarshal(data, &document)
 	if err != nil {
-		return target, nil, Faults{fileFault(file, err.Error())}
+		return target, nil, Faults{fileFault(file, FaultNotYAML, err.Error())}
 	}
 	return target, &document, nil
 }
 
-// decodingFaults are the faults of a file the decoder could not read: one for each line it named.
+// decodingFaults are the faults of a file the decoder could not read: one for each line it named, where it read the
+// YAML and found no place for a key or a value, and one of the file where it read none.
 func decodingFaults(file string, err error) Faults {
 	typeError, isTypeError := errors.AsType[*yaml.TypeError](err)
 	if !isTypeError {
-		return Faults{fileFault(file, err.Error())}
+		return Faults{fileFault(file, FaultNotYAML, err.Error())}
 	}
 	faults := make(Faults, 0, len(typeError.Errors))
 	for _, problem := range typeError.Errors {
-		faults = append(faults, fileFault(file, problem))
+		faults = append(faults, fileFault(file, FaultMisshapen, problem))
 	}
 	return faults
 }
 
 // fileFault is a fault of a file, or a folder, as a whole: at no field and no line.
-func fileFault(file, problem string) Fault {
-	return Fault{File: file, Field: "", Line: 0, Problem: problem}
+func fileFault(file string, kind FaultKind, problem string) Fault {
+	return Fault{File: file, Field: "", Line: 0, Kind: kind, Problem: problem}
 }
 
 // lineFault is a fault at a line of a file, outside any inspection: where the front matter does not open or close.
-func lineFault(file string, line int, problem string) Fault {
-	return Fault{File: file, Field: "", Line: line, Problem: problem}
+func lineFault(file string, line int, kind FaultKind, problem string) Fault {
+	return Fault{File: file, Field: "", Line: line, Kind: kind, Problem: problem}
 }
 
 // unreadFault is the fault of a file that could not be read, which names the file already.
 func unreadFault(file string, err error) Fault {
-	return fileFault(file, causeOf(err).Error())
+	return fileFault(file, FaultUnreadable, causeOf(err).Error())
 }
 
 // causeOf is why a file could not be read: where the error names the file's path as well, its cause alone, since

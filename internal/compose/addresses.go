@@ -176,8 +176,8 @@ func (reached destinations) linksLeadingNowhere(posts []content.Post) content.Fa
 func (reached destinations) faultsOf(links map[*ast.Link]content.WrittenLink) content.Faults {
 	faults := content.Faults{}
 	for _, written := range links {
-		if problem, nowhere := reached.leadsNowhere(written.Link); nowhere {
-			faults = append(faults, content.Fault{File: written.File, Field: "", Line: written.Line, Problem: problem})
+		if broken, nowhere := reached.leadsNowhere(written.Link); nowhere {
+			faults = append(faults, content.Fault{File: written.File, Field: "", Line: written.Line, Kind: broken.kind, Problem: broken.problem})
 		}
 	}
 	return faults
@@ -185,7 +185,7 @@ func (reached destinations) faultsOf(links map[*ast.Link]content.WrittenLink) co
 
 // leadsNowhere is what is wrong with a link inside the site, where it leads to a post not out yet, to no page served
 // or to no section of one.
-func (reached destinations) leadsNowhere(link content.SiteLink) (string, bool) {
+func (reached destinations) leadsNowhere(link content.SiteLink) (brokenLink, bool) {
 	target, found := reached.paths[link.Path]
 	// a feed has no sections, and no page's are taken
 	page, _ := target.(document.Page)
@@ -193,15 +193,21 @@ func (reached destinations) leadsNowhere(link content.SiteLink) (string, bool) {
 	comes, isLater := reached.later[link.Path]
 	switch {
 	case !found && isLater:
-		return fmt.Sprintf(laterProblem, link.Path, comes.Written()), true
+		return brokenLink{kind: content.FaultLaterPost, problem: fmt.Sprintf(laterProblem, link.Path, comes.Written())}, true
 	case !found:
-		return fmt.Sprintf(noPageProblem, link.Path), true
+		return brokenLink{kind: content.FaultNoPage, problem: fmt.Sprintf(noPageProblem, link.Path)}, true
 	case link.Anchor == "" || slices.Contains(taken, link.Anchor):
-		return "", false
+		return brokenLink{kind: "", problem: ""}, false
 	case len(taken) == 0:
-		return fmt.Sprintf(noSectionsProblem, link.Anchor, link.Path), true
+		return brokenLink{kind: content.FaultNoSection, problem: fmt.Sprintf(noSectionsProblem, link.Anchor, link.Path)}, true
 	}
-	return fmt.Sprintf(noSectionProblem, link.Anchor, link.Path, strings.Join(taken, anchorJoint)), true
+	return brokenLink{kind: content.FaultNoSection, problem: fmt.Sprintf(noSectionProblem, link.Anchor, link.Path, strings.Join(taken, anchorJoint))}, true
+}
+
+// brokenLink is what is wrong with a link inside the site: its kind of fault, and the words that tell the author.
+type brokenLink struct {
+	kind    content.FaultKind
+	problem string
 }
 
 // byPlace orders faults by their files, then their lines, then their words, as a reader goes through them.

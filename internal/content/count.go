@@ -120,10 +120,10 @@ func (inspection *inspection) count(written writtenWords, counted phraseForm, wh
 	texts := map[string]string{}
 	switch {
 	case !isWritten:
-		inspection.add(counted.key, emptyProblem)
+		inspection.add(counted.key, FaultEmpty, emptyProblem)
 		return nil
 	case node.Decode(&texts) != nil:
-		inspection.add(counted.key, formsProblem, formNames(whole))
+		inspection.add(counted.key, FaultNotACount, formsProblem, formNames(whole))
 		return nil
 	}
 	read := make(map[plural.Form]string, len(whole))
@@ -135,7 +135,7 @@ func (inspection *inspection) count(written writtenWords, counted phraseForm, wh
 	}
 	for _, name := range slices.Sorted(maps.Keys(texts)) {
 		if !slices.ContainsFunc(whole, func(given pluralForm) bool { return given.name == name }) {
-			inspection.add(keyPlace(counted.key, name), strayFormProblem, formNames(whole))
+			inspection.add(keyPlace(counted.key, name), FaultStrayForm, strayFormProblem, formNames(whole))
 		}
 	}
 	return read
@@ -147,10 +147,10 @@ func (inspection *inspection) months(written writtenWords) []string {
 	var months []string
 	switch {
 	case !isWritten:
-		inspection.add(monthsKey, emptyProblem)
+		inspection.add(monthsKey, FaultEmpty, emptyProblem)
 		return nil
 	case node.Decode(&months) != nil || len(months) != yearMonths:
-		inspection.add(monthsKey, monthsProblem, yearMonths)
+		inspection.add(monthsKey, FaultNotTheMonths, monthsProblem, yearMonths)
 		return nil
 	}
 	for index, month := range months {

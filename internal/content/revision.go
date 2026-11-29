@@ -54,9 +54,9 @@ func readRevisions(folder fs.FS, postParser parser.Parser, slug string, language
 		day, language, named := revisionName(entry.Name())
 		switch {
 		case entry.IsDir() || !named:
-			misplaced = append(misplaced, fileFault(file, strayRevisionProblem))
+			misplaced = append(misplaced, fileFault(file, FaultStrayFile, strayRevisionProblem))
 		case language != english && !slices.Contains(languages, language):
-			misplaced = append(misplaced, fileFault(file, noWordsProblem))
+			misplaced = append(misplaced, fileFault(file, FaultNoWords, noWordsProblem))
 		default:
 			revision, faults := readRevision(folder, postParser, file, day)
 			revisions[language] = append(revisions[language], revision)
@@ -123,9 +123,9 @@ func inspectRevisions(folder fs.FS, site WebAddress, post Post, written writtenP
 func inspectRevisionDay(inspection *inspection, post Post, day Day) {
 	switch current := post.VersionDay(); {
 	case post.Published.known && day.start.Before(post.Published.day()):
-		inspection.add("", earlyRevisionProblem, day.written, post.Published.written)
+		inspection.add("", FaultTooEarly, earlyRevisionProblem, day.written, post.Published.written)
 	case current.known && !day.start.Before(current.start):
-		inspection.add("", lateRevisionProblem, day.written, current.written)
+		inspection.add("", FaultTooLate, lateRevisionProblem, day.written, current.written)
 	}
 }
 

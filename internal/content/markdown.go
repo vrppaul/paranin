@@ -136,7 +136,7 @@ func splitPost(file string, data []byte) (postParts, Faults) {
 	none := postParts{frontMatter: nil, body: nil, bodyLine: 0}
 	lines := bytes.SplitAfter(data, []byte{lineFeed})
 	if !isFence(lines[0]) {
-		return none, Faults{lineFault(file, openingLine, frontMatterProblem)}
+		return none, Faults{lineFault(file, openingLine, FaultNoFrontMatter, frontMatterProblem)}
 	}
 	frontMatterEnd := len(lines[0])
 	for index, line := range lines[1:] {
@@ -146,7 +146,7 @@ func splitPost(file string, data []byte) (postParts, Faults) {
 		}
 		frontMatterEnd += len(line)
 	}
-	return none, Faults{lineFault(file, openingLine, unclosedProblem)}
+	return none, Faults{lineFault(file, openingLine, FaultUnclosedFrontMatter, unclosedProblem)}
 }
 
 // isFence is whether a line of a post's file opens or closes its front matter, whichever way the line ends: a

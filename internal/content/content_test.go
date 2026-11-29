@@ -2,7 +2,6 @@ package content
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"slices"
@@ -25,108 +24,91 @@ func TestTheRepositoryContentLoads(test *testing.T) {
 	}
 }
 
-// A fault is read by whoever edits the content: the line it writes is the behaviour. It names the field, and
-// quotes what was written there where something was.
-func TestEveryFaultSaysItsFieldAndProblem(test *testing.T) {
+// A fault names where it stands, in a file and at a field, and what kind of fault it is; the sentence it tells the
+// author with is read by no test.
+func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
+	const (
+		firstSkill  = "skill_groups[0].skills[1].duration"
+		tidyClip    = "projects.list[1].sections[1].clip"
+		tidyProject = "projects.list[1]"
+	)
 	cases := []struct {
 		name        string
 		original    string
 		replacement string
-		want        string
+		field       string
+		kind        FaultKind
 	}{
-		{name: "an empty name", original: "name: Mira Example", replacement: `name: ""`, want: "profile.yaml: person.name is empty"},
-		{name: "headline words the headline does not hold", original: "experience: Builds", replacement: "experience: Ships", want: `profile.yaml: person.headline_links.experience "Ships" is not in the headline`},
-		{name: "headline words the headline holds twice", original: "projects: small tools", replacement: "projects: s", want: `profile.yaml: person.headline_links.projects "s" stands in the headline 4 times, where a link takes it once`},
-		{name: "headline words left empty", original: "projects: small tools", replacement: `projects: ""`, want: "profile.yaml: person.headline_links.projects is empty"},
-		{
-			name: "headline words the other kind's share", original: "projects: small tools", replacement: "projects: Builds small",
-			want: `profile.yaml: person.headline_links.projects "Builds small" shares words of the headline with person.headline_links.experience, "Builds"`,
-		},
-		{name: "a mail address with a name round it", original: "email: mira@example.test", replacement: "email: Mira <mira@example.test>", want: `profile.yaml: person.email "Mira <mira@example.test>" is no bare mail address`},
-		{name: "a base address ending in a slash", original: "base_url: https://example.test", replacement: "base_url: https://example.test/", want: `profile.yaml: site.base_url "https://example.test/" ends in a slash, which every address adds itself`},
-		{name: "a base address of no web scheme", original: "base_url: https://example.test", replacement: "base_url: ftp://example.test", want: `profile.yaml: site.base_url "ftp://example.test" is no absolute web address`},
-		{name: "a base address of no host", original: "base_url: https://example.test", replacement: "base_url: https:///cv", want: `profile.yaml: site.base_url "https:///cv" is no absolute web address`},
-		{name: "a link that is no address", original: "url: https://github.test/mira\n", replacement: "url: github mira\n", want: `profile.yaml: person.links[0].url "github mira" is no absolute web address`},
-		{name: "a skill put forward that no group lists", original: "put_forward: [Go, ", replacement: "put_forward: [Haskell, ", want: `profile.yaml: experience.put_forward[0] "Haskell" is no skill of a group`},
-		{name: "a month past twelve", original: "start: 2023-04", replacement: "start: 2023-13", want: `profile.yaml: experience.roles[0].start "2023-13" is no month, YYYY-MM`},
-		{name: "a role whose start is a gap", original: "start: 2023-04", replacement: `start: "[2023]"`, want: `profile.yaml: experience.roles[0].start "[2023]" is no month, YYYY-MM`},
-		{name: "a role ended by the old word", original: "end: 2023-03", replacement: "end: present", want: `profile.yaml: experience.roles[1].end "present" is no month, YYYY-MM, nor current`},
-		{name: "a role whose end is left empty", original: "end: 2023-03", replacement: "end:", want: `profile.yaml: experience.roles[1].end "" is no month, YYYY-MM, nor current`},
-		{name: "a role that ends before it starts", original: "end: 2023-03", replacement: "end: 2019-01", want: `profile.yaml: experience.roles[1].end "2019-01" comes before the start, "2020-01"`},
-		{name: "a slug with capitals", original: "slug: tidy-tool", replacement: "slug: Tidy-Tool", want: `profile.yaml: projects.list[1].slug "Tidy-Tool" is no slug: small letters and digits, joined by hyphens`},
-		{name: "a slug two projects share", original: "slug: other-tool", replacement: "slug: tidy-tool", want: `profile.yaml: projects.list[1].slug "tidy-tool" names another project too`},
-		{name: "a project with no level", original: "\n      level: told", replacement: "", want: `profile.yaml: projects.list[0].level "" is none of auxiliary, featured, told`},
-		{name: "a project's level of no kind", original: "level: told", replacement: "level: page", want: `profile.yaml: projects.list[0].level "page" is none of auxiliary, featured, told`},
-		{
-			name: "an auxiliary project with no repository", original: "repo: https://github.test/mira/trim", replacement: `repo: ""`,
-			want: "profile.yaml: projects.list[2].repo is empty, where an auxiliary project's tile leads to its repository",
-		},
-		{name: "a stack with no name", original: "stack: [Penlight, LPeg]", replacement: `stack: [Penlight, ""]`, want: "profile.yaml: projects.list[1].stack[1] is empty"},
-		{name: "a stack naming the language", original: "stack: [Penlight, LPeg]", replacement: "stack: [Lua, LPeg]", want: `profile.yaml: projects.list[1].stack[0] "Lua" is the project's language already`},
-		{name: "an install with no command", original: "command: go install example.test/tidy@latest", replacement: `command: ""`, want: "profile.yaml: projects.list[1].install.command is empty"},
-		{name: "another way to install with no note", original: "note: On a machine with no Go\n            ", replacement: "", want: "profile.yaml: projects.list[1].install.alternatives[0].note is empty"},
-		{name: "another way to install with no command", original: "command: curl -fsSL https://example.test/tidy.sh | sh", replacement: `command: ""`, want: "profile.yaml: projects.list[1].install.alternatives[0].command is empty"},
-		{name: "a release with no changelog", original: "\n        changelog: https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md", replacement: "", want: `profile.yaml: projects.list[1].release.changelog "" is no absolute web address`},
-		{name: "a section with no title", original: "title: Why", replacement: `title: ""`, want: "profile.yaml: projects.list[1].sections[0].title is empty"},
-		{name: "a detail with no title", original: "title: Flags", replacement: `title: ""`, want: "profile.yaml: projects.list[1].details[0].title is empty"},
-		{name: "a clip that shows nothing", original: "shows: \"`tidy .` tidying a folder\"", replacement: `shows: ""`, want: "profile.yaml: projects.list[1].sections[1].clip.shows is empty"},
-		{
-			name: "a clip of no MP4", original: "file: tidying.mp4", replacement: "file: tidying.mov",
-			want: `profile.yaml: projects.list[1].sections[1].clip.file "tidying.mov" is no recording of the project's own folder, named in small letters and digits, joined by hyphens, then .mp4: the site plays an MP4 alone`,
-		},
-		{
-			name: "a clip whose recording is missing", original: "file: tidying.mp4", replacement: "file: untidy.mp4",
-			want: `profile.yaml: projects.list[1].sections[1].clip.file "untidy.mp4" cannot be read from the project's folder, projects/tidy-tool: file does not exist`,
-		},
-		{
-			name: "a clip whose recording holds no length", original: "file: tidying.mp4", replacement: "file: unmeasured.mp4",
-			want: `profile.yaml: projects.list[1].sections[1].clip.file "unmeasured.mp4" holds no length a reader can read: no "moov" box`,
-		},
-		{
-			name: "a clip whose still is of no picture's type", original: "still: tidying.png", replacement: "still: tidying.gif",
-			want: `profile.yaml: projects.list[1].sections[1].clip.still "tidying.gif" is of no type the site serves a picture as: .jpeg, .jpg, .png, .svg, .webp`,
-		},
-		{name: "a link with no name", original: "name: source", replacement: `name: ""`, want: "profile.yaml: projects.list[1].sections[1].links[0].name is empty"},
-		{name: "a link with no line", original: "line: where the code lives", replacement: `line: ""`, want: "profile.yaml: projects.list[1].sections[1].links[0].line is empty"},
-		{
-			name: "a link to no web address", original: "url: https://docs.example.test/tidy,", replacement: "url: docs.example.test/tidy,",
-			want: `profile.yaml: projects.list[1].sections[1].links[1].url "docs.example.test/tidy" is no absolute web address`,
-		},
-		{
-			name: "a section with no paragraph and no point", original: "          paragraphs:\n            - Files were untidy.\n", replacement: "",
-			want: "profile.yaml: projects.list[1].sections[0] holds no paragraph and no point",
-		},
-		{name: "a release with no newest", original: "latest: https://github.test/mira/tidy/releases/latest\n        ", replacement: "", want: `profile.yaml: projects.list[1].release.latest "" is no absolute web address`},
-		{name: "a group with no title", original: "title: Tools", replacement: `title: ""`, want: "profile.yaml: skill_groups[1].title is empty"},
-		{name: "a group written twice", original: "title: Tools", replacement: "title: Languages", want: `profile.yaml: skill_groups[1].title "Languages" names another group too`},
-		{name: "a group with no skills", original: "    skills:\n      - {name: Docker, duration: side, sources: [Northwind], learning: true}\n", replacement: "    skills: []\n", want: "profile.yaml: skill_groups[1].skills holds no skill"},
-		{name: "a skill with no name", original: "name: Docker", replacement: `name: ""`, want: "profile.yaml: skill_groups[1].skills[0].name is empty"},
-		{name: "a skill another group names", original: "name: Docker", replacement: "name: Go", want: `profile.yaml: skill_groups[1].skills[0].name "Go" names another skill too`},
-		{name: "a duration of no span", original: "duration: 3y", replacement: "duration: three years", want: `profile.yaml: skill_groups[0].skills[1].duration "three years" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span of months before years", original: "duration: 3y", replacement: "duration: 7m 1y", want: `profile.yaml: skill_groups[0].skills[1].duration "7m 1y" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span of no months", original: "duration: 3y", replacement: "duration: 0m", want: `profile.yaml: skill_groups[0].skills[1].duration "0m" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span with more after its months", original: "duration: 3y", replacement: "duration: 1y 7mo", want: `profile.yaml: skill_groups[0].skills[1].duration "1y 7mo" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a duration left empty", original: "duration: 3y", replacement: `duration: ""`, want: `profile.yaml: skill_groups[0].skills[1].duration "" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a duration left out", original: "duration: 3y, ", replacement: "", want: `profile.yaml: skill_groups[0].skills[1].duration "" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span with no space between years and months", original: "duration: 3y", replacement: "duration: 1y7m", want: `profile.yaml: skill_groups[0].skills[1].duration "1y7m" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span with a space after it", original: "duration: 3y", replacement: `duration: "1y "`, want: `profile.yaml: skill_groups[0].skills[1].duration "1y " is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span with a sign", original: "duration: 3y", replacement: "duration: +1y", want: `profile.yaml: skill_groups[0].skills[1].duration "+1y" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span with a nought before its count", original: "duration: 3y", replacement: "duration: 01y", want: `profile.yaml: skill_groups[0].skills[1].duration "01y" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span of a year's months after years", original: "duration: 3y", replacement: "duration: 1y 12m", want: `profile.yaml: skill_groups[0].skills[1].duration "1y 12m" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a span of a year's months alone", original: "duration: 3y", replacement: "duration: 12m", want: `profile.yaml: skill_groups[0].skills[1].duration "12m" is no span, as 1y 7m, nor side, learning or a [gap]`},
-		{name: "a skill still being learnt by its duration alone", original: "duration: 3y", replacement: "duration: learning", want: `profile.yaml: skill_groups[0].skills[1].duration "learning" says the skill is still being learnt, but learning is not true`},
-		{name: "a salary from nothing", original: "min: 1000", replacement: "min: 0", want: "profile.yaml: contact.salary.min 0 is not above 0"},
-		{name: "a salary range upside down", original: "soft_max: 9000", replacement: "soft_max: 500", want: "profile.yaml: contact.salary.soft_max 500 is not above min, 1000"},
-		{name: "a salary range of no width", original: "soft_max: 9000", replacement: "soft_max: 1000", want: "profile.yaml: contact.salary.soft_max 1000 is not above min, 1000"},
-		{name: "a salary range too narrow for its brackets", original: "soft_max: 9000", replacement: "soft_max: 1003", want: "profile.yaml: contact.salary.soft_max 1003 is less than 4 above min, 1000, so the salary's brackets would share their low ends"},
-		{name: "a salary in no currency", original: "currencies: [EUR]", replacement: "currencies: []", want: "profile.yaml: contact.salary.currencies is empty"},
-		{name: "a salary asked for no choice", original: "for: a role", replacement: "for: a job", want: `profile.yaml: contact.salary.for "a job" is none of contact.about's choices`},
+		{name: "an empty name", original: "name: Mira Example", replacement: `name: ""`, field: "person.name", kind: FaultEmpty},
+		{name: "headline words the headline does not hold", original: "experience: Builds", replacement: "experience: Ships", field: "person.headline_links.experience", kind: FaultNotInHeadline},
+		{name: "headline words the headline holds twice", original: "projects: small tools", replacement: "projects: s", field: "person.headline_links.projects", kind: FaultTwiceInHeadline},
+		{name: "headline words left empty", original: "projects: small tools", replacement: `projects: ""`, field: "person.headline_links.projects", kind: FaultEmpty},
+		{name: "headline words the other kind's share", original: "projects: small tools", replacement: "projects: Builds small", field: "person.headline_links.projects", kind: FaultHeadlineOverlap},
+		{name: "a mail address with a name round it", original: "email: mira@example.test", replacement: "email: Mira <mira@example.test>", field: "person.email", kind: FaultNotAMail},
+		{name: "a base address ending in a slash", original: "base_url: https://example.test", replacement: "base_url: https://example.test/", field: "site.base_url", kind: FaultTrailingSlash},
+		{name: "a base address of no web scheme", original: "base_url: https://example.test", replacement: "base_url: ftp://example.test", field: "site.base_url", kind: FaultNotAnAddress},
+		{name: "a base address of no host", original: "base_url: https://example.test", replacement: "base_url: https:///cv", field: "site.base_url", kind: FaultNotAnAddress},
+		{name: "a link that is no address", original: "url: https://github.test/mira\n", replacement: "url: github mira\n", field: "person.links[0].url", kind: FaultNotAnAddress},
+		{name: "a skill put forward that no group lists", original: "put_forward: [Go, ", replacement: "put_forward: [Haskell, ", field: "experience.put_forward[0]", kind: FaultNamesNothing},
+		{name: "a month past twelve", original: "start: 2023-04", replacement: "start: 2023-13", field: "experience.roles[0].start", kind: FaultNotAMonth},
+		{name: "a role whose start is a gap", original: "start: 2023-04", replacement: `start: "[2023]"`, field: "experience.roles[0].start", kind: FaultNotAMonth},
+		{name: "a role ended by the old word", original: "end: 2023-03", replacement: "end: present", field: "experience.roles[1].end", kind: FaultNotAMonth},
+		{name: "a role whose end is left empty", original: "end: 2023-03", replacement: "end:", field: "experience.roles[1].end", kind: FaultNotAMonth},
+		{name: "a role that ends before it starts", original: "end: 2023-03", replacement: "end: 2019-01", field: "experience.roles[1].end", kind: FaultTooEarly},
+		{name: "a slug with capitals", original: "slug: tidy-tool", replacement: "slug: Tidy-Tool", field: tidyProject + ".slug", kind: FaultNotASlug},
+		{name: "a slug two projects share", original: "slug: other-tool", replacement: "slug: tidy-tool", field: tidyProject + ".slug", kind: FaultNamedTwice},
+		{name: "a project with no level", original: "\n      level: told", replacement: "", field: "projects.list[0].level", kind: FaultNoneOfTheChoices},
+		{name: "a project's level of no kind", original: "level: told", replacement: "level: page", field: "projects.list[0].level", kind: FaultNoneOfTheChoices},
+		{name: "an auxiliary project with no repository", original: "repo: https://github.test/mira/trim", replacement: `repo: ""`, field: "projects.list[2].repo", kind: FaultEmpty},
+		{name: "a stack with no name", original: "stack: [Penlight, LPeg]", replacement: `stack: [Penlight, ""]`, field: tidyProject + ".stack[1]", kind: FaultEmpty},
+		{name: "a stack naming the language", original: "stack: [Penlight, LPeg]", replacement: "stack: [Lua, LPeg]", field: tidyProject + ".stack[0]", kind: FaultNamedTwice},
+		{name: "an install with no command", original: "command: go install example.test/tidy@latest", replacement: `command: ""`, field: tidyProject + ".install.command", kind: FaultEmpty},
+		{name: "another way to install with no note", original: "note: On a machine with no Go\n            ", replacement: "", field: tidyProject + ".install.alternatives[0].note", kind: FaultEmpty},
+		{name: "another way to install with no command", original: "command: curl -fsSL https://example.test/tidy.sh | sh", replacement: `command: ""`, field: tidyProject + ".install.alternatives[0].command", kind: FaultEmpty},
+		{name: "a release with no changelog", original: "\n        changelog: https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md", replacement: "", field: tidyProject + ".release.changelog", kind: FaultNotAnAddress},
+		{name: "a section with no title", original: "title: Why", replacement: `title: ""`, field: tidyProject + ".sections[0].title", kind: FaultEmpty},
+		{name: "a detail with no title", original: "title: Flags", replacement: `title: ""`, field: tidyProject + ".details[0].title", kind: FaultEmpty},
+		{name: "a clip that shows nothing", original: "shows: \"`tidy .` tidying a folder\"", replacement: `shows: ""`, field: tidyClip + ".shows", kind: FaultEmpty},
+		{name: "a clip of no MP4", original: "file: tidying.mp4", replacement: "file: tidying.mov", field: tidyClip + ".file", kind: FaultBadFileName},
+		{name: "a clip whose recording is missing", original: "file: tidying.mp4", replacement: "file: untidy.mp4", field: tidyClip + ".file", kind: FaultUnreadable},
+		{name: "a clip whose recording holds no length", original: "file: tidying.mp4", replacement: "file: unmeasured.mp4", field: tidyClip + ".file", kind: FaultNotARecording},
+		{name: "a clip whose still is of no picture's type", original: "still: tidying.png", replacement: "still: tidying.gif", field: tidyClip + ".still", kind: FaultUnservedType},
+		{name: "a link with no name", original: "name: source", replacement: `name: ""`, field: tidyProject + ".sections[1].links[0].name", kind: FaultEmpty},
+		{name: "a link with no line", original: "line: where the code lives", replacement: `line: ""`, field: tidyProject + ".sections[1].links[0].line", kind: FaultEmpty},
+		{name: "a link to no web address", original: "url: https://docs.example.test/tidy,", replacement: "url: docs.example.test/tidy,", field: tidyProject + ".sections[1].links[1].url", kind: FaultNotAnAddress},
+		{name: "a section with no paragraph and no point", original: "          paragraphs:\n            - Files were untidy.\n", replacement: "", field: tidyProject + ".sections[0]", kind: FaultEmpty},
+		{name: "a release with no newest", original: "latest: https://github.test/mira/tidy/releases/latest\n        ", replacement: "", field: tidyProject + ".release.latest", kind: FaultNotAnAddress},
+		{name: "a group with no title", original: "title: Tools", replacement: `title: ""`, field: "skill_groups[1].title", kind: FaultEmpty},
+		{name: "a group written twice", original: "title: Tools", replacement: "title: Languages", field: "skill_groups[1].title", kind: FaultNamedTwice},
+		{name: "a group with no skills", original: "    skills:\n      - {name: Docker, duration: side, sources: [Northwind], learning: true}\n", replacement: "    skills: []\n", field: "skill_groups[1].skills", kind: FaultEmpty},
+		{name: "a skill with no name", original: "name: Docker", replacement: `name: ""`, field: "skill_groups[1].skills[0].name", kind: FaultEmpty},
+		{name: "a skill another group names", original: "name: Docker", replacement: "name: Go", field: "skill_groups[1].skills[0].name", kind: FaultNamedTwice},
+		{name: "a duration of no span", original: "duration: 3y", replacement: "duration: three years", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span of months before years", original: "duration: 3y", replacement: "duration: 7m 1y", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span of no months", original: "duration: 3y", replacement: "duration: 0m", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span with more after its months", original: "duration: 3y", replacement: "duration: 1y 7mo", field: firstSkill, kind: FaultNotASpan},
+		{name: "a duration left empty", original: "duration: 3y", replacement: `duration: ""`, field: firstSkill, kind: FaultNotASpan},
+		{name: "a duration left out", original: "duration: 3y, ", replacement: "", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span with no space between years and months", original: "duration: 3y", replacement: "duration: 1y7m", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span with a space after it", original: "duration: 3y", replacement: `duration: "1y "`, field: firstSkill, kind: FaultNotASpan},
+		{name: "a span with a sign", original: "duration: 3y", replacement: "duration: +1y", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span with a nought before its count", original: "duration: 3y", replacement: "duration: 01y", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span of a year's months after years", original: "duration: 3y", replacement: "duration: 1y 12m", field: firstSkill, kind: FaultNotASpan},
+		{name: "a span of a year's months alone", original: "duration: 3y", replacement: "duration: 12m", field: firstSkill, kind: FaultNotASpan},
+		{name: "a skill still being learnt by its duration alone", original: "duration: 3y", replacement: "duration: learning", field: firstSkill, kind: FaultUnflaggedLearning},
+		{name: "a salary from nothing", original: "min: 1000", replacement: "min: 0", field: "contact.salary.min", kind: FaultNotPositive},
+		{name: "a salary range upside down", original: "soft_max: 9000", replacement: "soft_max: 500", field: "contact.salary.soft_max", kind: FaultNotAboveMin},
+		{name: "a salary range of no width", original: "soft_max: 9000", replacement: "soft_max: 1000", field: "contact.salary.soft_max", kind: FaultNotAboveMin},
+		{name: "a salary range too narrow for its brackets", original: "soft_max: 9000", replacement: "soft_max: 1003", field: "contact.salary.soft_max", kind: FaultTooNarrow},
+		{name: "a salary in no currency", original: "currencies: [EUR]", replacement: "currencies: []", field: "contact.salary.currencies", kind: FaultEmpty},
+		{name: "a salary asked for no choice", original: "for: a role", replacement: "for: a job", field: "contact.salary.for", kind: FaultNoneOfTheChoices},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedProfile(test, testCase.original, testCase.replacement))
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return fault.String() == testCase.want }) {
-				test.Errorf("faults = %q, want one %q", faults, testCase.want)
+			want := kindedFault{file: profileFile, field: testCase.field, kind: testCase.kind}
+			if !slices.Contains(kindedFaultsOf(faults), want) {
+				test.Errorf("faults with %q = %q, want one %+v", testCase.replacement, faults, want)
 			}
 		})
 	}
@@ -141,39 +123,52 @@ func TestACharacterAReaderWouldActOnIsAFaultAtItsField(test *testing.T) {
 		original    string
 		replacement string
 		field       string
-		value       string
 	}{
 		{
 			name: "an escape that links and clears the screen", file: profileFile, original: "name: Mira Example",
 			replacement: `name: "Mira \e]8;;https://evil.test\e\\Example\e[2J"`, field: "person.name",
-			value: "Mira \x1b]8;;https://evil.test\x1b\\Example\x1b[2J",
 		},
 		{
 			name: "an escape written as binary", file: profileFile, original: "name: Mira Example",
 			replacement: "name: !!binary TWlyYSAbXTg7O2h0dHBzOi8vZXZpbC50ZXN0G1xFeGFtcGxlG1sySg==", field: "person.name",
-			value: "Mira \x1b]8;;https://evil.test\x1b\\Example\x1b[2J",
 		},
-		{name: "a byte of no character written as binary", file: profileFile, original: "name: Mira Example", replacement: "name: !!binary mw==", field: "person.name", value: "\x9b"},
-		{name: "a bell in a point", file: profileFile, original: `- "Kept the ==queue== moving"`, replacement: `- "Kept the ==queue== moving\a"`, field: "experience.roles[0].bullets[0]", value: "Kept the ==queue== moving\a"},
-		{name: "a nul in a fact's value", file: profileFile, original: "value: 5 years", replacement: `value: "5 years\0"`, field: "facts[0].value", value: "5 years\x00"},
-		{name: "a tab in a skill's name", file: profileFile, original: "name: Docker,", replacement: `name: "Doc\tker",`, field: "skill_groups[1].skills[0].name", value: "Doc\tker"},
-		{name: "a carriage return in a description", file: profileFile, original: "description: A tool that ==tidies files==.", replacement: `description: "A tool that\r\n==tidies files==."`, field: "projects.list[1].description", value: "A tool that\r\n==tidies files==."},
-		{name: "a delete in a fact", file: profileFile, original: "value: 5 years", replacement: `value: "5 years\x7f"`, field: "facts[0].value", value: "5 years\x7f"},
-		{name: "a control of the upper half in the summary", file: profileFile, original: "summary: Writes software for people who read it.", replacement: `summary: "Writes software\u009b2J"`, field: "summary", value: "Writes software\u009b2J"},
-		{name: "an override of direction in a name", file: profileFile, original: "name: tidy-tool", replacement: `name: "tidy‮-tool"`, field: "projects.list[1].name", value: "tidy‮-tool"},
-		{name: "an isolate written as it is in a stack", file: profileFile, original: "LPeg]", replacement: "LP⁦eg]", field: "projects.list[1].stack[1]", value: "LP⁦eg"},
-		{name: "a mark of direction in the headline", file: profileFile, original: "headline: Builds", replacement: "headline: ‏Builds", field: "person.headline", value: "‏Builds small tools that last."},
-		{name: "an isolate in a word of the site", file: wordsFile(english), original: "about: About", replacement: `about: "Ab⁧out"`, field: "about", value: "Ab⁧out"},
+		{name: "a byte of no character written as binary", file: profileFile, original: "name: Mira Example", replacement: "name: !!binary mw==", field: "person.name"},
+		{name: "a bell in a point", file: profileFile, original: `- "Kept the ==queue== moving"`, replacement: `- "Kept the ==queue== moving\a"`, field: "experience.roles[0].bullets[0]"},
+		{name: "a nul in a fact's value", file: profileFile, original: "value: 5 years", replacement: `value: "5 years\0"`, field: "facts[0].value"},
+		{name: "a tab in a skill's name", file: profileFile, original: "name: Docker,", replacement: `name: "Doc\tker",`, field: "skill_groups[1].skills[0].name"},
+		{name: "a carriage return in a description", file: profileFile, original: "description: A tool that ==tidies files==.", replacement: `description: "A tool that\r\n==tidies files==."`, field: "projects.list[1].description"},
+		{name: "a delete in a fact", file: profileFile, original: "value: 5 years", replacement: `value: "5 years\x7f"`, field: "facts[0].value"},
+		{name: "a control of the upper half in the summary", file: profileFile, original: "summary: Writes software for people who read it.", replacement: `summary: "Writes software\u009b2J"`, field: "summary"},
+		{name: "an override of direction in a name", file: profileFile, original: "name: tidy-tool", replacement: `name: "tidy‮-tool"`, field: "projects.list[1].name"},
+		{name: "an isolate written as it is in a stack", file: profileFile, original: "LPeg]", replacement: "LP⁦eg]", field: "projects.list[1].stack[1]"},
+		{name: "a mark of direction in the headline", file: profileFile, original: "headline: Builds", replacement: "headline: ‏Builds", field: "person.headline"},
+		{name: "an isolate in a word of the site", file: wordsFile(english), original: "about: About", replacement: `about: "Ab⁧out"`, field: "about"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			want := Faults{{File: testCase.file, Field: testCase.field, Problem: fmt.Sprintf(characterProblem, testCase.value)}}
-			if !slices.Equal(faults, want) {
-				test.Errorf("faults with %q = %q, want %q alone", testCase.replacement, faults, want)
+			want := []kindedFault{{file: testCase.file, field: testCase.field, kind: FaultActedOnCharacter}}
+			if !slices.Equal(kindedFaultsOf(faults), want) {
+				test.Errorf("faults with %q = %q, want %+v alone", testCase.replacement, faults, want)
 			}
 		})
 	}
+}
+
+// kindedFault is where a fault stands, in a file at a field, and its kind.
+type kindedFault struct {
+	file  string
+	field string
+	kind  FaultKind
+}
+
+// kindedFaultsOf are the faults as a test reads them: where each stands and its kind, never its words.
+func kindedFaultsOf(faults Faults) []kindedFault {
+	kinded := make([]kindedFault, 0, len(faults))
+	for _, fault := range faults {
+		kinded = append(kinded, kindedFault{file: fault.File, field: fault.Field, kind: fault.Kind})
+	}
+	return kinded
 }
 
 // A fault's line reaches a terminal, and a key or the decoder's words in it come from the file: each fault stands on a
@@ -345,38 +340,36 @@ func TestAMissingOrEmptyProfileIsAFaultOfTheFile(test *testing.T) {
 	cases := []struct {
 		name   string
 		folder fstest.MapFS
-		want   string
+		want   kindedFault
 	}{
-		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(english): fixtureFolder(test)[wordsFile(english)]}, want: "profile.yaml: file does not exist"},
-		{name: "an empty profile", folder: writtenFile(fixtureFolder(test), profileFile, ""), want: "profile.yaml: is empty"},
+		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(english): fixtureFolder(test)[wordsFile(english)]}, want: kindedFault{file: profileFile, field: "", kind: FaultUnreadable}},
+		{name: "an empty profile", folder: writtenFile(fixtureFolder(test), profileFile, ""), want: kindedFault{file: profileFile, field: "", kind: FaultEmpty}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if _, err := Load(testCase.folder); err == nil || err.Error() != testCase.want {
-				test.Errorf("Load = %v, want %q", err, testCase.want)
+			if faults := kindedFaultsOf(faultsOf(test, testCase.folder)); !slices.Equal(faults, []kindedFault{testCase.want}) {
+				test.Errorf("Load faults = %+v, want %+v alone", faults, testCase.want)
 			}
 		})
 	}
 }
 
+// A key no field takes is a fault of the file, for each key.
 func TestEveryUnknownKeyIsAFault(test *testing.T) {
 	folder := changedProfile(test, "headline:", "tagline:")
-	faults := faultsOf(test, changedFile(test, folder, profileFile, "location: Brno", "place: Brno"))
-	named := []bool{
-		slices.ContainsFunc(faults, func(fault Fault) bool { return strings.Contains(fault.Problem, "tagline") }),
-		slices.ContainsFunc(faults, func(fault Fault) bool { return strings.Contains(fault.Problem, "place") }),
-	}
-	if len(faults) != len(named) || slices.Contains(named, false) {
-		test.Errorf("faults = %v, want one for each of %q and %q", faults, "tagline", "place")
+	faults := kindedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "location: Brno", "place: Brno")))
+	want := []kindedFault{{file: profileFile, field: "", kind: FaultMisshapen}, {file: profileFile, field: "", kind: FaultMisshapen}}
+	if !slices.Equal(faults, want) {
+		test.Errorf("faults = %+v, want %+v", faults, want)
 	}
 }
 
-func TestEveryFaultIsReportedAtOnceOneALine(test *testing.T) {
+func TestEveryFaultIsReportedAtOnce(test *testing.T) {
 	folder := changedProfile(test, "ssh_host: example.test", `ssh_host: ""`)
-	_, err := Load(changedFile(test, folder, profileFile, "title: Software Engineer", `title: ""`))
-	want := "profile.yaml: site.ssh_host is empty\nprofile.yaml: person.title is empty"
-	if err == nil || err.Error() != want {
-		test.Errorf("Load = %v, want %q", err, want)
+	faults := kindedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: Software Engineer", `title: ""`)))
+	want := []kindedFault{{file: profileFile, field: "site.ssh_host", kind: FaultEmpty}, {file: profileFile, field: "person.title", kind: FaultEmpty}}
+	if !slices.Equal(faults, want) {
+		test.Errorf("faults = %+v, want %+v", faults, want)
 	}
 }
 
@@ -388,30 +381,23 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 		file        string
 		original    string
 		replacement string
-		want        string
+		field       string
+		kind        FaultKind
 	}{
-		{name: "a word left empty", file: wordsFile(english), original: "experience: Experience", replacement: `experience: ""`, want: "i18n/en.yaml: experience is empty"},
-		{name: "a word left out", file: wordsFile(english), original: "experience: Experience\n", replacement: "", want: "i18n/en.yaml: experience is empty"},
-		{name: "a word left out of a translation's words", file: wordsFile("ru"), original: "experience: Опыт\n", replacement: "", want: "i18n/ru.yaml: experience is empty"},
-		{name: "a word the site has not", file: wordsFile(english), original: "about: About", replacement: "about: About\nsummary: Summary", want: "i18n/en.yaml: summary is no word of the site"},
-		{
-			name: "a phrase with no place for its value", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: "copied_command: Copied",
-			want: `i18n/en.yaml: copied_command "Copied" writes its place, {}, 0 times, where its values ask for 1`,
-		},
-		{
-			name: "a phrase with two places", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: `copied_command: "Copied {} {}"`,
-			want: `i18n/en.yaml: copied_command "Copied {} {}" writes its place, {}, 2 times, where its values ask for 1`,
-		},
-		{
-			name: "a phrase of two values with one place", file: wordsFile(english), original: `part_of: "{} of {}"`, replacement: `part_of: "{} of"`,
-			want: `i18n/en.yaml: part_of "{} of" writes its place, {}, 1 times, where its values ask for 2`,
-		},
+		{name: "a word left empty", file: wordsFile(english), original: "experience: Experience", replacement: `experience: ""`, field: "experience", kind: FaultEmpty},
+		{name: "a word left out", file: wordsFile(english), original: "experience: Experience\n", replacement: "", field: "experience", kind: FaultEmpty},
+		{name: "a word left out of a translation's words", file: wordsFile("ru"), original: "experience: Опыт\n", replacement: "", field: "experience", kind: FaultEmpty},
+		{name: "a word the site has not", file: wordsFile(english), original: "about: About", replacement: "about: About\nsummary: Summary", field: "summary", kind: FaultUnknownWord},
+		{name: "a phrase with no place for its value", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: "copied_command: Copied", field: "copied_command", kind: FaultPlaceCount},
+		{name: "a phrase with two places", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: `copied_command: "Copied {} {}"`, field: "copied_command", kind: FaultPlaceCount},
+		{name: "a phrase of two values with one place", file: wordsFile(english), original: `part_of: "{} of {}"`, replacement: `part_of: "{} of"`, field: "part_of", kind: FaultPlaceCount},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
-			if !slices.ContainsFunc(faults, func(fault Fault) bool { return fault.String() == testCase.want }) {
-				test.Errorf("faults = %q, want one %q", faults, testCase.want)
+			want := kindedFault{file: testCase.file, field: testCase.field, kind: testCase.kind}
+			if !slices.Contains(kindedFaultsOf(faults), want) {
+				test.Errorf("faults with %q = %q, want one %+v", testCase.replacement, faults, want)
 			}
 		})
 	}

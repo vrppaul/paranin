@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -39,7 +40,6 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 		checks Checks
 		want   string
 	}{
-		{name: "faulty content", change: faultyContent, checks: passing(), want: "person.name"},
 		{name: "content its check refuses", change: keepFolders, checks: Checks{Content: refusesContent, Cards: passesCards}, want: refusal},
 		{
 			name: "content its check refuses, with no cards' folder", change: cardsLeftOut,
@@ -49,18 +49,6 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 		{name: "a faulty build", change: faultyBuild, checks: passing(), want: manifestFile},
 		{name: "a card missing", change: cardLeftOut, checks: passing(), want: cardFile},
 		{name: "a picture linking out of the content's folder", change: pictureLinkedOut, checks: passing(), want: pictureName},
-		{name: "a post showing a widget the build holds no code for", change: widgetLeftOut, checks: passing(), want: widgetPlace},
-		{name: "a build holding the component in another folder", change: componentMoved, checks: passing(), want: widgetPlace},
-		{name: "an older version showing a widget the build holds no code for", change: revisionWidget, checks: passing(), want: revisionWidgetPlace},
-		{name: "a translation showing a widget the build holds no code for", change: translationWidget, checks: passing(), want: translationWidgetPlace},
-		{name: "a widget's prop of a type its schema refuses", change: propsWritten("pace: 4"), checks: passing(), want: widgetPlace},
-		{name: "a widget's prop of a value its schema does not list", change: propsWritten("pace: brisk"), checks: passing(), want: widgetPlace},
-		{name: "a widget's prop its schema does not name", change: propsWritten("pace: slow\ntempo: slow"), checks: passing(), want: widgetPlace},
-		{name: "a widget's prop misspelt", change: propsWritten("Pace: slow"), checks: passing(), want: widgetPlace},
-		{name: "a widget's prop its schema requires left out", change: propsWritten(""), checks: passing(), want: widgetPlace},
-		{name: "an older version's widget's props its schema refuses", change: revisionProps, checks: passing(), want: revisionWidgetPlace},
-		{name: "a translation's widget's props its schema refuses", change: translationProps, checks: passing(), want: translationWidgetPlace},
-		{name: "a widget's prop of a format its schema refuses", change: paceOfAddresses, checks: passing(), want: widgetPlace},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -68,6 +56,69 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 			testCase.change(test, folders)
 			if store, err := Open(folders, testCase.checks); store != nil || err == nil || !strings.Contains(err.Error(), testCase.want) {
 				test.Errorf("Open = %v, %v; want no store and a fault naming %q", store, err, testCase.want)
+			}
+		})
+	}
+}
+
+// placedFault is where a content fault stands, in a file at a field or a line, and its kind.
+type placedFault struct {
+	file  string
+	field string
+	line  int
+	kind  content.FaultKind
+}
+
+// A site cannot open on content with a fault, nor on a post that shows a widget the build holds no code for or whose
+// props the widget's schema refuses, in any of its versions and translations: each is a fault of its kind where the
+// post's file shows it.
+func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
+	cases := []struct {
+		name   string
+		change func(test *testing.T, folders Folders)
+		want   placedFault
+	}{
+		{name: "faulty content", change: faultyContent, want: placedFault{file: profileFile, field: "person.name", line: 0, kind: content.FaultEmpty}},
+		{name: "a post showing a widget the build holds no code for", change: widgetLeftOut, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultNamesNothing}},
+		{name: "a build holding the component in another folder", change: componentMoved, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultNamesNothing}},
+		{
+			name: "an older version showing a widget the build holds no code for", change: revisionWidget,
+			want: placedFault{file: revisionFile, field: "", line: revisionWidgetLine, kind: content.FaultNamesNothing},
+		},
+		{
+			name: "a translation showing a widget the build holds no code for", change: translationWidget,
+			want: placedFault{file: translationFile, field: "", line: translationWidgetLine, kind: content.FaultNamesNothing},
+		},
+		{name: "a widget's prop of a type its schema refuses", change: propsWritten("pace: 4"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+		{name: "a widget's prop of a value its schema does not list", change: propsWritten("pace: brisk"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+		{name: "a widget's prop its schema does not name", change: propsWritten("pace: slow\ntempo: slow"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+		{name: "a widget's prop misspelt", change: propsWritten("Pace: slow"), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+		{name: "a widget's prop its schema requires left out", change: propsWritten(""), want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+		{
+			name: "an older version's widget's props its schema refuses", change: revisionProps,
+			want: placedFault{file: revisionFile, field: "", line: revisionWidgetLine, kind: content.FaultRefusedProps},
+		},
+		{
+			name: "a translation's widget's props its schema refuses", change: translationProps,
+			want: placedFault{file: translationFile, field: "", line: translationWidgetLine, kind: content.FaultRefusedProps},
+		},
+		{name: "a widget's prop of a format its schema refuses", change: paceOfAddresses, want: placedFault{file: postFile, field: "", line: widgetLine, kind: content.FaultRefusedProps}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folders := fixtureCopies(test)
+			testCase.change(test, folders)
+			_, err := Open(folders, passing())
+			var faults content.Faults
+			if !errors.As(err, &faults) {
+				test.Fatalf("Open = %v, want content faults", err)
+			}
+			placed := []placedFault{}
+			for _, fault := range faults {
+				placed = append(placed, placedFault{file: fault.File, field: fault.Field, line: fault.Line, kind: fault.Kind})
+			}
+			if !slices.Contains(placed, testCase.want) {
+				test.Errorf("Open faults = %+v, want one %+v", placed, testCase.want)
 			}
 		})
 	}
@@ -251,21 +302,21 @@ func pictureLinkedOut(test *testing.T, folders Folders) {
 // Where the fixture post shows its widget first, at its file and the line of the block's fence, and the widget's key in
 // the build's manifest
 const (
-	postFile    = "posts/reading-slowly/post.en.md"
-	widgetPlace = postFile + ":32:"
-	widgetKey   = `"src/widgets/ReadingPace.svelte": {`
+	postFile   = "posts/reading-slowly/post.en.md"
+	widgetLine = 32
+	widgetKey  = `"src/widgets/ReadingPace.svelte": {`
 )
 
 // A widget the build holds no code for; the fixture post's older version and its translation, a line of each that a
 // case writes the widget over, and where each then shows it
 const (
-	strangeWidget          = "```widget OtherPace\nalt: A pace of no code.\n```"
-	revisionFile           = "posts/reading-slowly/revisions/2026-11-10.en.md"
-	revisionLine           = "The margins, as [the tool](/p/tidy-tool) keeps them."
-	revisionWidgetPlace    = revisionFile + ":9:"
-	translationFile        = "posts/reading-slowly/post.ru.md"
-	translationLine        = "Поля и заметки на них."
-	translationWidgetPlace = translationFile + ":12:"
+	strangeWidget         = "```widget OtherPace\nalt: A pace of no code.\n```"
+	revisionFile          = "posts/reading-slowly/revisions/2026-11-10.en.md"
+	revisionLine          = "The margins, as [the tool](/p/tidy-tool) keeps them."
+	revisionWidgetLine    = 9
+	translationFile       = "posts/reading-slowly/post.ru.md"
+	translationLine       = "Поля и заметки на них."
+	translationWidgetLine = 12
 )
 
 // widgetLeftOut leaves the build with the code and the props' schema of another widget than the one the fixture post

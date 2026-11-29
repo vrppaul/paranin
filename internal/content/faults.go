@@ -10,11 +10,97 @@ import (
 // Fault is one thing wrong with the content: in a file, at a field of it or a line of a post's body where the fault
 // has one. A line counts from the file's first, as an editor does; nought is none.
 type Fault struct {
-	File    string
-	Field   string
-	Line    int
+	File  string
+	Field string
+	Line  int
+	Kind  FaultKind
+	// Problem says what is wrong to whoever edits the content; what acts on a fault reads its kind
 	Problem string
 }
+
+// FaultKind is what is wrong, one kind for each thing that can be, whatever words a fault says it in.
+type FaultKind string
+
+// The kinds of fault
+const (
+	FaultUnreadable            FaultKind = "unreadable"              // a file or a folder that cannot be read
+	FaultNotYAML               FaultKind = "not-yaml"                // a file or a widget's props that read as no YAML
+	FaultMisshapen             FaultKind = "misshapen"               // a key no field takes, or a value of the wrong shape
+	FaultEmpty                 FaultKind = "empty"                   // nothing where something must stand
+	FaultNotOneLine            FaultKind = "not-one-line"            // a value of more lines than one, or of none
+	FaultNamedTwice            FaultKind = "named-twice"             // a name, a number or a key given where it is given already
+	FaultNamesNothing          FaultKind = "names-nothing"           // a name of nothing there is: a skill, a post, a widget's code
+	FaultNoneOfTheChoices      FaultKind = "none-of-the-choices"     // a value none of those its field takes
+	FaultNotAnAddress          FaultKind = "not-an-address"          // a link or an address that leads nowhere it can
+	FaultNotSecure             FaultKind = "not-secure"              // a web address of no https
+	FaultTrailingSlash         FaultKind = "trailing-slash"          // the site's address ending in a slash
+	FaultNotAMail              FaultKind = "not-a-mail"              // no bare mail address
+	FaultNotAHost              FaultKind = "not-a-host"              // the ssh host that is no domain alone
+	FaultNotATagAuthority      FaultKind = "not-a-tag-authority"     // the tag authority of no form RFC 4151's the site takes
+	FaultNotInHeadline         FaultKind = "not-in-headline"         // a link's words the headline does not hold
+	FaultTwiceInHeadline       FaultKind = "twice-in-headline"       // a link's words the headline holds more than once
+	FaultHeadlineOverlap       FaultKind = "headline-overlap"        // two links' words sharing words of the headline
+	FaultNotAMonth             FaultKind = "not-a-month"             // a month that reads as none
+	FaultNotASpan              FaultKind = "not-a-span"              // a skill's duration that reads as none
+	FaultNotADay               FaultKind = "not-a-day"               // a day that reads as none
+	FaultNotAMoment            FaultKind = "not-a-moment"            // a moment that reads as none
+	FaultTooEarly              FaultKind = "too-early"               // a day or a month before the one it follows
+	FaultTooLate               FaultKind = "too-late"                // a revision's day no earlier than the version after it
+	FaultUnflaggedLearning     FaultKind = "unflagged-learning"      // a skill still being learnt by its duration alone
+	FaultNotASlug              FaultKind = "not-a-slug"              // a slug or a tag of other letters than a slug's
+	FaultNumberName            FaultKind = "number-name"             // a name of digits alone, which an address reads as a number
+	FaultNotPositive           FaultKind = "not-positive"            // a number not above nought
+	FaultNotAboveMin           FaultKind = "not-above-min"           // the salary's soft maximum not above its minimum
+	FaultTooNarrow             FaultKind = "too-narrow"              // the salary's range too narrow for its brackets
+	FaultUnknownWord           FaultKind = "unknown-word"            // a word a catalogue holds and the site has not
+	FaultNotText               FaultKind = "not-text"                // a word of the site written as no text
+	FaultNotACount             FaultKind = "not-a-count"             // a count written as no forms of a number
+	FaultStrayForm             FaultKind = "stray-form"              // a form of a count the language never gives a whole number
+	FaultNotTheMonths          FaultKind = "not-the-months"          // the months' names that are no list of twelve
+	FaultUnknownLanguage       FaultKind = "unknown-language"        // a catalogue's language BCP 47 does not know
+	FaultPlaceCount            FaultKind = "place-count"             // a phrase whose places its values do not fill
+	FaultActedOnCharacter      FaultKind = "acted-on-character"      // a character a reader acts on rather than shows
+	FaultStrayFile             FaultKind = "stray-file"              // a file or a folder where its folder holds none of its kind
+	FaultNoWords               FaultKind = "no-words"                // a text in a language the site has no words for
+	FaultInOtherSeries         FaultKind = "in-other-series"         // a post that is a part of another series already
+	FaultNoOriginal            FaultKind = "no-original"             // a translation or a revision of a text there is not
+	FaultTranslatedIntoEnglish FaultKind = "translated-into-english" // a series translated into its own language
+	FaultNoFrontMatter         FaultKind = "no-front-matter"         // a post that opens with no front matter
+	FaultUnclosedFrontMatter   FaultKind = "unclosed-front-matter"   // a post's front matter no line closes
+	FaultRawHTML               FaultKind = "raw-html"                // raw HTML in a post
+	FaultTitleLevel            FaultKind = "title-level"             // a heading of the title's level
+	FaultSkippedLevel          FaultKind = "skipped-level"           // a heading that skips a level
+	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a picture or a pause where it may not stand
+	FaultMisplacedCitation     FaultKind = "misplaced-citation"      // a footnote cited where no note stands beside it
+	FaultNotAWidgetName        FaultKind = "not-a-widget-name"       // a widget's name that names no component
+	FaultNotAMapping           FaultKind = "not-a-mapping"           // a widget's props that are no one mapping
+	FaultNoAlt                 FaultKind = "no-alt"                  // a picture or a widget with no alt text
+	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark
+	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a widget's props
+	FaultYAMLTag               FaultKind = "yaml-tag"                // a tag of its own in a widget's props
+	FaultKeyNotText            FaultKind = "key-not-text"            // a key of a widget's props that is no text
+	FaultInexactNumber         FaultKind = "inexact-number"          // a number of a widget's props the page reads no exact value of
+	FaultUncited               FaultKind = "uncited"                 // a footnote no reference cites
+	FaultUnanswered            FaultKind = "unanswered"              // a reference that cites no footnote
+	FaultNotOneParagraph       FaultKind = "not-one-paragraph"       // a footnote of more than one paragraph
+	FaultUnknownNode           FaultKind = "unknown-node"            // a node of Markdown no face draws
+	FaultUnservedType          FaultKind = "unserved-type"           // a file of no type the site serves it as
+	FaultBadFileName           FaultKind = "bad-file-name"           // a file of no name its folder takes
+	FaultNotPlainFile          FaultKind = "not-plain-file"          // a picture that is no plain file
+	FaultTooLarge              FaultKind = "too-large"               // a file larger than it may be
+	FaultNotAPicture           FaultKind = "not-a-picture"           // a picture that does not read as one of its type
+	FaultNotARecording         FaultKind = "not-a-recording"         // a recording that holds no length
+	FaultExtraCells            FaultKind = "extra-cells"             // a table's row of more cells than its header
+	FaultHardBreak             FaultKind = "hard-break"              // a line broken hard
+	FaultOwnAddress            FaultKind = "own-address"             // a link to the site written with its own address
+	FaultLinkTitle             FaultKind = "link-title"              // a link's title, which no face shows
+	FaultNotASource            FaultKind = "not-a-source"            // a translation's source that names no text of its original
+	FaultStale                 FaultKind = "stale"                   // a translation made from an older text than its original's
+	FaultLaterPost             FaultKind = "later-post"              // a link to a post that comes out after the post linking it
+	FaultNoPage                FaultKind = "no-page"                 // a link inside the site to no page it serves
+	FaultNoSection             FaultKind = "no-section"              // a link to a section its page has not
+	FaultRefusedProps          FaultKind = "refused-props"           // a widget's props its schema refuses
+)
 
 // The quotes strconv writes a character and a string between
 const (

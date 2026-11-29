@@ -61,7 +61,7 @@ func readClips(folder fs.FS, projects []Project) Faults {
 func readRecording(inspection *inspection, folder fs.FS, place, field string, clip *Clip) {
 	name := clip.File
 	if path.Ext(name) != recordingEnding || !namedInFolder(name, recordingEnding) {
-		inspection.add(field, recordingNameProblem, name)
+		inspection.add(field, FaultBadFileName, recordingNameProblem, name)
 		return
 	}
 	body, read := readProjectFile(inspection, folder, place, field, name, largestRecording)
@@ -70,7 +70,7 @@ func readRecording(inspection *inspection, folder fs.FS, place, field string, cl
 	}
 	length, err := recordingLength(body)
 	if err != nil {
-		inspection.add(field, unmeasuredRecordingProblem, name, err)
+		inspection.add(field, FaultNotARecording, unmeasuredRecordingProblem, name, err)
 		return
 	}
 	clip.Recording = Recording{MediaType: recordingMediaType, Length: length, Body: body}
@@ -83,10 +83,10 @@ func readStill(inspection *inspection, folder fs.FS, place, field string, clip *
 	format, known := types[path.Ext(name)]
 	switch {
 	case !known:
-		inspection.add(field, pictureTypeProblem, name, strings.Join(slices.Sorted(maps.Keys(types)), kindSeparator))
+		inspection.add(field, FaultUnservedType, pictureTypeProblem, name, strings.Join(slices.Sorted(maps.Keys(types)), kindSeparator))
 		return
 	case !namedInFolder(name, path.Ext(name)):
-		inspection.add(field, projectFileNameProblem, name)
+		inspection.add(field, FaultBadFileName, projectFileNameProblem, name)
 		return
 	}
 	body, read := readProjectFile(inspection, folder, place, field, name, largestPicture)
@@ -95,7 +95,7 @@ func readStill(inspection *inspection, folder fs.FS, place, field string, clip *
 	}
 	size, err := format.readSize(bytes.NewReader(body))
 	if err != nil {
-		inspection.add(field, unreadPictureProblem, name, err)
+		inspection.add(field, FaultNotAPicture, unreadPictureProblem, name, err)
 		return
 	}
 	clip.Picture = Picture{MediaType: format.mediaType, Width: size.Width, Height: size.Height, Body: body}
@@ -107,10 +107,10 @@ func readProjectFile(inspection *inspection, folder fs.FS, place, field, name st
 	body, err := readHeld(folder, path.Join(place, name), most)
 	switch {
 	case err != nil:
-		inspection.add(field, projectFileReadProblem, name, place, err)
+		inspection.add(field, FaultUnreadable, projectFileReadProblem, name, place, err)
 		return nil, false
 	case len(body) > most:
-		inspection.add(field, largeProjectFileProblem, name, most)
+		inspection.add(field, FaultTooLarge, largeProjectFileProblem, name, most)
 		return nil, false
 	}
 	return body, true

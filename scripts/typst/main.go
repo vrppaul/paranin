@@ -1,15 +1,15 @@
 // Command typst installs Typst at the version the cards are drawn with (internal/face/card's TypstVersion, ADR-0005),
-// in development and in CI alike: it downloads that version's release for this machine, refuses it unless its sha256
-// is the one written here, and unpacks the program into the folder named, which the path must hold, since the tests
-// and the build find typst there. Unpacking runs tar, since the release is packed with xz, which Go's library lacks.
+// in development and in CI alike. It downloads that version's release for this machine, refuses it unless its sha256
+// matches the one pinned here, and unpacks the program into the folder named, which must be on the path, as the tests
+// and the build look for typst there. It unpacks with tar, as the release is packed with xz, which Go's library lacks.
 //
 // Run it in the repository's root, as CI does:
 //
 //	go run ./scripts/typst ~/.local/bin
 //
-// It prints the path of the program it installed, and exits 0 when it is installed, 1 when the download, its check or
-// the unpacking failed or the whole took longer than five minutes, and 2 when the command is written wrong or no
-// release is pinned for this machine.
+// It prints the path of the installed program. It exits 0 when installed, 1 when the download, the check or the
+// unpacking failed or the whole took over five minutes, and 2 when the command is written wrong or no release is
+// pinned for this machine.
 package main
 
 import (
@@ -30,16 +30,16 @@ import (
 	"github.com/vrppaul/paranin/internal/face/card"
 )
 
-// What the program exits with
+// The exit codes.
 const (
 	succeeded     = 0
 	failed        = 1
 	usageMistaken = 2
 )
 
-// How the command is written, what it says on a machine no release is pinned for, how a machine is named, as Go names
-// its system and its processor with a slash between, where a release is downloaded from, by its version and its name,
-// and how long the install may take, its download among it
+// The usage text, the message for a machine with no pinned release, how a machine is named (Go's system and processor
+// with a slash between), where a release is downloaded from by version and name, and how long the install may take,
+// download included.
 const (
 	usage          = "usage: go run ./scripts/typst <folder>"
 	noRelease      = "no release of Typst is pinned for %s\n"
@@ -48,8 +48,8 @@ const (
 	installTimeout = 5 * time.Minute
 )
 
-// How tar unpacks the program from the release read on its standard input to its standard output: the release's folder
-// holds it under the program's name, a slash between them; and how the program is installed, for anyone to run
+// The tar arguments that unpack the program from the release on standard input to standard output (the release's folder
+// holds it under the program's name), and the file mode the program is installed with, for anyone to run.
 const (
 	unpacker      = "tar"
 	extractOption = "--extract"
@@ -62,16 +62,16 @@ const (
 	programMode   = 0o755
 )
 
-// The faults of an install
+// errSum is the fault of a download whose sum is not the pinned one.
 var errSum = errors.New("the download's sha256 is not the one pinned")
 
-// release is Typst's release for one machine: its name, and the sha256 of its archive at TypstVersion.
+// release is Typst's release for one machine: its name and the sha256 of its archive at TypstVersion.
 type release struct {
 	name   string
 	sha256 string
 }
 
-// releases are the releases pinned, by the machine each runs on, as Go names it: the owner's and CI's.
+// releases returns the pinned releases, by the machine as Go names it: the owner's and CI's.
 func releases() map[string]release {
 	return map[string]release{
 		"linux/amd64": {name: "typst-x86_64-unknown-linux-musl", sha256: "a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c"},
@@ -85,7 +85,7 @@ func main() {
 	os.Exit(code)
 }
 
-// run installs the release of a machine into the folder the arguments name, from what fetch downloads.
+// run installs the machine's release into the folder the arguments name, using fetch to download it.
 func run(ctx context.Context, arguments []string, platform string, fetch func(context.Context, string) ([]byte, error)) int {
 	if len(arguments) != 1 {
 		fmt.Fprintln(os.Stderr, usage)
@@ -105,7 +105,7 @@ func run(ctx context.Context, arguments []string, platform string, fetch func(co
 	return succeeded
 }
 
-// install downloads a release, checks its sha256 and unpacks its program into a folder, and is the program's path.
+// install downloads a release, checks its sha256, unpacks its program into the folder and returns the program's path.
 func install(ctx context.Context, pinned release, folder string, fetch func(context.Context, string) ([]byte, error)) (string, error) {
 	address := fmt.Sprintf(releaseURL, card.TypstVersion, pinned.name)
 	archive, err := fetch(ctx, address)
@@ -129,7 +129,7 @@ func install(ctx context.Context, pinned release, folder string, fetch func(cont
 	return installed, nil
 }
 
-// download is what an address answers.
+// download returns the body the address answers with.
 func download(ctx context.Context, address string) ([]byte, error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {

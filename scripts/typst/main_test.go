@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A download whose sha256 is not the one pinned is refused, and nothing is installed.
+// A download whose sha256 is not the pinned one is refused, and nothing is installed.
 func TestADownloadOfAnotherSumIsRefused(test *testing.T) {
 	folder := test.TempDir()
 	pinned := releases()["linux/amd64"]

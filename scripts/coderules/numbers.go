@@ -27,7 +27,7 @@ func runNoNumbers(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// visitForNumbers walks past every declaration of constants, where a number is named.
+// visitForNumbers reports numbers, skipping constant declarations, where a number is named.
 func visitForNumbers(pass *analysis.Pass, node ast.Node) bool {
 	switch typed := node.(type) {
 	case *ast.GenDecl:

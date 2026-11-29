@@ -5,8 +5,8 @@ import (
 	"slices"
 )
 
-// isAskedFor tells whether a declared thing is a method of a type that implements an interface asking for it, its
-// name and shape fixed by that interface. An interface's own method asks, and is not asked for.
+// isAskedFor reports whether the declared thing is a method that an interface fixes the name and shape of, on a type
+// that implements it. An interface's own method is not one.
 func isAskedFor(declared types.Object, interfaces []*types.Interface) bool {
 	method, isMethod := declared.(*types.Func)
 	if !isMethod || method.Signature().Recv() == nil {
@@ -30,7 +30,7 @@ func asksFor(asking *types.Interface, name string) bool {
 	return false
 }
 
-// interfacesInScope are the interfaces the package and the packages it imports declare, and error.
+// interfacesInScope returns the interfaces the package and its imports declare, and error.
 func interfacesInScope(checked *types.Package) []*types.Interface {
 	interfaces := slices.Concat(interfacesIn(types.Universe), interfacesIn(checked.Scope()))
 	for _, imported := range checked.Imports() {
@@ -39,7 +39,7 @@ func interfacesInScope(checked *types.Package) []*types.Interface {
 	return interfaces
 }
 
-// interfacesIn are the interfaces a scope declares.
+// interfacesIn returns the interfaces a scope declares.
 func interfacesIn(scope *types.Scope) []*types.Interface {
 	interfaces := []*types.Interface{}
 	for _, name := range scope.Names() {

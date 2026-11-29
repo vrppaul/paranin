@@ -9,7 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// runStringRule reports every string of the shipped files a pattern finds in, with the rule's message.
+// runStringRule reports each string of the shipped files that matches the pattern, with the rule's message.
 func runStringRule(pass *analysis.Pass, pattern *regexp.Regexp, message string) (any, error) {
 	for _, file := range shippedFiles(pass) {
 		ast.Inspect(file, func(node ast.Node) bool { return visitForStrings(pass, node, pattern, message) })

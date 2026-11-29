@@ -26,13 +26,13 @@ const (
 	dateMessage    = "%q dates the comment: a date is git's"
 )
 
-// A day as ISO 8601 writes it, in this century
+// datePattern matches an ISO 8601 date in this century.
 const datePattern = `\b20\d\d-\d\d-\d\d\b`
 
-// What the comments of a group are joined with, so a phrase broken over two lines is read whole
+// passageJoint joins the comments of a group, so a phrase broken over two lines is read whole.
 const passageJoint = " "
 
-// The marks a comment's words stand between
+// The marks that open and close a comment.
 const (
 	lineCommentMark  = "//"
 	blockCommentOpen = "/*"
@@ -43,7 +43,7 @@ func noHistoryAnalyzer() *analysis.Analyzer {
 	return &analysis.Analyzer{Name: "nohistory", Doc: noHistoryDescription, Run: runNoHistory}
 }
 
-// passagePart is a comment of a group, and where its words start in the passage the group is read as.
+// passagePart is one comment of a group and the offset where its words start in the passage.
 type passagePart struct {
 	comment *ast.Comment
 	start   int
@@ -65,7 +65,7 @@ func runNoHistory(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// passageOf is a group's comments as one passage of words, and where each comment starts in it.
+// passageOf joins a group's comments into one passage and records where each starts.
 func passageOf(group *ast.CommentGroup) (string, []passagePart) {
 	var builder strings.Builder
 	parts := make([]passagePart, 0, len(group.List))
@@ -77,7 +77,7 @@ func passageOf(group *ast.CommentGroup) (string, []passagePart) {
 	return builder.String(), parts
 }
 
-// commentWords is a comment's text with the marks that open and close it taken off.
+// commentWords returns the comment's text without its opening and closing marks.
 func commentWords(text string) string {
 	if words, isLine := strings.CutPrefix(text, lineCommentMark); isLine {
 		return words
@@ -85,7 +85,7 @@ func commentWords(text string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(text, blockCommentOpen), blockCommentEnd)
 }
 
-// commentAt is the comment of a passage that holds the byte at an offset.
+// commentAt returns the comment that holds the byte at the offset in the passage.
 func commentAt(parts []passagePart, offset int) *ast.Comment {
 	holding := parts[0].comment
 	for _, part := range parts {

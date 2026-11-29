@@ -6,8 +6,8 @@ import (
 	"golang.org/x/tools/go/analysis/analysistest"
 )
 
-// Each rule runs on a package of its own under testdata/src, where a `// want` comment names every finding the
-// rule must report on its line, and a line without one must report nothing.
+// Each rule runs on a package of its own under testdata/src. A `// want` comment names each finding the rule must
+// report on its line; a line without one must report nothing.
 
 func TestNamesShorterThanAWordAreRefused(test *testing.T) {
 	analysistest.Run(test, analysistest.TestData(), wholeNamesAnalyzer(), "names", "xy")

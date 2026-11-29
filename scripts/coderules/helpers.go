@@ -23,28 +23,28 @@ The body handed to a test's or a benchmark's Run, a fuzz test's Fuzz or synctest
 and the iterator a function returns is the value it makes: both are let alone, and what is inside them is
 held to the rule again.`
 
-// What parts a package's path from a name in it, as the iterators are written
+// packageSeparator separates a package's path from a name in it, as the iterators are written.
 const packageSeparator = "."
 
-// literalRole is what a function literal is to the code round it, known before the walk reaches it.
+// literalRole is what a function literal is to the code around it, known before the walk reaches it.
 type literalRole int
 
 const (
-	// handedOver is a literal passed to a call, returned or set as a field: a lambda if it is one statement
+	// handedOver is a literal passed to a call, returned or set as a field: a lambda if it is one statement.
 	handedOver literalRole = iota
-	// testBody is the body handed to a function that runs a test
+	// testBody is the body handed to a function that runs a test.
 	testBody
-	// madeValue is the iterator a function returns as its result
+	// madeValue is the iterator a function returns.
 	madeValue
-	// named is a literal given a name by an assignment or a declaration
+	// named is a literal given a name by an assignment or a declaration.
 	named
 )
 
-// helperRule is what the rule reads a call and a result against, each table by full name.
+// helperRule holds the functions and types the rule reads calls and results against, by full name.
 type helperRule struct {
-	// testRunners are the functions whose literal argument is a test's body
+	// testRunners are the functions whose literal argument is a test's body.
 	testRunners map[string]bool
-	// iterators are the types of a function's result whose literal is the value the function makes
+	// iterators are the result types whose literal is the value the function makes.
 	iterators map[string]bool
 }
 
@@ -57,12 +57,12 @@ func noNestedHelpersAnalyzer() *analysis.Analyzer {
 	}
 }
 
-// testRunners are the functions whose literal argument is a test's body.
+// testRunners returns the functions whose literal argument is a test's body.
 func testRunners() []string {
 	return []string{"(*testing.T).Run", "(*testing.B).Run", "(*testing.F).Fuzz", "testing/synctest.Test"}
 }
 
-// iterators are the types of a function's result whose literal is the value the function makes.
+// iterators returns the result types whose literal is the value the function makes.
 func iterators() []string {
 	return []string{"iter.Seq", "iter.Seq2"}
 }
@@ -79,8 +79,8 @@ func runNoNestedHelpers(pass *analysis.Pass, rule helperRule) (any, error) {
 	return nil, nil
 }
 
-// reportHelpersIn walks a function's body. A call, an assignment and a declaration are met before the
-// literals they hold, so each literal's role is known by the time the walk reaches it.
+// reportHelpersIn walks a function's body. A call, an assignment and a declaration come before the literals they hold,
+// so each literal's role is known when the walk reaches it.
 func reportHelpersIn(pass *analysis.Pass, rule helperRule, function *ast.FuncDecl) {
 	roles := map[*ast.FuncLit]literalRole{}
 	if returnsAnIterator(pass, rule, function) {
@@ -113,8 +113,7 @@ func markLiterals(expressions []ast.Expr, role literalRole, roles map[*ast.FuncL
 	}
 }
 
-// markNamedLiterals marks a literal assigned to a name; one assigned to a field or an element is set as a
-// field, and stays handed over.
+// markNamedLiterals marks a literal assigned to a name; one assigned to a field or an element stays handed over.
 func markNamedLiterals(assignment *ast.AssignStmt, roles map[*ast.FuncLit]literalRole) {
 	if len(assignment.Lhs) != len(assignment.Rhs) {
 		return
@@ -138,7 +137,7 @@ func markReturnedLiterals(body *ast.BlockStmt, roles map[*ast.FuncLit]literalRol
 func reportHelper(pass *analysis.Pass, literal *ast.FuncLit, role literalRole) {
 	switch role {
 	case testBody, madeValue:
-		// let alone; what is inside it is walked and held to the rule
+		// Left alone; the walk goes inside it.
 	case named:
 		pass.Reportf(literal.Pos(), namedHelperMessage)
 	case handedOver:
@@ -148,13 +147,13 @@ func reportHelper(pass *analysis.Pass, literal *ast.FuncLit, role literalRole) {
 	}
 }
 
-// runsATest tells a call to one of the testRunners, by the function it calls.
+// runsATest reports whether the call is to one of the testRunners.
 func runsATest(pass *analysis.Pass, rule helperRule, call *ast.CallExpr) bool {
 	called, isFunction := typeutil.Callee(pass.TypesInfo, call).(*types.Func)
 	return isFunction && rule.testRunners[called.FullName()]
 }
 
-// returnsAnIterator tells a function whose one result is one of the iterators.
+// returnsAnIterator reports whether the function's one result is one of the iterators.
 func returnsAnIterator(pass *analysis.Pass, rule helperRule, function *ast.FuncDecl) bool {
 	declared, isFunction := pass.TypesInfo.Defs[function.Name].(*types.Func)
 	if !isFunction {
@@ -169,8 +168,8 @@ func returnsAnIterator(pass *analysis.Pass, rule helperRule, function *ast.FuncD
 		rule.iterators[result.Obj().Pkg().Path()+packageSeparator+result.Obj().Name()]
 }
 
-// isOneStatement tells a lambda: a body of one simple statement, an expression, an assignment, a send, a step
-// of a counter or a return.
+// isOneStatement reports whether the literal is a lambda: a body of one simple statement (an expression, an assignment,
+// a send, a counter step or a return).
 func isOneStatement(literal *ast.FuncLit) bool {
 	if len(literal.Body.List) != 1 {
 		return false

@@ -21,10 +21,10 @@ caller outside could call it in place.`
 
 const proxyMessage = "%s only passes its call on: call it in place, or say why on the line above, //wrapper:<why>"
 
-// The directive that gives a function's reason to pass its call on
+// wrapperDirective gives a function's reason to pass its call on.
 const wrapperDirective = "//wrapper:"
 
-// The words a test function's name opens with, by which the go command finds it
+// testFunctionPrefixes returns the words a test function's name opens with, by which the go command finds it.
 func testFunctionPrefixes() []string {
 	return []string{"Test", "Benchmark", "Fuzz", "Example"}
 }
@@ -46,8 +46,8 @@ func runNoProxies(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// isProxy tells whether a function only passes its call on and nothing excuses it: no reason above it, no name it is
-// found by, no unexported field it is the exported way to.
+// isProxy reports whether a function only passes its call on and nothing excuses it: no reason, no name it is found
+// by, no unexported field it is the exported way to.
 func isProxy(pass *analysis.Pass, file *ast.File, function *ast.FuncDecl, interfaces []*types.Interface) bool {
 	if function.Body == nil || hasReason(function) || isFoundByName(pass, file, function, interfaces) {
 		return false
@@ -56,8 +56,8 @@ func isProxy(pass *analysis.Pass, file *ast.File, function *ast.FuncDecl, interf
 	return call != nil && (!isExportedWay(pass, function) || !readsUnexportedField(pass, call))
 }
 
-// isExportedWay tells whether a caller outside the package reaches the function: it is exported, and a method's
-// type is too.
+// isExportedWay reports whether a caller outside the package can reach the function: it is exported, and so is a
+// method's type.
 func isExportedWay(pass *analysis.Pass, function *ast.FuncDecl) bool {
 	method, isFunc := pass.TypesInfo.Defs[function.Name].(*types.Func)
 	if !isFunc || !function.Name.IsExported() {
@@ -71,7 +71,7 @@ func isExportedWay(pass *analysis.Pass, function *ast.FuncDecl) bool {
 	return isNamed && named.Obj().Exported()
 }
 
-// dereferenced is the type a pointer points to, or the type itself.
+// dereferenced returns the type a pointer points to, or the type itself.
 func dereferenced(held types.Type) types.Type {
 	if pointer, isPointer := held.(*types.Pointer); isPointer {
 		return pointer.Elem()
@@ -79,8 +79,8 @@ func dereferenced(held types.Type) types.Type {
 	return held
 }
 
-// hasReason tells whether the function's doc holds the directive that gives its reason; gofmt keeps a directive
-// only with words after it.
+// hasReason reports whether the function's doc holds the reason directive; gofmt keeps a directive only with words
+// after it.
 func hasReason(function *ast.FuncDecl) bool {
 	if function.Doc == nil {
 		return false
@@ -90,8 +90,8 @@ func hasReason(function *ast.FuncDecl) bool {
 	})
 }
 
-// isFoundByName tells whether what calls the function finds it by its name: a test the go command runs, or a method
-// of a type that implements an interface asking for it.
+// isFoundByName reports whether callers find the function by its name: a test the go command runs, or a method that an
+// interface asks for.
 func isFoundByName(pass *analysis.Pass, file *ast.File, function *ast.FuncDecl, interfaces []*types.Interface) bool {
 	if function.Recv == nil {
 		return isTestFile(pass, file) && startsAsTest(function.Name.Name)
@@ -108,8 +108,8 @@ func startsAsTest(name string) bool {
 	return false
 }
 
-// passedOnCall is the call a body only passes on: one call, alone or held and returned, on what stands unchanged;
-// nil where the body does work of its own.
+// passedOnCall returns the call a body only passes on (one call, alone or held and returned, on unchanged values), or
+// nil if the body does work of its own.
 func passedOnCall(pass *analysis.Pass, statements []ast.Stmt) *ast.CallExpr {
 	switch len(statements) {
 	case callAlone:
@@ -120,13 +120,13 @@ func passedOnCall(pass *analysis.Pass, statements []ast.Stmt) *ast.CallExpr {
 	return nil
 }
 
-// The lengths of a body that passes its call on: the call alone, or the call held, then returned
+// The lengths of a body that passes its call on: the call alone, or the call held, then returned.
 const (
 	callAlone        = 1
 	heldThenReturned = 2
 )
 
-// onlyExpression is what a return of one value, or a statement of one expression, holds; nil for any other.
+// onlyExpression returns the expression of a return of one value or a one-expression statement, or nil.
 func onlyExpression(statement ast.Stmt) ast.Expr {
 	switch typed := statement.(type) {
 	case *ast.ReturnStmt:
@@ -139,8 +139,8 @@ func onlyExpression(statement ast.Stmt) ast.Expr {
 	return nil
 }
 
-// heldAndReturned is the call whose results the first statement holds and the second returns, the same names in the
-// same order; nil for any other pair.
+// heldAndReturned returns the call whose results the first statement assigns and the second returns, the same names in
+// the same order, or nil.
 func heldAndReturned(pass *analysis.Pass, first, second ast.Stmt) *ast.CallExpr {
 	assigned, isAssigned := first.(*ast.AssignStmt)
 	returned, isReturn := second.(*ast.ReturnStmt)
@@ -157,8 +157,8 @@ func heldAndReturned(pass *analysis.Pass, first, second ast.Stmt) *ast.CallExpr 
 	return unchangedCall(pass, assigned.Rhs[0])
 }
 
-// unchangedCall is an expression as a call, not a conversion, where what is called and each argument stands
-// unchanged; nil for any other.
+// unchangedCall returns the expression as a call, not a conversion, whose callee and arguments stand unchanged, or
+// nil.
 func unchangedCall(pass *analysis.Pass, expression ast.Expr) *ast.CallExpr {
 	call, isCall := ast.Unparen(expression).(*ast.CallExpr)
 	if !isCall || pass.TypesInfo.Types[call.Fun].IsType() || !standsUnchanged(pass, call.Fun) {
@@ -172,7 +172,7 @@ func unchangedCall(pass *analysis.Pass, expression ast.Expr) *ast.CallExpr {
 	return call
 }
 
-// standsUnchanged tells whether an expression is a name, a field of one, a literal, or a generic function given its
+// standsUnchanged reports whether the expression is a name, a field of one, a literal, or a generic function given its
 // types, with no work done on it.
 func standsUnchanged(pass *analysis.Pass, expression ast.Expr) bool {
 	switch typed := ast.Unparen(expression).(type) {
@@ -189,16 +189,14 @@ func standsUnchanged(pass *analysis.Pass, expression ast.Expr) bool {
 	return false
 }
 
-// readsUnexportedField tells whether a call reads a field its package keeps unexported: the call is then the
-// package's way to it, a getter.
+// readsUnexportedField reports whether the call reads an unexported field, which makes it the package's getter.
 func readsUnexportedField(pass *analysis.Pass, call *ast.CallExpr) bool {
 	for node := range ast.Preorder(call) {
 		selector, isSelector := node.(*ast.SelectorExpr)
 		if !isSelector {
 			continue
 		}
-		// a variable read through a selector from inside its package is a field: a package's variable would be
-		// written bare
+		// A variable read through a selector inside its package is a field: a package's variable is written bare.
 		if field, isVariable := pass.TypesInfo.ObjectOf(selector.Sel).(*types.Var); isVariable && !field.Exported() {
 			return true
 		}

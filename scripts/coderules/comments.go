@@ -10,14 +10,15 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// The widest a line of a comment may be, in letters, a tab one of them as golangci-lint's lll counts it; what
-// opens a line comment and a block comment; what ends a line; and what may stand before a comment that opens one
+// widestComment is the widest a comment line may be, a tab counted as lll counts it; the other constants are the
+// characters the width check scans for.
 const (
 	widestComment  = 120
 	commentOpening = "/"
 	lineEnd        = "\n"
 	indentation    = " \t"
-	// how the Go templ writes from a template is named: it copies the template's comments into it as written
+	// templateGoSuffix ends the name of the Go file templ writes from a template; it copies the template's comments as
+	// written.
 	templateGoSuffix = "_templ.go"
 )
 
@@ -39,8 +40,8 @@ func commentWidthAnalyzer() *analysis.Analyzer {
 	}
 }
 
-// runCommentWidth reports each line of a written file, or of the Go templ wrote from a template, that a comment opens
-// and that runs wider than prose may.
+// runCommentWidth reports each line a comment opens, in a written file or a templ-generated one, that is wider than
+// prose may be.
 func runCommentWidth(pass *analysis.Pass) (any, error) {
 	for _, file := range slices.Concat(writtenFiles(pass), templateFiles(pass)) {
 		name := pass.Fset.File(file.Pos()).Name()
@@ -58,14 +59,14 @@ func runCommentWidth(pass *analysis.Pass) (any, error) {
 	return nil, nil
 }
 
-// templateFiles are the files of the package templ wrote from its templates.
+// templateFiles returns the package's files templ wrote from templates.
 func templateFiles(pass *analysis.Pass) []*ast.File {
 	return slices.DeleteFunc(slices.Clone(pass.Files), func(file *ast.File) bool {
 		return !ast.IsGenerated(file) || !strings.HasSuffix(pass.Fset.File(file.Pos()).Name(), templateGoSuffix)
 	})
 }
 
-// reportWideComment reports a comment whose line it opens and which runs wider than prose may.
+// reportWideComment reports a comment that opens a line wider than prose may be.
 func reportWideComment(pass *analysis.Pass, lines []string, comment *ast.Comment) {
 	line := lines[pass.Fset.Position(comment.Pos()).Line-1]
 	if !strings.HasPrefix(strings.TrimLeft(line, indentation), commentOpening) {

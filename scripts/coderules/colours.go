@@ -6,7 +6,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// A colour written out: a string that is a hex colour whole, or that calls one of CSS's colour functions
+// colourPattern matches a string that is a whole hex colour or calls a CSS colour function.
 const colourPattern = `^#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix)\(`
 
 const colourMessage = "a colour is a design token: write it once, with the tokens, and name it here"

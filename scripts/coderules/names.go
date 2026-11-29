@@ -11,13 +11,13 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// The fewest letters a word of a name may have and still be a word: `row`, `end`, `key`
+// wholeWordLetters is the fewest letters a word of a name may have and still be a word: `row`, `end`, `key`.
 const wholeWordLetters = 3
 
-// What parts the words of a name written with underscores
+// underscore separates the words of a name written with underscores.
 const underscore = "_"
 
-// The small s that makes an initialism plural: `IDs`, `URLs`
+// plural is the small s that makes an initialism plural: `IDs`, `URLs`.
 const plural = "s"
 
 const (
@@ -39,19 +39,19 @@ two letters stands alone only as "id" (D14). A method of a type that implements 
 keeps the name the interface gives it (RemoteAddr of a net.Conn): the interface's own name is read where it
 is declared.`
 
-// nameRule is what the rule reads a word against, each table keyed in lower case.
+// nameRule holds the tables the rule reads a word against, each keyed in lower case.
 type nameRule struct {
-	// keptNames are the short words that may stand as a name alone
+	// keptNames are the short words that may stand as a name alone.
 	keptNames map[string]bool
-	// keptWords are the short words that may stand inside a longer name
+	// keptWords are the short words that may stand inside a longer name.
 	keptWords map[string]bool
-	// abbreviations are words cut short, refused whatever their length
+	// abbreviations are words cut short, refused whatever their length.
 	abbreviations map[string]bool
-	// englishWords are the words of English an abbreviation's plural would take for one of it
+	// englishWords are English words that an abbreviation's plural would be mistaken for.
 	englishWords map[string]bool
-	// spellings are the initialisms and the names of things, each as Go and its owner write it
+	// spellings are the initialisms and names of things, each as Go and its owner write it.
 	spellings map[string]string
-	// mixedSpellings are the spellings with small letters in them, which a split by capitals would break
+	// mixedSpellings are the spellings with small letters in them, which a split at capitals would break.
 	mixedSpellings []string
 }
 
@@ -59,11 +59,11 @@ type nameRule struct {
 type verdict int
 
 const (
-	// whole is a word that says what it means
+	// whole is a word that says what it means.
 	whole verdict = iota
-	// cut is a word too short, or an abbreviation
+	// cut is a word too short, or an abbreviation.
 	cut
-	// mixedCase is an initialism written neither as Go writes it nor in small letters at the start
+	// mixedCase is an initialism written neither as Go writes it nor in small letters at the start.
 	mixedCase
 )
 
@@ -83,19 +83,19 @@ func wholeNamesAnalyzer() *analysis.Analyzer {
 	}
 }
 
-// keptShortNames are the names shorter than a word that are kept (docs/FOUNDATION.md §6.1, D11). "err" and
-// "ctx" stand in for "error" and "context", which the language has taken.
+// keptShortNames returns the names shorter than a word that are kept (docs/FOUNDATION.md §6.1, D11). "err" and "ctx"
+// stand in for "error" and "context", which the language has taken.
 func keptShortNames() []string {
 	return []string{"err", "ctx", "id", "ok", "to", "at", "of", "on", "by", "is", "as"}
 }
 
-// smallWords are the short words of English that read as words inside a longer name: `oneOfAKind`, `inOrder`.
+// smallWords returns the short English words that read as words inside a longer name: `oneOfAKind`, `inOrder`.
 func smallWords() []string {
 	return []string{"a", "an", "in", "or", "if", "no", "up", "do", "go"}
 }
 
-// goInitialisms are the initialisms staticcheck's ST1003 knows by default, copied whole (its check is off, as
-// this rule holds names whole): golangci-lint v2.15.0 carries them.
+// goInitialisms returns the initialisms staticcheck's ST1003 knows by default, copied whole (its check is off, as this
+// rule holds names whole): golangci-lint v2.15.0 carries them.
 func goInitialisms() []string {
 	return []string{
 		"ACL", "AMQP", "API", "ASCII", "CPU", "CSS", "DB", "DNS", "EOF", "GID", "GUID", "HTML", "HTTP", "HTTPS",
@@ -104,10 +104,9 @@ func goInitialisms() []string {
 	}
 }
 
-// projectInitialisms are this project's own: the initialisms of its trade; the names the standard library gives
-// hashes, a certificate format, a signature scheme and an encoding (crypto/md5, crypto/sha256, crypto/x509,
-// crypto/ed25519, unicode/utf16), SHA standing for each of its lengths (SHA256); and the names of things as their
-// owners spell them, mixed case and all (D14).
+// projectInitialisms returns this project's own: its trade's initialisms; the standard library's names for hashes, a
+// certificate format, a signature scheme and an encoding (crypto/md5, crypto/sha256, crypto/x509, crypto/ed25519,
+// unicode/utf16), SHA standing for each length (SHA256); and the names of things as their owners spell them (D14).
 func projectInitialisms() []string {
 	return []string{
 		"CLI", "CSP", "IO", "MD5", "OS", "OSC", "PDF", "PNG", "PTY", "SHA", "SVG", "TUI", "UTF16", "X509",
@@ -115,13 +114,13 @@ func projectInitialisms() []string {
 	}
 }
 
-// wordsLikeAbbreviations are words of English that read as an abbreviation's plural: `lens` is no `len`.
+// wordsLikeAbbreviations returns English words that look like an abbreviation's plural: `lens` is no `len`.
 func wordsLikeAbbreviations() []string {
 	return []string{"lens", "curs"}
 }
 
-// refusedAbbreviations are words cut short that the length of a word lets through, each in the singular, and
-// the plural of a kept short name, which no taken word excuses.
+// refusedAbbreviations returns the abbreviations long enough to pass for a word, in the singular, and the plurals of
+// kept short names, which no English word excuses.
 func refusedAbbreviations() []string {
 	return []string{
 		"errs", "ctxs",
@@ -133,7 +132,7 @@ func refusedAbbreviations() []string {
 	}
 }
 
-// mixedSpellingsOf are the spellings with a small letter in them.
+// mixedSpellingsOf returns the spellings with a small letter in them.
 func mixedSpellingsOf(spellings []string) []string {
 	return slices.DeleteFunc(slices.Clone(spellings), func(spelling string) bool { return strings.ToUpper(spelling) == spelling })
 }
@@ -176,8 +175,8 @@ func visitForNames(pass *analysis.Pass, rule nameRule, interfaces []*types.Inter
 	return true
 }
 
-// reportSwitchedName reads the name a type switch binds, which the type checker records once in each case and
-// never as a definition of its own.
+// reportSwitchedName reports the name a type switch binds, which the type checker records in each case and never as a
+// definition.
 func reportSwitchedName(pass *analysis.Pass, rule nameRule, statement *ast.TypeSwitchStmt) {
 	assignment, isAssignment := statement.Assign.(*ast.AssignStmt)
 	if !isAssignment {
@@ -190,8 +189,8 @@ func reportSwitchedName(pass *analysis.Pass, rule nameRule, statement *ast.TypeS
 	}
 }
 
-// reportName reports the first word of a name that is not whole. A name of one word stands alone: it is read
-// against the names kept alone. A word inside a longer name is read against the words kept there.
+// reportName reports the first word of a name that is not whole. A one-word name is read against the names kept alone;
+// a word in a longer name against the words kept there.
 func reportName(pass *analysis.Pass, rule nameRule, identifier *ast.Ident) {
 	words := wordsOf(identifier.Name, rule.mixedSpellings)
 	alone := len(words) == 1
@@ -208,8 +207,8 @@ func reportName(pass *analysis.Pass, rule nameRule, identifier *ast.Ident) {
 	}
 }
 
-// judgeWord reads one word: a word of English first; then an abbreviation, in the singular or the plural; then
-// an initialism, spelled as Go spells it, and alone only if kept; then a kept word; then its letters.
+// judgeWord judges one word, in this order: an English word, an abbreviation (singular or plural), an initialism
+// spelled as Go spells it (alone only if kept), a kept word, then its letters.
 func judgeWord(rule nameRule, word string, alone bool) verdict {
 	lower := strings.ToLower(word)
 	singular := strings.TrimSuffix(lower, plural)
@@ -233,8 +232,8 @@ func judgeWord(rule nameRule, word string, alone bool) verdict {
 	}
 }
 
-// judgeInitialism holds an initialism to Go's spelling, or to small letters, which a word of a camel-cased
-// name has only where the name or a part of it starts; and one shorter than a word, alone, to the kept names.
+// judgeInitialism holds an initialism to Go's spelling, or to small letters where a camel-cased name or part of it
+// starts; one shorter than a word, standing alone, must be a kept name.
 func judgeInitialism(rule nameRule, word string, alone bool) verdict {
 	singular := strings.ToLower(word)
 	if _, isSpelling := rule.spellings[singular]; !isSpelling {
@@ -249,7 +248,7 @@ func judgeInitialism(rule nameRule, word string, alone bool) verdict {
 	return mixedCase
 }
 
-// letterCount counts the letters of a word, and none of its digits: `p99` has one.
+// letterCount counts the letters of a word, not its digits: `p99` has one.
 func letterCount(word string) int {
 	count := 0
 	for _, letter := range word {
@@ -260,8 +259,8 @@ func letterCount(word string) int {
 	return count
 }
 
-// spellingOf is how Go writes an initialism, plural or not, with the digits it carries (HTTP2); empty for a
-// word that is none. A spelling with digits of its own (UTF8, MD5) is found whole, before its digits are split off.
+// spellingOf returns how Go writes an initialism, plural or not, with its digits (HTTP2), or "" if the word is none. A
+// spelling with digits of its own (UTF8, MD5) is found whole, before its digits are split off.
 func spellingOf(rule nameRule, word string) string {
 	lower := strings.ToLower(word)
 	if spelling, isInitialism := rule.spellings[lower]; isInitialism {
@@ -277,10 +276,10 @@ func spellingOf(rule nameRule, word string) string {
 	return ""
 }
 
-// wordsOf splits a name into its words: at an underscore; where a capital follows a small letter or a digit;
-// before the last capital of a run that a small letter follows (HTTPServer: HTTP, Server), but for the small
-// s of a plural (userIDs: user, IDs); and round a mixed spelling, kept whole (ETagValue: ETag, Value). A digit
-// stays with the word before it, and is no letter of it.
+// wordsOf splits a name into words at an underscore; where a capital follows a small letter or a digit; before the
+// last capital of a run that a small letter follows (HTTPServer: HTTP, Server), except a plural's small s (userIDs:
+// user, IDs); and round a mixed spelling, kept whole (ETagValue: ETag, Value). A digit stays with the word before it
+// and counts as no letter of it.
 func wordsOf(name string, mixedSpellings []string) []string {
 	words := []string{}
 	for part := range strings.SplitSeq(name, underscore) {
@@ -294,7 +293,7 @@ func wordsOf(name string, mixedSpellings []string) []string {
 	return words
 }
 
-// wordLength is how many letters the word at the start of letters holds.
+// wordLength returns how many letters the word at the start of letters holds.
 func wordLength(letters []rune, mixedSpellings []string) int {
 	for _, spelling := range mixedSpellings {
 		if length := spelledLength(letters, spelling); length > 0 {
@@ -309,8 +308,8 @@ func wordLength(letters []rune, mixedSpellings []string) int {
 	return len(letters)
 }
 
-// spelledLength is how many letters a mixed spelling takes at the start of letters, with the small s of its
-// plural (staticETags); 0 where letters do not open with it, or where it runs on into a longer word.
+// spelledLength returns how many letters a mixed spelling takes at the start of letters, with a plural's small s
+// (staticETags); 0 if letters do not open with it, or it runs on into a longer word.
 func spelledLength(letters []rune, spelling string) int {
 	length := utf8.RuneCountInString(spelling)
 	switch {
@@ -325,7 +324,7 @@ func spelledLength(letters []rune, spelling string) int {
 	}
 }
 
-// startsWord tells whether the letter at a position, not the first of its word, begins a new one.
+// startsWord reports whether the letter at the position, not the first of its word, begins a new word.
 func startsWord(letters []rune, position int) bool {
 	if !unicode.IsUpper(letters[position]) {
 		return false
@@ -337,7 +336,7 @@ func startsWord(letters []rune, position int) bool {
 	return next < len(letters) && unicode.IsLower(letters[next]) && !isPluralEnding(letters, next)
 }
 
-// isPluralEnding tells the small s of a plural: the last letter of the word it ends.
+// isPluralEnding reports whether the letter is a plural's small s, the last letter of its word.
 func isPluralEnding(letters []rune, position int) bool {
 	ending := position + 1
 	return string(letters[position]) == plural && (ending == len(letters) || !unicode.IsLower(letters[ending]))

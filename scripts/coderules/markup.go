@@ -6,8 +6,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-// What only markup writes: a tag with an attribute, a closing tag, or a tag that closes itself. A bare <word>
-// is left alone, since usage text writes one as a word to fill in.
+// markupTagPattern matches what only markup writes: a tag with an attribute, a closing tag or a self-closing tag. A
+// bare <word> is left alone, as usage text writes one for a word to fill in.
 const markupTagPattern = `<[A-Za-z][\w-]*\s+[\w:-]+\s*=|</[A-Za-z][\w-]*\s*>|<[A-Za-z][\w-]*(?:\s[^<>]*)?/>`
 
 const markupMessage = "markup lives in a template or a component, not in a string"

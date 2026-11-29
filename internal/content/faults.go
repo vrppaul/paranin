@@ -29,6 +29,7 @@ const (
 	FaultEmpty                 FaultKind = "empty"                   // nothing where something must stand
 	FaultNotOneLine            FaultKind = "not-one-line"            // a value of more lines than one, or of none
 	FaultNamedTwice            FaultKind = "named-twice"             // a name, a number or a key given where it is given already
+	FaultRepeatsLanguage       FaultKind = "repeats-language"        // a stack name that is the project's language already
 	FaultNamesNothing          FaultKind = "names-nothing"           // a name of nothing there is: a skill, a post, a widget's code
 	FaultNoneOfTheChoices      FaultKind = "none-of-the-choices"     // a value none of those its field takes
 	FaultNotAnAddress          FaultKind = "not-an-address"          // a link or an address that leads nowhere it can

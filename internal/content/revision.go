@@ -51,10 +51,12 @@ func readRevisions(folder fs.FS, postParser parser.Parser, slug string, language
 	revisions, misplaced := map[string][]writtenRevision{}, Faults{}
 	for _, entry := range entries {
 		file := path.Join(place, entry.Name())
-		day, language, named := revisionName(entry.Name())
+		day, language, shaped := revisionName(entry.Name())
 		switch {
-		case entry.IsDir() || !named:
+		case entry.IsDir() || !shaped:
 			misplaced = append(misplaced, fileFault(file, FaultStrayFile, strayRevisionProblem))
+		case !day.known:
+			misplaced = append(misplaced, fileFault(file, FaultNotADay, strayRevisionProblem))
 		case language != english && !slices.Contains(languages, language):
 			misplaced = append(misplaced, fileFault(file, FaultNoWords, noWordsProblem))
 		default:
@@ -67,12 +69,12 @@ func readRevisions(folder fs.FS, postParser parser.Parser, slug string, language
 }
 
 // revisionName reads a revision's file's name: the day its version came out and the language it is written in, and
-// whether the name is a revision's at all.
+// whether the name has a revision's shape, whatever its day.
 func revisionName(name string) (Day, string, bool) {
 	stem, isMarkdown := strings.CutSuffix(name, markdownEnding)
 	written, language, parted := strings.Cut(stem, revisionNameJoint)
 	day := readDay(written)
-	return day, language, isMarkdown && parted && day.known
+	return day, language, isMarkdown && parted
 }
 
 // readRevision reads a revision's file as readPost reads a post's: its front matter decoded strictly and its body

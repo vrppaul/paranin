@@ -480,7 +480,7 @@ func inspectStack(inspection *inspection, projectField string, project Project) 
 		case blank(name):
 			inspection.add(field, FaultEmpty, emptyProblem)
 		case name == project.Language:
-			inspection.add(field, FaultNamedTwice, stackLanguageProblem, name)
+			inspection.add(field, FaultRepeatsLanguage, stackLanguageProblem, name)
 		}
 	}
 }

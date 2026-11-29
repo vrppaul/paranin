@@ -61,7 +61,7 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		{name: "a project's level of no kind", original: "level: told", replacement: "level: page", field: "projects.list[0].level", kind: FaultNoneOfTheChoices},
 		{name: "an auxiliary project with no repository", original: "repo: https://github.test/mira/trim", replacement: `repo: ""`, field: "projects.list[2].repo", kind: FaultEmpty},
 		{name: "a stack with no name", original: "stack: [Penlight, LPeg]", replacement: `stack: [Penlight, ""]`, field: tidyProject + ".stack[1]", kind: FaultEmpty},
-		{name: "a stack naming the language", original: "stack: [Penlight, LPeg]", replacement: "stack: [Lua, LPeg]", field: tidyProject + ".stack[0]", kind: FaultNamedTwice},
+		{name: "a stack naming the language", original: "stack: [Penlight, LPeg]", replacement: "stack: [Lua, LPeg]", field: tidyProject + ".stack[0]", kind: FaultRepeatsLanguage},
 		{name: "an install with no command", original: "command: go install example.test/tidy@latest", replacement: `command: ""`, field: tidyProject + ".install.command", kind: FaultEmpty},
 		{name: "another way to install with no note", original: "note: On a machine with no Go\n            ", replacement: "", field: tidyProject + ".install.alternatives[0].note", kind: FaultEmpty},
 		{name: "another way to install with no command", original: "command: curl -fsSL https://example.test/tidy.sh | sh", replacement: `command: ""`, field: tidyProject + ".install.alternatives[0].command", kind: FaultEmpty},
@@ -256,25 +256,26 @@ func skillNamed(test *testing.T, snapshot *Snapshot, name string) Skill {
 // The site's tag authority (RFC 4151) takes one form: a domain, a comma, and a day its author held it on, a year or a
 // date. A profile with none, or one of another form RFC 4151 has, a month or a mail address, is refused.
 func TestATagAuthorityIsADomainAndAYearOrADate(test *testing.T) {
+	const authorityField = "site.tag_authority"
 	cases := []struct {
 		name      string
 		authority string
-		loads     bool
+		want      []placedFault
 	}{
-		{name: "a domain and a year", authority: "example.test,2026", loads: true},
-		{name: "a domain and a date", authority: "example.test,2026-11-24", loads: true},
-		{name: "none", authority: "", loads: false},
-		{name: "a domain alone", authority: "example.test", loads: false},
-		{name: "a domain and a month", authority: "example.test,2026-11", loads: false},
-		{name: "a domain and a date of no day", authority: "example.test,2026-13-01", loads: false},
-		{name: "a mail address", authority: "mira@example.test,2026", loads: false},
-		{name: "a web address", authority: "https://example.test,2026", loads: false},
+		{name: "a domain and a year", authority: "example.test,2026", want: []placedFault{}},
+		{name: "a domain and a date", authority: "example.test,2026-11-24", want: []placedFault{}},
+		{name: "none", authority: "", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultEmpty}}},
+		{name: "a domain alone", authority: "example.test", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultNotATagAuthority}}},
+		{name: "a domain and a month", authority: "example.test,2026-11", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultNotATagAuthority}}},
+		{name: "a domain and a date of no day", authority: "example.test,2026-13-01", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultNotATagAuthority}}},
+		{name: "a mail address", authority: "mira@example.test,2026", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultNotATagAuthority}}},
+		{name: "a web address", authority: "https://example.test,2026", want: []placedFault{{file: profileFile, field: authorityField, line: 0, kind: FaultNotATagAuthority}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			_, err := Load(changedProfile(test, "tag_authority: example.test,2026", "tag_authority: "+testCase.authority))
-			if loads := err == nil; loads != testCase.loads {
-				test.Errorf("a profile whose tag authority is %q loads: %t (%v), want %t", testCase.authority, loads, err, testCase.loads)
+			placed := placedFaultsLoadedOf(changedProfile(test, "tag_authority: example.test,2026", "tag_authority: "+testCase.authority))
+			if !slices.Equal(placed, testCase.want) {
+				test.Errorf("a profile whose tag authority is %q has the faults %+v, want %+v", testCase.authority, placed, testCase.want)
 			}
 		})
 	}
@@ -283,25 +284,34 @@ func TestATagAuthorityIsADomainAndAYearOrADate(test *testing.T) {
 // The host a terminal reaches the site at over ssh is a domain alone, which every ssh command the site writes names: a
 // command, a user or a port written into it is refused, as is none.
 func TestTheSSHHostIsADomain(test *testing.T) {
+	const hostField = "site.ssh_host"
 	cases := []struct {
-		name  string
-		host  string
-		loads bool
+		name string
+		host string
+		want []placedFault
 	}{
-		{name: "a domain", host: "example.test", loads: true},
-		{name: "none", host: `""`, loads: false},
-		{name: "a command", host: "ssh example.test", loads: false},
-		{name: "a user", host: "mira@example.test", loads: false},
-		{name: "a port", host: "example.test:2222", loads: false},
+		{name: "a domain", host: "example.test", want: []placedFault{}},
+		{name: "none", host: `""`, want: []placedFault{{file: profileFile, field: hostField, line: 0, kind: FaultEmpty}}},
+		{name: "a command", host: "ssh example.test", want: []placedFault{{file: profileFile, field: hostField, line: 0, kind: FaultNotAHost}}},
+		{name: "a user", host: "mira@example.test", want: []placedFault{{file: profileFile, field: hostField, line: 0, kind: FaultNotAHost}}},
+		{name: "a port", host: "example.test:2222", want: []placedFault{{file: profileFile, field: hostField, line: 0, kind: FaultNotAHost}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			_, err := Load(changedProfile(test, "ssh_host: example.test", "ssh_host: "+testCase.host))
-			if loads := err == nil; loads != testCase.loads {
-				test.Errorf("a profile whose ssh host is %q loads: %t (%v), want %t", testCase.host, loads, err, testCase.loads)
+			placed := placedFaultsLoadedOf(changedProfile(test, "ssh_host: example.test", "ssh_host: "+testCase.host))
+			if !slices.Equal(placed, testCase.want) {
+				test.Errorf("a profile whose ssh host is %q has the faults %+v, want %+v", testCase.host, placed, testCase.want)
 			}
 		})
 	}
+}
+
+// placedFaultsLoadedOf are the faults a folder is refused with as a test reads them, none where it loads.
+func placedFaultsLoadedOf(folder fstest.MapFS) []placedFault {
+	_, err := Load(folder)
+	var faults Faults
+	errors.As(err, &faults)
+	return placedFaultsOf(faults)
 }
 
 // The site's base address is read once, as the content writes it, and keeps its host, which names the site.

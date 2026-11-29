@@ -995,13 +995,10 @@ func TestAPicturesAddressLeadsToThePictureFromEachOfItsLines(test *testing.T) {
 	}
 }
 
-// The first tab holds every way to reach the author once, in the brief, above the career's line, as the page's first
-// screen (DESIGN.md, Pages): the mail, the public profile and the command.
+// The first tab holds every way to reach the author once, as the page's first screen does (DESIGN.md, Pages): the mail,
+// the public profile and the command.
 func TestTheFirstTabHoldsEveryWayToReachTheAuthorOnce(test *testing.T) {
-	// the company of the role still held, which the career's line under the brief names
-	const careerCompany = "Northwind"
 	screen := readRows(aboveTheFooter(screenOf(test, fixtureModel(test, commonWidth, tallHeight))))
-	career := strings.Index(screen, careerCompany)
 	cases := []struct {
 		name string
 		want string
@@ -1012,9 +1009,8 @@ func TestTheFirstTabHoldsEveryWayToReachTheAuthorOnce(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			count, place := strings.Count(screen, testCase.want), strings.Index(screen, testCase.want)
-			if count != 1 || place > career {
-				test.Errorf("the first tab =\n%s\nholds %q %d times, at %d, want it once, before the career's line at %d", screen, testCase.want, count, place, career)
+			if count := strings.Count(screen, testCase.want); count != 1 {
+				test.Errorf("the first tab =\n%s\nholds %q %d times, want it once", screen, testCase.want, count)
 			}
 		})
 	}

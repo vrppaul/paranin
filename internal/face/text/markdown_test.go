@@ -34,28 +34,27 @@ func formats() []format {
 	}
 }
 
-// framedPage is a page a text face writes, and the manual's own words in its language.
+// framedPage is a document with the site's words in its language.
 type framedPage struct {
 	document  document.Document
 	siteWords words.Words
 }
 
-// ownWords is the manual's own words in the site's own language, as the fixture writes them.
+// ownWords returns the fixture's words in the site's own language.
 func ownWords(test *testing.T) words.Words {
 	test.Helper()
 	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Frame.Words
 }
 
-// manualHolds tells a manual that holds a phrase: its lines may break inside the phrase, and a section's title
-// stands in capitals.
+// manualHolds reports whether the manual holds the phrase, though its lines may break inside it and a section's title
+// is in capitals.
 func manualHolds(text, phrase string) bool {
 	words, wanted := strings.Join(strings.Fields(text), " "), strings.Join(strings.Fields(phrase), " ")
 	return strings.Contains(words, wanted) || strings.Contains(words, strings.ToUpper(wanted))
 }
 
-// textPages are the pages a text face writes of a snapshot as its author reads it on the tests' day: the pages of the
-// résumé and its projects, the posts, its draft among them, their older versions, and the blog's list in each
-// grouping, in every language, each with the manual's own words in its language.
+// textPages returns the text pages of a snapshot as its author reads it on the tests' day: the résumé and its
+// projects, the posts with the draft and older versions, and the blog's list in each grouping, in every language.
 func textPages(snapshot *content.Snapshot) []framedPage {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: true})
 	pages := framedPages(compose.DocumentsOf(site.Pages), site.Own.Frame.Words)
@@ -65,7 +64,7 @@ func textPages(snapshot *content.Snapshot) []framedPage {
 	return pages
 }
 
-// framedPages are documents, each with the manual's own words of their language.
+// framedPages pairs each document with the words of its language.
 func framedPages(documents []document.Document, siteWords words.Words) []framedPage {
 	pages := make([]framedPage, 0, len(documents))
 	for _, composed := range documents {
@@ -145,7 +144,7 @@ func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 	}
 }
 
-// listingsOf are the pages the contents among blocks list, those of a section's blocks too.
+// listingsOf returns the listings of the contents among the blocks, sections' too.
 func listingsOf(blocks []document.Block) []document.Listing {
 	listings := []document.Listing{}
 	for _, block := range blocks {
@@ -203,7 +202,7 @@ func TestABarInATablesCellStaysInItsCell(test *testing.T) {
 	}
 }
 
-// cellOf is a cell of a table a test builds by hand: a text.
+// cellOf is a table cell of a text.
 func cellOf(text string) document.Cell {
 	return document.Cell{Spans: []document.Span{document.Text{Text: text}}}
 }

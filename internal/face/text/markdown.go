@@ -1,13 +1,9 @@
-// Package text draws documents as text an agent or a terminal reads (docs/ARCHITECTURE.md, ADR-0003): CommonMark
-// for an agent, and a manual page for a terminal, laid out in 78 columns as man(1) lays one out, a section of the
-// page for each section of the document, a command one word that never breaks. Each draws every kind of block
-// and span a document has, and writes every address through routes. The site's index is markdown too: a
-// document's lead is a quote, so the index reads as llmstxt.org lays out llms.txt, a title, a quote of what the
-// site is, and its pages listed under their sections. An address of no page reads as NotFound.
+// Package text draws documents as text for an agent or a terminal (docs/ARCHITECTURE.md, ADR-0003): CommonMark for an
+// agent, and a man page of 78 columns for a terminal. Both write every address through routes. The site's index is
+// markdown too, laid out as llmstxt.org lays out llms.txt. NotFound is the text of an address with no page.
 //
-// In markdown, text reads as the text it is: what CommonMark would take for markup is escaped, and so is what
-// would open a block at the start of any line or close a heading. The escapes are part of the text a `curl`
-// reader sees (search\_code), the price of one rule for every text over a rule for each place in a line.
+// Every markdown text is escaped by one rule, wherever CommonMark could read it as markup, so a `curl` reader sees the
+// escapes (search\_code). One rule for all text is simpler and safer than a rule for each place in a line.
 package text
 
 import (
@@ -19,7 +15,7 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// How markdown is written here
+// The marks and separators markdown is written with.
 const (
 	headingMark   = "#"
 	listMark      = "- "
@@ -34,29 +30,29 @@ const (
 	blankLine     = "\n\n"
 	lineEnd       = "\n"
 	space         = " "
-	// the document's title, and a heading under it, one level down
+	// titleDepth is the heading level of the title; sectionDepth, of the headings under it.
 	titleDepth   = 1
 	sectionDepth = 2
-	// the fewest backticks a block of code is fenced with
+	// shortestFence is the fewest backticks that fence a block of code.
 	shortestFence = 3
 )
 
-// How a table with a header is written, as GFM writes one: its cells between bars, the header's under a rule
+// A table with a header is written as GFM does: cells between bars, a rule under the header.
 const (
 	cellBar  = "|"
 	cellRule = "---"
 )
 
-// How a note is written, as GFM writes a footnote: [^1] where a line cites it, [^1]: and its words at the end
+// A note is written as a GFM footnote: [^1] where cited, [^1]: and its words at the end.
 const (
 	noteOpening    = "[^"
 	noteClosing    = "]"
 	definitionMark = ":"
 )
 
-// How a link is written: [text](address), the address between brackets where it holds a space or a parenthesis; and a
-// picture as a link after its mark, its title, the caption, after the address between quotes, which an escape keeps
-// from closing it and from opening a reference to a character
+// A link is [text](address), with the address in angle brackets if it holds a space or a parenthesis. A picture is a
+// link after a mark, its caption the title in quotes; titleMarkup is what an escape keeps from closing the title or
+// opening a character reference.
 const (
 	linkTextOpening        = "["
 	linkTextClosing        = "]"
@@ -70,15 +66,15 @@ const (
 	titleMarkup            = `\"&`
 )
 
-// What CommonMark reads as markup inside a line: an escape, emphasis, code, a link, HTML, an entity. A gap is
-// written with its brackets, so they stay
+// The letters CommonMark reads as markup inside a line: an escape, emphasis, code, a link, HTML, an entity. A gap keeps
+// its brackets.
 const (
 	inlineMarkup = `\*_` + "`" + "[]<&"
 	gapMarkup    = `\*_` + "`" + "<&"
 )
 
-// What opens a block when a line starts with it: a heading, a quote, a list, a rule, a fence, a table; and a
-// number ended by one of its ends, an ordered list. Spaces opening a line would make it code, so they go
+// What opens a block at the start of a line: a heading, a quote, a list, a rule, a fence, a table, or a number ended by
+// one of orderedListEnds. Leading spaces would make code, so they are dropped.
 const (
 	blockOpeners    = "#>-+=|~"
 	digits          = "0123456789"
@@ -86,22 +82,22 @@ const (
 	lineIndent      = " \t"
 )
 
-// What stands between the parts of one line
+// The separators between the parts of one line.
 const (
-	// a title and its place, a tag and a subtitle, and each two names of a project's stack, in markdown and the manual
+	// dot separates a title and its place, a tag and a subtitle, and the names of a project's stack.
 	dot = " · "
-	// a title and its subtitle, the cells of a row
+	// dash separates a title and its subtitle, and the cells of a row.
 	dash = " — "
-	// the start and the end of a period
+	// rangeDash separates the start and the end of a period.
 	rangeDash = " – "
-	// a label and its value
+	// labelEnd follows a label.
 	labelEnd = ": "
 )
 
-// What an escaper replaces each letter with: the letter, and the letter after its escape
+// replacementWidth is the letters an escaper writes for one: the escape, then the letter.
 const replacementWidth = 2
 
-// markdownWriter writes one document: the site writes its addresses, and the escapers keep text, gaps and a picture's
+// markdownWriter writes one document: the site gives the addresses, and the escapers keep text, gaps and a picture's
 // title from reading as markup.
 type markdownWriter struct {
 	site        routes.Site
@@ -110,8 +106,8 @@ type markdownWriter struct {
 	titleEscape *strings.Replacer
 }
 
-// Markdown writes a document as CommonMark: its head, then each block, a blank line between them, a project's end as
-// more sections, and the notes its blocks cite at the end.
+// Markdown writes a document as CommonMark: the head, the blocks with a blank line between, a project's end sections,
+// and the notes at the end.
 func Markdown(composed document.Document, site routes.Site) string {
 	writer := markdownWriter{
 		site: site, textEscape: escaperOf(inlineMarkup), gapEscape: escaperOf(gapMarkup), titleEscape: escaperOf(titleMarkup),
@@ -127,7 +123,7 @@ func Markdown(composed document.Document, site routes.Site) string {
 	return strings.Join(chunks, blankLine) + lineEnd
 }
 
-// escaperOf puts an escape before each of the letters.
+// escaperOf returns a replacer that puts an escape before each of the letters.
 func escaperOf(letters string) *strings.Replacer {
 	pairs := make([]string, 0, len(letters)*replacementWidth)
 	for _, letter := range letters {
@@ -136,11 +132,8 @@ func escaperOf(letters string) *strings.Replacer {
 	return strings.NewReplacer(pairs...)
 }
 
-// head writes the title as a heading, then the subtitle and the version a post's reader reads on a line, an older
-// version's with the newer one that stands over it, a translation older than its original's with the way to the
-// original, where the author is on the next, as the page stands it apart, the languages a post is read in on the next,
-// the one read strong and each other a link to the post in it, a post's tags on the next, the lead as a quote, and what
-// gets a project and tells about it.
+// head writes the title as a heading, then the lines the kind of page has (subtitle, location, version, languages,
+// tags), the lead as a quote, and for a project what gets it and tells about it.
 func (writer markdownWriter) head(head document.Head) []string {
 	chunks := []string{heading(titleDepth, writer.spans(head.Title))}
 	lead := quote(lineStart(writer.spans(head.Lead)))
@@ -174,7 +167,6 @@ func (writer markdownWriter) head(head document.Head) []string {
 	return appendChunk(chunks, lead)
 }
 
-// texts write each of the texts as text.
 func (writer markdownWriter) texts(parts []string) []string {
 	written := make([]string, 0, len(parts))
 	for _, part := range parts {
@@ -183,9 +175,8 @@ func (writer markdownWriter) texts(parts []string) []string {
 	return written
 }
 
-// project writes what gets a project, each a line of its own: where its code lives, then its install under the site's
-// word, then each other way under its note; then what tells about it as a list of facts. What gets it stands in
-// lines, not items, since markdown would read two lists in a row as one.
+// project writes where the code lives, the install and each other way to get it, each on a line of its own, then the
+// facts about it as a list. The first are lines, not items, since markdown reads two lists in a row as one.
 func (writer markdownWriter) project(chunks []string, project document.Project) []string {
 	for _, fact := range project.Repository.Facts() {
 		chunks = appendLine(chunks, writer.fact(fact))
@@ -236,11 +227,10 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	case document.Side:
 		return writer.side(chunks, typed, depth)
 	case document.Clip:
-		// a recording as a picture stands, a link by what it shows, its marks kept, which a reader of markdown follows to
-		// play it
+		// A recording stands as a picture does: a link by what it shows, which a reader follows to play it.
 		return appendLine(chunks, writer.spans([]document.Span{document.Link{Target: typed.Recording, Spans: typed.Shows}}))
 	case document.Reference:
-		// the details set apart from the story by a thematic break, as a turn a post takes
+		// A thematic break sets the details apart from the story.
 		return writer.blocks(appendChunk(chunks, breakMark), typed.Blocks(), depth)
 	case document.ProjectList:
 		return writer.projectList(chunks, typed, depth)
@@ -256,9 +246,7 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	return chunks
 }
 
-// listedPost writes a post of the blog's list as an entry is written: under its title, a link to it where it is out;
-// the day it came out, or the word saying it comes, its part and its series in a line; its tags on the next; then its
-// lead.
+// listedPost writes one post of the blog's list as an entry.
 func (writer markdownWriter) listedPost(chunks []string, post document.ListedPost, depth int) []string {
 	title, when := post.Title, ""
 	switch typed := post.Readiness.(type) {
@@ -277,7 +265,7 @@ func (writer markdownWriter) listedPost(chunks []string, post document.ListedPos
 	return appendLine(chunks, writer.spans(post.Lead))
 }
 
-// linkedTo are spans as a link to a page, where it is one: a listed post's title.
+// linkedTo wraps spans in a link to the page, unless it is none.
 func linkedTo(page document.Page, spans []document.Span) []document.Span {
 	if page.Kind == document.PageNone {
 		return spans
@@ -285,8 +273,7 @@ func linkedTo(page document.Page, spans []document.Span) []document.Span {
 	return []document.Span{document.Link{Target: page, Spans: spans}}
 }
 
-// table writes a table under a header as GFM writes one, the posts' own format; one with no header, as a skill
-// group's, each row an item, its cells in a line.
+// table writes a table with a header as GFM does; one without (a skill group) as a list, each row an item.
 func (writer markdownWriter) table(table document.Table) string {
 	if len(table.Header.Cells) > 0 {
 		return writer.headedTable(table)
@@ -302,7 +289,7 @@ func (writer markdownWriter) table(table document.Table) string {
 	return list(items)
 }
 
-// headedTable writes a table as GFM writes one: its header's row, a rule under it, then its rows.
+// headedTable writes the header row, a rule under it, then the rows.
 func (writer markdownWriter) headedTable(table document.Table) string {
 	rule := make([]string, 0, len(table.Header.Cells))
 	for range table.Header.Cells {
@@ -315,7 +302,7 @@ func (writer markdownWriter) headedTable(table document.Table) string {
 	return strings.Join(lines, lineEnd)
 }
 
-// tableRow writes a row of a table's cells, a bar in a cell escaped, since GFM would end the cell at it.
+// tableRow writes a row, escaping any bar in a cell, which GFM would read as the cell's end.
 func (writer markdownWriter) tableRow(row document.Row) string {
 	cells := make([]string, 0, len(row.Cells))
 	for _, cell := range row.Cells {
@@ -324,15 +311,14 @@ func (writer markdownWriter) tableRow(row document.Row) string {
 	return barred(cells)
 }
 
-// barred writes cells as a row of a table, a bar before, between and after them.
+// barred writes cells as a table row, with a bar before, between and after them.
 func barred(cells []string) string {
 	return cellBar + space + strings.Join(cells, space+cellBar+space) + space + cellBar
 }
 
-// list writes a list's items, each its blocks after its mark, the lines after the first standing in under the mark's
-// text. A list nested in an item follows the block before it on the next line, and the list stays tight, its items
-// one a line; any other block after another stands a blank line below it, and the list is loose, a blank line
-// between each two items, as CommonMark reads them.
+// list writes a list's items, later lines standing in under the mark's text. A nested list follows the block before it
+// on the next line and keeps the list tight; any other block after another is set off by a blank line, which makes
+// the list loose, as CommonMark reads it.
 func (writer markdownWriter) list(list document.List, depth int) string {
 	items := make([]string, 0, len(list.Items))
 	separator := lineEnd
@@ -356,7 +342,7 @@ func (writer markdownWriter) list(list document.List, depth int) string {
 	return strings.Join(items, separator)
 }
 
-// itemMark is the mark an item of a list opens with: a dash, or in a list in order its number.
+// itemMark is the dash, or in an ordered list the number, an item opens with.
 func itemMark(list document.List, index int) string {
 	if !list.Ordered {
 		return listMark
@@ -364,8 +350,8 @@ func itemMark(list document.List, index int) string {
 	return strconv.Itoa(list.Start+index) + orderedMark
 }
 
-// hung writes text after a mark, its lines after the first standing in as far as the mark, so markdown reads them as
-// the item's; a blank line stays blank.
+// hung writes text after a mark, later lines standing in as far as the mark so markdown reads them as the item's;
+// blank lines stay blank.
 func hung(mark, text string) string {
 	lines := strings.Split(text, lineEnd)
 	indent := strings.Repeat(space, len(mark))
@@ -377,7 +363,7 @@ func hung(mark, text string) string {
 	return mark + strings.Join(lines, lineEnd)
 }
 
-// notes writes the notes a document's blocks cite, as GFM writes footnotes at the end: each a line, by its number.
+// notes writes the cited notes as GFM footnotes, a line each.
 func (writer markdownWriter) notes(notes []document.Note) string {
 	lines := make([]string, 0, len(notes))
 	for _, note := range notes {
@@ -386,13 +372,13 @@ func (writer markdownWriter) notes(notes []document.Note) string {
 	return strings.Join(lines, lineEnd)
 }
 
-// noteReference is how a line cites a note by its number, and how the note's words open at the end.
+// noteReference is a note's number in brackets, where it is cited and where its words open.
 func noteReference(number int) string {
 	return noteOpening + strconv.Itoa(number) + noteClosing
 }
 
-// factsBlock writes a block of facts by its kind: details as a list; the ways to reach the author each a paragraph of
-// its own, since they follow the author's details and markdown would read two lists in a row as one.
+// factsBlock writes details as a list and the ways to reach the author as paragraphs, since they follow the details
+// and markdown reads two lists in a row as one.
 func (writer markdownWriter) factsBlock(chunks []string, facts document.Facts) []string {
 	switch facts.Kind {
 	case document.FactsWays:
@@ -413,13 +399,11 @@ func (writer markdownWriter) facts(facts []document.Fact) string {
 	return list(items)
 }
 
-// fact writes a fact as its label and its value.
 func (writer markdownWriter) fact(fact document.Fact) string {
 	return writer.text(fact.Label) + labelEnd + writer.spans(fact.Value)
 }
 
-// experience writes the experience's line, then the technologies it puts forward as a list of facts, then each role
-// but those a view of it filters out, as a filtered list writes only the posts it keeps.
+// experience writes the line, the technologies as facts, then each role a view does not filter out.
 func (writer markdownWriter) experience(chunks []string, experience document.Experience, depth int) []string {
 	chunks = appendLine(chunks, writer.spans(experience.Head.Line))
 	chunks = appendChunk(chunks, writer.facts(experience.Head.TechnologyFacts()))
@@ -431,8 +415,8 @@ func (writer markdownWriter) experience(chunks []string, experience document.Exp
 	return chunks
 }
 
-// entry writes an entry under its title and subtitle, its period in a line, its technologies in another, then its
-// points, and its description, its paragraphs one after another.
+// entry writes an entry under a heading of its title and subtitle: the period, the technologies, the points, then the
+// description paragraphs.
 func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth int) []string {
 	chunks = appendChunk(chunks, heading(depth, joined(dash, writer.spans(entry.Title), writer.spans(entry.Subtitle))))
 	chunks = appendLine(chunks, writer.text(periodText(entry.Period)))
@@ -443,7 +427,7 @@ func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth 
 	return chunks
 }
 
-// points writes points, an entry's or a project's section's, as a list.
+// points writes points as a list.
 func (writer markdownWriter) points(points []document.Point) string {
 	items := make([]string, 0, len(points))
 	for _, point := range points {
@@ -452,7 +436,7 @@ func (writer markdownWriter) points(points []document.Point) string {
 	return list(items)
 }
 
-// parts writes parts in a line, a dot between two: a role's technologies, what a project is made of.
+// parts joins parts in one line with dots: a role's technologies, a project's stack.
 func (writer markdownWriter) parts(parts []document.Span) string {
 	written := make([]string, 0, len(parts))
 	for _, part := range parts {
@@ -461,10 +445,7 @@ func (writer markdownWriter) parts(parts []document.Span) string {
 	return joined(dot, written...)
 }
 
-// projectList writes the projects' line, then each project at its level under its name as a heading: a featured one's
-// name a link to its page, its line, its description and what it is made of; an auxiliary one's name a link to its
-// repository, and its line; then, after a thematic break, as the page sets them under a rule, each one told in words by
-// its name, its line and its description.
+// projectList writes the projects section: featured, auxiliary and told-in-words projects, as the page groups them.
 func (writer markdownWriter) projectList(chunks []string, list document.ProjectList, depth int) []string {
 	chunks = appendLine(chunks, writer.spans(list.Line))
 	for _, project := range list.Featured {
@@ -486,7 +467,7 @@ func (writer markdownWriter) projectList(chunks []string, list document.ProjectL
 	return chunks
 }
 
-// contents writes each listed place as an item of a list.
+// contents writes the listings as a list.
 func (writer markdownWriter) contents(contents document.Contents) string {
 	items := make([]string, 0, len(contents.Listings))
 	for _, listing := range contents.Listings {
@@ -495,14 +476,14 @@ func (writer markdownWriter) contents(contents document.Contents) string {
 	return list(items)
 }
 
-// listing writes a listed place: a link to it in markdown, then the line on what it is.
+// listing writes a link to the place, then a note on it.
 func (writer markdownWriter) listing(listing document.Listing) string {
 	title := writer.spans([]document.Span{document.Link{Target: listing.Target, Spans: listing.Title}})
 	return joined(labelEnd, title, writer.spans(listing.Note))
 }
 
-// side writes what adds to a section after its words: each of its links a paragraph of its own, as the ways to reach
-// the author, since they may follow the section's points and markdown would read two lists in a row as one.
+// side writes each link as a paragraph, like the ways to reach the author: they may follow the section's points, and
+// markdown reads two lists in a row as one.
 func (writer markdownWriter) side(chunks []string, side document.Side, depth int) []string {
 	for _, block := range side.Blocks {
 		contents, isContents := block.(document.Contents)
@@ -542,7 +523,7 @@ func (writer markdownWriter) spans(spans []document.Span) string {
 	return builder.String()
 }
 
-// text escapes a text, each line after a break of its own included.
+// text escapes a text, every line of it.
 func (writer markdownWriter) text(text string) string {
 	lines := strings.Split(writer.textEscape.Replace(text), lineEnd)
 	for index, line := range lines[1:] {
@@ -551,7 +532,7 @@ func (writer markdownWriter) text(text string) string {
 	return strings.Join(lines, lineEnd)
 }
 
-// heading writes a title at a depth; a heading's mark closing the title is escaped, as CommonMark would drop it.
+// heading writes a title at a depth, escaping a closing # mark, which CommonMark would drop.
 func heading(depth int, title string) string {
 	if closed, found := strings.CutSuffix(title, headingMark); found {
 		title = closed + escapeMark + headingMark
@@ -559,23 +540,22 @@ func heading(depth int, title string) string {
 	return strings.Repeat(headingMark, depth) + space + title
 }
 
-// link writes a link: its words, then its target, the address and what follows it, between parentheses.
+// link writes [text](target).
 func link(text, target string) string {
 	return linkTextOpening + text + linkTextClosing + linkAddressOpening + target + linkAddressClosing
 }
 
-// figure writes a picture as markdown shows one, the picture's mark before its captioned link.
+// figure writes a picture: a mark before a captioned link.
 func (writer markdownWriter) figure(figure document.Figure) string {
 	return pictureMark + writer.captionedLink(figure.Alt, writer.site.Address(figure.Picture, routes.FormatMarkdown), figure.Caption)
 }
 
-// widget writes a widget as a picture stands, a captioned link, to the live one on the post's page, which runs it.
+// widget writes a captioned link to the post's page, which runs the live widget.
 func (writer markdownWriter) widget(widget document.Widget) string {
 	return writer.captionedLink(widget.Alt, writer.site.Address(widget.Live, routes.FormatChosen), widget.Caption)
 }
 
-// captionedLink writes what stands for a picture or a widget: its alt text as the link's words, its address whole, and
-// its caption, where it has one, as its title.
+// captionedLink writes the alt text as a link to the whole address, with the caption, if any, as its title.
 func (writer markdownWriter) captionedLink(alt, address, caption string) string {
 	target := linkAddress(address)
 	if caption != "" {
@@ -584,8 +564,7 @@ func (writer markdownWriter) captionedLink(alt, address, caption string) string 
 	return link(writer.text(alt), target)
 }
 
-// linkAddress is an address as a link or a picture writes it: between brackets where a space or a parenthesis would
-// end it.
+// linkAddress puts an address in angle brackets if a space or a parenthesis would end it.
 func linkAddress(address string) string {
 	if strings.ContainsAny(address, addressBreakingLetters) {
 		return enclosedOpening + address + enclosedClosing
@@ -593,9 +572,8 @@ func linkAddress(address string) string {
 	return address
 }
 
-// codeSpan writes code between runs of backticks one longer than any run inside it, so none of its own closes
-// it. Code that opens or closes with a backtick, or opens and closes with a space, gets a space inside each
-// run, which CommonMark takes away again.
+// codeSpan writes code between backtick runs one longer than any run inside it. Code that starts or ends with a
+// backtick, or both starts and ends with a space, gets a space inside each run, which CommonMark strips again.
 func codeSpan(code string) string {
 	fence := strings.Repeat(codeMark, longestRun(code, codeMark)+1)
 	padded := strings.HasPrefix(code, codeMark) || strings.HasSuffix(code, codeMark) ||
@@ -606,14 +584,14 @@ func codeSpan(code string) string {
 	return fence + code + fence
 }
 
-// codeBlock fences text with more backticks than any run inside it, and three at least, its language after the
-// opening fence.
+// codeBlock fences code with more backticks than any run inside it, three at least, and the language after the opening
+// fence.
 func codeBlock(code, language string) string {
 	fence := strings.Repeat(codeMark, max(shortestFence, longestRun(code, codeMark)+1))
 	return fence + language + lineEnd + code + lineEnd + fence
 }
 
-// longestRun is the length of the longest run of a mark in a text.
+// longestRun is the length of the longest run of the mark in the text.
 func longestRun(text, mark string) int {
 	longest, run := 0, 0
 	for _, letter := range text {
@@ -627,7 +605,7 @@ func longestRun(text, mark string) int {
 	return longest
 }
 
-// lineStart escapes what a line opening with this text would read as a block, its opening spaces gone.
+// lineStart escapes what would make the line a block, and drops its leading spaces.
 func lineStart(line string) string {
 	line = strings.TrimLeft(line, lineIndent)
 	number := len(line) - len(strings.TrimLeft(line, digits))
@@ -640,9 +618,8 @@ func lineStart(line string) string {
 	return line
 }
 
-// quote writes markdown as a quote, where there is any: every line of it marked, a blank one included, so a quote
-// of two paragraphs stays one quote. Each line reads after its mark as it read before it, so a list or code inside
-// the quote stays one, and a text that opens no block opens none there.
+// quote marks every line of the text, blank ones too, so two paragraphs stay one quote; nothing if the text is blank.
+// A line reads after its mark as before it, so a list or code inside stays one.
 func quote(text string) string {
 	if text == "" {
 		return ""
@@ -654,7 +631,7 @@ func quote(text string) string {
 	return strings.Join(lines, lineEnd)
 }
 
-// quoteLine is one line of a quote: its mark alone where the line is blank.
+// quoteLine marks one line, with the mark alone for a blank one.
 func quoteLine(line string) string {
 	if line == "" {
 		return quoteMark
@@ -662,7 +639,7 @@ func quoteLine(line string) string {
 	return quoteMark + space + line
 }
 
-// list writes items as a markdown list, one a line; an item reads as text, never as a block of its own.
+// list writes items as a list, a line each; an item is text, never a block.
 func list(items []string) string {
 	lines := make([]string, 0, len(items))
 	for _, item := range items {
@@ -671,18 +648,18 @@ func list(items []string) string {
 	return strings.Join(lines, lineEnd)
 }
 
-// joined writes the parts that are there, with a separator between them.
+// joined joins the non-empty parts with the separator.
 func joined(separator string, parts ...string) string {
 	present := slices.DeleteFunc(slices.Clone(parts), func(part string) bool { return part == "" })
 	return strings.Join(present, separator)
 }
 
-// appendLine adds a line of text, where there is one, escaped so it opens no block.
+// appendLine adds a non-blank line, escaped so it opens no block.
 func appendLine(chunks []string, line string) []string {
 	return appendChunk(chunks, lineStart(line))
 }
 
-// appendChunk adds a chunk of the document, where there is one.
+// appendChunk adds a chunk unless it is blank.
 func appendChunk(chunks []string, chunk string) []string {
 	if chunk == "" {
 		return chunks

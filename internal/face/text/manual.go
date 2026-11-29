@@ -13,31 +13,29 @@ import (
 	"github.com/vrppaul/paranin/internal/words"
 )
 
-// How a manual page is laid out, as man(1) lays one out in a terminal of eighty columns
+// The layout of a manual page, as man(1) lays one out in a terminal of eighty columns.
 const (
 	pageWidth = 78
-	// a section's text; what nests under it stands in as far again
+	// sectionIndent is the indent of a section's text; what nests under it stands in as far again.
 	sectionIndent = 7
-	// how far a bullet's lines after the first stand in, under its text
+	// bulletHang is how far a bullet's later lines stand in, under its text.
 	bulletHang = 2
-	// the gap after the widest label of a list of labels and values
+	// labelGap is the gap after the widest label of a list of labels and values.
 	labelGap = 3
-	// the gap right-aligned text keeps from what stands left of it
+	// columnGap is the gap right-aligned text keeps from what stands left of it.
 	columnGap = 2
-	// a centred text has as much room on its left as on its right: the room there is, halved
+	// sides halves the free room to centre a text.
 	sides = 2
 )
 
-// The marks of the format itself: the section of the manual a page belongs to, whose name and those of a page's own
-// sections are the site's words in the page's language, and a bullet
+// manualSection is the manual section every page belongs to; bulletMark opens a list item.
 const (
 	manualSection = "(1)"
 	bulletMark    = "-"
 )
 
-// The marks of a post's blocks: the bar a quote's lines stand behind, and how far its text stands in from where the
-// bar does; a note's number, between brackets, where a line cites it and before its words; and the rule under a
-// table's header
+// The marks of a post's blocks: a quote's bar and its text's indent from the bar, the brackets round a note's number,
+// and the rule under a table's header.
 const (
 	quoteBar    = "│"
 	quoteIndent = 2
@@ -46,12 +44,11 @@ const (
 	headerRule  = "─"
 )
 
-// A tab in a line of code
+// tabLetter is a tab in a line of code.
 const tabLetter = '\t'
 
-// How a link to a page of the site is written: its text, then its address as a manual between brackets; the slash a
-// path from the site's root opens with and parts its folders by; and what joins those parts in a manual's name, as
-// git-log(1) joins a command's
+// How a link to a page of the site is written: its text, then its address between angle brackets. pathRoot opens a
+// path and separates its folders; nameJoint joins them in a manual's name, as in git-log(1).
 const (
 	addressOpening = "<"
 	addressClosing = ">"
@@ -59,31 +56,27 @@ const (
 	nameJoint      = "-"
 )
 
-// The schemes a link's words may leave out of the address they spell
+// The schemes a link's text may leave out of the address it spells.
 const (
 	secureScheme = "https://"
 	plainScheme  = "http://"
 )
 
-// The words that stand between the parts of one line of a manual: a title and its subtitle, and a subtitle and its
-// place or each two of a post's tags
+// The marks between the parts of one line: a title and its subtitle, or two tags.
 const (
 	dashWord = "—"
 	dotWord  = "·"
 )
 
-// manualWriter writes one document as a manual page; the site writes its addresses and names the résumé's page, and the
-// manual's own words name its sections in the page's language.
+// manualWriter writes one document as a manual page. The site gives its addresses and the résumé's name; siteWords
+// names the sections in the page's language.
 type manualWriter struct {
 	site      routes.Site
 	siteWords words.Words
 }
 
-// Manual writes a document as a manual page laid out as text, in the manual's own words of its language: a title line
-// naming the manual's section, NAME from its head, DESCRIPTION from its head and the blocks that are no section, then a
-// section for each of its sections and of a project's end, NOTES where its blocks cite any, each section's
-// name in capitals, and a closing line, the version a post's reader reads in its middle, its day or a draft's word,
-// where man(1) writes a page's date.
+// Manual writes a document as a man page in plain text, with section names in capitals in the page's language: a title
+// line, NAME, DESCRIPTION, the document's sections, NOTES, and a closing line where man(1) puts the date.
 func Manual(composed document.Document, site routes.Site, siteWords words.Words) string {
 	writer := manualWriter{site: site, siteWords: siteWords}
 	title := strings.ToUpper(writer.pageName(composed.Head.Page)) + manualSection
@@ -108,8 +101,7 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	return strings.Join(lines, lineEnd) + lineEnd
 }
 
-// reference writes a project's details after its story, set apart by the mark of a turn a post takes, each a section of
-// the page.
+// reference writes a project's details after its story, set off by a pause line.
 func (writer manualWriter) reference(reference document.Reference) []string {
 	lines := []string{"", pauseLine(sectionIndent)}
 	for _, section := range reference.Sections {
@@ -118,8 +110,7 @@ func (writer manualWriter) reference(reference document.Reference) []string {
 	return lines
 }
 
-// detailsApart parts the blocks a page holds outside its sections into those its description holds and a project's
-// details, which follow its sections.
+// detailsApart splits the blocks outside sections into those for the description and a project's details.
 func detailsApart(blocks []document.Block) ([]document.Block, []document.Reference) {
 	others, details := []document.Block{}, []document.Reference{}
 	for _, block := range blocks {
@@ -132,10 +123,9 @@ func detailsApart(blocks []document.Block) ([]document.Block, []document.Referen
 	return others, details
 }
 
-// pageName is what a page's manual is called: the site's own name for the résumé, its slug for a project's page and
-// a post, its path from the root for the blog's list and the contact page, its folders joined by a hyphen
-// (blog-series), and a filtered view's the page's it filters, as man(1) names a page by its name and never by how it
-// was asked for; the index, served in markdown alone, has no manual to name.
+// pageName is the name of a page's manual: the host for the résumé, the slug for a project or a post, the path with
+// hyphens for the blog's lists (blog-series) and the contact page, and for a filtered view the name of the page it
+// filters. The index is served in markdown alone and has no manual, so its name is blank.
 func (writer manualWriter) pageName(shown document.Page) string {
 	page, _ := shown.Unfiltered()
 	switch page.Kind {
@@ -150,8 +140,7 @@ func (writer manualWriter) pageName(shown document.Page) string {
 	return ""
 }
 
-// name writes the name section: the title with its subtitle, then where the author is on a line of its own, as the page
-// stands it apart.
+// name writes the NAME section: the title with its subtitle, then the author's location on its own line.
 func (writer manualWriter) name(head document.Head) []string {
 	name := joinedWords(dashWord, writer.words(head.Title), writer.words(head.Subtitle()))
 	place := [][]string{}
@@ -162,7 +151,7 @@ func (writer manualWriter) name(head document.Head) []string {
 	return append(lines, paragraph(sectionIndent, 0, joinedWords(dotWord, place...))...)
 }
 
-// locationParts are the words that say where the author is, on the résumé; none on any other page.
+// locationParts returns the words of the author's location, on the résumé only.
 func locationParts(head document.Head) []string {
 	if resume, isResume := head.Kind.(document.HeadResume); isResume {
 		return resume.Location.Parts()
@@ -170,10 +159,8 @@ func locationParts(head document.Head) []string {
 	return nil
 }
 
-// description writes the description section: what the version read says under its day, that a newer version stands
-// or that the original changed since a translation, first, then the lead, the languages a post is read in, each other
-// than the one read with the address of its manual, a post's or the list's tags, what gets a project and tells about
-// it, then the blocks that are no section; none where there is nothing to describe.
+// description writes the DESCRIPTION section, which is what the page says about itself outside its sections; nothing if
+// there is none.
 func (writer manualWriter) description(head document.Head, others []document.Block) []string {
 	lines := paragraph(sectionIndent, 0, writer.words(head.Lead))
 	switch kind := head.Kind.(type) {
@@ -192,8 +179,7 @@ func (writer manualWriter) description(head document.Head, others []document.Blo
 	return append([]string{"", strings.ToUpper(writer.siteWords.ManualDescription)}, lines...)
 }
 
-// postDescription is a post's description after its lead's lines: the note its version says before them, then the
-// languages it is read in and its tags.
+// postDescription adds a post's version note before the lead's lines, and its languages and tags after.
 func (writer manualWriter) postDescription(head document.Head, post document.HeadPost, lead []string) []string {
 	lines := lead
 	if note := versionNote(head); len(note) > 0 {
@@ -209,8 +195,7 @@ func (writer manualWriter) postDescription(head document.Head, post document.Hea
 	return append(lines, writer.tagLines(post.Filters)...)
 }
 
-// tagLines write the tags a page offers to filter the blog's list by, a blank line before them; none where it offers
-// none.
+// tagLines writes the tags a page filters the blog's list by, after a blank line; none if it has none.
 func (writer manualWriter) tagLines(filters []document.Filter) []string {
 	named := document.TagsOf(filters)
 	if len(named) == 0 {
@@ -223,10 +208,8 @@ func (writer manualWriter) tagLines(filters []document.Filter) []string {
 	return append([]string{""}, paragraph(sectionIndent, 0, joinedWords(dotWord, tags...))...)
 }
 
-// project writes what gets a project and what tells about it, a blank line before each part: where its code lives
-// and its install as labelled pairs; each other way under its note, its command standing in under the note, since a
-// note is too long a label to set the pairs' column by; then the facts that tell about it. None on a page that is no
-// project's.
+// project writes where a project's code lives and how to install it as labelled pairs, each other way to get it under
+// its note (a note is too long a label for the pairs' column), then the facts about it.
 func (writer manualWriter) project(project document.Project) []string {
 	gets := project.Repository.Facts()
 	if install, installed := project.InstallFact(); installed {
@@ -243,13 +226,13 @@ func (writer manualWriter) project(project document.Project) []string {
 	return lines
 }
 
-// pageSection writes a section of the page: its title in capitals over its blocks.
+// pageSection writes a section: its title in capitals over its blocks.
 func (writer manualWriter) pageSection(section document.Section) []string {
 	lines := []string{"", strings.ToUpper(strings.Join(writer.words(section.Title), space))}
 	return append(lines, trimBlank(writer.blocks(section.Blocks, sectionIndent))...)
 }
 
-// blocks writes blocks at an indent, a blank line before each; a section among them is a title over its blocks.
+// blocks writes the blocks at an indent, a blank line before each.
 func (writer manualWriter) blocks(blocks []document.Block, indent int) []string {
 	lines := []string{}
 	for _, block := range blocks {
@@ -278,7 +261,7 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Figure:
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Picture, routes.FormatManual), typed.Caption)
 	case document.Widget:
-		// the live widget is the post's page, which runs it
+		// The post's page runs the live widget.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
@@ -289,11 +272,10 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Side:
 		return trimBlank(writer.blocks(typed.Blocks, indent))
 	case document.Clip:
-		// a recording, which a terminal cannot play, as a picture stands: what it shows, then its address
+		// A terminal cannot play a recording: it stands in as a picture does.
 		return standIn(indent, document.PlainText(typed.Shows), writer.site.Address(typed.Recording, routes.FormatManual), "")
 	case document.Reference:
-		// Manual writes a project's details after its sections, taken apart from the description (detailsApart), so
-		// none stands among the blocks written here
+		// Manual writes these after the sections (detailsApart), so none is among these blocks.
 		return nil
 	case document.ProjectList:
 		return writer.projectList(indent, typed)
@@ -305,10 +287,7 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	return nil
 }
 
-// projectList writes the projects' line, then each project at its level, a blank line before each, its name and its
-// line over what stands in under them: a featured one's description, what it is made of and its page's address as a
-// manual; an auxiliary one's repository; then, after a pause, as the page sets them under a rule, each one told in
-// words, its description under it.
+// projectList writes the projects section: featured, auxiliary and told-in-words projects, as the page groups them.
 func (writer manualWriter) projectList(indent int, list document.ProjectList) []string {
 	lines := paragraph(indent, 0, writer.words(list.Line))
 	inner := indent + sectionIndent
@@ -332,12 +311,12 @@ func (writer manualWriter) projectList(indent int, list document.ProjectList) []
 	return trimBlank(lines)
 }
 
-// projectTitle writes a project's name and its line, a dash between them, a blank line before them.
+// projectTitle writes a project's name and tagline with a dash between, after a blank line.
 func (writer manualWriter) projectTitle(indent int, name, tagline []document.Span) []string {
 	return append([]string{""}, paragraph(indent, 0, joinedWords(dashWord, writer.words(name), writer.words(tagline)))...)
 }
 
-// partWords are parts in a line, a dot between two: a role's technologies, what a project is made of.
+// partWords joins parts in one line with dots: a role's technologies, a project's stack.
 func (writer manualWriter) partWords(parts []document.Span) []string {
 	words := make([][]string, 0, len(parts))
 	for _, part := range parts {
@@ -346,8 +325,7 @@ func (writer manualWriter) partWords(parts []document.Span) []string {
 	return joinedWords(dotWord, words...)
 }
 
-// posts writes a group of the blog's list: a series' line and how many posts it holds, then each post, a blank line
-// before each.
+// posts writes a group of the blog's list: its line and count, then each post after a blank line.
 func (writer manualWriter) posts(indent int, posts document.Posts) []string {
 	lines := paragraph(indent, 0, writer.words(posts.Line))
 	lines = append(lines, paragraph(indent, 0, writer.words(posts.Count))...)
@@ -357,9 +335,7 @@ func (writer manualWriter) posts(indent int, posts document.Posts) []string {
 	return lines
 }
 
-// listedPost writes a post of the blog's list as an entry is written: its title with the day it came out at the right,
-// or the word saying it comes; then under them its lead, its part and its series, its tags, and its page's address as
-// a manual, where it is out.
+// listedPost writes one post of the blog's list as an entry: title and day, then the lines that say what it is.
 func (writer manualWriter) listedPost(indent int, post document.ListedPost) []string {
 	when, address := []string{}, ""
 	switch typed := post.Readiness.(type) {
@@ -380,8 +356,7 @@ func (writer manualWriter) listedPost(indent int, post document.ListedPost) []st
 	return append(lines, paragraph(inner, 0, strings.Fields(address))...)
 }
 
-// contents writes each listed place as a bullet: its title and its address (linkAddress), then the line on what it
-// is.
+// contents writes each listing as a bullet: title, address (linkAddress) and a note.
 func (writer manualWriter) contents(indent int, contents document.Contents) []string {
 	lines := []string{}
 	for _, listing := range contents.Listings {
@@ -394,8 +369,8 @@ func (writer manualWriter) contents(indent int, contents document.Contents) []st
 	return lines
 }
 
-// linkAddress is the address a link leads to as the manual writes it: a page's manual, or an address
-// outside the site whole; none for a mail, a file or a feed.
+// linkAddress returns where a link leads: the manual of a site page, or an outside address whole; blank for a mail, a
+// file or a feed.
 func (writer manualWriter) linkAddress(target document.Target) string {
 	if outside, isOutside := target.(document.Address); isOutside {
 		return outside.URL
@@ -403,8 +378,8 @@ func (writer manualWriter) linkAddress(target document.Target) string {
 	return writer.siteAddress(target)
 }
 
-// experience writes the experience's line, then the technologies it puts forward as facts, then each role but those a
-// view of it filters out, as a filtered list writes only the posts it keeps, a blank line before each part it has.
+// experience writes the line, the technologies as facts, then each role a view does not filter out, each part after a
+// blank line.
 func (writer manualWriter) experience(indent int, experience document.Experience) []string {
 	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, experience.Head.TechnologyFacts())}
 	for _, role := range experience.Roles {
@@ -421,8 +396,8 @@ func (writer manualWriter) experience(indent int, experience document.Experience
 	return trimBlank(lines)
 }
 
-// entry writes an entry's title and subtitle with its period at the right, its technologies in a line under them, then
-// its points, and its description, each of its paragraphs a row of nothing below what stands before it.
+// entry writes an entry's title and subtitle with its period at the right, then its technologies, points and
+// description paragraphs, each paragraph after a blank line.
 func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
@@ -434,8 +409,8 @@ func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	return lines
 }
 
-// table writes a table under a header in columns, as tbl(1) sets one, where its cells fit the page each on a line;
-// a table with no header, or one too wide, as a bullet a row, its cells in a line, the header's first.
+// table writes a table with a header in columns, as tbl(1) does, when it fits the page. Otherwise (no header, or too
+// wide) each row is a bullet of its cells, the header first.
 func (writer manualWriter) table(indent int, table document.Table) []string {
 	rows := table.Rows
 	if len(table.Header.Cells) > 0 {
@@ -462,7 +437,7 @@ func (writer manualWriter) table(indent int, table document.Table) []string {
 	return lines
 }
 
-// columnedRows lays rows of cells out in columns of widths at an indent, a rule under the first row, the header.
+// columnedRows lays rows out in columns of the widths, with a rule under the header, the first row.
 func columnedRows(indent int, cells [][]string, widths []int) []string {
 	rule := make([]string, 0, len(widths))
 	for _, width := range widths {
@@ -478,7 +453,7 @@ func columnedRows(indent int, cells [][]string, widths []int) []string {
 	return lines
 }
 
-// columnedLine is one row of cells, each but the last padded to its column's width, a gap between each two.
+// columnedLine writes one row, each cell but the last padded to its column's width.
 func columnedLine(indent int, row []string, widths []int) string {
 	var line strings.Builder
 	line.WriteString(strings.Repeat(space, indent))
@@ -491,7 +466,7 @@ func columnedLine(indent int, row []string, widths []int) string {
 	return line.String()
 }
 
-// cellWidths are the widths of the rows' columns, each its widest cell's.
+// cellWidths returns each column's width, that of its widest cell.
 func cellWidths(cells [][]string) []int {
 	widths := []int{}
 	for _, row := range cells {
@@ -505,7 +480,7 @@ func cellWidths(cells [][]string) []int {
 	return widths
 }
 
-// widthOfColumns is how wide columns of widths stand together, a gap between each two.
+// widthOfColumns is the total width of the columns and the gaps between them.
 func widthOfColumns(widths []int) int {
 	total := 0
 	for _, width := range widths {
@@ -514,9 +489,8 @@ func widthOfColumns(widths []int) int {
 	return total + max(len(widths)-1, 0)*columnGap
 }
 
-// list writes a list's items, each its blocks after its mark, a dash or its number, the lines after the first
-// standing in under the item's text, as far as the widest mark takes: a list nested in an item right under the block
-// before it, as markdown writes it, any other block a blank line below.
+// list writes a list's items after their marks, a dash or a number, with later lines standing in under the text as
+// far as the widest mark takes.
 func (writer manualWriter) list(indent int, list document.List) []string {
 	marks := listMarks(list)
 	hang := bulletHang
@@ -536,7 +510,7 @@ func (writer manualWriter) list(indent int, list document.List) []string {
 	return lines
 }
 
-// listMarks are the marks a list's items open with, in their order: a dash each, or each its number.
+// listMarks returns the mark of each item: a dash, or its number.
 func listMarks(list document.List) []string {
 	marks := make([]string, 0, len(list.Items))
 	for index := range list.Items {
@@ -549,8 +523,8 @@ func listMarks(list document.List) []string {
 	return marks
 }
 
-// itemBlocks writes an item's blocks at an indent: a list nested in it right under the block before, any other block
-// a blank line below.
+// itemBlocks writes an item's blocks: a nested list directly under the block before it, as markdown does, any other
+// block after a blank line.
 func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []string {
 	lines := []string{}
 	for place, block := range blocks {
@@ -562,7 +536,7 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 	return lines
 }
 
-// quote writes a quote's blocks behind a bar, its text standing in from it.
+// quote writes a quote's blocks behind a bar.
 func (writer manualWriter) quote(indent int, quote document.Quote) []string {
 	inner := trimBlank(writer.blocks(quote.Blocks, indent+quoteIndent))
 	bar := strings.Repeat(space, indent) + quoteBar
@@ -573,28 +547,26 @@ func (writer manualWriter) quote(indent int, quote document.Quote) []string {
 	return lines
 }
 
-// pause writes a pause as the page draws it, its line with a row of air above and below it.
+// pause writes a pause with a blank line above and below.
 func pause(indent int) []string {
 	return []string{"", pauseLine(indent), ""}
 }
 
-// pauseLine is the line of a pause: the three stars in the middle of the text's column, from the indent to the page's
-// edge.
+// pauseLine is the pause mark centred between the indent and the page's edge.
 func pauseLine(indent int) string {
 	room := pageWidth - indent - textWidth(look.PauseMark)
 	return strings.Repeat(space, indent+room/sides) + look.PauseMark
 }
 
-// standIn writes what stands for a picture or a widget, which a terminal shows neither of, each part from a line of its
-// own: its alt text, its address as a link to a page of the site writes one, and its caption.
+// standIn writes what replaces a picture or a widget in a terminal: its alt text, its address and its caption, each on
+// its own line.
 func standIn(indent int, alt, address, caption string) []string {
 	enclosed := addressOpening + address + addressClosing
 	lines := slices.Concat(paragraph(indent, 0, strings.Fields(alt)), paragraph(indent, 0, []string{enclosed}))
 	return append(lines, paragraph(indent, 0, strings.Fields(caption))...)
 }
 
-// notes writes the notes the page's blocks cite, in a section of their own at its end, each its number and then
-// its words, the lines after the first standing in under them; none where the page cites none.
+// notes writes the notes the blocks cite in their own section, each after its number; none if there are none.
 func (writer manualWriter) notes(notes []document.Note) []string {
 	if len(notes) == 0 {
 		return nil
@@ -607,12 +579,12 @@ func (writer manualWriter) notes(notes []document.Note) []string {
 	return lines
 }
 
-// noteMark is a note's number as a line cites it and as its words open.
+// noteMark is a note's number in brackets, where it is cited and where its words open.
 func noteMark(number int) string {
 	return noteOpens + strconv.Itoa(number) + noteCloses
 }
 
-// pairs writes labels and their values, each value in a column after the widest label.
+// pairs writes labels with their values in a column after the widest label.
 func (writer manualWriter) pairs(indent int, facts []document.Fact) []string {
 	labelWidth := 0
 	for _, fact := range facts {
@@ -632,8 +604,8 @@ func (writer manualWriter) pairs(indent int, facts []document.Fact) []string {
 	return lines
 }
 
-// titleLine writes left words with right words right-aligned on the same line, or each on lines of their own
-// where both do not fit.
+// titleLine writes the left words and, right-aligned on the same line, the right words; they take their own lines if
+// both do not fit.
 func titleLine(indent int, left, right []string) []string {
 	leftText, rightText := strings.Join(left, space), strings.Join(right, space)
 	gap := pageWidth - indent - textWidth(leftText) - textWidth(rightText)
@@ -643,7 +615,7 @@ func titleLine(indent int, left, right []string) []string {
 	return []string{strings.Repeat(space, indent) + leftText + strings.Repeat(space, gap) + rightText}
 }
 
-// bullets lays points out at an indent, an entry's or a project's section's, each a bullet.
+// bullets writes the points, each as a bullet.
 func (writer manualWriter) bullets(indent int, points []document.Point) []string {
 	lines := []string{}
 	for _, point := range points {
@@ -652,13 +624,12 @@ func (writer manualWriter) bullets(indent int, points []document.Point) []string
 	return lines
 }
 
-// bullet lays words out as one item of a list at an indent: its mark, then the words, its lines after the first
-// standing in under its text.
+// bullet writes words as a list item, later lines standing in under its text.
 func bullet(indent int, words []string) []string {
 	return paragraph(indent, bulletHang, append([]string{bulletMark}, words...))
 }
 
-// paragraph lays words out at an indent; the lines after the first stand in by the hang.
+// paragraph wraps words at an indent; lines after the first stand in by the hang.
 func paragraph(indent, hang int, words []string) []string {
 	lines := []string{}
 	for index, line := range wrap(words, pageWidth-indent-hang) {
@@ -671,7 +642,7 @@ func paragraph(indent, hang int, words []string) []string {
 	return lines
 }
 
-// codeLines writes text line for line at an indent, never wrapped, a tab as the spaces to its next stop.
+// codeLines writes code line for line at an indent, never wrapped, with tabs as spaces.
 func codeLines(indent int, code string) []string {
 	lines := []string{}
 	for line := range strings.SplitSeq(code, lineEnd) {
@@ -680,8 +651,8 @@ func codeLines(indent int, code string) []string {
 	return lines
 }
 
-// expandedTabs is a line of code with each tab the spaces to the next tab stop, counted from the line's start, the
-// stops as far apart as the page's: a tab reaches no terminal, whose stops the page's indent would move.
+// expandedTabs replaces each tab with spaces to the next tab stop, counted from the line's start. A tab is never left
+// for the terminal, whose stops the page's indent would shift.
 func expandedTabs(line string) string {
 	var builder strings.Builder
 	column := 0
@@ -698,7 +669,7 @@ func expandedTabs(line string) string {
 	return builder.String()
 }
 
-// columns writes text at the left, the centre and the right of a line of the page's width.
+// columns writes three texts at the left, centre and right of one line.
 func columns(left, centre, right string) string {
 	line := left
 	start := max((pageWidth-textWidth(centre))/sides, textWidth(left)+1)
@@ -706,7 +677,7 @@ func columns(left, centre, right string) string {
 	return line + strings.Repeat(space, max(pageWidth-textWidth(line)-textWidth(right), 1)) + right
 }
 
-// wrap lays words out in lines of a width at most; a word longer than the width stands on a line of its own.
+// wrap breaks words into lines of at most width; a longer word gets a line of its own.
 func wrap(words []string, width int) []string {
 	lines := []string{}
 	line := ""
@@ -727,16 +698,16 @@ func wrap(words []string, width int) []string {
 	return lines
 }
 
-// words are the words of spans as a terminal shows them, a line breaking only between two: marks gone, a link
-// by its text and, where it leads to a page or outside the site, its address; and a command one word, its
-// spaces and all, so it is never broken.
+// words returns the words of spans as a terminal shows them: marks dropped, a link as its text and, where it leads to
+// a page or outside the site, its address, and a command as one unbreakable word.
 func (writer manualWriter) words(spans []document.Span) []string {
 	reader := wordReader{words: []string{}, word: ""}
 	writer.readSpans(&reader, spans)
 	return reader.done()
 }
 
-// siteAddress is the manual a link inside the site leads to, a section's its page's, since curl and man read no anchor.
+// siteAddress is the manual a link inside the site leads to; for a section it is its page's, as curl and man read no
+// anchor.
 func (writer manualWriter) siteAddress(target document.Target) string {
 	switch typed := target.(type) {
 	case document.Page:
@@ -774,14 +745,14 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 	}
 }
 
-// namesAddress is whether a link's words are its address already, with or without the scheme, as a profile's link is,
-// so the manual does not write it twice.
+// namesAddress reports whether a link's text is already its address, with or without the scheme, so the manual does not
+// write it twice.
 func namesAddress(spans []document.Span, address string) bool {
 	shown := document.PlainText(spans)
 	return shown == address || shown == strings.TrimPrefix(strings.TrimPrefix(address, secureScheme), plainScheme)
 }
 
-// wordReader gathers words from text read piece by piece: a word goes on until a space ends it.
+// wordReader gathers words from text read piece by piece; a space ends a word.
 type wordReader struct {
 	words []string
 	word  string
@@ -798,7 +769,7 @@ func (reader *wordReader) read(text string) {
 	}
 }
 
-// keep takes text into the word in hand whole, its spaces with it.
+// keep adds text, spaces included, to the current word.
 func (reader *wordReader) keep(text string) {
 	reader.word += text
 }
@@ -815,7 +786,7 @@ func (reader *wordReader) done() []string {
 	return reader.words
 }
 
-// joinedWords are the parts that hold words, a word between each two.
+// joinedWords joins the non-empty parts with the separator between each two.
 func joinedWords(separator string, parts ...[]string) []string {
 	words := []string{}
 	for _, part := range parts {
@@ -830,7 +801,7 @@ func joinedWords(separator string, parts ...[]string) []string {
 	return words
 }
 
-// trimBlank drops the blank line a list of blocks opens with, where a title stands right above it.
+// trimBlank drops a leading blank line, for blocks that stand directly under a title.
 func trimBlank(lines []string) []string {
 	if len(lines) > 0 && lines[0] == "" {
 		return lines[1:]
@@ -838,7 +809,7 @@ func trimBlank(lines []string) []string {
 	return lines
 }
 
-// textWidth is how many columns of a terminal a text of the manual takes.
+// textWidth is how many terminal columns a text takes.
 //
 //wrapper:the one place the manual says how it measures a text, which every line it lays out reads
 func textWidth(text string) int {

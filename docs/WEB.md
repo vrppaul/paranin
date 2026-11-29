@@ -2,8 +2,8 @@
 
 The contract between the web server and its readers: what each address answers, in which format and with which
 headers, and what the page does in a browser. How it is built is [ARCHITECTURE](ARCHITECTURE.md), "Phase 2
-component design (web)"; how it looks and acts, `DESIGN.md`. The examples are the golden files the tests hold, drawn from the
-fixture profile: `internal/face/text/testdata` for the text formats, `internal/face/html/testdata` for the page.
+component design (web)"; how it looks and acts, `DESIGN.md`. The examples are the pages the server draws of the fixture profile, which `go run ./scripts/pages <folder> <path>...` writes
+to a folder.
 
 Three readers, three formats, from one document per page:
 

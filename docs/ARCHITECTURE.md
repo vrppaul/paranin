@@ -1052,7 +1052,6 @@ internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked
-internal/golden/         # the golden files' helper, for tests alone
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 scripts/tokens/          # the generator of internal/look, the page's tokens.css and the cards' tokens.typ, and its check
 scripts/typst/           # Typst at the version face/card pins, its download held to its sha256

@@ -1071,9 +1071,8 @@ once); the small words and the table of abbreviations are **Proposed**:
 
 One behaviour per test, at the cheapest level, written first and seen
 failing. No branch but the assertion. Cases of one rule in one table test.
-No test of a look. Tests run on a fixture profile in `testdata/`; one test
-checks the real profile loads. Text faces are checked against golden files,
-since their text is what a `curl` reader gets. The TUI is tested at the
+No test of a look or of words. Tests run on a fixture profile in `testdata/`; one test
+checks the real profile loads. The TUI is tested at the
 model level, the browser with Playwright.
 
 ## 7. Instruction files — **Proposed**

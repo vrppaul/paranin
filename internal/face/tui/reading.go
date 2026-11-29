@@ -15,7 +15,8 @@ type reading struct {
 	sitePage document.Page
 	blog     blogSession
 	inBlog   bool
-	// left is where the reader stood in each page, as they left it
+	// left is where the reader stood in each page not shown, as they left it: put back as a page leaves the screen and
+	// taken out as it comes back, so the screen alone says where they stand in a page shown
 	left map[document.Page]readerPlace
 	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
 	// ends
@@ -32,41 +33,51 @@ type readerPlace struct {
 }
 
 // blogSession is what the blog's session shows, as tmux holds a session's windows: the list its first window shows,
-// by year or by series; the post read in its second, PageNone where none is; and whether the reader stands at the
-// post's window.
+// by year or by series, and the post read in its second, PageNone where none is. atPost is whether the reader left
+// the session at the post's window, written as it leaves the screen and read only while it is not shown, since the
+// screen's chosen tab says it while it is.
 type blogSession struct {
 	list   document.Page
 	post   document.Page
 	atPost bool
 }
 
-// readingOf is a session's reading before the reader reads anything: the résumé in the site's session, the blog's
-// list by year in the blog's, each buffer at its start.
-func readingOf(buffers map[document.Page][]tab) reading {
+// openingReading is a session's reading before the reader reads anything: the résumé in the site's session, the
+// blog's list by year in the blog's, no page left yet.
+func openingReading() reading {
 	return reading{
 		sitePage: document.PageOf(document.PageResume),
 		blog:     blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
 		inBlog:   false,
-		left:     placesLeft(buffers),
+		left:     map[document.Page]readerPlace{},
 		unfolded: map[document.Page]roleSet{},
 		viewing:  map[document.Page]document.Page{},
 	}
 }
 
-// placesLeft are where a reader stands in each buffer before they first read it: on its first tab, scrolled nowhere,
-// on its first tile.
-func placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
-	left := make(map[document.Page]readerPlace, len(buffers))
-	for page, tabs := range buffers {
-		left[page] = readerPlace{chosen: 0, positions: make([]tabPosition, len(tabs))}
+// placeIn is where the reader left a page of so many tabs, or, where they never left it, where they stand before
+// they first read it: on its first tab, scrolled nowhere, on its first tile.
+func (reading reading) placeIn(page document.Page, tabCount int) readerPlace {
+	if place, left := reading.left[page]; left {
+		return place
 	}
-	return left
+	return readerPlace{chosen: 0, positions: make([]tabPosition, tabCount)}
 }
 
-// withLeft is the reading with where the reader left a page.
+// withLeft is the reading with where the reader left a page as it leaves the screen.
 func (reading reading) withLeft(page document.Page, place readerPlace) reading {
 	reading.left = maps.Clone(reading.left)
 	reading.left[page] = place
+	return reading
+}
+
+// withoutLeft is the reading with a page taken out of where the reader left pages, as it comes on the screen.
+func (reading reading) withoutLeft(page document.Page) reading {
+	if _, left := reading.left[page]; !left {
+		return reading
+	}
+	reading.left = maps.Clone(reading.left)
+	delete(reading.left, page)
 	return reading
 }
 

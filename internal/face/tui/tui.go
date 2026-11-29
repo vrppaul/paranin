@@ -96,7 +96,7 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 	held := holdingsOf(drawing, today)
 	model := Model{
 		held:    held,
-		reading: readingOf(held.buffers),
+		reading: openingReading(),
 		screen:  openingScreen(width, height),
 		mode:    normalMode{topPending: false},
 		said:    commandMessage{text: "", failed: false},

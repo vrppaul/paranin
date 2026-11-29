@@ -90,14 +90,14 @@ func (model Model) showing(page document.Page) Model {
 	model = model.kept()
 	switch {
 	case page.Kind == document.PagePost:
-		model.reading.blog = blogSession{list: model.listIn(page.Translation), post: page, atPost: true}
+		model.reading.blog.list, model.reading.blog.post = model.listIn(page.Translation), page
 	case page.InBlog():
-		model.reading.blog = blogSession{list: page, post: model.postIn(page.Translation), atPost: false}
+		model.reading.blog.list, model.reading.blog.post = page, model.postIn(page.Translation)
 	default:
 		model.reading.sitePage = page
 	}
 	model.reading.inBlog = page.InBlog()
-	return model.windowed()
+	return model.windowed(page)
 }
 
 // viewed is the model showing a tab of the site's page in its window as a view of it, filtered by a word, or whole
@@ -108,7 +108,7 @@ func (model Model) viewed(filtered, view document.Page) Model {
 	model.reading = model.reading.withViewing(filtered, view)
 	model.reading.sitePage, _ = filtered.Whole()
 	model.reading.inBlog = false
-	model = model.windowed()
+	model = model.windowed(filtered)
 	shown := model.screen
 	return model.withScreen(shown.choose(shown.tabShowing(filtered)).withLinksInSight())
 }
@@ -117,19 +117,31 @@ func (model Model) viewed(filtered, view document.Page) Model {
 // on the page it showed, the blog's on the window they stood at, its list or the post read. A session holding no page
 // it could show, a blog the site has none of, stays unshown.
 func (model Model) switchedTo(session compose.Session) Model {
-	// the window the reader stands at in the session shown is kept first, so the blog's is never read stale
-	model = model.kept()
-	left, blog := model.reading.sitePage, model.reading.blog
-	switch {
-	case session.Start.InBlog() && blog.atPost:
-		left = blog.post
-	case session.Start.InBlog():
-		left = blog.list
+	left := model.reading.sitePage
+	if session.Start.InBlog() {
+		left = model.blogStandingAt()
 	}
 	if !model.holds(left) {
 		return model
 	}
 	return model.showing(left)
+}
+
+// blogStandingAt is the page of the blog's session the reader stands at, its list or the post read.
+func (model Model) blogStandingAt() document.Page {
+	if model.blogAtPost() {
+		return model.reading.blog.post
+	}
+	return model.reading.blog.list
+}
+
+// blogAtPost is whether the reader stands at the post's window of the blog's session: as the screen shows it, where
+// the session is shown, and as they left it where not.
+func (model Model) blogAtPost() bool {
+	if model.reading.inBlog {
+		return model.screen.chosenTab().page.Kind == document.PagePost
+	}
+	return model.reading.blog.atPost
 }
 
 // listIn is the blog's list shown in a language, by the language a page is translated into: in the same grouping and
@@ -166,32 +178,42 @@ func (model Model) sessionFrame() compose.Frame {
 	return model.held.frames[model.reading.blog.list.Translation]
 }
 
-// kept is the model with where the reader stands in the tabs shown kept for their pages, and, in the blog's session,
-// whether they stand at the post's window.
+// kept is the model with where the reader stands in the pages shown put back among the pages they left, as the pages
+// leave the screen, and, in the blog's session, whether they stand at the post's window.
 func (model Model) kept() Model {
-	shown := model.screen
+	shown, left := model.screen, map[document.Page]readerPlace{}
 	for index, standing := range shown.tabs {
-		place := model.reading.left[standing.page]
-		place.positions = slices.Clone(place.positions)
+		place, gathered := left[standing.page]
+		if !gathered {
+			place = readerPlace{chosen: 0, positions: make([]tabPosition, len(model.held.buffers[standing.page]))}
+		}
 		place.positions[standing.place] = shown.positions[index]
 		if index == shown.chosen {
 			place.chosen = standing.place
 		}
-		model.reading = model.reading.withLeft(standing.page, place)
+		left[standing.page] = place
+	}
+	for page, place := range left {
+		model.reading = model.reading.withLeft(page, place)
 	}
 	if model.reading.inBlog {
-		model.reading.blog.atPost = shown.chosenTab().page.Kind == document.PagePost
+		model.reading.blog.atPost = model.blogAtPost()
 	}
 	return model
 }
 
+// placeIn is where the reader left a page the session holds, or stands before they first read it.
+func (model Model) placeIn(page document.Page) readerPlace {
+	return model.reading.placeIn(page, len(model.held.buffers[page]))
+}
+
 // windows are the tabs of the session shown, as tmux's windows, and the place of the one the reader stands at: the
-// blog's list and the post read; or the tabs of the site's page.
-func (model Model) windows() ([]tab, int) {
+// blog's list and the post read, the post's window where they stand at a post; or the tabs of the site's page.
+func (model Model) windows(standAt document.Page) ([]tab, int) {
 	if !model.reading.inBlog {
-		return model.siteWindows(), model.reading.left[model.reading.sitePage].chosen
+		return model.siteWindows(), model.placeIn(model.reading.sitePage).chosen
 	}
-	return model.blogWindows()
+	return model.blogWindows(standAt.Kind == document.PagePost)
 }
 
 // siteWindows are the tabs of the site's page shown, each the view of it the reader filtered it to, as the blog's
@@ -207,15 +229,15 @@ func (model Model) siteWindows() []tab {
 }
 
 // blogWindows are the blog's list and the post read, each named as compose names the blog's windows, and the place of
-// the one the reader stands at.
-func (model Model) blogWindows() ([]tab, int) {
+// the one the reader stands at, the post's where they stand at it.
+func (model Model) blogWindows(atPost bool) ([]tab, int) {
 	tabs, chosen, blog := []tab{}, 0, model.reading.blog
 	for _, window := range model.sessionFrame().BlogWindows(blog.list, blog.post) {
 		held, isHeld := model.held.buffers[window.Page]
 		if !isHeld {
 			continue
 		}
-		if window.Page.Kind == document.PagePost && blog.atPost {
+		if window.Page.Kind == document.PagePost && atPost {
 			chosen = len(tabs)
 		}
 		named := held[0]
@@ -225,12 +247,16 @@ func (model Model) blogWindows() ([]tab, int) {
 	return tabs, chosen
 }
 
-// windowed is the model showing the windows of the session shown, where the reader stood in each coming back.
-func (model Model) windowed() Model {
-	tabs, chosen := model.windows()
+// windowed is the model showing the windows of the session shown, in the blog's session at the page the reader
+// stands at, where the reader stood in each taken out of the pages they left.
+func (model Model) windowed(standAt document.Page) Model {
+	tabs, chosen := model.windows(standAt)
 	positions := make([]tabPosition, 0, len(tabs))
 	for _, shown := range tabs {
-		positions = append(positions, model.reading.left[shown.page].positions[shown.place])
+		positions = append(positions, model.placeIn(shown.page).positions[shown.place])
+	}
+	for _, shown := range tabs {
+		model.reading = model.reading.withoutLeft(shown.page)
 	}
 	places := shownPlacesOf(tabs, model.held.sitePlaces, model.held.pagePlaces)
 	return model.withScreen(model.screen.showing(tabs, chosen, positions, places, model.screenInputs())).modeSettled()
@@ -306,8 +332,8 @@ func (model Model) closed() (Model, tea.Cmd) {
 	switch shown := model.screen.chosenTab().page; {
 	case shown.Kind == document.PagePost && model.holds(model.reading.blog.list):
 		model = model.kept()
-		model.reading.blog.post, model.reading.blog.atPost = document.PageOf(document.PageNone), false
-		return model.windowed(), nil
+		model.reading.blog.post = document.PageOf(document.PageNone)
+		return model.windowed(model.reading.blog.list), nil
 	case shown != resume:
 		return model.showing(resume), nil
 	}

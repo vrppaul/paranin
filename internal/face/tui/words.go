@@ -58,8 +58,6 @@ const (
 	// kindPast is a role that ended, on the first screen's career's line, and the career's bar beside it on the
 	// experience
 	kindPast
-	// kindSwatch is a sample of the design's colours, each sample in the next of them
-	kindSwatch
 	// kindOwner is whom a repository belongs to, before its name
 	kindOwner
 	// kindRepository is a repository's name, after its owner
@@ -106,9 +104,9 @@ const (
 
 // run is a piece of text of one kind: highlighted where it is a result worth seeing first, leading to an address
 // where it is a link, and carrying the value y copies from its line where it is part of a fact's value; and, for a
-// kind painted in several colours, its tone: which of them it takes, the name's going along it, the swatches' round
-// the design's; and where it is a note's number citing the note, the note's number, by which a post's source stands
-// beside the line that cites it; and what the link it is part of does on Enter, the spaces between the link's words
+// kind painted in several colours, its tone: which of them it takes, going along the name's gradient; and where it
+// is a note's number citing the note, the note's number, by which a post's source stands beside the line that cites
+// it; and what the link it is part of does on Enter, the spaces between the link's words
 // too, where the keys stand on it on a tab that walks its links, none on any other run; and whether it opens its line
 // going on the link the line before ends in, a line breaking that link's words.
 type run struct {

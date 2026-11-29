@@ -40,8 +40,6 @@
   error: "#ed8796",
   // what says a thing is done or running, as the toast's mark and a widget's live dot
   passed: "#a6da95",
-  // the warm colour among the swatches of the brief
-  warned: "#eed49f",
   // a word of the language itself in code, as func and return
   code_keyword: "#c6a0f6",
   // text written into code, in its quotes

@@ -35,8 +35,6 @@
   --error: light-dark(#d10e39, #ed8796);
   /* what says a thing is done or running, as the toast's mark and a widget's live dot */
   --passed: light-dark(#40a02b, #a6da95);
-  /* the warm colour among the swatches of the brief */
-  --warned: light-dark(#df8e1d, #eed49f);
   /* a word of the language itself in code, as func and return */
   --code-keyword: light-dark(#8738ee, #c6a0f6);
   /* text written into code, in its quotes */

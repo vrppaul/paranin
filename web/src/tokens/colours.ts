@@ -38,8 +38,6 @@ export const COLOURS = {
     error: "#d10e39",
     /** what says a thing is done or running, as the toast's mark and a widget's live dot */
     passed: "#40a02b",
-    /** the warm colour among the swatches of the brief */
-    warned: "#df8e1d",
     /** a word of the language itself in code, as func and return */
     codeKeyword: "#8738ee",
     /** text written into code, in its quotes */
@@ -90,8 +88,6 @@ export const COLOURS = {
     error: "#ed8796",
     /** what says a thing is done or running, as the toast's mark and a widget's live dot */
     passed: "#a6da95",
-    /** the warm colour among the swatches of the brief */
-    warned: "#eed49f",
     /** a word of the language itself in code, as func and return */
     codeKeyword: "#c6a0f6",
     /** text written into code, in its quotes */

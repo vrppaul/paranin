@@ -64,10 +64,9 @@ const (
 type paint struct {
 	kinds map[kind]lipgloss.Style
 	parts map[part]lipgloss.Style
-	// gradient is the colours from the accent to the host's the name and a tab's title go through, and swatches the
-	// design's colours the swatches go round: each laid over its kind's look
+	// gradient is the colours the name and a tab's title go through, from the accent to the host's, laid over their
+	// kind's look
 	gradient []color.Color
-	swatches []color.Color
 	// the text of the page's last two rows, where more of the tab lies below, takes these colours: the one above the
 	// less faded, the last the most
 	fadedLess color.Color
@@ -120,7 +119,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindHost:    plain.Foreground(colour(look.ColourHost)).Bold(true),
 			kindCurrent: plain.Foreground(colour(look.ColourAccent)),
 			kindPast:    plain.Foreground(colour(look.ColourEdge)).Faint(noColours),
-			kindSwatch:  plain,
 			// a repository's owner and name in the colours of the mail's two parts, the owner in the accent small text
 			// takes
 			kindOwner:      plain.Foreground(colour(look.ColourAccentText)).Bold(true),
@@ -155,7 +153,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindCodeVariable: plain.Foreground(colour(look.ColourCodeVariable)),
 		},
 		gradient: gradientOf(colour(look.ColourAccent), colour(look.ColourHost), fewColours),
-		swatches: swatchesOf(colour),
 		parts: map[part]lipgloss.Style{
 			partCross:       plain.Foreground(colour(look.ColourFaint)),
 			partTrack:       plain.Foreground(colour(look.ColourQuiet)),
@@ -209,21 +206,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 // title
 const gradientTones = 16
 
-// swatchColours are the design's colours the brief's swatches show, one swatch each, in the order they stand; the
-// layout lays out as many swatches as there are.
-func swatchColours() []look.Colour {
-	return []look.Colour{look.ColourError, look.ColourAccent, look.ColourWarned, look.ColourPassed, look.ColourLabel, look.ColourHost}
-}
-
-// swatchesOf are the swatches' colours as a terminal shows them.
-func swatchesOf(colour func(look.Colour) color.Color) []color.Color {
-	shown := []color.Color{}
-	for _, name := range swatchColours() {
-		shown = append(shown, colour(name))
-	}
-	return shown
-}
-
 // gradientOf are the gradient's colours: those between the accent and the host's, blended; where the terminal shows
 // few colours, the accent alone, every tone going round to it, which blending would only round to a few of its
 // sixteen.
@@ -240,8 +222,6 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 	switch shown {
 	case kindName, kindHeading:
 		return paint.gradient
-	case kindSwatch:
-		return paint.swatches
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,

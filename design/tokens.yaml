@@ -163,11 +163,6 @@ colours:
     light: green
     dark: green
     basic: 2
-  - name: warned
-    about: the warm colour among the swatches of the brief
-    light: yellow
-    dark: yellow
-    basic: 3
   # The kinds of word in code, each in the hue Catppuccin's own style guide gives it. In Latte each hue is darkened
   # along OKLCH lightness, its hue and chroma kept, just enough to read as small text on sunk, the code block's ground.
   # A comment and punctuation are faint, what a reader may pass over; every other word the text's colour

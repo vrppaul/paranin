@@ -36,8 +36,6 @@ const (
 	ColourError
 	// ColourPassed is what says a thing is done or running, as the toast's mark and a widget's live dot
 	ColourPassed
-	// ColourWarned is the warm colour among the swatches of the brief
-	ColourWarned
 	// ColourCodeKeyword is a word of the language itself in code, as func and return
 	ColourCodeKeyword
 	// ColourCodeString is text written into code, in its quotes
@@ -80,7 +78,6 @@ func Palette(theme Theme) map[Colour]Shade {
 			ColourOnAccent:     {TrueColour: color.RGBA{R: 36, G: 39, B: 58, A: 255}, Indexed: 236, Basic: 0},
 			ColourError:        {TrueColour: color.RGBA{R: 209, G: 14, B: 57, A: 255}, Indexed: 161, Basic: 1},
 			ColourPassed:       {TrueColour: color.RGBA{R: 64, G: 160, B: 43, A: 255}, Indexed: 70, Basic: 2},
-			ColourWarned:       {TrueColour: color.RGBA{R: 223, G: 142, B: 29, A: 255}, Indexed: 172, Basic: 3},
 			ColourCodeKeyword:  {TrueColour: color.RGBA{R: 135, G: 56, B: 238, A: 255}, Indexed: 99, Basic: 5},
 			ColourCodeString:   {TrueColour: color.RGBA{R: 14, G: 122, B: 0, A: 255}, Indexed: 28, Basic: 2},
 			ColourCodeNumber:   {TrueColour: color.RGBA{R: 0, G: 117, B: 124, A: 255}, Indexed: 30, Basic: 6},
@@ -109,7 +106,6 @@ func Palette(theme Theme) map[Colour]Shade {
 			ColourOnAccent:     {TrueColour: color.RGBA{R: 36, G: 39, B: 58, A: 255}, Indexed: 236, Basic: 0},
 			ColourError:        {TrueColour: color.RGBA{R: 237, G: 135, B: 150, A: 255}, Indexed: 210, Basic: 1},
 			ColourPassed:       {TrueColour: color.RGBA{R: 166, G: 218, B: 149, A: 255}, Indexed: 150, Basic: 2},
-			ColourWarned:       {TrueColour: color.RGBA{R: 238, G: 212, B: 159, A: 255}, Indexed: 223, Basic: 3},
 			ColourCodeKeyword:  {TrueColour: color.RGBA{R: 198, G: 160, B: 246, A: 255}, Indexed: 183, Basic: 5},
 			ColourCodeString:   {TrueColour: color.RGBA{R: 166, G: 218, B: 149, A: 255}, Indexed: 150, Basic: 2},
 			ColourCodeNumber:   {TrueColour: color.RGBA{R: 139, G: 213, B: 202, A: 255}, Indexed: 116, Basic: 6},

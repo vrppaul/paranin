@@ -31,11 +31,10 @@ const (
 // beside the blog's name on a terminal of 80 columns
 const leastSmallTile = 18
 
-// The marks of the brief: the rule under the address and a swatch of the design's colours; and of the career's line:
-// a role's span, the line the spans stand on, a year's tick, and the end of a company's name cut to its span
+// The marks of the brief: the rule under the address; and of the career's line: a role's span, the line the spans
+// stand on, a year's tick, and the end of a company's name cut to its span
 const (
 	briefRuleMark  = "─"
-	swatchMark     = "███"
 	spanMark       = "█"
 	careerLineMark = "─"
 	yearMark       = "╵"
@@ -158,8 +157,7 @@ func besideLines(left []line, rightStart int, right []line) []line {
 // brief is the brief as neofetch prints a system's: the address, the first way to reach the author, parted into its
 // mailbox and its host, a rule under it; the subtitle, and the place on a line of its own, as the page's brief stands
 // them; then the facts, each by its label; the primary button and the ssh command, as the page's brief stands them; the
-// author's profiles, as the page's first screen ends its brief with them; then a row of swatches of the
-// design's colours.
+// author's profiles, as the page's first screen ends its brief with them.
 func (layout layout) brief(opening briefOpening) []line {
 	lines := []line{}
 	if address := opening.address; len(address) > 0 {
@@ -175,12 +173,7 @@ func (layout layout) brief(opening briefOpening) []line {
 	button := []line{buttonLine(layout.siteWords.WriteTo)}
 	way := layout.siteWords.SSH
 	command := layout.commandBox(document.CommandFact(way.Program, way.Command.Text), 0)
-	lines = stacked(stacked(stacked(facts, button), command), layout.factBlock(document.ProfileFacts(opening.ways), 0))
-	swatches := line{}
-	for tone := range len(swatchColours()) {
-		swatches = append(swatches, tonedRun(swatchMark, kindSwatch, tone))
-	}
-	return slices.Concat(lines, blankLines(), []line{swatches})
+	return stacked(stacked(stacked(facts, button), command), layout.factBlock(document.ProfileFacts(opening.ways), 0))
 }
 
 // mailRuns are a mail as one line, parted as the mail parts: the mailbox, the at faint, the host, each keeping the

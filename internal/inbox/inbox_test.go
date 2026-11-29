@@ -52,11 +52,18 @@ const (
 	anotherBlockIPv6 = "2001:db8:1:2::1"
 )
 
-// How long the tests let a refused letter go unattempted, and how long a pruned one is waited on past an adapter's
-// longest wait
+// How long a test lets a running inbox go on until a letter is past its year and a day's prune has dropped it, and
+// how long one waits on an adapter past its longest wait
 const (
-	pastTheKeeping     = 367 * 24 * time.Hour
+	pastTheKeeping     = 368 * 24 * time.Hour
 	pastTheLongestWait = 2 * outbox.WaitCeiling
+)
+
+// A day, the interval of the prune a test holds the inbox to, and how far it keeps from the moment a prune is due, so
+// the moment of a letter and the tick of the clock never tie
+const (
+	aDay      = 24 * time.Hour
+	tieMargin = time.Hour
 )
 
 // The mode of a file its owner alone reads and writes
@@ -254,8 +261,8 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 	})
 }
 
-// A letter pruned while its adapter keeps refusing it is never attempted again.
-func TestAPrunedLetterIsNeverAttemptedAgain(test *testing.T) {
+// A letter dropped for its age while its adapter keeps refusing it is never attempted again.
+func TestADroppedLetterIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
@@ -265,15 +272,12 @@ func TestAPrunedLetterIsNeverAttemptedAgain(test *testing.T) {
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
 		time.Sleep(pastTheKeeping)
-		if err := inbox.Prune(context.Background()); err != nil {
-			test.Fatalf("Prune = %v, want nil", err)
-		}
 		attemptsBefore := len(refusing.attemptTimes())
 		time.Sleep(pastTheLongestWait)
 		stop()
 		<-ended
 		if attemptsAfter := len(refusing.attemptTimes()); attemptsAfter != attemptsBefore {
-			test.Errorf("a pruned letter was attempted %d more times, want none", attemptsAfter-attemptsBefore)
+			test.Errorf("a dropped letter was attempted %d more times, want none", attemptsAfter-attemptsBefore)
 		}
 	})
 }
@@ -291,7 +295,7 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
-		time.Sleep(pastTheKeeping)
+		time.Sleep(pastTheLongestWait)
 		stop()
 		<-ended
 		if attempts := len(refusing.attemptTimes()); attempts != 1 {
@@ -364,9 +368,9 @@ func blockFolder(test *testing.T, path string) {
 	}
 }
 
-// A prune drops each letter that came more than a year before, delivered or not, and keeps the rest and a line a
+// A start drops each letter that came more than a year before, delivered or not, and keeps the rest and a line a
 // crash cut short, which the next letter is kept after on a line of its own.
-func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
+func TestAStartDropsTheLettersOfMoreThanAYear(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler))
@@ -386,13 +390,15 @@ func TestAPruneDropsTheLettersOfMoreThanAYear(test *testing.T) {
 			test.Fatalf("Take of the newest letter = %v, want nil", err)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 1)))
-		if err := inbox.Prune(context.Background()); err != nil {
-			test.Fatalf("Prune = %v, want nil", err)
-		}
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		synctest.Wait()
+		stop()
+		<-ended
 		file, err := os.ReadFile(path)
 		lines := bytes.Split(bytes.TrimSuffix(file, []byte{lineEnd}), []byte{lineEnd})
 		if err != nil || len(lines) != 3 || !bytes.Equal(lines[1], cutShort) {
-			test.Fatalf("after a prune the file holds %q, %v; want the two letters kept and the line cut short between them", file, err)
+			test.Fatalf("after the start the file holds %q, %v; want the two letters kept and the line cut short between them", file, err)
 		}
 		moments := []time.Time{momentOf(test, lines[0]), momentOf(test, lines[2])}
 		if !moments[0].Equal(newer) || !moments[1].Equal(newest) {
@@ -497,6 +503,30 @@ func expectTaken(test *testing.T, inbox *Inbox, taken letter.Letter, client neti
 	if err := inbox.Take(context.Background(), taken, client); err != nil {
 		test.Errorf("Take = %v, want nil", err)
 	}
+}
+
+// A running inbox drops a letter once it is more than a year old, at the first day's prune past that.
+func TestARunDropsALetterAYearOldAfterADay(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		inbox := New(path, slog.New(slog.DiscardHandler))
+		start := time.Now()
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, inbox)
+		if err := inbox.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take = %v, want nil", err)
+		}
+		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(-tieMargin)))
+		if kept := keptLettersOf(test, path); len(kept) != 1 {
+			test.Fatalf("before the year is out the file holds %+v, want the letter", kept)
+		}
+		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(aDay + tieMargin)))
+		stop()
+		<-ended
+		if kept := keptLettersOf(test, path); len(kept) != 0 {
+			test.Errorf("a day past the year the file holds %+v, want no letter", kept)
+		}
+	})
 }
 
 // A letter the file does not keep costs its client no rate: once the file keeps letters again, as many as the rate

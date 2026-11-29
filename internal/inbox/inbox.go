@@ -34,6 +34,9 @@ const (
 // What the log says of a letter the file did not keep, whether it could not be encoded or not written
 const notKeptLog = "a letter was not kept"
 
+// How often Run drops the letters past their year
+const pruneInterval = 24 * time.Hour
+
 // Inbox takes letters into one file and has its adapters deliver them. A process holds one for its file, since the
 // inbox alone knows when it writes there.
 type Inbox struct {
@@ -139,15 +142,20 @@ func (inbox *Inbox) keepAndQueue(kept keptLetter) error {
 }
 
 // Run delivers the letters until the context ends: first the file's, each by the adapters it still waits for, then
-// each letter taken. A letter that waits for an adapter that does not run stays in the file. An attempt in hand when
-// the context ends is bounded by it, and the letters left stay pending. It is an error where the file cannot be read.
+// each letter taken. It drops each letter past its year at the start and then each day. A letter that waits for an
+// adapter that does not run stays in the file. An attempt in hand when the context ends is bounded by it, and the
+// letters left stay pending. It is an error where the file cannot be read.
 func (inbox *Inbox) Run(ctx context.Context) error {
+	inbox.prune(ctx)
 	pending, err := inbox.store.load(ctx)
 	if err != nil {
 		return fmt.Errorf("find the letters still to deliver: %w", err)
 	}
 	inbox.warnOfUnrun(ctx, pending)
+	var dailyPrune sync.WaitGroup
+	dailyPrune.Go(func() { inbox.pruneEachDay(ctx) })
 	inbox.outbox.Run(ctx)
+	dailyPrune.Wait()
 	return nil
 }
 
@@ -167,8 +175,24 @@ func (inbox *Inbox) warnOfUnrun(ctx context.Context, pending []keptLetter) {
 	}
 }
 
-// Prune drops from the file each letter that came longer than a year ago, delivered or not: the host calls it as it
-// starts and once a day.
-func (inbox *Inbox) Prune(ctx context.Context) error {
-	return inbox.store.rewrite(ctx, pruning{since: time.Now().AddDate(-keptYears, 0, 0)})
+// pruneEachDay prunes once a day until the context ends.
+func (inbox *Inbox) pruneEachDay(ctx context.Context) {
+	ticker := time.NewTicker(pruneInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			inbox.prune(ctx)
+		}
+	}
+}
+
+// prune drops from the file each letter that came longer than a year ago, delivered or not. A fault is logged and the
+// delivery goes on: the next day's prune tries again.
+func (inbox *Inbox) prune(ctx context.Context) {
+	if err := inbox.store.rewrite(ctx, pruning{since: time.Now().AddDate(-keptYears, 0, 0)}); err != nil {
+		inbox.logger.ErrorContext(ctx, "the old letters were not dropped", slog.Any(keyError, err))
+	}
 }

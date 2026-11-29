@@ -1,7 +1,7 @@
-// Package fixed holds what the fixtures stand at, written once for whoever reads them: the tests, through
-// internal/fixtures, and scripts/pages, which draws the fixture site for the page's own tests. It imports nothing of
-// testing, so a program may read it.
-package fixed
+// Package fixturesite holds where the fixture site stands, its folders and its day, written once for whoever reads it:
+// the tests, through internal/fixtures, and scripts/pages, which draws the fixture site for the page's own tests. It
+// imports nothing of testing, so a program may read it, and stands outside internal/fixtures, which only tests import.
+package fixturesite
 
 import "time"
 

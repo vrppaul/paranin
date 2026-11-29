@@ -11,8 +11,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/face/card"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -48,7 +48,7 @@ func TestEveryPageThatWillShowAPreviewHasACard(test *testing.T) {
 			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 			testCase.change(test, folder)
 			got := []string{}
-			for _, owned := range settledCards(fixtures.LoadedFrom(test, folder), fixed.Day()) {
+			for _, owned := range settledCards(fixtures.LoadedFrom(test, folder), fixturesite.Day()) {
 				got = append(got, owned.Path)
 			}
 			slices.Sort(got)
@@ -172,7 +172,7 @@ func TestADrawingThatChangesNoCardWritesNoFile(test *testing.T) {
 	folder := test.TempDir()
 	drawn := []drawnCard{{path: "/", picture: []byte(resumePicture)}}
 	writeTestCards(test, folder, drawn)
-	written := fixed.Day()
+	written := fixturesite.Day()
 	for _, name := range folderFiles(test, folder) {
 		if err := os.Chtimes(filepath.Join(folder, name), written, written); err != nil {
 			test.Fatalf("set the time of %s: %v", name, err)
@@ -234,7 +234,7 @@ func TestAReleaseLackingACardIsRefused(test *testing.T) {
 				test.Fatalf("LoadCards = %v, want the cards", err)
 			}
 			var missing missingCards
-			errors.As(missingCardsOf(fixtures.LoadedFrom(test, contentFolder), cards, fixed.Day()), &missing)
+			errors.As(missingCardsOf(fixtures.LoadedFrom(test, contentFolder), cards, fixturesite.Day()), &missing)
 			if !slices.Equal(missing, testCase.want) {
 				test.Errorf("the pages lacking a card = %q, want %q", missing, testCase.want)
 			}
@@ -253,7 +253,7 @@ func leavePostCardOut(test *testing.T, folder string) {
 func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
 	drawing := cardDrawing{drawer: typstDrawer(test), content: folders.Content, cards: folders.Cards}
-	drawn, err := drawing.draw(test.Context(), fixed.Day())
+	drawn, err := drawing.draw(test.Context(), fixturesite.Day())
 	if err != nil {
 		test.Fatalf("draw = %v, want the cards drawn", err)
 	}
@@ -282,7 +282,7 @@ func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
 			writeTestCards(test, cardsFolder, []drawnCard{{path: "/", picture: []byte(resumePicture)}})
 			before := folderFiles(test, cardsFolder)
 			drawing := cardDrawing{drawer: drawer, content: contentFolder, cards: cardsFolder}
-			if _, err := drawing.draw(test.Context(), fixed.Day()); err == nil || !slices.Equal(folderFiles(test, cardsFolder), before) {
+			if _, err := drawing.draw(test.Context(), fixturesite.Day()); err == nil || !slices.Equal(folderFiles(test, cardsFolder), before) {
 				test.Errorf("draw = %v, the folder holding %q; want a fault, the folder holding %q", err, folderFiles(test, cardsFolder), before)
 			}
 		})

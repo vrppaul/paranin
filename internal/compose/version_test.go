@@ -8,8 +8,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The fixture post's versions: its current one, dated by its update, and its one revision, dated by its file's name
@@ -126,7 +126,7 @@ func TestAPostNotOutServesNoOlderVersion(test *testing.T) {
 		want     []document.PostVersion
 	}{
 		{name: "a post that comes later", audience: Audience{At: fixtures.MomentOf(test, "2026-11-09T09:00+01:00"), Drafts: true}, change: fixtures.KeepFolder, want: []document.PostVersion{current}},
-		{name: "a draft", audience: Audience{At: fixed.Day(), Drafts: true}, change: fixturePostDrafted, want: nil},
+		{name: "a draft", audience: Audience{At: fixturesite.Day(), Drafts: true}, change: fixturePostDrafted, want: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

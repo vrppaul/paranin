@@ -10,8 +10,8 @@ import (
 	xhtml "golang.org/x/net/html"
 
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The tags a test finds the résumé's parts by: a list of facts, a fact's label and its value, a numbered list and its
@@ -133,7 +133,7 @@ func TestTheFirstScreenEndsWithTheLatestPosts(test *testing.T) {
 
 // daysBeforeTheTestsDay is the day a number of days before the tests' day, as a page's moment writes it.
 func daysBeforeTheTestsDay(days int) string {
-	return fixed.Day().AddDate(0, 0, -days).Format(time.DateOnly)
+	return fixturesite.Day().AddDate(0, 0, -days).Format(time.DateOnly)
 }
 
 // The brief is headed by the first way to reach the author: a link that writes to its mailbox, by the address; an

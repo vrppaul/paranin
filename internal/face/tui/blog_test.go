@@ -15,8 +15,8 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/look"
 )
 
@@ -38,7 +38,7 @@ const (
 
 // openedModel is a session on what the fixture draws, opened on the page a name reaches, of a size.
 func openedModel(test *testing.T, opening string, width, height int) Model {
-	return New(sessionDrawing(fixtures.LoadedContent(test), false), opening, width, height, fixed.Day())
+	return New(sessionDrawing(fixtures.LoadedContent(test), false), opening, width, height, fixturesite.Day())
 }
 
 // A session opens on the page of the blog its SSH user's name reaches (D26): the blog's list by blog, a post by its
@@ -108,11 +108,11 @@ func TestASessionWithNoListOpensAPostAlone(test *testing.T) {
 		model Model
 		holds []string
 	}{
-		{name: "a post, closed", model: pressed(test, New(drawing, "blog/1", commonWidth, commonHeight, fixed.Day()), "q"), holds: []string{resumeOpened}},
-		{name: "a name of no page", model: New(drawing, "blog/9", commonWidth, commonHeight, fixed.Day()), holds: []string{resumeOpened, `E447: Can't find file "blog/9" in path`}},
+		{name: "a post, closed", model: pressed(test, New(drawing, "blog/1", commonWidth, commonHeight, fixturesite.Day()), "q"), holds: []string{resumeOpened}},
+		{name: "a name of no page", model: New(drawing, "blog/9", commonWidth, commonHeight, fixturesite.Day()), holds: []string{resumeOpened, `E447: Can't find file "blog/9" in path`}},
 		{
 			name:  "the list it does not hold",
-			model: commanded(test, New(drawing, "", commonWidth, commonHeight, fixed.Day()), "e blog"),
+			model: commanded(test, New(drawing, "", commonWidth, commonHeight, fixturesite.Day()), "e blog"),
 			holds: []string{resumeOpened, `E447: Can't find file "blog" in path`},
 		},
 	}
@@ -254,7 +254,7 @@ func contentWith(test *testing.T, files ...fixtureFile) *content.Snapshot {
 // whole again; another tag's filters the list anew. :e opens the list filtered by a tag, by the name a terminal reaches
 // it by.
 func TestATagsPlaceFiltersTheList(test *testing.T) {
-	list := New(sessionDrawing(contentWith(test, secondPost()), false), "blog", commonWidth, tallHeight, fixed.Day())
+	list := New(sessionDrawing(contentWith(test, secondPost()), false), "blog", commonWidth, tallHeight, fixturesite.Day())
 	cases := []struct {
 		name     string
 		commands []string
@@ -501,7 +501,7 @@ func TestTheBlogsSessionReadsOneLanguage(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := New(sessionDrawing(contentWith(test, testCase.files...), false), testCase.user, commonWidth, tallHeight, fixed.Day())
+			model := New(sessionDrawing(contentWith(test, testCase.files...), false), testCase.user, commonWidth, tallHeight, fixturesite.Day())
 			for _, text := range testCase.commands {
 				model = commanded(test, model, text)
 			}
@@ -707,7 +707,7 @@ func TestTheKeysGoFromLinkToLink(test *testing.T) {
 	for _, terminal := range terminals {
 		for _, testCase := range cases {
 			test.Run(terminal.name+"/"+testCase.name, func(test *testing.T) {
-				list := commanded(test, New(drawing, "blog", terminal.width, terminal.height, fixed.Day()), testCase.opening)
+				list := commanded(test, New(drawing, "blog", terminal.width, terminal.height, fixturesite.Day()), testCase.opening)
 				screen := screenOf(test, pressed(test, list, testCase.keys...))
 				if footer := footerOf(screen); !strings.Contains(footer, testCase.footer) {
 					test.Errorf("after :%s and %q the footer = %q, want %q", testCase.opening, testCase.keys, footer, testCase.footer)
@@ -905,7 +905,7 @@ func TestATranslationIsWrittenInItsLanguagesWords(test *testing.T) {
 
 // A draft, as its author reads it, says it is a draft where a post out says the day of the version read.
 func TestADraftsPageIsMarkedAsADraft(test *testing.T) {
-	model := New(sessionDrawing(fixtures.LoadedContent(test), true), "blog/2", commonWidth, tallHeight, fixed.Day())
+	model := New(sessionDrawing(fixtures.LoadedContent(test), true), "blog/2", commonWidth, tallHeight, fixturesite.Day())
 	if read, want := readRows(aboveTheFooter(screenOf(test, model))), "version draft"; !strings.Contains(read, want) {
 		test.Errorf("the draft =\n%s\nwant %q on it", read, want)
 	}

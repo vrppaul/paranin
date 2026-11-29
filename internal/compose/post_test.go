@@ -16,8 +16,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The fixture's post of every kind of block, and its draft, whose file a case writes over with a post of its own,
@@ -291,8 +291,8 @@ func TestThePicturesServedAreThePostsServed(test *testing.T) {
 		at     time.Time
 		want   []document.File
 	}{
-		{name: "a published post's", status: content.StatusPublished, at: fixed.Day(), want: []document.File{fixtureMargin, sampleMargin}},
-		{name: "a draft's", status: content.StatusDraft, at: fixed.Day(), want: []document.File{fixtureMargin}},
+		{name: "a published post's", status: content.StatusPublished, at: fixturesite.Day(), want: []document.File{fixtureMargin, sampleMargin}},
+		{name: "a draft's", status: content.StatusDraft, at: fixturesite.Day(), want: []document.File{fixtureMargin}},
 		{name: "a published post's, read before both come out", status: content.StatusPublished, at: fixtures.MomentOf(test, sampleMoment).Add(-time.Minute), want: []document.File{}},
 	}
 	for _, testCase := range cases {
@@ -786,7 +786,7 @@ func TestADraftsHeadIsMarkedAsADraft(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: "+string(testCase.status)+"\n---\nIts text.\n")
-			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixed.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
+			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
 			if got, want := fmt.Sprint(head.Version), fmt.Sprint(testCase.want); got != want {
 				test.Errorf("the version of %s = %s, want %s", testCase.name, got, want)
 			}
@@ -810,7 +810,7 @@ func TestAPostsTagsLeadToTheListWhereTheListsNameThePost(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"tags: [tools]\nstatus: "+string(testCase.status)+"\n---\nIts text.\n")
-			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixed.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
+			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
 			want := []document.Filter{{Tag: "tools", Page: testCase.leads, Current: false, WayOut: ""}}
 			if !reflect.DeepEqual(head.Filters, want) {
 				test.Errorf("the filters of %s = %+v, want %+v", testCase.name, head.Filters, want)
@@ -879,7 +879,7 @@ func withSamplePost(test *testing.T, text string, pictures ...samplePicture) *co
 
 // publicOnTheDay is the public reading the site on the tests' day, after every post a case dates has come out.
 func publicOnTheDay() Audience {
-	return Audience{At: fixed.Day(), Drafts: false}
+	return Audience{At: fixturesite.Day(), Drafts: false}
 }
 
 // postNamed is the document of the post of a slug among the posts compose made.

@@ -1053,6 +1053,7 @@ internal/content/        # the content folder: load, check; a post's markdown pa
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
+internal/fixturesite/    # where the fixture site stands, its folders and its day, read by the fixtures and by scripts/pages
 scripts/tokens/          # the generator of internal/look, the page's tokens.css and the cards' tokens.typ, and its check
 scripts/typst/           # Typst at the version face/card pins, its download held to its sha256
 scripts/pages/           # the fixture site's pages as the server draws them, for the page's own tests

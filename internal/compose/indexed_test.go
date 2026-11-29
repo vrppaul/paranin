@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/fixed"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
@@ -21,7 +21,7 @@ func TestTheSiteNamesEachPageIndexedByItsDay(test *testing.T) {
 		{slug: "fresh", id: 3, status: "published", published: "2026-11-11T09:00+01:00", tags: ""},
 		{slug: "hidden", id: 4, status: "unlisted", published: later, tags: ""},
 	}
-	site := SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), Audience{At: fixed.Day(), Drafts: true})
+	site := SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), Audience{At: fixturesite.Day(), Drafts: true})
 	seen := map[string][]string{}
 	for _, indexed := range site.IndexedPages() {
 		path := routes.Path(indexed.Page, routes.FormatChosen)

@@ -231,7 +231,7 @@ linters:
           files:
             - "$all"
           deny:
-            - pkg: github.com/vrppaul/paranin/internal/fixtures
+            - pkg: github.com/vrppaul/paranin/internal/fixtures$
               desc: fixtures is the tests' way to the shared fixtures; only a _test.go file imports it
         # A part outside internal would be held by none of the rules above
         every-part-inside-internal:

@@ -7,8 +7,8 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The fixture's post, its folder and its file, and where it says it is published
@@ -148,7 +148,7 @@ func TestASiteHasACardForEachPageAPreviewShows(test *testing.T) {
 
 // siteOf is the site of a snapshot as it is read on the tests' day, by the public, or by its author with the drafts.
 func siteOf(snapshot *content.Snapshot, drafts bool) compose.Site {
-	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixed.Day(), Drafts: drafts})
+	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: drafts})
 }
 
 // unlistedCopy is a copy of the fixture content whose post is unlisted.

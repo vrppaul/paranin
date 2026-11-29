@@ -10,8 +10,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The fixture's series, by its name and its title, which a case writes over with a series of its own; and how a case
@@ -165,7 +165,7 @@ func TestAPostShowsItsSeriesPartByPart(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withPostsAndSeries(test, testCase.posts, fixtureSeriesOf(testCase.series, testCase.toCome))
-			series := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixed.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Series
+			series := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Series
 			if got := seenParts(series); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the series of %q = %+v, want %+v", testCase.read, got, testCase.want)
 			}
@@ -305,7 +305,7 @@ func TestAPostLeadsToThePostsBesideThePost(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withPostsAndSeries(test, testCase.posts, fixtureSeriesOf(testCase.series, testCase.toCome))
-			neighbours := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixed.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Neighbours
+			neighbours := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Neighbours
 			before, after := seenNeighbourOf(neighbours.Before), seenNeighbourOf(neighbours.After)
 			if !reflect.DeepEqual(before, testCase.before) || !reflect.DeepEqual(after, testCase.after) {
 				test.Errorf("the neighbours of %q = %+v and %+v, want %+v and %+v", testCase.read, before, after, testCase.before, testCase.after)

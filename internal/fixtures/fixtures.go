@@ -16,7 +16,7 @@ import (
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
@@ -31,7 +31,7 @@ const (
 // ContentFolder is the folder of the fixture content: a profile, the site's words, a post published and a draft, and
 // a series.
 func ContentFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), fixed.ContentFolder)
+	return filepath.Join(moduleRoot(test), fixturesite.ContentFolder)
 }
 
 // BuildFolder is the folder of the build's fixture: a manifest naming the site's entry, the chunks it imports, two
@@ -39,14 +39,14 @@ func ContentFolder(test *testing.T) string {
 // lazily; the file each was built into, with the stylesheets each imports and a font the entry's stylesheet loads; and
 // the widget's props' schema, as the build writes it from web/tests/widgets/ReadingPace.props.ts.
 func BuildFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), fixed.BuildFolder)
+	return filepath.Join(moduleRoot(test), fixturesite.BuildFolder)
 }
 
 // CardsFolder is the folder of the cards' fixture: a manifest naming a card of each page of the fixture content that a
 // preview shows, at the fixture's day and after, the résumé's a file of its own and every other page's one file they
 // share; and a file the manifest names not.
 func CardsFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), fixed.CardsFolder)
+	return filepath.Join(moduleRoot(test), fixturesite.CardsFolder)
 }
 
 // InModule is a path from the module's root made whole, for a test that reads a folder of the repository itself, as the
@@ -88,7 +88,7 @@ func LatestPost(slug string, daysBefore int) document.LatestPost {
 		Title: []document.Span{document.Text{Text: slug}}, Lead: nil, Part: nil, Series: nil,
 		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil,
 	}
-	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: fixed.Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
+	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: fixturesite.Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
 }
 
 // TabPhrases are the phrases of a document a face that shows it tab by tab (document.TabsOf) must show, as the page

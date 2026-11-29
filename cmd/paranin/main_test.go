@@ -11,8 +11,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -183,15 +183,15 @@ func TestARevisionIsTakenOfAPostOutAlone(test *testing.T) {
 		moment  time.Time
 		written bool
 	}{
-		{name: "a post out", post: out, before: fixtures.KeepFolder, moment: fixed.Day(), written: true},
-		{name: "a translation out", post: out.InLanguage(translationLanguage), before: fixtures.KeepFolder, moment: fixed.Day(), written: true},
-		{name: "a draft", post: document.PostPage(draftSlug), before: fixtures.KeepFolder, moment: fixed.Day(), written: false},
+		{name: "a post out", post: out, before: fixtures.KeepFolder, moment: fixturesite.Day(), written: true},
+		{name: "a translation out", post: out.InLanguage(translationLanguage), before: fixtures.KeepFolder, moment: fixturesite.Day(), written: true},
+		{name: "a draft", post: document.PostPage(draftSlug), before: fixtures.KeepFolder, moment: fixturesite.Day(), written: false},
 		{name: "a draft dated before the moment", post: document.PostPage(draftSlug), before: func(test *testing.T, folder string) {
 			fixtures.ReplaceIn(test, folder, draftFile, draftStatus, draftDatedText)
-		}, moment: fixed.Day(), written: false},
-		{name: "no post", post: document.PostPage("no-such-post"), before: fixtures.KeepFolder, moment: fixed.Day(), written: false},
-		{name: "a post in a language it has no translation in", post: document.PostPage(draftSlug).InLanguage(translationLanguage), before: fixtures.KeepFolder, moment: fixed.Day(), written: false},
-		{name: "its version taken that day", post: out, before: revisedOnTheDay, moment: fixed.Day(), written: false},
+		}, moment: fixturesite.Day(), written: false},
+		{name: "no post", post: document.PostPage("no-such-post"), before: fixtures.KeepFolder, moment: fixturesite.Day(), written: false},
+		{name: "a post in a language it has no translation in", post: document.PostPage(draftSlug).InLanguage(translationLanguage), before: fixtures.KeepFolder, moment: fixturesite.Day(), written: false},
+		{name: "its version taken that day", post: out, before: revisedOnTheDay, moment: fixturesite.Day(), written: false},
 		{name: "on its version's day", post: out, before: fixtures.KeepFolder, moment: fixtures.MomentOf(test, onTheVersionsDay), written: false},
 	}
 	for _, testCase := range cases {
@@ -226,7 +226,7 @@ func TestARevisionThereAlreadyIsKept(test *testing.T) {
 	if !found || err != nil {
 		test.Fatalf("read the post %q of the fixture: found %t, %v", postOut, found, err)
 	}
-	if err := saveRevision(folder, post, content.RevisionFile{Path: revisionTaken, Text: []byte("another")}, fixed.Day()); err == nil {
+	if err := saveRevision(folder, post, content.RevisionFile{Path: revisionTaken, Text: []byte("another")}, fixturesite.Day()); err == nil {
 		test.Errorf("saveRevision over %s = nil, want a fault", revisionTaken)
 	}
 	if written, err := os.ReadFile(filepath.Join(folder, revisionTaken)); err != nil || string(written) != kept {
@@ -240,7 +240,7 @@ func TestARevisionThereAlreadyIsKept(test *testing.T) {
 // revisedOnTheDay takes a revision of the fixture's post out on the tests' day.
 func revisedOnTheDay(test *testing.T, folder string) {
 	test.Helper()
-	if written, err := reviseAt(folder, document.PostPage(postOut), fixed.Day()); err != nil || written != revisionTaken {
+	if written, err := reviseAt(folder, document.PostPage(postOut), fixturesite.Day()); err != nil || written != revisionTaken {
 		test.Fatalf("reviseAt(%q) = %q, %v; want %q", postOut, written, err, revisionTaken)
 	}
 }

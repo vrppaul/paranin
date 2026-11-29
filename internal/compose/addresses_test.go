@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/content"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // How a case writes a post of its own, its file and the moment it is dated, and the catalogue's word a case retitles a
@@ -85,7 +85,7 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 				test.Fatalf("load the fixture changed: %v", err)
 			}
 			var clashes AddressClashes
-			errors.As(Check(snapshot, fixed.Day()), &clashes)
+			errors.As(Check(snapshot, fixturesite.Day()), &clashes)
 			paths := []string{}
 			for _, clash := range clashes {
 				paths = append(paths, clash.Path)
@@ -167,7 +167,7 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 				test.Fatalf("load the fixture with the body %q: %v", testCase.body, err)
 			}
 			var faults content.Faults
-			errors.As(Check(snapshot, fixed.Day()), &faults)
+			errors.As(Check(snapshot, fixturesite.Day()), &faults)
 			got := []faultSpot{}
 			for _, fault := range faults {
 				got = append(got, faultSpot{file: fault.File, line: fault.Line, kind: fault.Kind})

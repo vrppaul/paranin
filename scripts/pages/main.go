@@ -2,6 +2,9 @@
 // real server answers a browser, for the page's own tests (web/tests): its controllers run over markup the HTML face
 // draws, never over a copy kept in git. Vitest's global setup runs it once for each run.
 //
+// It draws at the real clock, as the server reads it: only the career line moves with the calendar, which no test
+// reads.
+//
 // Its usage, from the repository's root:
 //
 //	go run ./scripts/pages <folder> <path>...
@@ -26,7 +29,7 @@ import (
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
-	"github.com/vrppaul/paranin/internal/fixed"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -107,9 +110,9 @@ func drawPages(folder string, paths []string) (err error) {
 // fixtureServer is the site's server over a release of the fixture folders, its content held to the fixture's day and
 // its cards to nothing.
 func fixtureServer() (*web.Server, error) {
-	folders := release.Folders{Content: fixed.ContentFolder, Build: fixed.BuildFolder, Cards: fixed.CardsFolder}
+	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
 	checks := release.Checks{
-		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, fixed.Day()) },
+		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, fixturesite.Day()) },
 		Cards:   func(*content.Snapshot, *assets.Cards) error { return nil },
 	}
 	store, err := release.Open(folders, checks)

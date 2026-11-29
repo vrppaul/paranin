@@ -8,8 +8,8 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/fixed"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
 // The fixture's Russian translation, and the language it is in
@@ -105,7 +105,7 @@ func TestAPostsSwitchOffersEachLanguageTheListsNameThePostIn(test *testing.T) {
 	}{
 		{name: "published and updated", status: translationStatus + "\nupdated: 2026-11-16", audience: publicOnTheDay(), wantOriginal: bothFromEnglish, wantOwn: []document.Language{english, russianRead}},
 		{name: "unlisted", status: "status: unlisted", audience: publicOnTheDay(), wantOriginal: nil, wantOwn: []document.Language{english, russianRead}},
-		{name: "a draft its author reads", status: "status: draft", audience: Audience{At: fixed.Day(), Drafts: true}, wantOriginal: nil, wantOwn: []document.Language{english, russianRead}},
+		{name: "a draft its author reads", status: "status: draft", audience: Audience{At: fixturesite.Day(), Drafts: true}, wantOriginal: nil, wantOwn: []document.Language{english, russianRead}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

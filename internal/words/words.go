@@ -182,7 +182,10 @@ func Decode(tag string, document *yaml.Node) (Words, Faults) {
 		faults = append(faults, Fault{Field: "", Line: 0, Kind: FaultUnknownLanguage, Problem: fmt.Sprintf(unknownLanguage, tag)})
 	}
 	fields := fieldsOf(&words)
-	written := writtenKeys(document)
+	written, again := writtenKeys(document)
+	for _, pair := range again {
+		faults = append(faults, Fault{Field: pair.name, Line: pair.key.Line, Kind: FaultNamedTwice, Problem: namedTwiceProblem})
+	}
 	for _, pair := range written {
 		field, isWord := fields[pair.name]
 		if !isWord {
@@ -211,25 +214,30 @@ type keyPair struct {
 	value *yaml.Node
 }
 
-// writtenKeys are the keys a catalogue's document writes and their values, in the order written; none where the
-// document is no mapping.
-func writtenKeys(document *yaml.Node) []keyPair {
+// writtenKeys are the keys a catalogue's mapping writes and their values, in the order written, each name once; and
+// each key written again under a name already seen, which stands for nothing. None where it is no mapping.
+func writtenKeys(document *yaml.Node) (written, again []keyPair) {
 	mapping := document
 	if mapping != nil && mapping.Kind == yaml.DocumentNode && len(mapping.Content) > 0 {
 		mapping = mapping.Content[0]
 	}
-	pairs := []keyPair{}
+	written, again = []keyPair{}, []keyPair{}
 	if mapping == nil || mapping.Kind != yaml.MappingNode {
-		return pairs
+		return written, again
 	}
 	for index := 0; index+1 < len(mapping.Content); index += pairStep {
 		key := mapping.Content[index]
 		name := key.Value
 		// a key that decodes as no text keeps the name it is written with
 		_ = key.Decode(&name)
-		pairs = append(pairs, keyPair{name: name, key: key, value: mapping.Content[index+1]})
+		pair := keyPair{name: name, key: key, value: mapping.Content[index+1]}
+		if isWritten(written, name) {
+			again = append(again, pair)
+			continue
+		}
+		written = append(written, pair)
 	}
-	return pairs
+	return written, again
 }
 
 // How far a mapping's content steps from one key to the next: a key, then its value

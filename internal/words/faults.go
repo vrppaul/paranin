@@ -35,6 +35,8 @@ const (
 	FaultUnknownLanguage
 	// FaultPlaceCount is a phrase, or a form of a count, whose places its values do not fill
 	FaultPlaceCount
+	// FaultNamedTwice is a word, or a form of a count, written again under a key written already
+	FaultNamedTwice
 )
 
 // What a fault says is wrong, as a person editing the catalogue reads it
@@ -42,6 +44,7 @@ const (
 	emptyProblem       = "is empty"
 	lineProblem        = "holds more than one line"
 	unknownWordProblem = "is no word of the site"
+	namedTwiceProblem  = "is written already: the catalogue writes each key once"
 	placeProblem       = "%q writes its place, %s, %d times, where its values ask for %d"
 	textProblem        = "is no text: a word or a phrase of the site is written as one"
 	formsProblem       = "is no count: a count is written in each form its language gives a whole number, %s, a text under each"

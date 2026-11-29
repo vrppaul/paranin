@@ -92,5 +92,6 @@ func wordFaultKinds() map[words.FaultKind]FaultKind {
 		words.FaultNotTheMonths:    FaultNotTheMonths,
 		words.FaultUnknownLanguage: FaultUnknownLanguage,
 		words.FaultPlaceCount:      FaultPlaceCount,
+		words.FaultNamedTwice:      FaultNamedTwice,
 	}
 }

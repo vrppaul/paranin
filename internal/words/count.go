@@ -77,7 +77,11 @@ func (count *counted) decode(node *yaml.Node, places int) error {
 		return refusals{{within: "", line: 0, kind: FaultNotACount, problem: fmt.Sprintf(formsProblem, formNames(pluralForms()))}}
 	}
 	refused := refusals{}
-	for _, pair := range writtenKeys(node) {
+	written, again := writtenKeys(node)
+	for _, pair := range again {
+		refused = append(refused, refusal{within: formPlace(pair.name), line: pair.key.Line, kind: FaultNamedTwice, problem: namedTwiceProblem})
+	}
+	for _, pair := range written {
 		within := formPlace(pair.name)
 		form, isNamed := pluralFormNamed(pair.name)
 		var text string

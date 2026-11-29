@@ -391,6 +391,11 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 		{name: "a word left out", file: wordsFile(english), original: "experience: Experience\n", replacement: "", field: "experience", kind: FaultEmpty},
 		{name: "a word left out of a translation's words", file: wordsFile("ru"), original: "experience: Опыт\n", replacement: "", field: "experience", kind: FaultEmpty},
 		{name: "a word the site has not", file: wordsFile(english), original: "about: About", replacement: "about: About\nsummary: Summary", field: "summary", kind: FaultUnknownWord},
+		{name: "a word written twice", file: wordsFile(english), original: "about: About", replacement: "about: About\nabout: About", field: "about", kind: FaultNamedTwice},
+		{
+			name: "a count's form written twice", file: wordsFile(english), original: `  one: "{} post"`, replacement: "  one: \"{} post\"\n  one: \"{} post\"",
+			field: "posts_count.one", kind: FaultNamedTwice,
+		},
 		{name: "a phrase with no place for its value", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: "copied_command: Copied", field: "copied_command", kind: FaultPlaceCount},
 		{name: "a phrase with two places", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: `copied_command: "Copied {} {}"`, field: "copied_command", kind: FaultPlaceCount},
 		{name: "a phrase of two values with one place", file: wordsFile(english), original: `part_of: "{} of {}"`, replacement: `part_of: "{} of"`, field: "part_of", kind: FaultPlaceCount},

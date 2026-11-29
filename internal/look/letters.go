@@ -12,7 +12,7 @@ const (
 	glyphSpace = " "
 )
 
-// BannerLineGap is the rows of nothing between two lines of a banner, in every face that draws one.
+// BannerLineGap is the blank rows between two lines of a banner, in every face that draws one.
 const BannerLineGap = 1
 
 // The half blocks a glyph's cell is made of: the upper half, the lower, both; and the halves a row of cells holds
@@ -142,7 +142,7 @@ const (
 	cursorHalves = 1
 )
 
-// Draw is texts in the font as a drawing, a row of nothing between two; not drawn where the font does not draw every
+// Draw is texts in the font as a drawing, a blank row between two; not drawn where the font does not draw every
 // letter of them.
 func (font Font) Draw(texts []string) (Drawing, bool) {
 	banner := font.Banner(texts)
@@ -213,7 +213,7 @@ func halfRowRectangles(filled []bool, halfRow int) []Rectangle {
 }
 
 // halfRows are a banner's cells as half rows, top to bottom, each a column's half filled or empty, two empty half rows
-// for each row of nothing between two of its lines: the glyphs' ▀, ▄ and █ read as what they fill.
+// for each blank row between two of its lines: the glyphs' ▀, ▄ and █ read as what they fill.
 func halfRows(banner [][]string) [][]bool {
 	halves := [][]bool{}
 	for index, rows := range banner {

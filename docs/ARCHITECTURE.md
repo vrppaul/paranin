@@ -1055,6 +1055,7 @@ internal/assets/         # the page's build and the cards: each folder's manifes
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 scripts/tokens/          # the generator of internal/look, the page's tokens.css and the cards' tokens.typ, and its check
 scripts/typst/           # Typst at the version face/card pins, its download held to its sha256
+scripts/pages/           # the fixture site's pages as the server draws them, for the page's own tests
 scripts/templates/       # templ's format and generated Go, checked or written
 scripts/coderules/       # the code rules no linter here holds
 scripts/check_instruction_files.py  # claude-review's gate of the instruction files

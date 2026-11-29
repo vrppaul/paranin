@@ -150,8 +150,8 @@ there, and the previews looked at in LinkedIn's Post Inspector.
 - A preview, once the site is served, in [LinkedIn's Post Inspector](https://www.linkedin.com/post-inspector/).
 - Each kind of page by Lighthouse's SEO audit, against the server run locally.
 - Where it is at hand, a second look by [Front-End Checklist](https://frontendchecklist.io/rules/seo)'s MCP (owner,
-  2026-11-24), `review_code` over a page the server draws: a finding is weighed against this model, since some are not faults
-  here (a page with no `robots` line is indexed, as it should be).
+  2026-11-24), `review_code` over a page the server draws: a finding is weighed against this model, since some are
+  not faults here (a page with no `robots` line is indexed, as it should be).
 
 ## What stands and what is to build
 

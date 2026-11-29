@@ -48,7 +48,7 @@ func (writer PageWriter) tabPart(kind document.PageKind, title []document.Span, 
 // line, which runs to the day.
 func partsOf(briefed *document.Briefed, today time.Time) resumeParts {
 	return resumeParts{
-		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(), profiles: document.ProfilesOf(briefed.Ways),
+		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(), profiles: document.ProfilesOf(briefed.OtherWays()),
 		career: careerDrawingOf(document.CareerOf(briefed.Roles, today)),
 	}
 }

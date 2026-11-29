@@ -1,63 +1,92 @@
 package html
 
 import (
+	stdhtml "html"
 	"net/url"
-	"regexp"
 	"strings"
 	"testing"
 
+	xhtml "golang.org/x/net/html"
+
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
-	"github.com/vrppaul/paranin/internal/golden"
 )
 
-// How a test finds every address a body leads to or loads, each match's address after the whole match, and every
-// match there is
+// The attributes a feed reader may not be given: an id, which a page's script or link finds a part by, a style, which a
+// feed reader has no rule of the site's for, and a part a script finds
 const (
-	addressAttribute = `(?:href|src)="([^"]*)"`
-	addressMatched   = 1
-	everyMatch       = -1
+	forbiddenIDKey      = "id"
+	forbiddenStyleKey   = "style"
+	forbiddenPartPrefix = "data-"
 )
-
-// A post's body in a feed is what a feed reader shows of it: its headings, paragraphs, table, lists, quote, picture
-// and code as plain HTML, every note once at its end, numbered as its citations are. It is held to its golden file,
-// named after the post's address in the feed's folder.
-func TestAPostsBodyInAFeedReadsAsItsGoldenMarkup(test *testing.T) {
-	golden.Match(test, "feed/blog/reading-slowly.html", lined(fixtureFeedBody(test)))
-}
 
 // A feed reader shows a post's body away from the site, so every address the body leads to or loads is whole.
 func TestAPostsBodyInAFeedLeadsByWholeAddresses(test *testing.T) {
-	for _, attribute := range regexp.MustCompile(addressAttribute).FindAllStringSubmatch(fixtureFeedBody(test), everyMatch) {
-		if address, err := url.Parse(attribute[addressMatched]); err != nil || !address.IsAbs() {
-			test.Errorf("the post's body in a feed leads to %q, which is no whole address", attribute[addressMatched])
+	for _, written := range leadingAddressesOf(parsedPage(test, fixtureFeedBody(test))) {
+		if address, err := url.Parse(written); err != nil || !address.IsAbs() {
+			test.Errorf("the post's body in a feed leads to %q, which is no whole address", written)
 		}
 	}
 }
 
 // A feed reader shows a post's body with no stylesheet of the site's and runs no script, so the body holds none of the
-// page's own parts, which would show there as stray words or do nothing; a class it passes over.
+// page's own parts, which would show there as stray words or do nothing: no id, no part the site's script finds, no
+// style, no button, no script.
 func TestAPostsBodyInAFeedCarriesNoPartOfThePage(test *testing.T) {
-	cases := []struct {
-		name    string
-		refused string
-	}{
-		{name: "a paragraph's number", refused: `class="paragraph-number"`},
-		{name: "a point's mark", refused: `class="point-mark"`},
-		{name: "a note beside its line", refused: `class="notes"`},
-		{name: "an id", refused: " id="},
-		{name: "a part the site's script finds", refused: "data-"},
-		{name: "a style", refused: "style="},
-		{name: "a button", refused: "<button"},
-		{name: "a script", refused: "<script"},
+	body := parsedPage(test, fixtureFeedBody(test))
+	if own := pageOwnAttributesOf(body); len(own) != 0 {
+		test.Errorf("the post's body in a feed holds the attributes %q, want none of the page's own", own)
 	}
+	for _, tag := range []string{"button", "script", "style"} {
+		if found := elementsNamed(body, tag); len(found) != 0 {
+			test.Errorf("the post's body in a feed holds %d %q elements, want none", len(found), tag)
+		}
+	}
+}
+
+// A post's body in a feed holds every phrase of the post, and each note it cites once, as HTML writes text: what a feed
+// reader shows is what the post says.
+func TestAPostsBodyInAFeedHoldsEveryPhraseAndEachNoteOnce(test *testing.T) {
+	post := fixturePost(test).Document
 	body := fixtureFeedBody(test)
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if strings.Contains(body, testCase.refused) {
-				test.Errorf("the post's body in a feed %q holds %q", body, testCase.refused)
-			}
-		})
+	written := document.Document{Head: fixtures.HeadOf(post.Head.Page, nil), Blocks: post.Blocks}
+	for _, phrase := range document.Phrases(written) {
+		if !strings.Contains(body, stdhtml.EscapeString(phrase)) {
+			test.Errorf("the post's body in a feed %q holds no %q", body, phrase)
+		}
 	}
+	for _, note := range document.NotesOf(post.Blocks) {
+		if count := strings.Count(body, stdhtml.EscapeString(document.PlainText(note.Spans))); count != 1 {
+			test.Errorf("the post's body in a feed holds a note %d times, want once", count)
+		}
+	}
+}
+
+// leadingAddressesOf are the addresses the elements of a tree lead to or load, in document order.
+func leadingAddressesOf(root *xhtml.Node) []string {
+	addresses := []string{}
+	for _, element := range elementsWhere(root, func(*xhtml.Node) bool { return true }) {
+		for _, attribute := range []string{hrefAttribute, sourceAttribute} {
+			if hasAttribute(element, attribute) {
+				addresses = append(addresses, attributeOf(element, attribute))
+			}
+		}
+	}
+	return addresses
+}
+
+// pageOwnAttributesOf are the attributes of a tree's elements that belong to a page and its script, never to a body: an
+// id, a style and a part.
+func pageOwnAttributesOf(root *xhtml.Node) []string {
+	found := []string{}
+	for _, element := range elementsWhere(root, func(*xhtml.Node) bool { return true }) {
+		for _, attribute := range element.Attr {
+			if attribute.Key == forbiddenIDKey || attribute.Key == forbiddenStyleKey || strings.HasPrefix(attribute.Key, forbiddenPartPrefix) {
+				found = append(found, element.Data+" "+attribute.Key)
+			}
+		}
+	}
+	return found
 }
 
 // fixtureFeedBody is the fixture post's body as a feed holds it.

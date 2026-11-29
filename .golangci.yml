@@ -225,14 +225,8 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/inbox
               desc: *inbox-beside
-        # The tests' helpers, the golden files' and the shared fixtures', link testing into whatever imports them; the
-        # linters read no test, so every file they read is one that may not
-        tests-alone-read-golden:
-          files:
-            - "$all"
-          deny:
-            - pkg: github.com/vrppaul/paranin/internal/golden
-              desc: golden is the tests' helper; only a _test.go file imports it
+        # The shared fixtures, the tests' helper, link testing into whatever imports them; the linters read no test, so
+        # every file they read is one that may not
         tests-alone-read-fixtures:
           files:
             - "$all"

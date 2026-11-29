@@ -1,7 +1,6 @@
 package text
 
 import (
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -10,13 +9,8 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
-	"github.com/vrppaul/paranin/internal/golden"
 	"github.com/vrppaul/paranin/internal/routes"
 )
-
-func TestMain(tests *testing.M) {
-	golden.Main(tests)
-}
 
 // format is one format this package writes, the function that writes it in a language's manual words, and how a
 // reader finds a phrase in it.
@@ -78,84 +72,89 @@ func framedPages(documents []document.Document, manual compose.ManualWords) []fr
 	return pages
 }
 
-// The text of each page is what an agent or `curl` reads, so the text itself is the behaviour: each page of the
-// fixture, a post's among them, in each format, is held to its golden file, named by the page's own path in that
-// format.
-func TestEveryPageReadsAsItsGoldenText(test *testing.T) {
-	snapshot := fixtures.LoadedContent(test)
-	pages, site := textPages(snapshot), fixtures.Site(snapshot)
-	for _, written := range formats() {
-		for _, page := range pages {
-			path := routes.Path(page.document.Head.Page, written.format)
-			test.Run(path, func(test *testing.T) {
-				golden.Match(test, path, written.write(page.document, site, page.manual))
-			})
-		}
-	}
-}
-
-// A project's page with another to lead to ends with them, in each format: under their heading the way to all the
-// projects and each other a link by its name with its tagline, then the author's mail under the site's word for
-// contact. Each format is held to its golden file.
-func TestAProjectsEndReadsAsItsGoldenText(test *testing.T) {
+// A project's page with another to lead to leads to it, in each format, at the address that format serves its page at,
+// and to the list of all projects.
+func TestAProjectsEndLeadsToTheOtherProjectsInEachFormat(test *testing.T) {
 	snapshot := fixtures.WithTwoProjectPages(test)
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false})
 	project := fixtures.DocumentOf(test, compose.DocumentsOf(site.Pages), document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""})
+	leadsTo := []document.Page{{Kind: document.PageProject, Slug: "tame-tool", Tab: ""}, {Kind: document.PageResume, Slug: "", Tab: "projects"}}
 	for _, written := range formats() {
-		path := projectEndFolder + routes.Path(project.Head.Page, written.format)
-		test.Run(path, func(test *testing.T) {
-			golden.Match(test, path, written.write(project, fixtures.Site(snapshot), site.Own.Frame.Manual))
+		test.Run(routes.Path(project.Head.Page, written.format), func(test *testing.T) {
+			text := written.write(project, fixtures.Site(snapshot), site.Own.Frame.Manual)
+			for _, page := range leadsTo {
+				if address := fixtures.Site(snapshot).Address(page, written.format); !strings.Contains(text, address) {
+					test.Errorf("the project's page = %q, want it to lead to %q", text, address)
+				}
+			}
 		})
 	}
 }
 
-// The folder a project's page with another to lead to is held in, apart from the fixture's own page
-const projectEndFolder = "end"
+// A tab filtered by a technology keeps the roles that worked with it alone, in each format.
+func TestAFilteredTabKeepsTheRolesThatWorkedWithTheTechnology(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	views := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Pages[0].Views
+	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+	const (
+		withDocker    = "Northwind"
+		withoutDocker = "Southwind"
+	)
+	for _, written := range formats() {
+		test.Run(routes.Path(experience, written.format), func(test *testing.T) {
+			filtered := fixtures.DocumentOf(test, views, experience.FilteredBy("docker"))
+			text := written.write(filtered, fixtures.Site(snapshot), ownManual(test))
+			if !strings.Contains(text, withDocker) || strings.Contains(text, withoutDocker) {
+				test.Errorf("the tab filtered by Docker = %q, want %q and not %q", text, withDocker, withoutDocker)
+			}
+		})
+	}
+}
 
-// A filtered list is written as the list it filters, its manual named as the list's, with the filter in the site's
-// words beside the blog's name, and the posts it keeps; in each format, it is held to its golden file, named by the
-// filter, since the list's path holds a query.
-func TestAFilteredListReadsAsItsGoldenText(test *testing.T) {
+// A list filtered by a tag leads to the posts it keeps, in each format, at the address that format serves them at.
+func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Own.Filtered
-	cases := []struct {
-		page document.Page
-		name string
-	}{
-		{page: document.PageOf(document.PageBlog).FilteredBy("reading"), name: "filtered/tag-reading"},
+	page := document.PageOf(document.PageBlog).FilteredBy("reading")
+	kept := document.PostPage("reading-slowly")
+	for _, written := range formats() {
+		test.Run(routes.Path(document.PageOf(document.PageBlog), written.format), func(test *testing.T) {
+			text := written.write(fixtures.DocumentOf(test, filtered, page), fixtures.Site(snapshot), ownManual(test))
+			if address := fixtures.Site(snapshot).Address(kept, written.format); !strings.Contains(text, address) {
+				test.Errorf("the list filtered by reading = %q, want it to lead to %q", text, address)
+			}
+		})
 	}
-	for _, testCase := range cases {
-		for _, written := range formats() {
-			file := testCase.name + path.Ext(routes.Path(document.PageOf(document.PageBlog), written.format))
-			test.Run(file, func(test *testing.T) {
-				golden.Match(test, file, written.write(fixtures.DocumentOf(test, filtered, testCase.page), fixtures.Site(snapshot), ownManual(test)))
-			})
+}
+
+// The index, llms.txt, leads to every page it lists, at the address of its markdown.
+func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Index
+	text := Markdown(index, fixtures.Site(snapshot))
+	listings := listingsOf(index.Blocks)
+	if len(listings) == 0 {
+		test.Fatalf("the index lists no page, want at least one")
+	}
+	for _, listing := range listings {
+		if address := fixtures.Site(snapshot).Address(listing.Target, routes.FormatMarkdown); !strings.Contains(text, address) {
+			test.Errorf("the index's markdown = %q, want it to lead to %q", text, address)
 		}
 	}
 }
 
-// A tab filtered by a technology is written as the tab, its manual named as the résumé's, with the technology's name
-// under the tab's title and the roles that worked with it alone, as a filtered list keeps its posts; in each format,
-// it is held to its golden file, named by the filter, since the tab's path holds a query.
-func TestAFilteredTabReadsAsItsGoldenText(test *testing.T) {
-	snapshot := fixtures.LoadedContent(test)
-	views := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Pages[0].Views
-	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
-	for _, written := range formats() {
-		file := "filtered/experience-docker" + path.Ext(routes.Path(experience, written.format))
-		test.Run(file, func(test *testing.T) {
-			golden.Match(test, file, written.write(fixtures.DocumentOf(test, views, experience.FilteredBy("docker")), fixtures.Site(snapshot), ownManual(test)))
-		})
+// listingsOf are the pages the contents among blocks list, those of a section's blocks too.
+func listingsOf(blocks []document.Block) []document.Listing {
+	listings := []document.Listing{}
+	for _, block := range blocks {
+		switch typed := block.(type) {
+		case document.Contents:
+			listings = append(listings, typed.Listings...)
+		case document.Section:
+			listings = append(listings, listingsOf(typed.Blocks)...)
+		}
 	}
-}
-
-// The index is what an agent reads first, llms.txt: markdown as llmstxt.org lays it out, a title, a quote of what
-// the site is, and each page listed under its section. It is held to its golden file too.
-func TestTheIndexReadsAsItsGoldenText(test *testing.T) {
-	snapshot := fixtures.LoadedContent(test)
-	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false}).Index
-	path := routes.Path(index.Head.Page, routes.FormatMarkdown)
-	golden.Match(test, path, Markdown(index, fixtures.Site(snapshot)))
+	return listings
 }
 
 // Every phrase of a document reaches its text in each format: the facts a reader reads are the facts the

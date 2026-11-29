@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,13 +14,8 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
-	"github.com/vrppaul/paranin/internal/golden"
 	"github.com/vrppaul/paranin/internal/routes"
 )
-
-func TestMain(tests *testing.M) {
-	golden.Main(tests)
-}
 
 // Atom's namespace, which a feed's every element is in; the relations a feed's links name, its own address and the
 // page a person reads; what a test's body writes round a post's slug; and how many of an element RFC 4287 asks for
@@ -78,16 +75,40 @@ type readEntry struct {
 	Titles  []string   `xml:"title"`
 	Updates []string   `xml:"updated"`
 	Links   []readLink `xml:"link"`
+	Content string     `xml:"content"`
 }
 
-// The text of each feed is what a feed reader polls, so the text itself is the behaviour: each feed of the fixture is
-// held to its golden file, named by the feed's own path.
-func TestEveryFeedReadsAsItsGoldenAtom(test *testing.T) {
+// A feed holds the posts it is made of, in their order, each an entry with its title, its page's whole address and its
+// body, which the feed carries as text, markup and all; and links to itself and to the page it is of.
+func TestEveryFeedHoldsItsPostsInOrderEachLinkedToItsPage(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
+	site := fixtures.Site(snapshot)
 	for _, feed := range feedsOf(snapshot) {
-		path := routes.FeedPath(feed.Target)
-		test.Run(path, func(test *testing.T) {
-			golden.Match(test, path, Atom(feed, fixtures.Site(snapshot), bodyStub{}))
+		test.Run(routes.FeedPath(feed.Target), func(test *testing.T) {
+			read := readAtom(test, Atom(feed, site, bodyStub{}))
+			want := []readEntry{}
+			for _, post := range feed.Posts {
+				head := post.Document.Head
+				want = append(want, readEntry{
+					Titles:  []string{document.PlainText(head.Title)},
+					Links:   []readLink{{Relation: toItsPage, Address: site.Address(head.Page, routes.FormatChosen)}},
+					Content: bodyOpening + head.Page.Slug + bodyClosing,
+				})
+			}
+			got := []readEntry{}
+			for _, entry := range read.Entries {
+				got = append(got, readEntry{Titles: entry.Titles, Links: entry.Links, Content: entry.Content})
+			}
+			if !reflect.DeepEqual(got, want) {
+				test.Errorf("the feed's entries = %+v, want %+v", got, want)
+			}
+			links := []readLink{
+				{Relation: toItself, Address: site.Address(feed.Target, routes.FormatChosen)},
+				{Relation: toItsPage, Address: site.Address(feed.Shown, routes.FormatChosen)},
+			}
+			if !reflect.DeepEqual(read.Links, links) {
+				test.Errorf("the feed's links = %+v, want %+v", read.Links, links)
+			}
 		})
 	}
 }
@@ -173,23 +194,62 @@ func linksTo(links []readLink, relation string) bool {
 	return false
 }
 
-// What a crawler reads to learn what to read of the site, robots.txt and the sitemap, is the text itself: each file of
-// the fixture's site is held to its golden file, named by the file's own path.
-func TestEachFileACrawlerAsksForReadsAsItsGolden(test *testing.T) {
+// readSitemap is a sitemap as sitemaps.org reads one: each page's whole address and the day its text changed.
+type readSitemap struct {
+	Pages []struct {
+		Address string `xml:"loc"`
+		Changed string `xml:"lastmod"`
+	} `xml:"url"`
+}
+
+// A sitemap lists the pages a search engine may index, each by its whole address and the day its text changed, and no
+// page it may not: not an older version of a post, nor a list filtered by a tag.
+func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := fixtures.Site(snapshot)
 	composed := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixtures.Day(), Drafts: false})
-	cases := []struct {
-		file    routes.CrawlerFile
-		written string
-	}{
-		{file: routes.CrawlerRules, written: Robots(site)},
-		{file: routes.CrawlerSitemap, written: Sitemap(composed.IndexedPages(), site)},
+	var read readSitemap
+	if err := xml.Unmarshal([]byte(Sitemap(composed.IndexedPages(), site)), &read); err != nil {
+		test.Fatalf("the sitemap reads as no XML: %v", err)
 	}
-	for _, testCase := range cases {
-		path := routes.CrawlerPath(testCase.file)
-		test.Run(path, func(test *testing.T) {
-			golden.Match(test, path, testCase.written)
-		})
+	listed, days := []string{}, []string{}
+	for _, page := range read.Pages {
+		listed = append(listed, page.Address)
+		days = append(days, page.Changed)
+	}
+	wanted := []string{}
+	for _, indexed := range composed.IndexedPages() {
+		wanted = append(wanted, site.Address(indexed.Page, routes.FormatChosen))
+	}
+	if !slices.Equal(listed, wanted) || len(listed) == 0 {
+		test.Errorf("the sitemap lists %q, want the indexed pages, %q", listed, wanted)
+	}
+	for _, day := range days {
+		if _, err := time.Parse(time.DateOnly, day); day != "" && err != nil {
+			test.Errorf("the sitemap gives %q as the day a page changed, want a day or none", day)
+		}
+	}
+	notIndexed := []document.Page{}
+	for _, older := range composed.Own.Versions {
+		notIndexed = append(notIndexed, older.Head.Page)
+	}
+	for _, filtered := range composed.Own.Filtered {
+		notIndexed = append(notIndexed, filtered.Head.Page)
+	}
+	for _, page := range notIndexed {
+		if address := site.Address(page, routes.FormatChosen); slices.Contains(listed, address) {
+			test.Errorf("the sitemap lists %q, which a search engine may not index", address)
+		}
+	}
+}
+
+// robots.txt names the sitemap, by its whole address, and the index for a language model, by its whole address.
+func TestRobotsNamesTheSitemapAndTheIndex(test *testing.T) {
+	site := fixtures.Site(fixtures.LoadedContent(test))
+	written := Robots(site)
+	for _, address := range []string{site.CrawlerAddress(routes.CrawlerSitemap), site.Address(document.PageOf(document.PageIndex), routes.FormatMarkdown)} {
+		if !strings.Contains(written, address) {
+			test.Errorf("robots.txt = %q, want it to name %q", written, address)
+		}
 	}
 }

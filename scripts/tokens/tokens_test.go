@@ -136,6 +136,56 @@ func TestEachColourHasAShadeForEachTerminal(test *testing.T) {
 	}
 }
 
+// A colour that writes a hue's name takes the hue's value in each theme, the theme's own hue of that name.
+func TestAColourNamedByAHueTakesItsThemesHue(test *testing.T) {
+	written := strings.Replace(fixtureTokens, accentValues, "    light: peach\n    dark: peach\n", 1)
+	written = strings.Replace(written, "colours:\n", fixtureHues+"colours:\n", 1)
+	shades := shadesOf(test, written)
+	want := themedShade{
+		light: shade{trueColour: color.RGBA{R: 255, G: 255, B: 255, A: 255}, indexed: 231, basic: 3},
+		dark:  shade{trueColour: color.RGBA{R: 255, G: 135, B: 0, A: 255}, indexed: 208, basic: 3},
+	}
+	if shades["accent"] != want {
+		test.Errorf("the accent's shades = %+v, want the peach's of each theme, %+v", shades["accent"], want)
+	}
+}
+
+// A colour of a hue its theme does not name is refused, as is a hue whose value is no colour.
+func TestAHueTheThemeDoesNotNameIsRefused(test *testing.T) {
+	cases := []struct {
+		name   string
+		hues   string
+		values string
+		want   error
+	}{
+		{name: "a light colour of a hue only the dark theme names", hues: fixtureHues, values: "    light: mauve\n    dark: peach\n", want: errUnknownHue},
+		{name: "a dark colour of a hue only the light theme names", hues: fixtureHues, values: "    light: peach\n    dark: teal\n", want: errUnknownHue},
+		{name: "a hue whose value is no colour", hues: "hues:\n  light:\n    peach: \"#fff\"\n  dark:\n    peach: \"#ff8700\"\n", values: "    light: peach\n    dark: peach\n", want: errNotColour},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			written := strings.Replace(fixtureTokens, accentValues, testCase.values, 1)
+			written = strings.Replace(written, "colours:\n", testCase.hues+"colours:\n", 1)
+			if _, err := readTokens([]byte(written)); !errors.Is(err, testCase.want) {
+				test.Errorf("readTokens = %v, want a fault of kind %v", err, testCase.want)
+			}
+		})
+	}
+}
+
+// The fixture's hues: peach in both themes, teal in the light one alone and mauve in the dark one alone
+const fixtureHues = `hues:
+  light:
+    peach: "#ffffff"
+    teal: "#008080"
+  dark:
+    peach: "#ff8700"
+    mauve: "#800080"
+`
+
+// The fixture's accent's two values, which a test writes as hues
+const accentValues = "    light: \"#ffffff\"\n    dark: \"#ff8700\"\n"
+
 // A blend is its colour laid over the page at its strength in each theme; for 256 colours it leans toward its colour
 // first, so a faint blend never rounds to a grey.
 func TestABlendIsItsColourLaidOverThePage(test *testing.T) {

@@ -51,6 +51,7 @@ var (
 	errMisshapen      = errors.New("a key the file has no place for, or a value of the wrong shape")
 	errBasicUnknown   = errors.New("a basic colour that is neither the terminal's own nor one of sixteen")
 	errNotColour      = errors.New("a value that is no colour written #rrggbb")
+	errUnknownHue     = errors.New("a colour written as a hue its theme does not name")
 	errUnknownColour  = errors.New("a blend or a mix of a colour the file does not name")
 	errStrengthBeyond = errors.New("a strength beyond the whole")
 	errBadName        = errors.New("a name that is no words parted by underscores")
@@ -60,18 +61,19 @@ var (
 
 // tokensFile is the file as it is written.
 type tokensFile struct {
-	Background   backgroundToken    `yaml:"background"`
-	Colours      []colourToken      `yaml:"colours"`
-	Blends       []blendToken       `yaml:"blends"`
-	PageBlends   []pageBlendToken   `yaml:"page_blends"`
-	Mixes        []mixToken         `yaml:"mixes"`
-	Faces        []faceToken        `yaml:"faces"`
-	Type         []typeToken        `yaml:"type"`
-	Lengths      []lengthToken      `yaml:"lengths"`
-	Times        []timeToken        `yaml:"times"`
-	ScreenShares []screenShareToken `yaml:"screen_shares"`
-	Counts       []countToken       `yaml:"counts"`
-	Layers       []layerToken       `yaml:"layers"`
+	Hues         themedValue[map[string]string] `yaml:"hues"`
+	Background   backgroundToken                `yaml:"background"`
+	Colours      []colourToken                  `yaml:"colours"`
+	Blends       []blendToken                   `yaml:"blends"`
+	PageBlends   []pageBlendToken               `yaml:"page_blends"`
+	Mixes        []mixToken                     `yaml:"mixes"`
+	Faces        []faceToken                    `yaml:"faces"`
+	Type         []typeToken                    `yaml:"type"`
+	Lengths      []lengthToken                  `yaml:"lengths"`
+	Times        []timeToken                    `yaml:"times"`
+	ScreenShares []screenShareToken             `yaml:"screen_shares"`
+	Counts       []countToken                   `yaml:"counts"`
+	Layers       []layerToken                   `yaml:"layers"`
 }
 
 // themedValue is one value in each theme.
@@ -79,6 +81,9 @@ type themedValue[Value any] struct {
 	Light Value `yaml:"light"`
 	Dark  Value `yaml:"dark"`
 }
+
+// hues are the palette's colours by name in each theme, which the colours that play them refer to by name.
+type hues = themedValue[map[string]color.RGBA]
 
 // backgroundToken is the page's own colour as the file writes it: what it is for, and its value in each theme.
 type backgroundToken struct {
@@ -195,12 +200,18 @@ func readTokens(data []byte) (tokens, error) {
 	if err != nil {
 		return tokens{}, err
 	}
-	named := map[string]bool{}
-	background, err := readBackground(written.Background, named)
+	known, err := readHues(written.Hues)
 	if err != nil {
 		return tokens{}, err
 	}
-	colours, err := readEach(written.Colours, named, readColourToken)
+	named := map[string]bool{}
+	background, err := readBackground(written.Background, known, named)
+	if err != nil {
+		return tokens{}, err
+	}
+	colours, err := readEach(written.Colours, named, func(token colourToken, named map[string]bool) (readColour, error) {
+		return readColourToken(token, known, named)
+	})
 	if err != nil {
 		return tokens{}, err
 	}
@@ -213,13 +224,11 @@ func readTokens(data []byte) (tokens, error) {
 	if err := checkContrasts(contrastedOf(colours, mixes), background); err != nil {
 		return tokens{}, err
 	}
-	blends := make([]readBlend, 0, len(written.Blends))
-	for _, token := range written.Blends {
-		blend, err := readBlendToken(token, colours, named)
-		if err != nil {
-			return tokens{}, err
-		}
-		blends = append(blends, blend)
+	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
+		return readBlendToken(token, colours, named)
+	})
+	if err != nil {
+		return tokens{}, err
 	}
 	pageBlends, err := readEach(written.PageBlends, named, func(token pageBlendToken, named map[string]bool) (readPageBlend, error) {
 		return readPageBlendToken(token, colours, named)
@@ -249,8 +258,8 @@ func readEach[Token, Read any](written []Token, named map[string]bool, read func
 
 // readBackground reads the page's own colour, which must say what it is for, and claims its name, so no other token
 // is written as the same property.
-func readBackground(token backgroundToken, named map[string]bool) (themedValue[color.RGBA], error) {
-	background, err := themedColour(token.Light, token.Dark)
+func readBackground(token backgroundToken, known hues, named map[string]bool) (themedValue[color.RGBA], error) {
+	background, err := themedColour(token.Light, token.Dark, known)
 	if err != nil {
 		return themedValue[color.RGBA]{}, fmt.Errorf("background: %w", err)
 	}
@@ -260,11 +269,11 @@ func readBackground(token backgroundToken, named map[string]bool) (themedValue[c
 	return background, claim(backgroundName, named)
 }
 
-func readColourToken(token colourToken, named map[string]bool) (readColour, error) {
+func readColourToken(token colourToken, known hues, named map[string]bool) (readColour, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readColour{}, err
 	}
-	values, err := themedColour(token.Light, token.Dark)
+	values, err := themedColour(token.Light, token.Dark, known)
 	if err != nil {
 		return readColour{}, fmt.Errorf("colour %q: %w", token.Name, err)
 	}
@@ -383,16 +392,58 @@ func strength(written *float64, token, key string) (float64, error) {
 	return value, nil
 }
 
-func themedColour(light, dark string) (themedValue[color.RGBA], error) {
-	lightColour, err := parseColour(light)
+// readHues reads the palette's hues of each theme, each written #rrggbb.
+func readHues(written themedValue[map[string]string]) (hues, error) {
+	light, err := readThemeHues(written.Light)
+	if err != nil {
+		return hues{}, fmt.Errorf("the light hues: %w", err)
+	}
+	dark, err := readThemeHues(written.Dark)
+	if err != nil {
+		return hues{}, fmt.Errorf("the dark hues: %w", err)
+	}
+	return hues{Light: light, Dark: dark}, nil
+}
+
+// readThemeHues reads one theme's hues: each a name of small words and a colour written #rrggbb.
+func readThemeHues(written map[string]string) (map[string]color.RGBA, error) {
+	read := make(map[string]color.RGBA, len(written))
+	for name, value := range written {
+		if !isTokenName(name) {
+			return nil, fmt.Errorf("%w: %w: the hue %q is no name of small words and numbers parted by underscores", errTokens, errBadName, name)
+		}
+		colour, err := parseColour(value)
+		if err != nil {
+			return nil, fmt.Errorf("hue %q: %w", name, err)
+		}
+		read[name] = colour
+	}
+	return read, nil
+}
+
+// themedColour is a colour's value in each theme, each written #rrggbb or as the name of one of the theme's hues.
+func themedColour(light, dark string, known hues) (themedValue[color.RGBA], error) {
+	lightColour, err := resolveColour(light, known.Light)
 	if err != nil {
 		return themedValue[color.RGBA]{}, err
 	}
-	darkColour, err := parseColour(dark)
+	darkColour, err := resolveColour(dark, known.Dark)
 	if err != nil {
 		return themedValue[color.RGBA]{}, err
 	}
 	return themedValue[color.RGBA]{Light: lightColour, Dark: darkColour}, nil
+}
+
+// resolveColour reads a colour written #rrggbb, or as the name of one of a theme's hues.
+func resolveColour(written string, themeHues map[string]color.RGBA) (color.RGBA, error) {
+	if strings.HasPrefix(written, colourMark) {
+		return parseColour(written)
+	}
+	hue, found := themeHues[written]
+	if !found {
+		return color.RGBA{}, fmt.Errorf("%w: %w: %q is neither #rrggbb nor a hue its theme names", errTokens, errUnknownHue, written)
+	}
+	return hue, nil
 }
 
 // parseColour reads a colour written #rrggbb.

@@ -3,6 +3,9 @@
 # writes them into internal/look, where the TUI reads them, into web/src/tokens/tokens.css, where the page does, and
 # into internal/face/card/tokens.typ, where the cards do, in the dark theme alone: `go generate ./internal/look`.
 #
+# The hues are the palettes' own colours, each theme's by Catppuccin's names for them, written once; a colour or the
+# background writes a hue's name, in each theme the theme's own hue of that name, or a value #rrggbb where no hue serves.
+#
 # A colour has its value in each theme, and `basic`: the one of a terminal's sixteen colours it falls back to,
 # 0 to 15, or `own` where the terminal's own colour serves; and where it must read, `least_contrast`: the ratio, as
 # WCAG 2 works it out, it reads at, at least, over each ground it names, in both themes, which scripts/tokens holds. A
@@ -28,63 +31,96 @@
 # height over the page that a part standing over it as it scrolls lies on, the layers listed lowest first, each over
 # those before it. Each comes with the first part of the page that draws by it.
 
+hues:
+  light:  # Catppuccin Latte
+    peach: "#fe640b"
+    yellow: "#df8e1d"
+    green: "#40a02b"
+    blue: "#1e66f5"
+    text: "#4c4f69"
+    subtext1: "#5c5f77"
+    subtext0: "#6c6f85"
+    overlay0: "#9ca0b0"
+    surface0: "#ccd0da"
+    base: "#eff1f5"
+    mantle: "#e6e9ef"
+    crust: "#dce0e8"
+  dark:  # Catppuccin Macchiato
+    mauve: "#c6a0f6"
+    red: "#ed8796"
+    maroon: "#ee99a0"
+    peach: "#f5a97f"
+    yellow: "#eed49f"
+    green: "#a6da95"
+    teal: "#8bd5ca"
+    sky: "#91d7e3"
+    blue: "#8aadf4"
+    text: "#cad3f5"
+    subtext0: "#a5adcb"
+    overlay1: "#8087a2"
+    surface2: "#5b6078"
+    surface0: "#363a4f"
+    base: "#24273a"
+    mantle: "#1e2030"
+    crust: "#181926"
+
 background:
   about: the page itself, which every blend is laid over
-  light: "#eff1f5"
-  dark: "#24273a"
+  light: base
+  dark: base
 
 colours:
   - name: sunk
     about: the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page
-    light: "#e6e9ef"
-    dark: "#1e2030"
+    light: mantle
+    dark: mantle
     basic: own
   - name: deep
     about: a shade below the panel, the ground of the foot line's chips, of a part of it under the pointer and of a quiet control pressed
-    light: "#dce0e8"
-    dark: "#181926"
+    light: crust
+    dark: crust
     basic: own
   - name: text
     about: what a reader reads
-    light: "#4c4f69"
-    dark: "#cad3f5"
+    light: text
+    dark: text
     basic: own
   - name: muted
     about: what stands beside the text and says less
     # Latte's subtext1, for its least contrast
-    light: "#5c5f77"
-    dark: "#a5adcb"
+    light: subtext1
+    dark: subtext0
     basic: own
     least_contrast: {ratio: 4.7, over: [background, sunk, deep]}
   - name: faint
     about: what a reader may pass over, a gap still to fill among it
     # Latte's subtext0, for its least contrast; never the only ink of something a reader needs
-    light: "#6c6f85"
-    dark: "#8087a2"
+    light: subtext0
+    dark: overlay1
     basic: 8
     least_contrast: {ratio: 3.7, over: [background, sunk, deep]}
   - name: quiet
     about: a rule between two parts of a bar, and the ground of the TUI's menu
-    light: "#ccd0da"
-    dark: "#363a4f"
+    light: surface0
+    dark: surface0
     basic: 8
   - name: edge
     about: the border of a window laid over the page, a role that ended on the career's line, and the words of a role
       the experience filtered by a technology leaves out
-    light: "#9ca0b0"
-    dark: "#5b6078"
+    light: overlay0
+    dark: surface2
     basic: 8
   - name: accent
     about: what the eye goes to first, a command among it
-    light: "#fe640b"
-    dark: "#f5a97f"
+    light: peach
+    dark: peach
     basic: 3
   - name: accent_text
     about: the accent where small text takes it, as a repository's owner
     # Latte's peach darkened along OKLCH lightness, its hue and chroma kept, just enough for its least contrast, as
     # host's mauve is; Macchiato's peach reads as small text already
     light: "#c82d00"
-    dark: "#f5a97f"
+    dark: peach
     basic: 3
     # small text, which WCAG asks to read at 4.5:1: a repository's owner on the page's ground and on the panel's
     least_contrast: {ratio: 4.5, over: [background, sunk]}
@@ -92,45 +128,45 @@ colours:
     about: the site's host where it is written, as the footer's session, and the far end of the author's name
     # Latte's mauve darkened along OKLCH lightness, its hue and chroma kept, just enough for its least contrast
     light: "#8230e7"
-    dark: "#c6a0f6"
+    dark: mauve
     basic: 5
     # small text, which WCAG asks to read at 4.5:1: the mail's host on the page's ground, the session on the foot line
     # and on its ground under the pointer
     least_contrast: {ratio: 4.5, over: [background, sunk, deep]}
   - name: label
     about: what names the text after it, as a fact's label
-    light: "#1e66f5"
-    dark: "#8aadf4"
+    light: blue
+    dark: blue
     basic: 4
     # the focus ring, which WCAG asks to stand 3:1 from what is around it
     least_contrast: {ratio: 3, over: [background, sunk, deep]}
   - name: prompt
     about: the mark after which the reader types, on the command line, or a command stands
-    light: "#40a02b"
-    dark: "#a6da95"
+    light: green
+    dark: green
     basic: 2
   - name: on_accent
     about: text laid on the accent
     light: "#24273a"
-    dark: "#24273a"
+    dark: base
     basic: 0
   - name: error
     about: what says something went wrong, as a search that found nothing
     # Latte's red darkened along OKLCH lightness, its hue and chroma kept, just enough for its least contrast
     light: "#d10e39"
-    dark: "#ed8796"
+    dark: red
     basic: 1
     # small text, which WCAG asks to read at 4.5:1: a refused command on the command line
     least_contrast: {ratio: 4.5, over: [background, sunk]}
   - name: passed
     about: what says a thing is done or running, as the toast's mark and a widget's live dot
-    light: "#40a02b"
-    dark: "#a6da95"
+    light: green
+    dark: green
     basic: 2
   - name: warned
     about: the warm colour among the swatches of the brief
-    light: "#df8e1d"
-    dark: "#eed49f"
+    light: yellow
+    dark: yellow
     basic: 3
   # The kinds of word in code, each in the hue Catppuccin's own style guide gives it. In Latte each hue is darkened
   # along OKLCH lightness, its hue and chroma kept, just enough to read as small text on sunk, the code block's ground.
@@ -138,50 +174,50 @@ colours:
   - name: code_keyword
     about: a word of the language itself in code, as func and return
     light: "#8738ee"
-    dark: "#c6a0f6"
+    dark: mauve
     basic: 5
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_string
     about: text written into code, in its quotes
     light: "#0e7a00"
-    dark: "#a6da95"
+    dark: green
     basic: 2
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_number
     about: a number in code, or a constant the language names, as true and nil
     # teal, where the guide has peach, the accent, which is never small text
     light: "#00757c"
-    dark: "#8bd5ca"
+    dark: teal
     basic: 6
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_function
     about: a function's name in code, and a key of data, as YAML's
     light: "#155dec"
-    dark: "#8aadf4"
+    dark: blue
     basic: 4
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_type
     about: the name of a type in code, as int and string
     light: "#a15500"
-    dark: "#eed49f"
+    dark: yellow
     basic: 3
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_builtin
     about: a function a language comes with, as len
     light: "#d10d38"
-    dark: "#ed8796"
+    dark: red
     basic: 1
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_operator
     about: a sign in code that works on values, as * and :=
     light: "#006eab"
-    dark: "#91d7e3"
+    dark: sky
     basic: 14
     least_contrast: {ratio: 4.5, over: [sunk]}
   - name: code_variable
     about: a variable a language marks as one, as a shell's $HOME
     light: "#c9253c"
-    dark: "#ee99a0"
+    dark: maroon
     basic: 9
     least_contrast: {ratio: 4.5, over: [sunk]}
 

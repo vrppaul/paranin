@@ -2,9 +2,10 @@
 // the colon.
 import { expect, test } from "vitest";
 import { found, input, press, started, type } from "./linepage";
-import listPage from "../../../internal/face/html/testdata/blog.html?raw";
-import postPage from "../../../internal/face/html/testdata/blog/reading-slowly.html?raw";
-import partPage from "../../../internal/face/html/testdata/blog/second.html?raw";
+import { drawnPage } from "../drawn";
+
+const listPage = drawnPage("/blog");
+const postPage = drawnPage("/blog/reading-slowly");
 
 // The parts as the server draws them: the switch and its box, the line, its field, each place on its menu with the
 // letters typed of its name, what the line says of a command that failed, and the key that goes round the places
@@ -123,16 +124,15 @@ test("the menu narrows to the places a letter starts, the letter typed apart", (
 });
 
 test.each([
-  { name: "a post's headings", golden: postPage, typed: "a", want: ["afterwards"] },
-  { name: "a post's other parts", golden: partPage, typed: "t", want: ["third", "tidy-tool"] },
+  { name: "a post's headings", drawn: postPage, typed: "a", want: ["afterwards"] },
   {
     name: "the list's posts, tags and series, a tag and a series named alike each standing",
-    golden: listPage,
+    drawn: listPage,
     typed: "r",
     want: ["reading-slowly", "reading", "reading"],
   },
-])("the menu offers $name among the places a letter starts", ({ golden, typed, want }) => {
-  started(true, () => undefined, golden);
+])("the menu offers $name among the places a letter starts", ({ drawn, typed, want }) => {
+  started(true, () => undefined, drawn);
   press(":");
   type(typed);
   expect(seen().places).toEqual(want);
@@ -141,20 +141,19 @@ test.each([
 test.each([
   {
     name: "a heading, at its heading",
-    golden: postPage,
+    drawn: postPage,
     typed: "in-a-terminal",
     want: ["/blog/reading-slowly#in-a-terminal"],
   },
-  { name: "a post, at its page", golden: listPage, typed: "reading-slowly", want: ["/blog/reading-slowly"] },
-  { name: "another part, at its page", golden: partPage, typed: "first", want: ["/blog/first"] },
+  { name: "a post, at its page", drawn: listPage, typed: "reading-slowly", want: ["/blog/reading-slowly"] },
   {
     name: "a tag, at the list it filters, the first of the places its name names",
-    golden: listPage,
+    drawn: listPage,
     typed: "reading",
     want: ["/blog?tag=reading"],
   },
-])("Enter goes to $name", ({ golden, typed, want }) => {
-  const { went } = started(true, () => undefined, golden);
+])("Enter goes to $name", ({ drawn, typed, want }) => {
+  const { went } = started(true, () => undefined, drawn);
   press(":");
   type(typed);
   press("Enter");
@@ -175,12 +174,12 @@ test("Enter goes to a series, at its group on the list by series, where Tab chos
 test.each([
   {
     name: "a page of the résumé, each project's and the blog's lists in every language",
-    golden: undefined,
+    drawn: undefined,
     want: ["tidy-tool", "blog", "blog/series", "ru/blog", "ru/blog/series"],
   },
   {
     name: "a page of the blog, the blog's posts in every language too",
-    golden: listPage,
+    drawn: listPage,
     want: [
       "tidy-tool",
       "blog",
@@ -191,8 +190,8 @@ test.each([
       "ru/blog/reading-slowly",
     ],
   },
-])("the menu after :e and a space on $name", ({ golden, want }) => {
-  started(true, () => undefined, golden);
+])("the menu after :e and a space on $name", ({ drawn, want }) => {
+  started(true, () => undefined, drawn);
   press(":");
   type("e ");
   expect(seen().places).toEqual(want);

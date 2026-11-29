@@ -1,9 +1,8 @@
-// A post's widgets, run over the post the server draws: the HTML face's golden page (internal/face/html/testdata),
-// which that face's own tests hold to what it writes, parsed afresh for each test, so no widget of one hears the page
-// of another turn. Its widgets are the tests' own (tests/widgets), found by their names as the site's entry finds the
-// build's, by a glob of their folder, and loading already as the entry starts them. jsdom lays nothing out and has no
-// canvas, so a test lays each widget's stage out at a box of its own, and the stage draws with a pen that keeps the
-// texts it draws.
+// A post's widgets, run over the post the server draws: the fixture site's page (tests/drawn.ts), parsed afresh for
+// each test, so no widget of one hears the page of another turn. Its widgets are the tests' own (tests/widgets), found
+// by their names as the site's entry finds the build's, by a glob of their folder, and loading already as the entry
+// starts them. jsdom lays nothing out and has no canvas, so a test lays each widget's stage out at a box of its own,
+// and the stage draws with a pen that keeps the texts it draws.
 import "../jsdom";
 import { afterEach, expect, test, vi } from "vitest";
 import { flushSync, type Component } from "svelte";
@@ -12,7 +11,9 @@ import { ISLAND, ISLAND_NAME } from "../../src/islands/markup";
 import { startWidgets, type WidgetCode, type WidgetProps } from "../../src/islands/widgets";
 import { COLOURS } from "../../src/tokens/colours";
 import { FakeSystem, layOut, RecordingPen } from "../browser";
-import postPage from "../../../internal/face/html/testdata/blog/reading-slowly.html?raw";
+import { drawnPage } from "../drawn";
+
+const postPage = drawnPage("/blog/reading-slowly");
 
 // The body of an island's window its widget runs in, the mark that it runs and its alt text, as the server draws
 // them; what a widget draws on; and the attribute that names what describes a figure

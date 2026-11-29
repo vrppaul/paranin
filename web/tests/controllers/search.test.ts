@@ -37,7 +37,7 @@ const NOWHERE = "zebra";
 
 // A phrase the fixture's first point parts with a mark, "Kept the <mark>queue</mark> moving"; and the end of the
 // first role's title run on into its description, "Senior Engineer" and "Joined a team of four…", two blocks a test
-// sets with nothing between them, the description moved into the title, as the golden page, set out a tag a line,
+// sets with nothing between them, the description moved into the title, as the page, set out a tag a line,
 // never sets two
 const PARTED = "the queue";
 const ACROSS_BLOCKS = "engineerjoined";

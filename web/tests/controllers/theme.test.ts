@@ -1,12 +1,13 @@
-// The reader's theme, run over the pages the server draws: the HTML face's golden pages
-// (internal/face/html/testdata), which that face's own tests hold to what it writes, so a change to the markup the
-// controller runs over fails here too.
+// The reader's theme, run over the pages the server draws: the fixture site's pages (tests/drawn.ts), so a change to
+// the markup the controller runs over fails here too.
 import { beforeEach, expect, test } from "vitest";
 import type { ChoiceStore } from "../../src/controllers/choice";
 import { startTheme } from "../../src/controllers/theme";
 import { FakeSystem } from "../browser";
-import resumePage from "../../../internal/face/html/testdata/index.html?raw";
-import missingPage from "../../../internal/face/html/testdata/notfound.html?raw";
+import { drawnPage } from "../drawn";
+
+const resumePage = drawnPage("/");
+const missingPage = drawnPage("/nothing");
 
 // What the controller writes on a page, as the page's stylesheet and a screen reader read it
 const THEME_ATTRIBUTE = "data-theme";

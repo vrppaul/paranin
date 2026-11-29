@@ -1,9 +1,11 @@
 // What stands over the page, which Esc puts away from the top, asked of the parts of the page the server draws: the
-// HTML face's golden page (internal/face/html/testdata), its command line's field and its theme button's tooltip.
-// jsdom shows no tooltip under a pointer and opens no window, so each case says which stand.
+// fixture site's page (tests/drawn.ts), its command line's field and its theme button's tooltip. jsdom shows no tooltip
+// under a pointer and opens no window, so each case says which stand.
 import { expect, test } from "vitest";
 import { Overlay, type Layer } from "../../src/controllers/overlay";
-import experiencePage from "../../../internal/face/html/testdata/experience.html?raw";
+import { drawnPage } from "../drawn";
+
+const experiencePage = drawnPage("/experience");
 
 // The line's field, a field a reader types in; the theme button's tooltip; and the button, which a key may come to
 const FIELD = '[data-part="command-field"]';
@@ -38,7 +40,7 @@ const RANKS: RankCase[] = [
   { name: "the page, with nothing over it", target: BUTTON, shownTooltips: [], windowOpen: false, top: "page" },
 ];
 
-/** The golden page's element a selector finds. */
+/** The page's element a selector finds. */
 function found(page: Document, selector: string): HTMLElement {
   const element = page.querySelector<HTMLElement>(selector);
   if (element === null) {

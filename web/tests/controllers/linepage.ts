@@ -1,14 +1,15 @@
-// The page the command line's tests run it over, with its tooltips, which hear Esc before it: the HTML face's golden
-// page of the résumé's experience tab (internal/face/html/testdata), or another golden page a test names, which that
-// face's own tests hold to what it writes. The addresses the line goes to are handed to the test, in place of the
-// browser; and as jsdom lays nothing out, the page's layout and marks are the test's own: a match stands as far down
-// as the letters of the page's main part before it. jsdom opens no window over the page either, so whether one stands
-// open is the test's to say.
+// The page the command line's tests run it over, with its tooltips, which hear Esc before it: the fixture site's page
+// of the résumé's experience tab (tests/drawn.ts), or another page a test names. The addresses the line goes to are
+// handed to the test, in place of the browser; and as jsdom lays nothing out, the page's layout and marks are the
+// test's own: a match stands as far down as the letters of the page's main part before it. jsdom opens no window over
+// the page either, so whether one stands open is the test's to say.
 import { startCommandLine } from "../../src/controllers/commandline";
 import { Overlay } from "../../src/controllers/overlay";
 import { hideOnEsc, startTooltips } from "../../src/controllers/tooltip";
 import type { Layout, Marks } from "../../src/controllers/search";
-import experiencePage from "../../../internal/face/html/testdata/experience.html?raw";
+import { drawnPage } from "../drawn";
+
+const experiencePage = drawnPage("/experience");
 
 // The switch that turns the vim keys on, its box, and the line's field
 const SWITCH = '[data-part="vim-keys"]';
@@ -74,7 +75,7 @@ interface Windows {
   open: boolean;
 }
 
-/** The line run over the golden page: the addresses it went to, the page's layout and marks, and its windows. */
+/** The line run over the page: the addresses it went to, the page's layout and marks, and its windows. */
 export interface StartedLine {
   went: string[];
   layout: FakeLayout;
@@ -82,7 +83,7 @@ export interface StartedLine {
   windows: Windows;
 }
 
-/** The element a selector finds in the document, or in a page a test changes, which the golden page draws. */
+/** The element a selector finds in the document, or in a page a test changes, which the page draws. */
 export function found(selector: string, page: ParentNode = document): HTMLElement {
   const element = page.querySelector<HTMLElement>(selector);
   if (element === null) {
@@ -91,7 +92,7 @@ export function found(selector: string, page: ParentNode = document): HTMLElemen
   return element;
 }
 
-/** An input of the golden page a selector finds: the switch's box or the line's field. */
+/** An input of the page a selector finds: the switch's box or the line's field. */
 export function input(selector: string): HTMLInputElement {
   const element = document.querySelector<HTMLInputElement>(selector);
   if (element === null) {
@@ -101,15 +102,15 @@ export function input(selector: string): HTMLInputElement {
 }
 
 /**
- * A golden page, the experience tab's unless a test names another, with its command line run, the vim keys ticked or
+ * A page, the experience tab's unless a test names another, with its command line run, the vim keys ticked or
  * not, once a change of the test's is made to it.
  */
 export function started(
   ticked = true,
   changed: (page: Document) => void = () => undefined,
-  golden: string = experiencePage,
+  drawn: string = experiencePage,
 ): StartedLine {
-  const parsed = new DOMParser().parseFromString(golden, "text/html");
+  const parsed = new DOMParser().parseFromString(drawn, "text/html");
   changed(parsed);
   document.body.replaceWith(document.adoptNode(parsed.body));
   // the switch's own script shows it on the page, ticked or not, before the line starts

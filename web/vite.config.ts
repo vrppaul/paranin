@@ -35,12 +35,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: "jsdom",
     include: ["tests/**/*.test.ts"],
-  },
-  // vitest reads files through Vite, which reads none outside web/ unless told: the controllers' tests run over the
-  // pages the HTML face draws, its golden files, and over nothing else of the repository
-  server: {
-    fs: {
-      allow: [".", "../internal/face/html/testdata"],
-    },
+    // the pages the controllers run over, drawn by the Go server of the fixture site once for each run
+    globalSetup: ["tests/global-setup.ts"],
   },
 }));

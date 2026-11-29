@@ -1,22 +1,23 @@
-// The technologies of the experience, run over the experience's tab the server draws: the HTML face's golden page
-// (internal/face/html/testdata), which that face's own tests hold to what it writes. Go stands twice there, put forward
-// in the head and beside a role.
+// The technologies of the experience, run over the experience's tab the server draws: the fixture site's page
+// (tests/drawn.ts). Go stands twice there, put forward in the head and beside a role.
 import { expect, test } from "vitest";
 import { startTechnologies } from "../../src/controllers/technologies";
-import experiencePage from "../../../internal/face/html/testdata/experience.html?raw";
+import { drawnPage } from "../drawn";
+
+const experiencePage = drawnPage("/experience");
 
 // The technologies' links as the server draws them, and the mark of those under the pointer
 const TECHNOLOGY = '[data-part="technology"]';
 const POINTED = "data-pointed";
 
-/** The golden page with its technologies started. */
+/** The page with its technologies started. */
 function started(): void {
   const parsed = new DOMParser().parseFromString(experiencePage, "text/html");
   document.documentElement.innerHTML = parsed.documentElement.innerHTML;
   startTechnologies(document);
 }
 
-/** The first link of a technology, by its slug, which the golden page draws. */
+/** The first link of a technology, by its slug, which the page draws. */
 function linkOf(technology: string): HTMLElement {
   const link = document.querySelector<HTMLElement>(`${TECHNOLOGY}[data-technology="${technology}"]`);
   if (link === null) {

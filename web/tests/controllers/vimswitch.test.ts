@@ -1,9 +1,11 @@
-// The switch that turns the vim keys on, run over the pages the server draws: the HTML face's golden pages
-// (internal/face/html/testdata), which that face's own tests hold to what it writes.
+// The switch that turns the vim keys on, run over the pages the server draws: the fixture site's pages
+// (tests/drawn.ts).
 import { beforeEach, expect, test } from "vitest";
 import type { ChoiceStore } from "../../src/controllers/choice";
 import { startVimSwitch } from "../../src/controllers/vimswitch";
-import resumePage from "../../../internal/face/html/testdata/index.html?raw";
+import { drawnPage } from "../drawn";
+
+const resumePage = drawnPage("/");
 
 // The switch as the server draws it: the label, hidden until the script shows it, and its box
 const SWITCH = '[data-part="vim-keys"]';

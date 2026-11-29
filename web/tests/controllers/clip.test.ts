@@ -1,15 +1,16 @@
-// A project's clip, run over the project's page the server draws: the HTML face's golden page
-// (internal/face/html/testdata), which that face's own tests hold to what it writes. jsdom plays nothing, so a test
-// watches the player's play be asked for.
+// A project's clip, run over the project's page the server draws: the fixture site's page (tests/drawn.ts). jsdom plays
+// nothing, so a test watches the player's play be asked for.
 import { afterEach, expect, test, vi, type MockInstance } from "vitest";
 import { startClips } from "../../src/controllers/clip";
-import projectPage from "../../../internal/face/html/testdata/p/tidy-tool.html?raw";
+import { drawnPage } from "../drawn";
+
+const projectPage = drawnPage("/p/tidy-tool");
 
 // The clip's parts as the server draws them: the player and the way to play it
 const RECORDING = '[data-part="clip-recording"]';
 const PLAY = '[data-part="clip-play"]';
 
-/** The document's element a selector finds, which the golden page draws. */
+/** The document's element a selector finds, which the page draws. */
 function found(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
   if (element === null) {
@@ -18,7 +19,7 @@ function found(selector: string): HTMLElement {
   return element;
 }
 
-/** The clip's player, which the golden page draws. */
+/** The clip's player, which the page draws. */
 function player(): HTMLVideoElement {
   const recording = found(RECORDING);
   if (!(recording instanceof HTMLVideoElement)) {
@@ -27,7 +28,7 @@ function player(): HTMLVideoElement {
   return recording;
 }
 
-/** The golden page with its clips started, its player's sound off as a browser starts it; the player's play, watched. */
+/** The page with its clips started, its player's sound off as a browser starts it; the player's play, watched. */
 function started(): MockInstance<() => Promise<void>> {
   const parsed = new DOMParser().parseFromString(projectPage, "text/html");
   document.documentElement.innerHTML = parsed.documentElement.innerHTML;

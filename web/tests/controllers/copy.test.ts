@@ -1,12 +1,14 @@
-// The command chips and a post's blocks of code, run over the pages the server draws: the HTML face's golden pages
-// (internal/face/html/testdata), which that face's own tests hold to what it writes. A fake clipboard stands for the
-// browser's, and the clock is the test's own, so the toast's time passes when a test says.
+// The command chips and a post's blocks of code, run over the pages the server draws: the fixture site's pages
+// (tests/drawn.ts). A fake clipboard stands for the browser's, and the clock is the test's own, so the toast's time
+// passes when a test says.
 import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { startCopying, type TextClipboard } from "../../src/controllers/copy";
-import resumePage from "../../../internal/face/html/testdata/index.html?raw";
-import projectPage from "../../../internal/face/html/testdata/p/tidy-tool.html?raw";
-import notFoundPage from "../../../internal/face/html/testdata/notfound.html?raw";
-import postPage from "../../../internal/face/html/testdata/blog/reading-slowly.html?raw";
+import { drawnPage } from "../drawn";
+
+const resumePage = drawnPage("/");
+const projectPage = drawnPage("/p/tidy-tool");
+const notFoundPage = drawnPage("/nothing");
+const postPage = drawnPage("/blog/reading-slowly");
 
 // The chip, the words it copies and its button as the server draws them; the toast and its words
 const CHIP = '[data-part="command"]';
@@ -50,7 +52,7 @@ class FakeClipboard implements TextClipboard {
   };
 }
 
-/** The document's element a selector finds, which the golden page draws. */
+/** The document's element a selector finds, which the page draws. */
 function found(selector: string): HTMLElement {
   const element = document.querySelector<HTMLElement>(selector);
   if (element === null) {
@@ -59,16 +61,16 @@ function found(selector: string): HTMLElement {
   return element;
 }
 
-/** Adds a golden page's main part after the document's own, so the document holds that page's chips too. */
+/** Adds a page's main part after the document's own, so the document holds that page's chips too. */
 function withMainOf(page: string): void {
   const main = new DOMParser().parseFromString(page, "text/html").querySelector("main");
   if (main === null) {
-    throw new Error("the golden page has no main part");
+    throw new Error("the page has no main part");
   }
   found("main").after(main);
 }
 
-/** The chips of the golden page, run over a fake clipboard, which the test reads. */
+/** The chips of the page, run over a fake clipboard, which the test reads. */
 function started(): FakeClipboard {
   const clipboard = new FakeClipboard();
   startCopying(document, clipboard, TOAST_TIME);
@@ -96,7 +98,7 @@ async function press(): Promise<void> {
   await vi.advanceTimersByTimeAsync(0);
 }
 
-/** Makes the document a golden page, as the browser would show it. */
+/** Makes the document a page, as the browser would show it. */
 function showPage(page: string): void {
   document.documentElement.innerHTML = new DOMParser().parseFromString(page, "text/html").documentElement.innerHTML;
 }

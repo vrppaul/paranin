@@ -1,12 +1,13 @@
-// The outline, run over the post the server draws: the HTML face's golden page (internal/face/html/testdata), which
-// that face's own tests hold to what it writes. jsdom lays nothing out, so a fake observer stands for the browser's,
-// calling back when a test says the page scrolled, and the page, how far it is scrolled and each heading stand where a
-// test puts them.
+// The outline, run over the post the server draws: the fixture site's page (tests/drawn.ts). jsdom lays nothing out, so
+// a fake observer stands for the browser's, calling back when a test says the page scrolled, and the page, how far it
+// is scrolled and each heading stand where a test puts them.
 import { beforeEach, expect, test, vi } from "vitest";
 import { startOutline, type HeadingObserver } from "../../src/controllers/outline";
 import { SCREEN_SHARES } from "../../src/tokens/shares";
 import { found } from "./linepage";
-import postPage from "../../../internal/face/html/testdata/blog/reading-slowly.html?raw";
+import { drawnPage } from "../drawn";
+
+const postPage = drawnPage("/blog/reading-slowly");
 
 // The outline's links and the headings they lead to, as the server draws them; the attribute that marks the heading
 // read; the address of the first heading, as a followed link names it, its name after the mark of a place; and of
@@ -96,7 +97,7 @@ async function followed(fragment: string): Promise<void> {
   await heard;
 }
 
-/** The outline of the golden page, started over a fake observer, which the test scrolls. */
+/** The outline of the page, started over a fake observer, which the test scrolls. */
 function started(): FakeObserver {
   const maker = new FakeObserverMaker();
   startOutline(document, window, maker.make, SCREEN_SHARES.readingLine);

@@ -20,6 +20,7 @@ const (
 	wordsFile           = "i18n/en.yaml"
 	experienceWord      = "experience: Experience"
 	experienceAsTheBlog = "experience: Blog"
+	experienceAsContact = "experience: Contact"
 )
 
 // The profile, the name of a skill a role names, and a name that gives the slug of another skill's, Go's
@@ -53,9 +54,9 @@ const (
 )
 
 // No two pages of the site share an address in any format: a post slugged as the address the blog's list by series
-// takes, a draft or one out later among them, a tab of the résumé titled as the blog, whose address the list by year
-// takes, or two technologies whose names give one slug, whose views take one, is found at every address it shares;
-// content whose pages each have their own is found to share none.
+// takes, a draft or one out later among them, a tab of the résumé titled as the blog or the contact page, whose address
+// the list by year or the page takes, or two technologies whose names give one slug, whose views take one, is found at
+// every address it shares; content whose pages each have their own is found to share none.
 func TestNoTwoPagesShareAnAddress(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -71,6 +72,7 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 		},
 		{name: "a post out later slugged as the list by series", change: laterPostSluggedSeries, want: []string{"/blog/series", "/blog/series.md", "/blog/series.txt"}},
 		{name: "a tab of the résumé titled as the blog", change: tabTitledBlog, want: []string{"/blog", "/blog.md", "/blog.txt"}},
+		{name: "a tab of the résumé titled as the contact page", change: tabTitledContact, want: []string{"/contact", "/contact.md", "/contact.txt"}},
 		{
 			name: "two skills a role names whose names give one slug", change: skillsSharingASlug,
 			want: []string{"/experience.md?technology=go", "/experience.txt?technology=go", "/experience?technology=go"},
@@ -231,6 +233,13 @@ func laterPostSluggedSeries(test *testing.T, folder string) {
 //wrapper:a case of the table names the change it writes
 func tabTitledBlog(test *testing.T, folder string) {
 	fixtures.ReplaceIn(test, folder, wordsFile, experienceWord, experienceAsTheBlog)
+}
+
+// tabTitledContact titles the résumé's experience as the contact page, so its tab takes the page's address.
+//
+//wrapper:a case of the table names the change it writes
+func tabTitledContact(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, wordsFile, experienceWord, experienceAsContact)
 }
 
 // skillsSharingASlug names a skill Northwind worked with so its name gives Go's slug, which Northwind names too, so the

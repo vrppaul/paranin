@@ -12,7 +12,7 @@ go run ./scripts/coderules ./...  # the code rules no linter here holds
 pnpm --dir web install            # the page's tools, pinned by web/pnpm-lock.yaml
 pnpm --dir web build              # the page's build, build/web; `watch` builds on change; `serve --watch` reloads
 pnpm --dir web test               # the page's tests, in jsdom
-go generate ./internal/look       # the design's tokens in Go and CSS, from design/tokens.yaml
+go generate ./internal/look       # tokens and fonts, from design/tokens.yaml and letters.yaml
 go generate ./internal/face/html  # format the templ templates, write their Go
 pre-commit run --all-files        # every gate a commit runs, over every tracked file
 pre-commit run --files $(git ls-files -co --exclude-standard)   # the same over files not yet tracked

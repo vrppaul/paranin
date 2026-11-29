@@ -894,8 +894,8 @@ and D21 as crawlers made it (owner, 2026-11-24).
 
 ### 5.5 Design tokens — **Proposed**
 
-One file, `design/tokens.yaml`. A Go generator writes `tokens.css`,
-`look/palette.go` and `colours.ts` (canvas widgets cannot read CSS custom
+Two files: `design/tokens.yaml`, and `design/letters.yaml` for the block fonts. A Go generator writes `tokens.css`,
+`look/palette.go`, `look/fonts.go` and `colours.ts` (canvas widgets cannot read CSS custom
 properties cheaply, and study's slides hard-code colours). A hook checks the
 generated files against the source. The rules at the top of `ui.css` move to
 `DESIGN.md` (2026-11-17: the design approved that day is a document of tables

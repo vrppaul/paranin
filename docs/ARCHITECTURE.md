@@ -1134,7 +1134,7 @@ internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once; take a post's revision, the one writer of the format
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
-internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
+internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked; the cards' folder, the one writer of its format
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 internal/fixturesite/    # where the fixture site stands, its folders and its day, read by the fixtures and by scripts/pages
@@ -1148,6 +1148,7 @@ scripts/cut_extrabold.sh # the mail's ExtraBold, cut to a mail's characters from
 content/                 # the site's content: the profile, the site's words
 design/fonts/            # the faces, each under its own licence, as released: those the site serves, the ExtraBold its cut is made from, and the TTF Typst reads, which reads no woff2
 design/tokens.yaml       # the design's colours, lengths in cells, shares of the screen's height and counts, which internal/look and the page's tokens are written from, and the page's mixes of the colours, faces, text styles, other lengths, times and layers, which only the page takes
+design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
 ```
 

@@ -158,7 +158,7 @@ other size: a control that seems to need one is the wrong control.
 ## Block letters
 
 - The name and the tabs' titles are drawn in the TUI's block fonts, the same glyphs
-  (`internal/look/letters.go`), as SVG rectangles: they need no font and shrink to their column, never past it.
+  (`design/letters.yaml`, written into `internal/look/fonts.go`), as SVG rectangles: they need no font and shrink to their column, never past it.
 - Natural size: `name_cell` a cell for the name, `title_cell` for a title.
 - One gradient, `accent` to `host`, left to right. `shape-rendering: crispEdges`, so no seam shows between two
   rectangles. A title set in text, a post's and a group's on the blog's list, takes the same gradient softened, each

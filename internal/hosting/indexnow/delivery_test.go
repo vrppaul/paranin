@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// A submission kept for two adapters is forgotten by each as it is delivered or refused, never by the other: one
-// adapter's end does not drop what the other has still to deliver.
+// A submission kept for two adapters is forgotten by each as it is delivered or refused, never by the other.
 func TestASubmissionIsForgottenByEachAdapterAlone(test *testing.T) {
 	held := newSubmissions()
 	id := held.keep(submission{Host: fixtureHost, Key: testKey, KeyLocation: testKeyFile, URLList: nil}, []string{"first", "second"})

@@ -1,7 +1,7 @@
-// Package indexnow tells the search engines that read IndexNow, Bing, Yandex, Seznam and Naver among them, which pages
-// to read again as a post comes out or changes, at once, where a sitemap waits for their next visit (docs/SEO.md,
-// Crawling; indexnow.org). It is the one host that talks outward: it watches what a search engine may index of the site
-// the public reads, and sends what changed since it last looked, as a reload takes or a post dated later comes out.
+// Package indexnow tells search engines that read IndexNow (Bing, Yandex, Seznam, Naver) which pages to read again as
+// soon as a post comes out or changes, where a sitemap waits for their next visit (docs/SEO.md, Crawling;
+// indexnow.org). It watches what a search engine may index of the public site and sends what changed since it last
+// looked.
 package indexnow
 
 import (
@@ -20,45 +20,45 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// The form of a key IndexNow takes: 8 to 128 characters, each a letter or a digit of ASCII or a hyphen
+// The form of a key IndexNow takes: 8 to 128 characters, each an ASCII letter, a digit or a hyphen.
 const (
 	shortestKey   = 8
 	longestKey    = 128
 	keyCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-"
 )
 
-// How a submission is sent: as JSON, by its header, and for how long its answer is waited for. IndexNow answers at
-// once; ten seconds outlast a slow link and keep a dead endpoint from holding up the next change for long.
+// A submission is sent as JSON. IndexNow answers at once; ten seconds outlast a slow link and keep a dead endpoint from
+// holding up the next change for long.
 const (
 	contentTypeHeader = "Content-Type"
 	submissionType    = "application/json; charset=utf-8"
 	answerTimeout     = 10 * time.Second
 )
 
-// CheckKey refuses a key of another form than IndexNow's, saying why.
+// CheckKey returns an error saying why a key is not of IndexNow's form.
 func CheckKey(key string) error {
 	for _, character := range key {
 		if !strings.ContainsRune(keyCharacters, character) {
 			return fmt.Errorf("an IndexNow key holds letters and digits of ASCII and hyphens alone, and this one holds %q", character)
 		}
 	}
-	// every character is of ASCII now, one byte each
+	// Every character is ASCII, one byte each.
 	if length := len(key); length < shortestKey || length > longestKey {
 		return fmt.Errorf("an IndexNow key is %d to %d characters long, and this one is %d", shortestKey, longestKey, length)
 	}
 	return nil
 }
 
-// Settings are what a notifier tells IndexNow with: the key the site is known by, whose file it serves at its root;
-// where a submission goes; and the client it goes by.
+// Settings configure a notifier. Key identifies the site, and the site serves its file at the root; Endpoint is where
+// submissions go, sent by Client.
 type Settings struct {
 	Key      string
 	Endpoint string
 	Client   *http.Client
 }
 
-// Notifier tells IndexNow, as the site changes, each address a search engine should read again, by the outbox, which
-// retries a submission until IndexNow takes it or refuses it for good.
+// Notifier tells IndexNow each address a search engine should read again as the site changes. Its outbox retries a
+// submission until IndexNow takes it or refuses it for good.
 type Notifier struct {
 	indexed     *release.Drawing[indexed]
 	swaps       <-chan struct{}
@@ -67,8 +67,8 @@ type Notifier struct {
 	outbox      *outbox.Outbox[submission]
 }
 
-// New is a notifier of the site the store serves, which composes for the public, registering its drawing on the store,
-// which has yet to open, and logging each submission's attempts through the logger.
+// New returns a notifier of the site the store serves for the public. It registers its drawing on the store, which must
+// not be open yet, and logs each submission's attempts through the logger.
 func New(store *release.Store, logger *slog.Logger, settings Settings) *Notifier {
 	held := newSubmissions()
 	return &Notifier{
@@ -77,11 +77,10 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) *Notifier
 	}
 }
 
-// Run tells IndexNow what changed until the context ends. What is indexed as it starts is known already, so a start
-// tells nothing; then, each time the store swaps another release in, as a reload takes or a post dated later comes
-// out, it queues every address added, whose day changed or gone since it last looked, in one submission, and none where
-// none did. The outbox sends a submission again, after a longer wait each time, until IndexNow takes it; one it
-// refuses for good is logged once and left, and the next change sends its own.
+// Run tells IndexNow what changed until the context ends. A start tells nothing. Each time the store swaps in another
+// release (a reload, or a post dated later coming out), it queues one submission of every address added, changed or
+// gone since the last look, if there is any. The outbox retries a submission with growing waits; one refused for good
+// is logged once and dropped, and the next change sends its own.
 func (notifier *Notifier) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	running.Go(func() { notifier.outbox.Run(ctx) })
@@ -101,14 +100,14 @@ func (notifier *Notifier) Run(ctx context.Context) {
 	}
 }
 
-// indexed is what a search engine may index of a release: each page by its whole address and the day its text last
-// changed, the zero time where it has none, as the sitemap names them; and the site's addresses.
+// indexed is what a search engine may index of a release: each page's whole address with the day its text last changed
+// (the zero time if unknown), as the sitemap names them, and the site's addresses.
 type indexed struct {
 	days      map[string]time.Time
 	addresses routes.Site
 }
 
-// indexedOf is what a search engine may index of a release's composition.
+// indexedOf returns what a search engine may index of a release's composition.
 func indexedOf(composition *release.Composition) indexed {
 	site := composition.Site
 	days := map[string]time.Time{}
@@ -118,9 +117,8 @@ func indexedOf(composition *release.Composition) indexed {
 	return indexed{days: days, addresses: site.Addresses}
 }
 
-// changedSince are the addresses that changed since what was known, in their order: each added, each whose day
-// changed, and each gone from the site's host. One gone with a host the site left is not the site's to tell of, and
-// IndexNow refuses a whole submission that names an address on a host other than the one it names.
+// changedSince returns the sorted addresses added, with a changed day, or gone from the site's host. One on a host the
+// site left is skipped: IndexNow refuses a whole submission that names an address on another host than its own.
 func (latest indexed) changedSince(known indexed) []string {
 	changed := []string{}
 	for address, day := range latest.days {
@@ -138,14 +136,14 @@ func (latest indexed) changedSince(known indexed) []string {
 	return changed
 }
 
-// isOnHost is whether an address leads to a host.
+// isOnHost reports whether the address is on the host.
 func isOnHost(address, host string) bool {
 	parsed, err := url.Parse(address)
 	return err == nil && parsed.Host == host
 }
 
-// submission is what IndexNow is sent (indexnow.org, "Submitting a set of URLs"): the site's host, the key it is known
-// by and where the key's file is, and the addresses to read again.
+// submission is the JSON body IndexNow takes (indexnow.org, "Submitting a set of URLs"): the host, the key, the
+// address of the key file and the addresses to read again.
 type submission struct {
 	Host        string   `json:"host"`
 	Key         string   `json:"key"`
@@ -153,7 +151,7 @@ type submission struct {
 	URLList     []string `json:"urlList"`
 }
 
-// queue has IndexNow told the addresses that changed of a site.
+// queue has the changed addresses sent to IndexNow.
 func (notifier *Notifier) queue(addresses routes.Site, changed []string) {
 	sent := submission{Host: addresses.Host(), Key: notifier.key, KeyLocation: addresses.KeyAddress(notifier.key), URLList: changed}
 	notifier.outbox.Queue(notifier.submissions.keep(sent, notifier.outbox.Names()))

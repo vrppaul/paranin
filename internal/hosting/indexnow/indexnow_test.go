@@ -45,8 +45,8 @@ func TestAKeyIsHeldToIndexNowsForm(test *testing.T) {
 	}
 }
 
-// The key the tests' site is known by, and where IndexNow is told its file is, at the fixture site's root; the fixture
-// site's host, and the addresses of its blog's list by year and by series
+// The fixture site's key and the address of its key file, its host, and the addresses of its blog's lists by year and
+// by series.
 const (
 	testKey           = "fixture-key-3f9a"
 	testKeyFile       = "https://example.test/fixture-key-3f9a.txt"
@@ -55,11 +55,11 @@ const (
 	seriesListAddress = "https://example.test/blog/series"
 )
 
-// The fixture's profile, which names the address the site is served at
+// The fixture's profile file, which holds the address the site is served at.
 const profileFile = "profile.yaml"
 
-// How the fixture's profile names the address the site is served at, and how it names another host the site moves to;
-// that host, and where IndexNow is told the key's file is there
+// The profile line of the fixture's address and of the host the site moves to, that host, and the key file's address
+// there.
 const (
 	fixtureBaseAddress = "base_url: https://example.test"
 	movedBaseAddress   = "base_url: https://moved.test"
@@ -67,14 +67,14 @@ const (
 	movedKeyFile       = "https://moved.test/fixture-key-3f9a.txt"
 )
 
-// How the post added is unlisted: its status, as written, and as changed
+// The status line of the added post as written and as changed to unlist it.
 const (
 	publishedStatus = "status: published"
 	unlistedStatus  = "status: unlisted"
 )
 
-// Posts a test adds to the fixture content, each by its file and its text: one out as the bubble's clock starts, at
-// midnight on the first of January, 2000; another out then too; and one dated an hour later
+// Posts a test adds to the fixture content, each a file and its text: two out when the bubble's clock starts, at
+// midnight on 1 January 2000, and one dated an hour later.
 const (
 	addedPostFile    = "posts/added/post.en.md"
 	addedPostText    = "---\nid: 3\ntitle: Added\ndescription: About what was added.\nstatus: published\npublished: 2000-01-01T00:00+00:00\n---\nIts text.\n"
@@ -88,46 +88,46 @@ const (
 	comingIn         = time.Hour
 )
 
-// The paths the posts a test adds are served at, each of which a release holds to its card
+// addedPostPaths returns the paths the added posts are served at; a release holds each to its card.
 func addedPostPaths() []string {
 	return []string{"/blog/added", "/blog/other", "/blog/coming"}
 }
 
-// How many submissions and log records a test keeps, more than any test makes
+// keptPerTest is how many submissions and log records a test keeps, more than any test makes.
 const keptPerTest = 16
 
-// How long a test waits for the first retry of a submission: the outbox's first wait and a second more
+// firstRetryWithin is how long a test waits for the first retry: the outbox's first wait and a second more.
 const firstRetryWithin = outbox.FirstWait + time.Second
 
-// endpointAddress is where the tests tell IndexNow, which no socket listens at: the endpoint answers in process.
+// endpointAddress is the address the tests send to; no socket listens there, as the endpoint answers in process.
 const endpointAddress = "https://indexnow.test/indexnow"
 
-// endpoint stands for IndexNow's: it hands the test each submission it takes, and answers with the status the test
-// sets. It is the transport of the notifier's client, in process, since a socket inside a test's bubble is no durable
-// wait and the bubble's clock would move while a request is on the wire.
+// endpoint stands for IndexNow: it hands the test each submission it takes and answers with the status the test sets.
+// It is the client's transport, in process: a real socket inside a synctest bubble is no durable block, so the fake
+// clock would advance in the middle of a request.
 type endpoint struct {
 	submissions chan submission
 	status      *atomic.Int64
 }
 
-// endpointOf is an endpoint that answers 200 until the test says otherwise.
+// endpointOf returns an endpoint that answers 200 until the test says otherwise.
 func endpointOf() endpoint {
 	status := &atomic.Int64{}
 	status.Store(http.StatusOK)
 	return endpoint{submissions: make(chan submission, keptPerTest), status: status}
 }
 
-// RoundTrip reads a submission off a request, hands it on and answers with a status.
+// RoundTrip records the request's submission and answers with the set status.
 func (taken endpoint) RoundTrip(request *http.Request) (*http.Response, error) {
 	var sent submission
-	// a body that does not read is handed on empty, which no test wants
+	// A body that does not decode is recorded empty, which no test wants.
 	_ = json.NewDecoder(request.Body).Decode(&sent)
 	taken.submissions <- sent
 	status := int(taken.status.Load())
 	return &http.Response{StatusCode: status, Status: http.StatusText(status), Header: http.Header{}, Body: http.NoBody, Request: request}, nil
 }
 
-// takenSubmissions are the submissions an endpoint has taken and not yet handed to the test, in the order it took them.
+// takenSubmissions returns the submissions taken and not yet handed to the test, in order.
 func (taken endpoint) takenSubmissions() []submission {
 	var submissions []submission
 	for range len(taken.submissions) {
@@ -136,38 +136,38 @@ func (taken endpoint) takenSubmissions() []submission {
 	return submissions
 }
 
-// submissionOf is the submission the tests' site makes of the addresses that changed.
+// submissionOf returns the submission the tests' site makes of the changed addresses.
 func submissionOf(addresses ...string) submission {
 	return submission{Host: fixtureHost, Key: testKey, KeyLocation: testKeyFile, URLList: addresses}
 }
 
-// movedSubmissionOf is the submission the tests' site makes of the addresses that changed, once moved to another host.
+// movedSubmissionOf is submissionOf after the site has moved to another host.
 func movedSubmissionOf(addresses ...string) submission {
 	return submission{Host: movedHost, Key: testKey, KeyLocation: movedKeyFile, URLList: addresses}
 }
 
-// notifiedSite is a site under test: the folder of its content and its store.
+// notifiedSite is a site under test: its content folder and its store.
 type notifiedSite struct {
 	folder string
 	store  *release.Store
 }
 
-// addPost writes a post into the site's content and loads it again.
+// addPost writes a post into the content and reloads.
 func (site notifiedSite) addPost(test *testing.T, file, text string) {
 	fixtures.WriteIn(test, site.folder, file, text)
 	site.reload(test)
 }
 
-// reload loads the site's content again.
+// reload loads the content again.
 func (site notifiedSite) reload(test *testing.T) {
 	if err := site.store.Reload(); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
 }
 
-// notify starts a notifier of the fixture content, changed first as start changes it, telling an endpoint and logging
-// through a handler, and its store, which swaps a post dated later in at its moment, until the test ends; then waits
-// for the notifier to stop.
+// notify runs a notifier over the fixture content, which start changes first. It tells the endpoint and logs through
+// the handler, and its store swaps a later-dated post in at its moment. It runs until the test ends, then waits for
+// the notifier to stop.
 func notify(test *testing.T, toldAt endpoint, logged slog.Handler, start func(test *testing.T, folder string)) notifiedSite {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
@@ -187,25 +187,25 @@ func notify(test *testing.T, toldAt endpoint, logged slog.Handler, start func(te
 	return site
 }
 
-// runNotifier runs a notifier until its context ends, then says it stopped.
+// runNotifier runs the notifier until its context ends, then closes stopped.
 func runNotifier(ctx context.Context, notifier *Notifier, stopped chan<- struct{}) {
 	notifier.Run(ctx)
 	close(stopped)
 }
 
-// How long the clock goroutine of chroma's regexps (regexp2's fastclock), which a snapshot prepared in the bubble
-// starts in it, runs past the last match: the match's timeout of 250 ms, the clock's period of 100 ms and its second of
-// slop. A bubble ends only once every goroutine in it has.
+// lexersClockLasts is how long the clock goroutine of chroma's regexps (regexp2's fastclock), which a snapshot prepared
+// in the bubble starts, runs past the last match: the match timeout of 250 ms, the clock period of 100 ms and a
+// second of slop. A bubble ends only once every goroutine in it has.
 const lexersClockLasts = 2 * time.Second
 
-// stopNotifier ends a notifier's run, waits for it to return, and waits out the lexers' clock.
+// stopNotifier ends the run, waits for it to return, and waits out the lexers' clock.
 func stopNotifier(stop context.CancelFunc, stopped <-chan struct{}) {
 	stop()
 	<-stopped
 	time.Sleep(lexersClockLasts)
 }
 
-// writeTheComingPost writes the post dated later into a content folder.
+// writeTheComingPost writes the later-dated post into the content folder.
 //
 //wrapper:a case of the table names the post it starts with
 func writeTheComingPost(test *testing.T, folder string) {
@@ -213,7 +213,7 @@ func writeTheComingPost(test *testing.T, folder string) {
 }
 
 // The notifier tells IndexNow each address a crawler should read again, in one submission, as the site changes: a post
-// out by a reload, and a post dated later at its moment, with no request to the site; never as it starts, nor where a
+// out by a reload, or a post dated later at its moment, with no request to the site; never at a start, nor when a
 // reload changed nothing.
 func TestTheNotifierTellsIndexNowWhatChanged(test *testing.T) {
 	cases := []struct {
@@ -240,7 +240,7 @@ func TestTheNotifierTellsIndexNowWhatChanged(test *testing.T) {
 			name: "a reload unlisting a post", start: writeTheAddedPost, change: unlistThePost,
 			want: []submission{submissionOf(yearListAddress, addedPostAddress, seriesListAddress)},
 		},
-		// the addresses on the host the site left are not its to tell of, and IndexNow would refuse them all
+		// The addresses on the host the site left are not its to report, and IndexNow would refuse them all.
 		{
 			name: "a reload moving the site to another host", start: fixtures.KeepFolder, change: moveTheSite,
 			want: []submission{movedSubmissionOf(
@@ -266,51 +266,51 @@ func TestTheNotifierTellsIndexNowWhatChanged(test *testing.T) {
 	}
 }
 
-// keepSite changes nothing of a site.
+// keepSite leaves the site as it is.
 func keepSite(notifiedSite, *testing.T) {}
 
-// addThePost adds a post out at once to a site.
+// addThePost adds a post that is out at once.
 //
 //wrapper:a case of the table names the post it adds
 func addThePost(site notifiedSite, test *testing.T) {
 	site.addPost(test, addedPostFile, addedPostText)
 }
 
-// writeTheAddedPost writes the post out at once into a content folder.
+// writeTheAddedPost writes the post that is out at once into the content folder.
 //
 //wrapper:a case of the table names the post it starts with
 func writeTheAddedPost(test *testing.T, folder string) {
 	fixtures.WriteIn(test, folder, addedPostFile, addedPostText)
 }
 
-// removeThePost takes the post added away from a site, its folder with it.
+// removeThePost removes the added post and its folder.
 func removeThePost(site notifiedSite, test *testing.T) {
 	fixtures.RemoveIn(test, site.folder, addedPostFile)
 	fixtures.RemoveIn(test, site.folder, path.Dir(addedPostFile))
 	site.reload(test)
 }
 
-// unlistThePost unlists the post added to a site.
+// unlistThePost unlists the added post.
 func unlistThePost(site notifiedSite, test *testing.T) {
 	fixtures.ReplaceIn(test, site.folder, addedPostFile, publishedStatus, unlistedStatus)
 	site.reload(test)
 }
 
-// moveTheSite moves a site to another host.
+// moveTheSite moves the site to another host.
 func moveTheSite(site notifiedSite, test *testing.T) {
 	fixtures.ReplaceIn(test, site.folder, profileFile, fixtureBaseAddress, movedBaseAddress)
 	site.reload(test)
 }
 
-// waitForThePost waits for the post dated later to come out.
+// waitForThePost waits for the later-dated post to come out.
 //
 //wrapper:a case of the table names the moment it waits for
 func waitForThePost(notifiedSite, *testing.T) {
 	time.Sleep(comingIn)
 }
 
-// A submission IndexNow fails to take, with a server's error, is sent again after a wait and not lost; the next change
-// is sent as its own submission all the same, a post out after it alone, since the lists' day did not change.
+// A submission IndexNow fails to take with a server error is sent again after a wait; the next change is sent as its
+// own submission, a post out after it alone, since the lists' day did not change.
 func TestAFailedSubmissionIsSentAgainAndTheNextChangeSent(test *testing.T) {
 	toldAt := endpointOf()
 	synctest.Test(test, func(test *testing.T) {
@@ -330,8 +330,8 @@ func TestAFailedSubmissionIsSentAgainAndTheNextChangeSent(test *testing.T) {
 	})
 }
 
-// A submission IndexNow refuses for good, as it does a key it does not know, is logged once and sent no more, and the
-// next change is sent all the same; the store forgets it (TestASubmissionIsForgottenByEachAdapterAlone).
+// A submission IndexNow refuses for good, as it does an unknown key, is logged once and sent no more; the next change
+// is sent all the same, and the store forgets the refused one (TestASubmissionIsForgottenByEachAdapterAlone).
 func TestARefusedSubmissionIsLoggedOnceAndTheNextChangeSent(test *testing.T) {
 	toldAt := endpointOf()
 	synctest.Test(test, func(test *testing.T) {

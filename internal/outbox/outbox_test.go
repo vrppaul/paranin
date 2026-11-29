@@ -179,6 +179,22 @@ func TestAQueuedItemGoesToTheAdaptersTheStoreHoldsPending(test *testing.T) {
 	})
 }
 
+// An adapter stuck in an attempt delays no other adapter's delivery of the same item.
+func TestOneAdaptersStuckAttemptDelaysNoOther(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store := storeOf(map[string][]string{someItem: {firstAdapter, secondAdapter}})
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), blockedAdapter{}, adapterOf(secondAdapter, succeeds)))
+		synctest.Wait()
+		stillWaiting := store.waitingFor(someItem)
+		stop()
+		<-ended
+		if !slices.Equal(stillWaiting, []string{firstAdapter}) {
+			test.Errorf("while the first adapter was stuck the item waited for %q, want only %q", stillWaiting, firstAdapter)
+		}
+	})
+}
+
 // A failed item is tried again after a wait that doubles to a ceiling, however long the adapter stays down.
 func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {

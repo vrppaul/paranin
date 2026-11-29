@@ -320,7 +320,7 @@ web/src/
   tokens/        colours.ts, tokens.css: generated from one source
   domain/        pure TS, no DOM: vim motions and counts, the :command parser, search
   dom/           what the page does to the document: find by data-part, focus, scroll
-  ui/            the Svelte library: Button, Field, Range, Chip, Statusline…
+  ui/            the Svelte library: Button, Field, Chip, Statusline…
   controllers/   behaviour over server markup: vim, theme, hint, form submit
   islands/       what runs each island's component in its data-island, a post's widgets first; the site's own: VimChrome, Chat
   kit/           the widget kit for articles: Stage (canvas, DPR, resize, reduced motion), play/pause/step, sliders
@@ -1187,7 +1187,7 @@ None. Pavel answered the last five on 2026-11-01: D9 to D13.
   became four (§8, step 4).
 - **2026-11-01, D16 and D17, and two reviews of the content's answer.**
   Pavel's word: skills nested under their groups (D16); the links' keys and
-  the slider's steps out of the content, what takes their place left to the
+  the salary's steps out of the content, what takes their place left to the
   author (D17). The reviews asked D17 to name what takes their place, the
   levels written once and held to every value by exhaustive's map check, a
   quote in every fault of a written value, a fault built from its format so

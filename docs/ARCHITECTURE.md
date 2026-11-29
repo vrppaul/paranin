@@ -156,7 +156,7 @@ Amended 2026-11-24, on the owner's word: a heading's anchor is its words, whatev
 Amended 2026-11-24, on the owner's word: a tag alone filters the list, a filtered list a page of one kind.
 Amended 2026-11-24, on the owner's word: `paranin revise` dates the post as updated on its day, `content` writing its
 file so.
-Amended 2026-11-24, on the owner's word: a widget lands with the blog's first, before the form's salary range.
+Amended 2026-11-24, on the owner's word: a widget lands with the blog's first.
 Amended 2026-11-24, on the owner's word: no preview status; a post dated later is a draft until it comes out.
 Amended 2026-11-24, with the widget block: a widget is a node of a post's tree and a block of the document, its anchor
 named by `compose`, a place a link may name.

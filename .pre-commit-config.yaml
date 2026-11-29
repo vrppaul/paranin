@@ -1,7 +1,7 @@
 # Every hook runs once, before the commit; the two message checks run on the message, and `pre-commit install`
 # installs both stages. A hook that cannot run fails: leave one out only on purpose, by naming it in SKIP. The hooks
 # read the working tree, so CI (.github/workflows/gates.yml) runs them again on what a commit carries, with the check
-# that needs the network; a message, CI never sees. Each repo of hooks runs at the commit its tag named when it was
+# that needs the network and every test, which no hook runs (owner, 2026-11-29); a message, CI never sees. Each repo of hooks runs at the commit its tag named when it was
 # pinned, in the form `pre-commit autoupdate --freeze` writes, and each package a hook's environment holds is
 # pinned exactly, so a moved tag or a new release runs nothing new
 default_install_hook_types: [pre-commit, commit-msg]
@@ -82,15 +82,6 @@ repos:
         files: (^content/|\.go$)
         pass_filenames: false
         verbose: true
-      # compose walks a post's parsed tree, which two goroutines may compose at once (release.Derived, ADR-0003), so
-      # its tests run under the race detector too. The rest of the suite does not: charm.land/ssh's window, written
-      # with no lock, races wish's read of it (TODO.md, Upstream)
-      - id: go-test-race
-        name: go test -race (compose)
-        entry: go test -race ./internal/compose/...
-        language: system
-        types: [go]
-        pass_filenames: false
 
   # The page's gates, run by pnpm in web/ with the tools its lockfile pins, once `pnpm --dir web install` has put
   # them there. Without pnpm or the install they fail and say so: leave them out on purpose with SKIP
@@ -126,14 +117,6 @@ repos:
         entry: pnpm --dir web run check:unused
         language: system
         files: ^web/
-        pass_filenames: false
-      # The controllers' and the islands' tests, run over the HTML face's golden pages, and the build's plugin's, over
-      # the Go fixtures' build, so a change to either runs them
-      - id: page-tests
-        name: vitest (the page's tests)
-        entry: pnpm --dir web run test
-        language: system
-        files: (^web/(src/|tests/|plugins/|svelte\.config\.js|vite\.config\.ts|package\.json)|^internal/(face/html|assets)/testdata/)
         pass_filenames: false
       # Checks rather than rewrites: a commit never carries formatting it was not shown
       - id: page-format

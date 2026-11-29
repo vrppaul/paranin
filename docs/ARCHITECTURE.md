@@ -196,7 +196,7 @@ and web routes.
   `compose` walks into blocks. The tree is read and never changed after
   the load, by no transformer, attribute or id set later, since two
   goroutines may compose one snapshot (`release.Derived`), and `compose`'s
-  tests run under `-race` in a hook of their own. One table in `content`
+  tests run under `-race` in CI. One table in `content`
   (`PostKinds`) names the kinds of node a post may hold: the load refuses
   any other (FOUNDATION §5.4), raw HTML among them, and `compose`'s walk
   has a case for each, a test holding the two to one list, so a kind an

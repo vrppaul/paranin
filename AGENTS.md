@@ -22,7 +22,7 @@ go run ./cmd/paranin serve content build/web build/cards # the site: curl localh
 ```
 
 - The gates are one list, `.pre-commit-config.yaml`, each with its command. A hook that cannot run fails: leave one out only on purpose, by naming it in `SKIP`.
-- CI, `.github/workflows/gates.yml`, runs the hooks again on what a commit carries, and govulncheck, which needs the network, pinned there.
+- CI, `.github/workflows/gates.yml`, runs the hooks again on what a commit carries, every test, and govulncheck, which needs the network, pinned there.
 - What a command makes, a command makes: a Go dependency by `go get` and `go mod tidy`, a tool of the page by `pnpm --dir web add`, never a hand edit.
 - A tool the hooks run is pinned in `.pre-commit-config.yaml`; a generator whose output must match its library, as templ's, is a `tool` of `go.mod`.
 

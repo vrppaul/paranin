@@ -840,7 +840,7 @@ func TestAnUnlistedPostIsIndexedByNoSearchEngine(test *testing.T) {
 }
 
 // Two goroutines may compose one snapshot's posts at once (release.Derived), reading one parsed tree: they make the
-// same documents, and under -race, as its hook runs it, neither writes what the other reads.
+// same documents, and under -race, as CI runs it, neither writes what the other reads.
 func TestTwoComposesOfOnePostAgree(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	composed := make([][]Composed, 2)

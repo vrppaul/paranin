@@ -42,7 +42,7 @@ paths:
 
 ## Runs
 
-- The tests of the packages a change touches, never the whole suite: no commit and no gate runs all of them.
+- No commit runs a test; CI runs every test, Go's and the page's, on what a commit carries (owner, 2026-11-29).
 - The cards' tests draw with Typst, which `go run ./scripts/typst` puts in the folder it is given, ~/.local/bin.
 - At a chunk's end the author runs the tests of every package it touched once; the reviewer reads that run and never
   redoes it.

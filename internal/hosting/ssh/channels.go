@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net"
 	"slices"
+	"sync"
 	"time"
 
 	charmssh "charm.land/ssh"
@@ -162,6 +163,35 @@ func isFirstSession(ctx charmssh.Context) bool {
 type openingLimit struct {
 	timeout time.Duration
 	logger  *slog.Logger
+	closed  *closedConnections
+}
+
+// closedConnections are the connections the limit has closed, by their clients' addresses, until each ends: a
+// handshake the limit cut short fails for it, and is not refused a second time.
+type closedConnections struct {
+	lock    sync.Mutex
+	clients map[string]bool
+}
+
+// mark notes a connection from a client as closed by the limit.
+func (closed *closedConnections) mark(client string) {
+	closed.lock.Lock()
+	defer closed.lock.Unlock()
+	closed.clients[client] = true
+}
+
+// has tells whether the limit closed a connection from a client.
+func (closed *closedConnections) has(client string) bool {
+	closed.lock.Lock()
+	defer closed.lock.Unlock()
+	return closed.clients[client]
+}
+
+// forget drops a connection from a client once it has ended.
+func (closed *closedConnections) forget(client string) {
+	closed.lock.Lock()
+	defer closed.lock.Unlock()
+	delete(closed.clients, client)
 }
 
 // apply has the server watch each connection for the limit, from before its handshake, so the one limit bounds the
@@ -173,9 +203,11 @@ func (limit openingLimit) apply(server *charmssh.Server) error {
 	return nil
 }
 
-// failed logs a connection whose handshake did not finish.
+// failed logs a connection whose handshake did not finish, unless the limit closed it, which is logged already.
 func (limit openingLimit) failed(connection net.Conn, _ error) {
-	logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
+	if !limit.closed.has(connection.RemoteAddr().String()) {
+		logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
+	}
 }
 
 // watch closes a connection that has started no session once the limit has passed since it connected, and forgets
@@ -185,6 +217,7 @@ func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.C
 	// a timer left to fire would hold the connection and its context for the whole limit, so a flood of short
 	// connections would add them up
 	context.AfterFunc(ctx, func() { timer.Stop() })
+	context.AfterFunc(ctx, func() { limit.closed.forget(connection.RemoteAddr().String()) })
 	return connection
 }
 
@@ -193,6 +226,7 @@ func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Co
 	ctx.Lock()
 	defer ctx.Unlock()
 	if ctx.Value(sessionStarted{}) == nil {
+		limit.closed.mark(connection.RemoteAddr().String())
 		_ = connection.Close()
 		logRefusal(limit.logger, connection.RemoteAddr(), openingTimedOut)
 	}

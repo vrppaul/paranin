@@ -29,6 +29,7 @@ import (
 	"net"
 	"runtime/debug"
 	"slices"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -111,7 +112,7 @@ func New(store *release.Store, prepared *release.Derived[*compose.Prepared], log
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
-		openingLimit{timeout: settings.OpeningTimeout, logger: logger}.apply,
+		openingLimit{timeout: settings.OpeningTimeout, logger: logger, closed: &closedConnections{lock: sync.Mutex{}, clients: map[string]bool{}}}.apply,
 		sessionLimits{logger: logger}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),

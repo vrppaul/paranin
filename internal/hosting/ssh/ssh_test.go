@@ -1000,3 +1000,20 @@ func leavingTheHandshake(test *testing.T, connection net.Conn) {
 		test.Fatalf("Close of the client's end = %v, want it closed", err)
 	}
 }
+
+// A connection the opening limit closes before its handshake is done is one refusal, the limit's: the handshake it
+// cut short is not logged again (SEC-13).
+func TestAConnectionClosedForTheOpeningLimitIsLoggedOnce(test *testing.T) {
+	records := make(chan slog.Record, logLines)
+	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test, false))
+	synctest.Test(test, func(test *testing.T) {
+		clientEnd, serverEnd := memoryConnections()
+		go server.server.HandleConn(serverEnd)
+		sendingNothing(test, clientEnd)
+		<-serverEnd.own.closed
+	})
+	want := []loggedRefusal{{kind: string(openingTimedOut), remote: memoryAddress}}
+	if logged := refusalsLogged(records); !slices.Equal(logged, want) {
+		test.Errorf("the log of a connection closed for the opening limit holds the refusals %+v, want %+v alone", logged, want)
+	}
+}

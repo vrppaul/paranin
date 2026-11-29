@@ -326,6 +326,20 @@ func WriteIn(test *testing.T, folder, file, text string) {
 	writeAt(test, root, file, text)
 }
 
+// FilesIn are the names of the files of a folder, in order.
+func FilesIn(test *testing.T, folder string) []string {
+	test.Helper()
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		test.Fatalf("list %q: %v", folder, err)
+	}
+	names := []string{}
+	for _, entry := range entries {
+		names = append(names, entry.Name())
+	}
+	return names
+}
+
 // How a test writes a moment, as a post's front matter writes when it was published: to the minute, with its zone
 const momentLayout = "2006-01-02T15:04Z07:00"
 

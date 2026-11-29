@@ -1100,9 +1100,11 @@ sessions on a stop.
   includes for it, as Vite's guide to backend integration walks a manifest.
   The islands come with the blog's first widget. The cards, which
   `paranin cards` draws with Typst (ADR-0005), stand in a folder of their
-  own, `build/cards`, with a manifest naming each page's; `assets` reads
-  every card it names, and `hosting/web` serves each at `/cards/`, kept
-  for good as a built file is. The CV comes with hosting.
+  own, `build/cards`, with a manifest naming each page's; `assets` writes
+  that folder, taking away what no card names and refusing a folder that
+  holds anything else, and reads every card the manifest names, and
+  `hosting/web` serves each at `/cards/`, kept for good as a built file
+  is. The CV comes with hosting.
 - Every answer tells a browser what it may do: a strict
   `Content-Security-Policy` and `nosniff`, set where every request passes.
 - The contract between the server and its readers is [WEB](WEB.md): each
@@ -1113,7 +1115,7 @@ sessions on a stop.
 
 ```
 cmd/paranin/main.go      # check the content, serve it with the build and the cards (both servers, IndexNow, the signals, the stop), or revise a post
-cmd/paranin/cards.go     # draw the cards into their folder
+cmd/paranin/cards.go     # draw the cards of the content with Typst, again as it changes under --watch, and hand them to assets to write
 internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out, each submission retried by the outbox
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
@@ -1133,7 +1135,7 @@ internal/content/        # the content folder: load, check; a post's markdown pa
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
-internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked
+internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked; the cards' folder, the one writer of its format
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 internal/fixturesite/    # where the fixture site stands, its folders and its day, read by the fixtures and by scripts/pages
 scripts/tokens/          # the generator of internal/look, the page's tokens.css and the cards' tokens.typ, and its check

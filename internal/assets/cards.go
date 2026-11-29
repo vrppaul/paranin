@@ -47,14 +47,14 @@ type Cards struct {
 	files map[string]File
 }
 
-// CardFile is the name of the file a card is written to, by what it holds.
-func CardFile(drawn []byte) string {
+// cardFile is the name of the file a card is written to, by what it holds.
+func cardFile(drawn []byte) string {
 	sum := sha256.Sum256(drawn)
 	return hex.EncodeToString(sum[:])[:cardHashLetters] + cardEnding
 }
 
-// IsCardFile is whether a name is one CardFile gives.
-func IsCardFile(name string) bool {
+// isCardFile is whether a name is one cardFile gives.
+func isCardFile(name string) bool {
 	hash, isPicture := strings.CutSuffix(name, cardEnding)
 	return isPicture && len(hash) == cardHashLetters && strings.Trim(hash, hexDigits) == ""
 }

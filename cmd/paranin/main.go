@@ -60,13 +60,6 @@ const (
 	translationName = "%q in %q"
 )
 
-// Who may read and write the cards the program writes: their owner reads and writes, anyone reads, and a folder's owner
-// lists and enters it too
-const (
-	writtenFileMode   = 0o644
-	writtenFolderMode = 0o755
-)
-
 // How revise is written after its command: the content folder and the post's slug, by their places among the words
 // past the flags
 const (

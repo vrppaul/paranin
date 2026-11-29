@@ -1,23 +1,17 @@
 package main
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
-	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -33,14 +27,8 @@ const (
 // The program the cards are drawn with, found on the path
 const typstProgram = "typst"
 
-// How the cards' manifest is written, for a person to read: each page on a line of its own
-const manifestIndent = "  "
-
 // The key of how many cards a drawing drew, which it logs
 const drawnKey = "drawn"
-
-// What a cards' folder is refused for: holding a file no drawing of the cards writes, which a drawing would take away
-var errForeignFile = errors.New("the cards' folder holds what is no card")
 
 // cardsAsked is what cards is asked to draw: the content folder the cards show, the folder they are written to, and
 // whether to draw them again as the content changes.
@@ -115,108 +103,13 @@ func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, err
 	if err != nil {
 		return 0, err //nolint:wrapcheck // the content's faults, printed one a line as they come
 	}
-	drawn := []drawnCard{}
+	drawn := []assets.DrawnCard{}
 	for _, owned := range card.CardsOf(loaded.Sites.Settled) {
 		picture, err := drawing.drawer.Draw(ctx, owned.Facts)
 		if err != nil {
 			return 0, fmt.Errorf("draw the card of %q: %w", owned.Path, err)
 		}
-		drawn = append(drawn, drawnCard{path: owned.Path, picture: picture})
+		drawn = append(drawn, assets.DrawnCard{Path: owned.Path, Picture: picture})
 	}
-	return len(drawn), writeCards(drawing.cards, drawn)
-}
-
-// drawnCard is a page's card as drawn: the path its page is served at, and the picture.
-type drawnCard struct {
-	path    string
-	picture []byte
-}
-
-// writeCards writes cards into their folder, made where it is missing, as writeCardsIn has it.
-func writeCards(folder string, drawn []drawnCard) error {
-	if err := os.MkdirAll(folder, writtenFolderMode); err != nil {
-		return fmt.Errorf("make the cards' folder %q: %w", folder, err)
-	}
-	root, err := os.OpenRoot(folder)
-	if err != nil {
-		return fmt.Errorf("open the cards' folder %q: %w", folder, err)
-	}
-	return errors.Join(writeCardsIn(root, drawn), root.Close())
-}
-
-// writeCardsIn writes cards in a root: each card's file by what it holds, then the manifest naming them, each written
-// beside its place and renamed into it whole, so a reader meets a manifest whose cards are all there, the one before
-// or this one; then it takes away every card the manifest names no more. A root that holds any file a drawing does not
-// write is refused before anything is written, so a folder named by mistake, a build's or the repository's, loses
-// nothing.
-func writeCardsIn(root *os.Root, drawn []drawnCard) error {
-	held, err := heldFiles(root)
-	if err != nil {
-		return err
-	}
-	names := assets.CardNames{}
-	for _, written := range drawn {
-		name := assets.CardFile(written.picture)
-		names[written.path] = name
-		if err := writeChanged(root, name, written.picture); err != nil {
-			return err
-		}
-	}
-	manifest, err := json.MarshalIndent(names, "", manifestIndent)
-	if err != nil {
-		return fmt.Errorf("write the cards' manifest: %w", err)
-	}
-	if err := writeChanged(root, assets.CardsManifest, manifest); err != nil {
-		return err
-	}
-	return removeStale(root, held, names)
-}
-
-// heldFiles are the files a cards' folder holds, each one a drawing writes; a fault where it holds anything else.
-func heldFiles(root *os.Root) ([]string, error) {
-	entries, err := fs.ReadDir(root.FS(), ".")
-	if err != nil {
-		return nil, fmt.Errorf("list the cards' folder %q: %w", root.Name(), err)
-	}
-	held := []string{}
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !isDrawingsFile(entry.Name()) {
-			return nil, fmt.Errorf("%w: %q holds %q; name a folder of the cards alone", errForeignFile, root.Name(), entry.Name())
-		}
-		held = append(held, entry.Name())
-	}
-	return held, nil
-}
-
-// isDrawingsFile is whether a file's name is one a drawing of the cards writes: the manifest or a card, or either left
-// beside its place by a drawing that stopped before renaming it.
-func isDrawingsFile(name string) bool {
-	written := atomicfile.Replaced(name)
-	return written == assets.CardsManifest || assets.IsCardFile(written)
-}
-
-// writeChanged writes a file of a root whole where it does not hold those bytes already, so a drawing that changes no
-// card touches no file, and a site watching the folder loads nothing again.
-func writeChanged(root *os.Root, name string, text []byte) error {
-	if held, err := root.ReadFile(name); err == nil && bytes.Equal(held, text) {
-		return nil
-	}
-	return atomicfile.Replace(root, name, text, writtenFileMode) //nolint:wrapcheck // its error names both files
-}
-
-// removeStale takes away the files a cards' folder held that its manifest names no more: cards no page shows, and any
-// left beside its place by a drawing that stopped.
-func removeStale(root *os.Root, held []string, names assets.CardNames) error {
-	kept := map[string]bool{assets.CardsManifest: true}
-	for _, name := range names {
-		kept[name] = true
-	}
-	var faults []error
-	for _, name := range slices.DeleteFunc(held, func(name string) bool { return kept[name] }) {
-		// a file left beside its place may have been written again and renamed into it since
-		if err := root.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
-			faults = append(faults, err)
-		}
-	}
-	return errors.Join(faults...)
+	return len(drawn), assets.WriteCards(drawing.cards, drawn)
 }

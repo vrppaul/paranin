@@ -14,7 +14,7 @@ import (
 func TestTheExperienceIsFilteredByEachTechnologyNamed(test *testing.T) {
 	got := []namedView{}
 	for _, view := range resumeViews(test) {
-		got = append(got, namedView{page: view.Head.Page, subtitle: document.PlainText(view.Head.Subtitle)})
+		got = append(got, namedView{page: view.Head.Page, subtitle: document.PlainText(view.Head.Subtitle())})
 	}
 	want := []namedView{
 		{page: experienceTab().FilteredBy("go"), subtitle: "Go"},

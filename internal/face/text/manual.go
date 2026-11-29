@@ -98,8 +98,8 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	for _, reference := range details {
 		lines = append(lines, writer.reference(reference)...)
 	}
-	if project := composed.Head.Project; project != nil {
-		for _, section := range project.EndSections() {
+	if project, isProject := composed.Head.Kind.(document.HeadProject); isProject {
+		for _, section := range project.Project.EndSections() {
 			lines = append(lines, writer.pageSection(section)...)
 		}
 	}
@@ -153,13 +153,21 @@ func (writer manualWriter) pageName(shown document.Page) string {
 // name writes the name section: the title with its subtitle, then where the author is on a line of its own, as the page
 // stands it apart.
 func (writer manualWriter) name(head document.Head) []string {
-	name := joinedWords(dashWord, writer.words(head.Title), writer.words(head.Subtitle))
+	name := joinedWords(dashWord, writer.words(head.Title), writer.words(head.Subtitle()))
 	place := [][]string{}
-	for _, part := range head.Place.Parts() {
+	for _, part := range locationParts(head) {
 		place = append(place, strings.Fields(part))
 	}
 	lines := append([]string{"", strings.ToUpper(writer.siteWords.ManualName)}, paragraph(sectionIndent, 0, name)...)
 	return append(lines, paragraph(sectionIndent, 0, joinedWords(dotWord, place...))...)
+}
+
+// locationParts are the words that say where the author is, on the résumé; none on any other page.
+func locationParts(head document.Head) []string {
+	if resume, isResume := head.Kind.(document.HeadResume); isResume {
+		return resume.Location.Parts()
+	}
+	return nil
 }
 
 // description writes the description section: what the version read says under its day, that a newer version stands
@@ -168,24 +176,15 @@ func (writer manualWriter) name(head document.Head) []string {
 // it, then the blocks that are no section; none where there is nothing to describe.
 func (writer manualWriter) description(head document.Head, others []document.Block) []string {
 	lines := paragraph(sectionIndent, 0, writer.words(head.Lead))
-	if note := versionNote(head); len(note) > 0 {
-		lines = append(append(paragraph(sectionIndent, 0, writer.words(note)), ""), lines...)
+	switch kind := head.Kind.(type) {
+	case document.HeadPost:
+		lines = writer.postDescription(head, kind, lines)
+	case document.HeadList:
+		lines = append(lines, writer.tagLines(kind.Filters)...)
+	case document.HeadProject:
+		lines = append(lines, writer.project(kind.Project)...)
+	case document.HeadResume, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
-	if len(head.Languages) > 0 {
-		languages := make([][]string, 0, len(head.Languages))
-		for _, language := range head.Languages {
-			languages = append(languages, writer.words(language.Spans()))
-		}
-		lines = append(append(lines, ""), paragraph(sectionIndent, 0, joinedWords(dotWord, languages...))...)
-	}
-	if named := head.Tags(); len(named) > 0 {
-		tags := make([][]string, 0, len(named))
-		for _, tag := range named {
-			tags = append(tags, strings.Fields(tag))
-		}
-		lines = append(append(lines, ""), paragraph(sectionIndent, 0, joinedWords(dotWord, tags...))...)
-	}
-	lines = append(lines, writer.project(head.Project)...)
 	lines = trimBlank(append(lines, writer.blocks(others, sectionIndent)...))
 	if len(lines) == 0 {
 		return nil
@@ -193,14 +192,42 @@ func (writer manualWriter) description(head document.Head, others []document.Blo
 	return append([]string{"", strings.ToUpper(writer.siteWords.ManualDescription)}, lines...)
 }
 
+// postDescription is a post's description after its lead's lines: the note its version says before them, then the
+// languages it is read in and its tags.
+func (writer manualWriter) postDescription(head document.Head, post document.HeadPost, lead []string) []string {
+	lines := lead
+	if note := versionNote(head); len(note) > 0 {
+		lines = append(append(paragraph(sectionIndent, 0, writer.words(note)), ""), lines...)
+	}
+	if len(post.Languages) > 0 {
+		languages := make([][]string, 0, len(post.Languages))
+		for _, language := range post.Languages {
+			languages = append(languages, writer.words(language.Spans()))
+		}
+		lines = append(append(lines, ""), paragraph(sectionIndent, 0, joinedWords(dotWord, languages...))...)
+	}
+	return append(lines, writer.tagLines(post.Filters)...)
+}
+
+// tagLines write the tags a page offers to filter the blog's list by, a blank line before them; none where it offers
+// none.
+func (writer manualWriter) tagLines(filters []document.Filter) []string {
+	named := document.TagsOf(filters)
+	if len(named) == 0 {
+		return nil
+	}
+	tags := make([][]string, 0, len(named))
+	for _, tag := range named {
+		tags = append(tags, strings.Fields(tag))
+	}
+	return append([]string{""}, paragraph(sectionIndent, 0, joinedWords(dotWord, tags...))...)
+}
+
 // project writes what gets a project and what tells about it, a blank line before each part: where its code lives
 // and its install as labelled pairs; each other way under its note, its command standing in under the note, since a
 // note is too long a label to set the pairs' column by; then the facts that tell about it. None on a page that is no
 // project's.
-func (writer manualWriter) project(project *document.Project) []string {
-	if project == nil {
-		return nil
-	}
+func (writer manualWriter) project(project document.Project) []string {
 	gets := project.Repository.Facts()
 	if install, installed := project.InstallFact(); installed {
 		gets = append(gets, install)

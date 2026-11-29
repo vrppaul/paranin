@@ -233,9 +233,9 @@ func TestEveryLinkLeadsWhereTheProfileSays(test *testing.T) {
 	}{
 		{name: "the mail address", got: linkTarget(test, factLabelled(test, ways, "mail").Value), want: document.Mail{Address: "mira@example.test"}},
 		{name: "a public profile", got: linkTarget(test, factLabelled(test, ways, "GitHub").Value), want: document.Address{URL: "https://github.test/mira"}},
-		{name: "a project's page to its code", got: project.Head.Project.Repository.Address, want: document.Address{URL: "https://github.test/mira/tidy"}},
-		{name: "a project's page to its newest release", got: project.Head.Project.Release.Latest.Target, want: document.Address{URL: "https://github.test/mira/tidy/releases/latest"}},
-		{name: "a project's page to its releases' history", got: project.Head.Project.Release.Changelog.Target, want: document.Address{URL: "https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md"}},
+		{name: "a project's page to its code", got: fixtures.KindOf[document.HeadProject](test, project.Head).Project.Repository.Address, want: document.Address{URL: "https://github.test/mira/tidy"}},
+		{name: "a project's page to its newest release", got: fixtures.KindOf[document.HeadProject](test, project.Head).Project.Release.Latest.Target, want: document.Address{URL: "https://github.test/mira/tidy/releases/latest"}},
+		{name: "a project's page to its releases' history", got: fixtures.KindOf[document.HeadProject](test, project.Head).Project.Release.Changelog.Target, want: document.Address{URL: "https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -393,7 +393,7 @@ func TestAProjectsHeadTellsAboutTheProject(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			project := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages), tidyTool).Head.Project
+			project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages), tidyTool).Head).Project
 			if got := (toldAbout{stack: project.Stack, release: project.Release, licence: project.Licence}); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("what tidy-tool's head tells of it = %+v, want %+v", got, testCase.want)
 			}
@@ -404,7 +404,7 @@ func TestAProjectsHeadTellsAboutTheProject(test *testing.T) {
 // A project's head says how to get the project: its install's command, then each other way with its note, which says
 // when to take it instead, in the profile's order.
 func TestAProjectsHeadSaysEachWayToInstallTheProject(test *testing.T) {
-	project := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages), document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}).Head.Project
+	project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages), document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}).Head).Project
 	const wantInstall = "go install example.test/tidy@latest"
 	wantAlternatives := []document.Alternative{
 		{Note: []document.Span{document.Text{Text: "On a machine with no Go"}}, Command: "curl -fsSL https://example.test/tidy.sh | sh"},
@@ -444,7 +444,7 @@ func TestAProjectsPageEndsWhereItsReaderGoesNext(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			pages := DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages)
-			project := fixtures.DocumentOf(test, pages, tidyTool).Head.Project
+			project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, pages, tidyTool).Head).Project
 			if got := (pageEnd{others: project.Others, contact: project.Contact}); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("tidy-tool's page ends with %+v, want %+v", got, testCase.want)
 			}
@@ -602,7 +602,7 @@ func TestEachPageHasADescription(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := document.PlainText(fixtures.DocumentOf(test, documents, testCase.page).Head.Description); got != testCase.want {
+			if got := document.PlainText(fixtures.DocumentOf(test, documents, testCase.page).Head.Description()); got != testCase.want {
 				test.Errorf("the description of %+v = %q, want %q", testCase.page, got, testCase.want)
 			}
 		})
@@ -649,7 +649,7 @@ func TestTheResumeHeadSaysWhereTheAuthorWorksFrom(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := Resume(testCase.snapshot, nil, nil).Head.Place.Parts(); !slices.EqualFunc(got, testCase.holds, strings.Contains) {
+			if got := fixtures.KindOf[document.HeadResume](test, Resume(testCase.snapshot, nil, nil).Head).Location.Parts(); !slices.EqualFunc(got, testCase.holds, strings.Contains) {
 				test.Errorf("the place = %q, want one part holding each of %q", got, testCase.holds)
 			}
 		})
@@ -710,7 +710,7 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), testCase.reader).Pages), document.PageOf(document.PageResume))
-			if got := seenLatestOf(resume.Head.Latest); !reflect.DeepEqual(got, testCase.want) {
+			if got := seenLatestOf(fixtures.KindOf[document.HeadResume](test, resume.Head).Latest); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the first screen's latest posts = %+v, want %+v", got, testCase.want)
 			}
 		})
@@ -734,11 +734,11 @@ func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	resume := fixtures.DocumentOf(test, DocumentsOf(site.Pages), document.PageOf(document.PageResume))
 	listed := []document.ListedPost{}
-	for _, block := range fixtures.DocumentOf(test, site.Own.Lists, document.PageOf(document.PageBlog)).Blocks {
+	for _, block := range fixtures.DocumentOf(test, DocumentsOf(site.Own.Lists), document.PageOf(document.PageBlog)).Blocks {
 		group, _ := document.GroupOf(block)
 		listed = append(listed, group.Posts.List...)
 	}
-	latest := resume.Head.Latest
+	latest := fixtures.KindOf[document.HeadResume](test, resume.Head).Latest
 	if got := latest.Listed(); !reflect.DeepEqual(got, listed) {
 		test.Errorf("the latest posts = %+v, want the list's %+v", got, listed)
 	}
@@ -759,23 +759,12 @@ func TestTheExperienceEndsWithNoBlogWhereNoPostIsOut(test *testing.T) {
 	}
 }
 
-// The résumé's head greets the reader before the author's name; a project's page does not.
+// The résumé's head greets the reader before the author's name.
 func TestTheResumeHeadGreetsTheReader(test *testing.T) {
 	documents := DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages)
-	cases := []struct {
-		name    string
-		page    document.Page
-		greeted bool
-	}{
-		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, greeted: true},
-		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, greeted: false},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if got := fixtures.DocumentOf(test, documents, testCase.page).Head.Greeting; (got != "") != testCase.greeted {
-				test.Errorf("the greeting of %+v = %q, want one: %t", testCase.page, got, testCase.greeted)
-			}
-		})
+	resume := fixtures.DocumentOf(test, documents, document.PageOf(document.PageResume))
+	if greeting := fixtures.KindOf[document.HeadResume](test, resume.Head).Greeting; greeting == "" {
+		test.Errorf("the résumé's greeting = %q, want one", greeting)
 	}
 }
 

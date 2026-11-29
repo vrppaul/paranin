@@ -204,11 +204,13 @@ func TestTheFirstTabEndsWithTheLatestPosts(test *testing.T) {
 	)
 	brief := document.Section{Title: textOf("Facts"), Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "experience", Value: textOf("5 years")}}}}}
 	ending := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, textOf("home")), Blocks: []document.Block{brief}}
-	ending.Head.Latest = &document.LatestPosts{
+	resume := fixtures.EmptyResume()
+	resume.Latest = &document.LatestPosts{
 		Title: textOf("blog"),
 		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: textOf("all posts")},
 		Posts: []document.LatestPost{fixtures.LatestPost("newest", newestDaysBefore), fixtures.LatestPost(longTitle, longDaysBefore)},
 	}
+	ending.Head.Kind = resume
 	holds := []string{"blog", "all posts", "newest", longTitleStart}
 	cases := []struct {
 		name  string

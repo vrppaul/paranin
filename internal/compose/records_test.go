@@ -130,7 +130,9 @@ func TestAPersonWithNoRoleGoingOnHasNoEmployer(test *testing.T) {
 func recordOf(test *testing.T, site Site, page document.Page) Record {
 	composed := site.Pages
 	for _, blog := range site.Blogs() {
-		composed = slices.Concat(composed, blog.Posts)
+		for _, post := range blog.Posts {
+			composed = append(composed, post.Composed)
+		}
 	}
 	for _, found := range composed {
 		if found.Document.Head.Page == page {

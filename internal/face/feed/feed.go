@@ -94,12 +94,12 @@ func Atom(feed compose.Feed, site routes.Site, bodies BodyWriter) string {
 	for _, post := range feed.Posts {
 		head := post.Document.Head
 		entries = append(entries, atomEntry{
-			ID:        site.TagURI(routes.NumberPath(head.Page.Translation, head.Number)),
+			ID:        site.TagURI(routes.NumberPath(head.Page.Translation, post.Post.Number)),
 			Title:     document.PlainText(head.Title),
 			Link:      atomLink{Relation: alternateRelation, MediaType: routes.PageType, Address: site.Address(head.Page, routes.FormatChosen)},
 			Published: post.Published.Format(momentLayout),
 			Updated:   post.Updated.Format(momentLayout),
-			Summary:   document.PlainText(head.Description),
+			Summary:   document.PlainText(post.Post.Description),
 			Content:   atomContent{Kind: htmlContent, Text: bodies.Body(post.Document)},
 		})
 	}

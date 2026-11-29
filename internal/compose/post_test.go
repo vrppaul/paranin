@@ -721,39 +721,43 @@ func TestTheSiteHoldsUntilTheNextPostComesOut(test *testing.T) {
 // series and the posts beside it.
 func TestAPostsHeadHoldsItsFrontMatter(test *testing.T) {
 	head := postNamed(test, SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Own.Posts, fixturePostSlug).Head
-	version := fmt.Sprint(head.Version)
-	head.Version = nil
+	kind := fixtures.KindOf[document.HeadPost](test, head)
+	version := fmt.Sprint(kind.Version)
+	kind.Version = nil
+	head.Kind = kind
 	description := textSpans("Why a page read twice is read once.")
 	page := document.Page{Kind: document.PagePost, Slug: fixturePostSlug, Tab: ""}
 	toCome := document.Page{Kind: document.PageNone, Slug: "", Tab: ""}
 	want := document.Head{
-		Page: page, Number: 1, Language: "en",
-		Greeting: "", Title: textSpans("Reading slowly"), Subtitle: nil, Place: nil,
-		Filters: []document.Filter{
-			{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""},
-			{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""},
-		},
-		Lead: description, Version: nil, Project: nil,
-		Post: &document.PostPlace{
-			Series: &document.Series{Title: textSpans("Reading"), Parts: []document.Part{
-				{Number: 1, Title: textSpans("Reading slowly"), State: document.PartReading, Page: page},
-				{Number: 2, Title: textSpans("Reading aloud"), State: document.PartToCome, Page: toCome},
-			}},
-			Neighbours: document.Neighbours{
-				Before: nil,
-				After:  &document.Neighbour{Part: 2, Title: textSpans("Reading aloud"), Lead: nil, Page: toCome, Published: time.Time{}},
+		Page: page, Language: "en", Title: textSpans("Reading slowly"), Lead: description,
+		Kind: document.HeadPost{
+			Number: 1,
+			Filters: []document.Filter{
+				{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""},
+				{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""},
 			},
-			Discussions: []document.Link{{Target: document.Address{URL: "https://lobsters.example.test/s/slow"}, Spans: textSpans("Lobsters")}},
-			Listed:      true,
-		},
-		Description: description,
-		Feeds: []document.Link{
-			{Target: document.Feed{Series: "reading"}, Spans: textSpans("Reading — Mira Example's blog")},
-			{Target: document.Feed{Series: ""}, Spans: textSpans("Mira Example's blog")},
-		},
-		Languages: []document.Language{
-			{Tag: "en", Locale: "en_US", Page: page, Read: true},
-			{Tag: "ru", Locale: "ru_RU", Page: page.InLanguage("ru"), Read: false},
+			Version: nil,
+			Place: document.PostPlace{
+				Series: &document.Series{Title: textSpans("Reading"), Parts: []document.Part{
+					{Number: 1, Title: textSpans("Reading slowly"), State: document.PartReading, Page: page},
+					{Number: 2, Title: textSpans("Reading aloud"), State: document.PartToCome, Page: toCome},
+				}},
+				Neighbours: document.Neighbours{
+					Before: nil,
+					After:  &document.Neighbour{Part: 2, Title: textSpans("Reading aloud"), Lead: nil, Page: toCome, Published: time.Time{}},
+				},
+				Discussions: []document.Link{{Target: document.Address{URL: "https://lobsters.example.test/s/slow"}, Spans: textSpans("Lobsters")}},
+				Listed:      true,
+			},
+			Description: description,
+			Feeds: []document.Link{
+				{Target: document.Feed{Series: "reading"}, Spans: textSpans("Reading — Mira Example's blog")},
+				{Target: document.Feed{Series: ""}, Spans: textSpans("Mira Example's blog")},
+			},
+			Languages: []document.Language{
+				{Tag: "en", Locale: "en_US", Page: page, Read: true},
+				{Tag: "ru", Locale: "ru_RU", Page: page.InLanguage("ru"), Read: false},
+			},
 		},
 	}
 	if !reflect.DeepEqual(head, want) {
@@ -786,7 +790,7 @@ func TestADraftsHeadIsMarkedAsADraft(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: "+string(testCase.status)+"\n---\nIts text.\n")
 			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
-			if got, want := fmt.Sprint(head.Version), fmt.Sprint(testCase.want); got != want {
+			if got, want := fmt.Sprint(fixtures.KindOf[document.HeadPost](test, head).Version), fmt.Sprint(testCase.want); got != want {
 				test.Errorf("the version of %s = %s, want %s", testCase.name, got, want)
 			}
 		})
@@ -811,8 +815,8 @@ func TestAPostsTagsLeadToTheListWhereTheListsNameThePost(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"tags: [tools]\nstatus: "+string(testCase.status)+"\n---\nIts text.\n")
 			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
 			want := []document.Filter{{Tag: "tools", Page: testCase.leads, Current: false, WayOut: ""}}
-			if !reflect.DeepEqual(head.Filters, want) {
-				test.Errorf("the filters of %s = %+v, want %+v", testCase.name, head.Filters, want)
+			if filters := fixtures.KindOf[document.HeadPost](test, head).Filters; !reflect.DeepEqual(filters, want) {
+				test.Errorf("the filters of %s = %+v, want %+v", testCase.name, filters, want)
 			}
 		})
 	}
@@ -867,7 +871,7 @@ func publicOnTheDay() Audience {
 }
 
 // postNamed is the document of the post of a slug among the posts compose made.
-func postNamed(test *testing.T, posts []Composed, slug string) document.Document {
+func postNamed(test *testing.T, posts []ComposedPost, slug string) document.Document {
 	test.Helper()
 	return fixtures.DocumentOf(test, DocumentsOf(posts), document.PostPage(slug))
 }

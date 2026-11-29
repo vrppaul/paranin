@@ -179,7 +179,7 @@ func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDraw
 
 // servesPost is whether a composition serves the post of a slug in the site's own language.
 func servesPost(composition *Composition, slug string) bool {
-	return slices.ContainsFunc(composition.Site.Own.Posts, func(post compose.Composed) bool { return post.Document.Head.Page.Slug == slug })
+	return slices.ContainsFunc(composition.Site.Own.Posts, func(post compose.ComposedPost) bool { return post.Document.Head.Page.Slug == slug })
 }
 
 // Every drawing of a release draws one composition of it, the one the store serves, and a reload hands every drawing

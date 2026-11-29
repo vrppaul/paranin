@@ -16,7 +16,7 @@ const (
 // versionText writes the version a page's head says is read: the day a version of a post came out, the current one or
 // an older one, or the site's word for a draft, which has not; nothing on any other page, which has none.
 func versionText(head document.Head) string {
-	switch version := head.Version.(type) {
+	switch version := versionOf(head).(type) {
 	case document.VersionOut:
 		return dayText(version.Day)
 	case document.VersionOlder:
@@ -32,7 +32,7 @@ func versionText(head document.Head) string {
 // link to it; a translation older than its original, the site's words, a link to the original; none on any other
 // page.
 func versionNote(head document.Head) []document.Span {
-	switch version := head.Version.(type) {
+	switch version := versionOf(head).(type) {
 	case document.VersionOlder:
 		return version.NewerSpans(dayText(version.Newer.Day))
 	case document.VersionOut:
@@ -40,6 +40,14 @@ func versionNote(head document.Head) []document.Span {
 			return version.Outdated.Spans()
 		}
 	case document.VersionDraft:
+	}
+	return nil
+}
+
+// versionOf is the version a page's head says is read: a post's; none on any other page, which has none.
+func versionOf(head document.Head) document.Version {
+	if post, isPost := head.Kind.(document.HeadPost); isPost {
+		return post.Version
 	}
 	return nil
 }

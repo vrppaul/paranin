@@ -9,12 +9,9 @@ import (
 
 // projectHead lays out a project's head as the page lays it, in one column (DESIGN.md, The TUI): the name in the
 // titles' font; the tagline, and what the project does; what gets it; then what tells about it.
-func (layout layout) projectHead(head document.Head) []line {
-	lines := slices.Concat(layout.heading(document.PlainText(head.Title)), layout.fill(layout.words(head.Subtitle, kindStrong), 0), layout.fill(layout.words(head.Lead, kindText), 0))
-	if head.Project == nil {
-		return lines
-	}
-	return stacked(stacked(lines, layout.projectGets(*head.Project)), layout.projectAbout(*head.Project))
+func (layout layout) projectHead(head document.Head, kind document.HeadProject) []line {
+	lines := slices.Concat(layout.heading(document.PlainText(head.Title)), layout.fill(layout.words(kind.Subtitle, kindStrong), 0), layout.fill(layout.words(head.Lead, kindText), 0))
+	return stacked(stacked(lines, layout.projectGets(kind.Project)), layout.projectAbout(kind.Project))
 }
 
 // projectGets are what gets a project: the repository's owner and name, a link to it; its install, a command in a box
@@ -64,12 +61,8 @@ func wholeWord(words []word) word {
 // projectEnd lays out where a project's reader goes next, after its sections, in one column (DESIGN.md, ProjectEnd),
 // under a quiet rule: where it has others, the heading over them, strong, the way to them all beside it, then the
 // others on the blog's grid of tiles; then the author's mail, parted as the brief parts it, with no word over it, as
-// the page draws it. None on a page that is no project's.
-func (layout layout) projectEnd(head document.Head) []line {
-	project := head.Project
-	if project == nil {
-		return nil
-	}
+// the page draws it.
+func (layout layout) projectEnd(project document.Project) []line {
 	others := []line{}
 	if panes := project.Others; panes != nil {
 		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}

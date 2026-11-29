@@ -57,8 +57,6 @@ func experienceTechnologies(experience document.Experience) []document.Technolog
 // technology's name under the tab's title, as a face that draws no filter of its own names it; the experience as
 // filteredExperience shows it, the way back to every role leading to the tab.
 func experienceView(tab document.Document, technology document.Technology, siteWords words.Words) document.Document {
-	head := tab.Head
-	head.Page, head.Subtitle = technology.View, textSpans(technology.Name)
 	allRoles := document.Link{Target: tab.Head.Page, Spans: textSpans(siteWords.AllRoles)}
 	blocks := make([]document.Block, 0, len(tab.Blocks))
 	for _, block := range tab.Blocks {
@@ -67,7 +65,7 @@ func experienceView(tab document.Document, technology document.Technology, siteW
 		}
 		blocks = append(blocks, block)
 	}
-	return document.Document{Head: head, Blocks: blocks}
+	return document.Document{Head: tab.Head.FilteredBy(technology.View, textSpans(technology.Name)), Blocks: blocks}
 }
 
 // filteredExperience is an experience as its view filtered by a technology shows it: the technology marked current

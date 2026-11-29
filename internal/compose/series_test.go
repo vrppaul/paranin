@@ -165,7 +165,7 @@ func TestAPostShowsItsSeriesPartByPart(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withPostsAndSeries(test, testCase.posts, fixtureSeriesOf(testCase.series, testCase.toCome))
-			series := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Series
+			series := fixtures.KindOf[document.HeadPost](test, postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head).Place.Series
 			if got := seenParts(series); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the series of %q = %+v, want %+v", testCase.read, got, testCase.want)
 			}
@@ -305,7 +305,7 @@ func TestAPostLeadsToThePostsBesideThePost(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			snapshot := withPostsAndSeries(test, testCase.posts, fixtureSeriesOf(testCase.series, testCase.toCome))
-			neighbours := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head.Post.Neighbours
+			neighbours := fixtures.KindOf[document.HeadPost](test, postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: testCase.drafts}).Own.Posts, testCase.read).Head).Place.Neighbours
 			before, after := seenNeighbourOf(neighbours.Before), seenNeighbourOf(neighbours.After)
 			if !reflect.DeepEqual(before, testCase.before) || !reflect.DeepEqual(after, testCase.after) {
 				test.Errorf("the neighbours of %q = %+v and %+v, want %+v and %+v", testCase.read, before, after, testCase.before, testCase.after)

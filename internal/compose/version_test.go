@@ -42,7 +42,7 @@ func fixtureVersions(test *testing.T, read document.Page) []document.PostVersion
 func TestAPostsHeadListsItsVersionsNewestFirst(test *testing.T) {
 	site := SiteOf(Prepare(changedFixture(test, secondRevisionWritten)), publicOnTheDay())
 	names := []string{}
-	for _, version := range document.VersionsOf(postNamed(test, site.Own.Posts, fixturePostSlug).Head.Version) {
+	for _, version := range document.VersionsOf(fixtures.KindOf[document.HeadPost](test, postNamed(test, site.Own.Posts, fixturePostSlug).Head).Version) {
 		names = append(names, version.Name)
 	}
 	if want := []string{fixtureCurrentDay, "2026-11-11", fixtureRevisionDay}; !slices.Equal(names, want) {
@@ -53,7 +53,7 @@ func TestAPostsHeadListsItsVersionsNewestFirst(test *testing.T) {
 // A post of one version alone lists that version, its current one, read.
 func TestAPostOfOneVersionListsThatVersionAlone(test *testing.T) {
 	site := SiteOf(Prepare(changedFixture(test, fixtureRevisionRemoved)), publicOnTheDay())
-	versions := document.VersionsOf(postNamed(test, site.Own.Posts, fixturePostSlug).Head.Version)
+	versions := document.VersionsOf(fixtures.KindOf[document.HeadPost](test, postNamed(test, site.Own.Posts, fixturePostSlug).Head).Version)
 	want := []document.PostVersion{{Page: document.PostPage(fixturePostSlug), Day: dayOf(test, fixtureCurrentDay), Name: fixtureCurrentDay, Current: true, Read: true}}
 	if !reflect.DeepEqual(versions, want) || len(site.Own.Versions) > 0 {
 		test.Errorf("the versions = %+v and %d older ones served, want %+v alone", versions, len(site.Own.Versions), want)
@@ -63,7 +63,7 @@ func TestAPostOfOneVersionListsThatVersionAlone(test *testing.T) {
 // An older version's code is split into its kinds of word, as its post's is.
 func TestAnOlderVersionsCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 	site := SiteOf(Prepare(changedFixture(test, revisionOfCode)), publicOnTheDay())
-	code := codeOf(test, fixtures.DocumentOf(test, site.Own.Versions, document.PostPage(fixturePostSlug).OlderVersion("2026-11-11")))
+	code := codeOf(test, fixtures.DocumentOf(test, DocumentsOf(site.Own.Versions), document.PostPage(fixturePostSlug).OlderVersion("2026-11-11")))
 	if kinds := kindsOfRuns(code.Runs); !kinds[document.CodeKeyword] {
 		test.Errorf("the older version's code runs of kinds %v, want a keyword among them", kinds)
 	}
@@ -96,16 +96,18 @@ func revisionOfCode(test *testing.T, folder string) {
 func TestAnOlderVersionIsAPageOfItsOwnSayingANewerStands(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	page := document.PostPage(fixturePostSlug).OlderVersion(fixtureRevisionDay)
-	older := fixtures.DocumentOf(test, site.Own.Versions, page)
+	older := fixtures.DocumentOf(test, DocumentsOf(site.Own.Versions), page)
 	head := postNamed(test, site.Own.Posts, fixturePostSlug).Head
 	lead := textSpans("Why a page read twice is read once, first said.")
 	versions := fixtureVersions(test, page)
-	head.Page, head.Title, head.Lead, head.Description = page, textSpans("Slow reading"), lead, lead
-	head.Languages = slices.Clone(head.Languages)
-	head.Languages[0].Page = page
-	head.Version = document.VersionOlder{
+	kind := fixtures.KindOf[document.HeadPost](test, head)
+	head.Page, head.Title, head.Lead, kind.Description = page, textSpans("Slow reading"), lead, lead
+	kind.Languages = slices.Clone(kind.Languages)
+	kind.Languages[0].Page = page
+	kind.Version = document.VersionOlder{
 		Day: dayOf(test, fixtureRevisionDay), Newer: versions[0], NewerWords: document.Around{Before: "newer: ", After: ""}, Versions: versions,
 	}
+	head.Kind = kind
 	if !reflect.DeepEqual(older.Head, head) {
 		test.Errorf("the older version's head = %+v, want %+v", older.Head, head)
 	}
@@ -131,7 +133,7 @@ func TestAPostNotOutServesNoOlderVersion(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			site := SiteOf(Prepare(changedFixture(test, testCase.change)), testCase.audience)
-			read := postNamed(test, site.Own.Posts, fixturePostSlug).Head.Version
+			read := fixtures.KindOf[document.HeadPost](test, postNamed(test, site.Own.Posts, fixturePostSlug).Head).Version
 			if versions := document.VersionsOf(read); len(site.Own.Versions) > 0 || !reflect.DeepEqual(versions, testCase.want) {
 				test.Errorf("%s serves %d older versions and lists %+v, want none and %+v", testCase.name, len(site.Own.Versions), versions, testCase.want)
 			}
@@ -156,7 +158,7 @@ func TestAPostsPlacesEndWithItsOtherVersionsThenLanguages(test *testing.T) {
 			want: []document.Place{{Name: fixtureRevisionDay, Kind: document.PlaceVersion, Page: older, Section: ""}, translated},
 		},
 		{
-			name: "an older version", shown: fixtures.DocumentOf(test, site.Own.Versions, older),
+			name: "an older version", shown: fixtures.DocumentOf(test, DocumentsOf(site.Own.Versions), older),
 			want: []document.Place{{Name: fixtureCurrentDay, Kind: document.PlaceVersion, Page: current, Section: ""}, translated},
 		},
 	}

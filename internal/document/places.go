@@ -46,12 +46,12 @@ type Place struct {
 // is a part of, in the order they first stand in; none on any other page. exhaustive holds the switch to every kind.
 func PlacesOf(composed Document) []Place {
 	head := composed.Head
-	switch head.Page.Kind {
-	case PagePost:
-		return slices.Concat(headingPlaces(head.Page, composed.Blocks), partPlaces(head.Post), versionPlaces(head.Version), languagePlaces(head.Languages))
-	case PageBlog, PageBlogSeries:
-		return listPlaces(head, composed.Blocks)
-	case PageNone, PageResume, PageProject, PageIndex:
+	switch kind := head.Kind.(type) {
+	case HeadPost:
+		return slices.Concat(headingPlaces(head.Page, composed.Blocks), partPlaces(kind.Place), versionPlaces(kind.Version), languagePlaces(kind.Languages))
+	case HeadList:
+		return listPlaces(kind, composed.Blocks)
+	case HeadResume, HeadProject, HeadIndex, HeadTab, HeadView:
 	}
 	return nil
 }
@@ -71,9 +71,9 @@ func headingPlaces(page Page, blocks []Block) []Place {
 // partPlaces are the parts of a post's series a reader can go to, each by its slug: every part out but the one read,
 // which is the page shown, and none to come, which has no page; none outside a series. exhaustive holds the switch to
 // every state.
-func partPlaces(place *PostPlace) []Place {
+func partPlaces(place PostPlace) []Place {
 	places := []Place{}
-	if place == nil || place.Series == nil {
+	if place.Series == nil {
 		return places
 	}
 	for _, part := range place.Series.Parts {
@@ -113,7 +113,7 @@ func languagePlaces(languages []Language) []Place {
 // listPlaces are the places of the blog's list of a head: each post out its groups name, by its slug, then each tag
 // its head's filters name, leading where the filter leads, then each series one of the posts is a part of, by its
 // name, at its group on the list by series.
-func listPlaces(head Head, blocks []Block) []Place {
+func listPlaces(head HeadList, blocks []Block) []Place {
 	posts, tags, series := []Place{}, []Place{}, []Place{}
 	for _, out := range postsOut(blocks) {
 		posts = append(posts, Place{Name: out.page.Slug, Kind: PlacePost, Page: out.page, Section: ""})

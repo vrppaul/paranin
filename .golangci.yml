@@ -104,6 +104,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/face/tui\.tabBody$
         # the TUI's pageAction
         - ^github\.com/vrppaul/paranin/internal/face/tui\.linkAction$
+        # the fixtures' emptyKindOf
+        - ^github\.com/vrppaul/paranin/internal/document\.HeadKind$
         # the page's addressOf
         - ^github\.com/vrppaul/paranin/internal/face/html\.pageAddress$
         # the cards' FactsOf and postFacts

@@ -24,13 +24,18 @@ type resumeParts struct {
 // the opening's blocks.
 func (writer PageWriter) openingPart(composed document.Document, opening document.Opening) templ.Component {
 	blocks := document.WrittenBlocks(opening.Blocks)
-	if composed.Head.Page.Kind == document.PageProject {
-		return writer.projectMain(composed.Head, blocks)
+	head := composed.Head
+	switch kind := head.Kind.(type) {
+	case document.HeadProject:
+		return writer.projectMain(head, kind, blocks)
+	case document.HeadResume:
+		if opening.Brief != nil {
+			return writer.resumeMain(head, kind, partsOf(opening.Brief, writer.today))
+		}
+		return writer.plainMain(head, kind.Subtitle, kind.Location, blocks)
+	case document.HeadList, document.HeadView, document.HeadPost, document.HeadIndex, document.HeadTab:
 	}
-	if opening.Brief == nil {
-		return writer.plainMain(composed.Head, blocks)
-	}
-	return writer.resumeMain(composed.Head, partsOf(opening.Brief, writer.today))
+	return writer.plainMain(head, head.Subtitle(), nil, blocks)
 }
 
 // tabPart is what the main part holds where a page shows a tab past its opening, its blocks under its title in block

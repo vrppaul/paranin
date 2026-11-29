@@ -8,9 +8,9 @@ import (
 // listMain is the blog's list's main part (DESIGN.md, Pages and Layout): its head, then its groups, all on one grid of
 // two columns, the groups' names and the tiles, each group taking both as its own, so its name stays in sight only
 // while its own tiles scroll.
-templ (writer PageWriter) listMain(head document.Head, groupings []grouping, blocks []document.Block) {
+templ (writer PageWriter) listMain(head document.Head, list document.HeadList, groupings []grouping, blocks []document.Block) {
 	<div class="blog">
-		@writer.blogHead(head, groupings)
+		@writer.blogHead(head, list, groupings)
 		for _, block := range blocks {
 			@writer.listBlock(block)
 		}
@@ -21,7 +21,7 @@ templ (writer PageWriter) listMain(head document.Head, groupings []grouping, blo
 // the names' column; beside it the blog's line, then the word before the Switch of the list's groupings, each a link
 // to the list grouped so, the one shown current, and its filters, the tags of the posts it lists among them, each
 // leading to the list it filters, the filter shown reversed.
-templ (writer PageWriter) blogHead(head document.Head, groupings []grouping) {
+templ (writer PageWriter) blogHead(head document.Head, list document.HeadList, groupings []grouping) {
 	<header class="blog-head">
 		@titleHeading(document.PlainText(head.Title), writer.spans(head.Title))
 		<div class="blog-about">
@@ -41,8 +41,8 @@ templ (writer PageWriter) blogHead(head document.Head, groupings []grouping) {
 						>{ shown.words }</a>
 					}
 				</span>
-				if len(head.Filters) > 0 {
-					@writer.filters(head.Filters)
+				if len(list.Filters) > 0 {
+					@writer.filters(list.Filters)
 				}
 			</div>
 		</div>

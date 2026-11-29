@@ -90,14 +90,14 @@ func postTranslatedBlog(test *testing.T) postTranslated {
 // postOlderVersion is the fixture post's older version as compose makes it.
 func postOlderVersion(test *testing.T) document.Document {
 	versions := siteOnTheDay(fixtures.LoadedContent(test)).Own.Versions
-	return fixtures.DocumentOf(test, versions, document.PostPage(postSlug).OlderVersion(postOlderDay))
+	return fixtures.DocumentOf(test, compose.DocumentsOf(versions), document.PostPage(postSlug).OlderVersion(postOlderDay))
 }
 
 // postTranslation is the fixture post's translation as its blog's writer writes it, with its document.
 func postTranslation(test *testing.T) postWritten {
 	translated := postTranslatedBlog(test)
-	post := composedOf(test, translated.blog.Posts, document.PostPage(postSlug).InLanguage(postTranslationLanguage))
-	return postWritten{name: "its translation", composed: post.Document, markup: translated.writer.Post(post.Document, post.Record)}
+	post := composedPostOf(test, translated.blog.Posts, document.PostPage(postSlug).InLanguage(postTranslationLanguage))
+	return postWritten{name: "its translation", composed: post.Document, markup: translated.writer.Post(post.Document, post.Post, post.Record)}
 }
 
 // postWrittenForms are a post in every form the HTML face writes one: the fixture's post, its older version, its
@@ -106,10 +106,10 @@ func postWrittenForms(test *testing.T) []postWritten {
 	writer := fixtureWriter(test)
 	post, older, part := fixturePost(test), postOlderVersion(test), seriesPost(emptySection("More"))
 	return []postWritten{
-		{name: "the post", composed: post.Document, markup: writer.Post(post.Document, post.Record)},
-		{name: "its older version", composed: older, markup: writer.Post(older, nil)},
+		{name: "the post", composed: post.Document, markup: postOf(test, writer, post.Document, post.Record)},
+		{name: "its older version", composed: older, markup: postOf(test, writer, older, nil)},
 		postTranslation(test),
-		{name: "a part of a series", composed: part, markup: writer.Post(part, nil)},
+		{name: "a part of a series", composed: part, markup: postOf(test, writer, part, nil)},
 	}
 }
 
@@ -190,7 +190,7 @@ func postLinksAtRestTo(root *xhtml.Node, address string) []*xhtml.Node {
 // language it is read in, while its head leads, with no window open, to the newer version: by its note under its day,
 // the one way there, since its language's switch leads to the older version itself.
 func TestAnOlderVersionIsIndexedByNoneAndLeadsToTheNewer(test *testing.T) {
-	root := parsedPage(test, fixtureWriter(test).Post(postOlderVersion(test), nil))
+	root := parsedPage(test, postOf(test, fixtureWriter(test), postOlderVersion(test), nil))
 	head := soleElement(test, elementsNamed(root, postHeadTag), postHeadTag)
 	if robots := metaContentsOf(root, metaNameAttribute, robotsName); !slices.Equal(robots, []string{noIndex}) {
 		test.Errorf("the older version's robots' line says %q, want %q", robots, []string{noIndex})
@@ -211,7 +211,7 @@ func TestAnOlderVersionIsIndexedByNoneAndLeadsToTheNewer(test *testing.T) {
 // no window open, to its original twice: by its note saying the original changed since, and by its languages' switch.
 func TestATranslationReadsInItsLanguage(test *testing.T) {
 	translated := postTranslatedBlog(test)
-	list := fixtures.DocumentOf(test, translated.blog.Lists, document.PageOf(document.PageBlog).InLanguage(postTranslationLanguage))
+	list := fixtures.DocumentOf(test, compose.DocumentsOf(translated.blog.Lists), document.PageOf(document.PageBlog).InLanguage(postTranslationLanguage))
 	const (
 		// the ways the translation's head leads to its original at rest: its note and its switch
 		waysToTheOriginal = 2
@@ -236,7 +236,7 @@ func TestATranslationReadsInItsLanguage(test *testing.T) {
 			original: waysToTheOriginal,
 		},
 		{
-			name: "its list", page: translated.writer.List(list), known: []string{siteAddress + "/ru/blog"},
+			name: "its list", page: listOf(test, translated.writer, list), known: []string{siteAddress + "/ru/blog"},
 			markdown: []string{"/ru/blog.md"}, languages: []postLanguageLink{}, original: 0,
 		},
 	}
@@ -327,15 +327,15 @@ func TestTheVersionsPickListsEveryVersionAndWhereEachStands(test *testing.T) {
 		rows []postPickRow
 	}{
 		{
-			name: "the current version read", page: writer.Post(post.Document, post.Record), chip: postCurrentDay,
+			name: "the current version read", page: postOf(test, writer, post.Document, post.Record), chip: postCurrentDay,
 			rows: []postPickRow{{read: true, links: []string{}, days: current.days, words: ""}, older},
 		},
 		{
-			name: "an older version read", page: writer.Post(postOlderVersion(test), nil), chip: postOlderDay,
+			name: "an older version read", page: postOf(test, writer, postOlderVersion(test), nil), chip: postOlderDay,
 			rows: []postPickRow{current, {read: true, links: []string{}, days: older.days, words: ""}},
 		},
 		{
-			name: "a post of one version", page: writer.Post(oneVersionPost(test), nil), chip: postCurrentDay,
+			name: "a post of one version", page: postOf(test, writer, oneVersionPost(test), nil), chip: postCurrentDay,
 			rows: []postPickRow{{read: true, links: []string{}, days: current.days, words: ""}},
 		},
 	}
@@ -361,7 +361,9 @@ func oneVersionPost(test *testing.T) document.Document {
 		test.Fatalf("read the day %q: %v", postCurrentDay, err)
 	}
 	head := fixtures.HeadOf(document.PostPage("alone"), textOf("Alone"))
-	head.Version = document.VersionOut{Day: day, Versions: []document.PostVersion{{Page: document.PostPage("alone"), Day: day, Name: postCurrentDay, Current: true, Read: true}}}
+	post := fixtures.EmptyPost()
+	post.Version = document.VersionOut{Day: day, Versions: []document.PostVersion{{Page: document.PostPage("alone"), Day: day, Name: postCurrentDay, Current: true, Read: true}}}
+	head.Kind = post
 	return document.Document{Head: head, Blocks: nil}
 }
 
@@ -384,7 +386,7 @@ const (
 // linked data or its Open Graph, rather than a day that never was; its author and its kind it still names.
 func TestAnUndatedDraftsPageNamesNoDay(test *testing.T) {
 	page := document.PostPage("undated")
-	written := fixtureWriter(test).Post(document.Document{Head: fixtures.HeadOf(page, textOf("Undated")), Blocks: nil}, undatedRecord(page))
+	written := postOf(test, fixtureWriter(test), document.Document{Head: fixtures.HeadOf(page, textOf("Undated")), Blocks: nil}, undatedRecord(page))
 	root := parsedPage(test, written)
 	script := soleElement(test, elementsWhere(root, func(node *xhtml.Node) bool {
 		return node.Data == scriptTag && attributeOf(node, typeAttribute) == linkedDataType
@@ -478,7 +480,7 @@ func postClosingParagraphsOf(element *xhtml.Node) []string {
 // line cites it, the note beside the block that first cites it, and every note once at the article's end.
 func TestAPostsPlacesAndNotesStandWhereTheyAreRead(test *testing.T) {
 	post := fixturePost(test)
-	main := mainOf(test, fixtureWriter(test).Post(post.Document, post.Record))
+	main := mainOf(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
 	const (
 		// the fixture's two notes' words
 		firstNote  = "Mira Example, on her own reading."
@@ -519,7 +521,7 @@ func TestAPostsPlacesAndNotesStandWhereTheyAreRead(test *testing.T) {
 func TestAHeadingsAnchorIsItsName(test *testing.T) {
 	post := seriesPost(emptySection("P1"), emptySection("Places"), emptySection("Place 1"), emptySection("Hint ssh"),
 		emptySection("Parts"), emptySection("More"), document.Paragraph{Spans: textOf("First.")})
-	root := parsedPage(test, fixtureWriter(test).Post(post, nil))
+	root := parsedPage(test, postOf(test, fixtureWriter(test), post, nil))
 	for _, anchor := range []string{"p1", "places", "place-1", "hint-ssh", "parts", "more"} {
 		test.Run(anchor, func(test *testing.T) {
 			named := elementsWhere(root, func(node *xhtml.Node) bool { return attributeOf(node, idAttribute) == anchor })
@@ -542,14 +544,14 @@ func postTagsOf(elements []*xhtml.Node) []string {
 // Another part of a post's series is a place the post's command line leads to, at its page; and the group of a series,
 // where the list by series leads to it, stands on that list under the series' name.
 func TestASeriesPartsAndGroupStandWhereTheirPlacesLead(test *testing.T) {
-	post := parsedPage(test, fixtureWriter(test).Post(seriesPost(emptySection("More")), nil))
+	post := parsedPage(test, postOf(test, fixtureWriter(test), seriesPost(emptySection("More")), nil))
 	part := offeredPlace{kind: document.PlacePart, name: "first", address: "/blog/first", current: false, edited: false}
 	if places := offeredPlacesOf(post); !slices.Contains(places, part) {
 		test.Errorf("the post's command line goes to %+v, want %+v among them", places, part)
 	}
 	const series = "reading"
-	list := fixtures.DocumentOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Own.Lists, document.PageOf(document.PageBlogSeries))
-	groups := elementsWhere(parsedPage(test, fixtureWriter(test).List(list)), func(node *xhtml.Node) bool { return attributeOf(node, idAttribute) == series })
+	list := fixtures.DocumentOf(test, compose.DocumentsOf(siteOnTheDay(fixtures.LoadedContent(test)).Own.Lists), document.PageOf(document.PageBlogSeries))
+	groups := elementsWhere(parsedPage(test, listOf(test, fixtureWriter(test), list)), func(node *xhtml.Node) bool { return attributeOf(node, idAttribute) == series })
 	if len(groups) != 1 {
 		test.Errorf("the list by series names %d elements %q, want one", len(groups), series)
 	}
@@ -567,8 +569,10 @@ func TestTheSeriesPickListsEveryPartAndWhereEachStands(test *testing.T) {
 		{Number: 3, Title: textOf("Three"), State: document.PartNext, Page: document.PostPage("three")},
 		{Number: 4, Title: textOf("Four"), State: document.PartToCome, Page: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}},
 	}}
-	head.Post = &document.PostPlace{Series: series, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}
-	root := parsedPage(test, fixtureWriter(test).Post(document.Document{Head: head, Blocks: nil}, nil))
+	post := fixtures.EmptyPost()
+	post.Place = document.PostPlace{Series: series, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}
+	head.Kind = post
+	root := parsedPage(test, postOf(test, fixtureWriter(test), document.Document{Head: head, Blocks: nil}, nil))
 	rows := []postPickRow{
 		{read: false, links: []string{"/blog/one"}, days: []string{}, words: "One"},
 		{read: true, links: []string{}, days: []string{}, words: "Two"},
@@ -612,7 +616,7 @@ func TestTheOutlineListsThePostsHeadings(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			root := parsedPage(test, fixtureWriter(test).Post(testCase.composed, nil))
+			root := parsedPage(test, postOf(test, fixtureWriter(test), testCase.composed, nil))
 			if outlines := partsNamed(root, outlinePart); len(outlines) != testCase.outlines {
 				test.Errorf("the post holds %d outlines, want %d", len(outlines), testCase.outlines)
 			}
@@ -642,7 +646,7 @@ func TestAPostsListReadsItsNumbersAndSkipsItsDashes(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			list := document.List{Ordered: testCase.ordered, Start: 1, Items: items}
-			main := mainOf(test, fixtureWriter(test).Post(document.Document{Head: fixtures.HeadOf(document.PostPage("listed"), nil), Blocks: []document.Block{list}}, nil))
+			main := mainOf(test, postOf(test, fixtureWriter(test), document.Document{Head: fixtures.HeadOf(document.PostPage("listed"), nil), Blocks: []document.Block{list}}, nil))
 			shown := soleElement(test, elementsNamed(main, testCase.tag), testCase.tag)
 			if role := attributeOf(shown, roleAttribute); role != postListRole {
 				test.Errorf("the post's list reads as %q, want %q", role, postListRole)
@@ -710,8 +714,10 @@ func TestThePanesLeadToThePostsBesideThePost(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			head := fixtures.HeadOf(document.PostPage("two"), textOf("Two"))
-			head.Post = &document.PostPlace{Series: testCase.series, Neighbours: testCase.neighbours, Discussions: testCase.discussions, Listed: true}
-			main := mainOf(test, fixtureWriter(test).Post(document.Document{Head: head, Blocks: nil}, nil))
+			post := fixtures.EmptyPost()
+			post.Place = document.PostPlace{Series: testCase.series, Neighbours: testCase.neighbours, Discussions: testCase.discussions, Listed: true}
+			head.Kind = post
+			main := mainOf(test, postOf(test, fixtureWriter(test), document.Document{Head: head, Blocks: nil}, nil))
 			foot := soleElement(test, elementsNamed(main, postFootTag), postFootTag)
 			if links := addressesOf(foot); !slices.Equal(links, testCase.links) {
 				test.Errorf("the post's foot leads to %q, want %q", links, testCase.links)

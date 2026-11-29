@@ -19,50 +19,6 @@ type Document struct {
 	Blocks []Block
 }
 
-// Head is what a face shows first: the page the document is, a post's number, the language it is written in, its
-// title, a subtitle and the place beside it, a post's tags, a lead, the day a post came out, and what gets a project
-// and tells about it, which every face shows; where a post stands in the blog; the page's description and the feeds
-// that follow it; and, for a face that has a use for it, a greeting before the title. The ways to reach the author
-// are facts of their own kind, which a face places where it chooses.
-type Head struct {
-	Page Page
-	// Number is a post's number, which blog/<number> reaches as its slug does (D26); 0 on any other page
-	Number int
-	// Language is a tag of BCP 47, as HTML's lang and Typst's text take it: "en"
-	Language string
-	// Greeting is what a face may say to the reader before the author's name, in the site's words; none on a page
-	// that greets nobody
-	Greeting string
-	Title    []Span
-	// Subtitle is what stands beside the title: the author's title on the résumé, a project's tagline on its page,
-	// the filter in the site's words on a filtered list
-	Subtitle []Span
-	// Place is where the author is, on the résumé; none on any other page
-	Place *Location
-	// Filters are the tags a post's head and the blog's list's offer to filter the list by; none on any other page
-	Filters []Filter
-	Lead    []Span
-	// Version is the version of a post its reader reads; none on any other page
-	Version Version
-	// Project is what gets a project and what tells about it; none on any page but a project's
-	Project *Project
-	// Post is where a post stands in the blog and where it is discussed; none on any other page
-	Post *PostPlace
-	// Description is what the page is about, for its metadata: a search engine's snippet, a link's preview where
-	// it is shared. A face writes it as plain text; none where no browser reads the page (the index) or the content
-	// gives none
-	Description []Span
-	// Feeds are the feeds that follow a page of the blog, each a link to a Feed by its title: a series' first, on a
-	// page that shows the series, then the blog's, which the résumé names too; none on any other page, or where no
-	// feed holds a post
-	Feeds []Link
-	// Languages are the languages a post's Switch offers, the one read and each the lists name it in; none for one alone
-	Languages []Language
-	// Latest are the blog's latest posts the résumé's first screen ends with; none on any other page, or where no post
-	// is out
-	Latest *LatestPosts
-}
-
 // Location is where the author is (DESIGN.md, Pages): the city they are based in, in the site's words, and where they
 // work from, none where the profile says nowhere. Each face joins its parts with its own mark.
 type Location struct {
@@ -93,38 +49,6 @@ func (latest LatestPosts) Listed() []ListedPost {
 		listed = append(listed, ListedPost{Readiness: post.Out, PostTile: post.PostTile})
 	}
 	return listed
-}
-
-// Previewed is whether a link's preview shows the page, its address and its card (DESIGN.md, Social cards): every page
-// with an address of its own but a draft, which only its author reads.
-func (head Head) Previewed() bool {
-	_, draft := head.Version.(VersionDraft)
-	return head.Page.OwnAddress() && !draft
-}
-
-// CardPage is the page whose card a page of a head shows (DESIGN.md, Social cards): its own, a tab its page's; none,
-// the page of no kind, on a page no preview shows, an older version, a filtered list, a draft.
-func (head Head) CardPage() Page {
-	if !head.Previewed() {
-		return PageOf(PageNone)
-	}
-	whole, _ := head.Page.Whole()
-	return whole
-}
-
-// OwnsCard is whether the page of a head has a card of its own, which a preview shows: a tab shows its page's.
-func (head Head) OwnsCard() bool {
-	return head.Previewed() && head.CardPage() == head.Page
-}
-
-// Indexed is whether a search engine may index the page, which then names the address it is known by (docs/SEO.md,
-// What is indexed): every page a preview shows, a post only where the blog's lists name it. Not indexed: the index, a
-// filtered list, a view of the list, and an older version of a post, which a newer stands over, neither with an
-// address of its own (docs/FOUNDATION.md §5.4); an unlisted post, which its author hands to whom they choose; and a
-// draft its author reads. A page not indexed names no address it is known by, since a search engine reads noindex
-// beside one as two signs that disagree.
-func (head Head) Indexed() bool {
-	return head.Previewed() && (head.Post == nil || head.Post.Listed)
 }
 
 // Language is a language a post is read in (DESIGN.md, Switch): its tag, which every face names it by, its locale, the

@@ -128,7 +128,7 @@ func TestTheListLeadsToEachPostUnderItsGroup(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			main := mainOf(test, fixtureWriter(test).List(fixtures.DocumentOf(test, lists, testCase.page)))
+			main := mainOf(test, listOf(test, fixtureWriter(test), fixtures.DocumentOf(test, compose.DocumentsOf(lists), testCase.page)))
 			if name := accessibleNameOf(soleElement(test, elementsNamed(main, topLevelTag), topLevelTag)); name != listBlogName {
 				test.Errorf("the list's h1 is named %q, want %q", name, listBlogName)
 			}
@@ -150,7 +150,7 @@ func TestAPageNotIndexedNamesNoAddress(test *testing.T) {
 	writer := fixtureWriter(test)
 	unlisted, published := unlistedPost(test), fixturePost(test)
 	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: true})
-	draft := composedOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
+	draft := composedPostOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
 	const (
 		listAddress   = "https://example.test/blog"
 		seriesAddress = "https://example.test/blog/series"
@@ -165,27 +165,27 @@ func TestAPageNotIndexedNamesNoAddress(test *testing.T) {
 		translations []string
 	}{
 		{
-			name: "filtered by a tag", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog).FilteredBy(listFilteringTag))),
+			name: "filtered by a tag", page: listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog).FilteredBy(listFilteringTag))),
 			noIndex: true, known: []string{}, previewed: []string{}, records: 0, translations: []string{},
 		},
 		{
-			name: "the list", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog))),
+			name: "the list", page: listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog))),
 			noIndex: false, known: []string{listAddress}, previewed: []string{listAddress}, records: 0, translations: []string{},
 		},
 		{
-			name: "the list by series", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlogSeries))),
+			name: "the list by series", page: listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlogSeries))),
 			noIndex: false, known: []string{seriesAddress}, previewed: []string{seriesAddress}, records: 0, translations: []string{},
 		},
 		{
-			name: "an unlisted post", page: writer.Post(unlisted.Document, unlisted.Record),
+			name: "an unlisted post", page: postOf(test, writer, unlisted.Document, unlisted.Record),
 			noIndex: true, known: []string{}, previewed: []string{listPublishedPage}, records: 0, translations: []string{},
 		},
 		{
-			name: "a draft", page: writer.Post(draft.Document, draft.Record),
+			name: "a draft", page: postOf(test, writer, draft.Document, draft.Record),
 			noIndex: true, known: []string{}, previewed: []string{}, records: 0, translations: []string{},
 		},
 		{
-			name: "a post published", page: writer.Post(published.Document, published.Record),
+			name: "a post published", page: postOf(test, writer, published.Document, published.Record),
 			noIndex: false, known: []string{listPublishedPage}, previewed: []string{listPublishedPage}, records: 1,
 			// each language it is read in, then its own again as the default
 			translations: []string{listPublishedPage, listTranslatedPage, listPublishedPage},
@@ -221,12 +221,12 @@ func TestNoTwoListsShareATitle(test *testing.T) {
 	site := siteOnTheDay(fixtures.LoadedContent(test))
 	titled := map[string]document.Page{}
 	for _, list := range slices.Concat(site.Own.Lists, site.Own.Filtered) {
-		root := parsedPage(test, fixtureWriter(test).List(list))
+		root := parsedPage(test, fixtureWriter(test).List(list.Document, list.Kind))
 		title := textContent(soleElement(test, elementsNamed(root, titleTag), titleTag))
 		if other, taken := titled[title]; taken {
-			test.Errorf("the lists %+v and %+v share the title %q, want one each", other, list.Head.Page, title)
+			test.Errorf("the lists %+v and %+v share the title %q, want one each", other, list.Document.Head.Page, title)
 		}
-		titled[title] = list.Head.Page
+		titled[title] = list.Document.Head.Page
 	}
 }
 
@@ -274,7 +274,7 @@ func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 	published, unlisted := fixturePost(test), unlistedPost(test)
 	undated := document.Document{Head: fixtures.HeadOf(document.PostPage("undated"), textOf("Undated")), Blocks: nil}
 	draftsSite := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: true})
-	draft := composedOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
+	draft := composedPostOf(test, draftsSite.Own.Posts, document.PostPage("notes-on-tools"))
 	cases := []struct {
 		name         string
 		page         string
@@ -292,27 +292,27 @@ func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 			cards: []string{resumeCardAddress}, twitterCards: []string{listLargeCard}, largePreview: true, recordImages: []string{""},
 		},
 		{
-			name: "the list", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog))),
+			name: "the list", page: listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog))),
 			cards: []string{pageCardAddress}, twitterCards: []string{listLargeCard}, largePreview: true, recordImages: []string{},
 		},
 		{
-			name: "a post published", page: writer.Post(published.Document, published.Record),
+			name: "a post published", page: postOf(test, writer, published.Document, published.Record),
 			cards: []string{pageCardAddress}, twitterCards: []string{listLargeCard}, largePreview: true, recordImages: []string{pageCardAddress},
 		},
 		{
-			name: "an unlisted post", page: writer.Post(unlisted.Document, unlisted.Record),
+			name: "an unlisted post", page: postOf(test, writer, unlisted.Document, unlisted.Record),
 			cards: []string{pageCardAddress}, twitterCards: []string{listLargeCard}, largePreview: false, recordImages: []string{},
 		},
 		{
-			name: "a post whose card the manifest does not name", page: writer.Post(undated, undatedRecord(undated.Head.Page)),
+			name: "a post whose card the manifest does not name", page: postOf(test, writer, undated, undatedRecord(undated.Head.Page)),
 			cards: []string{}, twitterCards: []string{listSmallCard}, largePreview: false, recordImages: []string{""},
 		},
 		{
-			name: "a filtered list", page: writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog).FilteredBy(listFilteringTag))),
+			name: "a filtered list", page: listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog).FilteredBy(listFilteringTag))),
 			cards: []string{}, twitterCards: []string{}, largePreview: false, recordImages: []string{},
 		},
 		{
-			name: "a draft", page: writer.Post(draft.Document, draft.Record),
+			name: "a draft", page: postOf(test, writer, draft.Document, draft.Record),
 			cards: []string{}, twitterCards: []string{}, largePreview: false, recordImages: []string{},
 		},
 	}
@@ -428,8 +428,10 @@ func TestAHeadsFiltersLeadWhereTheyLead(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			head := fixtures.HeadOf(testCase.page, textOf(listBlogName))
-			head.Filters = testCase.filters
-			main := mainOf(test, fixtureWriter(test).List(document.Document{Head: head, Blocks: nil}))
+			list := fixtures.EmptyList()
+			list.Filters = testCase.filters
+			head.Kind = list
+			main := mainOf(test, listOf(test, fixtureWriter(test), document.Document{Head: head, Blocks: nil}))
 			filters := soleElement(test, elementsNamed(main, listFiltersTag), listFiltersTag)
 			if ways := listWaysOf(filters); !slices.Equal(ways, testCase.ways) {
 				test.Errorf("the filters lead to %+v, want %+v", ways, testCase.ways)
@@ -455,10 +457,10 @@ func tagFilter(tag string, leads document.Page) document.Filter {
 func TestEveryPhraseOfTheListReachesItsPage(test *testing.T) {
 	site := siteOnTheDay(fixtures.LoadedContent(test))
 	for _, list := range slices.Concat(site.Own.Lists, site.Own.Filtered) {
-		page := fixtureWriter(test).List(list)
-		for _, phrase := range document.Phrases(list) {
+		page := fixtureWriter(test).List(list.Document, list.Kind)
+		for _, phrase := range document.Phrases(list.Document) {
 			if !strings.Contains(page, html.EscapeString(phrase)) {
-				test.Errorf("the page of %+v holds no %q", list.Head.Page, phrase)
+				test.Errorf("the page of %+v holds no %q", list.Document.Head.Page, phrase)
 			}
 		}
 	}
@@ -492,7 +494,7 @@ func TestTheSwitchMarksTheGroupingShown(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			list := document.Document{Head: fixtures.HeadOf(testCase.page, textOf(listBlogName)), Blocks: nil}
-			if ways := listWaysOf(mainOf(test, fixtureWriter(test).List(list))); !slices.Equal(ways, testCase.ways) {
+			if ways := listWaysOf(mainOf(test, listOf(test, fixtureWriter(test), list))); !slices.Equal(ways, testCase.ways) {
 				test.Errorf("the list's head leads to %+v, want %+v", ways, testCase.ways)
 			}
 		})
@@ -543,7 +545,7 @@ func TestATileSaysWhereItsPostStands(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			group := document.Section{Title: textOf("Stint"), Blocks: []document.Block{document.Posts{List: []document.ListedPost{testCase.post}}}}
 			list := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageBlogSeries, Slug: "", Tab: ""}, textOf(listBlogName)), Blocks: []document.Block{group}}
-			section := soleElement(test, elementsNamed(mainOf(test, fixtureWriter(test).List(list)), listGroupTag), listGroupTag)
+			section := soleElement(test, elementsNamed(mainOf(test, listOf(test, fixtureWriter(test), list)), listGroupTag), listGroupTag)
 			tiles := soleElement(test, elementsNamed(section, orderedListTag), orderedListTag)
 			tile := soleElement(test, listChildrenNamed(tiles, listItemTag), listItemTag)
 			if addresses := addressesOf(tile); !slices.Equal(addresses, testCase.addresses) {
@@ -585,7 +587,7 @@ func TestABlockOfTheListThatIsNoGroupStandsAsAnyPageDraws(test *testing.T) {
 	post := document.ListedPost{Readiness: document.ComingPart{Coming: textOf("soon")}, PostTile: document.PostTile{Title: textOf(postTitle)}}
 	blocks := []document.Block{document.Paragraph{Spans: textOf(words)}, document.Posts{List: []document.ListedPost{post}}}
 	list := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}, textOf(listBlogName)), Blocks: blocks}
-	main := mainOf(test, fixtureWriter(test).List(list))
+	main := mainOf(test, listOf(test, fixtureWriter(test), list))
 	shown := textContent(main)
 	for _, want := range []string{words, postTitle} {
 		if !strings.Contains(shown, want) {

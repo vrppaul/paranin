@@ -37,16 +37,16 @@ type Site struct {
 // Blog is the blog in one language, its pages in its words with the frame round them.
 type Blog struct {
 	// Lists are the blog's list by year and by series
-	Lists []document.Document
+	Lists []Headed[document.HeadList]
 	// Filtered are the blog's list by year filtered by each tag its head names: views of the list, which a reader opens
 	// from its head and no index lists
-	Filtered []document.Document
+	Filtered []Headed[document.HeadList]
 	// Posts are the posts the blog serves, in the snapshot's order, each with its record, each link inside the site read
 	// into its page
-	Posts []Composed
+	Posts []ComposedPost
 	// Versions are the older versions of the posts the blog serves, each a page of its own, which no list names and no
 	// search engine indexes, in the posts' order and each post's newest first
-	Versions []document.Document
+	Versions []Headed[document.HeadPost]
 	// Pictures are the pictures of the posts the blog serves, each at its file beside its post, in no order
 	Pictures []PostPicture
 	// Feeds are the blog's feeds, its own and then each series', each holding its newest posts the lists name; none
@@ -156,10 +156,9 @@ func (composed Blog) Served() []document.Document {
 // composePosts composes a blog's posts, their feeds and older versions, their links read among paths.
 func (composed *Blog) composePosts(prepared *Prepared, read blog, paths map[string]document.Target) {
 	composed.Posts = composedPosts(prepared, read, paths)
-	posts := DocumentsOf(composed.Posts)
-	composed.Feeds = read.withPosts(posts)
+	composed.Feeds = read.withPosts(composed.Posts)
 	composed.Versions = olderDocuments(prepared, read, paths)
-	composed.served = slices.Concat(composed.lists(), posts, composed.Versions)
+	composed.served = slices.Concat(composed.lists(), DocumentsOf(composed.Posts), DocumentsOf(composed.Versions))
 }
 
 // ViewsOf are the views of composed pages' tabs, filtered by a word, in their order, for a face that filters a tab
@@ -172,11 +171,40 @@ func ViewsOf(pages []Composed) []document.Document {
 	return views
 }
 
-// DocumentsOf are the documents of composed pages, in their order, for a face that draws no record.
-func DocumentsOf(pages []Composed) []document.Document {
+// Drawn is a page the way a face that draws no record reads it: its document.
+type Drawn interface {
+	Drawn() document.Document
+}
+
+// Headed is a document and what its head holds of the kind a face that draws that kind is handed beside it, which
+// asserts nothing: the producer knows the kind it made.
+type Headed[Kind document.HeadKind] struct {
+	Document document.Document
+	Kind     Kind
+}
+
+// Drawn is the document of a headed one.
+func (headed Headed[Kind]) Drawn() document.Document {
+	return headed.Document
+}
+
+// Drawn is the document of a composed page.
+func (composed Composed) Drawn() document.Document {
+	return composed.Document
+}
+
+// ComposedPost is a post as compose makes it: its page and record, and the kind its head holds, which a face that
+// draws a post is handed beside its document.
+type ComposedPost struct {
+	Composed
+	Post document.HeadPost
+}
+
+// DocumentsOf are the documents of pages, in their order, for a face that draws no record.
+func DocumentsOf[Page Drawn](pages []Page) []document.Document {
 	documents := make([]document.Document, 0, len(pages))
 	for _, page := range pages {
-		documents = append(documents, page.Document)
+		documents = append(documents, page.Drawn())
 	}
 	return documents
 }
@@ -195,7 +223,7 @@ func (site Site) ownPages() []document.Document {
 //
 //wrapper:names the pages of a blog that are its list, which the addresses and the posts' places read together
 func (composed Blog) lists() []document.Document {
-	return slices.Concat(composed.Lists, composed.Filtered)
+	return DocumentsOf(slices.Concat(composed.Lists, composed.Filtered))
 }
 
 // pagesAt are the pages of heads by the path a link inside the site reaches each by, where the reader chooses its

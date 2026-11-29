@@ -32,10 +32,11 @@ type Feed struct {
 	Posts      []FeedPost
 }
 
-// FeedPost is a post as a feed holds it: the document of its current version, and when the post came out and when
-// that version did, which is no sooner.
+// FeedPost is a post as a feed holds it: the document of its current version and the kind its head holds, and when
+// the post came out and when that version did, which is no sooner.
 type FeedPost struct {
 	Document  document.Document
+	Post      document.HeadPost
 	Published time.Time
 	Updated   time.Time
 }
@@ -110,17 +111,17 @@ func feedsAt(feeds []Feed) map[string]document.Target {
 
 // withPosts are the blog's feeds, each holding its posts by the document of each one's current version among the
 // posts composed, and changed last when the newest of their versions came out.
-func (read blog) withPosts(composed []document.Document) []Feed {
-	documents := make(map[string]document.Document, len(composed))
+func (read blog) withPosts(composed []ComposedPost) []Feed {
+	documents := make(map[string]ComposedPost, len(composed))
 	for _, post := range composed {
-		documents[post.Head.Page.Slug] = post
+		documents[post.Document.Head.Page.Slug] = post
 	}
 	feeds := make([]Feed, 0, len(read.feeds))
 	for _, feed := range read.feeds {
 		held := read.feedPosts[feed.Target]
 		posts := make([]FeedPost, 0, len(held))
 		for _, post := range held {
-			posts = append(posts, FeedPost{Document: documents[post.Slug], Published: post.Published.At(), Updated: versionOutAt(post)})
+			posts = append(posts, FeedPost{Document: documents[post.Slug].Document, Post: documents[post.Slug].Post, Published: post.Published.At(), Updated: versionOutAt(post)})
 		}
 		feed.Posts, feed.Updated = posts, latestVersionOut(held)
 		feeds = append(feeds, feed)

@@ -58,32 +58,9 @@ func tabDocuments(composed document.Document) []document.Document {
 	rest := document.TabsOf(composed).Rest
 	documents := make([]document.Document, 0, len(rest))
 	for _, tab := range rest {
-		documents = append(documents, document.Document{Head: tabHead(composed.Head, tab), Blocks: tab.Blocks})
+		documents = append(documents, document.Document{Head: composed.Head.InTab(tab), Blocks: tab.Blocks})
 	}
 	return documents
-}
-
-// tabHead is the head of a tab shown alone: its page's, naming the tab, under the tab's title, with the language,
-// description and feeds of its page's head.
-func tabHead(head document.Head, tab document.Tab) document.Head {
-	return document.Head{
-		Page:        head.Page.InTab(tab.Slug),
-		Number:      0,
-		Language:    head.Language,
-		Greeting:    "",
-		Title:       tab.Title,
-		Subtitle:    nil,
-		Place:       nil,
-		Filters:     nil,
-		Lead:        nil,
-		Version:     nil,
-		Project:     nil,
-		Post:        nil,
-		Description: head.Description,
-		Feeds:       head.Feeds,
-		Languages:   nil,
-		Latest:      nil,
-	}
 }
 
 // projectsWithPages are the projects that have a page of their own, the featured ones, in their order.
@@ -200,22 +177,8 @@ func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 	blocks = append(blocks, section(siteWords.Blog, document.Contents{Listings: blogListings(read, siteWords)}))
 	return document.Document{
 		Head: document.Head{
-			Page:        document.PageOf(document.PageIndex),
-			Number:      0,
-			Language:    siteWords.Tag(),
-			Greeting:    "",
-			Title:       resume.Title,
-			Subtitle:    nil,
-			Place:       nil,
-			Filters:     nil,
-			Lead:        resume.Lead,
-			Version:     nil,
-			Project:     nil,
-			Post:        nil,
-			Description: nil,
-			Feeds:       nil,
-			Languages:   nil,
-			Latest:      nil,
+			Page: document.PageOf(document.PageIndex), Language: siteWords.Tag(), Title: resume.Title, Lead: resume.Lead,
+			Kind: document.HeadIndex{},
 		},
 		Blocks: blocks,
 	}
@@ -223,7 +186,7 @@ func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 
 // listing is a page as a list of contents names it: by its head's title and subtitle.
 func listing(head document.Head) document.Listing {
-	return document.Listing{Target: head.Page, Title: head.Title, Note: head.Subtitle}
+	return document.Listing{Target: head.Page, Title: head.Title, Note: head.Subtitle()}
 }
 
 // resumeHead is the résumé's head, its headline its description, its words for each kind of work leading to a tab: it
@@ -233,22 +196,11 @@ func resumeHead(profile content.Profile, siteWords words.Words, tabs workTabs, f
 	person := profile.Person
 	headline := headlineSpans(person, tabs)
 	return document.Head{
-		Page:        document.PageOf(document.PageResume),
-		Number:      0,
-		Language:    siteWords.Tag(),
-		Greeting:    siteWords.Greeting,
-		Title:       markedSpans(person.Name),
-		Subtitle:    markedSpans(person.Title),
-		Place:       placeOf(person, siteWords),
-		Filters:     nil,
-		Lead:        headline,
-		Version:     nil,
-		Project:     nil,
-		Post:        nil,
-		Description: headline,
-		Feeds:       feeds,
-		Languages:   nil,
-		Latest:      latest,
+		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
+		Kind: document.HeadResume{
+			Greeting: siteWords.Greeting, Subtitle: markedSpans(person.Title), Location: placeOf(person, siteWords),
+			Description: headline, Feeds: feeds, Latest: latest,
+		},
 	}
 }
 
@@ -516,22 +468,10 @@ func linkListings(links []content.Link) []document.Listing {
 func projectHead(project content.Project, profile content.Profile, siteWords words.Words) document.Head {
 	description := markedSpans(project.Description)
 	return document.Head{
-		Page:        projectPage(project),
-		Number:      0,
-		Language:    siteWords.Tag(),
-		Greeting:    "",
-		Title:       markedSpans(project.Name),
-		Subtitle:    markedSpans(project.Tagline),
-		Place:       nil,
-		Filters:     nil,
-		Lead:        description,
-		Version:     nil,
-		Project:     projectPart(project, profile, siteWords),
-		Post:        nil,
-		Description: description,
-		Feeds:       nil,
-		Languages:   nil,
-		Latest:      nil,
+		Page: projectPage(project), Language: siteWords.Tag(), Title: markedSpans(project.Name), Lead: description,
+		Kind: document.HeadProject{
+			Subtitle: markedSpans(project.Tagline), Description: description, Project: projectPart(project, profile, siteWords),
+		},
 	}
 }
 
@@ -539,9 +479,9 @@ func projectHead(project content.Project, profile content.Profile, siteWords wor
 // its code lives; its install's command and the other ways, each note as prose and each command as written; what it is
 // made of, where its releases are read and its licence; and where its reader goes next, the profile's other projects
 // with a page, the way to them all on the résumé's tab of them, and the author's mail.
-func projectPart(project content.Project, profile content.Profile, siteWords words.Words) *document.Project {
+func projectPart(project content.Project, profile content.Profile, siteWords words.Words) document.Project {
 	install, alternatives := projectInstall(project.Install)
-	return &document.Project{
+	return document.Project{
 		Repository:   projectRepository(project, siteWords),
 		Install:      install,
 		Alternatives: alternatives,

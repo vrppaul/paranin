@@ -17,7 +17,7 @@ import (
 // listMain is the blog's list's main part (DESIGN.md, Pages and Layout): its head, then its groups, all on one grid of
 // two columns, the groups' names and the tiles, each group taking both as its own, so its name stays in sight only
 // while its own tiles scroll.
-func (writer PageWriter) listMain(head document.Head, groupings []grouping, blocks []document.Block) templ.Component {
+func (writer PageWriter) listMain(head document.Head, list document.HeadList, groupings []grouping, blocks []document.Block) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -38,7 +38,7 @@ func (writer PageWriter) listMain(head document.Head, groupings []grouping, bloc
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = writer.blogHead(head, groupings).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = writer.blogHead(head, list, groupings).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -60,7 +60,7 @@ func (writer PageWriter) listMain(head document.Head, groupings []grouping, bloc
 // the names' column; beside it the blog's line, then the word before the Switch of the list's groupings, each a link
 // to the list grouped so, the one shown current, and its filters, the tags of the posts it lists among them, each
 // leading to the list it filters, the filter shown reversed.
-func (writer PageWriter) blogHead(head document.Head, groupings []grouping) templ.Component {
+func (writer PageWriter) blogHead(head document.Head, list document.HeadList, groupings []grouping) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -169,8 +169,8 @@ func (writer PageWriter) blogHead(head document.Head, groupings []grouping) temp
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if len(head.Filters) > 0 {
-			templ_7745c5c3_Err = writer.filters(head.Filters).Render(ctx, templ_7745c5c3_Buffer)
+		if len(list.Filters) > 0 {
+			templ_7745c5c3_Err = writer.filters(list.Filters).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

@@ -56,7 +56,7 @@ const (
 // latest posts. Its links lead inside the TUI, as the blog's list's do (DESIGN.md, The TUI): the lead's kinds of
 // work to their tabs, the way to the blog's list, each post's tile.
 func (layout layout) about(opening briefOpening) laidTab {
-	name := layout.nameColumn(slices.Concat(layout.greeting(opening.head), blankLines()), document.PlainText(opening.head.Title))
+	name := layout.nameColumn(slices.Concat(layout.greeting(opening.resume.Greeting), blankLines()), document.PlainText(opening.head.Title))
 	nameWidth := linesWidth(name)
 	var lines []line
 	if room := layout.width - nameWidth - columnsApart; room >= narrowestBrief {
@@ -71,7 +71,7 @@ func (layout layout) about(opening briefOpening) laidTab {
 	}
 	lines = stacked(lines, layout.career(opening.career))
 	// the lead's are the only links to a page of the site above the latest posts
-	laid := linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines), margin: nil}, layout.latestPosts(opening.head.Latest)))
+	laid := linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines), margin: nil}, layout.latestPosts(opening.resume.Latest)))
 	// the name comes first, though a short screen shows no link under it, the lead being under the name
 	laid.opensAtTop = true
 	return laid
@@ -168,7 +168,7 @@ func (layout layout) brief(opening briefOpening) []line {
 		rule := plainRun(strings.Repeat(briefRuleMark, runsWidth(addressLine)), kindFaint)
 		lines = append(lines, addressLine, line{rule})
 	}
-	role, place := layout.fill(layout.words(opening.head.Subtitle, kindText), 0), layout.fill(placeWords(opening.head.Place), 0)
+	role, place := layout.fill(layout.words(opening.resume.Subtitle, kindText), 0), layout.fill(placeWords(opening.resume.Location), 0)
 	facts := slices.Concat(lines, role, place, layout.facts(opening.brief, 0, kindLabel))
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	way := layout.siteFrame.SSH()

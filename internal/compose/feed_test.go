@@ -115,9 +115,9 @@ func TestABlogListingNothingHasNoFeed(test *testing.T) {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixturePostDrafted(test, folder)
 	site := SiteOf(Prepare(fixtures.LoadedFrom(test, folder)), publicOnTheDay())
-	if len(site.Own.Feeds) != 0 || len(site.Own.Lists[0].Head.Feeds) != 0 || len(site.Pages[0].Document.Head.Feeds) != 0 {
+	if len(site.Own.Feeds) != 0 || len(site.Own.Lists[0].Document.Head.Feeds()) != 0 || len(site.Pages[0].Document.Head.Feeds()) != 0 {
 		test.Errorf("a blog listing nothing has the feeds %+v, its list names %+v and the résumé %+v, want none", site.Own.Feeds,
-			site.Own.Lists[0].Head.Feeds, site.Pages[0].Document.Head.Feeds)
+			site.Own.Lists[0].Document.Head.Feeds(), site.Pages[0].Document.Head.Feeds())
 	}
 }
 
@@ -146,7 +146,7 @@ func TestEachPageNamesTheFeedsThatFollowThePage(test *testing.T) {
 	site := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay())
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := seenFeedLinks(fixtures.DocumentOf(test, site.served, testCase.page).Head.Feeds); !reflect.DeepEqual(got, testCase.want) {
+			if got := seenFeedLinks(fixtures.DocumentOf(test, site.served, testCase.page).Head.Feeds()); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the head of %+v names the feeds %q, want %q", testCase.page, got, testCase.want)
 			}
 		})

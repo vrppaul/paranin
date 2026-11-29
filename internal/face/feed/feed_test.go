@@ -232,10 +232,10 @@ func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	}
 	notIndexed := []document.Page{}
 	for _, older := range composed.Own.Versions {
-		notIndexed = append(notIndexed, older.Head.Page)
+		notIndexed = append(notIndexed, older.Document.Head.Page)
 	}
 	for _, filtered := range composed.Own.Filtered {
-		notIndexed = append(notIndexed, filtered.Head.Page)
+		notIndexed = append(notIndexed, filtered.Document.Head.Page)
 	}
 	for _, page := range notIndexed {
 		if address := site.Address(page, routes.FormatChosen); slices.Contains(listed, address) {

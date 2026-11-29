@@ -88,9 +88,10 @@ type tabBody interface {
 
 // briefOpening is the résumé's opening as neofetch prints a system, where its first section holds details: the head,
 // beside it those details as the brief, headed by the address, the first way to reach the author, the other ways after
-// them; and the roles for the career's line under them.
+// them; and the roles for the career's line under them. Its kind is its head's, read once by openingBody.
 type briefOpening struct {
 	head    document.Head
+	resume  document.HeadResume
 	brief   []document.Fact
 	address []document.Span
 	career  []document.Entry
@@ -98,10 +99,11 @@ type briefOpening struct {
 }
 
 // projectOpening is a project's opening: its head as the page lays it, then all its blocks, its sections among them,
-// then its end.
+// then its end. Its kind is its head's, read once by openingBody.
 type projectOpening struct {
-	head   document.Head
-	blocks []document.Block
+	head    document.Head
+	project document.HeadProject
+	blocks  []document.Block
 }
 
 // plainOpening is any other opening: the head, then the blocks before the first section.
@@ -115,15 +117,19 @@ type titledSection struct {
 	blocks []document.Block
 }
 
-// listBody is the blog's list, its head and its groups, as the page's: one tab, the blog's first window.
+// listBody is the blog's list, its head and its groups, as the page's: one tab, the blog's first window. Its kind is
+// its head's, read once by openingBody.
 type listBody struct {
 	head   document.Head
+	list   document.HeadList
 	groups []document.Block
 }
 
-// postBody is a post, as the page draws it: one tab, the blog's window after its list's.
+// postBody is a post, as the page draws it: one tab, the blog's window after its list's. Its kind is its head's, read
+// once by openingBody.
 type postBody struct {
 	post document.Document
+	kind document.HeadPost
 }
 
 func (briefOpening) tabBody()   {}
@@ -153,17 +159,18 @@ func tabsOf(composed document.Document) []tab {
 // it is.
 func openingBody(composed document.Document, opening document.Opening) tabBody {
 	head, blocks := composed.Head, opening.Blocks
-	if briefed := opening.Brief; briefed != nil {
-		return briefOpening{head: head, brief: briefed.Brief.List, address: briefed.Address(), career: briefed.Roles, ways: briefed.OtherWays()}
-	}
-	switch head.Page.Kind {
-	case document.PageProject:
-		return projectOpening{head: head, blocks: blocks}
-	case document.PagePost:
-		return postBody{post: composed}
-	case document.PageBlog, document.PageBlogSeries:
-		return listBody{head: head, groups: blocks}
-	case document.PageNone, document.PageResume, document.PageIndex:
+	switch kind := head.Kind.(type) {
+	case document.HeadResume:
+		if briefed := opening.Brief; briefed != nil {
+			return briefOpening{head: head, resume: kind, brief: briefed.Brief.List, address: briefed.Address(), career: briefed.Roles, ways: briefed.OtherWays()}
+		}
+	case document.HeadProject:
+		return projectOpening{head: head, project: kind, blocks: blocks}
+	case document.HeadPost:
+		return postBody{post: composed, kind: kind}
+	case document.HeadList:
+		return listBody{head: head, list: kind, groups: blocks}
+	case document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return plainOpening{head: head, blocks: blocks}
 }
@@ -190,7 +197,7 @@ func (layout layout) tab(shown tab) laidTab {
 	case briefOpening:
 		return layout.about(body)
 	case projectOpening:
-		return linesAlone(stacked(stacked(layout.projectHead(body.head), layout.blocks(body.blocks, 0).lines), layout.projectEnd(body.head)))
+		return linesAlone(stacked(stacked(layout.projectHead(body.head, body.project), layout.blocks(body.blocks, 0).lines), layout.projectEnd(body.project.Project)))
 	case plainOpening:
 		return linesAlone(stacked(layout.head(body.head), layout.blocks(body.blocks, 0).lines))
 	case titledSection:
@@ -200,9 +207,9 @@ func (layout layout) tab(shown tab) laidTab {
 		laid.opensAtTop = holdsExperience(body.blocks)
 		return laid
 	case listBody:
-		return layout.list(body.head, body.groups)
+		return layout.list(body.head, body.list, body.groups)
 	case postBody:
-		return layout.post(body.post)
+		return layout.post(body.post, body.kind)
 	}
 	return linesAlone(nil)
 }
@@ -227,9 +234,9 @@ func quietRule(indent, width int) line {
 	return line{gapRun(indent), plainRun(strings.Repeat(frameAcross, max(width, 0)), kindQuietLine)}
 }
 
-// greeting is a head's greeting laid out, nothing where the head has none.
-func (layout layout) greeting(head document.Head) []line {
-	return layout.fill(textWords(head.Greeting, kindMuted), 0)
+// greeting is a greeting laid out, nothing where there is none.
+func (layout layout) greeting(greeting string) []line {
+	return layout.fill(textWords(greeting, kindMuted), 0)
 }
 
 // lead is a head's lead, the headline, laid out, nothing where the head has none.
@@ -237,9 +244,9 @@ func (layout layout) lead(head document.Head) []line {
 	return layout.fill(layout.words(head.Lead, kindText), 0)
 }
 
-// subtitleLines are a head's subtitle with its place beside it, under the title.
-func (layout layout) subtitleLines(head document.Head) []line {
-	return layout.fill(markedWords(layout.words(head.Subtitle, kindText), placeWords(head.Place), placeMark), 0)
+// subtitleLines are a subtitle with the place beside it, under the title.
+func (layout layout) subtitleLines(subtitle []document.Span, location *document.Location) []line {
+	return layout.fill(markedWords(layout.words(subtitle, kindText), placeWords(location), placeMark), 0)
 }
 
 // placeWords are where the author is, each part muted, the place mark between each two, as the page writes them.
@@ -251,27 +258,19 @@ func placeWords(location *document.Location) []word {
 	return words
 }
 
-// head lays out the greeting, where the head has one, then the title, with the site's cursor after it where the
-// page carries one, the subtitle and place, and the lead. A project's head is laid as the page lays it (projectHead).
+// head lays out the title, with the site's cursor after it on the résumé, which greets the reader before it and says
+// where the author is under it; the subtitle where the page has one, and the lead. A project's head is laid as the page
+// lays it (projectHead).
 func (layout layout) head(head document.Head) []line {
 	title := layout.words(head.Title, kindStrong)
-	if carriesCursor(head.Page.Kind) {
-		title = withCursor(title)
+	lines := []line{}
+	switch kind := head.Kind.(type) {
+	case document.HeadResume:
+		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Subtitle, kind.Location))
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadIndex, document.HeadTab, document.HeadView:
+		lines = slices.Concat(layout.fill(title, 0), layout.subtitleLines(head.Subtitle(), nil))
 	}
-	lines := slices.Concat(layout.greeting(head), layout.fill(title, 0), layout.subtitleLines(head))
 	return stacked(lines, layout.lead(head))
-}
-
-// carriesCursor is whether a page's head ends in the site's cursor: the résumé's does, after the author's name, as
-// the first version's page drew it; a project's and the index's do not.
-func carriesCursor(kind document.PageKind) bool {
-	switch kind {
-	case document.PageResume:
-		return true
-	case document.PageNone, document.PageProject, document.PageIndex, document.PagePost,
-		document.PageBlog, document.PageBlogSeries:
-	}
-	return false
 }
 
 // withCursor is a title's words with the site's cursor at the end of the last, so a line parts the two only where

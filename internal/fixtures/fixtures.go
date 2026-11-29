@@ -93,13 +93,79 @@ func Site(snapshot *content.Snapshot) routes.Site {
 	return routes.New(snapshot.Profile.Site.BaseURL, snapshot.Profile.Site.TagAuthority, snapshot.TranslatedInto())
 }
 
-// HeadOf is the head of a page a test builds by hand: the page and its title, nothing else, so a field the head gains
-// reaches no test that has no use for it.
+// HeadOf is the head of a page a test builds by hand: the page and its title, and what its kind of page holds left
+// empty, so a field the head gains reaches no test that has no use for it.
 func HeadOf(page document.Page, title []document.Span) document.Head {
-	return document.Head{
-		Page: page, Number: 0, Language: "", Greeting: "", Title: title, Subtitle: nil, Place: nil, Filters: nil, Lead: nil,
-		Version: nil, Project: nil, Post: nil, Description: nil, Feeds: nil, Languages: nil, Latest: nil,
+	return document.Head{Page: page, Language: "", Title: title, Lead: nil, Kind: EmptyKindOf(page)}
+}
+
+// KindOf is what the head of a page holds of its own, of the kind a test expects it to be; the test stops where the
+// head is of another kind.
+func KindOf[Kind document.HeadKind](test *testing.T, head document.Head) Kind {
+	test.Helper()
+	kind, isKind := head.Kind.(Kind)
+	if !isKind {
+		test.Fatalf("the head of %+v holds %T, want %T", head.Page, head.Kind, kind)
 	}
+	return kind
+}
+
+// EmptyKindOf is what the head of a page holds, all of it empty: the one table of which kind of head a kind of page
+// has, a tab of a page and a tab filtered by a word having a kind of their own, and the index's, which holds nothing,
+// for no page.
+func EmptyKindOf(page document.Page) document.HeadKind {
+	switch {
+	case page.Tab != "" && page.Filter != "":
+		return document.HeadView{Subtitle: nil, Description: nil, Feeds: nil}
+	case page.Tab != "":
+		return document.HeadTab{Description: nil, Feeds: nil}
+	}
+	return wholePageKinds()[page.Kind]
+}
+
+// wholePageKinds is the kind of head each kind of page shown whole has.
+func wholePageKinds() map[document.PageKind]document.HeadKind {
+	return map[document.PageKind]document.HeadKind{
+		document.PageNone:       document.HeadIndex{},
+		document.PageIndex:      document.HeadIndex{},
+		document.PageResume:     EmptyResume(),
+		document.PageProject:    EmptyProject(),
+		document.PagePost:       EmptyPost(),
+		document.PageBlog:       EmptyList(),
+		document.PageBlogSeries: EmptyList(),
+	}
+}
+
+// EmptyResume is what the résumé's head holds, all of it empty, for a test to fill the part it reads.
+func EmptyResume() document.HeadResume {
+	return document.HeadResume{Greeting: "", Subtitle: nil, Location: nil, Description: nil, Feeds: nil, Latest: nil}
+}
+
+// EmptyProject is what a project's head holds, all of it empty, for a test to fill the part it reads.
+func EmptyProject() document.HeadProject {
+	return document.HeadProject{
+		Subtitle: nil, Description: nil,
+		Project: document.Project{
+			Repository: nil, Install: "", Alternatives: nil, Stack: nil, Release: nil, Licence: "", Others: nil,
+			Contact: document.Contact{Title: nil, Mail: document.Mail{Address: ""}},
+			Labels:  document.ProjectLabels{Install: "", Stack: "", Release: "", Licence: ""},
+		},
+	}
+}
+
+// EmptyPost is what a post's head holds, all of it empty but that the lists name the post, for a test to fill the part
+// it reads.
+func EmptyPost() document.HeadPost {
+	return document.HeadPost{
+		Number: 0, Filters: nil, Version: nil,
+		Place:       document.PostPlace{Series: nil, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true},
+		Description: nil, Feeds: nil, Languages: nil,
+	}
+}
+
+// EmptyList is what the blog's list's head holds, all of it empty, for a test to fill the part it reads.
+func EmptyList() document.HeadList {
+	return document.HeadList{Subtitle: nil, Filters: nil, Description: nil, Feeds: nil}
 }
 
 // RolesAlone is an experience a test builds by hand: its roles alone, under an empty head, before an empty end.

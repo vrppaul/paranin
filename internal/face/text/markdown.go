@@ -118,8 +118,8 @@ func Markdown(composed document.Document, site routes.Site) string {
 	}
 	chunks := writer.head(composed.Head)
 	chunks = writer.blocks(chunks, composed.Blocks, sectionDepth)
-	if project := composed.Head.Project; project != nil {
-		for _, section := range project.EndSections() {
+	if project, isProject := composed.Head.Kind.(document.HeadProject); isProject {
+		for _, section := range project.Project.EndSections() {
 			chunks = writer.block(chunks, section, sectionDepth)
 		}
 	}
@@ -143,35 +143,50 @@ func escaperOf(letters string) *strings.Replacer {
 // gets a project and tells about it.
 func (writer markdownWriter) head(head document.Head) []string {
 	chunks := []string{heading(titleDepth, writer.spans(head.Title))}
-	version := joined(dot, writer.text(versionText(head)), writer.spans(versionNote(head)))
-	chunks = appendLine(chunks, joined(dot, writer.spans(head.Subtitle), version))
-	place := make([]string, 0, len(head.Place.Parts()))
-	for _, part := range head.Place.Parts() {
-		place = append(place, writer.text(part))
+	lead := quote(lineStart(writer.spans(head.Lead)))
+	switch kind := head.Kind.(type) {
+	case document.HeadResume:
+		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
+		chunks = appendLine(chunks, joined(dot, writer.texts(kind.Location.Parts())...))
+		return appendChunk(chunks, lead)
+	case document.HeadProject:
+		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
+		return writer.project(appendChunk(chunks, lead), kind.Project)
+	case document.HeadPost:
+		version := joined(dot, writer.text(versionText(head)), writer.spans(versionNote(head)))
+		chunks = appendLine(chunks, version)
+		languages := make([]string, 0, len(kind.Languages))
+		for _, language := range kind.Languages {
+			languages = append(languages, writer.spans(language.Spans()))
+		}
+		chunks = appendLine(chunks, joined(dot, languages...))
+		chunks = appendLine(chunks, joined(dot, writer.texts(document.TagsOf(kind.Filters))...))
+		return appendChunk(chunks, lead)
+	case document.HeadList:
+		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
+		chunks = appendLine(chunks, joined(dot, writer.texts(document.TagsOf(kind.Filters))...))
+		return appendChunk(chunks, lead)
+	case document.HeadView:
+		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
+		return appendChunk(chunks, lead)
+	case document.HeadIndex, document.HeadTab:
 	}
-	chunks = appendLine(chunks, joined(dot, place...))
-	languages := make([]string, 0, len(head.Languages))
-	for _, language := range head.Languages {
-		languages = append(languages, writer.spans(language.Spans()))
+	return appendChunk(chunks, lead)
+}
+
+// texts write each of the texts as text.
+func (writer markdownWriter) texts(parts []string) []string {
+	written := make([]string, 0, len(parts))
+	for _, part := range parts {
+		written = append(written, writer.text(part))
 	}
-	chunks = appendLine(chunks, joined(dot, languages...))
-	named := head.Tags()
-	tags := make([]string, 0, len(named))
-	for _, tag := range named {
-		tags = append(tags, writer.text(tag))
-	}
-	chunks = appendLine(chunks, joined(dot, tags...))
-	chunks = appendChunk(chunks, quote(lineStart(writer.spans(head.Lead))))
-	return writer.project(chunks, head.Project)
+	return written
 }
 
 // project writes what gets a project, each a line of its own: where its code lives, then its install under the site's
 // word, then each other way under its note; then what tells about it as a list of facts. What gets it stands in
 // lines, not items, since markdown would read two lists in a row as one.
-func (writer markdownWriter) project(chunks []string, project *document.Project) []string {
-	if project == nil {
-		return chunks
-	}
+func (writer markdownWriter) project(chunks []string, project document.Project) []string {
 	for _, fact := range project.Repository.Facts() {
 		chunks = appendLine(chunks, writer.fact(fact))
 	}

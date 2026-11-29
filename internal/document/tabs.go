@@ -28,18 +28,18 @@ type Opening struct {
 	Brief *Briefed
 }
 
-// TabsOf parts a document by the kind of its page, the one place that decides which pages part into tabs. The résumé
+// TabsOf parts a document by the kind its head holds, the one place that decides which pages part into tabs. The résumé
 // opens on its brief alone where its first section holds details, under that section's title, since no section stands
 // under its first screen (DESIGN.md, Pages); the index opens under the head's title with the blocks
 // before their first section; each section left is a tab under its own title.
 // A project, a post and the blog's lists are one tab under the head's title holding every block, sections included.
 func TabsOf(composed Document) Tabs {
-	switch composed.Head.Page.Kind {
-	case PageResume:
+	switch composed.Head.Kind.(type) {
+	case HeadResume:
 		return resumeTabs(composed)
-	case PageNone, PageIndex:
+	case HeadIndex, HeadTab, HeadView:
 		return partedTabs(composed)
-	case PageProject, PagePost, PageBlog, PageBlogSeries:
+	case HeadProject, HeadPost, HeadList:
 	}
 	return Tabs{Opening: Opening{Tab: tabOf(composed.Head.Title, composed.Blocks), Brief: nil}, Rest: []Tab{}}
 }

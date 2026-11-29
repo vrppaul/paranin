@@ -30,9 +30,6 @@ func TestAPageIsReachedOverSSHByTheNameItsSessionOpens(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			head := fixtures.DocumentOf(test, site.served, testCase.page).Head
 			frame := site.Frames()[testCase.page.Translation]
-			if got := frame.SSHCommandTo(head); got != testCase.want {
-				test.Errorf("the ssh command to %+v = %q, want %q", testCase.page, got, testCase.want)
-			}
 			way := frame.SSHWayTo(head)
 			if way.Command.Text != testCase.want || way.Gives != testCase.gives {
 				test.Errorf("the ssh way to %+v = %q giving %q, want %q giving %q", testCase.page, way.Command.Text, way.Gives, testCase.want, testCase.gives)

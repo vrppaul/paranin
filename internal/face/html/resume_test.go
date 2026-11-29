@@ -92,11 +92,13 @@ func TestTheFirstScreenEndsWithTheLatestPosts(test *testing.T) {
 		Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "now", Value: textOf("here")}}}},
 	}
 	ending := resumeOf(about)
-	ending.Head.Latest = &document.LatestPosts{
+	resume := fixtures.EmptyResume()
+	resume.Latest = &document.LatestPosts{
 		Title: textOf(blogName),
 		All:   document.Link{Target: document.PageOf(document.PageBlog), Spans: textOf("all posts")},
 		Posts: []document.LatestPost{fixtures.LatestPost("newest", newestDaysBefore), fixtures.LatestPost("older", olderDaysBefore)},
 	}
+	ending.Head.Kind = resume
 	cases := []struct {
 		name     string
 		composed document.Document
@@ -369,7 +371,8 @@ func TestAnotherProjectStandsAsAPaneLeadingToItsPage(test *testing.T) {
 	)
 	stack := []string{"Go", "tree-sitter"}
 	head := fixtures.HeadOf(projectPage("tidy-tool"), textOf("tidy-tool"))
-	head.Project = &document.Project{
+	project := fixtures.EmptyProject()
+	project.Project = document.Project{
 		Repository: nil, Install: "", Alternatives: nil, Stack: nil, Release: nil, Licence: "",
 		Others: &document.ProjectPanes{
 			Title: textOf(panesTitle),
@@ -381,6 +384,7 @@ func TestAnotherProjectStandsAsAPaneLeadingToItsPage(test *testing.T) {
 		Contact: document.Contact{Title: textOf("contact"), Mail: document.Mail{Address: fixtureMail}},
 		Labels:  document.ProjectLabels{Install: "", Stack: "", Release: "", Licence: ""},
 	}
+	head.Kind = project
 	root := parsedPage(test, fixtureWriter(test).Page(document.Document{Head: head, Blocks: nil}, blankPerson(), ""))
 	grid := soleElement(test, elementsWhere(root, func(node *xhtml.Node) bool {
 		return labelledNameOf(root, node) == panesTitle

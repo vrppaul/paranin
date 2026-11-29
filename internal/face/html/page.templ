@@ -300,8 +300,8 @@ templ articleProperties(post writtenPost) {
 }
 
 // plainMain is the main part of a page under its head: the head, then blocks, a row apart as a résumé section's are.
-templ (writer PageWriter) plainMain(head document.Head, blocks []document.Block) {
-	@writer.head(head)
+templ (writer PageWriter) plainMain(head document.Head, subtitle []document.Span, location *document.Location, blocks []document.Block) {
+	@writer.head(head, subtitle, location)
 	@writer.pageBlocks(blocks)
 }
 
@@ -326,9 +326,9 @@ templ (writer PageWriter) pageBlocks(blocks []document.Block, ownClasses ...stri
 
 // resumeMain is the résumé's opening (DESIGN.md, Pages): its first screen, then the blog's latest posts where any is
 // out, and no section more.
-templ (writer PageWriter) resumeMain(head document.Head, parts resumeParts) {
-	@writer.firstScreen(head, parts)
-	if latest := head.Latest; latest != nil {
+templ (writer PageWriter) resumeMain(head document.Head, resume document.HeadResume, parts resumeParts) {
+	@writer.firstScreen(head, resume, parts)
+	if latest := resume.Latest; latest != nil {
 		@writer.latestPosts(*latest)
 	}
 }
@@ -354,10 +354,10 @@ templ (writer PageWriter) latestPosts(latest document.LatestPosts) {
 // place; the facts, where any is written; and what the brief offers to do, side by side: the primary button that
 // writes to the author, which opens the form once there is one (TODO, Hosting) and does nothing until then, and the
 // command that reaches the site over ssh, to copy.
-templ (writer PageWriter) firstScreen(head document.Head, parts resumeParts) {
+templ (writer PageWriter) firstScreen(head document.Head, resume document.HeadResume, parts resumeParts) {
 	<div class="first-screen">
 		<div class="introduction">
-			@writer.introduction(head, parts)
+			@writer.introduction(head, resume, parts)
 		</div>
 		if len(parts.career.roles) > 0 {
 			@careerLine(parts.career)
@@ -384,10 +384,10 @@ templ crossMark(class string) {
 }
 
 // introduction is the first screen's top: the name's column and the brief beside it.
-templ (writer PageWriter) introduction(head document.Head, parts resumeParts) {
+templ (writer PageWriter) introduction(head document.Head, resume document.HeadResume, parts resumeParts) {
 	<div class="name-column">
-		if head.Greeting != "" {
-			<p class="greeting">{ head.Greeting }</p>
+		if resume.Greeting != "" {
+			<p class="greeting">{ resume.Greeting }</p>
 		}
 		@writer.drawnTitle(head)
 		if len(head.Lead) > 0 {
@@ -399,14 +399,14 @@ templ (writer PageWriter) introduction(head document.Head, parts resumeParts) {
 	<div class="brief">
 		<div>
 			@writer.mail(parts.address)
-			if len(head.Subtitle) > 0 {
+			if len(resume.Subtitle) > 0 {
 				<p class="role">
-					@writer.spans(head.Subtitle)
+					@writer.spans(resume.Subtitle)
 				</p>
 			}
-			if len(head.Place.Parts()) > 0 {
+			if len(resume.Location.Parts()) > 0 {
 				<p class="place">
-					@placeLine(head.Place)
+					@placeLine(resume.Location)
 				</p>
 			}
 		</div>
@@ -513,13 +513,11 @@ templ (writer PageWriter) mailLink(mail document.Mail, heading bool) {
 
 // projectMain is a project's page (DESIGN.md, Layout): one grid of its text's column and its side's, its head on it,
 // then its sections on it too, each a row of it (DESIGN.md, ProjectSection), as a page's blocks stand.
-templ (writer PageWriter) projectMain(head document.Head, blocks []document.Block) {
+templ (writer PageWriter) projectMain(head document.Head, kind document.HeadProject, blocks []document.Block) {
 	<div class="project">
-		@writer.projectHead(head)
+		@writer.projectHead(head, kind)
 		@writer.pageBlocks(blocks, "project-sections")
-		if project := head.Project; project != nil {
-			@writer.projectEnd(*project)
-		}
+		@writer.projectEnd(kind.Project)
 	</div>
 }
 
@@ -592,13 +590,13 @@ templ (writer PageWriter) wholePart(part document.Span, end string) {
 // projectHead is a project's first screen (DESIGN.md, ProjectHead): its name in block letters, the page's h1, on a row
 // of its own; under it, level with each other, the tagline and the description in the text's column, and in the
 // side's what gets the project, then the facts that tell about it; the crosses at its corners.
-templ (writer PageWriter) projectHead(head document.Head) {
+templ (writer PageWriter) projectHead(head document.Head, kind document.HeadProject) {
 	<header class="project-head">
 		@writer.drawnTitle(head)
 		<div class="project-intro">
-			if len(head.Subtitle) > 0 {
+			if len(kind.Subtitle) > 0 {
 				<p class="page-line">
-					@writer.spans(head.Subtitle)
+					@writer.spans(kind.Subtitle)
 				</p>
 			}
 			if len(head.Lead) > 0 {
@@ -607,14 +605,12 @@ templ (writer PageWriter) projectHead(head document.Head) {
 				</p>
 			}
 		</div>
-		if project := head.Project; project != nil {
-			<div class="project-side">
-				@writer.projectGets(*project)
-				if about := project.About(); len(about) > 0 {
-					@writer.projectFacts(about)
-				}
-			</div>
-		}
+		<div class="project-side">
+			@writer.projectGets(kind.Project)
+			if about := kind.Project.About(); len(about) > 0 {
+				@writer.projectFacts(about)
+			}
+		</div>
 		@corners()
 	</header>
 }
@@ -664,16 +660,16 @@ templ repositoryLink(repository document.Repository) {
 
 // head is what the page's main part shows first (DESIGN.md, Contents and PageHead): its title in block letters, its
 // line, the subtitle and the place beside it; and the lead.
-templ (writer PageWriter) head(head document.Head) {
+templ (writer PageWriter) head(head document.Head, subtitle []document.Span, location *document.Location) {
 	<div class="page-head">
 		@writer.drawnTitle(head)
-		if len(head.Subtitle) > 0 || len(head.Place.Parts()) > 0 {
+		if len(subtitle) > 0 || len(location.Parts()) > 0 {
 			<p class="page-line">
-				@writer.spans(head.Subtitle)
-				if len(head.Subtitle) > 0 && len(head.Place.Parts()) > 0 {
+				@writer.spans(subtitle)
+				if len(subtitle) > 0 && len(location.Parts()) > 0 {
 					@text(dot)
 				}
-				@placeLine(head.Place)
+				@placeLine(location)
 			</p>
 		}
 		if len(head.Lead) > 0 {

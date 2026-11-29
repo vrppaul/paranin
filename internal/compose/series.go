@@ -73,9 +73,9 @@ func blogOf(snapshot *content.Snapshot, edition content.Edition, audience Audien
 
 // placeOf is where a post stands in the blog: its series and the posts beside it, where it is discussed, and whether
 // the lists name it.
-func (read blog) placeOf(post content.Post) *document.PostPlace {
+func (read blog) placeOf(post content.Post) document.PostPlace {
 	series, neighbours := read.seriesAndNeighbours(post)
-	return &document.PostPlace{
+	return document.PostPlace{
 		Series: series, Neighbours: neighbours, Discussions: discussionLinks(post.Discussions), Listed: read.audience.lists(post),
 	}
 }

@@ -129,10 +129,11 @@ func sharedAddresses(heads []document.Head) error {
 // one tab apart, as Experience — Go and Experience — GO!.
 func clashTitle(head document.Head) string {
 	title := document.PlainText(head.Title)
-	if len(head.Subtitle) == 0 {
+	subtitle := head.Subtitle()
+	if len(subtitle) == 0 {
 		return title
 	}
-	return title + subtitleJoint + document.PlainText(head.Subtitle)
+	return title + subtitleJoint + document.PlainText(subtitle)
 }
 
 // addressesOf are the paths a page is served at, one for each format it is served in.

@@ -54,11 +54,13 @@ type letterRectangle struct {
 // titles'; its words where the font does not draw every letter of them.
 func (writer PageWriter) drawnTitle(head document.Head) templ.Component {
 	words := document.PlainText(head.Title)
-	if head.Page.Kind == document.PageResume {
+	switch head.Kind.(type) {
+	case document.HeadResume:
 		if drawing, drawn := look.NameDrawing(words); drawn {
 			return letteredHeadingOne(drawingOf(drawing, words, nameLetters))
 		}
 		return headingOne(writer.spans(head.Title))
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return titleHeading(words, writer.spans(head.Title))
 }

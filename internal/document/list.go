@@ -68,16 +68,6 @@ type Filter struct {
 	WayOut  string
 }
 
-// Tags are the tags a post's or the list's head offers to filter by, as a face that writes no filter as a link writes
-// them.
-func (head Head) Tags() []string {
-	tags := make([]string, 0, len(head.Filters))
-	for _, filter := range head.Filters {
-		tags = append(tags, filter.Tag)
-	}
-	return tags
-}
-
 // InItsSeriesGroup is whether a post stands in its own series' group, which names the series, so its part alone says
 // where it stands, set into its tile's top edge.
 func (tile PostTile) InItsSeriesGroup() bool {

@@ -33,7 +33,7 @@ func (site Site) changedDays() map[document.Page]time.Time {
 	days := map[document.Page]time.Time{}
 	for _, blog := range site.Blogs() {
 		for _, list := range blog.Lists {
-			days[list.Head.Page] = blog.listsChanged
+			days[list.Document.Head.Page] = blog.listsChanged
 		}
 		for _, post := range blog.Posts {
 			days[post.Document.Head.Page] = changedOn(post.Record)

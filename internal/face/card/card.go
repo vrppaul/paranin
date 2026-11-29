@@ -98,28 +98,28 @@ func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 		return nil, false
 	}
 	frame := writer.frames[head.Page.Translation]
-	wayIn := frame.SSHCommandTo(head)
-	switch head.Page.Kind {
-	case document.PageResume:
-		return Resume{Name: document.PlainText(head.Title), Line: document.PlainText(head.Subtitle), WayIn: wayIn}, true
-	case document.PageProject:
-		return Project{Name: document.PlainText(head.Title), Line: document.PlainText(head.Subtitle), WayIn: wayIn}, true
-	case document.PageBlog, document.PageBlogSeries:
+	wayIn := frame.SSHWayTo(head).Command.Text
+	switch kind := head.Kind.(type) {
+	case document.HeadResume:
+		return Resume{Name: document.PlainText(head.Title), Line: document.PlainText(kind.Subtitle), WayIn: wayIn}, true
+	case document.HeadProject:
+		return Project{Name: document.PlainText(head.Title), Line: document.PlainText(kind.Subtitle), WayIn: wayIn}, true
+	case document.HeadList:
 		return List{Mark: writer.mark, Line: document.PlainText(head.Lead), WayIn: wayIn}, true
-	case document.PagePost:
-		return writer.postFacts(head, frame, wayIn)
-	case document.PageNone, document.PageIndex:
+	case document.HeadPost:
+		return writer.postFacts(head, kind, frame, wayIn)
+	case document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return nil, false
 }
 
 // postFacts are the facts of a post's card, its current version's, its day written in its language's words: an older
 // version and a draft show no preview. gochecksumtype holds the switch to every kind of version.
-func (writer Writer) postFacts(head document.Head, frame compose.Frame, wayIn string) (Facts, bool) {
-	switch version := head.Version.(type) {
+func (writer Writer) postFacts(head document.Head, post document.HeadPost, frame compose.Frame, wayIn string) (Facts, bool) {
+	switch version := post.Version.(type) {
 	case document.VersionOut:
 		return Post{
-			Mark: writer.mark, Day: frame.Day(version.Published), Series: seriesTitle(head.Post),
+			Mark: writer.mark, Day: frame.Day(version.Published), Series: seriesTitle(post.Place),
 			Title: document.PlainText(head.Title), Lead: document.PlainText(head.Lead), WayIn: wayIn,
 		}, true
 	case document.VersionOlder, document.VersionDraft:
@@ -128,8 +128,8 @@ func (writer Writer) postFacts(head document.Head, frame compose.Frame, wayIn st
 }
 
 // seriesTitle is the title of the series a post's page shows, none where it shows none.
-func seriesTitle(place *document.PostPlace) string {
-	if place == nil || place.Series == nil {
+func seriesTitle(place document.PostPlace) string {
+	if place.Series == nil {
 		return ""
 	}
 	return document.PlainText(place.Series.Title)

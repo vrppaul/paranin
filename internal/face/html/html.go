@@ -405,9 +405,7 @@ func (writer PageWriter) Page(composed document.Document, record compose.Record,
 	head := composed.Head
 	tabs := document.TabsOf(composed)
 	if tab, isTab := tabNamed(tabs.Rest, shown); isTab {
-		tabHead := head
-		tabHead.Page, tabHead.Title = head.Page.InTab(tab.Slug), tab.Title
-		return writer.tabPage(composed, tabs, document.Document{Head: tabHead, Blocks: tab.Blocks}, record)
+		return writer.tabPage(composed, tabs, document.Document{Head: head.InTab(tab), Blocks: tab.Blocks}, record)
 	}
 	main := writer.openingPart(composed, tabs.Opening)
 	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), main, writer.footOf(head, head.Page, tabs, document.PlacesOf(composed))))
@@ -463,18 +461,18 @@ func (writer PageWriter) metadataOf(head document.Head, title []document.Span, r
 	linked, post := writer.recordOf(record, shown, url, card)
 	metadata := pageMetadata{
 		title:         words,
-		description:   document.PlainText(head.Description),
+		description:   document.PlainText(head.Description()),
 		address:       addressOf(head, url),
 		markdown:      routes.Reference(shown, routes.FormatMarkdown),
-		openGraphType: openGraphTypeOf(shown.Kind),
+		openGraphType: openGraphTypeOf(head.Kind),
 		record:        linked,
 		card:          card,
 		post:          post,
-		feeds:         make([]headFeed, 0, len(head.Feeds)),
-		alternates:    alternatesOf(head.Languages, site),
-		otherLocales:  otherLocalesOf(head.Languages),
+		feeds:         make([]headFeed, 0, len(head.Feeds())),
+		alternates:    alternatesOf(head.Languages(), site),
+		otherLocales:  otherLocalesOf(head.Languages()),
 	}
-	for _, feed := range head.Feeds {
+	for _, feed := range head.Feeds() {
 		metadata.feeds = append(metadata.feeds, headFeed{title: document.PlainText(feed.Spans), path: routes.Reference(feed.Target, routes.FormatChosen)})
 	}
 	return metadata
@@ -502,13 +500,12 @@ func addressOf(head document.Head, url string) pageAddress {
 	return knownAddress{url: url}
 }
 
-// openGraphTypeOf is what Open Graph says a page of a kind is: a post an article, any other a website.
-func openGraphTypeOf(kind document.PageKind) string {
-	switch kind {
-	case document.PagePost:
+// openGraphTypeOf is what Open Graph says a page is by what its head holds: a post an article, any other a website.
+func openGraphTypeOf(kind document.HeadKind) string {
+	switch kind.(type) {
+	case document.HeadPost:
 		return articleType
-	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex,
-		document.PageBlog, document.PageBlogSeries:
+	case document.HeadResume, document.HeadProject, document.HeadList, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
 	return websiteType
 }

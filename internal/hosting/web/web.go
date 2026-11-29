@@ -690,19 +690,17 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	served := drawn.served
 	served.servePictures(blog.Pictures)
 	for _, post := range blog.Posts {
-		page := post.Document.Head.Page
-		served.serveEveryFormat(post.Document, pageWriter.Post(post.Document, post.Record), writer)
-		drawn.moved[routes.NumberPath(page.Translation, post.Document.Head.Number)] = move{location: routes.Path(page, routes.FormatChosen), status: http.StatusMovedPermanently}
-		currentDayMoves(drawn.moved, post.Document)
+		served.serveEveryFormat(post.Document, pageWriter.Post(post.Document, post.Post, post.Record), writer)
+		postMoves(drawn.moved, post.Document, post.Post)
 	}
 	for _, list := range blog.Lists {
-		served.serveEveryFormat(list, pageWriter.List(list), writer)
+		served.serveEveryFormat(list.Document, pageWriter.List(list.Document, list.Kind), writer)
 	}
 	for _, list := range blog.Filtered {
-		served.serveLater(laterPageOf(list, writer, func() string { return pageWriter.List(list) }))
+		served.serveLater(laterPageOf(list.Document, writer, func() string { return pageWriter.List(list.Document, list.Kind) }))
 	}
 	for _, older := range blog.Versions {
-		served.serveLater(laterPageOf(older, writer, func() string { return pageWriter.Post(older, nil) }))
+		served.serveLater(laterPageOf(older.Document, writer, func() string { return pageWriter.Post(older.Document, older.Kind, nil) }))
 	}
 	bodies := html.NewFeedWriter(writer.site)
 	for _, composedFeed := range blog.Feeds {
@@ -710,11 +708,12 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	}
 }
 
-// currentDayMoves sends the reader of a post's current version by its day, the name its versions list it by, on to the
-// same face at the post's own address, for a while.
-func currentDayMoves(moved map[string]move, post document.Document) {
+// postMoves sends the reader of a post by its number on to its page for good, and by its current version's day, the
+// name its versions list it by, on to the same face at the post's own address, for a while.
+func postMoves(moved map[string]move, post document.Document, kind document.HeadPost) {
 	page := post.Head.Page
-	for _, version := range document.VersionsOf(post.Head.Version) {
+	moved[routes.NumberPath(page.Translation, kind.Number)] = move{location: routes.Path(page, routes.FormatChosen), status: http.StatusMovedPermanently}
+	for _, version := range document.VersionsOf(kind.Version) {
 		if version.Current {
 			for _, format := range routes.Formats() {
 				moved[routes.Path(page.OlderVersion(version.Name), format)] = move{location: routes.Path(page, format), status: sentOnForAWhile}

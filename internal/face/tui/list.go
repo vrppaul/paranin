@@ -77,9 +77,9 @@ func junctionMarks() map[junction]string {
 // column at its left where the page is wide enough, over its tiles where not; with the links a key goes to, the head's
 // and the tiles', and the groups whose names stay in sight, and the line each series' group starts at. A block that is
 // no group, which compose writes none of, stands as any page lays it out, as the page draws it.
-func (layout layout) list(head document.Head, blocks []document.Block) laidTab {
+func (layout layout) list(head document.Head, list document.HeadList, blocks []document.Block) laidTab {
 	column := nameColumnOf(layout.width)
-	headLines := layout.blogHead(head, column)
+	headLines := layout.blogHead(head, list, column)
 	links := wordLinks(headLines)
 	laid := laidTab{lines: headLines, links: links, opening: 0, opensAtTop: false, groups: []laidGroup{}, split: 0, sections: map[string]int{}, outline: noOutline(), margin: nil}
 	if column > 0 {
@@ -121,14 +121,14 @@ func nameColumnOf(width int) int {
 // blogHead is the list's head (DESIGN.md, BlogHead): the blog's name in the titles' font, in the names' column; beside
 // it the blog's line, then the way the list is grouped, the grouping shown chosen, and the tags of the posts it lists;
 // under the name where the page has no column for it.
-func (layout layout) blogHead(head document.Head, column int) []line {
+func (layout layout) blogHead(head document.Head, list document.HeadList, column int) []line {
 	named, about := layout, layout
 	if column > 0 {
 		named.width, about.width = column, layout.width-column-nameGap
 	}
 	measured := about
 	measured.width = min(about.width, blogLineMeasure)
-	ways := about.waysLines(head)
+	ways := about.waysLines(head, list)
 	right := slices.Concat(measured.fill(about.words(head.Lead, kindText), 0), blankLines(), ways)
 	letters := named.titleRows(document.PlainText(head.Title))
 	if column == 0 {
@@ -140,7 +140,7 @@ func (layout layout) blogHead(head document.Head, column int) []line {
 // waysLines are the ways the list is grouped (compose.Groupings), after the site's word before them, the
 // grouping shown chosen, a filtered list's the one it filters; then its filters, the tags of the posts it lists; the
 // filters on lines of their own where both do not fit a line. Each way and each filter opens the list it leads to.
-func (layout layout) waysLines(head document.Head) []line {
+func (layout layout) waysLines(head document.Head, list document.HeadList) []line {
 	grouped, _ := head.Page.Unfiltered()
 	grouping := []word{wordOf(layout.siteFrame.Words.By, kindMuted)}
 	for _, way := range compose.Groupings(layout.siteFrame.Words) {
@@ -150,8 +150,8 @@ func (layout layout) waysLines(head document.Head) []line {
 		}
 		grouping = append(grouping, chipWord(way.Words, shown, way.List))
 	}
-	filters := make([]word, 0, len(head.Filters))
-	for _, filter := range head.Filters {
+	filters := make([]word, 0, len(list.Filters))
+	for _, filter := range list.Filters {
 		filters = append(filters, filterWord(filter, filter.Page))
 	}
 	ways, tags := wordRuns(grouping), tagRuns(filters)

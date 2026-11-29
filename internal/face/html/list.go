@@ -25,25 +25,25 @@ type grouping struct {
 	current string
 }
 
-// List writes the blog's list as a page of HTML (DESIGN.md, Pages): what the page says of itself, under its title
-// (listTitle); then its head, with the Switch between its groupings and its filters, its groups of tiles, and the foot
-// line, in the blog's session, the list its one window, its command line going to the list's posts, tags and series
-// too.
-func (writer PageWriter) List(composed document.Document) string {
+// List writes the blog's list, its document and the kind its head holds, as a page of HTML (DESIGN.md, Pages): what
+// the page says of itself, under its title (listTitle); then its head, with the Switch between its groupings and its
+// filters, its groups of tiles, and the foot line, in the blog's session, the list its one window, its command line
+// going to the list's posts, tags and series too.
+func (writer PageWriter) List(composed document.Document, list document.HeadList) string {
 	head := composed.Head
 	page := head.Page
 	around := writer.frame
 	windows := around.blogWindowsOf(around.BlogWindows(page, document.PageOf(document.PageNone)), page)
 	foot := footLineOf(around, around.SSHWayTo(head), around.sessionsOf(page), windows, page, document.PlacesOf(composed))
-	main := writer.listMain(head, around.groupingsOf(around.groupings, page), composed.Blocks)
+	main := writer.listMain(head, list, around.groupingsOf(around.groupings, page), composed.Blocks)
 	return rendered(writer.page(head.Language, writer.metadataOf(head, around.listTitle(head), nil), main, foot))
 }
 
 // listTitle is the title the blog's list says of itself, so no two lists share one: the blog's name, with the filter
 // after it where it is filtered, or the word of its grouping where it is grouped otherwise than the blog's own list.
 func (around frame) listTitle(head document.Head) []document.Span {
-	if len(head.Subtitle) > 0 {
-		return joinedTitle(head.Title, dash, head.Subtitle)
+	if subtitle := head.Subtitle(); len(subtitle) > 0 {
+		return joinedTitle(head.Title, dash, subtitle)
 	}
 	shown := slices.IndexFunc(around.groupings, func(way compose.Grouping) bool { return way.List == head.Page })
 	if shown < 0 || head.Page == around.blogList {

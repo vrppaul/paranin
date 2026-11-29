@@ -23,7 +23,7 @@ const (
 // room for them beside the text.
 templ (writer PageWriter) postMain(parts postParts) {
 	<article class="post">
-		@writer.postHead(parts.head)
+		@writer.postHead(parts.head, parts.post)
 		if len(parts.outline) > 0 {
 			@writer.outline(parts.outline)
 		}
@@ -37,9 +37,7 @@ templ (writer PageWriter) postMain(parts postParts) {
 				</div>
 			}
 		</div>
-		if parts.panes != nil {
-			@writer.panes(*parts.panes)
-		}
+		@writer.panes(parts.panes)
 	</article>
 }
 
@@ -65,7 +63,7 @@ templ (writer PageWriter) outline(headings []outlined) {
 // changed since, or a draft's by the site's word for one, its series'
 // pick, the Switch of the languages it is read in, and its tags; the corners' crosses round it, as round the résumé's
 // first screen.
-templ (writer PageWriter) postHead(head document.Head) {
+templ (writer PageWriter) postHead(head document.Head, post document.HeadPost) {
 	<header class="post-head">
 		<div class="post-intro">
 			<h1 class="post-title">
@@ -78,7 +76,7 @@ templ (writer PageWriter) postHead(head document.Head) {
 			}
 		</div>
 		<dl class="facts post-facts">
-			switch version := head.Version.(type) {
+			switch version := post.Version.(type) {
 				case document.VersionOut:
 					<dt>{ writer.frame.Words.Version }</dt>
 					<dd>
@@ -97,22 +95,22 @@ templ (writer PageWriter) postHead(head document.Head) {
 					<dt>{ writer.frame.Words.Version }</dt>
 					<dd>{ version.Word }</dd>
 			}
-			if head.Post != nil && head.Post.Series != nil {
+			if post.Place.Series != nil {
 				<dt>{ writer.frame.Words.Series }</dt>
 				<dd>
-					@writer.seriesPick(writer.headPick(*head.Post.Series))
+					@writer.seriesPick(writer.headPick(*post.Place.Series))
 				</dd>
 			}
-			if len(head.Languages) > 0 {
+			if len(post.Languages) > 0 {
 				<dt>{ writer.frame.Words.Language }</dt>
 				<dd>
-					@writer.languageSwitch(head.Languages)
+					@writer.languageSwitch(post.Languages)
 				</dd>
 			}
-			if len(head.Filters) > 0 {
+			if len(post.Filters) > 0 {
 				<dt>{ writer.frame.Words.Tags }</dt>
 				<dd>
-					@writer.filters(head.Filters)
+					@writer.filters(post.Filters)
 				</dd>
 			}
 		</dl>

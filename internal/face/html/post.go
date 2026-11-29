@@ -48,32 +48,34 @@ const (
 	outlineHeadingPart = "outline-heading"
 )
 
-// Post writes a post as a page of HTML (DESIGN.md, Pages): what the page says of itself, its record as linked data
-// where it has one, then its head, its outline, its article, the panes at its foot and the foot line. A post has no
-// tabs: it is drawn whole, in the blog's session, its window the post's slug, its command line going to its headings
-// and its series' other parts too.
-func (writer PageWriter) Post(composed document.Document, record compose.Record) string {
+// Post writes a post, its document and the kind its head holds, as a page of HTML (DESIGN.md, Pages): what the page
+// says of itself, its record as linked data where it has one, then its head, its outline, its article, the panes at its
+// foot and the foot line. A post has no tabs: it is drawn whole, in the blog's session, its window the post's slug, its
+// command line going to its headings and its series' other parts too.
+func (writer PageWriter) Post(composed document.Document, kind document.HeadPost, record compose.Record) string {
 	head := composed.Head
 	foot := writer.postFoot(head, document.PlacesOf(composed))
 	drawn := writer.articleOf(composed.Blocks)
 	parts := postParts{
 		head:    head,
+		post:    kind,
 		outline: drawn.outline,
 		article: templ.Join(drawn.parts...),
 		notes:   document.NotesOf(composed.Blocks),
-		panes:   writer.panesOf(head.Post),
+		panes:   writer.panesOf(kind.Place),
 	}
 	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), writer.postMain(parts), foot))
 }
 
 // postParts are the parts of a post's main part, drawn from its document: its head, the headings its outline lists,
-// its article, every note it cites, and the panes at its foot, none where the document holds no place in the blog.
+// its article, every note it cites, and the panes at its foot. Its kind is its head's, which Post is handed.
 type postParts struct {
 	head    document.Head
+	post    document.HeadPost
 	outline []outlined
 	article templ.Component
 	notes   []document.Note
-	panes   *panesFoot
+	panes   panesFoot
 }
 
 // outlined is a heading the outline lists: the name it is linked to by, and its title.
@@ -126,11 +128,8 @@ func (writer PageWriter) headPick(series document.Series) pick {
 
 // panesOf are the panes at the foot of a post: in a series, under the heading of the series' other parts, its pick
 // beside it, each side named by its part's number; outside one, under the heading of the blog's other posts, the way
-// to the blog's list beside it, each side named older or newer; none where a document holds no place in the blog.
-func (writer PageWriter) panesOf(place *document.PostPlace) *panesFoot {
-	if place == nil {
-		return nil
-	}
+// to the blog's list beside it, each side named older or newer.
+func (writer PageWriter) panesOf(place document.PostPlace) panesFoot {
 	panes, siteWords := writer.frame.Panes(), writer.frame.Words
 	sides, heading, allPosts := panes.Posts, siteWords.OtherPosts, routes.Reference(writer.frame.blogList, routes.FormatChosen)
 	var allParts *pick
@@ -139,7 +138,7 @@ func (writer PageWriter) panesOf(place *document.PostPlace) *panesFoot {
 		footPick := pickOf(footPickID, siteWords.AllParts.Of(len(series.Parts)), "", *series)
 		allParts = &footPick
 	}
-	return &panesFoot{
+	return panesFoot{
 		heading:     heading,
 		pick:        allParts,
 		allPosts:    allPosts,

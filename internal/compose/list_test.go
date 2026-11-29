@@ -73,7 +73,7 @@ func TestTheListByYearHoldsEveryPostListedNewestFirst(test *testing.T) {
 		},
 	}
 	lists := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay()).Own.Lists
-	if got := seenGroups(lists[0]); !reflect.DeepEqual(got, want) {
+	if got := seenGroups(lists[0].Document); !reflect.DeepEqual(got, want) {
 		test.Errorf("the list by year = %+v, want %+v", got, want)
 	}
 }
@@ -127,7 +127,7 @@ func TestTheListBySeriesHoldsEverySeriesThenThePostsInNone(test *testing.T) {
 		},
 	}
 	lists := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay()).Own.Lists
-	if got := seenGroups(lists[1]); !reflect.DeepEqual(got, want) {
+	if got := seenGroups(lists[1].Document); !reflect.DeepEqual(got, want) {
 		test.Errorf("the list by series = %+v, want %+v", got, want)
 	}
 }
@@ -144,9 +144,9 @@ func TestTheListsHeadNamesTheTagsOfTheListedPosts(test *testing.T) {
 	want := []string{"terminals", "reading", "writing"}
 	pages := []document.PageKind{document.PageBlog, document.PageBlogSeries}
 	for index, list := range SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Lists {
-		head := list.Head
-		if head.Page.Kind != pages[index] || !reflect.DeepEqual(head.Tags(), want) || document.PlainText(head.Title) != snapshot.Own.Words.Blog ||
-			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description) != "What the writer reads, and how." {
+		head := list.Document.Head
+		if head.Page.Kind != pages[index] || !reflect.DeepEqual(document.TagsOf(fixtures.KindOf[document.HeadList](test, head).Filters), want) || document.PlainText(head.Title) != snapshot.Own.Words.Blog ||
+			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description()) != "What the writer reads, and how." {
 			test.Errorf("the list's head = %+v, want the page of kind %d, the tags %q and the blog's name and line", head, pages[index], want)
 		}
 	}
@@ -202,12 +202,12 @@ func TestTheListIsFilteredByEachTag(test *testing.T) {
 	}
 	for index, testCase := range cases {
 		test.Run(testCase.subtitle, func(test *testing.T) {
-			head := filtered[index].Head
-			if head.Page != testCase.page || document.PlainText(head.Subtitle) != testCase.subtitle || !reflect.DeepEqual(head.Tags(), tags) ||
+			head := filtered[index].Document.Head
+			if head.Page != testCase.page || document.PlainText(head.Subtitle()) != testCase.subtitle || !reflect.DeepEqual(document.TagsOf(fixtures.KindOf[document.HeadList](test, head).Filters), tags) ||
 				document.PlainText(head.Title) != "blog" {
 				test.Errorf("the filtered list's head = %+v, want the page %+v, the subtitle %q and the tags %q", head, testCase.page, testCase.subtitle, tags)
 			}
-			if got := seenGroups(filtered[index]); !reflect.DeepEqual(got, testCase.groups) {
+			if got := seenGroups(filtered[index].Document); !reflect.DeepEqual(got, testCase.groups) {
 				test.Errorf("the list filtered as %+v = %+v, want %+v", testCase.page, got, testCase.groups)
 			}
 		})
@@ -235,7 +235,7 @@ func TestAListsHeadOffersItsFilters(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := fixtures.DocumentOf(test, lists, testCase.page).Head.Filters; !reflect.DeepEqual(got, testCase.want) {
+			if got := fixtures.KindOf[document.HeadList](test, fixtures.DocumentOf(test, DocumentsOf(lists), testCase.page).Head).Filters; !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the filters of %+v = %+v, want %+v", testCase.page, got, testCase.want)
 			}
 		})
@@ -282,10 +282,10 @@ func TestAListsPlacesAreItsPostsThenItsTagsThenItsSeries(test *testing.T) {
 		list document.Document
 		want []document.Place
 	}{
-		{name: "by year, newest first", list: site.Own.Lists[0], want: slices.Concat([]document.Place{toolbox, read, first, loner}, tagPlaces, seriesPlaces)},
-		{name: "by series, by its groups", list: site.Own.Lists[1], want: slices.Concat([]document.Place{toolbox, first, read, loner}, tagPlaces, seriesPlaces)},
+		{name: "by year, newest first", list: site.Own.Lists[0].Document, want: slices.Concat([]document.Place{toolbox, read, first, loner}, tagPlaces, seriesPlaces)},
+		{name: "by series, by its groups", list: site.Own.Lists[1].Document, want: slices.Concat([]document.Place{toolbox, first, read, loner}, tagPlaces, seriesPlaces)},
 		{
-			name: "filtered by a tag, which leads back to the list", list: fixtures.DocumentOf(test, site.Own.Filtered, document.PageOf(document.PageBlog).FilteredBy("reading")),
+			name: "filtered by a tag, which leads back to the list", list: fixtures.DocumentOf(test, DocumentsOf(site.Own.Filtered), document.PageOf(document.PageBlog).FilteredBy("reading")),
 			want: slices.Concat([]document.Place{read}, filteredTagPlaces, seriesPlaces[1:]),
 		},
 	}

@@ -354,7 +354,7 @@ func handSeriesModel(test *testing.T, height int) Model {
 		{Number: 1, Title: textOf("The fourth post"), State: document.PartReading, Page: fourth},
 		{Number: 2, Title: textOf("The fifth post"), State: document.PartNext, Page: fifth},
 	}}
-	postPlaces := map[string]*document.PostPlace{"fourth": {Series: late, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}}
+	postPlaces := map[string]document.PostPlace{"fourth": {Series: late, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}}
 	seriesOf := map[string]string{"first": "early", "second": "early", "third": "early", "fourth": "late", "fifth": "late"}
 	documents := []document.Document{resume}
 	listed := []document.ListedPost{}
@@ -362,7 +362,9 @@ func handSeriesModel(test *testing.T, height int) Model {
 	for index, slug := range slices.Backward(handPostSlugs()) {
 		page := document.Page{Kind: document.PagePost, Slug: slug, Tab: ""}
 		head := fixtures.HeadOf(page, textOf("The "+slug+" post"))
-		head.Post = postPlaces[slug]
+		post := fixtures.EmptyPost()
+		post.Place = postPlaces[slug]
+		head.Kind = post
 		documents = append(documents, document.Document{Head: head, Blocks: nil})
 		out := document.PostOut{Page: page, Published: time.Date(2026, time.November, len(handPostSlugs())-index, 0, 0, 0, 0, time.UTC)}
 		listed = append(listed, document.ListedPost{Readiness: out, PostTile: document.PostTile{

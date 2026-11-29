@@ -264,13 +264,13 @@ func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) [
 	writer := NewPageWriter(fixtures.Site(snapshot), build, fixtures.LoadedCards(test), blog.Frame, fixturesite.Day())
 	pages := []writtenPage{}
 	for _, post := range blog.Posts {
-		pages = append(pages, writtenPage{name: routes.Path(post.Document.Head.Page, routes.FormatChosen), markup: writer.Post(post.Document, post.Record)})
+		pages = append(pages, writtenPage{name: routes.Path(post.Document.Head.Page, routes.FormatChosen), markup: writer.Post(post.Document, post.Post, post.Record)})
 	}
 	for _, older := range blog.Versions {
-		pages = append(pages, writtenPage{name: routes.Path(older.Head.Page, routes.FormatChosen), markup: writer.Post(older, nil)})
+		pages = append(pages, writtenPage{name: routes.Path(older.Document.Head.Page, routes.FormatChosen), markup: writer.Post(older.Document, older.Kind, nil)})
 	}
 	for _, list := range slices.Concat(blog.Lists, blog.Filtered) {
-		pages = append(pages, writtenPage{name: routes.Path(list.Head.Page, routes.FormatChosen), markup: writer.List(list)})
+		pages = append(pages, writtenPage{name: routes.Path(list.Document.Head.Page, routes.FormatChosen), markup: writer.List(list.Document, list.Kind)})
 	}
 	missing := NewNotFound(fixtures.Site(snapshot), missingStatus, build, blog.Frame).For(missingPath)
 	return append(pages, writtenPage{name: missingStatus + " in " + blog.Frame.Words.Tag(), markup: missing})
@@ -420,9 +420,9 @@ func framedPagesOf(test *testing.T) framedPages {
 		resumeTab:     writer.Page(resume.Document, resume.Record, experienceSlug),
 		project:       writer.Page(project.Document, project.Record, ""),
 		missing:       NewNotFound(fixtures.Site(snapshot), missingStatus, fixtures.LoadedBuild(test), site.Own.Frame).For(missingPath),
-		post:          writer.Post(post.Document, post.Record),
-		blogByYear:    writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlog))),
-		blogBySeries:  writer.List(fixtures.DocumentOf(test, lists, document.PageOf(document.PageBlogSeries))),
+		post:          writer.Post(post.Document, post.Post, post.Record),
+		blogByYear:    listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog))),
+		blogBySeries:  listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlogSeries))),
 	}
 }
 

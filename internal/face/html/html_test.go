@@ -1,6 +1,7 @@
 package html
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/compose"
@@ -21,7 +22,9 @@ func seriesPost(blocks ...document.Block) document.Document {
 		{Number: 3, Title: textOf("Third"), State: document.PartNext, Page: document.PostPage("third")},
 		{Number: 4, Title: textOf("Fourth"), State: document.PartToCome, Page: none},
 	}}
-	head.Post = &document.PostPlace{Series: series, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}
+	post := fixtures.EmptyPost()
+	post.Place = document.PostPlace{Series: series, Neighbours: document.Neighbours{Before: nil, After: nil}, Discussions: nil, Listed: true}
+	head.Kind = post
 	return document.Document{Head: head, Blocks: blocks}
 }
 
@@ -36,17 +39,16 @@ func emptySection(title string) document.Block {
 }
 
 // fixturePost is the fixture's post as compose makes it, its document and its record.
-func fixturePost(test *testing.T) compose.Composed {
+func fixturePost(test *testing.T) compose.ComposedPost {
 	posts := siteOnTheDay(fixtures.LoadedContent(test)).Own.Posts
-	return composedOf(test, posts, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""})
+	return composedPostOf(test, posts, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""})
 }
 
 // unlistedPost is the fixture's post as compose makes it, unlisted, with its record.
-func unlistedPost(test *testing.T) compose.Composed {
+func unlistedPost(test *testing.T) compose.ComposedPost {
 	post := fixturePost(test)
-	place := *post.Document.Head.Post
-	place.Listed = false
-	post.Document.Head.Post = &place
+	post.Post.Place.Listed = false
+	post.Document.Head.Kind = post.Post
 	return post
 }
 
@@ -74,6 +76,16 @@ func composedOf(test *testing.T, pages []compose.Composed, page document.Page) c
 	return compose.Composed{Document: document.Document{Head: fixtures.HeadOf(page, nil), Blocks: nil}, Tabs: nil, Record: nil}
 }
 
+// composedPostOf is a post of the fixture among those compose made, with its record and the kind its head holds.
+func composedPostOf(test *testing.T, posts []compose.ComposedPost, page document.Page) compose.ComposedPost {
+	test.Helper()
+	index := slices.IndexFunc(posts, func(post compose.ComposedPost) bool { return post.Document.Head.Page == page })
+	if index < 0 {
+		test.Fatalf("compose made no post %+v", page)
+	}
+	return posts[index]
+}
+
 // blankPerson is a record of a person with no facts, for a page a test builds by hand: every page a person reads
 // has a record, and a page standing for the résumé has a person's.
 func blankPerson() compose.PersonRecord {
@@ -81,4 +93,22 @@ func blankPerson() compose.PersonRecord {
 		Name: "", AlternateNames: nil, Title: "", Email: "", Employer: "", Skills: nil, Languages: nil,
 		Profiles: nil, Page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""},
 	}
+}
+
+// listOf is a list's page as a writer writes it, the kind its head holds read off the document, which compose makes
+// with it.
+//
+//wrapper:hands the writer the kind a document's head holds, which a test that builds the document by hand never keeps
+func listOf(test *testing.T, writer PageWriter, composed document.Document) string {
+	test.Helper()
+	return writer.List(composed, fixtures.KindOf[document.HeadList](test, composed.Head))
+}
+
+// postOf is a post's page as a writer writes it, the kind its head holds read off the document, which compose makes
+// with it.
+//
+//wrapper:hands the writer the kind a document's head holds, which a test that builds the document by hand never keeps
+func postOf(test *testing.T, writer PageWriter, composed document.Document, record compose.Record) string {
+	test.Helper()
+	return writer.Post(composed, fixtures.KindOf[document.HeadPost](test, composed.Head), record)
 }

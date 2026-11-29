@@ -26,11 +26,12 @@ const (
 
 // composedPosts are the posts the blog serves its audience, each a document of its current version with its record, in
 // the snapshot's order; each link inside the site read into the page or the feed at its path among paths.
-func composedPosts(prepared *Prepared, read blog, paths map[string]document.Target) []Composed {
+func composedPosts(prepared *Prepared, read blog, paths map[string]document.Target) []ComposedPost {
 	author := authorOf(prepared.snapshot.Profile.Person)
-	posts := []Composed{}
+	posts := []ComposedPost{}
 	for _, post := range read.served {
-		posts = append(posts, composedPage(postDocument(currentOf(post), read, prepared, paths), read.postRecord(post, author), read.words))
+		drawn := postDocument(currentOf(post), read, prepared, paths)
+		posts = append(posts, ComposedPost{Composed: composedPage(drawn.Document, read.postRecord(post, author), read.words), Post: drawn.Kind})
 	}
 	return posts
 }
@@ -58,9 +59,11 @@ func picturesOf(read blog) []PostPicture {
 func postHeads(read blog) []document.Head {
 	heads := []document.Head{}
 	for _, post := range read.served {
-		heads = append(heads, postHead(currentOf(post), read))
+		head, _ := postHead(currentOf(post), read)
+		heads = append(heads, head)
 		for _, version := range read.olderVersionsOf(post) {
-			heads = append(heads, postHead(version, read))
+			head, _ := postHead(version, read)
+			heads = append(heads, head)
 		}
 	}
 	return heads
@@ -70,43 +73,30 @@ func postHeads(read blog) []document.Head {
 // body walked from the tree the load parsed, which nothing here writes to, its code as Prepare split it, its pictures
 // the post's, each heading and widget named for a link to reach it and each link inside the site read into the page or
 // the feed at its path among paths.
-func postDocument(version postVersion, read blog, prepared *Prepared, paths map[string]document.Target) document.Document {
+func postDocument(version postVersion, read blog, prepared *Prepared, paths map[string]document.Target) Headed[document.HeadPost] {
 	text := version.text
-	head := postHead(version, read)
+	head, kind := postHead(version, read)
 	body := bodyReader{
 		body: text.Body, page: head.Page, pictures: version.post.Pictures, links: text.SiteLinks, paths: paths, codes: prepared.codes,
 		notes: map[int][]document.Span{}, anchors: anchors{},
 	}
 	// readNote returns no error, so the walk ends with none
 	_ = ast.Walk(text.Body.Tree, body.readNote)
-	return document.Document{Head: head, Blocks: body.containedBlocks(text.Body.Tree)}
+	return Headed[document.HeadPost]{Document: document.Document{Head: head, Blocks: body.containedBlocks(text.Body.Tree)}, Kind: kind}
 }
 
 // postHead is the head of a version of a post: its page, the post's own or its revision's, its number, the language of
 // the blog's words, the version's title, its description as its lead and its page's description, the post's tags as
 // the filters of the list they are, the version read, where the post stands in the blog, the feeds that follow it, and
 // the languages it is read in.
-func postHead(version postVersion, read blog) document.Head {
+func postHead(version postVersion, read blog) (document.Head, document.HeadPost) {
 	post, description, siteWords := version.post, textSpans(version.text.Description), read.words
 	languages := read.languagesOf(version)
-	return document.Head{
-		Page:        version.page,
-		Number:      post.ID,
-		Language:    siteWords.Tag(),
-		Greeting:    "",
-		Title:       textSpans(version.text.Title),
-		Subtitle:    nil,
-		Place:       nil,
-		Filters:     read.postFilters(post),
-		Lead:        description,
-		Version:     read.versionOf(version, siteWords, languages),
-		Project:     nil,
-		Post:        read.placeOf(post),
-		Description: description,
-		Feeds:       read.feedLinks(read.seriesShownOn(post)),
-		Languages:   languages,
-		Latest:      nil,
+	kind := document.HeadPost{
+		Number: post.ID, Filters: read.postFilters(post), Version: read.versionOf(version, siteWords, languages),
+		Place: read.placeOf(post), Description: description, Feeds: read.feedLinks(read.seriesShownOn(post)), Languages: languages,
 	}
+	return document.Head{Page: version.page, Language: siteWords.Tag(), Title: textSpans(version.text.Title), Lead: description, Kind: kind}, kind
 }
 
 // bodyReader reads a post's body into blocks: the body; the post's page and its pictures, by their names, which its

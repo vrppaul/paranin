@@ -49,7 +49,7 @@ func TestATranslationIsABlogOfItsOwnLanguage(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	blogLanguages := []string{}
 	for _, composed := range site.Blogs() {
-		blogLanguages = append(blogLanguages, composed.Lists[0].Head.Language)
+		blogLanguages = append(blogLanguages, composed.Lists[0].Document.Head.Language)
 	}
 	if !slices.Equal(blogLanguages, fixtureLanguages()) {
 		test.Fatalf("the site's blogs are in %q, want %q", blogLanguages, fixtureLanguages())
@@ -73,11 +73,11 @@ func TestATranslationIsABlogOfItsOwnLanguage(test *testing.T) {
 // seenBlogOf is a blog as a test reads it.
 func seenBlogOf(composed Blog) seenBlog {
 	seen := seenBlog{
-		lists: []document.Page{}, listTitle: document.PlainText(composed.Lists[0].Head.Title), posts: []document.Page{}, languages: []string{},
+		lists: []document.Page{}, listTitle: document.PlainText(composed.Lists[0].Document.Head.Title), posts: []document.Page{}, languages: []string{},
 		feeds: []document.Feed{}, frameIn: composed.Frame.Words.Translation(), locale: composed.Frame.Words.Locale,
 	}
 	for _, list := range composed.Lists {
-		seen.lists = append(seen.lists, list.Head.Page)
+		seen.lists = append(seen.lists, list.Document.Head.Page)
 	}
 	for _, post := range composed.Posts {
 		seen.posts, seen.languages = append(seen.posts, post.Document.Head.Page), append(seen.languages, post.Document.Head.Language)
@@ -111,10 +111,10 @@ func TestAPostsSwitchOffersEachLanguageTheListsNameThePostIn(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			site := SiteOf(Prepare(translationWith(test, translationStatus, testCase.status)), testCase.audience)
 			own := fixtures.DocumentOf(test, DocumentsOf(site.Translations[russianBlog].Posts), translated)
-			if got := postNamed(test, site.Own.Posts, fixturePostSlug).Head.Languages; !reflect.DeepEqual(got, testCase.wantOriginal) {
+			if got := postNamed(test, site.Own.Posts, fixturePostSlug).Head.Languages(); !reflect.DeepEqual(got, testCase.wantOriginal) {
 				test.Errorf("the original's Switch with the translation %s = %+v, want %+v", testCase.name, got, testCase.wantOriginal)
 			}
-			if got := own.Head.Languages; !reflect.DeepEqual(got, testCase.wantOwn) {
+			if got := own.Head.Languages(); !reflect.DeepEqual(got, testCase.wantOwn) {
 				test.Errorf("the translation's own Switch, %s = %+v, want %+v", testCase.name, got, testCase.wantOwn)
 			}
 		})
@@ -152,9 +152,9 @@ func TestATranslationOlderThanItsOriginalLeadsToTheOriginal(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			site := SiteOf(Prepare(testCase.snapshot), publicOnTheDay())
 			read := fixtures.DocumentOf(test, DocumentsOf(site.Translations[russianBlog].Posts), document.PostPage(fixturePostSlug).InLanguage(russian))
-			version, isOut := read.Head.Version.(document.VersionOut)
+			version, isOut := fixtures.KindOf[document.HeadPost](test, read.Head).Version.(document.VersionOut)
 			if !isOut || !reflect.DeepEqual(version.Outdated, testCase.want) {
-				test.Errorf("the translation's version, %s = %+v, want one out saying %+v", testCase.name, read.Head.Version, testCase.want)
+				test.Errorf("the translation's version, %s = %+v, want one out saying %+v", testCase.name, fixtures.KindOf[document.HeadPost](test, read.Head).Version, testCase.want)
 			}
 		})
 	}
@@ -174,7 +174,8 @@ func TestABlogWritesDaysAndSeriesInItsLanguage(test *testing.T) {
 	russianPost := fixtures.DocumentOf(test, DocumentsOf(site.Translations[russianBlog].Posts), document.PostPage(fixturePostSlug).InLanguage(russian))
 	got := []string{
 		site.Own.Frame.Day(day), site.Translations[russianBlog].Frame.Day(day),
-		document.PlainText(postNamed(test, site.Own.Posts, fixturePostSlug).Head.Post.Series.Title), document.PlainText(russianPost.Head.Post.Series.Title),
+		document.PlainText(fixtures.KindOf[document.HeadPost](test, postNamed(test, site.Own.Posts, fixturePostSlug).Head).Place.Series.Title),
+		document.PlainText(fixtures.KindOf[document.HeadPost](test, russianPost.Head).Place.Series.Title),
 	}
 	if want := []string{"15 Nov 2026", "15 нояб. 2026", "Reading", "Чтение"}; !slices.Equal(got, want) {
 		test.Errorf("the day and the series' title in English and in Russian = %q, want %q", got, want)

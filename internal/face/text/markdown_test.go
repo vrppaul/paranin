@@ -60,7 +60,7 @@ func textPages(snapshot *content.Snapshot) []framedPage {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: true})
 	pages := framedPages(compose.DocumentsOf(site.Pages), site.Own.Frame.Words)
 	for _, blog := range site.Blogs() {
-		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), blog.Versions, blog.Lists), blog.Frame.Words)...)
+		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), compose.DocumentsOf(blog.Versions), compose.DocumentsOf(blog.Lists)), blog.Frame.Words)...)
 	}
 	return pages
 }
@@ -121,7 +121,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 	kept := document.PostPage("reading-slowly")
 	for _, written := range formats() {
 		test.Run(routes.Path(document.PageOf(document.PageBlog), written.format), func(test *testing.T) {
-			text := written.write(fixtures.DocumentOf(test, filtered, page), fixtures.Site(snapshot), ownWords(test))
+			text := written.write(fixtures.DocumentOf(test, compose.DocumentsOf(filtered), page), fixtures.Site(snapshot), ownWords(test))
 			if address := fixtures.Site(snapshot).Address(kept, written.format); !strings.Contains(text, address) {
 				test.Errorf("the list filtered by reading = %q, want it to lead to %q", text, address)
 			}
@@ -164,7 +164,7 @@ func listingsOf(blocks []document.Block) []document.Listing {
 func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	filtered := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Filtered
-	pages, site := slices.Concat(textPages(snapshot), framedPages(filtered, ownWords(test))), fixtures.Site(snapshot)
+	pages, site := slices.Concat(textPages(snapshot), framedPages(compose.DocumentsOf(filtered), ownWords(test))), fixtures.Site(snapshot)
 	for _, written := range formats() {
 		for _, page := range pages {
 			text := written.write(page.document, site, page.siteWords)

@@ -126,12 +126,12 @@ func (shape postShape) sourcesStart() int {
 // body numbered in the margin, its sources beside the lines that cite them or at its end under a rule; the panes at
 // its foot; with the line each heading stands at, and the Outline, which stands in sight beside its body as it
 // scrolls.
-func (layout layout) post(post document.Document) laidTab {
+func (layout layout) post(post document.Document, kind document.HeadPost) laidTab {
 	shape := postShapeOf(layout.width)
 	width := shape.width(layout.width)
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
-	head := slices.Concat(headed.postHead(post.Head, shape), make([]line, partRows))
+	head := slices.Concat(headed.postHead(post.Head, kind, shape), make([]line, partRows))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}}
 	lines := slices.Concat(head, shiftedLines(body.body(post.Blocks, len(head)), shape.articleStart()))
 	notes := document.NotesOf(post.Blocks)
@@ -143,11 +143,9 @@ func (layout layout) post(post document.Document) laidTab {
 		lines = stacked(lines, numbered.sources(notes))
 	}
 	bodyEnd := len(lines)
-	if place := post.Head.Post; place != nil {
-		footed := layout
-		footed.width = width - shape.articleStart()
-		lines = slices.Concat(lines, make([]line, partRows), shiftedLines(footed.panes(*place, shape.sourcesBeside()), shape.articleStart()))
-	}
+	footed := layout
+	footed.width = width - shape.articleStart()
+	lines = slices.Concat(lines, make([]line, partRows), shiftedLines(footed.panes(kind.Place, shape.sourcesBeside()), shape.articleStart()))
 	shift := (layout.width - width) / sides
 	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil}
 	if shape == outlinedPost {
@@ -170,16 +168,16 @@ func shiftedLines(lines []line, by int) []line {
 // postHead is a post's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and its
 // facts, the day it came out, its series and where it stands in it, and its tags: beside the title in the sources'
 // column where the post has one, under the lead where not.
-func (layout layout) postHead(head document.Head, shape postShape) []line {
+func (layout layout) postHead(head document.Head, post document.HeadPost, shape postShape) []line {
 	titled, led := layout, layout
 	titled.width, led.width = min(layout.width, titleMeasure), min(layout.width, look.PostLead)
 	intro := stacked(titled.fill(layout.words(head.Title, kindStrong), 0), led.fill(layout.words(head.Lead, kindText), 0))
 	if !shape.sourcesBeside() {
-		return stacked(intro, layout.postFacts(head))
+		return stacked(intro, layout.postFacts(post))
 	}
 	beside := layout
 	beside.width = look.Aside
-	return besideLines(intro, shape.sourcesStart(), beside.postFacts(head))
+	return besideLines(intro, shape.sourcesStart(), beside.postFacts(post))
 }
 
 // postFact is a fact of a post's head: its label, and its value's words.
@@ -212,20 +210,19 @@ func (layout layout) versionFacts(read document.Version) []postFact {
 }
 
 // postFacts lays out a post's facts, each value in a column after the widest label, those the post has.
-func (layout layout) postFacts(head document.Head) []line {
+func (layout layout) postFacts(post document.HeadPost) []line {
 	labels := layout.siteFrame.Words
-	facts := layout.versionFacts(head.Version)
-	if place := head.Post; place != nil && place.Series != nil {
-		series := place.Series
+	facts := layout.versionFacts(post.Version)
+	if series := post.Place.Series; series != nil {
 		partOf := layout.siteFrame.PartOf(series.Reading(), len(series.Parts))
 		facts = append(facts, postFact{label: labels.Series, value: append(layout.words(series.Title, kindText), textWords(partOf, kindMuted)...)})
 	}
-	if len(head.Languages) > 0 {
-		facts = append(facts, postFact{label: labels.Language, value: layout.languageWords(head.Languages)})
+	if len(post.Languages) > 0 {
+		facts = append(facts, postFact{label: labels.Language, value: layout.languageWords(post.Languages)})
 	}
-	if len(head.Filters) > 0 {
+	if len(post.Filters) > 0 {
 		tags := []word{}
-		for _, filter := range head.Filters {
+		for _, filter := range post.Filters {
 			tags = append(tags, filterWord(filter, document.PageOf(document.PageNone)))
 		}
 		facts = append(facts, postFact{label: labels.Tags, value: tags})

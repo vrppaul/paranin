@@ -9,21 +9,46 @@ import "strings"
 // A face that shows each phrase of the document it draws, whole or as WrittenBlocks leaves it, shows every fact of it,
 // which is what a test of every face holds it to.
 func Phrases(document Document) []string {
-	head := document.Head
-	phrases := spanPhrases(nil, head.Title)
-	phrases = spanPhrases(phrases, head.Subtitle)
-	for _, part := range head.Place.Parts() {
-		phrases = textPhrase(phrases, part)
-	}
-	for _, tag := range head.Tags() {
-		phrases = textPhrase(phrases, tag)
-	}
-	phrases = spanPhrases(phrases, head.Lead)
-	phrases = projectPhrases(phrases, head.Project)
-	if older, isOlder := head.Version.(VersionOlder); isOlder {
-		phrases = textPhrase(textPhrase(phrases, strings.TrimSpace(older.NewerWords.Before)), strings.TrimSpace(older.NewerWords.After))
-	}
+	phrases := headPhrases(document.Head)
 	return blockPhrases(phrases, document.Blocks)
+}
+
+// headPhrases are what the head of a page says, by its kind: its title, then what its kind holds, in the order a face
+// writes them, the lead among them.
+func headPhrases(head Head) []string {
+	phrases := spanPhrases(nil, head.Title)
+	switch kind := head.Kind.(type) {
+	case HeadResume:
+		phrases = spanPhrases(phrases, kind.Subtitle)
+		for _, part := range kind.Location.Parts() {
+			phrases = textPhrase(phrases, part)
+		}
+		phrases = spanPhrases(phrases, head.Lead)
+	case HeadProject:
+		phrases = spanPhrases(phrases, kind.Subtitle)
+		phrases = spanPhrases(phrases, head.Lead)
+		phrases = projectPhrases(phrases, kind.Project)
+	case HeadPost:
+		for _, tag := range TagsOf(kind.Filters) {
+			phrases = textPhrase(phrases, tag)
+		}
+		phrases = spanPhrases(phrases, head.Lead)
+		if older, isOlder := kind.Version.(VersionOlder); isOlder {
+			phrases = textPhrase(textPhrase(phrases, strings.TrimSpace(older.NewerWords.Before)), strings.TrimSpace(older.NewerWords.After))
+		}
+	case HeadList:
+		phrases = spanPhrases(phrases, kind.Subtitle)
+		for _, tag := range TagsOf(kind.Filters) {
+			phrases = textPhrase(phrases, tag)
+		}
+		phrases = spanPhrases(phrases, head.Lead)
+	case HeadView:
+		phrases = spanPhrases(phrases, kind.Subtitle)
+		phrases = spanPhrases(phrases, head.Lead)
+	case HeadIndex, HeadTab:
+		phrases = spanPhrases(phrases, head.Lead)
+	}
+	return phrases
 }
 
 func blockPhrases(phrases []string, blocks []Block) []string {
@@ -106,10 +131,7 @@ func rowPhrases(phrases []string, rows []Row) []string {
 // projectPhrases are what a project's head says of it: where its code lives; its install's command, and each other way
 // with its note; what tells about it, each under its label, each part; then its end (endPhrases). Not the site's
 // words over the repository and the install, which a face may leave out where the place they stand in says it.
-func projectPhrases(phrases []string, project *Project) []string {
-	if project == nil {
-		return phrases
-	}
+func projectPhrases(phrases []string, project Project) []string {
 	if project.Repository != nil {
 		phrases = textPhrase(phrases, project.Repository.Address.URL)
 	}
@@ -120,7 +142,7 @@ func projectPhrases(phrases []string, project *Project) []string {
 	for _, told := range project.About() {
 		phrases = spanPhrases(textPhrase(phrases, told.Label), told.Parts)
 	}
-	return endPhrases(phrases, *project)
+	return endPhrases(phrases, project)
 }
 
 // endPhrases are what a project's end says: where it has others, their heading, the way to them all and each one's name

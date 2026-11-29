@@ -318,35 +318,26 @@ func (frame Frame) SSH() Way {
 	return frame.Way(sshCommand(frame.sshHost, anyUser), frame.Words.SSHGives)
 }
 
-// SSHCommandTo is the command a terminal reaches a page by over ssh. A page of the blog is reached as the user the
-// session opens it for (D26), the name :e opens it by too (blogPages): a post's current version by its number, any
-// other page of the blog by its path, each in its language's folder; a filtered list, which has no name of its own,
-// by the list it filters. Any other page is reached by the site's own command, which opens the résumé.
-func (frame Frame) SSHCommandTo(head document.Head) string {
-	page := head.Page
-	if !page.InBlog() {
-		return sshCommand(frame.sshHost, anyUser)
-	}
-	page, _ = page.Unfiltered()
-	path := routes.Path(page, routes.FormatChosen)
-	if page.Kind == document.PagePost && page.Revision == "" {
-		path = routes.NumberPath(page.Translation, head.Number)
-	}
-	return sshCommand(frame.sshHost, routes.TerminalName(path))
-}
-
-// SSHWayTo is the way a terminal reaches a page over ssh, by SSHCommandTo's command, giving what the page is: a post,
-// the blog or, as the site's own command opens it, the résumé. exhaustive holds the switch to every kind of page.
+// SSHWayTo is the way a terminal reaches a page over ssh, giving what the page is. A page of the blog is reached as the
+// user the session opens it for (D26), the name :e opens it by too (blogPages): a post's current version by its
+// number, any other page of the blog by its path, each in its language's folder; a filtered list, which has no name of
+// its own, by the list it filters. Any other page is reached by the site's own command, which opens the résumé.
 func (frame Frame) SSHWayTo(head document.Head) Way {
-	gives := frame.Words.SSHGives
-	switch head.Page.Kind {
-	case document.PagePost:
-		gives = frame.Words.SSHPostGives
-	case document.PageBlog, document.PageBlogSeries:
-		gives = frame.Words.SSHBlogGives
-	case document.PageNone, document.PageResume, document.PageProject, document.PageIndex:
+	page := head.Page
+	switch kind := head.Kind.(type) {
+	case document.HeadPost:
+		path := routes.Path(page, routes.FormatChosen)
+		if page.Revision == "" {
+			path = routes.NumberPath(page.Translation, kind.Number)
+		}
+		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHPostGives)
+	case document.HeadList:
+		unfiltered, _ := page.Unfiltered()
+		path := routes.Path(unfiltered, routes.FormatChosen)
+		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHBlogGives)
+	case document.HeadResume, document.HeadProject, document.HeadIndex, document.HeadTab, document.HeadView:
 	}
-	return frame.Way(frame.SSHCommandTo(head), gives)
+	return frame.SSH()
 }
 
 // Way is the way a command reaches the site, giving what the words say: named by its program, the command's first

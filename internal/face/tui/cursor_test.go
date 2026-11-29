@@ -45,6 +45,36 @@ func TestTheCursorStandsAfterWhatIsTyped(test *testing.T) {
 	}
 }
 
+// On a screen too narrow for what is typed, or for the command line's mark, the cursor stands in the last column the
+// command line holds, on its row, the one over the footer: a column in from the screen's edge, as the footer stands,
+// where the screen has the columns for that; or right after what shows, where a letter two columns wide would not fit.
+func TestTheCursorStaysOnTheScreen(test *testing.T) {
+	// the command line stands on the row over the footer, the screen's last
+	const commandLineRow = commonHeight - 2
+	cases := []struct {
+		name   string
+		width  int
+		text   string
+		column int
+	}{
+		{name: "a line too narrow", width: smallestWidth, text: "parser parser", column: smallestWidth - 2},
+		{name: "a line narrower than the mark", width: narrowerThanTheMark, text: "pa", column: 0},
+		{name: "letters two columns wide cut a column short", width: smallestWidth, text: "あいうえa", column: smallestWidth - 3},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := typed(test, pressed(test, fixtureModel(test, testCase.width, commonHeight), "/"), testCase.text)
+			cursor := model.View().Cursor
+			if cursor == nil {
+				test.Fatalf("at %d columns after /%s no cursor shows, want one", testCase.width, testCase.text)
+			}
+			if want := (tea.Position{X: testCase.column, Y: commandLineRow}); cursor.Position != want {
+				test.Errorf("at %d columns after /%s the cursor stands at %+v, want %+v", testCase.width, testCase.text, cursor.Position, want)
+			}
+		})
+	}
+}
+
 // The line typed after a slash or a colon holds as many code points as its limit, of however many bytes, and a key
 // past them is passed over whole: a letter of two code points with room for one of them is not cut in half.
 func TestAKeyPastTheLimitIsPassedOver(test *testing.T) {
@@ -103,35 +133,6 @@ func TestNoCursorShowsWhereNothingIsTyped(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			if cursor := pressed(test, fixtureModel(test, commonWidth, commonHeight), testCase.keys...).View().Cursor; cursor != nil {
 				test.Errorf("after %q a cursor shows at %+v, want none", testCase.keys, *cursor)
-			}
-		})
-	}
-}
-
-// On a screen too narrow for what is typed, or for the command line's mark, the cursor stays on the screen, on the row
-// over the footer, where the next letter typed goes.
-func TestTheCursorStaysOnTheScreen(test *testing.T) {
-	// the command line stands on the row over the footer, the screen's last
-	const commandLineRow = commonHeight - 2
-	cases := []struct {
-		name  string
-		width int
-		text  string
-	}{
-		{name: "a line too narrow", width: smallestWidth, text: "parser parser"},
-		{name: "a line narrower than the mark", width: narrowerThanTheMark, text: "pa"},
-		{name: "letters two columns wide", width: smallestWidth, text: "あいうえa"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			model := typed(test, pressed(test, fixtureModel(test, testCase.width, commonHeight), "/"), testCase.text)
-			cursor := model.View().Cursor
-			if cursor == nil {
-				test.Fatalf("at %d columns after /%s no cursor shows, want one", testCase.width, testCase.text)
-			}
-			if position := cursor.Position; position.Y != commandLineRow || position.X < 0 || position.X >= testCase.width {
-				test.Errorf("at %d columns after /%s the cursor stands at %+v, want it on row %d and on the screen", testCase.width, testCase.text,
-					position, commandLineRow)
 			}
 		})
 	}

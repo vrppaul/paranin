@@ -21,10 +21,6 @@ func wholeFile() position {
 	return position{field: "", line: 0}
 }
 
-// unplacedField is the field a fault names where its check asked for a value the file's index holds no place of, a
-// fault of the check, never of the content, which a test of the check meets as a field it did not expect.
-const unplacedField = "(unplaced)"
-
 // What a yaml tag is made of: the key, then the flags after a comma; the flag that lays a struct's fields in its
 // parent's mapping; and the key that leaves a field out
 const (
@@ -41,7 +37,8 @@ type fieldAddress struct {
 }
 
 // placeIndex is the place of every value a file's YAML was decoded into, by the value's address: each fault is
-// placed by the value a check holds, where the file wrote it, with no path written beside the check.
+// placed by the value a check holds, where the file wrote it, with no path written beside the check. A check hands the
+// pointer into the decoded value, never a copy: a copy has no place, and its fault stands at its file.
 type placeIndex map[fieldAddress]position
 
 // indexPlaces finds the place of each field of a decoded value, walking the value beside the document it came from. A
@@ -137,7 +134,7 @@ func lineOf(node *yaml.Node, otherwise int) int {
 func at[Field any](inspection *inspection, field *Field) position {
 	found, indexed := inspection.places[fieldAddress{address: reflect.ValueOf(field).Pointer(), kind: reflect.TypeFor[Field]()}]
 	if !indexed {
-		return position{field: unplacedField, line: 0}
+		return wholeFile()
 	}
 	return found
 }

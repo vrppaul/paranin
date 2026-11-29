@@ -112,7 +112,7 @@ other size: a control that seems to need one is the wrong control.
   it, as a repository's owner (Repository), Latte gives `accent_text`, its peach a shade darker as `host`'s mauve is,
   reading at 4.5:1 (owner, 2026-11-26).
 - `host` is the site's host and the far end of the name. `tint` marks a result worth seeing first, and the way from an
-  older version of a post to the newer. `error`, `passed` and `warned` only for states, always with words. In Latte
+  older version of a post to the newer. `error` and `passed` only for states, always with words. In Latte
   `host` and `error` are Catppuccin's mauve and red a shade darker, so each reads as small text at the 4.5:1 WCAG asks,
   over the grounds `design/tokens.yaml` names.
 - Code colours each kind of word in the hue Catppuccin's own style guide gives it, a token for each (`code_keyword`

@@ -196,7 +196,8 @@ and web routes.
   panic's stack: a reload's by the composition root, a post's coming out
   by the store itself, which then waits for the next reload rather than
   try that post again. A reload composes the public's site once: the
-  check's site at the load's moment is the one served. The store works
+  check's site at the load's moment is the one served; under `--drafts` the author's
+  site is composed beside it. The store works
   out one swap at a time, and opens by `Open` alone, so a post
   coming out during a reload lands before it or after it, never mixed with
   it. A page fetched before a swap that asks for a file after it finds the
@@ -464,7 +465,7 @@ and web routes.
     (`Page.OwnAddress`, `Head.Indexed`), which a face and the web host
     read to send it with `noindex` and name no canonical address, since a
     part of the list is no copy of it. The head of a list and of
-    a post holds its filters (`Head.Filters`), which `compose` works out
+    a post holds its filters (`HeadList.Filters`, `HeadPost.Filters`), which `compose` works out
     once: each tag, where it leads and whether it is the filter shown,
     then named to a screen reader as the way to the whole list; a tag of a
     post the lists name nowhere, a draft's or an unlisted post's, leads
@@ -1073,8 +1074,8 @@ sessions on a stop.
   each drawn once, the first time a request asks for it, and the page of no
   page, drawn for each request, since it quotes the path asked for.
 - `face/html` draws each document with templ, in the build's stylesheet
-  and running its script, with the frame round each page in the site's
-  words (`compose.Frame`), and its record as JSON-LD, and the site's
+  and running its script, with the frame round each page (`compose.Frame`,
+  which holds the language's `words.Words`), and its record as JSON-LD, and the site's
   icon its pages link, in SVG and in PNG, a square of the name's gradient;
   `face/text` draws the markdown, the manual, `llms.txt` and its own page
   of no page. `routes` writes every address, the icon's among them.
@@ -1101,7 +1102,7 @@ sessions on a stop.
 
 ```
 cmd/paranin/main.go      # check the content, or serve it with the build and the cards: both servers, IndexNow, the signals, the stop
-cmd/paranin/cards.go     # draw the cards into their folder, and hold a release's cards to every page a preview shows
+cmd/paranin/cards.go     # draw the cards into their folder
 internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
@@ -1114,7 +1115,7 @@ internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
 internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own; a refusal no retry mends waits for the next start
 internal/letter/         # what a hirer's letter holds and how each field is checked
-internal/release/        # the content, the build and the cards as one snapshot: load and check, the store that composes and draws each release before it swaps it in, the watch
+internal/release/        # the content, the build and the cards as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue

@@ -16,8 +16,8 @@ import (
 	"golang.org/x/text/language"
 )
 
-// The tag of English, the site's own language (D12), whose pages are translated into no other
-const english = "en"
+// English is the tag of the site's own language (D12), whose pages are translated into no other
+const English = "en"
 
 // Words are the site's words in one language, every one of them there (D12), each by the key its catalogue writes it
 // under. A plain text is a word; a Phrase holds a place for a value the site fills in, a PhraseOfTwo for two; a Count
@@ -155,7 +155,7 @@ func (words Words) Tag() string {
 
 // Translation is the language a page in these words is translated into: their tag, none for English, the site's own.
 func (words Words) Translation() string {
-	if words.tag == english {
+	if words.tag == English {
 		return ""
 	}
 	return words.tag

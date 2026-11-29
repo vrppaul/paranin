@@ -14,6 +14,8 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // How a revision's file is named in its post's revisions folder: the day its version came out, as a post writes the
@@ -57,7 +59,7 @@ func readRevisions(folder fs.FS, postParser parser.Parser, slug string, language
 			misplaced = append(misplaced, fileFault(file, FaultStrayFile, strayRevisionProblem))
 		case !day.known:
 			misplaced = append(misplaced, fileFault(file, FaultNotADay, strayRevisionProblem))
-		case language != english && !slices.Contains(languages, language):
+		case language != words.English && !slices.Contains(languages, language):
 			misplaced = append(misplaced, fileFault(file, FaultNoWords, noWordsProblem))
 		default:
 			revision, faults := readRevision(folder, postParser, file, day)

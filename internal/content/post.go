@@ -13,6 +13,8 @@ import (
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The folder of the posts, a folder for each named by its slug, and what a post's folder holds: its text in English,
@@ -23,7 +25,7 @@ const (
 	postsFolder     = "posts"
 	postFilePrefix  = "post."
 	markdownEnding  = ".md"
-	englishPostFile = postFilePrefix + english + markdownEnding
+	englishPostFile = postFilePrefix + words.English + markdownEnding
 	revisionsFolder = "revisions"
 	widgetsFolder   = "widgets"
 )
@@ -103,7 +105,7 @@ type Discussion struct {
 //
 //wrapper:names the language a file's name writes for a text, which the original's leaves unsaid as no translation
 func fileLanguage(translation string) string {
-	return cmp.Or(translation, english)
+	return cmp.Or(translation, words.English)
 }
 
 // translatedFields are a translation's front matter: its own text and dates, and the text of its original it was made
@@ -161,7 +163,7 @@ func readPosts(folder fs.FS, languages []string) ([]writtenFolder, Faults, Fault
 func readPostFolder(folder fs.FS, postParser parser.Parser, slug string, languages []string) (writtenFolder, Faults) {
 	revisions, faults, strayRevisions := readRevisions(folder, postParser, slug, languages)
 	original, originalFaults := readText(folder, postParser, slug, "")
-	original.revisions = revisions[english]
+	original.revisions = revisions[words.English]
 	written := writtenFolder{slug: slug, original: original, translations: nil, strayRevisions: strayRevisions}
 	faults = append(faults, originalFaults...)
 	for _, language := range languages {

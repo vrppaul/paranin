@@ -10,6 +10,8 @@ import (
 	"testing/fstest"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The fixture content, and the repository's own, from this package
@@ -142,7 +144,7 @@ func TestACharacterAReaderWouldActOnIsAFaultAtItsField(test *testing.T) {
 		{name: "an override of direction in a name", file: profileFile, original: "name: tidy-tool", replacement: `name: "tidy‮-tool"`, field: "projects.list[1].name"},
 		{name: "an isolate written as it is in a stack", file: profileFile, original: "LPeg]", replacement: "LP⁦eg]", field: "projects.list[1].stack[1]"},
 		{name: "a mark of direction in the headline", file: profileFile, original: "headline: Builds", replacement: "headline: ‏Builds", field: "person.headline"},
-		{name: "an isolate in a word of the site", file: wordsFile(english), original: "about: About", replacement: `about: "Ab⁧out"`, field: "about"},
+		{name: "an isolate in a word of the site", file: wordsFile(words.English), original: "about: About", replacement: `about: "Ab⁧out"`, field: "about"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -174,10 +176,10 @@ func TestAFaultsLineHoldsNothingATerminalActsOn(test *testing.T) {
 		replacement string
 		shown       string
 	}{
-		{name: "an escape in a key the site has no word for", file: wordsFile(english), original: "about: About", replacement: "about: About\n\"evil\\e[2J\": \"x\\e\"", shown: `\x1b`},
-		{name: "a line feed in a key the site has no word for", file: wordsFile(english), original: "about: About", replacement: "about: About\n\"ev\\nil\": x", shown: `\n`},
-		{name: "a byte of no character in a key", file: wordsFile(english), original: "about: About", replacement: "about: About\n!!binary mw==: x", shown: `\x9b`},
-		{name: "a replacement character in a key, which is text", file: wordsFile(english), original: "about: About", replacement: "about: About\n\"ev\\uFFFDil\": x", shown: "ev�il"},
+		{name: "an escape in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"evil\\e[2J\": \"x\\e\"", shown: `\x1b`},
+		{name: "a line feed in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"ev\\nil\": x", shown: `\n`},
+		{name: "a byte of no character in a key", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n!!binary mw==: x", shown: `\x9b`},
+		{name: "a replacement character in a key, which is text", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"ev\\uFFFDil\": x", shown: "ev�il"},
 		{name: "an escape in a key no type knows", file: profileFile, original: "headline:", replacement: "\"head\\e[2Jline\":", shown: `\x1b`},
 	}
 	for _, testCase := range cases {
@@ -345,7 +347,7 @@ func TestAMissingOrEmptyProfileIsAFaultOfTheFile(test *testing.T) {
 		folder fstest.MapFS
 		want   placedFault
 	}{
-		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(english): fixtureFolder(test)[wordsFile(english)]}, want: placedFault{file: profileFile, field: "", line: 0, kind: FaultUnreadable}},
+		{name: "no profile in the folder", folder: fstest.MapFS{wordsFile(words.English): fixtureFolder(test)[wordsFile(words.English)]}, want: placedFault{file: profileFile, field: "", line: 0, kind: FaultUnreadable}},
 		{name: "an empty profile", folder: writtenFile(fixtureFolder(test), profileFile, ""), want: placedFault{file: profileFile, field: "", line: 0, kind: FaultEmpty}},
 	}
 	for _, testCase := range cases {
@@ -387,18 +389,18 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 		field       string
 		kind        FaultKind
 	}{
-		{name: "a word left empty", file: wordsFile(english), original: "experience: Experience", replacement: `experience: ""`, field: "experience", kind: FaultEmpty},
-		{name: "a word left out", file: wordsFile(english), original: "experience: Experience\n", replacement: "", field: "experience", kind: FaultEmpty},
+		{name: "a word left empty", file: wordsFile(words.English), original: "experience: Experience", replacement: `experience: ""`, field: "experience", kind: FaultEmpty},
+		{name: "a word left out", file: wordsFile(words.English), original: "experience: Experience\n", replacement: "", field: "experience", kind: FaultEmpty},
 		{name: "a word left out of a translation's words", file: wordsFile("ru"), original: "experience: Опыт\n", replacement: "", field: "experience", kind: FaultEmpty},
-		{name: "a word the site has not", file: wordsFile(english), original: "about: About", replacement: "about: About\nsummary: Summary", field: "summary", kind: FaultUnknownWord},
-		{name: "a word written twice", file: wordsFile(english), original: "about: About", replacement: "about: About\nabout: About", field: "about", kind: FaultNamedTwice},
+		{name: "a word the site has not", file: wordsFile(words.English), original: "about: About", replacement: "about: About\nsummary: Summary", field: "summary", kind: FaultUnknownWord},
+		{name: "a word written twice", file: wordsFile(words.English), original: "about: About", replacement: "about: About\nabout: About", field: "about", kind: FaultNamedTwice},
 		{
-			name: "a count's form written twice", file: wordsFile(english), original: `  one: "{} post"`, replacement: "  one: \"{} post\"\n  one: \"{} post\"",
+			name: "a count's form written twice", file: wordsFile(words.English), original: `  one: "{} post"`, replacement: "  one: \"{} post\"\n  one: \"{} post\"",
 			field: "posts_count.one", kind: FaultNamedTwice,
 		},
-		{name: "a phrase with no place for its value", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: "copied_command: Copied", field: "copied_command", kind: FaultPlaceCount},
-		{name: "a phrase with two places", file: wordsFile(english), original: `copied_command: "Copied {}"`, replacement: `copied_command: "Copied {} {}"`, field: "copied_command", kind: FaultPlaceCount},
-		{name: "a phrase of two values with one place", file: wordsFile(english), original: `part_of: "{} of {}"`, replacement: `part_of: "{} of"`, field: "part_of", kind: FaultPlaceCount},
+		{name: "a phrase with no place for its value", file: wordsFile(words.English), original: `copied_command: "Copied {}"`, replacement: "copied_command: Copied", field: "copied_command", kind: FaultPlaceCount},
+		{name: "a phrase with two places", file: wordsFile(words.English), original: `copied_command: "Copied {}"`, replacement: `copied_command: "Copied {} {}"`, field: "copied_command", kind: FaultPlaceCount},
+		{name: "a phrase of two values with one place", file: wordsFile(words.English), original: `part_of: "{} of {}"`, replacement: `part_of: "{} of"`, field: "part_of", kind: FaultPlaceCount},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -422,40 +424,40 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 		want        placedFault
 	}{
 		{
-			name: "a count written as one text", file: wordsFile(english), original: "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"",
-			replacement: `posts_count: "{} posts"`, want: placedFault{file: wordsFile(english), field: "posts_count", line: 0, kind: FaultNotACount},
+			name: "a count written as one text", file: wordsFile(words.English), original: "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"",
+			replacement: `posts_count: "{} posts"`, want: placedFault{file: wordsFile(words.English), field: "posts_count", line: 0, kind: FaultNotACount},
 		},
 		{
 			name: "a form its language gives left out", file: wordsFile(russian), original: "  few: \"{} поста\"\n", replacement: "",
 			want: placedFault{file: wordsFile(russian), field: "posts_count.few", line: 0, kind: FaultEmpty},
 		},
 		{
-			name: "a form its language never gives a whole count", file: wordsFile(english), original: "  other: \"{} posts\"",
-			replacement: "  other: \"{} posts\"\n  few: \"{} posts\"", want: placedFault{file: wordsFile(english), field: "posts_count.few", line: 0, kind: FaultStrayForm},
+			name: "a form its language never gives a whole count", file: wordsFile(words.English), original: "  other: \"{} posts\"",
+			replacement: "  other: \"{} posts\"\n  few: \"{} posts\"", want: placedFault{file: wordsFile(words.English), field: "posts_count.few", line: 0, kind: FaultStrayForm},
 		},
 		{
-			name: "a form of no name CLDR gives", file: wordsFile(english), original: "  other: \"{} posts\"",
-			replacement: "  other: \"{} posts\"\n  several: \"{} posts\"", want: placedFault{file: wordsFile(english), field: "posts_count.several", line: 0, kind: FaultStrayForm},
+			name: "a form of no name CLDR gives", file: wordsFile(words.English), original: "  other: \"{} posts\"",
+			replacement: "  other: \"{} posts\"\n  several: \"{} posts\"", want: placedFault{file: wordsFile(words.English), field: "posts_count.several", line: 0, kind: FaultStrayForm},
 		},
 		{
-			name: "a form with no place for its count", file: wordsFile(english), original: `one: "{} post"`, replacement: `one: "a post"`,
-			want: placedFault{file: wordsFile(english), field: "posts_count.one", line: 0, kind: FaultPlaceCount},
+			name: "a form with no place for its count", file: wordsFile(words.English), original: `one: "{} post"`, replacement: `one: "a post"`,
+			want: placedFault{file: wordsFile(words.English), field: "posts_count.one", line: 0, kind: FaultPlaceCount},
 		},
 		{
-			name: "a word written as forms", file: wordsFile(english), original: "about: About", replacement: "about: {one: About}",
-			want: placedFault{file: wordsFile(english), field: "about", line: 0, kind: FaultNotText},
+			name: "a word written as forms", file: wordsFile(words.English), original: "about: About", replacement: "about: {one: About}",
+			want: placedFault{file: wordsFile(words.English), field: "about", line: 0, kind: FaultNotText},
 		},
 		{
-			name: "eleven months", file: wordsFile(english), original: "Nov, Dec]", replacement: "Nov]",
-			want: placedFault{file: wordsFile(english), field: "months", line: 0, kind: FaultNotTheMonths},
+			name: "eleven months", file: wordsFile(words.English), original: "Nov, Dec]", replacement: "Nov]",
+			want: placedFault{file: wordsFile(words.English), field: "months", line: 0, kind: FaultNotTheMonths},
 		},
 		{
-			name: "a month left empty", file: wordsFile(english), original: "Apr,", replacement: `"",`,
-			want: placedFault{file: wordsFile(english), field: "months[3]", line: 0, kind: FaultEmpty},
+			name: "a month left empty", file: wordsFile(words.English), original: "Apr,", replacement: `"",`,
+			want: placedFault{file: wordsFile(words.English), field: "months[3]", line: 0, kind: FaultEmpty},
 		},
 		{
-			name: "months written as one text", file: wordsFile(english), original: "months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]",
-			replacement: "months: Jan", want: placedFault{file: wordsFile(english), field: "months", line: 0, kind: FaultNotTheMonths},
+			name: "months written as one text", file: wordsFile(words.English), original: "months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]",
+			replacement: "months: Jan", want: placedFault{file: wordsFile(words.English), field: "months", line: 0, kind: FaultNotTheMonths},
 		},
 	}
 	for _, testCase := range cases {
@@ -470,9 +472,9 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 
 // A count written as one text is one fault, at its key: a count refused is held to no form of its language besides.
 func TestACountWrittenAsOneTextIsOneFault(test *testing.T) {
-	folder := changedFile(test, fixtureFolder(test), wordsFile(english), "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"", `posts_count: "{} posts"`)
+	folder := changedFile(test, fixtureFolder(test), wordsFile(words.English), "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"", `posts_count: "{} posts"`)
 	got := placedFaultsOf(faultsOf(test, folder))
-	want := []placedFault{{file: wordsFile(english), field: "posts_count", line: 0, kind: FaultNotACount}}
+	want := []placedFault{{file: wordsFile(words.English), field: "posts_count", line: 0, kind: FaultNotACount}}
 	if !slices.Equal(got, want) {
 		test.Errorf("the faults of a count written as one text = %+v, want %+v", got, want)
 	}
@@ -604,7 +606,7 @@ func TestAFaultAtAFieldNamesItsLine(test *testing.T) {
 			where: "posts: [lost-post]", field: "posts[0]", kind: FaultNamesNothing,
 		},
 		{
-			name: "a word of a catalogue", file: wordsFile(english), original: "experience: Experience", replacement: `experience: ""`,
+			name: "a word of a catalogue", file: wordsFile(words.English), original: "experience: Experience", replacement: `experience: ""`,
 			where: `experience: ""`, field: "experience", kind: FaultEmpty,
 		},
 	}

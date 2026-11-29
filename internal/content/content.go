@@ -17,12 +17,11 @@ import (
 	"github.com/vrppaul/paranin/internal/words"
 )
 
-// The files of the folder: the profile, and the site's words in each language, English, the site's own (D12), and
-// each a post may be translated into, in the folder of the catalogues, in a file named by the language's tag
-// (wordsFile); a file of YAML ends as yamlEnding says, a catalogue and a series alike
+// The files of the folder: the profile, and the site's words in each language, English, the site's own (D12,
+// words.English), and each a post may be translated into, in the folder of the catalogues, in a file named by the
+// language's tag (wordsFile); a file of YAML ends as yamlEnding says, a catalogue and a series alike
 const (
 	profileFile = "profile.yaml"
-	english     = "en"
 	wordsFolder = "i18n"
 	yamlEnding  = ".yaml"
 )
@@ -112,7 +111,7 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	for _, language := range translated {
 		editions = append(editions, Edition{Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language)})
 	}
-	own := Edition{Words: decodedWords[english], Posts: inspected.originals, Series: series.seriesIn(english)}
+	own := Edition{Words: decodedWords[words.English], Posts: inspected.originals, Series: series.seriesIn(words.English)}
 	return &Snapshot{Profile: profile, Own: own, Translations: editions, Warnings: inspected.warnings}, nil
 }
 

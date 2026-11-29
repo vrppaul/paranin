@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The folder of the series, each a file its name names, and what joins its name to the language a translation of it is
@@ -76,7 +78,7 @@ func readSeries(folder fs.FS, languages []string) (seriesFiles, Faults, Faults) 
 		switch {
 		case !isYAML:
 			misplaced = append(misplaced, fileFault(file, FaultStrayFile, straySeriesProblem))
-		case isTranslation && language == english:
+		case isTranslation && language == words.English:
 			misplaced = append(misplaced, fileFault(file, FaultTranslatedIntoEnglish, englishSeriesProblem))
 		case isTranslation && !slices.Contains(languages, language):
 			misplaced = append(misplaced, fileFault(file, FaultNoWords, noWordsProblem))

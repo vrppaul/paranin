@@ -11,6 +11,8 @@ import (
 
 	"github.com/yuin/goldmark/ast"
 	extensionast "github.com/yuin/goldmark/extension/ast"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // A post that loads, which a case writes beside the fixture's own posts, changed: its body's lines are the file's 8th
@@ -233,15 +235,15 @@ func TestASeriesLoadsInEachLanguageWithItsPartsInOrder(test *testing.T) {
 		{
 			name: "a series written in Russian too", folder: fixtureFolder(test),
 			want: map[string][]Series{
-				english: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
-				russian: {{Name: "reading", Title: "Чтение", Line: "Как читатель удерживает прочитанное.", Posts: []string{fixturePostSlug}, ToCome: []string{"Чтение вслух"}}},
+				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				russian:       {{Name: "reading", Title: "Чтение", Line: "Как читатель удерживает прочитанное.", Posts: []string{fixturePostSlug}, ToCome: []string{"Чтение вслух"}}},
 			},
 		},
 		{
 			name: "a series written in English alone", folder: withoutFile(fixtureFolder(test), fixtureSeriesTranslation),
 			want: map[string][]Series{
-				english: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
-				russian: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				russian:       {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
 			},
 		},
 	}

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // How a translation names the text of its original it was made from (docs/FOUNDATION.md §5.4, Translations),
@@ -21,7 +23,7 @@ const (
 // version's text.
 func sourceOf(version Revision) string {
 	digest := sha256.Sum256(version.text())
-	return english + sourceJoint + hex.EncodeToString(digest[:])[:sourceHashLength]
+	return words.English + sourceJoint + hex.EncodeToString(digest[:])[:sourceHashLength]
 }
 
 // sourceHashForm is how a source's hash is written: hexadecimal digits in small letters, as many as sourceOf writes.
@@ -38,7 +40,7 @@ func inspectSource(inspection, warnings *inspection, original Post, source *stri
 	switch {
 	case blank(*source):
 		inspection.add(at(inspection, source), FaultEmpty, noSourceProblem, current)
-	case !isParted || language != english || !sourceHashForm().MatchString(hash):
+	case !isParted || language != words.English || !sourceHashForm().MatchString(hash):
 		inspection.add(at(inspection, source), FaultNotASource, sourceProblem, *source, current)
 	case *source != current:
 		warnings.add(at(warnings, source), FaultStale, staleProblem, *source, madeFrom(original, *source), current)

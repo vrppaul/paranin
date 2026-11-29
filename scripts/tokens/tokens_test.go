@@ -213,10 +213,8 @@ func TestEachColourIsACustomPropertyOfBothThemes(test *testing.T) {
 	}{
 		{name: "the system's theme until one is chosen", want: "color-scheme: light dark;"},
 		{name: "the page itself", want: "--background: light-dark(#000000, #000000);"},
-		{name: "what the page is", want: "/* the page itself */"},
 		{name: "a colour", want: "--accent: light-dark(#ffffff, #ff8700);"},
 		{name: "a blend at its strength", want: "--tint: light-dark(#ffffff80, #ff870040);"},
-		{name: "what each colour is for", want: "/* what the eye goes to first */"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -244,7 +242,6 @@ func TestALengthOfTheTerminalsIsAConstantOfCells(test *testing.T) {
 		held bool
 	}{
 		{name: "the length in cells", want: "TabStop = 4", held: true},
-		{name: "what it is for", want: "// TabStop is how far apart a tab's stops stand", held: true},
 		{name: "a length of the page alone", want: "Cell =", held: false},
 	}
 	for _, testCase := range cases {
@@ -257,7 +254,7 @@ func TestALengthOfTheTerminalsIsAConstantOfCells(test *testing.T) {
 }
 
 // A share of a grid's room a terminal lays out by as well as the page reaches the faces' Go as a number of whole
-// shares, under what it is for; a length of the page alone reaches none.
+// shares; a length of the page alone reaches none.
 func TestAShareOfTheTerminalsIsAConstantOfShares(test *testing.T) {
 	read, err := readTokens([]byte(fixtureTokens))
 	if err != nil {
@@ -273,7 +270,6 @@ func TestAShareOfTheTerminalsIsAConstantOfShares(test *testing.T) {
 		held bool
 	}{
 		{name: "the share in whole shares", want: "TextShare = 3", held: true},
-		{name: "what it is for", want: "// TextShare is the text's share of the room", held: true},
 		{name: "a length of the page alone", want: "CodeInWords =", held: false},
 	}
 	for _, testCase := range cases {
@@ -303,21 +299,17 @@ func TestThePagesOwnTokensAreCustomPropertiesOfItsRoot(test *testing.T) {
 		{name: "the face, each name quoted but a generic family in any case", want: `--face: "Mono Face", "3270", Monospace;`},
 		{name: "another face, under its own name", want: `--reading-face: "Reading Face", serif;`},
 		{name: "a mix, its colour moved its share toward the other in each theme", want: "--soft: light-dark(#e4e4e4, #cc6c00);"},
-		{name: "what each mix is for", want: "/* the accent softened */"},
 		{name: "a blend the page alone lays, its colour at its strength in each theme", want: "--glow: light-dark(#ffffff1a, #ff870040);"},
 		{name: "a text style's size", want: "--type-body-size: 1rem;"},
 		{name: "a text style's line, a fraction of a rem written in full", want: "--type-body-line: 1.5rem;"},
 		{name: "a text style's weight", want: "--type-body-weight: 400;"},
-		{name: "what each of a text style's properties is for", want: "/* the text read: its size */"},
 		{name: "a length", want: "--row: 1.5rem;"},
 		{name: "a length in cells, a mono face's ch", want: "--cell: 1ch;"},
 		{name: "a length that is a share of its text's size, in em", want: "--code-in-words: 0.9375em;"},
 		{name: "a share of the room a grid's columns leave, in fr", want: "--text-share: 3fr;"},
-		{name: "what each length is for", want: "/* the grid's one row */"},
 		{name: "a time, in milliseconds", want: "--blink: 1060ms;"},
 		{name: "a layer, its place among the layers counted from one, named apart from a length", want: "--layer-row: 1;"},
 		{name: "a layer after it, over it", want: "--layer-sheet: 2;"},
-		{name: "what each layer is for", want: "/* what sticks to the top */"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -372,7 +364,7 @@ func TestEachFileOfAFaceIsAFontFaceOfItsFirstFamily(test *testing.T) {
 	}
 }
 
-// Each time reaches the page's script as a number of milliseconds, under what it is for, named as a script names a
+// Each time reaches the page's script as a number of milliseconds, named as a script names a
 // property: a name of two words in camel case.
 func TestEachTimeReachesThePagesScriptInMilliseconds(test *testing.T) {
 	cases := []struct {
@@ -380,7 +372,7 @@ func TestEachTimeReachesThePagesScriptInMilliseconds(test *testing.T) {
 		tokens string
 		want   string
 	}{
-		{name: "a time, under what it is for", tokens: fixtureTokens, want: "  /** a cursor's blink */\n  blink: 1060,\n"},
+		{name: "a time, in milliseconds", tokens: fixtureTokens, want: "blink: 1060,"},
 		{name: "a time of two words", tokens: strings.Replace(fixtureTokens, "name: blink", "name: slow_blink", 1), want: "  slowBlink: 1060,\n"},
 	}
 	for _, testCase := range cases {
@@ -397,16 +389,16 @@ func TestEachTimeReachesThePagesScriptInMilliseconds(test *testing.T) {
 }
 
 // Each colour reaches the page's script, which draws on a canvas, in an object of each theme, the page's own colour
-// first: its value #rrggbb under what it is for, named as a script names a property.
+// first: its value #rrggbb, named as a script names a property.
 func TestEachColourReachesThePagesScriptInEachTheme(test *testing.T) {
 	cases := []struct {
 		name   string
 		tokens string
 		want   string
 	}{
-		{name: "the light theme, the page's own colour first", tokens: fixtureTokens, want: "  light: {\n    /** the page itself */\n    background: \"#000000\",\n"},
-		{name: "a colour in the light theme", tokens: fixtureTokens, want: "    /** what the eye goes to first */\n    accent: \"#ffffff\",\n"},
-		{name: "a colour in the dark theme", tokens: fixtureTokens, want: "  dark: {\n    /** the page itself */\n    background: \"#000000\",\n    /** what a reader reads */\n    text: \"#000000\",\n    /** what the eye goes to first */\n    accent: \"#ff8700\",\n  },\n"},
+		{name: "the page's own colour", tokens: fixtureTokens, want: "background: \"#000000\","},
+		{name: "a colour in the light theme", tokens: fixtureTokens, want: "accent: \"#ffffff\","},
+		{name: "a colour in the dark theme", tokens: fixtureTokens, want: "accent: \"#ff8700\","},
 		{name: "a colour of two words", tokens: strings.ReplaceAll(fixtureTokens, ": accent\n", ": on_accent\n"), want: "    onAccent: \"#ff8700\",\n"},
 	}
 	for _, testCase := range cases {
@@ -430,11 +422,11 @@ func TestThePagesFaceAndEachColourReachTheCards(test *testing.T) {
 		name string
 		want string
 	}{
-		{name: "the page's face, by its first family", want: "// the one face\n#let face = \"Mono Face\"\n"},
-		{name: "the page's own colour first", want: "#let colours = (\n  // the page itself\n  background: \"#000000\",\n"},
-		{name: "a colour in the dark theme", want: "  // what the eye goes to first\n  accent: \"#ff8700\",\n"},
-		{name: "a mix in the dark theme", want: "  // the accent softened\n  soft: \"#cc6c00\",\n)\n"},
-		{name: "each length in rem, a number of rems, the others left out", want: "#let rems = (\n  // the grid's one row\n  row: 1.5,\n)\n"},
+		{name: "the page's face, by its first family", want: "#let face = \"Mono Face\""},
+		{name: "the page's own colour", want: "background: \"#000000\","},
+		{name: "a colour in the dark theme", want: "accent: \"#ff8700\","},
+		{name: "a mix in the dark theme", want: "soft: \"#cc6c00\","},
+		{name: "a length in rem, a number of rems", want: "row: 1.5,"},
 	}
 	read, err := readTokens([]byte(fixtureTokens))
 	if err != nil {
@@ -465,8 +457,8 @@ func TestAShareOfTheScreenReachesTheTerminalAndThePagesScript(test *testing.T) {
 		written string
 		want    string
 	}{
-		{name: "the Go, under what it is for", written: string(source), want: "\t// ReadingLine is where a heading counts as read\n\tReadingLine = 33\n"},
-		{name: "the script, under what it is for", written: string(sharesScript(read)), want: "  /** where a heading counts as read */\n  readingLine: 33,\n"},
+		{name: "the Go", written: string(source), want: "ReadingLine = 33"},
+		{name: "the script", written: string(sharesScript(read)), want: "readingLine: 33,"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -477,7 +469,7 @@ func TestAShareOfTheScreenReachesTheTerminalAndThePagesScript(test *testing.T) {
 	}
 }
 
-// A count reaches both the faces' Go and the page's stylesheet as its whole number, under what it is for, each named as
+// A count reaches both the faces' Go and the page's stylesheet as its whole number, each named as
 // its language names a constant or a custom property.
 func TestACountReachesTheTerminalAndThePage(test *testing.T) {
 	read, err := readTokens([]byte(fixtureTokens))
@@ -493,8 +485,8 @@ func TestACountReachesTheTerminalAndThePage(test *testing.T) {
 		written string
 		want    string
 	}{
-		{name: "the Go, under what it is for", written: string(source), want: "\t// LatestPosts is how many posts stand in a row\n\tLatestPosts = 3\n"},
-		{name: "the stylesheet, under what it is for", written: string(stylesheet(read)), want: "  /* how many posts stand in a row */\n  --latest-posts: 3;\n"},
+		{name: "the Go", written: string(source), want: "LatestPosts = 3"},
+		{name: "the stylesheet", written: string(stylesheet(read)), want: "--latest-posts: 3;"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

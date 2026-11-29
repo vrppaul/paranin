@@ -88,8 +88,7 @@ const (
 	Malformed
 	// TooLong is a field longer than it may be
 	TooLong
-	// NotAChoice is a field none of the choices offered: what a letter is about, a salary's bracket or currency, or
-	// a salary where what it is about asks for none
+	// NotAChoice is a field none of the choices offered: what a letter is about, a salary's bracket or currency
 	NotAChoice
 )
 
@@ -321,15 +320,10 @@ func refusedInMessage(character rune) bool {
 	return character != tab && content.RefusedCharacter(character)
 }
 
-// salaryOf is the salary a letter asks for, of the bracket chosen by its low end and a currency offered, and only of a
-// letter about what the salary is asked for; none where none is chosen, and none where it has a problem. A currency
-// comes with a salary alone, and is passed over without one, as a form that offers both sends it.
+// salaryOf is the salary a letter asks for, none where it has a problem or the letter is about anything else, whose
+// salary the form hides: it is passed over, not refused, or a reader would be refused in a field they cannot see.
 func (problems *Problems) salaryOf(low, currency, about string, offer Offer) *Salary {
-	if low == "" {
-		return nil
-	}
-	if about != offer.SalaryAbout {
-		problems.add(FieldSalary, NotAChoice)
+	if low == "" || about != offer.SalaryAbout {
 		return nil
 	}
 	bracket, isKnown := problems.bracketOf(low, offer.Brackets)

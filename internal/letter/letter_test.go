@@ -75,7 +75,7 @@ func TestReadingNamesEachFieldThatDoesNotRead(test *testing.T) {
 		{name: "a name with a mark of direction", change: func(fields *Fields) { fields.Name = "Jane‮Hirer" }, want: Problems{{Field: FieldName, Kind: Malformed}}},
 		{name: "about nothing chosen", change: func(fields *Fields) { fields.About, fields.Salary = "", "" }, want: Problems{}},
 		{name: "about no choice", change: func(fields *Fields) { fields.About, fields.Salary = "a job", "" }, want: Problems{{Field: FieldAbout, Kind: NotAChoice}}},
-		{name: "a salary for a project", change: func(fields *Fields) { fields.About = projectChoice }, want: Problems{{Field: FieldSalary, Kind: NotAChoice}}},
+		{name: "a salary for a project is passed over", change: func(fields *Fields) { fields.About = projectChoice }, want: Problems{}},
 		{name: "a salary of no number", change: func(fields *Fields) { fields.Salary = "a lot" }, want: Problems{{Field: FieldSalary, Kind: Malformed}}},
 		{name: "a salary of no bracket", change: func(fields *Fields) { fields.Salary = "3500" }, want: Problems{{Field: FieldSalary, Kind: NotAChoice}}},
 		{name: "a salary of no currency", change: func(fields *Fields) { fields.Currency = "" }, want: Problems{{Field: FieldCurrency, Kind: Missing}}},
@@ -98,7 +98,6 @@ func TestReadingNamesEachFieldThatDoesNotRead(test *testing.T) {
 				{Field: FieldMail, Kind: Malformed},
 				{Field: FieldName, Kind: TooLong},
 				{Field: FieldAbout, Kind: NotAChoice},
-				{Field: FieldSalary, Kind: NotAChoice},
 				{Field: FieldMessage, Kind: Missing},
 			},
 		},
@@ -132,6 +131,11 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 			name:       "a role past the soft maximum",
 			fields:     Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
 			wantSalary: &Salary{Low: 9000, High: 0, Currency: fixtureMoney, Period: fixturePeriod},
+		},
+		{
+			name:       "a project, whose salary the form hides",
+			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: projectChoice, Salary: secondBracket, Currency: fixtureMoney, Message: fixtureMessage},
+			wantSalary: nil,
 		},
 		{
 			name:       "a mail and a message alone",

@@ -16,6 +16,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"golang.org/x/net/html"
+
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
@@ -489,45 +491,46 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 		accept      string
 		userAgent   string
 		contentType string
-		holds       []string
+		holds       string
+		language    string
 	}{
-		{name: "a project with no page", path: "/p/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/p/other-tool.md"}},
-		{name: "no page at all", path: "/nothing", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
-		{name: "a path written escaped", path: "/no%20thing", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/no thing"}},
+		{name: "a project with no page", path: "/p/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: "/p/other-tool.md", language: ""},
+		{name: "no page at all", path: "/nothing", accept: "text/plain", userAgent: "", contentType: plain, holds: "/nothing", language: ""},
+		{name: "a path written escaped", path: "/no%20thing", accept: "text/plain", userAgent: "", contentType: plain, holds: "/no thing", language: ""},
 		{
 			name: "a post's own text beside its picture", path: "/blog/reading-slowly/post.en.md", accept: "text/plain", userAgent: "",
-			contentType: plain, holds: []string{"/blog/reading-slowly/post.en.md"},
+			contentType: plain, holds: "/blog/reading-slowly/post.en.md", language: "",
 		},
 		{
 			name: "a path out of a post's folder, its slashes escaped", path: "/blog/reading-slowly/..%2F..%2Fprofile.yaml", accept: "text/plain",
-			userAgent: "", contentType: plain, holds: []string{"/blog/reading-slowly/../../profile.yaml"},
+			userAgent: "", contentType: plain, holds: "/blog/reading-slowly/../../profile.yaml", language: "",
 		},
 		{
 			name: "the list filtered by a tag no post carries", path: "/blog?tag=nothing", accept: "text/plain", userAgent: "", contentType: plain,
-			holds: []string{"/blog"},
+			holds: "/blog", language: "",
 		},
-		{name: "the list filtered by no tag", path: "/blog.md?tag=", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/blog.md"}},
+		{name: "the list filtered by no tag", path: "/blog.md?tag=", accept: "text/plain", userAgent: "", contentType: plain, holds: "/blog.md", language: ""},
 		{
 			name: "the experience filtered by a technology it names nowhere", path: "/experience?technology=cobol", accept: "text/plain", userAgent: "",
-			contentType: plain, holds: []string{"/experience"},
+			contentType: plain, holds: "/experience", language: "",
 		},
 		{
 			name: "the list filtered by a tag twice", path: "/blog?tag=reading&tag=terminals", accept: "text/plain", userAgent: "", contentType: plain,
-			holds: []string{"/blog"},
+			holds: "/blog", language: "",
 		},
-		{name: "no page, with a query", path: "/nothing?ref=feed", accept: "text/plain", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
-		{name: "no page for a browser, with a query", path: "/nothing?ref=feed", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
-		{name: "anything, from an agent no list names", path: "/nothing", accept: "*/*", userAgent: unknownAgent, contentType: browsed, holds: []string{"/nothing"}},
-		{name: "nothing asked, from no agent", path: "/nothing", accept: "", userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
-		{name: "curl, taking anything", path: "/nothing", accept: "*/*", userAgent: curlAgent, contentType: plain, holds: []string{"/nothing"}},
-		{name: "curl, asking for nothing", path: "/nothing", accept: "", userAgent: curlAgent, contentType: plain, holds: []string{"/nothing"}},
-		{name: "an agent asking for markdown", path: "/nothing", accept: "text/markdown", userAgent: "", contentType: plain, holds: []string{"/nothing"}},
-		{name: "a browser", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{"/nothing"}},
-		{name: "a browser, in the site's language", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{`<html lang="en">`}},
-		{name: "a browser, in a translation's folder", path: "/ru/blog/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: []string{`<html lang="ru">`}},
+		{name: "no page, with a query", path: "/nothing?ref=feed", accept: "text/plain", userAgent: "", contentType: plain, holds: "/nothing", language: ""},
+		{name: "no page for a browser, with a query", path: "/nothing?ref=feed", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
+		{name: "anything, from an agent no list names", path: "/nothing", accept: "*/*", userAgent: unknownAgent, contentType: browsed, holds: "/nothing", language: "en"},
+		{name: "nothing asked, from no agent", path: "/nothing", accept: "", userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
+		{name: "curl, taking anything", path: "/nothing", accept: "*/*", userAgent: curlAgent, contentType: plain, holds: "/nothing", language: ""},
+		{name: "curl, asking for nothing", path: "/nothing", accept: "", userAgent: curlAgent, contentType: plain, holds: "/nothing", language: ""},
+		{name: "an agent asking for markdown", path: "/nothing", accept: "text/markdown", userAgent: "", contentType: plain, holds: "/nothing", language: ""},
+		{name: "a browser", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
+		{name: "a browser, in the site's language", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
+		{name: "a browser, in a translation's folder", path: "/ru/blog/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/ru/blog/nothing", language: "ru"},
 		{
 			name: "a browser, in the folder of a language the site has no words for", path: "/de/blog", accept: browserAccept, userAgent: "",
-			contentType: browsed, holds: []string{`<html lang="en">`},
+			contentType: browsed, holds: "/de/blog", language: "en",
 		},
 	}
 	for _, testCase := range cases {
@@ -535,11 +538,12 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, testCase.accept, testCase.userAgent)
 			header := response.Header()
 			body := response.Body.String()
+			language := htmlLanguageOf(test, body)
 			if response.Code != http.StatusNotFound || header.Get("Content-Type") != testCase.contentType || header.Get("Vary") != negotiatedVary ||
-				slices.ContainsFunc(testCase.holds, func(held string) bool { return !strings.Contains(body, held) }) {
-				test.Errorf("GET %s, Accept %q, User-Agent %q = %d %q, Vary %q, %q; want %d %q, Vary %q, holding %q", testCase.path,
-					testCase.accept, testCase.userAgent, response.Code, header.Get("Content-Type"), header.Get("Vary"), body,
-					http.StatusNotFound, testCase.contentType, negotiatedVary, testCase.holds)
+				!strings.Contains(body, testCase.holds) || language != testCase.language {
+				test.Errorf("GET %s, Accept %q, User-Agent %q = %d %q, Vary %q, in %q, %q; want %d %q, Vary %q, in %q, holding %q", testCase.path,
+					testCase.accept, testCase.userAgent, response.Code, header.Get("Content-Type"), header.Get("Vary"), language, body,
+					http.StatusNotFound, testCase.contentType, negotiatedVary, testCase.language, testCase.holds)
 			}
 		})
 	}
@@ -632,10 +636,9 @@ func TestNothingOfTheCardsFolderIsServedButTheCards(test *testing.T) {
 	}
 }
 
-// A page a browser reads, and the page of no page, name the build's stylesheet and its script, which they load.
-func TestABrowsedPageNamesTheStylesheetAndTheScript(test *testing.T) {
+// A page a browser reads, and the page of no page, load the build's stylesheet and its script.
+func TestABrowsedPageLoadsTheStylesheetAndTheScript(test *testing.T) {
 	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
-	wanted := []string{stylesheetPath, scriptPath}
 	cases := []struct {
 		name string
 		path string
@@ -646,10 +649,10 @@ func TestABrowsedPageNamesTheStylesheetAndTheScript(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			body := serve(server, http.MethodGet, testCase.path, "text/html", "").Body.String()
-			for _, want := range wanted {
-				if !strings.Contains(body, want) {
-					test.Errorf("GET %s as a browser = %q, want it to hold %q", testCase.path, body, want)
-				}
+			stylesheets, scripts := linkedFilesOf(test, body, stylesheetRel), scriptsOf(test, body)
+			if !slices.Contains(stylesheets, stylesheetPath) || !slices.Contains(scripts, scriptPath) {
+				test.Errorf("GET %s as a browser loads the stylesheets %q and the scripts %q, want %q and %q", testCase.path,
+					stylesheets, scripts, stylesheetPath, scriptPath)
 			}
 		})
 	}
@@ -661,6 +664,7 @@ func TestABrowsedPageNamesTheStylesheetAndTheScript(test *testing.T) {
 func TestABrowserFindsTheSiteIcon(test *testing.T) {
 	server := serverOf(fixtureStore(test, fixtures.ContentFolder(test)), false)
 	page := serve(server, http.MethodGet, "/", "text/html", "").Body.String()
+	icons := slices.Concat(linkedFilesOf(test, page, iconRel), linkedFilesOf(test, page, homeScreenIconRel))
 	cases := []struct {
 		name        string
 		path        string
@@ -674,14 +678,13 @@ func TestABrowserFindsTheSiteIcon(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, "image/*", "")
 			header := response.Header()
-			linked := testCase.path
 			const wantCache = "no-cache"
 			if response.Code != http.StatusOK || header.Get("Content-Type") != testCase.contentType ||
-				header.Get("Cache-Control") != wantCache || response.Body.Len() == 0 || !strings.Contains(page, linked) {
+				header.Get("Cache-Control") != wantCache || response.Body.Len() == 0 || !slices.Contains(icons, testCase.path) {
 				test.Errorf("GET %s = %d %q, Cache-Control %q, of %d bytes, the page linking it %t; want %d %q, %q, "+
 					"a picture, linked by %q", testCase.path, response.Code, header.Get("Content-Type"),
-					header.Get("Cache-Control"), response.Body.Len(), strings.Contains(page, linked), http.StatusOK,
-					testCase.contentType, wantCache, linked)
+					header.Get("Cache-Control"), response.Body.Len(), slices.Contains(icons, testCase.path), http.StatusOK,
+					testCase.contentType, wantCache, testCase.path)
 			}
 		})
 	}
@@ -1058,4 +1061,70 @@ func fixtureStore(test *testing.T, folder string) *release.Store {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
 	return store
+}
+
+// The attribute names and values a test reads a page's links and language by
+const (
+	languageAttribute = "lang"
+	relationAttribute = "rel"
+	addressAttribute  = "href"
+	sourceAttribute   = "src"
+	stylesheetRel     = "stylesheet"
+	iconRel           = "icon"
+	homeScreenIconRel = "apple-touch-icon"
+)
+
+// parsedPage is the tree a page's markup parses to, as a browser reads it.
+func parsedPage(test *testing.T, body string) *html.Node {
+	root, err := html.Parse(strings.NewReader(body))
+	if err != nil {
+		test.Fatalf("parse a page: %v", err)
+	}
+	return root
+}
+
+// elementsNamed are the elements of a tree with a name, in document order.
+func elementsNamed(root *html.Node, name string) []*html.Node {
+	found := []*html.Node{}
+	for node := range root.Descendants() {
+		if node.Type == html.ElementNode && node.Data == name {
+			found = append(found, node)
+		}
+	}
+	return found
+}
+
+// attributeOf is the value of an element's attribute, or none.
+func attributeOf(element *html.Node, key string) string {
+	for _, attribute := range element.Attr {
+		if attribute.Key == key {
+			return attribute.Val
+		}
+	}
+	return ""
+}
+
+// htmlLanguageOf is the language a page says it is in, by the lang of its root element; none for text that is no page.
+func htmlLanguageOf(test *testing.T, body string) string {
+	return attributeOf(elementsNamed(parsedPage(test, body), "html")[0], languageAttribute)
+}
+
+// linkedFilesOf are the addresses a page's links of a relation name, whose rel holds the word among others.
+func linkedFilesOf(test *testing.T, body, relation string) []string {
+	addresses := []string{}
+	for _, link := range elementsNamed(parsedPage(test, body), "link") {
+		if slices.Contains(strings.Fields(attributeOf(link, relationAttribute)), relation) {
+			addresses = append(addresses, attributeOf(link, addressAttribute))
+		}
+	}
+	return addresses
+}
+
+// scriptsOf are the addresses of the scripts a page loads.
+func scriptsOf(test *testing.T, body string) []string {
+	addresses := []string{}
+	for _, script := range elementsNamed(parsedPage(test, body), "script") {
+		addresses = append(addresses, attributeOf(script, sourceAttribute))
+	}
+	return addresses
 }

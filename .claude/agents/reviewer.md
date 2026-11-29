@@ -13,8 +13,8 @@ What the code and the work must be is said in the rules, not here. Read them fir
 rules of each area the chunk touches, as "Rules by area" there names them; the owner's global instructions on code
 and on writing; `docs/FOUNDATION.md` §1 and the ADRs of `docs/ARCHITECTURE.md` the chunk rests on; and
 `.golangci.yml` and `.pre-commit-config.yaml`, where the rules a tool holds are written. Where the chunk changes what
-the page shows, read as well the sections of `DESIGN.md` it touches, `design/tokens.yaml`, `web/eslint.config.js`
-and `web/stylelint.config.js`; your brief names the design canvas the owner picked from. Hold the chunk to every line
+the page shows, read as well the sections of `DESIGN.md` it touches, `design/tokens.yaml`, `design/letters.yaml`,
+`web/eslint.config.js` and `web/stylelint.config.js`; your brief names the design canvas the owner picked from. Hold the chunk to every line
 of them.
 
 Whatever you run that can write a file, you run in a copy under the scratch directory.

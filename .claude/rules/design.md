@@ -9,7 +9,7 @@ paths:
 
 # How a look is designed
 
-The look itself is `DESIGN.md`; its tokens are `design/tokens.yaml`; the steps from the owner's ask to his yes are `.claude/designer.md`, read whole before the first frame.
+The look itself is `DESIGN.md`; its tokens are `design/tokens.yaml`, its block fonts `design/letters.yaml`; the steps from the owner's ask to his yes are `.claude/designer.md`, read whole before the first frame.
 
 ## The canvas
 

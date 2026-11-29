@@ -2,7 +2,8 @@
 // disk, checked whole and held as a snapshot that nothing changes after. It knows no face: how a fact is shown is
 // the faces' own (docs/ARCHITECTURE.md, ADR-0003). A load reports every fault it finds at once, each at its
 // field, so whoever edits the content fixes it in one pass: first every line the decoder cannot read, and once
-// the files read, every fault of what they say.
+// the files read, every fault of what they say. It writes the folder's format too, as a post's revision is taken
+// (TakeRevision), so the format has one owner.
 package content
 
 import (

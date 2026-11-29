@@ -236,11 +236,11 @@ and web routes.
   and dated by its file's name from the day the post was published on and
   before the post's current version, which its `updated:` dates (amended
   2026-11-24); a picture one of them alone shows is the post's, served
-  with it. `content.RevisionOf` writes the revision of the current version
-  that `paranin revise` saves, a day after that version came out at the
-  soonest, and `content.UpdatedText` the post's file dated as updated that
-  day, its other bytes as written, which `revise` puts in the file's place
-  whole, so the post's format is written in one layer.
+  with it. `content.TakeRevision` writes the revision of the current version
+  that `paranin revise` takes, a day after that version came out at the
+  soonest, never over a file there, and the post's file dated as updated that
+  day, its other bytes as written, in the file's place whole, so the post's
+  format is read and written in one layer.
 - **`paranin check`** runs the same loader, of the content or of a whole
   release, so CI refuses what the server would refuse. Both hold the
   content to the site's own check more, `compose.Check`, which a release's
@@ -1112,7 +1112,7 @@ sessions on a stop.
 ## Project layout
 
 ```
-cmd/paranin/main.go      # check the content, or serve it with the build and the cards: both servers, IndexNow, the signals, the stop
+cmd/paranin/main.go      # check the content, serve it with the build and the cards (both servers, IndexNow, the signals, the stop), or revise a post
 cmd/paranin/cards.go     # draw the cards into their folder
 internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out, each submission retried by the outbox
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
@@ -1129,7 +1129,7 @@ internal/outbox/         # delivery over a store the caller owns: a worker and a
 internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and the cards as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
-internal/content/        # the content folder: load, check; a post's markdown parsed once
+internal/content/        # the content folder: load, check; a post's markdown parsed once; take a post's revision, the one writer of the format
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts

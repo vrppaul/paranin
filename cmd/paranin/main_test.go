@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -9,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
@@ -211,29 +209,6 @@ func TestAFolderRevisedLoadsAtOnce(test *testing.T) {
 	revisedOnTheDay(test, folder)
 	if code := check(folder, io.Discard); code != succeeded {
 		test.Errorf("check of the folder with %s = %d, want %d", revisionTaken, code, succeeded)
-	}
-}
-
-// A revision's file is never written over: one there already is refused and kept as it was, not taken away, and the
-// post is left as it was, not dated.
-func TestARevisionThereAlreadyIsKept(test *testing.T) {
-	const kept = "a revision there already"
-	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-	fixtures.WriteIn(test, folder, revisionTaken, kept)
-	post, found := fixtures.LoadedContent(test).Post("", postOut)
-	postFile := filepath.Join(folder, content.PostFile(post))
-	before, err := os.ReadFile(postFile)
-	if !found || err != nil {
-		test.Fatalf("read the post %q of the fixture: found %t, %v", postOut, found, err)
-	}
-	if err := saveRevision(folder, post, content.RevisionFile{Path: revisionTaken, Text: []byte("another")}, fixturesite.Day()); err == nil {
-		test.Errorf("saveRevision over %s = nil, want a fault", revisionTaken)
-	}
-	if written, err := os.ReadFile(filepath.Join(folder, revisionTaken)); err != nil || string(written) != kept {
-		test.Errorf("%s holds %q, %v; want %q", revisionTaken, written, err, kept)
-	}
-	if after, err := os.ReadFile(postFile); err != nil || !bytes.Equal(after, before) {
-		test.Errorf("%s holds %q, %v; want it as it was, %q", postFile, after, err, before)
 	}
 }
 

@@ -48,7 +48,7 @@ func latestVersionOut(posts []content.Post) time.Time {
 // olderVersionsOf are a post's older versions its audience reads, newest first, each at its revision's page: none of a
 // post not out, whose versions no reader read yet.
 func (read blog) olderVersionsOf(post content.Post) []postVersion {
-	if !read.audience.readsVersions(post) {
+	if !read.audience.ReadsVersions(post) {
 		return nil
 	}
 	versions := make([]postVersion, 0, len(post.Revisions))

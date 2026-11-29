@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -14,14 +13,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
@@ -64,16 +60,12 @@ const (
 	translationName = "%q in %q"
 )
 
-// Who may read and write what the program writes, a revision in the content folder and a card, as git checks a file of
-// the repository out and a build writes one: its owner reads and writes, anyone reads, and a folder's owner lists and
-// enters it too
+// Who may read and write the cards the program writes: their owner reads and writes, anyone reads, and a folder's owner
+// lists and enters it too
 const (
 	writtenFileMode   = 0o644
 	writtenFolderMode = 0o755
 )
-
-// How revise writes its revision's file: once, and only where none is there yet
-const newFileOnly = os.O_WRONLY | os.O_CREATE | os.O_EXCL
 
 // How revise is written after its command: the content folder and the post's slug, by their places among the words
 // past the flags
@@ -315,71 +307,15 @@ func reviseAt(contentFolder string, page document.Page, moment time.Time) (strin
 	if err != nil {
 		return "", err //nolint:wrapcheck // the content's faults, printed one a line as they come
 	}
-	out := false
-	for _, blog := range compose.SiteOf(compose.Prepare(loaded), compose.Audience{At: moment, Drafts: false}).Blogs() {
-		out = out || slices.ContainsFunc(blog.Posts, func(post compose.ComposedPost) bool { return post.Document.Head.Page == page })
-	}
 	post, found := loaded.Post(page.Translation, page.Slug)
-	if !found || !out {
+	if !found || !(compose.Audience{At: moment, Drafts: false}).ReadsVersions(post) {
 		return "", fmt.Errorf("%s is no post out now of the folder %q: a revision is taken of a version a reader read", postName(page), contentFolder)
 	}
-	taken, err := content.RevisionOf(post, moment)
+	written, err := content.TakeRevision(contentFolder, post, moment)
 	if err != nil {
 		return "", fmt.Errorf("revise %s: %w", postName(page), err)
 	}
-	return taken.Path, saveRevision(contentFolder, post, taken, moment)
-}
-
-// saveRevision writes a revision's file beside its post in a content folder, opened as a root, so no path leads out of
-// it, then dates the post as updated on the moment's day, so the folder loads again at once.
-func saveRevision(contentFolder string, post content.Post, taken content.RevisionFile, moment time.Time) error {
-	root, err := os.OpenRoot(contentFolder)
-	if err != nil {
-		return fmt.Errorf("open the content folder %q: %w", contentFolder, err)
-	}
-	err = writeRevisionIn(root, taken)
-	if err == nil {
-		err = datePostIn(root, post, moment)
-	}
-	return errors.Join(err, root.Close())
-}
-
-// writeRevisionIn writes a revision's file in a root, making its revisions folder where it is missing, never over a
-// file there, and takes it away where it could not be written whole. A reload that meets the file half written refuses
-// it as it refuses the whole one, which the post's current version's day names, until the post is dated by a later
-// update.
-func writeRevisionIn(root *os.Root, taken content.RevisionFile) error {
-	if err := root.MkdirAll(path.Dir(taken.Path), writtenFolderMode); err != nil {
-		return fmt.Errorf("make the revisions folder of %q: %w", taken.Path, err)
-	}
-	file, err := root.OpenFile(taken.Path, newFileOnly, writtenFileMode)
-	if err != nil {
-		return fmt.Errorf("make the revision %q: %w", taken.Path, err)
-	}
-	_, err = file.Write(taken.Text)
-	if err = errors.Join(err, file.Close()); err != nil {
-		return fmt.Errorf("write the revision %q: %w", taken.Path, errors.Join(err, root.Remove(taken.Path)))
-	}
-	return nil
-}
-
-// datePostIn dates a post's file in a root as updated on the day a moment falls on in the post's zone, every other byte
-// as its author wrote it, and writes it in its place whole.
-func datePostIn(root *os.Root, post content.Post, moment time.Time) error {
-	file := content.PostFile(post)
-	written, err := root.ReadFile(file)
-	if err != nil {
-		return fmt.Errorf("read the post %q: %w", file, err)
-	}
-	dated, err := content.UpdatedText(post, written, moment)
-	if err != nil {
-		return fmt.Errorf("date the post %q: %w", file, err)
-	}
-	info, err := root.Stat(file)
-	if err != nil {
-		return fmt.Errorf("read the mode of the post %q: %w", file, err)
-	}
-	return atomicfile.Replace(root, file, dated, info.Mode().Perm()) //nolint:wrapcheck // its error names both files
+	return written, nil
 }
 
 // checked is what a check of folders exits with: success, or a failure once their faults are printed.

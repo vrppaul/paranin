@@ -160,39 +160,32 @@ var (
 	errSameDay  = errors.New("the post's current version came out today or later: a change on its day is an edit of it")
 )
 
-// RevisionFile is a revision as `paranin revise` writes it beside its post: its path in the content folder, and what
-// it holds.
-type RevisionFile struct {
-	Path string
-	Text []byte
+// revisionFile is a revision as TakeRevision writes it beside its post: its path in the content folder, and what it
+// holds.
+type revisionFile struct {
+	path string
+	text []byte
 }
 
-// RevisionOf is the revision of a post's current version its author takes at a moment, before rewriting the post: its
+// revisionOf is the revision of a post's current version its author takes at a moment, before rewriting the post: its
 // title and lead as front matter, then its body as written, at the day the version came out, the post's file then
-// dated by UpdatedText; a fault where the version came out on the moment's day or later, in the post's own zone, or the
+// dated by updatedText; a fault where the version came out on the moment's day or later, in the post's own zone, or the
 // post's text is its newest revision's.
-func RevisionOf(post Post, now time.Time) (RevisionFile, error) {
+func revisionOf(post Post, now time.Time) (revisionFile, error) {
 	taken := post.Current()
 	if !taken.Day.start.Before(post.Published.dayAt(now)) {
-		return RevisionFile{Path: "", Text: nil}, errSameDay
+		return revisionFile{path: "", text: nil}, errSameDay
 	}
 	if newest := len(post.Revisions) - 1; newest >= 0 && bytes.Equal(post.Revisions[newest].text(), taken.text()) {
-		return RevisionFile{Path: "", Text: nil}, errNoChange
+		return revisionFile{path: "", text: nil}, errNoChange
 	}
 	// its front matter is its two strings alone, which always encode
 	fields, _ := yaml.Marshal(taken)
 	name := taken.Day.written + revisionNameJoint + fileLanguage(post.Translation) + markdownEnding
-	return RevisionFile{
-		Path: path.Join(postsFolder, post.Slug, revisionsFolder, name),
-		Text: slices.Concat([]byte(frontMatterLine), fields, []byte(frontMatterLine), taken.Body.Source),
+	return revisionFile{
+		path: path.Join(postsFolder, post.Slug, revisionsFolder, name),
+		text: slices.Concat([]byte(frontMatterLine), fields, []byte(frontMatterLine), taken.Body.Source),
 	}, nil
-}
-
-// PostFile is where a post's text in its language is written in the content folder.
-//
-//wrapper:names a loaded post's file for whoever writes it, as the loader names it by its slug and language
-func PostFile(post Post) string {
-	return textPath(post.Slug, post.Translation)
 }
 
 // What parts a field's name from its value, as a post's file is dated writes a field of its own; and where YAML counts
@@ -202,12 +195,11 @@ const (
 	yamlCountsFrom = 1
 )
 
-// UpdatedText is a post's file as its author wrote it, dated as updated on the day a moment falls on in the post's own
+// updatedText is a post's file as its author wrote it, dated as updated on the day a moment falls on in the post's own
 // zone, as `paranin revise` dates it once it takes the version that stood (docs/FOUNDATION.md §5.4, Revisions): its
 // updated: written in place of the day it said, or on a line of its own after its published: where it said none;
 // every other byte, a comment and each field's form among them, kept, which a document encoded again would not keep.
-func UpdatedText(post Post, written []byte, now time.Time) ([]byte, error) {
-	file := PostFile(post)
+func updatedText(post Post, file string, written []byte, now time.Time) ([]byte, error) {
 	parts, faults := splitPost(file, written)
 	if len(faults) > 0 {
 		return nil, faults

@@ -60,10 +60,10 @@ func (audience Audience) lists(post content.Post) bool {
 	return false
 }
 
-// readsVersions is whether the audience reads a post's older versions: of a post published or unlisted and out, whose
+// ReadsVersions is whether the audience reads a post's older versions: of a post published or unlisted and out, whose
 // versions a reader read; a draft's none, which no reader read yet, though its revisions stay for when it is out.
 // exhaustive holds the switch to every status.
-func (audience Audience) readsVersions(post content.Post) bool {
+func (audience Audience) ReadsVersions(post content.Post) bool {
 	switch audience.statusOf(post) {
 	case content.StatusPublished, content.StatusUnlisted:
 		return true

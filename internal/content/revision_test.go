@@ -3,6 +3,8 @@ package content
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"testing"
@@ -174,14 +176,14 @@ func TestARevisionTakenHoldsThePostsVersion(test *testing.T) {
 	if err != nil {
 		test.Fatalf("Load = %v, want no error", err)
 	}
-	taken, err := RevisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, dayAfterTheVersion))
+	taken, err := revisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, dayAfterTheVersion))
 	if err != nil {
-		test.Fatalf("RevisionOf(%s) = %v, want a revision", fixturePostSlug, err)
+		test.Fatalf("revisionOf(%s) = %v, want a revision", fixturePostSlug, err)
 	}
-	if want := "posts/reading-slowly/revisions/2026-11-12.en.md"; taken.Path != want {
-		test.Errorf("the revision taken is written at %q, want %q", taken.Path, want)
+	if want := "posts/reading-slowly/revisions/2026-11-12.en.md"; taken.path != want {
+		test.Errorf("the revision taken is written at %q, want %q", taken.path, want)
 	}
-	folder = changedFile(test, writtenFile(folder, taken.Path, string(taken.Text)), "posts/reading-slowly/post.en.md", "updated: 2026-11-12", "updated: 2026-11-20")
+	folder = changedFile(test, writtenFile(folder, taken.path, string(taken.text)), "posts/reading-slowly/post.en.md", "updated: 2026-11-12", "updated: 2026-11-20")
 	revised, err := Load(folder)
 	if err != nil {
 		test.Fatalf("Load with the revision taken = %v, want no error", err)
@@ -208,8 +210,8 @@ func TestARevisionTakenHoldsThePostsVersion(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			changed := post
 			changed.Title, changed.Description = testCase.title, testCase.lead
-			if _, err := RevisionOf(changed, later); !errors.Is(err, testCase.want) {
-				test.Errorf("RevisionOf a post titled %q, led %q = %v, want %v", testCase.title, testCase.lead, err, testCase.want)
+			if _, err := revisionOf(changed, later); !errors.Is(err, testCase.want) {
+				test.Errorf("revisionOf a post titled %q, led %q = %v, want %v", testCase.title, testCase.lead, err, testCase.want)
 			}
 		})
 	}
@@ -223,11 +225,11 @@ func TestATranslationKeepsRevisionsOfItsOwn(test *testing.T) {
 	if err != nil {
 		test.Fatalf("Load = %v, want no error", err)
 	}
-	taken, err := RevisionOf(postNamed(test, snapshot, russian, fixturePostSlug), momentOf(test, dayAfterTheRewrite))
-	if want := "posts/reading-slowly/revisions/2026-11-15.ru.md"; err != nil || taken.Path != want {
-		test.Fatalf("RevisionOf the Russian %s = %q, %v; want it written at %q", fixturePostSlug, taken.Path, err, want)
+	taken, err := revisionOf(postNamed(test, snapshot, russian, fixturePostSlug), momentOf(test, dayAfterTheRewrite))
+	if want := "posts/reading-slowly/revisions/2026-11-15.ru.md"; err != nil || taken.path != want {
+		test.Fatalf("revisionOf the Russian %s = %q, %v; want it written at %q", fixturePostSlug, taken.path, err, want)
 	}
-	folder = changedFile(test, writtenFile(folder, taken.Path, string(taken.Text)), translationFile, "status: published", "status: published\nupdated: 2026-11-18")
+	folder = changedFile(test, writtenFile(folder, taken.path, string(taken.text)), translationFile, "status: published", "status: published\nupdated: 2026-11-18")
 	revised, err := Load(folder)
 	if err != nil {
 		test.Fatalf("Load with the Russian revision taken = %v, want no error", err)
@@ -261,8 +263,8 @@ func TestARevisionIsTakenTheDayAfterItsVersionAtTheSoonest(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if _, err := RevisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, testCase.moment)); !errors.Is(err, testCase.want) {
-				test.Errorf("RevisionOf at %s = %v, want %v", testCase.moment, err, testCase.want)
+			if _, err := revisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, testCase.moment)); !errors.Is(err, testCase.want) {
+				test.Errorf("revisionOf at %s = %v, want %v", testCase.moment, err, testCase.want)
 			}
 		})
 	}
@@ -303,10 +305,43 @@ func TestARevisedPostIsDatedOnItsDay(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			got, err := UpdatedText(post, []byte(testCase.written), momentOf(test, testCase.moment))
+			got, err := updatedText(post, textPath(post.Slug, post.Translation), []byte(testCase.written), momentOf(test, testCase.moment))
 			if err != nil || string(got) != testCase.want {
-				test.Errorf("UpdatedText of %q at %s = %q, %v; want %q", testCase.written, testCase.moment, got, err, testCase.want)
+				test.Errorf("updatedText of %q at %s = %q, %v; want %q", testCase.written, testCase.moment, got, err, testCase.want)
 			}
 		})
+	}
+}
+
+// A revision's file is never written over: one there already is refused and kept as it was, not taken away, and the
+// post is left as it was, not dated.
+func TestARevisionThereAlreadyIsKept(test *testing.T) {
+	const kept = "a revision there already"
+	folderPath := test.TempDir()
+	if err := os.CopyFS(folderPath, os.DirFS(fixturePath)); err != nil {
+		test.Fatalf("copy the fixture: %v", err)
+	}
+	snapshot, err := Load(os.DirFS(folderPath))
+	if err != nil {
+		test.Fatalf("Load = %v, want no error", err)
+	}
+	post := postNamed(test, snapshot, "", fixturePostSlug)
+	revisionPath := filepath.Join(folderPath, "posts/reading-slowly/revisions/2026-11-12.en.md")
+	postPath := filepath.Join(folderPath, textPath(post.Slug, post.Translation))
+	before, err := os.ReadFile(postPath)
+	if err != nil {
+		test.Fatalf("read the post %q: %v", postPath, err)
+	}
+	if err := os.WriteFile(revisionPath, []byte(kept), 0o600); err != nil {
+		test.Fatalf("write the revision %q: %v", revisionPath, err)
+	}
+	if _, err := TakeRevision(folderPath, post, momentOf(test, dayAfterTheVersion)); err == nil {
+		test.Errorf("TakeRevision over %s = nil, want a fault", revisionPath)
+	}
+	if written, err := os.ReadFile(revisionPath); err != nil || string(written) != kept {
+		test.Errorf("%s holds %q, %v; want %q", revisionPath, written, err, kept)
+	}
+	if after, err := os.ReadFile(postPath); err != nil || !bytes.Equal(after, before) {
+		test.Errorf("%s holds %q, %v; want it as it was, %q", postPath, after, err, before)
 	}
 }

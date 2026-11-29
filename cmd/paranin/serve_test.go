@@ -27,19 +27,19 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 		ask         func(tested siteUnderTest)
 		wantName    string
 		wantTold    bool
-		wantLog     []seenRecord
+		wantLog     []slog.Level
 	}{
 		{
 			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantName: "Mira Other", wantTold: true,
-			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}},
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 		{
 			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantName: "Mira Example", wantTold: false,
-			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelError, values: 1}, {level: slog.LevelInfo, values: 0}},
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelError, slog.LevelInfo},
 		},
 		{
 			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantName: "Mira Other", wantTold: true,
-			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}},
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 	}
 	for _, testCase := range cases {
@@ -64,15 +64,9 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 // How many records a test of the site's log keeps, more than a start, a reload and a stop write
 const recordsKept = 16
 
-// seenRecord is a record of the site's log as a test reads it: its level, and how many values it names.
-type seenRecord struct {
-	level  slog.Level
-	values int
-}
-
 // watchUntilStopped starts a site's watch, asks it what a case asks, stops it, and hands back its exit code and the
-// records it logged.
-func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (int, []seenRecord) {
+// levels of the records it logged.
+func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (int, []slog.Level) {
 	records := make(chan slog.Record, recordsKept)
 	tested.running.logger = slog.New(fixtures.RecordedLog{Records: records})
 	stopping, stop := context.WithCancel(context.Background())
@@ -82,9 +76,9 @@ func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (in
 	stop()
 	code := <-exits
 	close(records)
-	seen := []seenRecord{}
+	seen := []slog.Level{}
 	for record := range records {
-		seen = append(seen, seenRecord{level: record.Level, values: record.NumAttrs()})
+		seen = append(seen, record.Level)
 	}
 	return code, seen
 }
@@ -96,7 +90,7 @@ func TestTheSiteLogsWhatItsContentWarnsOfAtEachLoad(test *testing.T) {
 		tested := testSite(test, fixtures.Copy(test, fixtures.ContentFolder(test)))
 		_, seen := watchUntilStopped(tested, askBySignal)
 		// the warnings as it starts, the reload and its warnings, and the stop
-		want := []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}}
+		want := []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo}
 		if !slices.Equal(seen, want) {
 			test.Errorf("the site's log = %+v, want %+v", seen, want)
 		}

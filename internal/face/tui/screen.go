@@ -406,22 +406,13 @@ func (screen screen) onFooter(row int) bool {
 	return row == screen.frame.footerAt()
 }
 
-// placesLeft are where the reader stands in each page shown, as the pages leave the screen, the tab chosen among a
-// page's where it is the one they stand at; a buffer says how many tabs each page has.
-func (screen screen) placesLeft(buffers map[document.Page][]tab) map[document.Page]readerPlace {
-	left := map[document.Page]readerPlace{}
-	for index, standing := range screen.tabs {
-		place, gathered := left[standing.page]
-		if !gathered {
-			place = unreadPlace(len(buffers[standing.page]))
-		}
-		place.positions[standing.place] = screen.positions[index]
-		if index == screen.chosen {
-			place.chosen = standing.place
-		}
-		left[standing.page] = place
+// standings are where the reader stands in each tab shown, as the tabs leave the screen.
+func (screen screen) standings() []standing {
+	standings := make([]standing, 0, len(screen.tabs))
+	for index, shown := range screen.tabs {
+		standings = append(standings, standing{page: shown.page, tab: shown.place, position: screen.positions[index], chosen: index == screen.chosen})
 	}
-	return left
+	return standings
 }
 
 // frame is where the page sits on a screen of a size: its left edge and width, the rows of nothing above it, the rows

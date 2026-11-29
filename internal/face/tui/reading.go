@@ -29,10 +29,19 @@ type reading struct {
 }
 
 // readerPlace is where a reader stood in a buffer: the tab chosen, and where they stood in each tab, by the tab's
-// place.
+// place, a tab they never stood in at its start.
 type readerPlace struct {
 	chosen    int
-	positions []tabPosition
+	positions map[int]tabPosition
+}
+
+// standing is where the reader stands in a tab shown as it leaves the screen: the tab's page, its place among the
+// page's tabs, the position, and whether it is the tab chosen.
+type standing struct {
+	page     document.Page
+	tab      int
+	position tabPosition
+	chosen   bool
 }
 
 // blogSession is what the blog's session shows, as tmux holds a session's windows: the list its first window shows,
@@ -59,25 +68,31 @@ func openingReading(today time.Time) reading {
 	}
 }
 
-// placeIn is where the reader left a page of so many tabs, or, where they never left it, where they stand before
-// they first read it.
-func (reading reading) placeIn(page document.Page, tabCount int) readerPlace {
+// placeIn is where the reader left a page, or, where they never left it, where they stand before they first read it:
+// on its first tab, scrolled nowhere, on its first tile.
+func (reading reading) placeIn(page document.Page) readerPlace {
 	if place, left := reading.left[page]; left {
 		return place
 	}
-	return unreadPlace(tabCount)
+	return readerPlace{chosen: 0, positions: nil}
 }
 
-// unreadPlace is where a reader stands in a page of so many tabs before they read it: on its first tab, scrolled
-// nowhere, on its first tile.
-func unreadPlace(tabCount int) readerPlace {
-	return readerPlace{chosen: 0, positions: make([]tabPosition, tabCount)}
-}
-
-// withLeft is the reading with where the reader left a page as it leaves the screen.
-func (reading reading) withLeft(page document.Page, place readerPlace) reading {
+// withPagesLeft is the reading with where the reader stood in the tabs shown, gathered by their pages, as the pages
+// leave the screen.
+func (reading reading) withPagesLeft(standings []standing) reading {
 	reading.left = maps.Clone(reading.left)
-	reading.left[page] = place
+	gathered := map[document.Page]bool{}
+	for _, stood := range standings {
+		place := reading.left[stood.page]
+		if !gathered[stood.page] {
+			place, gathered[stood.page] = readerPlace{chosen: 0, positions: map[int]tabPosition{}}, true
+		}
+		place.positions[stood.tab] = stood.position
+		if stood.chosen {
+			place.chosen = stood.tab
+		}
+		reading.left[stood.page] = place
+	}
 	return reading
 }
 

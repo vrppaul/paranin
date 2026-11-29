@@ -181,9 +181,7 @@ func (model Model) sessionFrame() compose.Frame {
 // kept is the model with where the reader stands in the pages shown put back among the pages they left, as the pages
 // leave the screen, and, in the blog's session, whether they stand at the post's window.
 func (model Model) kept() Model {
-	for page, place := range model.screen.placesLeft(model.held.buffers) {
-		model.reading = model.reading.withLeft(page, place)
-	}
+	model.reading = model.reading.withPagesLeft(model.screen.standings())
 	if model.reading.inBlog {
 		model.reading.blog.atPost = model.blogAtPost()
 	}
@@ -194,8 +192,7 @@ func (model Model) kept() Model {
 // blog's list and the post read, the post's window where they stand at a post; or the tabs of the site's page.
 func (model Model) windows(standAt document.Page) ([]tab, int) {
 	if !model.reading.inBlog {
-		sitePage := model.reading.sitePage
-		return model.siteWindows(), model.reading.placeIn(sitePage, len(model.held.buffers[sitePage])).chosen
+		return model.siteWindows(), model.reading.placeIn(model.reading.sitePage).chosen
 	}
 	return model.blogWindows(standAt.Kind == document.PagePost)
 }
@@ -237,7 +234,7 @@ func (model Model) windowed(standAt document.Page) Model {
 	tabs, chosen := model.windows(standAt)
 	positions := make([]tabPosition, 0, len(tabs))
 	for _, shown := range tabs {
-		positions = append(positions, model.reading.placeIn(shown.page, len(model.held.buffers[shown.page])).positions[shown.place])
+		positions = append(positions, model.reading.placeIn(shown.page).positions[shown.place])
 	}
 	for _, shown := range tabs {
 		model.reading = model.reading.withoutLeft(shown.page)

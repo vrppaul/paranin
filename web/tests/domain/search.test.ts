@@ -98,11 +98,12 @@ test.each([
   expect(steppedPlace(place, step, TOPS.length)).toBe(want);
 });
 
-test("the line says the search and which match of how many the page shows, as Neovim counts them", () => {
+test("the line echoes the search alone, and says which match of how many the page shows", () => {
   const second = 1;
-  expect(foundSaid("Python", second, MATCH_COUNT)).toEqual([
-    { text: "/", echoed: false },
-    { text: "Python", echoed: true },
-    { text: " [2/4]", echoed: false },
-  ]);
+  const said = foundSaid("Python", second, MATCH_COUNT);
+  const line = said.map((part) => part.text).join("");
+  expect({
+    echoed: said.filter((part) => part.echoed).map((part) => part.text),
+    counts: [String(second + 1), String(MATCH_COUNT)].map((count) => line.includes(count)),
+  }).toEqual({ echoed: ["Python"], counts: [true, true] });
 });

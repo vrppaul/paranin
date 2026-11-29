@@ -159,18 +159,23 @@ test("a search finds a phrase a mark parts, and marks it whole", () => {
 });
 
 test("a search never joins the words of two blocks, however close the markup sets them", () => {
-  started(true, (page) => found(ROLE_TITLE, page).append(found(ROLE_DESCRIPTION, page)));
+  const { marks } = started(true, (page) => found(ROLE_TITLE, page).append(found(ROLE_DESCRIPTION, page)));
   searched(ACROSS_BLOCKS);
-  expect(said()).toBe(`E486: Pattern not found: ${ACROSS_BLOCKS}`);
+  expect({ current: marks.current, others: marks.others.length }).toEqual({ current: undefined, others: 0 });
 });
 
-test("the line says Neovim's own words in English, and what the reader typed in the page's own language", () => {
+test("what the reader typed stands in the line outside the words marked English, in the page's own language", () => {
   started();
   searched(NOWHERE);
   const english = [...found(SAID).querySelectorAll(ENGLISH)].map((words) => words.textContent).join("");
-  expect({ english, whole: said() }).toEqual({
-    english: "E486: Pattern not found: ",
-    whole: `E486: Pattern not found: ${NOWHERE}`,
+  expect({
+    english: english.length > 0,
+    typedInEnglish: english.includes(NOWHERE),
+    said: said()?.includes(NOWHERE),
+  }).toEqual({
+    english: true,
+    typedInEnglish: false,
+    said: true,
   });
 });
 

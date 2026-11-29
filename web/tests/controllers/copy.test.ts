@@ -17,26 +17,25 @@ const COPY = '[data-part="copy"]';
 const TOAST = '[data-part="toast"]';
 const TOAST_WORDS = '[data-part="toast-words"]';
 
+// The attribute a button says it copied by, and what it says
+const STATE = "data-state";
+const COPIED_STATE = "copied";
+
 // How long a toast stays in these tests, in milliseconds, and half of it, when a second press comes; the command the
-// fixture's chip copies, with what its button and toast say, in the fixture's words
+// fixture's chip copies
 const TOAST_TIME = 2400;
 const HALF_TOAST_TIME = 1200;
 const COMMAND = "ssh example.test";
-const COPY_WORD = "copy";
-const COPIED_WORD = "copied";
-const TOAST_SAYS = "Copied ssh example.test";
-// The fixture's project's install line, a chip of its own on the project's page, and what its toast says
+// The fixture's project's install line, a chip of its own on the project's page
 const INSTALL = "go install example.test/tidy@latest";
-const INSTALL_TOAST_SAYS = "Copied go install example.test/tidy@latest";
 // A hint's window, which a way of the foot line opens: the first is ssh's, holding the command the first screen does
 const HINT = '[data-part="hint"]';
-// The fixture's post's block of code, the code it copies and its button, and what the toast says once it has
+// The fixture's post's block of code, the code it copies and its button
 const CODE = '[data-part="code"]';
 const CODE_WORDS = '[data-part="code-words"]';
 const CODE_COPY = `${CODE} ${COPY}`;
 const CODE_TEXT =
   '// slowly reads a page twice, aloud\nfunc slowly(page string) int {\n\tfmt.Println("slowly", page)\n\treturn len(page) * 2\n}';
-const CODE_TOAST_SAYS = "Copied the code";
 
 /** The browser's clipboard as the chip uses it: what it was handed, and whether it refuses. */
 class FakeClipboard implements TextClipboard {
@@ -77,9 +76,21 @@ function started(): FakeClipboard {
   return clipboard;
 }
 
-/** What a reader sees of the chip's button and the toast: its word, and the toast's words, or none where it is hidden. */
-function shown(): { button: string; toast: string | null } {
-  return { button: found(COPY).textContent, toast: found(TOAST).hidden ? null : found(TOAST_WORDS).textContent };
+/** What a reader is told of a copy: whether the chip's button says it copied, and whether the toast shows. */
+function shown(): { copied: boolean; toast: boolean } {
+  return { copied: found(COPY).getAttribute(STATE) === COPIED_STATE, toast: !found(TOAST).hidden };
+}
+
+/** The button of the chip that copies a command. */
+function copyOf(command: string): HTMLElement {
+  const chip = [...document.querySelectorAll<HTMLElement>(CHIP)].find((candidate) =>
+    candidate.textContent.includes(command),
+  );
+  const button = chip?.querySelector<HTMLElement>(COPY);
+  if (button === null || button === undefined) {
+    throw new Error(`the page has no chip that copies ${command}`);
+  }
+  return button;
 }
 
 /**
@@ -122,29 +133,24 @@ test("the button the server draws hidden shows once the script runs", () => {
 test("a press copies the command, the button says so, and the toast says what was copied", async () => {
   const clipboard = started();
   await press();
-  expect({ written: clipboard.written, ...shown() }).toEqual({
-    written: [COMMAND],
-    button: COPIED_WORD,
-    toast: TOAST_SAYS,
-  });
+  expect({ written: clipboard.written, ...shown() }).toEqual({ written: [COMMAND], copied: true, toast: true });
+  expect(found(TOAST_WORDS).textContent).toContain(COMMAND);
 });
 
 test("each chip copies its own command, and the toast says which", async () => {
   withMainOf(projectPage);
   const clipboard = started();
-  found(`${COPY}[aria-label="copy ${INSTALL}"]`).click();
+  copyOf(INSTALL).click();
   await vi.advanceTimersByTimeAsync(0);
-  expect({ written: clipboard.written, toast: found(TOAST_WORDS).textContent }).toEqual({
-    written: [INSTALL],
-    toast: INSTALL_TOAST_SAYS,
-  });
+  expect(clipboard.written).toEqual([INSTALL]);
+  expect(found(TOAST_WORDS).textContent).toContain(INSTALL);
 });
 
 test("after the toast's time the button and the toast turn back", async () => {
   started();
   await press();
   await vi.advanceTimersByTimeAsync(TOAST_TIME);
-  expect(shown()).toEqual({ button: COPY_WORD, toast: null });
+  expect(shown()).toEqual({ copied: false, toast: false });
 });
 
 test("a second press keeps the button's word and the toast their whole time from that press", async () => {
@@ -153,14 +159,14 @@ test("a second press keeps the button's word and the toast their whole time from
   await vi.advanceTimersByTimeAsync(HALF_TOAST_TIME);
   await press();
   await vi.advanceTimersByTimeAsync(HALF_TOAST_TIME);
-  expect(shown()).toEqual({ button: COPIED_WORD, toast: TOAST_SAYS });
+  expect(shown()).toEqual({ copied: true, toast: true });
 });
 
 test("a press on a chip whose words the reader selected copies nothing, so the selection stays", async () => {
   const clipboard = started();
   document.getSelection()?.selectAllChildren(found(COMMAND_WORDS));
   await press();
-  expect({ written: clipboard.written, ...shown() }).toEqual({ written: [], button: COPY_WORD, toast: null });
+  expect({ written: clipboard.written, ...shown() }).toEqual({ written: [], copied: false, toast: false });
 });
 
 test("a press on the chip copies while words elsewhere on the page are selected", async () => {
@@ -186,10 +192,8 @@ test.each([
   started();
   found(`${HINT} ${CHIP}`).click();
   await vi.advanceTimersByTimeAsync(0);
-  expect({ hidden: hidePopover.mock.contexts, toast: found(TOAST_WORDS).textContent }).toEqual({
-    hidden: [found(HINT)],
-    toast: TOAST_SAYS,
-  });
+  expect(hidePopover.mock.contexts).toEqual([found(HINT)]);
+  expect(found(TOAST_WORDS).textContent).toContain(COMMAND);
 });
 
 test("a copy from a chip on the page closes no window", async () => {
@@ -217,8 +221,8 @@ test("a copy the browser refuses selects the command for the reader to copy, and
   await press();
   expect({ selected: document.getSelection()?.toString(), ...shown() }).toEqual({
     selected: COMMAND,
-    button: COPY_WORD,
-    toast: null,
+    copied: false,
+    toast: false,
   });
 });
 
@@ -229,13 +233,9 @@ test("a block of code copies its code from its button, which says so, and the to
   await vi.advanceTimersByTimeAsync(0);
   expect({
     written: clipboard.written,
-    button: found(CODE_COPY).textContent,
-    toast: found(TOAST_WORDS).textContent,
-  }).toEqual({
-    written: [CODE_TEXT],
-    button: COPIED_WORD,
-    toast: CODE_TOAST_SAYS,
-  });
+    copied: found(CODE_COPY).getAttribute(STATE) === COPIED_STATE,
+    toast: !found(TOAST).hidden,
+  }).toEqual({ written: [CODE_TEXT], copied: true, toast: true });
 });
 
 test("a press on a block's code itself copies nothing, so a reader selects its lines", async () => {

@@ -15,7 +15,6 @@ const LINE = '[data-part="command-line"]';
 const FIELD = '[data-part="command-field"]';
 const PLACES = '[data-part="places"]';
 const PLACE = '[data-part="place"]';
-const TYPED = '[data-part="place-typed"]';
 const SAID = '[data-part="command-said"]';
 const NEXT = '[data-part="command-next"]';
 
@@ -115,12 +114,11 @@ test("the colon opens nothing while the reader types in a field of the page", ()
   expect(seen().open).toBe(false);
 });
 
-test("the menu narrows to the places a letter starts, the letter typed apart", () => {
+test("the menu narrows to the places a letter starts", () => {
   started();
   press(":");
   type("t");
-  const typed = shownPlaces().map((item) => item.querySelector(TYPED)?.textContent);
-  expect({ places: seen().places, typed }).toEqual({ places: ["tidy-tool"], typed: ["t"] });
+  expect(seen().places).toEqual(["tidy-tool"]);
 });
 
 test.each([

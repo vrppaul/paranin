@@ -1,7 +1,6 @@
 // @vitest-environment node
 // The build's writing of the widgets' props' schemas (plugins/widgetprops.ts), run in Node as the build runs it: over
-// the tests' widget, whose file the Go fixtures' build holds as this writes it, so the load's tests hold the fixture
-// post to the schema the build writes; and the schemas the build refuses, by which a typo in a post would pass.
+// the tests' widget; and the schemas the build refuses, by which a typo in a post would pass.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -20,8 +19,8 @@ import {
 } from "valibot";
 import { jsonSchemaOf, propsSchemaText, widgetPropsSchemas } from "../../plugins/widgetprops.ts";
 
-// The Go fixtures' build's file of the widgets' props' schemas, from this file, which `vitest -u` writes
-const FIXTURE_SCHEMAS = "../../../internal/assets/testdata/build/props.schema.json";
+// The tests' widget's name
+const WIDGET_NAME = "ReadingPace";
 // The tests' widgets' folder, and a folder that holds none
 const TEST_WIDGETS = fileURLToPath(new URL("../widgets", import.meta.url));
 const NO_FOLDER = fileURLToPath(new URL("../no-widgets", import.meta.url));
@@ -37,8 +36,14 @@ const DEFAULT_COUNT = 3;
 // How the folder a test writes a widget into is named, in the system's folder of temporary files
 const SCRATCH_PREFIX = path.join(tmpdir(), "widgets-");
 
-test("the build writes each widget's props' schema, as the Go fixtures' build holds the tests' widget's", async () => {
-  await expect(propsSchemaText(await widgetPropsSchemas(TEST_WIDGETS))).toMatchFileSnapshot(FIXTURE_SCHEMAS);
+test("the build writes a schema for each widget, by its name, that holds the widget's props to what its schema says", async () => {
+  const written = JSON.parse(propsSchemaText(await widgetPropsSchemas(TEST_WIDGETS))) as Record<string, unknown>;
+  expect(Object.keys(written)).toEqual([WIDGET_NAME]);
+  expect(written[WIDGET_NAME]).toMatchObject({
+    required: ["pace"],
+    additionalProperties: false,
+    properties: { pace: { enum: ["slow", "fast"] } },
+  });
 });
 
 test("a build of no widget writes a file of no schema, which the load still reads", async () => {

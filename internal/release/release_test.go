@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
@@ -35,33 +34,81 @@ const (
 )
 
 // A site cannot open on a release with a fault in any part, and says each fault: the content's, among them those the
-// check it is handed finds, the build's and the cards'.
+// site's own check finds, the build's and the cards'.
 func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 	cases := []struct {
 		name   string
 		change func(test *testing.T, folders Folders)
-		checks Checks
 		want   string
 	}{
-		{name: "content its check refuses", change: keepFolders, checks: Checks{Content: refusesContent, Cards: passesCards}, want: refusal},
-		{
-			name: "content its check refuses, with no cards' folder", change: cardsLeftOut,
-			checks: Checks{Content: refusesContent, Cards: passesCards}, want: refusal,
-		},
-		{name: "cards their check refuses", change: keepFolders, checks: Checks{Content: passesContent, Cards: refusesCards}, want: refusal},
-		{name: "a faulty build", change: faultyBuild, checks: passing(), want: manifestFile},
-		{name: "a card missing", change: cardLeftOut, checks: passing(), want: cardFile},
-		{name: "a picture linking out of the content's folder", change: pictureLinkedOut, checks: passing(), want: pictureName},
+		{name: "content the site's check refuses", change: linkLeadingNowhere, want: nowhere},
+		{name: "content the site's check refuses, with no cards' folder", change: linkLeadingNowhereWithoutCards, want: nowhere},
+		{name: "a faulty build", change: faultyBuild, want: manifestFile},
+		{name: "a card missing", change: cardLeftOut, want: cardFile},
+		{name: "a picture linking out of the content's folder", change: pictureLinkedOut, want: pictureName},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			if store, err := Open(folders, testCase.checks); store != nil || err == nil || !strings.Contains(err.Error(), testCase.want) {
+			if store, err := Open(folders); store != nil || err == nil || !strings.Contains(err.Error(), testCase.want) {
 				test.Errorf("Open = %v, %v; want no store and a fault naming %q", store, err, testCase.want)
 			}
 		})
 	}
+}
+
+// A post published after the tests' day, which comes out on the clock with no build: its file in the content's folder,
+// its text, and the path it is served at; and the fixture post's path, and its line in the cards' fixture's manifest
+const (
+	laterPostFile   = "posts/coming-soon/post.en.md"
+	laterPostText   = "---\nid: 3\ntitle: Coming soon\ndescription: A post to come.\nstatus: published\npublished: 2026-12-01T09:00+00:00\n---\nIts text.\n"
+	laterPostPath   = "/blog/coming-soon"
+	fixturePostPath = "/blog/reading-slowly"
+	fixturePostCard = `  "/blog/reading-slowly": "page-fixture.png",` + "\n"
+)
+
+// A release is refused where a page a preview shows from the moment it loads on lacks its card, each such page named:
+// a post's, and a post's dated later, which comes out with no build.
+func TestAReleaseLackingACardIsRefused(test *testing.T) {
+	cases := []struct {
+		name   string
+		change func(test *testing.T, folders Folders)
+		want   missingCards
+	}{
+		{name: "every card there", change: keepFolders, want: nil},
+		{name: "a post's card left out", change: postCardLeftOut, want: missingCards{fixturePostPath}},
+		{name: "a post dated later with no card", change: laterPostWritten, want: missingCards{laterPostPath}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folders := fixtureCopies(test)
+			testCase.change(test, folders)
+			_, err := Load(folders, fixturesite.Day())
+			var missing missingCards
+			errors.As(err, &missing)
+			if !slices.Equal(missing, testCase.want) {
+				test.Errorf("the pages lacking a card = %q, want %q", missing, testCase.want)
+			}
+		})
+	}
+}
+
+// keepFolders leaves the fixtures as they are.
+func keepFolders(*testing.T, Folders) {}
+
+// postCardLeftOut takes the fixture post's card out of the cards' manifest.
+//
+//wrapper:a case of the table names the change it writes
+func postCardLeftOut(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Cards, manifestFile, fixturePostCard, "")
+}
+
+// laterPostWritten writes the post published after the tests' day into the content.
+//
+//wrapper:a case of the table names the change it writes
+func laterPostWritten(test *testing.T, folders Folders) {
+	fixtures.WriteIn(test, folders.Content, laterPostFile, laterPostText)
 }
 
 // placedFault is where a content fault stands, in a file at a field or a line, and its kind.
@@ -111,7 +158,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			_, err := Open(folders, passing())
+			_, err := Open(folders)
 			var faults content.Faults
 			if !errors.As(err, &faults) {
 				test.Fatalf("Open = %v, want content faults", err)
@@ -131,7 +178,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 // swapped apart; a good one swaps in the new snapshot.
 func TestTheStoreKeepsTheLastGoodSnapshot(test *testing.T) {
 	folders := fixtureCopies(test)
-	store, err := Open(folders, passing())
+	store, err := Open(folders)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -151,7 +198,7 @@ func TestTheStoreKeepsTheLastGoodSnapshot(test *testing.T) {
 // ask for the store's current one or hand that snapshot in, and a reload brings the next reader a value of the new one.
 func TestADerivedValueIsWorkedOutOnceForEachSnapshot(test *testing.T) {
 	folders := fixtureCopies(test)
-	store, err := Open(folders, passing())
+	store, err := Open(folders)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -172,7 +219,7 @@ func TestADerivedValueIsWorkedOutOnceForEachSnapshot(test *testing.T) {
 // A value derived is held until the moment its work says it lapses at and worked out again from then; one that never
 // lapses is held for as long as its snapshot.
 func TestADerivedValueIsWorkedOutAgainOnceLapsed(test *testing.T) {
-	store, err := Open(fixtureCopies(test), passing())
+	store, err := Open(fixtureCopies(test))
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -194,7 +241,7 @@ func TestADerivedValueIsWorkedOutAgainOnceLapsed(test *testing.T) {
 // until a reload brings another.
 func TestAValueOfTheContentAloneLapsesWithItsSnapshot(test *testing.T) {
 	folders := fixtureCopies(test)
-	store, err := Open(folders, passing())
+	store, err := Open(folders)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -240,40 +287,25 @@ func fixtureCopies(test *testing.T) Folders {
 	}
 }
 
-// What a check a case hands in says where it refuses the content or the cards
-const refusal = "the check refuses it"
+// Where a link a case writes into the fixture post leads: to no page the site serves, which the site's own check
+// refuses; and the words of the post it is written over
+const (
+	nowhere     = "/blog/no-such-post"
+	linkedWords = "A page kept"
+)
 
-// passing are checks that find no fault.
-func passing() Checks {
-	return Checks{Content: passesContent, Cards: passesCards}
-}
-
-// passesContent is a check of the content that finds no fault.
-func passesContent(*content.Snapshot) error {
-	return nil
-}
-
-// passesCards is a check of the cards that finds no fault.
-func passesCards(*content.Snapshot, *assets.Cards) error {
-	return nil
-}
-
-// refusesContent is a check that finds a fault in any content.
+// linkLeadingNowhere writes a link to no page into the fixture post.
 //
-//wrapper:a case of the table names the check it hands the release
-func refusesContent(*content.Snapshot) error {
-	return errors.New(refusal)
+//wrapper:a case of the table names the fault it writes
+func linkLeadingNowhere(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Content, postFile, linkedWords, "[A page]("+nowhere+") kept")
 }
 
-// refusesCards is a check that finds a fault in any cards.
-//
-//wrapper:a case of the table names the check it hands the release
-func refusesCards(*content.Snapshot, *assets.Cards) error {
-	return errors.New(refusal)
+// linkLeadingNowhereWithoutCards writes a link to no page into the fixture post and takes the cards' folder away.
+func linkLeadingNowhereWithoutCards(test *testing.T, folders Folders) {
+	linkLeadingNowhere(test, folders)
+	cardsLeftOut(test, folders)
 }
-
-// keepFolders leaves the fixtures as they are.
-func keepFolders(*testing.T, Folders) {}
 
 // faultyContent leaves the author with no name.
 //

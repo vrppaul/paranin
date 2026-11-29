@@ -112,6 +112,11 @@ func (head Head) CardPage() Page {
 	return whole
 }
 
+// OwnsCard is whether the page of a head has a card of its own, which a preview shows: a tab shows its page's.
+func (head Head) OwnsCard() bool {
+	return head.Previewed() && head.CardPage() == head.Page
+}
+
 // Indexed is whether a search engine may index the page, which then names the address it is known by (docs/SEO.md,
 // What is indexed): every page a preview shows, a post only where the blog's lists name it. Not indexed: the index, a
 // filtered list, a view of the list, and an older version of a post, which a newer stands over, neither with an

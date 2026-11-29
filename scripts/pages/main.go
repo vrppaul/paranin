@@ -26,9 +26,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/release"
@@ -107,15 +105,10 @@ func drawPages(folder string, paths []string) (err error) {
 	return nil
 }
 
-// fixtureServer is the site's server over a release of the fixture folders, its content held to the fixture's day and
-// its cards to nothing.
+// fixtureServer is the site's server over a release of the fixture folders.
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
-	checks := release.Checks{
-		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, fixturesite.Day()) },
-		Cards:   func(*content.Snapshot, *assets.Cards) error { return nil },
-	}
-	store, err := release.Open(folders, checks)
+	store, err := release.Open(folders)
 	if err != nil {
 		return nil, fmt.Errorf("open the release: %w", err)
 	}

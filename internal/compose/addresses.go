@@ -38,21 +38,30 @@ const (
 	anchorJoint       = ", "
 )
 
-// Check holds a snapshot to what only its whole site knows, in every language, at each moment from now on it changes:
-// no two pages at one address, and no link inside it to nowhere, a draft's as its author reads the site once every
-// post that comes later is out.
-func Check(snapshot *content.Snapshot, now time.Time) error {
+// Sites are two of the sites a check composes of a snapshot for the public, kept so no one composes them again: the
+// site at the moment the check reads from, and the site once the last post dated later than then is out. No post
+// leaves the site as time passes, so the second holds every page the public reads from that moment on.
+type Sites struct {
+	At      Site
+	Settled Site
+}
+
+// Check holds a snapshot, as Prepare read it, to what only its whole site knows, in every language, at each moment from
+// now on it changes: no two pages at one address, and no link inside it to nowhere, a draft's as its author reads the
+// site once every post that comes later is out. It hands back the public's site now and once settled.
+func Check(prepared *Prepared, now time.Time) (Sites, error) {
 	public := Audience{At: now, Drafts: false}
-	posts := allPosts(snapshot)
+	posts := allPosts(prepared.snapshot)
 	changes, later := public.changes(posts), laterPosts(posts, public)
 	faults := content.Faults{}
-	prepared := Prepare(snapshot)
+	publicSites := make([]Site, 0, len(changes))
 	for _, moment := range changes {
 		site := SiteOf(prepared, Audience{At: moment, Drafts: false})
 		reached := destinationsOf(site, later)
 		for _, blog := range site.Blogs() {
 			faults = append(faults, reached.linksLeadingNowhere(blog.postsServed)...)
 		}
+		publicSites = append(publicSites, site)
 	}
 	// the author's site once every post that comes later is out holds the most pages
 	authorsSite := SiteOf(prepared, Audience{At: changes[len(changes)-1], Drafts: true})
@@ -66,7 +75,8 @@ func Check(snapshot *content.Snapshot, now time.Time) error {
 		slices.SortFunc(faults, byPlace)
 		linkFaults = slices.Compact(faults)
 	}
-	return errors.Join(sharedAddresses(heads), linkFaults)
+	checked := Sites{At: publicSites[0], Settled: publicSites[len(publicSites)-1]}
+	return checked, errors.Join(sharedAddresses(heads), linkFaults)
 }
 
 // AddressClash is an address more than one page of the site takes, in any format, as routes writes it, and the title

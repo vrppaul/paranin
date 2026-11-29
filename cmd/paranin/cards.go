@@ -115,14 +115,15 @@ func (drawing cardDrawing) watch(stopping context.Context, changes <-chan struct
 // be drawn.
 func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, error) {
 	loaded, err := release.ReadFolder(drawing.content, content.Load)
-	if err == nil {
-		err = compose.Check(loaded, moment)
-	}
 	if err != nil {
 		return 0, err //nolint:wrapcheck // the content's faults, printed one a line as they come
 	}
+	settled, err := settledCards(loaded, moment)
+	if err != nil {
+		return 0, err
+	}
 	drawn := []drawnCard{}
-	for _, owned := range settledCards(loaded, moment) {
+	for _, owned := range settled {
 		picture, err := drawing.drawer.Draw(ctx, owned.Facts)
 		if err != nil {
 			return 0, fmt.Errorf("draw the card of %q: %w", owned.Path, err)
@@ -134,10 +135,13 @@ func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, err
 
 // settledCards are the cards of every page a preview shows from a moment on, now or as a post dated later comes out:
 // those of the site the public reads once the last such post is out, which holds every page it reads before (ADR-0005).
-// A draft has none.
-func settledCards(loaded *content.Snapshot, moment time.Time) []card.Card {
-	audience := compose.Audience{At: compose.LastChange(loaded, moment), Drafts: false}
-	return card.CardsOf(compose.SiteOf(compose.Prepare(loaded), audience))
+// A draft has none. Content the site's own check refuses has none either: its faults instead.
+func settledCards(loaded *content.Snapshot, moment time.Time) ([]card.Card, error) {
+	sites, err := compose.Check(compose.Prepare(loaded), moment)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // the content's faults, printed one a line as they come
+	}
+	return card.CardsOf(sites.Settled), nil
 }
 
 // drawnCard is a page's card as drawn: the path its page is served at, and the picture.
@@ -233,50 +237,4 @@ func removeStale(root *os.Root, held []string, names assets.CardNames) error {
 		}
 	}
 	return errors.Join(faults...)
-}
-
-// releaseChecks are what a release is held to beyond each part's own load: its content to the site's own check, and
-// its cards to one for every page a preview shows, now or as a post dated later comes out, each from the moment it is
-// loaded on.
-func releaseChecks() release.Checks {
-	return release.Checks{Content: checkedNow, Cards: cardsCheckedNow}
-}
-
-// cardsCheckedNow holds a release's cards to one for every page a preview shows from the moment they are loaded on.
-//
-//wrapper:reads the clock as each load is checked, which the check takes as a value
-func cardsCheckedNow(loaded *content.Snapshot, cards *assets.Cards) error {
-	return missingCardsOf(loaded, cards, time.Now())
-}
-
-// missingCards are the pages a preview shows, by the path each is served at, whose card a release lacks.
-type missingCards []string
-
-// How a page with no card is refused, the page quoted, and the faults' separator
-const (
-	missingCardProblem = "%q has no card: paranin cards draws them"
-	missingCardJoint   = "\n"
-)
-
-func (missing missingCards) Error() string {
-	lines := make([]string, 0, len(missing))
-	for _, path := range missing {
-		lines = append(lines, fmt.Sprintf(missingCardProblem, path))
-	}
-	return strings.Join(lines, missingCardJoint)
-}
-
-// missingCardsOf are the pages a preview shows from a moment on whose card a release's cards lack; none where they hold
-// every one.
-func missingCardsOf(loaded *content.Snapshot, cards *assets.Cards, moment time.Time) error {
-	missing := missingCards{}
-	for _, owned := range settledCards(loaded, moment) {
-		if _, found := cards.NameOf(owned.Path); !found {
-			missing = append(missing, owned.Path)
-		}
-	}
-	if len(missing) > 0 {
-		return missing
-	}
-	return nil
 }

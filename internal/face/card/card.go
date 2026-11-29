@@ -94,7 +94,7 @@ func CardsOf(site compose.Site) []Card {
 // shows its page's, or a page no preview shows. exhaustive holds the switch to every kind of page.
 func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 	head := composed.Head
-	if head.CardPage() != head.Page {
+	if !head.OwnsCard() {
 		return nil, false
 	}
 	frame := writer.frames[head.Page.Translation]

@@ -85,7 +85,8 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 				test.Fatalf("load the fixture changed: %v", err)
 			}
 			var clashes AddressClashes
-			errors.As(Check(snapshot, fixturesite.Day()), &clashes)
+			_, err = Check(Prepare(snapshot), fixturesite.Day())
+			errors.As(err, &clashes)
 			paths := []string{}
 			for _, clash := range clashes {
 				paths = append(paths, clash.Path)
@@ -167,7 +168,8 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 				test.Fatalf("load the fixture with the body %q: %v", testCase.body, err)
 			}
 			var faults content.Faults
-			errors.As(Check(snapshot, fixturesite.Day()), &faults)
+			_, err = Check(Prepare(snapshot), fixturesite.Day())
+			errors.As(err, &faults)
 			got := []faultSpot{}
 			for _, fault := range faults {
 				got = append(got, faultSpot{file: fault.File, line: fault.Line, kind: fault.Kind})

@@ -212,30 +212,25 @@ linters:
             - "**/internal/look/**"
             - "**/internal/assets/**"
             - "**/internal/routes/**"
-            - "**/internal/release/**"
           deny:
             - pkg: github.com/vrppaul/paranin/internal/letter
               desc: a letter's model builds on content, never the other way
-        # A release holds the content and the build as one snapshot for the hosts; compose, routes and the inbox
-        # stand beside it on the foundation, and none of them needs another
-        release-beside-composition:
+        # A release holds each snapshot to what only the composed site knows, so it builds on compose and routes; the
+        # inbox stands beside it, and neither needs the other
+        release-beside-the-inbox:
           files:
             - "**/internal/release/**"
           deny:
-            - pkg: github.com/vrppaul/paranin/internal/compose
-              desc: &release-beside a release stands beside compose, routes and the inbox; the hosts bring them together
-            - pkg: github.com/vrppaul/paranin/internal/routes
-              desc: *release-beside
             - pkg: github.com/vrppaul/paranin/internal/inbox
-              desc: *release-beside
-        beside-the-release:
+              desc: a release stands beside the inbox; the composition root brings them together
+        release-over-composition:
           files:
             - "**/internal/compose/**"
             - "**/internal/routes/**"
             - "**/internal/inbox/**"
           deny:
             - pkg: github.com/vrppaul/paranin/internal/release
-              desc: *release-beside
+              desc: a release builds on compose and routes and stands beside the inbox, never the other way
         compose-over-routes:
           files:
             - "**/internal/routes/**"

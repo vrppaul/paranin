@@ -14,9 +14,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -90,6 +88,11 @@ const (
 	comingAddress    = "https://example.test/blog/coming"
 	comingIn         = time.Hour
 )
+
+// The paths the posts a test adds are served at, each of which a release holds to its card
+func addedPostPaths() []string {
+	return []string{"/blog/added", "/blog/other", "/blog/coming"}
+}
 
 // How many submissions and log records a test keeps, more than any test makes
 const keptPerTest = 16
@@ -170,13 +173,8 @@ func (site notifiedSite) reload(test *testing.T) {
 func notify(test *testing.T, toldAt endpoint, start func(test *testing.T, folder string)) notifiedSite {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
-	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
-	checks := release.Checks{
-		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, time.Now()) },
-		// a post a test adds has no card in the cards' fixture, which no test here reads
-		Cards: func(*content.Snapshot, *assets.Cards) error { return nil },
-	}
-	store, err := release.Open(folders, checks)
+	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsWith(test, addedPostPaths()...)}
+	store, err := release.Open(folders)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}

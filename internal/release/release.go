@@ -1,8 +1,8 @@
 // Package release holds what the site serves: a release's content, its front-end build and its pages' cards, loaded
 // together and held as one snapshot that nothing changes after, which a store swaps whole (docs/ARCHITECTURE.md,
 // ADR-0003, ADR-0004, ADR-0005). A page names the files of the build it was drawn with, so the parts are never swapped
-// apart: a load that fails in any keeps all as they were. The content and the cards are held, beside their own loads,
-// to checks the composition root hands in from the parts over a release, which it knows nothing of. What a host
+// apart: a load that fails in any keeps all as they were. Beside each part's own load, a release holds its content to
+// the site's own check and its cards to every page a preview shows, which only a composed site knows. What a host
 // draws from a snapshot is worked out once for each, and again once what it drew lapses (Derived). Watch looks at
 // folders in a goroutine of its own, until its context ends, and says when they changed and held still, for whoever
 // reloads or draws again (watch.go). A folder on disk is read so no read leaves it (ReadFolder).
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 )
 
@@ -54,31 +55,22 @@ type Snapshot struct {
 	Cards   *assets.Cards
 }
 
-// Checks are what the parts over a release hold it to beyond each part's own load, which the composition root hands
-// in, since a release knows nothing of them. Each hands back the faults it finds, none where it finds none.
-type Checks struct {
-	// Content holds the content, as soon as it loads, to no two of its pages sharing an address, and to each link of a
-	// post inside the site leading to a page and, where it names one, a section of it
-	Content func(*content.Snapshot) error
-	// Cards holds the cards, once they and the content load, to one for every page a preview shows, now or as a post
-	// dated later comes out
-	Cards func(*content.Snapshot, *assets.Cards) error
-}
-
-// Load reads the three parts of a release and checks each whole, the content by its check too: a snapshot, or every
-// fault of any part. Once all load, it holds them together: a snapshot, or the faults of every page whose card the
-// cards lack, and of every widget a post shows whose code the build lacks or whose props its schema refuses.
-func Load(folders Folders, checks Checks) (*Snapshot, error) {
+// Load reads the three parts of a release and checks each whole, the content by the site's own check too
+// (compose.Check), from a moment on: a snapshot, or every fault of any part. Once all load, it holds them together: a
+// snapshot, or the faults of every page a preview shows from the moment on whose card the cards lack, and of every
+// widget a post shows whose code the build lacks or whose props its schema refuses.
+func Load(folders Folders, moment time.Time) (*Snapshot, error) {
 	loaded, contentErr := ReadFolder(folders.Content, content.Load)
+	var sites compose.Sites
 	if contentErr == nil {
-		contentErr = checks.Content(loaded)
+		sites, contentErr = compose.Check(compose.Prepare(loaded), moment)
 	}
 	build, buildErr := ReadFolder(folders.Build, assets.Load)
 	cards, cardsErr := ReadFolder(folders.Cards, assets.LoadCards)
 	if err := errors.Join(contentErr, buildErr, cardsErr); err != nil {
 		return nil, err
 	}
-	if err := errors.Join(checks.Cards(loaded, cards), widgetFaults(loaded, build)); err != nil {
+	if err := errors.Join(missingCardsOf(sites.Settled, cards), widgetFaults(loaded, build)); err != nil {
 		return nil, err
 	}
 	return &Snapshot{Content: loaded, Build: build, Cards: cards}, nil
@@ -127,16 +119,14 @@ func shownWidgets(loaded *content.Snapshot) []content.ShownWidget {
 // reader sees the old one or the new one, never one half loaded; a load that fails leaves the old in place.
 type Store struct {
 	folders Folders
-	checks  Checks
 	current atomic.Pointer[Snapshot]
 	// reloading lets one load run at a time, so an older read never lands after a newer one
 	reloading sync.Mutex
 }
 
-// Open loads the folders for the first time, held to the checks at each load; a site cannot start on a release that
-// does not load.
-func Open(folders Folders, checks Checks) (*Store, error) {
-	store := &Store{folders: folders, checks: checks, current: atomic.Pointer[Snapshot]{}, reloading: sync.Mutex{}}
+// Open loads the folders for the first time; a site cannot start on a release that does not load.
+func Open(folders Folders) (*Store, error) {
+	store := &Store{folders: folders, current: atomic.Pointer[Snapshot]{}, reloading: sync.Mutex{}}
 	if err := store.Reload(); err != nil {
 		return nil, err
 	}
@@ -153,7 +143,7 @@ func (store *Store) Current() *Snapshot {
 func (store *Store) Reload() error {
 	store.reloading.Lock()
 	defer store.reloading.Unlock()
-	snapshot, err := Load(store.folders, store.checks)
+	snapshot, err := Load(store.folders, time.Now())
 	if err != nil {
 		return err
 	}

@@ -47,13 +47,14 @@ func TestEveryPageThatWillShowAPreviewHasACard(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 			testCase.change(test, folder)
+			settled, err := settledCards(fixtures.LoadedFrom(test, folder), fixturesite.Day())
 			got := []string{}
-			for _, owned := range settledCards(fixtures.LoadedFrom(test, folder), fixturesite.Day()) {
+			for _, owned := range settled {
 				got = append(got, owned.Path)
 			}
 			slices.Sort(got)
-			if !slices.Equal(got, testCase.want) {
-				test.Errorf("the pages with cards = %q, want %q", got, testCase.want)
+			if err != nil || !slices.Equal(got, testCase.want) {
+				test.Errorf("the pages with cards = %q, %v; want %q, no fault", got, err, testCase.want)
 			}
 		})
 	}
@@ -205,50 +206,6 @@ func folderFiles(test *testing.T, folder string) []string {
 	return names
 }
 
-// The page of the fixture's post, by the path it is served at, and its line in the cards' fixture's manifest
-const (
-	fixturePostPath = "/blog/reading-slowly"
-	fixturePostCard = `  "/blog/reading-slowly": "page-fixture.png",` + "\n"
-)
-
-// A release is refused where a page a preview shows from the moment it loads on lacks its card, each such page named:
-// a post's, and a post's dated later, which comes out with no build.
-func TestAReleaseLackingACardIsRefused(test *testing.T) {
-	cases := []struct {
-		name         string
-		changeCards  func(test *testing.T, folder string)
-		changeOthers func(test *testing.T, folder string)
-		want         missingCards
-	}{
-		{name: "every card there", changeCards: fixtures.KeepFolder, changeOthers: fixtures.KeepFolder, want: nil},
-		{name: "a post's card left out", changeCards: leavePostCardOut, changeOthers: fixtures.KeepFolder, want: missingCards{fixturePostPath}},
-		{name: "a post dated later with no card", changeCards: fixtures.KeepFolder, changeOthers: writeLaterPost, want: missingCards{laterPostPath}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			contentFolder, cardsFolder := fixtures.Copy(test, fixtures.ContentFolder(test)), fixtures.Copy(test, fixtures.CardsFolder(test))
-			testCase.changeOthers(test, contentFolder)
-			testCase.changeCards(test, cardsFolder)
-			cards, err := assets.LoadCards(os.DirFS(cardsFolder))
-			if err != nil {
-				test.Fatalf("LoadCards = %v, want the cards", err)
-			}
-			var missing missingCards
-			errors.As(missingCardsOf(fixtures.LoadedFrom(test, contentFolder), cards, fixturesite.Day()), &missing)
-			if !slices.Equal(missing, testCase.want) {
-				test.Errorf("the pages lacking a card = %q, want %q", missing, testCase.want)
-			}
-		})
-	}
-}
-
-// leavePostCardOut takes the fixture post's card out of the cards' manifest.
-//
-//wrapper:a case of the table names the change it writes
-func leavePostCardOut(test *testing.T, folder string) {
-	fixtures.ReplaceIn(test, folder, assets.CardsManifest, fixturePostCard, "")
-}
-
 // The cards drawn over the fixture content, by the Typst found on the path, are the cards a release of it takes.
 func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
@@ -257,7 +214,7 @@ func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	if err != nil {
 		test.Fatalf("draw = %v, want the cards drawn", err)
 	}
-	if _, err := release.Load(folders, releaseChecks()); drawn != len(fixtureCardPaths()) || err != nil {
+	if _, err := release.Load(folders, fixturesite.Day()); drawn != len(fixtureCardPaths()) || err != nil {
 		test.Errorf("drew %d cards, and a release of them loads with %v; want %d, and no fault", drawn, err, len(fixtureCardPaths()))
 	}
 }

@@ -267,7 +267,7 @@ func commandOf(arguments []string) string {
 func check(contentFolder string, warned io.Writer) int {
 	loaded, err := release.ReadFolder(contentFolder, content.Load)
 	if err == nil {
-		err = checkedNow(loaded)
+		_, err = compose.Check(compose.Prepare(loaded), time.Now())
 	}
 	if err == nil {
 		warn(warned, loaded.Warnings, contentFolder)
@@ -278,7 +278,7 @@ func check(contentFolder string, warned io.Writer) int {
 // checkRelease loads a release's folders as the site would, printing to warned what its content warns of where it
 // loads.
 func checkRelease(folders release.Folders, warned io.Writer) int {
-	loaded, err := release.Load(folders, releaseChecks())
+	loaded, err := release.Load(folders, time.Now())
 	if err == nil {
 		warn(warned, loaded.Content.Warnings, folders.Content)
 	}
@@ -292,13 +292,6 @@ func warn(warned io.Writer, warnings content.Faults, contentFolder string) {
 		// a warning that cannot be printed changes nothing the check decides
 		_, _ = fmt.Fprintf(warned, warningsFormat, strconv.Quote(contentFolder), warnings)
 	}
-}
-
-// checkedNow holds content to the site's own check, from the moment it is loaded on.
-//
-//wrapper:reads the clock as each load is checked, which the check takes as a value
-func checkedNow(loaded *content.Snapshot) error {
-	return compose.Check(loaded, time.Now()) //nolint:wrapcheck // the content's faults, printed one a line as they come
 }
 
 // postAsked is the post revise is asked of: the content folder, and the post's page, in the language asked.
@@ -468,7 +461,7 @@ func serve(asked servingAsked) int {
 	folders := asked.folders
 	// The watch looks before the first load, so a change made while the site starts is a change it sees
 	changes := release.Watch(stopping, folders.Paths(), lookInterval)
-	store, err := release.Open(folders, releaseChecks())
+	store, err := release.Open(folders)
 	if err != nil {
 		return refused(err, folders.Paths()...)
 	}

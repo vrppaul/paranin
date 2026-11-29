@@ -21,9 +21,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	gossh "golang.org/x/crypto/ssh"
 
-	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -784,12 +782,7 @@ func fixtureSettings(test *testing.T, drafts bool) Settings {
 // newServer is a server of the fixture, not yet serving, under settings.
 func newServer(test *testing.T, logger *slog.Logger, settings Settings) *Server {
 	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
-	checks := release.Checks{
-		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, time.Now()) },
-		// a session draws no card, so the cards' fixture is held to nothing here
-		Cards: func(*content.Snapshot, *assets.Cards) error { return nil },
-	}
-	store, err := release.Open(folders, checks)
+	store, err := release.Open(folders)
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}

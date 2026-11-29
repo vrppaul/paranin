@@ -18,9 +18,7 @@ import (
 
 	"golang.org/x/net/html"
 
-	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/compose"
-	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -914,6 +912,7 @@ func TestAReloadReachesTheNextRequest(test *testing.T) {
 // and its file
 const (
 	comingPostFile = "posts/coming/post.en.md"
+	comingPostPath = "/blog/coming"
 	comingPostText = "---\nid: 3\ntitle: Coming\ndescription: About what comes.\nstatus: published\npublished: 2000-01-01T01:00+00:00\n---\nIts text.\n"
 	comingIn       = time.Hour
 )
@@ -1048,15 +1047,11 @@ func unlistedPostServer(test *testing.T) *Server {
 	return serverOf(fixtureStore(test, folder), false)
 }
 
-// fixtureStore is a store of a release of the content in a folder, the build's fixture and the cards'.
+// fixtureStore is a store of a release of the content in a folder, the build's fixture and the cards', with a card for
+// each post a test here adds.
 func fixtureStore(test *testing.T, folder string) *release.Store {
-	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
-	checks := release.Checks{
-		Content: func(loaded *content.Snapshot) error { return compose.Check(loaded, time.Now()) },
-		// a post a test adds has no card in the cards' fixture, which no test here reads of that post
-		Cards: func(*content.Snapshot, *assets.Cards) error { return nil },
-	}
-	store, err := release.Open(folders, checks)
+	cards := fixtures.CardsWith(test, comingPostPath, unlistedPostPath)
+	store, err := release.Open(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: cards})
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}

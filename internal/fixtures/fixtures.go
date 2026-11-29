@@ -5,6 +5,7 @@ package fixtures
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -47,6 +48,34 @@ func BuildFolder(test *testing.T) string {
 // share; and a file the manifest names not.
 func CardsFolder(test *testing.T) string {
 	return filepath.Join(moduleRoot(test), fixturesite.CardsFolder)
+}
+
+// The page whose card in the cards' fixture CardsWith names for every page it adds
+const sharedCardPage = "/blog"
+
+// CardsWith is a copy of the cards' fixture whose manifest names a card for each page too, by the path it is served at:
+// the pages of the posts a test adds, which a release holds to their cards.
+func CardsWith(test *testing.T, paths ...string) string {
+	test.Helper()
+	folder := Copy(test, CardsFolder(test))
+	root := openFolder(test, folder)
+	written, err := root.ReadFile(assets.CardsManifest)
+	if err != nil {
+		test.Fatalf("read the cards' manifest: %v", err)
+	}
+	names := assets.CardNames{}
+	if err := json.Unmarshal(written, &names); err != nil {
+		test.Fatalf("decode the cards' manifest: %v", err)
+	}
+	for _, path := range paths {
+		names[path] = names[sharedCardPage]
+	}
+	manifest, err := json.Marshal(names)
+	if err != nil {
+		test.Fatalf("write the cards' manifest: %v", err)
+	}
+	writeAt(test, root, assets.CardsManifest, string(manifest))
+	return folder
 }
 
 // InModule is a path from the module's root made whole, for a test that reads a folder of the repository itself, as the

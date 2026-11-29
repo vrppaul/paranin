@@ -18,8 +18,8 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// Atom's namespace, which a feed's every element is in; the relations a feed's links name, its own address and the
-// page a person reads; what a test's body writes round a post's slug; and how many of an element RFC 4287 asks for
+// Atom's namespace, the link relations, the markup the stub body writes round a slug, and how many of each required
+// element RFC 4287 asks for.
 const (
 	atomSpace           = "http://www.w3.org/2005/Atom"
 	toItself            = "self"
@@ -29,7 +29,7 @@ const (
 	expectedSingleValue = 1
 )
 
-// What a case moves: the site's address, and the fixture post's folder, with the series naming it
+// The fixture files and values a case moves: the site's address, and a post's folder with the series naming it.
 const (
 	profileFile       = "profile.yaml"
 	fixtureBase       = "base_url: https://example.test"
@@ -40,14 +40,14 @@ const (
 	fixtureSeriesFile = "series/reading.yaml"
 )
 
-// bodyStub writes a post's body as a test reads it: its slug among markup, which the feed must carry as text.
+// bodyStub writes a body of its slug among markup, which the feed must carry as text.
 type bodyStub struct{}
 
 func (bodyStub) Body(post document.Document) string {
 	return bodyOpening + post.Head.Page.Slug + bodyClosing
 }
 
-// readFeed is a feed as RFC 4287 reads it, each element a list so a test counts how many there are.
+// readFeed reads a feed, each element a list so a test can count them.
 type readFeed struct {
 	XMLName  xml.Name     `xml:"feed"`
 	IDs      []string     `xml:"id"`
@@ -59,18 +59,18 @@ type readFeed struct {
 	Language string       `xml:"http://www.w3.org/XML/1998/namespace lang,attr"`
 }
 
-// readPerson is a feed's author as RFC 4287 reads one: a name.
+// readPerson reads a feed's author.
 type readPerson struct {
 	Names []string `xml:"name"`
 }
 
-// readLink is a link of a feed or an entry: its relation and its address.
+// readLink reads a link of a feed or an entry.
 type readLink struct {
 	Relation string `xml:"rel,attr"`
 	Address  string `xml:"href,attr"`
 }
 
-// readEntry is an entry as RFC 4287 reads it.
+// readEntry reads an entry.
 type readEntry struct {
 	IDs     []string   `xml:"id"`
 	Titles  []string   `xml:"title"`
@@ -79,8 +79,8 @@ type readEntry struct {
 	Content string     `xml:"content"`
 }
 
-// A feed holds the posts it is made of, in their order, each an entry with its title, its page's whole address and its
-// body, which the feed carries as text, markup and all; and links to itself and to the page it is of.
+// A feed holds its posts in order, each an entry with a title, the whole address of its page and its body as text,
+// markup and all; and it links to itself and to its page.
 func TestEveryFeedHoldsItsPostsInOrderEachLinkedToItsPage(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := fixtures.Site(snapshot)
@@ -114,9 +114,8 @@ func TestEveryFeedHoldsItsPostsInOrderEachLinkedToItsPage(test *testing.T) {
 	}
 }
 
-// Every feed keeps to what RFC 4287 requires of one, as a validator would hold it: its root a feed in Atom's
-// namespace, in a language; one id, one title and one moment it was updated, an author named, and a link to itself;
-// and in each entry one id, one title and one moment, and a link to the page a person reads it on.
+// Every feed has what RFC 4287 requires: a root feed in Atom's namespace with a language, one id, title and update
+// time, an author and a link to itself; each entry has one id, title and moment, and a link to its page.
 func TestEveryFeedKeepsToAtom(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	for _, feed := range feedsOf(snapshot) {
@@ -136,8 +135,8 @@ func TestEveryFeedKeepsToAtom(test *testing.T) {
 	}
 }
 
-// A feed and its posts keep their names wherever they move, the site's address and a post's folder, so a reader never
-// shows a post as new: the blog's feed of the site moved names itself and its posts as the fixture's does.
+// Feed and post ids stay the same when the site's address and a post's folder move, so a reader never shows a post as
+// new.
 func TestAFeedAndItsPostsKeepTheirNamesWhereverTheyMove(test *testing.T) {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.ReplaceIn(test, folder, profileFile, fixtureBase, movedBase)
@@ -151,12 +150,12 @@ func TestAFeedAndItsPostsKeepTheirNamesWhereverTheyMove(test *testing.T) {
 	}
 }
 
-// feedsOf are the feeds of a snapshot's site as the public reads it on the tests' day: the blog's, and its series'.
+// feedsOf returns the blog's feed and its series' feeds as the public sees them on the tests' day.
 func feedsOf(snapshot *content.Snapshot) []compose.Feed {
 	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Feeds
 }
 
-// namesOf are the ids of the blog's feed of a snapshot's site, its own and then its posts'.
+// namesOf returns the id of the blog's feed, then those of its posts.
 func namesOf(test *testing.T, snapshot *content.Snapshot) []string {
 	read := readAtom(test, Atom(feedsOf(snapshot)[0], fixtures.Site(snapshot), bodyStub{}))
 	names := read.IDs
@@ -166,7 +165,7 @@ func namesOf(test *testing.T, snapshot *content.Snapshot) []string {
 	return names
 }
 
-// readAtom is a feed's text as RFC 4287 reads it.
+// readAtom reads a feed's text.
 func readAtom(test *testing.T, written string) readFeed {
 	test.Helper()
 	var read readFeed
@@ -176,7 +175,7 @@ func readAtom(test *testing.T, written string) readFeed {
 	return read
 }
 
-// oneMoment is whether a list holds one moment, as RFC 3339 writes it.
+// oneMoment reports whether the list holds exactly one RFC 3339 time.
 func oneMoment(moments []string) bool {
 	if len(moments) != expectedSingleValue {
 		return false
@@ -185,7 +184,7 @@ func oneMoment(moments []string) bool {
 	return err == nil
 }
 
-// linksTo is whether links hold one of a relation, to an address.
+// linksTo reports whether a link of the relation has an address.
 func linksTo(links []readLink, relation string) bool {
 	for _, link := range links {
 		if link.Relation == relation && link.Address != "" {
@@ -195,7 +194,7 @@ func linksTo(links []readLink, relation string) bool {
 	return false
 }
 
-// readSitemap is a sitemap as sitemaps.org reads one: each page's whole address and the day its text changed.
+// readSitemap reads a sitemap: each page's address and the day its text changed.
 type readSitemap struct {
 	Pages []struct {
 		Address string `xml:"loc"`
@@ -203,8 +202,8 @@ type readSitemap struct {
 	} `xml:"url"`
 }
 
-// A sitemap lists the pages a search engine may index, each by its whole address and the day its text changed, and no
-// page it may not: not an older version of a post, nor a list filtered by a tag.
+// A sitemap lists the pages a search engine may index, each with its whole address and the day its text changed, and
+// no other: not an older version of a post, nor a list filtered by a tag.
 func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	site := fixtures.Site(snapshot)
@@ -244,7 +243,7 @@ func TestTheSitemapListsTheIndexedPagesAlone(test *testing.T) {
 	}
 }
 
-// robots.txt names the sitemap, by its whole address, and the index for a language model, by its whole address.
+// robots.txt names the sitemap and the index by whole address.
 func TestRobotsNamesTheSitemapAndTheIndex(test *testing.T) {
 	site := fixtures.Site(fixtures.LoadedContent(test))
 	written := Robots(site)

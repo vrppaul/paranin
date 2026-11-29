@@ -102,6 +102,43 @@ type Problem struct {
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
 type Problems []Problem
 
+// Bracket is one step of the salary offered: a Salary's low and high ends, a zero high end being open as Salary says.
+type Bracket struct {
+	Low  int
+	High int
+}
+
+// Offer is what the form offers, which a letter is held to.
+type Offer struct {
+	About       []string
+	SalaryAbout string
+	Brackets    []Bracket
+	Currencies  []string
+	Period      string
+}
+
+// OfferOf is what the profile's contact offers, the salary's range in steps.
+func OfferOf(contact content.Contact) Offer {
+	salary := contact.Salary
+	return Offer{
+		About: contact.About, SalaryAbout: salary.For, Brackets: bracketsOf(salary),
+		Currencies: salary.Currencies, Period: salary.Period,
+	}
+}
+
+// bracketsOf are the steps a salary's range is offered in, lowest first: content.ClosedBrackets of equal width from
+// its minimum to its soft maximum, and one open past it.
+func bracketsOf(salary content.Salary) []Bracket {
+	span := salary.SoftMax - salary.Min
+	brackets := make([]Bracket, 0, content.ClosedBrackets+1)
+	for step := range content.ClosedBrackets {
+		low := salary.Min + span*step/content.ClosedBrackets
+		high := salary.Min + span*(step+1)/content.ClosedBrackets
+		brackets = append(brackets, Bracket{Low: low, High: high})
+	}
+	return append(brackets, Bracket{Low: salary.SoftMax, High: 0})
+}
+
 // All are the fields of a letter in the order it reads them, so an adapter writes a letter by walking them through a
 // switch that names each: a field added is a fault of every adapter that does not say what it does with it.
 func All() []Field {
@@ -189,14 +226,14 @@ func (letter *Letter) UnmarshalJSON(encoded []byte) error {
 }
 
 // Read is the letter of the fields a face hands over, each trimmed, and what is wrong with it, held to what the
-// profile's contact offers. A host hands an inbox a letter only where nothing is.
-func Read(fields Fields, contact content.Contact) (Letter, Problems) {
+// offer holds it to. A host hands an inbox a letter only where nothing is.
+func Read(fields Fields, offer Offer) (Letter, Problems) {
 	problems := Problems{}
 	fields = cleanedFields(fields)
 	problems.checkMail(fields.Mail)
 	problems.checkName(fields.Name)
-	problems.checkAbout(fields.About, contact.About)
-	salary := problems.salaryOf(fields.Salary, fields.Currency, fields.About, contact.Salary)
+	problems.checkAbout(fields.About, offer.About)
+	salary := problems.salaryOf(fields.Salary, fields.Currency, fields.About, offer)
 	problems.checkMessage(fields.Message)
 	letter := Letter{facts: facts{
 		Source: fields.Source, Mail: fields.Mail, Name: fields.Name, About: fields.About, Salary: salary,
@@ -287,33 +324,33 @@ func refusedInMessage(character rune) bool {
 // salaryOf is the salary a letter asks for, of the bracket chosen by its low end and a currency offered, and only of a
 // letter about what the salary is asked for; none where none is chosen, and none where it has a problem. A currency
 // comes with a salary alone, and is passed over without one, as a form that offers both sends it.
-func (problems *Problems) salaryOf(low, currency, about string, offered content.Salary) *Salary {
+func (problems *Problems) salaryOf(low, currency, about string, offer Offer) *Salary {
 	if low == "" {
 		return nil
 	}
-	if about != offered.For {
+	if about != offer.SalaryAbout {
 		problems.add(FieldSalary, NotAChoice)
 		return nil
 	}
-	bracket, isKnown := problems.bracketOf(low, offered.Brackets)
-	isOffered := problems.checkCurrency(currency, offered.Currencies)
+	bracket, isKnown := problems.bracketOf(low, offer.Brackets)
+	isOffered := problems.checkCurrency(currency, offer.Currencies)
 	if !isKnown || !isOffered {
 		return nil
 	}
-	return &Salary{Low: bracket.Low, High: bracket.High, Currency: currency, Period: offered.Period}
+	return &Salary{Low: bracket.Low, High: bracket.High, Currency: currency, Period: offer.Period}
 }
 
 // bracketOf is the bracket whose low end is written, and whether there is one.
-func (problems *Problems) bracketOf(low string, brackets []content.Bracket) (content.Bracket, bool) {
+func (problems *Problems) bracketOf(low string, brackets []Bracket) (Bracket, bool) {
 	value, err := strconv.Atoi(low)
 	if err != nil {
 		problems.add(FieldSalary, Malformed)
-		return content.Bracket{Low: 0, High: 0}, false
+		return Bracket{Low: 0, High: 0}, false
 	}
-	place := slices.IndexFunc(brackets, func(bracket content.Bracket) bool { return bracket.Low == value })
+	place := slices.IndexFunc(brackets, func(bracket Bracket) bool { return bracket.Low == value })
 	if place < 0 {
 		problems.add(FieldSalary, NotAChoice)
-		return content.Bracket{Low: 0, High: 0}, false
+		return Bracket{Low: 0, High: 0}, false
 	}
 	return brackets[place], true
 }

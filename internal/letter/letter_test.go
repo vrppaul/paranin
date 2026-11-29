@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,13 +26,13 @@ const (
 	fixtureMessage = "We have a role for you."
 )
 
-// contactOf is the contact the fixture profile offers.
-func contactOf(test *testing.T) content.Contact {
+// offerOf is what the fixture profile's contact offers.
+func offerOf(test *testing.T) Offer {
 	snapshot, err := content.Load(os.DirFS(fixtures.ContentFolder(test)))
 	if err != nil {
 		test.Fatalf("load the fixture content: %v", err)
 	}
-	return snapshot.Profile.Contact
+	return OfferOf(snapshot.Profile.Contact)
 }
 
 // fieldsOfARole are the fields of a letter about a role that reads, its salary in the second bracket.
@@ -102,12 +103,12 @@ func TestReadingNamesEachFieldThatDoesNotRead(test *testing.T) {
 			},
 		},
 	}
-	contact := contactOf(test)
+	offer := offerOf(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			fields := fieldsOfARole()
 			testCase.change(&fields)
-			if _, got := Read(fields, contact); !reflect.DeepEqual(got, testCase.want) {
+			if _, got := Read(fields, offer); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("Read(%+v) has problems %+v, want %+v", fields, got, testCase.want)
 			}
 		})
@@ -138,10 +139,10 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 			wantSalary: nil,
 		},
 	}
-	contact := contactOf(test)
+	offer := offerOf(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			letter, problems := Read(testCase.fields, contact)
+			letter, problems := Read(testCase.fields, offer)
 			if len(problems) > 0 {
 				test.Fatalf("Read(%+v) has problems %+v, want none", testCase.fields, problems)
 			}
@@ -171,11 +172,11 @@ func TestALetterHoldsEachFieldCleaned(test *testing.T) {
 		{name: "a browser's lines", mail: fixtureMail, author: "", message: "Hello,\r\nwe have a role.", wantAuthor: "", wantMessage: "Hello,\nwe have a role."},
 		{name: "a message pasted with tabs", mail: fixtureMail, author: "", message: "Role:\tengineer\nPlace:\tremote", wantAuthor: "", wantMessage: "Role:\tengineer\nPlace:\tremote"},
 	}
-	contact := contactOf(test)
+	offer := offerOf(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			fields := Fields{Source: SourceWeb, Mail: testCase.mail, Name: testCase.author, About: "", Salary: "", Currency: "", Message: testCase.message}
-			letter, problems := Read(fields, contact)
+			letter, problems := Read(fields, offer)
 			if len(problems) > 0 {
 				test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
 			}
@@ -190,7 +191,7 @@ func TestALetterHoldsEachFieldCleaned(test *testing.T) {
 // A letter written as JSON reads back as the same letter, and a record a check would refuse reads back as written,
 // since a check made stricter later must never strand a letter kept.
 func TestALetterReadsBackFromItsJSON(test *testing.T) {
-	written, problems := Read(fieldsOfARole(), contactOf(test))
+	written, problems := Read(fieldsOfARole(), offerOf(test))
 	if len(problems) > 0 {
 		test.Fatalf("Read has problems %+v, want none", problems)
 	}
@@ -205,5 +206,32 @@ func TestALetterReadsBackFromItsJSON(test *testing.T) {
 	var stricter Letter
 	if err := json.Unmarshal([]byte(`{"source":"web","mail":"jane","message":""}`), &stricter); err != nil || stricter.Mail() != "jane" {
 		test.Errorf("a record a check would refuse reads as %+v, %v; want it read as written", stricter, err)
+	}
+}
+
+// The salary's range is offered in four steps of equal width from its minimum to its soft maximum, and one open past
+// it, each step's top the next one's bottom.
+func TestTheSalaryStepsEvenlyFromItsMinimumAndOpensPastItsSoftMaximum(test *testing.T) {
+	cases := []struct {
+		name    string
+		softMax int
+		want    []Bracket
+	}{
+		{
+			name: "a span four steps divide", softMax: 9000,
+			want: []Bracket{{Low: 1000, High: 3000}, {Low: 3000, High: 5000}, {Low: 5000, High: 7000}, {Low: 7000, High: 9000}, {Low: 9000, High: 0}},
+		},
+		{
+			name: "a span four steps do not divide", softMax: 2001,
+			want: []Bracket{{Low: 1000, High: 1250}, {Low: 1250, High: 1500}, {Low: 1500, High: 1750}, {Low: 1750, High: 2001}, {Low: 2001, High: 0}},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			contact := content.Contact{About: nil, Salary: content.Salary{For: roleChoice, Min: 1000, SoftMax: testCase.softMax, Currencies: nil, Period: ""}}
+			if got := OfferOf(contact).Brackets; !slices.Equal(got, testCase.want) {
+				test.Errorf("the brackets of a range up to %d are %+v, want %+v", testCase.softMax, got, testCase.want)
+			}
+		})
 	}
 }

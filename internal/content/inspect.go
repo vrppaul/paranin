@@ -534,8 +534,8 @@ func inspectContact(inspection *inspection, contact *Contact) {
 	switch {
 	case salary.SoftMax <= salary.Min:
 		inspection.add(softMax, FaultNotAboveMin, rangeProblem, salary.SoftMax, salary.Min)
-	case salary.SoftMax-salary.Min < closedBrackets:
-		inspection.add(softMax, FaultTooNarrow, narrowProblem, salary.SoftMax, closedBrackets, salary.Min)
+	case salary.SoftMax-salary.Min < ClosedBrackets:
+		inspection.add(softMax, FaultTooNarrow, narrowProblem, salary.SoftMax, ClosedBrackets, salary.Min)
 	}
 	if len(salary.Currencies) == 0 {
 		inspection.add(at(inspection, &salary.Currencies), FaultEmpty, emptyProblem)

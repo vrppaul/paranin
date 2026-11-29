@@ -104,13 +104,13 @@ func (adapter *recordingAdapter) attemptTimes() []time.Time {
 	return slices.Clone(adapter.attempts)
 }
 
-// contactOf is the contact the fixture profile offers.
-func contactOf(test *testing.T) content.Contact {
+// offerOf is what the fixture profile's contact offers.
+func offerOf(test *testing.T) letter.Offer {
 	snapshot, err := content.Load(os.DirFS(fixtures.ContentFolder(test)))
 	if err != nil {
 		test.Fatalf("load the fixture content: %v", err)
 	}
-	return snapshot.Profile.Contact
+	return letter.OfferOf(snapshot.Profile.Contact)
 }
 
 // fieldsOfARole are the fields of a letter about a role that reads, its salary in the second bracket.
@@ -122,7 +122,7 @@ func fieldsOfARole() letter.Fields {
 }
 
 func letterOf(test *testing.T, fields letter.Fields) letter.Letter {
-	read, problems := letter.Read(fields, contactOf(test))
+	read, problems := letter.Read(fields, offerOf(test))
 	if len(problems) > 0 {
 		test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
 	}

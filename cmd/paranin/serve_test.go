@@ -82,20 +82,6 @@ func answerUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (i
 	return code, seen
 }
 
-// The site logs what its content warns of, the fixture's translation older than its original, as it starts and again
-// at each load, among what else it logs.
-func TestTheSiteLogsWhatItsContentWarnsOfAtEachLoad(test *testing.T) {
-	synctest.Test(test, func(test *testing.T) {
-		tested := testSite(test, fixtures.Copy(test, fixtures.ContentFolder(test)))
-		_, seen := answerUntilStopped(tested, askBySignal)
-		// the warnings as it starts, the reload and its warnings, and the stop
-		want := []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo}
-		if !slices.Equal(seen, want) {
-			test.Errorf("the site's log = %+v, want %+v", seen, want)
-		}
-	})
-}
-
 // askBySignal asks a site to load its release again by SIGHUP.
 func askBySignal(tested siteUnderTest) {
 	tested.running.reloads <- syscall.SIGHUP

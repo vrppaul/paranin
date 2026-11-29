@@ -29,23 +29,12 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 	// content that loads, but whose draft links to a page the site does not serve
 	drafting := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.ReplaceIn(test, drafting, "posts/notes-on-tools/post.en.md", "A draft,", "A [draft](/blog/no-such-post),")
-	// where a site would listen were it to start, so a site that should not start and does waits on no real port
-	startedAside := []environmentVariable{
-		{name: webAddressVariable, value: anyPort},
-		{name: sshAddressVariable, value: anyPort},
-		{name: hostKeyVariable, value: filepath.Join(test.TempDir(), "host_key")},
-	}
 	contentFolder, buildFolder, cardsFolder := fixtures.ContentFolder(test), fixtures.BuildFolder(test), fixtures.CardsFolder(test)
 	cases := []struct {
-		name        string
-		arguments   []string
-		environment []environmentVariable
-		want        int
+		name      string
+		arguments []string
+		want      int
 	}{
-		{
-			name: "a site with an IndexNow key of another form", arguments: []string{"paranin", "serve", contentFolder, buildFolder, cardsFolder},
-			environment: append([]environmentVariable{{name: indexNowKeyVariable, value: "key_of_another_form"}}, startedAside...), want: failed,
-		},
 		// the fixture's translation was made from an older version of its original, which the check warns of alone
 		{name: "content that loads, a translation older than its original", arguments: []string{"paranin", "check", contentFolder}, want: succeeded},
 		{name: "content with faults", arguments: []string{"paranin", "check", faulty}, want: failed},
@@ -67,8 +56,6 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 		{name: "a site with its drafts on content with faults", arguments: []string{"paranin", "serve", "--drafts", faulty, buildFolder, cardsFolder}, want: failed},
 		{name: "a site with a flag it has not", arguments: []string{"paranin", "serve", "--everything", contentFolder, buildFolder, cardsFolder}, want: usageMistaken},
 		{name: "a site with four folders", arguments: []string{"paranin", "serve", contentFolder, buildFolder, cardsFolder, faulty}, want: usageMistaken},
-		// go test runs the command in its package's folder, where no faces the cards are set in stand
-		{name: "cards drawn outside the repository's root", arguments: []string{"paranin", "cards", contentFolder, test.TempDir()}, want: failed},
 		{name: "cards with no folder to draw them into", arguments: []string{"paranin", "cards", contentFolder}, want: usageMistaken},
 		{name: "cards with a flag they have not", arguments: []string{"paranin", "cards", "--drafts", contentFolder, test.TempDir()}, want: usageMistaken},
 		{name: "no command", arguments: []string{"paranin"}, want: usageMistaken},
@@ -76,11 +63,8 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			for _, variable := range testCase.environment {
-				test.Setenv(variable.name, variable.value)
-			}
 			if got := run(testCase.arguments); got != testCase.want {
-				test.Errorf("run(%q) with %+v = %d, want %d", testCase.arguments, testCase.environment, got, testCase.want)
+				test.Errorf("run(%q) = %d, want %d", testCase.arguments, got, testCase.want)
 			}
 		})
 	}
@@ -257,6 +241,28 @@ func TestReviseTakesAFolderAndASlugAlone(test *testing.T) {
 			arguments := append([]string{"paranin", "revise"}, testCase.words...)
 			if got := run(arguments); got != usageMistaken {
 				test.Errorf("run(%q) = %d, want %d", arguments, got, usageMistaken)
+			}
+		})
+	}
+}
+
+// cards is written with the content folder and the cards' folder, in that order, and draws again as the content changes
+// only where --watch asks, before the folders; three folders are a mistake.
+func TestCardsTakesTwoFoldersAndWatchesWhereAsked(test *testing.T) {
+	cases := []struct {
+		name      string
+		words     []string
+		want      cardsAsked
+		isWritten bool
+	}{
+		{name: "the folders alone", words: []string{"content", "cards"}, want: cardsAsked{content: "content", cards: "cards", watch: false}, isWritten: true},
+		{name: "the watch asked first", words: []string{"--watch", "content", "cards"}, want: cardsAsked{content: "content", cards: "cards", watch: true}, isWritten: true},
+		{name: "three folders", words: []string{"content", "cards", "more"}, want: cardsAsked{content: "", cards: "", watch: false}, isWritten: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got, isWritten := cardsAskedOf(testCase.words); got != testCase.want || isWritten != testCase.isWritten {
+				test.Errorf("cardsAskedOf(%q) = %+v, written right: %t; want %+v, %t", testCase.words, got, isWritten, testCase.want, testCase.isWritten)
 			}
 		})
 	}

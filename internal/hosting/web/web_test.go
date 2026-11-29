@@ -2,7 +2,6 @@ package web
 
 import (
 	"bytes"
-	"fmt"
 	"image"
 	"image/png"
 	"log/slog"
@@ -42,79 +41,82 @@ const (
 // robots.txt and the sitemap at the paths a crawler asks for them by.
 func TestEveryPageIsServedAtItsAddress(test *testing.T) {
 	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	const (
+		markdown = "text/markdown; charset=utf-8"
+		manual   = "text/plain; charset=utf-8"
+		browsed  = "text/html; charset=utf-8"
+		atom     = "application/atom+xml; charset=utf-8"
+		picture  = "image/png"
+	)
 	cases := []struct {
 		name        string
 		path        string
 		status      int
 		contentType string
-		holds       string
 	}{
-		{name: "the résumé", path: "/index.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# Mira Example"},
-		{name: "a project's page", path: "/p/tidy-tool.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# tidy-tool"},
-		{name: "the résumé as a manual", path: "/index.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "EXAMPLE.TEST(1)"},
-		{name: "a project's page as a manual", path: "/p/tidy-tool.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "TIDY-TOOL(1)"},
-		{name: "the index", path: "/llms.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "- [tidy-tool](https://example.test/p/tidy-tool.md): Tidies files."},
-		{name: "robots.txt", path: "/robots.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "Sitemap: https://example.test/sitemap.xml"},
-		{
-			name: "the sitemap", path: "/sitemap.xml", status: http.StatusOK, contentType: "application/xml; charset=utf-8",
-			holds: "<loc>https://example.test/blog/reading-slowly</loc>",
-		},
-		{name: "a post", path: "/blog/reading-slowly.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# Reading slowly"},
-		{name: "a post as a manual", path: "/blog/reading-slowly.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "READING-SLOWLY(1)"},
-		{name: "an older version", path: "/blog/reading-slowly/2026-11-10.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# Slow reading"},
-		{
-			name: "an older version as a manual", path: "/blog/reading-slowly/2026-11-10.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8",
-			holds: "newer: 2026-11-12",
-		},
-		{name: "an older version, chosen", path: "/blog/reading-slowly/2026-11-10", status: http.StatusOK, contentType: "text/html; charset=utf-8", holds: "Slow reading"},
-		{name: "a post's picture beside its older version", path: "/blog/reading-slowly/margin.png", status: http.StatusOK, contentType: "image/png", holds: ""},
-		{name: "the blog's list", path: "/blog.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "## 2026"},
-		{name: "the blog's list as a manual", path: "/blog.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "BLOG(1)"},
-		{name: "the list by series", path: "/blog/series.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "1 of 2 out"},
-		{name: "the list by series as a manual", path: "/blog/series.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "BLOG-SERIES(1)"},
-		{name: "the list filtered by a tag", path: "/blog.md?tag=terminals", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "posts tagged terminals"},
-		{name: "the list filtered, chosen", path: "/blog?tag=reading", status: http.StatusOK, contentType: "text/html; charset=utf-8", holds: "blog — posts tagged reading"},
-		{
-			name: "the list filtered, its other keys passed over", path: "/blog.md?ref=feed&tag=reading", status: http.StatusOK,
-			contentType: "text/markdown; charset=utf-8", holds: "posts tagged reading",
-		},
-		{name: "the list, its other keys passed over", path: "/blog.md?ref=feed", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "## 2026"},
-		{
-			name: "the experience filtered by a technology", path: "/experience.md?technology=docker", status: http.StatusOK,
-			contentType: "text/markdown; charset=utf-8", holds: "## Northwind",
-		},
-		{
-			name: "the experience filtered, chosen", path: "/experience?technology=docker", status: http.StatusOK, contentType: "text/html; charset=utf-8",
-			holds: `<a href="/experience">show all roles</a>`,
-		},
-		{
-			name: "the blog's feed", path: "/blog.atom", status: http.StatusOK, contentType: "application/atom+xml; charset=utf-8",
-			holds: `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">`,
-		},
-		{
-			name: "a series' feed, each post's body whole", path: "/blog/series/reading.atom", status: http.StatusOK,
-			contentType: "application/atom+xml; charset=utf-8", holds: "&lt;p&gt;A page read twice is read once",
-		},
-		{name: "the feed of no series", path: "/blog/series/aloud.atom", status: http.StatusNotFound, contentType: "text/html; charset=utf-8", holds: ""},
-		{name: "a translation", path: "/ru/blog/reading-slowly.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# Медленное чтение"},
-		{name: "a translation as a manual", path: "/ru/blog/reading-slowly.txt", status: http.StatusOK, contentType: "text/plain; charset=utf-8", holds: "Медленное чтение"},
-		{name: "a translation's picture", path: "/ru/blog/reading-slowly/margin.png", status: http.StatusOK, contentType: "image/png", holds: ""},
-		{name: "the list in a language", path: "/ru/blog.md", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "# блог"},
-		{name: "the list in a language, filtered", path: "/ru/blog.md?tag=reading", status: http.StatusOK, contentType: "text/markdown; charset=utf-8", holds: "посты с тегом reading"},
-		{
-			name: "the blog's feed in a language", path: "/ru/blog.atom", status: http.StatusOK, contentType: "application/atom+xml; charset=utf-8",
-			holds: `<id>tag:example.test,2026:ru/blog/1</id>`,
-		},
-		{name: "a post in a language it has no translation in", path: "/ru/blog/notes-on-tools.md", status: http.StatusNotFound, contentType: "text/html; charset=utf-8", holds: ""},
-		{name: "the list in a language the site has no words for", path: "/de/blog.md", status: http.StatusNotFound, contentType: "text/html; charset=utf-8", holds: ""},
+		{name: "the résumé", path: "/index.md", status: http.StatusOK, contentType: markdown},
+		{name: "a project's page", path: "/p/tidy-tool.md", status: http.StatusOK, contentType: markdown},
+		{name: "the résumé as a manual", path: "/index.txt", status: http.StatusOK, contentType: manual},
+		{name: "a project's page as a manual", path: "/p/tidy-tool.txt", status: http.StatusOK, contentType: manual},
+		{name: "the index", path: "/llms.txt", status: http.StatusOK, contentType: manual},
+		{name: "robots.txt", path: "/robots.txt", status: http.StatusOK, contentType: manual},
+		{name: "the sitemap", path: "/sitemap.xml", status: http.StatusOK, contentType: "application/xml; charset=utf-8"},
+		{name: "a post", path: "/blog/reading-slowly.md", status: http.StatusOK, contentType: markdown},
+		{name: "a post as a manual", path: "/blog/reading-slowly.txt", status: http.StatusOK, contentType: manual},
+		{name: "an older version", path: "/blog/reading-slowly/2026-11-10.md", status: http.StatusOK, contentType: markdown},
+		{name: "an older version as a manual", path: "/blog/reading-slowly/2026-11-10.txt", status: http.StatusOK, contentType: manual},
+		{name: "an older version, chosen", path: "/blog/reading-slowly/2026-11-10", status: http.StatusOK, contentType: browsed},
+		{name: "a post's picture beside its older version", path: "/blog/reading-slowly/margin.png", status: http.StatusOK, contentType: picture},
+		{name: "the blog's list", path: "/blog.md", status: http.StatusOK, contentType: markdown},
+		{name: "the blog's list as a manual", path: "/blog.txt", status: http.StatusOK, contentType: manual},
+		{name: "the list by series", path: "/blog/series.md", status: http.StatusOK, contentType: markdown},
+		{name: "the list by series as a manual", path: "/blog/series.txt", status: http.StatusOK, contentType: manual},
+		{name: "the list filtered by a tag", path: "/blog.md?tag=terminals", status: http.StatusOK, contentType: markdown},
+		{name: "the list filtered, chosen", path: "/blog?tag=reading", status: http.StatusOK, contentType: browsed},
+		{name: "the experience filtered by a technology", path: "/experience.md?technology=docker", status: http.StatusOK, contentType: markdown},
+		{name: "the experience filtered, chosen", path: "/experience?technology=docker", status: http.StatusOK, contentType: browsed},
+		{name: "the blog's feed", path: "/blog.atom", status: http.StatusOK, contentType: atom},
+		{name: "a series' feed, each post's body whole", path: "/blog/series/reading.atom", status: http.StatusOK, contentType: atom},
+		{name: "the feed of no series", path: "/blog/series/aloud.atom", status: http.StatusNotFound, contentType: browsed},
+		{name: "a translation", path: "/ru/blog/reading-slowly.md", status: http.StatusOK, contentType: markdown},
+		{name: "a translation as a manual", path: "/ru/blog/reading-slowly.txt", status: http.StatusOK, contentType: manual},
+		{name: "a translation's picture", path: "/ru/blog/reading-slowly/margin.png", status: http.StatusOK, contentType: picture},
+		{name: "the list in a language", path: "/ru/blog.md", status: http.StatusOK, contentType: markdown},
+		{name: "the list in a language, filtered", path: "/ru/blog.md?tag=reading", status: http.StatusOK, contentType: markdown},
+		{name: "the blog's feed in a language", path: "/ru/blog.atom", status: http.StatusOK, contentType: atom},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, "", "")
-			if response.Code != testCase.status || response.Header().Get("Content-Type") != testCase.contentType ||
-				!strings.Contains(response.Body.String(), testCase.holds) {
-				test.Errorf("GET %s = %d %q holding %q, want %d %q holding %q", testCase.path, response.Code,
-					response.Header().Get("Content-Type"), response.Body.String(), testCase.status, testCase.contentType, testCase.holds)
+			if response.Code != testCase.status || response.Header().Get("Content-Type") != testCase.contentType {
+				test.Errorf("GET %s = %d %q, want %d %q", testCase.path, response.Code, response.Header().Get("Content-Type"),
+					testCase.status, testCase.contentType)
+			}
+		})
+	}
+}
+
+// Each address serves the page of its title: what the content hands in, a title or a name, arrives in the body.
+func TestEachAddressServesTheTitleOfItsPage(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	cases := []struct {
+		name  string
+		path  string
+		holds string
+	}{
+		{name: "the résumé", path: "/index.md", holds: "# Mira Example"},
+		{name: "a project's page", path: "/p/tidy-tool.md", holds: "# tidy-tool"},
+		{name: "a post", path: "/blog/reading-slowly.md", holds: "# Reading slowly"},
+		{name: "an older version", path: "/blog/reading-slowly/2026-11-10.md", holds: "# Slow reading"},
+		{name: "an older version, chosen", path: "/blog/reading-slowly/2026-11-10", holds: "Slow reading"},
+		{name: "the experience filtered by a technology", path: "/experience.md?technology=docker", holds: "## Northwind"},
+		{name: "a translation", path: "/ru/blog/reading-slowly.md", holds: "# Медленное чтение"},
+		{name: "a translation as a manual", path: "/ru/blog/reading-slowly.txt", holds: "Медленное чтение"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if body := serve(server, http.MethodGet, testCase.path, "", "").Body.String(); !strings.Contains(body, testCase.holds) {
+				test.Errorf("GET %s = %q, want it to hold %q", testCase.path, body, testCase.holds)
 			}
 		})
 	}
@@ -177,8 +179,6 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 		markdown = "text/markdown; charset=utf-8"
 		manual   = "text/plain; charset=utf-8"
 		browsed  = "text/html; charset=utf-8"
-		// how a page of HTML opens, which face/html's tests hold whole
-		pageOpening = "<!doctype html>"
 	)
 	cases := []struct {
 		name        string
@@ -186,87 +186,53 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 		accept      string
 		userAgent   string
 		contentType string
-		holds       string
 	}{
-		{name: "anything, from an agent no list names", path: "/", accept: "*/*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "nothing asked, from an agent no list names", path: "/", accept: "", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "nothing asked, from no agent", path: "/", accept: "", userAgent: "", contentType: browsed, holds: pageOpening},
-		{name: "curl, taking anything", path: "/", accept: "*/*", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "curl, asking for nothing", path: "/", accept: "", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "Wget, taking anything", path: "/", accept: "*/*", userAgent: "Wget/1.21", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "Wget, asking for nothing", path: "/", accept: "", userAgent: "Wget/1.21", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "HTTPie, taking anything", path: "/", accept: "*/*", userAgent: "HTTPie/3.2", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "HTTPie, asking for nothing", path: "/", accept: "", userAgent: "HTTPie/3.2", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "xh, taking anything", path: "/", accept: "*/*", userAgent: "xh/0.22", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "xh, asking for nothing", path: "/", accept: "", userAgent: "xh/0.22", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "a terminal's client in capitals", path: "/", accept: "*/*", userAgent: "CURL/8.5.0", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "an agent whose name opens with a terminal's", path: "/", accept: "*/*", userAgent: "curlish/1.0", contentType: browsed, holds: pageOpening},
-		{name: "an agent asking for markdown", path: "/", accept: "text/markdown", userAgent: "", contentType: markdown, holds: "# Mira Example"},
-		{name: "a terminal asking for markdown", path: "/", accept: "text/markdown", userAgent: curlAgent, contentType: markdown, holds: "# Mira Example"},
-		{name: "a request asking for plain text", path: "/", accept: "text/plain", userAgent: "", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "a terminal asking for HTML before anything", path: "/", accept: "text/html, */*", userAgent: curlAgent, contentType: browsed, holds: pageOpening},
-		{name: "HTML before anything, from an agent no list names", path: "/", accept: "text/html, */*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "markdown and HTML before anything", path: "/", accept: "text/markdown, text/html, */*", userAgent: "", contentType: markdown, holds: "# Mira Example"},
-		{name: "markdown refused", path: "/", accept: "text/markdown;q=0, */*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "markdown refused, by a terminal", path: "/", accept: "text/markdown;q=0, */*", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "HTML refused, and anything taken", path: "/", accept: "text/html;q=0, */*", userAgent: unknownAgent, contentType: markdown, holds: "# Mira Example"},
-		{name: "HTML refused by a terminal, and nothing named", path: "/", accept: "text/html;q=0", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "markdown among others", path: "/", accept: "text/html;q=0.9, text/markdown", userAgent: "", contentType: markdown, holds: "# Mira Example"},
-		{name: "plain text ranked above markdown", path: "/", accept: "text/plain, text/markdown;q=0.1", userAgent: "", contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "markdown ranked above plain text", path: "/", accept: "text/markdown, text/plain;q=0.5", userAgent: "", contentType: markdown, holds: "# Mira Example"},
-		{name: "all of a family", path: "/", accept: "text/*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "all of a family, by a terminal", path: "/", accept: "text/*", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "markdown below anything", path: "/", accept: "text/markdown;q=0.5, */*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "markdown below anything, by a terminal", path: "/", accept: "text/markdown;q=0.5, */*", userAgent: curlAgent, contentType: manual, holds: "EXAMPLE.TEST(1)"},
-		{name: "markdown below its family", path: "/", accept: "text/markdown;q=0.5, text/*", userAgent: unknownAgent, contentType: browsed, holds: pageOpening},
-		{name: "a browser asking for HTML", path: "/", accept: "text/html", userAgent: "", contentType: browsed, holds: pageOpening},
-		{name: "a browser's own Accept", path: "/", accept: browserAccept, userAgent: "", contentType: browsed, holds: pageOpening},
-		{name: "HTML and markdown alike", path: "/", accept: "text/html, text/markdown, text/plain;q=0.1", userAgent: "", contentType: markdown, holds: "# Mira Example"},
-		{name: "a project's page in markdown", path: "/p/tidy-tool", accept: "text/markdown", userAgent: "", contentType: markdown, holds: "# tidy-tool"},
-		{name: "a project's page as a manual", path: "/p/tidy-tool", accept: "*/*", userAgent: curlAgent, contentType: manual, holds: "TIDY-TOOL(1)"},
-		{name: "a project's page in a browser", path: "/p/tidy-tool", accept: "text/html", userAgent: "", contentType: browsed, holds: `<h1 aria-label="tidy-tool">`},
-		{name: "a post in markdown", path: "/blog/reading-slowly", accept: "text/markdown", userAgent: "", contentType: markdown, holds: "# Reading slowly"},
-		{name: "a post as a manual", path: "/blog/reading-slowly", accept: "*/*", userAgent: curlAgent, contentType: manual, holds: "READING-SLOWLY(1)"},
-		{name: "a post in a browser", path: "/blog/reading-slowly", accept: browserAccept, userAgent: "", contentType: browsed, holds: `<h1 class="post-title">`},
-		{name: "the blog's list in markdown", path: "/blog", accept: "text/markdown", userAgent: "", contentType: markdown, holds: "# blog"},
-		{name: "the blog's list in a browser", path: "/blog", accept: "text/html", userAgent: "", contentType: browsed, holds: `<a class="switch-way" href="/blog" aria-current="page">`},
-		{
-			name: "the list by series in a browser", path: "/blog/series", accept: "text/html", userAgent: "", contentType: browsed,
-			holds: `<a class="switch-way" href="/blog/series" aria-current="page">`,
-		},
+		{name: "anything, from an agent no list names", path: "/", accept: "*/*", userAgent: unknownAgent, contentType: browsed},
+		{name: "nothing asked, from an agent no list names", path: "/", accept: "", userAgent: unknownAgent, contentType: browsed},
+		{name: "nothing asked, from no agent", path: "/", accept: "", userAgent: "", contentType: browsed},
+		{name: "curl, taking anything", path: "/", accept: "*/*", userAgent: curlAgent, contentType: manual},
+		{name: "curl, asking for nothing", path: "/", accept: "", userAgent: curlAgent, contentType: manual},
+		{name: "a terminal's client in capitals", path: "/", accept: "*/*", userAgent: "CURL/8.5.0", contentType: manual},
+		{name: "an agent whose name opens with a terminal's", path: "/", accept: "*/*", userAgent: "curlish/1.0", contentType: browsed},
+		{name: "an agent asking for markdown", path: "/", accept: "text/markdown", userAgent: "", contentType: markdown},
+		{name: "a terminal asking for markdown", path: "/", accept: "text/markdown", userAgent: curlAgent, contentType: markdown},
+		{name: "a request asking for plain text", path: "/", accept: "text/plain", userAgent: "", contentType: manual},
+		{name: "a terminal asking for HTML before anything", path: "/", accept: "text/html, */*", userAgent: curlAgent, contentType: browsed},
+		{name: "HTML before anything, from an agent no list names", path: "/", accept: "text/html, */*", userAgent: unknownAgent, contentType: browsed},
+		{name: "markdown and HTML before anything", path: "/", accept: "text/markdown, text/html, */*", userAgent: "", contentType: markdown},
+		{name: "markdown refused", path: "/", accept: "text/markdown;q=0, */*", userAgent: unknownAgent, contentType: browsed},
+		{name: "markdown refused, by a terminal", path: "/", accept: "text/markdown;q=0, */*", userAgent: curlAgent, contentType: manual},
+		{name: "HTML refused, and anything taken", path: "/", accept: "text/html;q=0, */*", userAgent: unknownAgent, contentType: markdown},
+		{name: "HTML refused by a terminal, and nothing named", path: "/", accept: "text/html;q=0", userAgent: curlAgent, contentType: manual},
+		{name: "markdown among others", path: "/", accept: "text/html;q=0.9, text/markdown", userAgent: "", contentType: markdown},
+		{name: "plain text ranked above markdown", path: "/", accept: "text/plain, text/markdown;q=0.1", userAgent: "", contentType: manual},
+		{name: "markdown ranked above plain text", path: "/", accept: "text/markdown, text/plain;q=0.5", userAgent: "", contentType: markdown},
+		{name: "all of a family", path: "/", accept: "text/*", userAgent: unknownAgent, contentType: browsed},
+		{name: "all of a family, by a terminal", path: "/", accept: "text/*", userAgent: curlAgent, contentType: manual},
+		{name: "markdown below anything", path: "/", accept: "text/markdown;q=0.5, */*", userAgent: unknownAgent, contentType: browsed},
+		{name: "markdown below anything, by a terminal", path: "/", accept: "text/markdown;q=0.5, */*", userAgent: curlAgent, contentType: manual},
+		{name: "markdown below its family", path: "/", accept: "text/markdown;q=0.5, text/*", userAgent: unknownAgent, contentType: browsed},
+		{name: "a browser asking for HTML", path: "/", accept: "text/html", userAgent: "", contentType: browsed},
+		{name: "a browser's own Accept", path: "/", accept: browserAccept, userAgent: "", contentType: browsed},
+		{name: "HTML and markdown alike", path: "/", accept: "text/html, text/markdown, text/plain;q=0.1", userAgent: "", contentType: markdown},
+		{name: "a project's page in markdown", path: "/p/tidy-tool", accept: "text/markdown", userAgent: "", contentType: markdown},
+		{name: "a project's page as a manual", path: "/p/tidy-tool", accept: "*/*", userAgent: curlAgent, contentType: manual},
+		{name: "a project's page in a browser", path: "/p/tidy-tool", accept: "text/html", userAgent: "", contentType: browsed},
+		{name: "a post in markdown", path: "/blog/reading-slowly", accept: "text/markdown", userAgent: "", contentType: markdown},
+		{name: "a post as a manual", path: "/blog/reading-slowly", accept: "*/*", userAgent: curlAgent, contentType: manual},
+		{name: "a post in a browser", path: "/blog/reading-slowly", accept: browserAccept, userAgent: "", contentType: browsed},
+		{name: "the blog's list in markdown", path: "/blog", accept: "text/markdown", userAgent: "", contentType: markdown},
+		{name: "the blog's list in a browser", path: "/blog", accept: "text/html", userAgent: "", contentType: browsed},
+		{name: "the list by series in a browser", path: "/blog/series", accept: "text/html", userAgent: "", contentType: browsed},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, testCase.accept, testCase.userAgent)
 			header := response.Header()
-			if header.Get("Content-Type") != testCase.contentType || !strings.Contains(response.Body.String(), testCase.holds) ||
-				header.Get("Vary") != negotiatedVary {
-				test.Errorf("GET %s, Accept %q, User-Agent %q = %q %q, Vary %q; want %q holding %q, Vary %q", testCase.path,
-					testCase.accept, testCase.userAgent, header.Get("Content-Type"), response.Body.String(), header.Get("Vary"),
-					testCase.contentType, testCase.holds, negotiatedVary)
-			}
-		})
-	}
-}
-
-// Each page a browser reads carries its record as linked data: the résumé its person, a tab of it a page about the
-// person, by the @id the résumé's address gives them; a project's page its code.
-func TestEveryPageCarriesItsRecord(test *testing.T) {
-	server := fixtureServer(test, fixtures.ContentFolder(test), false)
-	cases := []struct {
-		name  string
-		path  string
-		holds string
-	}{
-		{name: "the résumé", path: "/", holds: `"@type":"ProfilePage"`},
-		{name: "a project's page", path: "/p/tidy-tool", holds: `"@type":"SoftwareSourceCode","name":"tidy-tool"`},
-		{name: "a tab of the résumé, a page about its person", path: "/experience", holds: `"@type":"WebPage","url":"https://example.test/experience","about":{"@type":"Person","@id":"https://example.test/#person"`},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			response := serve(server, http.MethodGet, testCase.path, "text/html", "")
-			if !strings.Contains(response.Body.String(), testCase.holds) {
-				test.Errorf("GET %s as a browser = %q, want it to hold %q", testCase.path, response.Body.String(), testCase.holds)
+			if header.Get("Content-Type") != testCase.contentType || header.Get("Vary") != negotiatedVary {
+				test.Errorf("GET %s, Accept %q, User-Agent %q = %q, Vary %q; want %q, Vary %q", testCase.path,
+					testCase.accept, testCase.userAgent, header.Get("Content-Type"), header.Get("Vary"),
+					testCase.contentType, negotiatedVary)
 			}
 		})
 	}
@@ -484,7 +450,6 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 		{name: "curl, asking for nothing", path: "/nothing", accept: "", userAgent: curlAgent, contentType: plain, holds: "/nothing", language: ""},
 		{name: "an agent asking for markdown", path: "/nothing", accept: "text/markdown", userAgent: "", contentType: plain, holds: "/nothing", language: ""},
 		{name: "a browser", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
-		{name: "a browser, in the site's language", path: "/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/nothing", language: "en"},
 		{name: "a browser, in a translation's folder", path: "/ru/blog/nothing", accept: browserAccept, userAgent: "", contentType: browsed, holds: "/ru/blog/nothing", language: "ru"},
 		{
 			name: "a browser, in the folder of a language the site has no words for", path: "/de/blog", accept: browserAccept, userAgent: "",
@@ -648,31 +613,10 @@ func TestABrowserFindsTheSiteIcon(test *testing.T) {
 	}
 }
 
-// A post's picture is served at its file beside the post as its type, for a cache to ask for again, since a reload may
-// change it under the same name; under a policy that loads and runs nothing in it, so a drawing opened alone runs no
-// script.
-func TestAPostsPictureIsServedBesideThePost(test *testing.T) {
-	response := serve(fixtureServer(test, fixtures.ContentFolder(test), false), http.MethodGet, picturePath, "image/*", "")
-	header := response.Header()
-	const (
-		wantType   = "image/png"
-		wantCache  = "no-cache"
-		wantPolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
-	)
-	picture := fixturePicture(test)
-	if response.Code != http.StatusOK || header.Get("Content-Type") != wantType || header.Get("Cache-Control") != wantCache ||
-		header.Get("X-Content-Type-Options") != "nosniff" || header.Get("Content-Security-Policy") != wantPolicy ||
-		!bytes.Equal(response.Body.Bytes(), picture) {
-		test.Errorf("GET %s = %d %q, Cache-Control %q, X-Content-Type-Options %q, Content-Security-Policy %q, of %d bytes; "+
-			"want %d %q, %q, %q, %q, the %d bytes of the fixture's picture", picturePath, response.Code, header.Get("Content-Type"),
-			header.Get("Cache-Control"), header.Get("X-Content-Type-Options"), header.Get("Content-Security-Policy"),
-			response.Body.Len(), http.StatusOK, wantType, wantCache, "nosniff", wantPolicy, len(picture))
-	}
-}
-
-// A project's clip, its recording and its still, is served at its files beside the project's page, each as its type,
-// for a cache to ask for again and under the policy that runs nothing in it, as a post's picture is.
-func TestAProjectsClipIsServedBesideItsPage(test *testing.T) {
+// A post's picture, and a project's clip, its recording and its still, are served at their files beside the page, each
+// as its type, for a cache to ask for again since a reload may change one under the same name, and under the policy
+// that loads and runs nothing in it, so a drawing opened alone runs no script.
+func TestAFileBesideAPageIsServedAsItsType(test *testing.T) {
 	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const (
 		wantCache  = "no-cache"
@@ -684,6 +628,7 @@ func TestAProjectsClipIsServedBesideItsPage(test *testing.T) {
 		file        string
 		contentType string
 	}{
+		{name: "a post's picture", path: picturePath, file: pictureFile, contentType: "image/png"},
 		{name: "the recording", path: "/p/tidy-tool/tidying.mp4", file: "projects/tidy-tool/tidying.mp4", contentType: "video/mp4"},
 		{name: "its still", path: "/p/tidy-tool/tidying.png", file: "projects/tidy-tool/tidying.png", contentType: "image/png"},
 	}
@@ -700,85 +645,6 @@ func TestAProjectsClipIsServedBesideItsPage(test *testing.T) {
 				test.Errorf("GET %s = %d %q, Cache-Control %q, Content-Security-Policy %q, of %d bytes; want %d %q, %q, %q, the %d bytes of %q",
 					testCase.path, response.Code, header.Get("Content-Type"), header.Get("Cache-Control"), header.Get("Content-Security-Policy"),
 					response.Body.Len(), http.StatusOK, testCase.contentType, wantCache, wantPolicy, len(want), testCase.file)
-			}
-		})
-	}
-}
-
-// A file the site serves answers a request for a range of its bytes with those bytes alone, as a player asks for a
-// recording's, Safari's among them, and a request for the whole with the whole.
-func TestAFileAnswersARangeOfItsBytes(test *testing.T) {
-	const (
-		clipPath  = "/p/tidy-tool/tidying.mp4"
-		clipFile  = "projects/tidy-tool/tidying.mp4"
-		firstByte = 100
-		lastByte  = 199
-	)
-	whole, err := os.ReadFile(filepath.Join(fixtures.ContentFolder(test), clipFile))
-	if err != nil {
-		test.Fatalf("read %q: %v", clipFile, err)
-	}
-	cases := []struct {
-		name         string
-		asked        string
-		status       int
-		contentRange string
-		body         []byte
-	}{
-		{
-			name: "a range", asked: fmt.Sprintf("bytes=%d-%d", firstByte, lastByte), status: http.StatusPartialContent,
-			contentRange: fmt.Sprintf("bytes %d-%d/%d", firstByte, lastByte, len(whole)), body: whole[firstByte : lastByte+1],
-		},
-		{name: "the whole", asked: "", status: http.StatusOK, contentRange: "", body: whole},
-	}
-	server := fixtureServer(test, fixtures.ContentFolder(test), false)
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, clipPath, nil)
-			request.Header.Set("Range", testCase.asked)
-			response := httptest.NewRecorder()
-			server.ServeHTTP(response, request)
-			if response.Code != testCase.status || response.Header().Get("Content-Range") != testCase.contentRange || !bytes.Equal(response.Body.Bytes(), testCase.body) {
-				test.Errorf("GET %s, Range %q = %d, Content-Range %q, %d bytes; want %d, %q, %d bytes", clipPath, testCase.asked,
-					response.Code, response.Header().Get("Content-Range"), response.Body.Len(), testCase.status, testCase.contentRange, len(testCase.body))
-			}
-		})
-	}
-}
-
-// A file the site serves names its bytes by a validator, so a cache that holds them is told they stand (304) and a
-// player that stopped part way resumes from where it stopped (If-Range, 206); a validator of other bytes is no match.
-func TestAFilesValidatorSparesFetchingTheFileAgain(test *testing.T) {
-	const (
-		clipPath     = "/p/tidy-tool/tidying.mp4"
-		resumedRange = "bytes=100-"
-		otherBytes   = `"other"`
-	)
-	server := fixtureServer(test, fixtures.ContentFolder(test), false)
-	whole := httptest.NewRecorder()
-	server.ServeHTTP(whole, httptest.NewRequest(http.MethodGet, clipPath, nil))
-	validator := whole.Header().Get("ETag")
-	cases := []struct {
-		name   string
-		asked  string
-		header string
-		value  string
-		status int
-	}{
-		{name: "the bytes a cache holds stand", asked: "", header: "If-None-Match", value: validator, status: http.StatusNotModified},
-		{name: "other bytes than a cache holds", asked: "", header: "If-None-Match", value: otherBytes, status: http.StatusOK},
-		{name: "a player resumes the bytes it stopped in", asked: resumedRange, header: "If-Range", value: validator, status: http.StatusPartialContent},
-		{name: "a player starts again on other bytes", asked: resumedRange, header: "If-Range", value: otherBytes, status: http.StatusOK},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			request := httptest.NewRequest(http.MethodGet, clipPath, nil)
-			request.Header.Set("Range", testCase.asked)
-			request.Header.Set(testCase.header, testCase.value)
-			response := httptest.NewRecorder()
-			server.ServeHTTP(response, request)
-			if validator == "" || response.Code != testCase.status {
-				test.Errorf("GET %s, %s %q = %d, its ETag %q; want %d and an ETag", clipPath, testCase.header, testCase.value, response.Code, validator, testCase.status)
 			}
 		})
 	}

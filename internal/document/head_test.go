@@ -15,7 +15,7 @@ func TestTheContactPageIsPreviewedAndIndexedWithTheResumesCard(test *testing.T) 
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			head := Head{Page: testCase.page, Language: "en", Title: nil, Lead: nil, Kind: HeadContact{Description: nil}}
+			head := Head{Page: testCase.page, Language: "en", Title: nil, Lead: nil, Kind: HeadContact{Description: nil, FormLead: nil}}
 			if !head.Previewed() {
 				test.Errorf("Previewed of %+v = false, want true", testCase.page)
 			}

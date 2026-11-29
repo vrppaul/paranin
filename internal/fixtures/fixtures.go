@@ -140,7 +140,7 @@ func wholePageKinds() map[document.PageKind]document.HeadKind {
 
 // EmptyContact is what the contact page's head holds, all of it empty, for a test to fill the part it reads.
 func EmptyContact() document.HeadContact {
-	return document.HeadContact{Description: nil}
+	return document.HeadContact{Description: nil, FormLead: nil}
 }
 
 // EmptyResume is what the résumé's head holds, all of it empty, for a test to fill the part it reads.

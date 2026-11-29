@@ -66,10 +66,11 @@ type HeadList struct {
 	Feeds       []Link
 }
 
-// HeadContact is the head of the contact page: its description. Its lead is the head's. The page's card is the
-// résumé's (Head.CardPage).
+// HeadContact is the head of the contact page: its description, and the lead of a face that draws the form, which the
+// head's own lead, written by every face, leaves out. The page's card is the résumé's (Head.CardPage).
 type HeadContact struct {
 	Description []Span
+	FormLead    []Span
 }
 
 // HeadIndex is the head of the site's index, which no browser reads: it holds nothing of its own.

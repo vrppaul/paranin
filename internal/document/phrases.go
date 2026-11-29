@@ -4,7 +4,8 @@ import "strings"
 
 // Phrases are every text of a document a face must show, in its order: the leaves of its spans, its labels, tags and
 // places, the word for what still goes on, and the words an older version of a post says a newer stands by; not the
-// head's greeting, which a face may leave out, nor the blog's latest posts, a hint of the blog a text face leaves out,
+// head's greeting, which a face may leave out, nor the contact page's lead for a face that draws its form, which a
+// text face leaves out, nor the blog's latest posts, a hint of the blog a text face leaves out,
 // nor the experience's end, where a reader of the page goes next (experiencePhrases).
 // A face that shows each phrase of the document it draws, whole or as WrittenBlocks leaves it, shows every fact of it,
 // which is what a test of every face holds it to.

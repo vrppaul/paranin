@@ -707,10 +707,14 @@ and web routes.
   among the pages served, a link to it among them, and the web host draws
   each the first time a request asks for it, as it draws a filtered list.
 - **The layers**: `content`, `document`, `look` and `assets` (the page's
-  build) at the foot, side by side; `routes` on `document`; `compose` on the
-  foundation, and on `routes`, through which it finds two pages at one
-  address and reads a post's links inside the site back into targets;
-  `inbox` on the foot alone, beside both; `release`, which holds the
+  build) at the foot, side by side; `letter`, what a hirer's letter holds
+  and how it is checked, with no file or network, on `content`, so the form
+  and the inbox read one list of fields (owner, 2026-11-29); `routes` on
+  `document`; `compose` on the foundation and `letter`, whose questions it
+  asks, and on `routes`, through which it finds two pages at one address
+  and reads a post's links inside the site back into targets; `inbox`,
+  which keeps a letter and then fans it out to its adapters, on `letter`,
+  beside `compose` and `routes`; `release`, which holds the
   content and the build as one snapshot, on the foot beside them; the faces
   and `brain` side by side on those, no face on another nor on `release`;
   `hosting` over everything but the composition root. depguard holds each
@@ -930,8 +934,7 @@ the content they are made from, nor the release a host hands it; `release`
 stands beside `compose` and `routes`, `compose` building on `routes` to find
 two pages at one address, and the hosts bring them together. The parts
 still to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where
-§5.2 places them: `face/print` beside the faces, `inbox` beside
-`compose`, the brain beside the faces.
+§5.2 places them: `face/print` beside the faces, the brain beside the faces.
 
 ## Phase 1 component design (SSH TUI)
 
@@ -1042,6 +1045,8 @@ internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the s
 internal/face/card/      # a page's card: its facts from the document, drawn by a pinned Typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
+internal/inbox/          # a letter kept, then fanned out to its adapters, each retrying on its own until it delivers
+internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and the cards as one snapshot: load, the store, what is derived once, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once

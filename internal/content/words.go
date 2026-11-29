@@ -33,7 +33,7 @@ func (written catalogues) all() []writtenCatalogue {
 
 // readCatalogues reads the site's words in English, then in each other language, with their faults and the strays'.
 func readCatalogues(folder fs.FS) (catalogues, Faults, Faults) {
-	_, document, unreadable := readFile[yaml.Node](folder, wordsFile(words.English))
+	document, unreadable := readDocument(folder, wordsFile(words.English))
 	read := catalogues{own: writtenCatalogue{language: words.English, document: document}, translations: nil}
 	entries, unreadFolder := readFolder(folder, wordsFolder)
 	unreadable = append(unreadable, unreadFolder...)
@@ -45,7 +45,7 @@ func readCatalogues(folder fs.FS) (catalogues, Faults, Faults) {
 		case entry.IsDir() || !isYAML || !languageForm.MatchString(language):
 			misplaced = append(misplaced, fileFault(path.Join(wordsFolder, entry.Name()), FaultStrayFile, strayWordsProblem))
 		case language != words.English:
-			_, document, faults := readFile[yaml.Node](folder, wordsFile(language))
+			document, faults := readDocument(folder, wordsFile(language))
 			read.translations = append(read.translations, writtenCatalogue{language: language, document: document})
 			unreadable = append(unreadable, faults...)
 		}

@@ -125,9 +125,26 @@ func readFile[Target any](folder fs.FS, file string) (Target, *yaml.Node, Faults
 	return decodeStrictly[Target](file, data)
 }
 
-// decodeStrictly decodes a file's YAML strictly: a key a struct lacks is a fault, so a typo is never dropped
-// unsaid. A map takes any key, for its reader to check. It hands back the file's document too, every value as the
-// file writes it, for the checks no type knows of. A node cannot be decoded strictly, so the YAML is decoded twice.
+// readDocument reads a file of the folder as a YAML document, once: a catalogue, which words decodes itself, key by
+// key; a fault where it cannot be read, is empty or reads as no YAML.
+func readDocument(folder fs.FS, file string) (*yaml.Node, Faults) {
+	data, err := fs.ReadFile(folder, file)
+	if err != nil {
+		return nil, Faults{unreadFault(file, err)}
+	}
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil {
+		return nil, Faults{fileFault(file, FaultNotYAML, err.Error())}
+	}
+	if document.IsZero() {
+		return nil, Faults{fileFault(file, FaultEmpty, emptyProblem)}
+	}
+	return &document, nil
+}
+
+// decodeStrictly decodes a file's YAML into a typed value strictly: a key its struct lacks is a fault, so a typo is
+// never dropped unsaid. It hands back the file's document too, every value as the file writes it, for the checks no
+// type knows of; a node cannot be decoded strictly, so the YAML is decoded twice.
 func decodeStrictly[Target any](file string, data []byte) (Target, *yaml.Node, Faults) {
 	var target Target
 	decoder := yaml.NewDecoder(bytes.NewReader(data))

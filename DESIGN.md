@@ -472,8 +472,7 @@ foot under the thumb, standing over the keyboard (owner, 2026-11-28).
 
 ### Form
 
-Writing to Pavel, in a Dialog the primary Button opens, titled `write me` (owner, 2026-11-28; the questions' words not
-approved). As a program in a terminal asks: the window runs `❯ mail pavel@paran.in`, in the Mail's colours, which says
+Writing to Pavel, in a Dialog the primary Button opens, titled `write me` (owner, 2026-11-28). As a program in a terminal asks: the window runs `❯ mail pavel@paran.in`, in the Mail's colours, which says
 where the letter goes, then asks one question at a time (owner, 2026-11-28).
 
 - The questions, in order: the mail, where he answers; the name; what it is about, the profile's `contact.about`; the
@@ -487,7 +486,7 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
 - The salary: brackets of the profile's `contact.salary`, from `min` to `soft_max` in four equal steps and the one past
   it, `300k+`; under them `in` and the currencies as Radio in a row (owner, 2026-11-28).
 - At the window's foot, in one place on every question: the privacy line, `small` in `muted`, "Only I read it. It is
-  kept a year." (words not approved; how a message reaches him is never named, owner 2026-11-28), then the buttons:
+  kept a year." (how a message reaches him is never named, owner 2026-11-28), then the buttons:
   Skip, quiet, on an optional question alone; Next, the primary, which on an optional question waits, its words
   `faint` with no fill, until it is answered, so the two never do one thing; on the last question Next is Send (owner,
   2026-11-28).

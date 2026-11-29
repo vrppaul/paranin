@@ -33,8 +33,7 @@ chat or on the canvas, before the next starts.
    edge cases.
 10. Judge every frame before he sees it: Impeccable's critique, the bullets of `.claude/rules/design.md` one by one,
     then who reads it, how and why. Fix what fails, and only then publish.
-11. Say with it what changed and why, what is invented, which words wait for his yes, and the one or two questions
-    that are his.
+11. Say with it what changed and why, what is invented, and the one or two questions that are his.
 
 ## After his word
 
@@ -42,8 +41,8 @@ chat or on the canvas, before the next starts.
     else. Where it touches the structure, go back to step 5 before a frame.
 13. His yes to one part of a frame covers that part alone; the rest of the frame is still a proposal.
 14. A short remark refers to what was just changed. Where it reads two ways, ask which before touching anything.
-15. Words: a label or a button's words are drafted with reasons for him to pick; a fact about him waits for the talk
-    he holds on his content; a project's text is drafted from his own sources.
+15. Words: a label's or a button's are written once, as `.claude/rules/design.md` says; a fact about him waits for the
+    talk he holds on his content; a project's text is drafted from his own sources.
 16. Once he picks: the canvas keeps the chosen part alone, the sheet of its states is drawn, its text goes into
     `DESIGN.md` on his yes, then its code. Code of parts already approved goes on while the next part is designed.
 17. Nothing waits on a click of his while he is away.

@@ -1,0 +1,51 @@
+// Package atomicfile writes a file of a folder whole, so a reader of the folder meets the file as it was or as written,
+// never half written. It stands on nothing of ours: the parts that write a folder their own format reads share it.
+package atomicfile
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+)
+
+// leftoverEnding is what a file written in place of another is called beside it until it takes the other's place: the
+// other's name and this ending.
+const leftoverEnding = ".replacing"
+
+// beingWritten is how a file written in place of another is opened beside it: to write, made new, or emptied where one
+// was left.
+const beingWritten = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+
+// Replace writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it. The one
+// beside it is taken away where it could not take the file's place.
+func Replace(root *os.Root, name string, text []byte, mode os.FileMode) error {
+	beside := Leftover(name)
+	written, err := root.OpenFile(beside, beingWritten, mode)
+	if err != nil {
+		return fmt.Errorf("make %q: %w", beside, err)
+	}
+	_, err = written.Write(text)
+	err = errors.Join(err, written.Sync(), written.Close())
+	if err == nil {
+		err = root.Rename(beside, name)
+	}
+	if err != nil {
+		return fmt.Errorf("write %q in place of %q: %w", beside, name, errors.Join(err, root.Remove(beside)))
+	}
+	return nil
+}
+
+// Leftover is the name Replace writes a file beside the one it replaces, which stays there where the write stops before
+// its rename.
+func Leftover(name string) string {
+	return name + leftoverEnding
+}
+
+// Replaced is the name a leftover was to take the place of: a leftover is the file a write that stopped before its
+// rename leaves beside the other. A name that is no leftover's comes back as it is.
+//
+//wrapper:names the leftover, which a cut of an ending does not
+func Replaced(file string) string {
+	return strings.TrimSuffix(file, leftoverEnding)
+}

@@ -768,11 +768,12 @@ and web routes.
   version of a post out with the site (`Site.Versions`), its links read
   among the pages served, a link to it among them, and the web host draws
   each the first time a request asks for it, as it draws a filtered list.
-- **The layers**: `words`, the site's words as a typed value, under every
-  other part; `content`, on `words`, `document`, `look` and `assets` (the
-  page's build) at the foot, side by side, a face reading `words` and never
-  `content`; `letter`, what a hirer's letter holds
-  and how it is checked, with no file or network, on `content`, so the form
+- **The layers**: `words`, the site's words as a typed value, and `atomicfile`,
+  the write of a file whole that `content` and `assets` share, on nothing of
+  ours, under every other part; `content`, on `words`, `document`, `look`
+  and `assets` (the page's build) at the foot, side by side, a face reading
+  `words` and never `content`; `letter`, what a hirer's letter holds and
+  how it is checked, with no file or network, on `content`, so the form
   and the inbox read one list of fields (owner, 2026-11-29); `routes` on
   `document`; `compose` on the foundation and `letter`, whose questions it
   asks, and on `routes`, through which it finds two pages at one address
@@ -1129,6 +1130,7 @@ internal/letter/         # what a hirer's letter holds and how each field is che
 internal/release/        # the content, the build and the cards as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once
+internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked

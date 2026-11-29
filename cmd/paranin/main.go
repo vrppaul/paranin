@@ -21,6 +21,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
@@ -378,35 +379,7 @@ func datePostIn(root *os.Root, post content.Post, moment time.Time) error {
 	if err != nil {
 		return fmt.Errorf("read the mode of the post %q: %w", file, err)
 	}
-	return replaceIn(root, file, dated, info.Mode().Perm())
-}
-
-// What a file written in place of another is called beside it until it takes the other's place: the other's name and
-// this ending, which a reload refuses as a stray file of a post's folder where one is left, and the next drawing of the
-// cards takes away from theirs
-const replacementEnding = ".replacing"
-
-// How a file written in place of another is opened beside it: to write, made new, or emptied where one was left
-const replacementOnly = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-
-// replaceIn writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it, so a
-// reader of the folder, a reload among them, meets the file as it was or as written, never half written; the one beside
-// it is taken away where it could not take the file's place.
-func replaceIn(root *os.Root, file string, text []byte, mode os.FileMode) error {
-	beside := file + replacementEnding
-	written, err := root.OpenFile(beside, replacementOnly, mode)
-	if err != nil {
-		return fmt.Errorf("make %q: %w", beside, err)
-	}
-	_, err = written.Write(text)
-	err = errors.Join(err, written.Sync(), written.Close())
-	if err == nil {
-		err = root.Rename(beside, file)
-	}
-	if err != nil {
-		return fmt.Errorf("write %q in place of %q: %w", beside, file, errors.Join(err, root.Remove(beside)))
-	}
-	return nil
+	return atomicfile.Replace(root, file, dated, info.Mode().Perm()) //nolint:wrapcheck // its error names both files
 }
 
 // checked is what a check of folders exits with: success, or a failure once their faults are printed.

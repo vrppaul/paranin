@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
@@ -57,7 +58,7 @@ func TestTheCardsFolderHoldsTheCardsDrawnAlone(test *testing.T) {
 		{path: "/blog/series", picture: []byte(projectPicture)},
 	}
 	writeTestCards(test, folder, before)
-	fixtures.WriteIn(test, folder, assets.CardFile([]byte(listPicture))+replacementEnding, listPicture)
+	fixtures.WriteIn(test, folder, atomicfile.Leftover(assets.CardFile([]byte(listPicture))), listPicture)
 	writeTestCards(test, folder, after)
 	cards, err := assets.LoadCards(os.DirFS(folder))
 	if err != nil {

@@ -13,11 +13,11 @@ import (
 	"os"
 	"os/signal"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -191,7 +191,7 @@ func heldFiles(root *os.Root) ([]string, error) {
 // isDrawingsFile is whether a file's name is one a drawing of the cards writes: the manifest or a card, or either left
 // beside its place by a drawing that stopped before renaming it.
 func isDrawingsFile(name string) bool {
-	written, _ := strings.CutSuffix(name, replacementEnding)
+	written := atomicfile.Replaced(name)
 	return written == assets.CardsManifest || assets.IsCardFile(written)
 }
 
@@ -201,7 +201,7 @@ func writeChanged(root *os.Root, name string, text []byte) error {
 	if held, err := root.ReadFile(name); err == nil && bytes.Equal(held, text) {
 		return nil
 	}
-	return replaceIn(root, name, text, writtenFileMode)
+	return atomicfile.Replace(root, name, text, writtenFileMode) //nolint:wrapcheck // its error names both files
 }
 
 // removeStale takes away the files a cards' folder held that its manifest names no more: cards no page shows, and any

@@ -230,6 +230,17 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: the word catalogues stand on nothing of ours
+        # The write of a file whole is shared by the parts that write a folder their own format reads, which stand side by
+        # side and may not build on each other, so it stands under them on nothing of ours
+        atomicfile-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/atomicfile/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/atomicfile
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the write of a file whole stands on nothing of ours
         outbox-on-nothing:
           list-mode: lax
           files:

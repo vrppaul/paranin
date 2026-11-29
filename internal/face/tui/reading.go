@@ -2,14 +2,17 @@ package tui
 
 import (
 	"maps"
+	"time"
 
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// reading is which page each session of the reader's shows, and where they left each page they read. Its maps are
-// written only through its setters, each of which clones the map it writes, so a copy of the model never shares a
-// change with another.
+// reading is which page each session of the reader's shows, and where they left each page they read, on the day they
+// read. Its maps are written only through its setters, each of which clones the map it writes, so a copy of the model
+// never shares a change with another.
 type reading struct {
+	// today is the day the session opened, which a role still held runs to on the career's line
+	today time.Time
 	// sitePage is the page the site's session shows, blog what the blog's session shows, in one language, and inBlog
 	// whether the blog's is the session shown
 	sitePage document.Page
@@ -42,10 +45,11 @@ type blogSession struct {
 	atPost bool
 }
 
-// openingReading is a session's reading before the reader reads anything: the résumé in the site's session, the
-// blog's list by year in the blog's, no page left yet.
-func openingReading() reading {
+// openingReading is a session's reading on a day before the reader reads anything: the résumé in the site's session,
+// the blog's list by year in the blog's, no page left yet.
+func openingReading(today time.Time) reading {
 	return reading{
+		today:    today,
 		sitePage: document.PageOf(document.PageResume),
 		blog:     blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
 		inBlog:   false,

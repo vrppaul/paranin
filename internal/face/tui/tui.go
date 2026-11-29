@@ -92,8 +92,8 @@ func New(held *Holdings, reachedBy string, width, height int, today time.Time) M
 	}
 	model := Model{
 		held:    held,
-		reading: openingReading(),
-		screen:  openingScreen(width, height, today),
+		reading: openingReading(today),
+		screen:  openingScreen(width, height),
 		mode:    backToNormal(),
 		said:    commandMessage{text: "", failed: false},
 	}
@@ -163,7 +163,7 @@ func themeOf(dark bool) look.Theme {
 // screenInputs are what the screen lays out and paints by as the session stands now.
 func (model Model) screenInputs() screenInputs {
 	return screenInputs{
-		site: model.held.site, frames: model.held.frames, unfolded: model.reading.unfolded,
+		site: model.held.site, frames: model.held.frames, today: model.reading.today, unfolded: model.reading.unfolded,
 		widest: widestPageOf(model.reading.inBlog), sessions: model.sessionFrame().Sessions, typing: model.incsearch(),
 	}
 }

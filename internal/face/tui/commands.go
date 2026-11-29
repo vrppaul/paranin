@@ -156,7 +156,7 @@ func (model Model) pageCompletions(name, typed string) []completion {
 	if known, found := model.commandNamed(name); !found || !known.takesArgument {
 		return listed
 	}
-	for _, page := range model.frames[document.Untranslated].Pages {
+	for _, page := range model.held.frames[document.Untranslated].Pages {
 		if page.Offered && strings.HasPrefix(page.Place.Name, typed) {
 			listed = append(listed, completion{written: name + space + page.Place.Name, name: page.Place.Name, kind: string(page.Place.Kind), goes: nil})
 		}
@@ -166,7 +166,7 @@ func (model Model) pageCompletions(name, typed string) []completion {
 
 // commandNamed is the command of a name, and whether there is one.
 func (model Model) commandNamed(name string) (command, bool) {
-	for _, known := range model.commands {
+	for _, known := range model.held.commands {
 		if slices.Contains(known.names, name) {
 			return known, true
 		}

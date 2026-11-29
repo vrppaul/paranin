@@ -175,7 +175,7 @@ func (model Model) normalKey(key string) (Model, tea.Cmd) {
 		model.keys.topPending = true
 		return model, nil
 	}
-	act, known := model.actions[key]
+	act, known := model.held.actions[key]
 	if !known {
 		return model, nil
 	}

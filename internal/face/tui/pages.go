@@ -182,7 +182,7 @@ func (model Model) postIn(translation string) document.Page {
 	if model.blog.post.Translation == translation {
 		return model.blog.post
 	}
-	for _, offered := range model.pagePlaces[model.blog.post] {
+	for _, offered := range model.held.pagePlaces[model.blog.post] {
 		if offered.Kind == document.PlaceLanguage && offered.Page.Translation == translation {
 			return offered.Page
 		}
@@ -192,7 +192,7 @@ func (model Model) postIn(translation string) document.Page {
 
 // sessionFrame are the site's words of the frame in the language the blog's session reads, which its list is in.
 func (model Model) sessionFrame() compose.Frame {
-	return model.frames[model.blog.list.Translation]
+	return model.held.frames[model.blog.list.Translation]
 }
 
 // kept is the model with where the reader stands in the tabs shown kept for their pages, and, in the blog's session,
@@ -227,10 +227,10 @@ func (model Model) windows() ([]tab, int) {
 // siteWindows are the tabs of the site's page shown, each the view of it the reader filtered it to, as the blog's
 // list window shows a list filtered by a tag.
 func (model Model) siteWindows() []tab {
-	tabs := slices.Clone(model.buffers[model.sitePage])
+	tabs := slices.Clone(model.held.buffers[model.sitePage])
 	for place, shown := range tabs {
 		if view, viewed := model.viewing[shown.page.InTab(shown.slug)]; viewed {
-			tabs[place] = model.viewTabs[view]
+			tabs[place] = model.held.viewTabs[view]
 		}
 	}
 	return tabs
@@ -241,7 +241,7 @@ func (model Model) siteWindows() []tab {
 func (model Model) blogWindows() ([]tab, int) {
 	tabs, chosen := []tab{}, 0
 	for _, window := range model.sessionFrame().BlogWindows(model.blog.list, model.blog.post) {
-		held, isHeld := model.buffers[window.Page]
+		held, isHeld := model.held.buffers[window.Page]
 		if !isHeld {
 			continue
 		}
@@ -266,7 +266,7 @@ func (model Model) windowed() Model {
 	for _, shown := range tabs {
 		model.positions = append(model.positions, model.left[shown.page].positions[shown.place])
 	}
-	model.places = shownPlacesOf(tabs, model.sitePlaces, model.pagePlaces)
+	model.places = shownPlacesOf(tabs, model.held.sitePlaces, model.held.pagePlaces)
 	if frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog)) != model.frame {
 		return model.relaid()
 	}
@@ -319,10 +319,10 @@ func (model Model) placeOf(wanted tab) int {
 // nothing of a blog.
 func (model Model) reached(given string) Model {
 	name := strings.Map(shownLetter, given)
-	if page, named := model.opened[name]; named && page.InBlog() && model.holds(page) {
+	if page, named := model.held.opened[name]; named && page.InBlog() && model.holds(page) {
 		return model.showing(page)
 	}
-	translation, blogs := model.site.BlogNamed(name)
+	translation, blogs := model.held.site.BlogNamed(name)
 	opened := document.PageOf(document.PageResume)
 	if list := document.PageOf(document.PageBlog).InLanguage(translation); blogs && model.holds(list) {
 		opened = list
@@ -336,14 +336,14 @@ func (model Model) reached(given string) Model {
 
 // holds is whether the session holds a page.
 func (model Model) holds(page document.Page) bool {
-	_, held := model.buffers[page]
+	_, held := model.held.buffers[page]
 	return held
 }
 
 // edit shows a page by its name, as Neovim's :e opens a file: by any name compose says :e reads, a project's slug or
 // the name a terminal reaches a page of the blog by, where the session holds the page; or says it finds no such page.
 func (model Model) edit(name string) (Model, tea.Cmd) {
-	page, named := model.opened[name]
+	page, named := model.held.opened[name]
 	if !named || !model.holds(page) {
 		model.said = notFound(name)
 		return model, nil

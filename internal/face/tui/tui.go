@@ -34,26 +34,13 @@ type Drawing struct {
 	Site      routes.Site
 }
 
-// Model is one reader's session: the buffers of the documents it holds, the tabs of the one shown, the terminal it
-// is drawn in, and where the reader is.
-type Model struct {
-	// buffers are the tabs of each page the session holds, in every language. sitePage is the page the site's session
-	// shows, blog what the blog's session shows, in one language, and inBlog whether the blog's is the session shown;
-	// tabs are its windows. left is where the reader stood in each page, as they left it, and chosen, scrolls and links
-	// below where they stand in the tabs shown
-	buffers  map[document.Page][]tab
-	sitePage document.Page
-	blog     blogSession
-	inBlog   bool
-	tabs     []tab
-	left     map[document.Page]readerPlace
-	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
-	// ends
-	unfolded map[document.Page]roleSet
-	// viewTabs are each view of a page's tab as it stands in the tab's window, by the view's page; viewing the view
-	// each tab shows, by the page of the tab alone, a tab it names none of shown whole
+// holdings are what a drawing gives a session, worked out once as it opens and never written after, so the model
+// shares them by pointer however often it is copied.
+type holdings struct {
+	// buffers are the tabs of each page the session holds, in every language
+	buffers map[document.Page][]tab
+	// viewTabs are each view of a page's tab as it stands in the tab's window, by the view's page
 	viewTabs map[document.Page]tab
-	viewing  map[document.Page]document.Page
 	// pagePlaces are each page's own places (document.PlacesOf), and sitePlaces those every page's command line goes
 	// to after them, the projects' pages and the window of keys
 	pagePlaces map[document.Page][]document.Place
@@ -63,11 +50,50 @@ type Model struct {
 	opened map[string]document.Page
 	// frames are the site's words of the frame in each language, by the language a page is translated into
 	// (document.Page.Translation), and site writes the addresses links lead to
-	frames   map[string]compose.Frame
-	site     routes.Site
-	terminal terminal
+	frames map[string]compose.Frame
+	site   routes.Site
 	// today is the day the session opened, which a role still held runs to on the career's line
 	today time.Time
+	// actions are what each key does in normal mode, and commands what the command line runs
+	actions  map[string]action
+	commands []command
+}
+
+// holdingsOf are what a drawing gives a session opened on a day.
+func holdingsOf(drawing Drawing, today time.Time) *holdings {
+	buffers, own := buffersOf(drawing.Documents), drawing.Frames[document.Untranslated]
+	return &holdings{
+		buffers:    buffers,
+		viewTabs:   viewTabsOf(drawing.Documents, buffers),
+		pagePlaces: pagePlacesOf(drawing.Documents),
+		sitePlaces: sitePlaces(own.Projects),
+		opened:     openedPages(own.Pages),
+		frames:     drawing.Frames,
+		site:       drawing.Site,
+		today:      today,
+		actions:    normalActions(),
+		commands:   commands(),
+	}
+}
+
+// Model is one reader's session: what its drawing holds, the tabs of the page shown, the terminal it is drawn in, and
+// where the reader is.
+type Model struct {
+	held *holdings
+	// sitePage is the page the site's session shows, blog what the blog's session shows, in one language, and inBlog
+	// whether the blog's is the session shown; tabs are its windows. left is where the reader stood in each page, as
+	// they left it, and chosen, scrolls and links below where they stand in the tabs shown
+	sitePage document.Page
+	blog     blogSession
+	inBlog   bool
+	tabs     []tab
+	left     map[document.Page]readerPlace
+	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
+	// ends
+	unfolded map[document.Page]roleSet
+	// viewing is the view each tab shows, by the page of the tab alone, a tab it names none of shown whole
+	viewing  map[document.Page]document.Page
+	terminal terminal
 	// frame and laid are where the page sits and each tab laid out in it, worked out again when the terminal's
 	// size changes; paint and drawn are how it looks and each tab painted, worked out again when its size, its
 	// background or its colours change. Never for a key
@@ -78,10 +104,7 @@ type Model struct {
 	chosen int
 	// positions are where the reader stands in each tab, by the tab's place
 	positions []tabPosition
-	// actions are what each key does in normal mode, commands what the command line runs, and places where it goes
-	// from the tabs shown
-	actions    map[string]action
-	commands   []command
+	// places are where the command line goes from the tabs shown
 	places     shownPlaces
 	keys       keyState
 	search     searchState
@@ -107,36 +130,26 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 	if width <= 0 || height <= 0 {
 		width, height = assumedWidth, assumedHeight
 	}
-	buffers, frames := buffersOf(drawing.Documents), drawing.Frames
-	own := frames[document.Untranslated]
+	held := holdingsOf(drawing, today)
 	model := Model{
-		buffers:    buffers,
-		sitePage:   document.PageOf(document.PageResume),
-		blog:       blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
-		inBlog:     false,
-		tabs:       nil,
-		left:       placesLeft(buffers),
-		unfolded:   map[document.Page]roleSet{},
-		viewTabs:   viewTabsOf(drawing.Documents, buffers),
-		viewing:    map[document.Page]document.Page{},
-		pagePlaces: pagePlacesOf(drawing.Documents),
-		sitePlaces: sitePlaces(own.Projects),
-		opened:     openedPages(own.Pages),
-		frames:     frames,
-		site:       drawing.Site,
-		terminal:   terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
-		today:      today,
-		frame:      frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
-		laid:       nil,
-		paint:      paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedGround: nil, pointedUnderline: nil, matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
+		held:     held,
+		sitePage: document.PageOf(document.PageResume),
+		blog:     blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
+		inBlog:   false,
+		tabs:     nil,
+		left:     placesLeft(held.buffers),
+		unfolded: map[document.Page]roleSet{},
+		viewing:  map[document.Page]document.Page{},
+		terminal: terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
+		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
+		laid:     nil,
+		paint:    paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedGround: nil, pointedUnderline: nil, matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
 		drawn: drawnScreen{
 			tabs: nil, crossRow: "", blankRow: "", track: "", thumb: "",
 			footer: paintedFooter{place: footerPlace{margin: 0, keysShown: false, room: 0}, gutter: "", keys: footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}},
 		},
 		chosen:     0,
 		positions:  nil,
-		actions:    normalActions(),
-		commands:   commands(),
 		places:     shownPlaces{tabs: nil, own: nil, site: nil, named: nil},
 		keys:       keyState{mode: modeNormal, typing: "", topPending: false},
 		search:     searchState{begunAt: 0, query: "", shown: nil},
@@ -223,7 +236,7 @@ func (model Model) windowOfKeysSettled() Model {
 // into, for the terminal's size as the frame has it, the roles the reader opened on it open.
 func (model Model) layoutOf(page document.Page) layout {
 	return layout{
-		site: model.site, siteFrame: model.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.today,
+		site: model.held.site, siteFrame: model.held.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.held.today,
 		unfolded: model.unfolded[page],
 	}
 }

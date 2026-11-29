@@ -7,8 +7,8 @@ import (
 	"math"
 )
 
-// How WCAG 2 works out the light a colour gives off: below a share of its channel's whole the light is the share
-// over a slope, above it the share raised along a curve; then the channels weighed as the eye weighs them
+// The constants of WCAG 2's relative luminance: a channel below a threshold is divided by a slope, above it raised
+// along a curve, and the channels are weighted as the eye weighs them.
 const (
 	linearLimit   = 0.04045
 	linearSlope   = 12.92
@@ -18,17 +18,17 @@ const (
 	redWeight     = 0.2126
 	greenWeight   = 0.7152
 	blueWeight    = 0.0722
-	// the light a screen gives off at black, added to both sides of a contrast
+	// flare is the light a screen gives off at black, added to both sides of a contrast.
 	flare = 0.05
 )
 
-// No contrast at all, and the most two colours have, black on white
+// The least and the most contrast two colours have: none, and black on white.
 const (
 	noContrast   = 1
 	mostContrast = 21
 )
 
-// The faults of a least contrast written wrong
+// The faults of a least contrast written wrong.
 var (
 	errUnknownGround = errors.New("a least contrast over a ground the file does not name")
 	errNoGround      = errors.New("a least contrast over no ground")
@@ -36,23 +36,23 @@ var (
 	errUnderContrast = errors.New("a colour that reads under its least contrast")
 )
 
-// contrastToken is the least contrast a colour needs as the file writes it: the ratio, and the grounds it needs it
-// over, each the page's own colour or a colour of the file.
+// contrastToken is the least contrast a colour needs as the file writes it: a ratio and the grounds it must hold over,
+// each the page's own colour or a colour of the file.
 type contrastToken struct {
 	Ratio *float64 `yaml:"ratio"`
 	Over  []string `yaml:"over"`
 }
 
-// The key a least contrast's ratio is written under, as its tag says
+// ratioKey is the key a least contrast's ratio is written under.
 const ratioKey = "ratio"
 
-// leastContrast is the least contrast a colour needs, read: the ratio, and the names of its grounds.
+// leastContrast is a least contrast read: the ratio and the names of its grounds.
 type leastContrast struct {
 	ratio float64
 	over  []string
 }
 
-// underContrast is a colour that reads under its least contrast over a ground in a theme.
+// underContrast is a colour under its least contrast over a ground in a theme.
 type underContrast struct {
 	colour string
 	ground string
@@ -70,8 +70,8 @@ func (fault underContrast) Unwrap() []error {
 	return []error{errTokens, errUnderContrast}
 }
 
-// readLeastContrast reads the least contrast a colour needs, none where the file writes none: a ratio no two colours
-// have, none or beyond black on white, and no ground are each a fault.
+// readLeastContrast reads a colour's least contrast, nil if the file writes none. A ratio no two colours can have (0 or
+// above black on white) or a missing ground is a fault.
 func readLeastContrast(colour string, written *contrastToken) (*leastContrast, error) {
 	if written == nil {
 		return nil, nil
@@ -90,17 +90,17 @@ func readLeastContrast(colour string, written *contrastToken) (*leastContrast, e
 	return &leastContrast{ratio: ratio, over: written.Over}, nil
 }
 
-// contrasted is a colour as its least contrast is checked, a colour of the file's or a mix of two: its name, its value
-// in each theme, and the least contrast it needs, none where it need not read. Each is a ground another may name.
+// contrasted is a colour or a mix whose least contrast is checked; its value in each theme also serves as a ground for
+// other colours.
 type contrasted struct {
 	name          string
 	values        themedValue[color.RGBA]
 	leastContrast *leastContrast
 }
 
-// checkContrasts refuses a colour that reads under its least contrast over a ground it names, in either theme, and
-// a ground that is neither the page's own colour nor a colour of the file. Only the page's colours are checked: the
-// TUI's ground is the terminal's own, which nothing here can measure.
+// checkContrasts refuses a colour under its least contrast over a ground it names, in either theme, and a ground that
+// is neither the page's own colour nor a colour of the file. Only the page's colours are checked: the TUI's ground is
+// the terminal's own, which nothing here can measure.
 func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) error {
 	grounds := map[string]themedValue[color.RGBA]{backgroundName: background}
 	for _, colour := range colours {
@@ -126,7 +126,7 @@ func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) er
 	return errors.Join(faults...)
 }
 
-// readsOver refuses a colour that reads under its least contrast over a ground in a theme.
+// readsOver refuses a colour under its least contrast over a ground in a theme.
 func readsOver(colour, groundName, theme string, shade, ground color.RGBA, needs float64) error {
 	if reads := contrast(shade, ground); reads < needs {
 		return underContrast{colour: colour, ground: groundName, theme: theme, reads: reads, needs: needs}
@@ -134,18 +134,18 @@ func readsOver(colour, groundName, theme string, shade, ground color.RGBA, needs
 	return nil
 }
 
-// contrast is how far apart two colours read, as WCAG 2 works it out: from 1, none, to 21, black on white.
+// contrast returns how far apart two colours read, as WCAG 2 does: from 1, none, to 21, black on white.
 func contrast(first, second color.RGBA) float64 {
 	firstLight, secondLight := luminance(first), luminance(second)
 	return (max(firstLight, secondLight) + flare) / (min(firstLight, secondLight) + flare)
 }
 
-// luminance is the light a colour gives off as the eye weighs it, from none to the whole.
+// luminance returns the light a colour gives off as the eye weighs it, from 0 to 1.
 func luminance(colour color.RGBA) float64 {
 	return redWeight*linearLight(colour.R) + greenWeight*linearLight(colour.G) + blueWeight*linearLight(colour.B)
 }
 
-// linearLight is the light a channel of sRGB gives off, as a share of its whole.
+// linearLight returns the light an sRGB channel gives off, from 0 to 1.
 func linearLight(channel uint8) float64 {
 	share := float64(channel) / math.MaxUint8
 	if share <= linearLimit {

@@ -2,8 +2,8 @@
 
 package look
 
-// The design's counts a terminal lays out by as well as the page, each how many of a thing stand side by side, in the
-// order design/tokens.yaml names them
+// The counts a terminal lays out by as well as the page, each how many of a thing stand side by side, in the order
+// design/tokens.yaml lists them.
 const (
 	// LatestPosts is how many of the blog's latest posts the first screen names at most, a place of a row each
 	LatestPosts = 3

@@ -2,8 +2,7 @@
 
 package look
 
-// The design's lengths a terminal lays out by as well as the page, each in cells, in the order design/tokens.yaml
-// names them
+// The lengths a terminal lays out by as well as the page, in cells, in the order design/tokens.yaml lists them.
 const (
 	// Cell2 is two cells, either side of a regular control, and between the parts of the foot line
 	Cell2 = 2

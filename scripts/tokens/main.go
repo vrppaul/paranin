@@ -1,30 +1,15 @@
 // Command tokens writes the design's tokens, design/tokens.yaml, into the files the faces read them from
-// (docs/FOUNDATION.md §5.5), and checks that the files there are the ones the tokens make:
+// (docs/FOUNDATION.md §5.5), and checks that those files are the ones the tokens make:
 //
-//   - internal/look/palette.go, for the TUI: each colour becomes a constant of look.Colour and a shade in each theme
-//     for each kind of terminal, its value whole, the nearest of xterm's 256, and the one of sixteen the file names;
-//     a blend is worked out into a colour of its own;
-//   - internal/look/cells.go, for the faces drawn in a terminal: each length a terminal lays out by too, a constant of
-//     its cells;
-//   - internal/look/grid.go, for them too: each share of the room a grid's columns leave a terminal lays out by too, a
-//     constant of its shares;
-//   - internal/look/shares.go, for them too: each share of the screen's height, a constant of its percent;
-//   - internal/look/counts.go, for them too: each count, how many of a thing stand side by side, a constant of it;
-//   - web/src/tokens/tokens.css, for the page: each colour becomes a custom property, its value in each theme, and a
-//     blend its colour at its strength, which the browser lays over whatever is under it; then what the page alone
-//     reads: each mix of two colours, worked out in each theme, each blend it alone lays, its colour at its strength,
-//     each face, each text style as its size, its line's height and its weight, each length, each time, each count,
-//     and each layer as its place among the layers, the z-index of what stands on it; and each of the faces' files,
-//     under design/, as a font face the page loads;
-//   - web/src/tokens/times.ts, for the page's script: each time in milliseconds, a number a script that waits reads,
-//     since the build writes the stylesheet's times the shortest way;
-//   - web/src/tokens/shares.ts, for the page's script too: each share of the screen's height in percent, which no
-//     stylesheet lays out by, so tokens.css holds none;
-//   - web/src/tokens/colours.ts, for a widget drawing on a canvas, which reads no custom property: the page's own
-//     colour and each colour in each theme, #rrggbb;
-//   - internal/face/card/tokens.typ, for the cards' template: the page's face, by its first family; the page's own
-//     colour, each colour and each mix in the dark theme, the one the cards are drawn in, #rrggbb; and each length in
-//     rem, a number of rems, which the cards scale by their own rem.
+//   - internal/look/palette.go, cells.go, grid.go, shares.go and counts.go, for the TUI: the colours as constants and
+//     shades per theme and terminal kind (whole, nearest of xterm's 256, one of sixteen), and the lengths, grid
+//     shares, screen shares and counts a terminal lays out by;
+//   - web/src/tokens/tokens.css, for the page: custom properties for the colours, blends, mixes, faces, text styles,
+//     lengths, times, counts and layers, and a font face for each face file under design/;
+//   - web/src/tokens/times.ts, shares.ts and colours.ts, for the page's scripts: the times in milliseconds and the
+//     screen shares in percent, which the stylesheet cannot give them, and the colours as #rrggbb for a canvas;
+//   - internal/face/card/tokens.typ, for the cards' template: the face, the colours in the dark theme as #rrggbb, and
+//     the lengths in rem.
 //
 // Its usage:
 //
@@ -32,11 +17,11 @@
 //	go run ./scripts/tokens -write    writes them, as `go generate ./internal/look` does
 //
 // It refuses, as a fault of the tokens, a colour that reads under the least contrast it needs over a ground it names,
-// and a file of a face the repository lacks.
+// and a face file the repository lacks.
 //
-// Run it in the repository's root. It prints a fault of the tokens, or which generated file is out of step, and
-// exits 0 when the files are the ones the tokens make or have just been written, 1 when one is not or the tokens
-// have a fault, and 2 when the command is written wrong.
+// Run it in the repository's root. It prints a fault of the tokens, or which generated file is out of step, and exits
+// 0 when the files match the tokens or have just been written, 1 when one does not or the tokens have a fault, and 2
+// when the command is written wrong.
 package main
 
 import (
@@ -47,14 +32,14 @@ import (
 	"path/filepath"
 )
 
-// What the program exits with
+// The exit codes.
 const (
 	succeeded     = 0
 	failed        = 1
 	usageMistaken = 2
 )
 
-// How the command is written, and the files it reads and writes, from the repository's root
+// The flag and usage text, and the paths of the files read and written, from the repository's root.
 const (
 	writeFlag         = "-write"
 	usage             = "usage: go run ./scripts/tokens [-write]"
@@ -69,14 +54,14 @@ const (
 	sharesScriptPath  = "web/src/tokens/shares.ts"
 	coloursScriptPath = "web/src/tokens/colours.ts"
 	cardTokensPath    = "internal/face/card/tokens.typ"
-	// a generated file may be read by anyone, as the rest of the tree
+	// generatedMode lets anyone read a generated file, as the rest of the tree.
 	generatedMode = 0o644
 )
 
-// What the program says when a generated file is out of step
+// outOfStep is the message for a generated file that does not match the tokens.
 const outOfStep = "%s is out of step with %s: run go generate ./internal/look\n"
 
-// generatedFile is a file the tokens make: where it lives, from the repository's root, and what it holds.
+// generatedFile is a file the tokens make, with its path from the repository's root.
 type generatedFile struct {
 	path string
 	body []byte
@@ -110,7 +95,7 @@ func run(arguments []string, root string) int {
 	return code
 }
 
-// modeOf is whether the arguments ask for the files to be written, and whether they say anything else.
+// modeOf reports whether the arguments ask to write the files, and whether they are understood.
 func modeOf(arguments []string) (writing, understood bool) {
 	switch len(arguments) {
 	case 0:
@@ -122,7 +107,7 @@ func modeOf(arguments []string) (writing, understood bool) {
 	}
 }
 
-// generate is every file the tokens of a folder make.
+// generate returns every file the folder's tokens make.
 func generate(folder fs.FS) ([]generatedFile, error) {
 	data, err := fs.ReadFile(folder, tokensPath)
 	if err != nil {

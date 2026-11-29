@@ -11,7 +11,7 @@ import (
 	"unicode"
 )
 
-// The faults of a face and its files
+// The faults of a face and its files.
 var (
 	errNoFace         = errors.New("a page with no face")
 	errNoFamily       = errors.New("a face with no family")
@@ -26,38 +26,37 @@ var (
 	errNoFileOfWeight = errors.New("a text style's weight the face has no file of")
 )
 
-// How a family is written in the stylesheet: its name quoted, unless it is one of CSS's generic families, a word
-// CSS knows, which quoted would name a face of that name; the names parted by commas
+// A family is written quoted, unless it is a CSS generic family, which quoted would name a face of that name; the names
+// are separated by commas.
 const (
 	familyQuote     = `"`
 	familySeparator = ", "
 )
 
-// The weights a face is drawn in: a hundred to nine hundred, in steps of a hundred
+// The weights a face is drawn in: 100 to 900, in steps of 100.
 const (
 	lightestWeight = 100
 	heaviestWeight = 900
 	weightStep     = 100
 )
 
-// A file of a face is a woff2: every browser the page is for reads it, and it is the smallest of a face's formats
+// faceFileEnding: a face file is a woff2, which every browser the page is for reads and which is the smallest format.
 const faceFileEnding = ".woff2"
 
-// How a file of a face draws its letters, as CSS's font-style names it: upright, or slanted as italic letters are
+// The font-style of a face file: upright, or italic.
 const (
 	uprightStyle = "normal"
 	italicStyle  = "italic"
 )
 
-// How the files of the faces open in the stylesheet, after the page's own tokens
+// faceFilesOpening opens the face files in the stylesheet, after the page's own tokens.
 const faceFilesOpening = `
 /* The faces' files, which the site serves itself, so every reader sees the faces the page is drawn and counted in */
 `
 
-// How a file of a face is written in the stylesheet: a face of its family at its weight and slant, from its path. Its
-// text shows in a stand-in until the file has come, then in it (swap): every line's height is in rem, so the swap
-// redraws the letters in rows as tall as before, where block would hide the text while the file comes and optional
-// would keep a reader on a slow line in the stand-in
+// fontFaceRule writes a face file as a font face of its family at its weight and slant. Its text shows in a stand-in
+// until the file arrives, then in it (swap): every line height is in rem, so the swap redraws the letters in rows as
+// tall as before, where block would hide the text meanwhile and optional would keep a slow reader on the stand-in.
 const fontFaceRule = `@font-face {
   font-family: %s;
   src: url("%s") format("woff2");
@@ -67,7 +66,7 @@ const fontFaceRule = `@font-face {
 }
 `
 
-// genericFamilies are CSS's generic families, which the stylesheet writes unquoted.
+// genericFamilies returns CSS's generic families, which the stylesheet writes unquoted.
 func genericFamilies() []string {
 	return []string{
 		"serif", "sans-serif", "monospace", "cursive", "fantasy", "math", "emoji", "fangsong",
@@ -75,8 +74,8 @@ func genericFamilies() []string {
 	}
 }
 
-// faceToken is a face of the page as the file writes it: its name, what it is for, the families a browser tries in
-// turn, each by its name alone, and the files of the first, which the site serves.
+// faceToken is a face as the file writes it: the families a browser tries in turn, by name, and the files of the
+// first, which the site serves.
 type faceToken struct {
 	Name     string          `yaml:"name"`
 	About    string          `yaml:"about"`
@@ -84,17 +83,17 @@ type faceToken struct {
 	Files    []faceFileToken `yaml:"files"`
 }
 
-// faceFileToken is a file of a face as the file writes it: the weight it draws, whether its letters are italic, and
-// its path from the tokens' folder. A number the file may leave out unseen is a pointer, so its absence is a fault; a
-// file left upright says nothing of it.
+// faceFileToken is a face file as the file writes it: its weight, whether it is italic, and its path from the tokens'
+// folder. A number the file may leave out is a pointer, so its absence is a fault; an upright file says nothing of
+// italics.
 type faceFileToken struct {
 	Weight *wholeNumber `yaml:"weight"`
 	Italic bool         `yaml:"italic"`
 	Path   string       `yaml:"path"`
 }
 
-// readFace is a face read: its name, what it is for, its families, each a name of letters, digits, hyphens and spaces,
-// and the files of the first.
+// readFace is a face read: its families, each a name of letters, digits, hyphens and spaces, and the files of the
+// first.
 type readFace struct {
 	name     string
 	about    string
@@ -102,8 +101,8 @@ type readFace struct {
 	files    []readFaceFile
 }
 
-// readFaceFile is a file of a face read: the weight it draws, whether it draws italic letters, its path from the
-// tokens' folder, inside it, and the same path from the repository's root and as the stylesheet reaches it.
+// readFaceFile is a face file read: its weight, whether it is italic, its path from the tokens' folder, and the same
+// path from the repository's root and as the stylesheet reaches it.
 type readFaceFile struct {
 	weight         wholeNumber
 	italic         bool
@@ -112,14 +111,14 @@ type readFaceFile struct {
 	fromStylesheet string
 }
 
-// cut is a weight and a slant of a face, which one file draws.
+// cut is the weight and slant of a face that one file draws.
 type cut struct {
 	weight wholeNumber
 	italic bool
 }
 
-// readFaces reads the page's faces, the first the one its every text is written in unless its style names another;
-// a page with no face is refused.
+// readFaces reads the page's faces; the first is used for all text unless a style names another. A page with no face
+// is refused.
 func readFaces(written []faceToken, named map[string]bool) ([]readFace, error) {
 	faces, err := readEach(written, named, readFaceToken)
 	if err != nil {
@@ -131,8 +130,8 @@ func readFaces(written []faceToken, named map[string]bool) ([]readFace, error) {
 	return faces, nil
 }
 
-// readFaceToken refuses a face that says nothing of what it is for, a family written wrong, and a file written wrong
-// or of a generic family, which CSS gives no face of its own.
+// readFaceToken refuses a face with no stated purpose, a wrongly written family, and a wrongly written file or one of
+// a generic family, which CSS gives no face of its own.
 func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readFace{}, err
@@ -154,8 +153,8 @@ func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 	return readFace{name: token.Name, about: token.About, families: token.Families, files: files}, nil
 }
 
-// checkFamilies refuses a face that names no family, or names one in anything but letters, digits, hyphens and
-// spaces, so no name can close the quotes the stylesheet writes it in.
+// checkFamilies refuses a face with no family, or a family name with anything but letters, digits, hyphens and spaces,
+// so no name can close the quotes the stylesheet writes it in.
 func checkFamilies(face string, families []string) error {
 	if len(families) == 0 {
 		return fmt.Errorf("%w: %w: the face %q has no family", errTokens, errNoFamily, face)
@@ -168,7 +167,7 @@ func checkFamilies(face string, families []string) error {
 	return nil
 }
 
-// readFaceFileToken refuses a file of no weight a face is drawn in, one that is no woff2, and one whose path leaves
+// readFaceFileToken refuses a file with a weight no face is drawn in, one that is no woff2, and one whose path leaves
 // the tokens' folder or holds anything but letters, digits, hyphens, underscores, dots and slashes, so no path can
 // close the quotes the stylesheet writes it in.
 func readFaceFileToken(token faceFileToken) (readFaceFile, error) {
@@ -196,22 +195,22 @@ func readFaceFileToken(token faceFileToken) (readFaceFile, error) {
 	}, nil
 }
 
-// isNoFamilyLetter is whether a letter has no place in a family's name.
+// isNoFamilyLetter reports whether the letter is not allowed in a family name.
 func isNoFamilyLetter(letter rune) bool {
 	return !unicode.IsLetter(letter) && !unicode.IsDigit(letter) && letter != '-' && letter != ' '
 }
 
-// isNoPathLetter is whether a letter has no place in the path of a file of a face.
+// isNoPathLetter reports whether the letter is not allowed in a face file's path.
 func isNoPathLetter(letter rune) bool {
 	return !unicode.IsLetter(letter) && !unicode.IsDigit(letter) && !strings.ContainsRune("-_./", letter)
 }
 
-// isGenericFamily is whether a family is one of CSS's generic families, which CSS knows by its bare word in any case.
+// isGenericFamily reports whether the family is a CSS generic family, known by its bare word in any case.
 func isGenericFamily(family string) bool {
 	return slices.Contains(genericFamilies(), strings.ToLower(family))
 }
 
-// checkWeight refuses a weight no face is drawn in, the fault naming what it is the weight of.
+// checkWeight refuses a weight no face is drawn in; the fault names its owner.
 func checkWeight(weight wholeNumber, owner string) error {
 	if weight < lightestWeight || weight > heaviestWeight || weight%weightStep != 0 {
 		return fmt.Errorf("%w: %w: %q has the weight %d, no weight of %d to %d in steps of %d",
@@ -220,8 +219,8 @@ func checkWeight(weight wholeNumber, owner string) error {
 	return nil
 }
 
-// faceOf is the face a text style is drawn in: the one it names, or the page's first where it names none; a fault
-// where it names no face of the file.
+// faceOf returns the face a text style is drawn in: the one it names, or the page's first; a fault if it names a face
+// the file lacks.
 func faceOf(faces []readFace, name, style string) (readFace, error) {
 	if name == "" {
 		return faces[0], nil
@@ -233,10 +232,10 @@ func faceOf(faces []readFace, name, style string) (readFace, error) {
 	return faces[found], nil
 }
 
-// checkFaceCuts refuses a face that has not one upright file for each weight a text style drawn in it is drawn in, and
-// a file of a weight no text style of the page is drawn in, or a second of one weight and slant: a browser draws a
-// weight with no file in the nearest it has, or thickens one, and never fetches a file of a weight no style is drawn
-// in. A face's text may be made strong or italic, in a weight of another style, as an article's words are.
+// checkFaceCuts refuses a face without an upright file for each weight a style drawn in it uses, and a file of a weight
+// no style is drawn in or a second file of one weight and slant. A browser draws a missing weight in the nearest it
+// has, or thickens one, and never fetches a weight no style uses. Text may be made strong or italic in a weight of
+// another style, as an article's words are.
 func checkFaceCuts(faces []readFace, types []readType) error {
 	drawnAnywhere := make(map[wholeNumber]bool, len(types))
 	for _, style := range types {
@@ -249,8 +248,8 @@ func checkFaceCuts(faces []readFace, types []readType) error {
 	return errors.Join(faults...)
 }
 
-// checkCutsOf refuses a face whose files leave out an upright weight a style drawn in it needs, draw a weight no style
-// is drawn in, or draw one cut twice.
+// checkCutsOf refuses a face whose files omit an upright weight a style needs, have a weight no style uses, or repeat
+// a cut.
 func checkCutsOf(face readFace, types []readType, drawnAnywhere map[wholeNumber]bool) error {
 	filed := make(map[cut]bool, len(face.files))
 	for _, file := range face.files {
@@ -271,7 +270,7 @@ func checkCutsOf(face readFace, types []readType, drawnAnywhere map[wholeNumber]
 	return nil
 }
 
-// checkFaceFiles refuses a face whose file the repository lacks: the page would ask for a file its build never holds.
+// checkFaceFiles refuses a face whose file the repository lacks, since the page would ask for a file its build lacks.
 func checkFaceFiles(folder fs.FS, faces []readFace) error {
 	for _, face := range faces {
 		for _, file := range face.files {
@@ -283,8 +282,8 @@ func checkFaceFiles(folder fs.FS, faces []readFace) error {
 	return nil
 }
 
-// familyList is a face's families as CSS writes them: each name quoted, so the browser reads it as a face's name
-// whatever it is made of, but a generic family, which CSS knows by its bare word in any case.
+// familyList writes a face's families as CSS does: each quoted, so the browser reads it as a face name whatever it is
+// made of, except a generic family, which CSS knows by its bare word in any case.
 func familyList(families []string) string {
 	written := make([]string, 0, len(families))
 	for _, family := range families {
@@ -296,7 +295,7 @@ func familyList(families []string) string {
 	return strings.Join(written, familySeparator)
 }
 
-// writeFaceFiles writes each file of each face as a face of its first family, which the face's reader holds is no
+// writeFaceFiles writes each face file as a font face of the face's first family, which the reader ensures is no
 // generic family.
 func writeFaceFiles(builder *strings.Builder, faces []readFace) {
 	builder.WriteString(faceFilesOpening)
@@ -308,7 +307,7 @@ func writeFaceFiles(builder *strings.Builder, faces []readFace) {
 	}
 }
 
-// slantOf is how CSS names a file's slant.
+// slantOf returns CSS's name for a file's slant.
 func slantOf(italic bool) string {
 	if italic {
 		return italicStyle

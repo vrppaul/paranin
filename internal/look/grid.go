@@ -2,8 +2,8 @@
 
 package look
 
-// The design's shares of the room a grid's columns leave a terminal lays out by as well as the page, each in whole
-// shares, in the order design/tokens.yaml names them
+// The shares of a grid's room a terminal lays out by as well as the page, in whole shares, in the order
+// design/tokens.yaml lists them.
 const (
 	// ProjectText is the share of a project's page its text's column takes of the room its columns leave, three fifths, the main thing
 	ProjectText = 3

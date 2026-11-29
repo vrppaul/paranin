@@ -4,7 +4,7 @@ package look
 
 import "image/color"
 
-// The design's colours, each named for what it does, in the order design/tokens.yaml names them
+// The colours, named for what they do, in the order design/tokens.yaml lists them.
 const (
 	// ColourSunk is the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page
 	ColourSunk Colour = iota

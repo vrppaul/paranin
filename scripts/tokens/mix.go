@@ -2,12 +2,11 @@ package main
 
 import "image/color"
 
-// The key a mix's share is written under, as its tag says
+// shareKey is the key a mix's share is written under.
 const shareKey = "share"
 
-// mixToken is a colour the page mixes from two of the file's, as the file writes it: its name, what it is for, the
-// colour it starts from, the one it is mixed toward, how far toward it, from nothing to the whole, and where it must
-// read, the least contrast it reads at over the grounds it names, as a colour's.
+// mixToken is a colour the page mixes from two of the file's, as the file writes it: the colour it starts from, the one
+// it is mixed toward, how far toward it (0 to 1), and the least contrast it needs, as a colour's.
 type mixToken struct {
 	Name          string         `yaml:"name"`
 	About         string         `yaml:"about"`
@@ -17,8 +16,7 @@ type mixToken struct {
 	LeastContrast *contrastToken `yaml:"least_contrast"`
 }
 
-// readMix is a mix read: its name, what it is for, its colour in each theme, worked out once, as a blend's is, so the
-// stylesheet writes it as any colour, and the least contrast it needs, none where it need not read.
+// readMix is a mix read, its colour in each theme worked out once, so the stylesheet writes it as any colour.
 type readMix struct {
 	name          string
 	about         string
@@ -26,8 +24,8 @@ type readMix struct {
 	leastContrast *leastContrast
 }
 
-// readMixToken refuses a mix of a colour the file does not name, mixed beyond the whole, or needing a least contrast
-// written wrong; each theme's colour is the one it starts from with the share of the other laid over it.
+// readMixToken refuses a mix of a colour the file does not name, mixed beyond the whole, or with a least contrast
+// written wrong. Each theme's colour is the starting colour with the share of the other laid over it.
 func readMixToken(token mixToken, colours []readColour, named map[string]bool) (readMix, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readMix{}, err
@@ -52,7 +50,7 @@ func readMixToken(token mixToken, colours []readColour, named map[string]bool) (
 	return readMix{name: token.Name, about: token.About, values: values, leastContrast: least}, nil
 }
 
-// contrastedOf are the file's colours and its mixes as their least contrasts are checked, each a ground of the others.
+// contrastedOf returns the colours and mixes to check for contrast, each a ground for the others.
 func contrastedOf(colours []readColour, mixes []readMix) []contrasted {
 	all := make([]contrasted, 0, len(colours)+len(mixes))
 	for _, colour := range colours {

@@ -9,16 +9,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// How a size of the file is written in the stylesheet, a text style's size and line and a length: in rem, the root's
-// text size, which is the one its reader set, so the whole page grows with it; in the fewest decimals that write it
-// exactly, a float of 64 bits. No size is written in pixels
+// A size (a text style's size and line, or a length) is written in rem, the root's text size, which its reader set, so
+// the whole page grows with it; in the fewest decimals that write it exactly, from a float of 64 bits. No size is in
+// pixels.
 const (
 	remUnit          = "rem"
 	shortestDecimals = -1
 	sizeFloatBits    = 64
 )
 
-// The keys a text style's, a length's and a time's numbers are written under, as their tags say
+// The keys a text style's, a length's and a time's numbers are written under.
 const (
 	sizeKey         = "size"
 	lineKey         = "line"
@@ -30,28 +30,27 @@ const (
 	millisecondsKey = "milliseconds"
 )
 
-// How a length in cells is written in the stylesheet: in ch, a cell of the page's mono face, so a space inside a line
-// stands on the face's own grid
+// cellsValue writes a length in cells in ch, a cell of the page's mono face, so a space inside a line stands on the
+// face's own grid.
 const cellsValue = "%dch"
 
-// How a length that is a share of its text's size is written in the stylesheet: in em, the size of the text it stands
-// in, as code inside words set larger than its own
+// textShareUnit writes a share of the text's size in em, so code inside larger words scales with them.
 const textShareUnit = "em"
 
-// How a share of the room a grid's columns leave is written in the stylesheet: in fr, in whole shares, as the columns
-// of a project's page part it, three for its text and two for its side
+// gridShareValue writes a share of a grid's room in fr, in whole shares: a project's page gives three to its text and
+// two to its side.
 const gridShareValue = "%dfr"
 
-// How many units a length is written in: one, so the stylesheet never guesses which the file means
+// oneUnit is how many units a length is written in, so the stylesheet never guesses which the file means.
 const oneUnit = 1
 
-// How a time is written in the stylesheet: its milliseconds
+// A time is written in milliseconds.
 const (
 	millisecondUnit  = "ms"
 	millisecondValue = "%d" + millisecondUnit
 )
 
-// What a text style's properties are named: the word type, the style's name, then what each sets
+// A text style's properties are named by the word type, the style's name, then what each sets.
 const (
 	typePrefix   = "type_"
 	sizeSuffix   = "_size"
@@ -59,24 +58,24 @@ const (
 	weightSuffix = "_weight"
 )
 
-// How a weight, a count and a layer are written in the stylesheet: a number, with no unit
+// numberValue writes a weight, a count and a layer as a number with no unit.
 const numberValue = "%d"
 
-// What a layer's property is named: the word layer, then the layer's name, so a layer may share its name with the
-// length of the part it lifts; and the place of the lowest layer, over the page's own
+// A layer's property is named by the word layer and the layer's name, so a layer may share its name with the length
+// of the part it lifts; lowestPlace is the place of the lowest layer, over the page's own.
 const (
 	layerPrefix = "layer_"
 	lowestPlace = 1
 )
 
-// What each of a text style's three properties is for, after what the style is for
+// What each of a text style's three properties is for, after what the style is for.
 const (
 	sizeAbout   = "%s: its size"
 	lineAbout   = "%s: its line's height"
 	weightAbout = "%s: its weight"
 )
 
-// The faults of a number, a length, and a share of the screen
+// The faults of a number, a length and a share of the screen.
 var (
 	errNotWholeNumber    = errors.New("a number that is no whole number written in digits alone")
 	errNotRemNumber      = errors.New("a number that is no number of rem written in digits")
@@ -86,8 +85,8 @@ var (
 	errShareBeyondScreen = errors.New("a share beyond the whole screen")
 )
 
-// The tags YAML gives a number written unquoted, in digits alone or with a fraction, and how a fault in a whole
-// number and in a size names its place
+// The YAML tags of an unquoted number, whole or with a fraction, and how a fault in a whole number or a size names its
+// place.
 const (
 	integerTag  = "!!int"
 	floatTag    = "!!float"
@@ -95,9 +94,8 @@ const (
 	sizeFault   = "%w: line %d: %q is no number of rem written in digits, unquoted and with no unit"
 )
 
-// typeToken is a text style as the file writes it: its name, what it is for, the face it is drawn in where that is not
-// the page's first, its size and the height of its line in rem, and its weight. A number the file may leave out unseen
-// is a pointer, so its absence is a fault.
+// typeToken is a text style as the file writes it, in the face it names or the page's first. A number the file may
+// leave out is a pointer, so its absence is a fault.
 type typeToken struct {
 	Name   string       `yaml:"name"`
 	About  string       `yaml:"about"`
@@ -107,9 +105,8 @@ type typeToken struct {
 	Weight *wholeNumber `yaml:"weight"`
 }
 
-// lengthToken is a length the page lays out by, as the file writes it: its name, what it is for, how long it is, in
-// rem, in the face's cells, as a share of its text's size or as a share of the room a grid's columns leave, in one of
-// them alone, and whether a terminal lays out by it too, in cells or in a grid's whole shares.
+// lengthToken is a length as the file writes it, in one unit alone: rem, the face's cells, a share of the text's size
+// or a share of a grid's room. It may say that a terminal lays out by it too, in cells or whole grid shares.
 type lengthToken struct {
 	Name      string       `yaml:"name"`
 	About     string       `yaml:"about"`
@@ -120,30 +117,28 @@ type lengthToken struct {
 	Terminal  bool         `yaml:"terminal"`
 }
 
-// layerToken is a layer of what stands over the page, as the file writes it: its name and what stands on it. Its place
-// among the layers, lowest first, is its height over the page.
+// layerToken is a layer over the page as the file writes it. Its place among the layers, lowest first, is its height.
 type layerToken struct {
 	Name  string `yaml:"name"`
 	About string `yaml:"about"`
 }
 
-// timeToken is a time the page waits or moves by, as the file writes it: its name, what it is for, and how many
-// milliseconds long it is.
+// timeToken is a time the page waits or moves by, in milliseconds, as the file writes it.
 type timeToken struct {
 	Name         string       `yaml:"name"`
 	About        string       `yaml:"about"`
 	Milliseconds *wholeNumber `yaml:"milliseconds"`
 }
 
-// wholeNumber is a number of the file that counts whole things: cells, milliseconds, or a weight.
+// wholeNumber is a number of whole things: cells, milliseconds or a weight.
 type wholeNumber uint
 
-// remSize is a size of the file in rem, a fraction among them: a text style's size or line, or a length.
+// remSize is a size in rem, possibly fractional: a text style's size or line, or a length.
 type remSize float64
 
-// UnmarshalYAML reads a whole number written in decimal digits alone, unquoted: the YAML library would cut a
-// fraction off unseen, and the stylesheet would draw a number the file never wrote. Its fault names the line;
-// readTokens marks it as the tokens' own.
+// UnmarshalYAML reads an unquoted whole number in decimal digits; the YAML library would silently cut a fraction, and
+// the stylesheet would draw a number the file never wrote. Its fault names the line; readTokens marks it as the
+// tokens' own.
 func (number *wholeNumber) UnmarshalYAML(node *yaml.Node) error {
 	parsed, err := strconv.ParseUint(node.Value, decimal, strconv.IntSize)
 	if node.Tag != integerTag || err != nil {
@@ -153,9 +148,9 @@ func (number *wholeNumber) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// UnmarshalYAML reads a size written as a number, unquoted, its unit left to the stylesheet: a string would let a
-// unit in, and a number with no end or none at all draws nothing, which YAML lets through only under a tag written
-// out, `!!float inf`. Its fault names the line; readTokens marks it as the tokens' own.
+// UnmarshalYAML reads an unquoted number, its unit left to the stylesheet: a string would let a unit in, and an
+// infinite or missing number draws nothing, which YAML lets through only under an explicit tag such as `!!float inf`.
+// Its fault names the line; readTokens marks it as the tokens' own.
 func (size *remSize) UnmarshalYAML(node *yaml.Node) error {
 	parsed, err := strconv.ParseFloat(node.Value, sizeFloatBits)
 	if (node.Tag != integerTag && node.Tag != floatTag) || err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) {
@@ -165,21 +160,20 @@ func (size *remSize) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-// stylesheetValue is a size as the stylesheet writes it: in rem, in the fewest decimals that write it exactly.
+// stylesheetValue writes the size in rem, in the fewest decimals that write it exactly.
 func (size remSize) stylesheetValue() string {
 	return strconv.FormatFloat(float64(size), 'f', shortestDecimals, sizeFloatBits) + remUnit
 }
 
-// styleProperty is one of the properties a text style is written as: its token's name, what it is for, and its
-// value as the stylesheet writes it.
+// styleProperty is one property of a text style: its token name, what it is for and its stylesheet value.
 type styleProperty struct {
 	name  string
 	about string
 	value string
 }
 
-// properties are the three properties a text style is written as, its size, its line's height and its weight: the
-// reader claims their names and the writer writes them, from this one list.
+// properties returns a text style's three properties (size, line height, weight); the reader claims their names and
+// the writer writes them, from this one list.
 func (style readType) properties() []styleProperty {
 	property := typePrefix + style.name
 	return []styleProperty{
@@ -189,9 +183,7 @@ func (style readType) properties() []styleProperty {
 	}
 }
 
-// pageTokens are the tokens the page reads but its colours, read: the colours it mixes, the blends it alone lays, its
-// faces, its text styles, its lengths, its times, the shares of the screen's height its script measures by, its counts,
-// and its layers.
+// pageTokens are the tokens the page reads besides its colours.
 type pageTokens struct {
 	mixes        []readMix
 	blends       []readPageBlend
@@ -204,8 +196,8 @@ type pageTokens struct {
 	layers       []readLayer
 }
 
-// readType is a text style read, the name of the face it is drawn in, its numbers each there and each one a face can
-// be drawn at.
+// readType is a text style read, with the name of its face; its numbers are all present and each one a face can be
+// drawn at.
 type readType struct {
 	name   string
 	about  string
@@ -215,8 +207,8 @@ type readType struct {
 	weight wholeNumber
 }
 
-// readLength is a length read, in any unit the file writes one in, and the cells or the shares of a grid's room a
-// terminal lays out by it in, none where the page alone does.
+// readLength is a length read in the unit the file gives, with the cells or grid shares a terminal lays out by it in,
+// if it does.
 type readLength struct {
 	name          string
 	about         string
@@ -225,7 +217,7 @@ type readLength struct {
 	terminalShare gridShare
 }
 
-// lengthValue is a length in one of the units the file writes one in, each written in the stylesheet its own way.
+// lengthValue is a length in one of the file's units, each written its own way in the stylesheet.
 //
 //sumtype:decl
 type lengthValue interface {
@@ -235,7 +227,7 @@ type lengthValue interface {
 // cellCount is a length in whole cells of the page's mono face.
 type cellCount uint
 
-// stylesheetValue is a length in cells as the stylesheet writes it: in ch.
+// stylesheetValue writes the length in ch.
 func (cells cellCount) stylesheetValue() string {
 	return fmt.Sprintf(cellsValue, cells)
 }
@@ -243,8 +235,7 @@ func (cells cellCount) stylesheetValue() string {
 // textShare is a length that is a share of the size of the text it stands in.
 type textShare float64
 
-// stylesheetValue is a share of a text's size as the stylesheet writes it: in em, in the fewest decimals that write it
-// exactly.
+// stylesheetValue writes the share in em, in the fewest decimals that write it exactly.
 func (share textShare) stylesheetValue() string {
 	return strconv.FormatFloat(float64(share), 'f', shortestDecimals, sizeFloatBits) + textShareUnit
 }
@@ -252,7 +243,7 @@ func (share textShare) stylesheetValue() string {
 // gridShare is a length that is a share of the room a grid's columns leave, in whole shares.
 type gridShare uint
 
-// stylesheetValue is a share of a grid's room as the stylesheet writes it: in fr.
+// stylesheetValue writes the share in fr.
 func (share gridShare) stylesheetValue() string {
 	return fmt.Sprintf(gridShareValue, share)
 }
@@ -264,17 +255,14 @@ type readTime struct {
 	milliseconds wholeNumber
 }
 
-// readLayer is a layer read: its property's name, what stands on it, and its place among the layers, the lowest
-// first, over the page's own.
+// readLayer is a layer read, with its place among the layers, lowest first, over the page's own.
 type readLayer struct {
 	name  string
 	about string
 	place int
 }
 
-// readPageTokens reads the faces, the text styles, the lengths, the times, the shares of the screen's height, the
-// counts and the layers of the file beside the mixes of its colours and the blends the page alone lays, read with the
-// colours, each a name of its own beside every property named already.
+// readPageTokens reads the page's tokens besides its colours, each named differently from every property named already.
 func readPageTokens(written tokensFile, mixes []readMix, blends []readPageBlend, named map[string]bool) (pageTokens, error) {
 	faces, err := readFaces(written.Faces, named)
 	if err != nil {
@@ -315,8 +303,8 @@ func readPageTokens(written tokensFile, mixes []readMix, blends []readPageBlend,
 	}, nil
 }
 
-// readLayerTokens reads the layers, each in its place, the lowest first; a layer's property is named by the word layer
-// and its name, which no other property may hold.
+// readLayerTokens reads the layers, lowest first; a layer's property is the word layer and its name, which no other
+// property may have.
 func readLayerTokens(written []layerToken, named map[string]bool) ([]readLayer, error) {
 	layers := make([]readLayer, 0, len(written))
 	for index, token := range written {
@@ -332,7 +320,7 @@ func readLayerTokens(written []layerToken, named map[string]bool) ([]readLayer, 
 	return layers, nil
 }
 
-// readTypeToken reads a text style, drawn in one of the faces, each of its three properties a name of its own.
+// readTypeToken reads a text style, drawn in one of the faces, each of its three properties named.
 func readTypeToken(token typeToken, faces []readFace, named map[string]bool) (readType, error) {
 	if err := checkName(token.Name, token.About); err != nil {
 		return readType{}, err
@@ -365,9 +353,8 @@ func readTypeToken(token typeToken, faces []readFace, named map[string]bool) (re
 	return style, nil
 }
 
-// readLengthToken reads a length, more than nothing long, in rem, in cells, in em or in fr: one of them, since a
-// length written in two would leave the stylesheet to guess which the file means; and in cells or in fr where a
-// terminal lays out by it, since a terminal has no other unit.
+// readLengthToken reads a length above 0 in exactly one of rem, cells, em or fr: two would leave the stylesheet to
+// guess which the file means. A length a terminal lays out by must be in cells or fr, the only units it has.
 func readLengthToken(token lengthToken, named map[string]bool) (readLength, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readLength{}, err
@@ -388,8 +375,7 @@ func readLengthToken(token lengthToken, named map[string]bool) (readLength, erro
 	return readLengthValue(token)
 }
 
-// readLengthValue reads the one unit a length is written in, and the cells or the shares of a grid a terminal lays out
-// by it in where it does.
+// readLengthValue reads the one unit a length is written in, and its cells or grid shares for a terminal.
 func readLengthValue(token lengthToken) (readLength, error) {
 	read := readLength{name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0}
 	var err error
@@ -418,7 +404,7 @@ func readLengthValue(token lengthToken) (readLength, error) {
 	return read, err
 }
 
-// readTimeToken reads a time, more than no milliseconds long.
+// readTimeToken reads a time of more than 0 milliseconds.
 func readTimeToken(token timeToken, named map[string]bool) (readTime, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readTime{}, err
@@ -430,7 +416,7 @@ func readTimeToken(token timeToken, named map[string]bool) (readTime, error) {
 	return readTime{name: token.Name, about: token.About, milliseconds: milliseconds}, nil
 }
 
-// counted is a number the file must write, a size or milliseconds, more than none.
+// counted returns a number the file must write, a size or milliseconds, above 0.
 func counted[Number remSize | wholeNumber](written *Number, token, key string) (Number, error) {
 	value, err := required(written, token, key)
 	if err != nil {

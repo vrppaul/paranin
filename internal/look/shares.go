@@ -2,8 +2,8 @@
 
 package look
 
-// The design's shares of the screen's height a terminal measures by as well as the page, each in whole percent from
-// the screen's top, in the order design/tokens.yaml names them
+// The shares of the screen's height a terminal measures by as well as the page, in whole percent from the screen's
+// top, in the order design/tokens.yaml lists them.
 const (
 	// ReadingLine is the line a post's heading counts as read once its top has passed, so one gone to is read at once
 	ReadingLine = 33

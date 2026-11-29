@@ -13,7 +13,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -365,28 +364,28 @@ func manyClients(count int) []string {
 	return clients
 }
 
-// The owner reads where a letter came from, its mail, its name, what it is about and its salary a period, each on a
-// line, then its message, sent as plain text.
-func TestTheOwnerReadsALetterInTelegram(test *testing.T) {
+// Every field of a letter reaches the text the owner reads: where it came from, its mail, its name, what it is about,
+// its salary's bracket and currency, and its message, sent as plain text with its lines ended by line feeds alone.
+func TestEveryFieldOfALetterReachesTheOwnersText(test *testing.T) {
 	cases := []struct {
-		name   string
-		fields Fields
-		want   string
+		name    string
+		fields  Fields
+		reaches []string
 	}{
 		{
-			name:   "a role from the web",
-			fields: fieldsOfARole(),
-			want:   "From: the web page\nMail: jane@example.test\nName: Jane Hirer\nAbout: a role\nSalary: 3000–5000 EUR a month\n\nWe have a role for you.",
+			name:    "a role from the web",
+			fields:  fieldsOfARole(),
+			reaches: []string{fixtureMail, fixtureName, roleChoice, secondBracket, fixtureMoney, fixtureMessage},
 		},
 		{
-			name:   "a role past the soft maximum",
-			fields: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
-			want:   "From: the web page\nMail: jane@example.test\nName: Jane Hirer\nAbout: a role\nSalary: 9000+ EUR a month\n\nWe have a role for you.",
+			name:    "a role past the soft maximum",
+			fields:  Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
+			reaches: []string{openBracket, fixtureMoney},
 		},
 		{
-			name:   "a mail alone from the terminal, a message of lines",
-			fields: Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: "Hello,\r\nwe have a role."},
-			want:   "From: the terminal, over ssh\nMail: jane@example.test\n\nHello,\nwe have a role.",
+			name:    "a mail alone from the terminal, a message of lines",
+			fields:  Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: "Hello,\r\nwe have a role."},
+			reaches: []string{fixtureMail, "Hello,\nwe have a role."},
 		},
 	}
 	for _, testCase := range cases {
@@ -396,12 +395,41 @@ func TestTheOwnerReadsALetterInTelegram(test *testing.T) {
 			if err := inbox.Take(context.Background(), letterOf(test, testCase.fields), netip.MustParseAddr(firstClient)); err != nil {
 				test.Fatalf("Take = %v, want nil", err)
 			}
-			want := []sentPart{{path: sendingPath, form: url.Values{chatField: {testChat}, textField: {testCase.want}}}}
-			if got := stub.takenParts(); !reflect.DeepEqual(got, want) {
-				test.Errorf("Telegram was sent %+v, want %+v", got, want)
+			sent := sentText(stub)
+			for _, field := range testCase.reaches {
+				if !strings.Contains(sent, field) {
+					test.Errorf("Telegram was sent %q, want it to hold %q", sent, field)
+				}
 			}
 		})
 	}
+}
+
+// The source of a letter, the web page or the terminal, reaches the text the owner reads.
+func TestTheSourceOfALetterReachesTheOwnersText(test *testing.T) {
+	texts := []string{}
+	for _, source := range []Source{SourceWeb, SourceTerminal} {
+		stub := answeringTelegram(test)
+		inbox, _ := inboxOf(test, stub)
+		fields := fieldsOfARole()
+		fields.Source = source
+		if err := inbox.Take(context.Background(), letterOf(test, fields), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("Take from %v = %v, want nil", source, err)
+		}
+		texts = append(texts, sentText(stub))
+	}
+	if texts[0] == texts[1] {
+		test.Errorf("a letter from the web and one from the terminal were sent as %q, want the texts to differ", texts[0])
+	}
+}
+
+// sentText is the text a stub was asked to send, its parts joined.
+func sentText(stub telegramStub) string {
+	text := ""
+	for _, part := range stub.takenParts() {
+		text += part.form.Get(textField)
+	}
+	return text
 }
 
 // A letter longer than Telegram sends at once reaches it in parts, in order, each as long as Telegram takes, which

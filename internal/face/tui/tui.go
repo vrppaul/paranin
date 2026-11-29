@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"slices"
 	"strings"
 	"time"
 
@@ -80,9 +79,9 @@ func holdingsOf(drawing Drawing, today time.Time) *holdings {
 type Model struct {
 	held    *holdings
 	reading reading
-	screen
-	mode mode
-	said commandMessage
+	screen  screen
+	mode    mode
+	said    commandMessage
 }
 
 // New is a session that draws what a host hands it, the résumé among its documents, opened on the page the name it is
@@ -115,17 +114,15 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := message.(type) {
 	case tea.WindowSizeMsg:
 		if typed.Width > 0 && typed.Height > 0 {
-			model.terminal.width, model.terminal.height = typed.Width, typed.Height
+			model.screen.terminal.width, model.screen.terminal.height = typed.Width, typed.Height
 			return model.relaid(), nil
 		}
 	case tea.BackgroundColorMsg:
-		model.terminal.theme = themeOf(typed.IsDark())
-		model.screen = model.repainted(model.screenInputs())
-		return model, nil
+		model.screen.terminal.theme = themeOf(typed.IsDark())
+		return model.withScreen(model.screen.repainted(model.screenInputs())), nil
 	case tea.ColorProfileMsg:
-		model.terminal.profile = typed.Profile
-		model.screen = model.repainted(model.screenInputs())
-		return model, nil
+		model.screen.terminal.profile = typed.Profile
+		return model.withScreen(model.screen.repainted(model.screenInputs())), nil
 	case tea.KeyPressMsg:
 		return model.pressed(typed)
 	case tea.MouseClickMsg:
@@ -140,15 +137,16 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 // the footer where it shows, and over the page its menu, or the window of keys where it is open; and the cursor, where
 // the reader types.
 func (model Model) View() tea.View {
-	rows, command := model.rows(), model.commandRow()
-	if row, shown := model.frame.commandRow(); shown && command.row != "" {
+	shown := model.screen
+	rows, command := shown.rows(), model.commandRow()
+	if row, onScreen := shown.frame.commandRow(); onScreen && command.row != "" {
 		rows[row] = command.row
 	}
 	switch typing := model.mode.(type) {
 	case commandMode:
-		rows = typing.completion.withMenu(rows, command, model.frame, model.paint)
+		rows = typing.completion.withMenu(rows, command, shown.frame, shown.paint)
 	case keysMode:
-		rows = model.withKeys(rows)
+		rows = shown.withKeys(rows)
 	case normalMode, searchMode:
 	}
 	view := tea.NewView(strings.Join(rows, lineEnd))
@@ -174,6 +172,12 @@ func (model Model) screenInputs() screenInputs {
 	}
 }
 
+// withScreen is the model drawn on a screen, as a part of it changed it.
+func (model Model) withScreen(changed screen) Model {
+	model.screen = changed
+	return model
+}
+
 // relaid is the model with every tab laid out again for the terminal's size, then painted, and the mode held to it.
 func (model Model) relaid() Model {
 	model.screen = model.screen.relaid(model.screenInputs())
@@ -185,16 +189,17 @@ func (model Model) relaid() Model {
 // the rows the page has; and an open window of keys closed where the screen cannot show the chosen tab's whole, so no
 // mode stays open unseen.
 func (model Model) modeSettled() Model {
+	shown := model.screen
 	switch typing := model.mode.(type) {
 	case searchMode:
-		typing.begunAt = model.scrollWithin(model.chosen, typing.begunAt)
+		typing.begunAt = shown.scrollWithin(shown.chosen, typing.begunAt)
 		model.mode = typing
 	case commandMode:
 		completion := typing.completion
-		typing.completion.first = firstInSight(completion.first, completion.chosen, model.frame.rows, len(completion.listed))
+		typing.completion.first = firstInSight(completion.first, completion.chosen, shown.frame.rows, len(completion.listed))
 		model.mode = typing
 	case keysMode:
-		if !model.shows(model.drawn.tabs[model.chosen].keyWindow) {
+		if !shown.showsKeys() {
 			model.mode = normalMode{topPending: false}
 		}
 	case normalMode:
@@ -203,41 +208,14 @@ func (model Model) modeSettled() Model {
 }
 
 // toggled is the model with a role's description on the chosen tab opened where it stood folded and folded where it
-// stood open, the keys on that fold, held as a link a key stood on.
+// stood open.
 func (model Model) toggled(role roleKey) Model {
-	page := model.tabs[model.chosen].page
-	stoodOn := chosenLinkOf(model.laid[model.chosen].links, model.linkStoodOn(model.chosen))
+	page := model.screen.chosenTab().page
 	model.reading = model.reading.withUnfolded(page, model.reading.unfolded[page].toggled(role))
-	model.screen = model.withChosenRelaid(stoodOn, model.screenInputs())
-	return model
-}
-
-// choose shows a tab by its place, round from the last to the first and back.
-func (model Model) choose(place int) Model {
-	model.chosen = wrapped(place, len(model.tabs))
-	return model
+	return model.withScreen(model.screen.withChosenRelaid(model.screenInputs()))
 }
 
 // wrapped is a place among a count of them, round from the last to the first and back.
 func wrapped(place, count int) int {
 	return (place%count + count) % count
-}
-
-// scrolledTo is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out of
-// sight, they stand on the link in sight nearest the line, the later of a row going down and the earlier going up.
-func (model Model) scrolledTo(line int) Model {
-	column := 0
-	if line > model.positions[model.chosen].scroll {
-		column = model.frame.inner
-	}
-	return model.scrolledToward(line, spot{line: line, column: column})
-}
-
-// scrolledToward is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out
-// of sight, they stand on the link in sight nearest a spot the move went to.
-func (model Model) scrolledToward(line int, near spot) Model {
-	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].scroll = line
-	model.screen = model.clamped()
-	return model.withChosenLinkNear(near)
 }

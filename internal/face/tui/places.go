@@ -83,7 +83,7 @@ func shownPlacesOf(tabs []tab, site []place, pagePlaces map[document.Page][]docu
 	for index, held := range tabs {
 		tabPlace := place{
 			name: held.slug, kind: string(document.PlaceTab), tab: index, goesTo: destination{page: held.page, tab: held.place, section: ""}, offeredIdle: true,
-			act: func(model Model) (Model, tea.Cmd) { return model.choose(index), nil },
+			act: func(model Model) (Model, tea.Cmd) { return model.withScreen(model.screen.choose(index)), nil },
 		}
 		shown.tabs = append(shown.tabs, firstNamed([]place{tabPlace}, tabsTaken)...)
 	}
@@ -143,8 +143,8 @@ func kept(place) bool {
 }
 
 // placeNamed is the place of a name from the tab chosen, and whether there is one.
-func (model Model) placeNamed(name string) (place, bool) {
-	for known := range model.places.from(model.chosen) {
+func (screen screen) placeNamed(name string) (place, bool) {
+	for known := range screen.places.from(screen.chosen) {
 		if known.name == name {
 			return known, true
 		}

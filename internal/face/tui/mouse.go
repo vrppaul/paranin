@@ -26,23 +26,24 @@ func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 		return model, nil
 	}
 	model = model.pendingAndSaidCleared()
-	if click.Y == model.frame.footerAt() {
+	frame := model.screen.frame
+	if click.Y == frame.footerAt() {
 		return model.footerClicked(click.X)
 	}
-	return model.pageClicked(click.Y-model.frame.pageTop(), click.X-model.frame.left)
+	clicked, action := model.screen.clickedOn(click.Y-frame.pageTop(), click.X-frame.left)
+	return model.withScreen(clicked).followed(action), nil
 }
 
 // footerClicked is the model after a click on a column of the footer: a window chosen, as its digit chooses it; a
 // session not shown shown as its reader left it; the window of keys opened, as ? opens it; or nothing.
 func (model Model) footerClicked(column int) (Model, tea.Cmd) {
-	spots := model.drawn.tabs[model.chosen].footerSpots
-	found := slices.IndexFunc(spots, func(placed footerSpot) bool { return placed.columns.holds(column) })
-	if found < 0 {
+	spot, found := model.screen.footerSpotAt(column)
+	if !found {
 		return model, nil
 	}
-	switch target := spots[found].leads.(type) {
+	switch target := spot.leads.(type) {
 	case windowTarget:
-		return model.choose(target.place), nil
+		return model.withScreen(model.screen.choose(target.place)), nil
 	case sessionTarget:
 		return model.switchedTo(target.session), nil
 	case keysTarget:
@@ -52,21 +53,14 @@ func (model Model) footerClicked(column int) (Model, tea.Cmd) {
 	return model, nil
 }
 
-// pageClicked is the model after a click on a row of the page and a column of it: on a tab with links, a link there
-// stood on, as j and k stand on it, and followed, as Enter follows it; nothing anywhere else.
-func (model Model) pageClicked(row, column int) (Model, tea.Cmd) {
-	if row < 0 || row >= model.frame.rows {
-		return model, nil
-	}
-	at := spot{line: model.positions[model.chosen].scroll + row, column: column}
-	found := slices.IndexFunc(model.laid[model.chosen].links, func(link laidLink) bool { return link.holds(at) })
+// footerSpotAt is the item of the footer a column of the screen holds, on the chosen tab, and whether one does.
+func (screen screen) footerSpotAt(column int) (footerSpot, bool) {
+	spots := screen.drawn.tabs[screen.chosen].footerSpots
+	found := slices.IndexFunc(spots, func(placed footerSpot) bool { return placed.columns.holds(column) })
 	if found < 0 {
-		return model, nil
+		return footerSpot{columns: columnSpan{start: 0, end: 0}, leads: noTarget{}}, false
 	}
-	if found != model.linkStoodOn(model.chosen) {
-		model = model.choseLink(found)
-	}
-	return model.followLink()
+	return spots[found], true
 }
 
 // wheeled is the model after a step of the wheel, in normal mode alone: the page scrolled three lines down or up, as
@@ -88,5 +82,6 @@ func (model Model) wheeled(wheel tea.Mouse) (Model, tea.Cmd) {
 		return model, nil
 	}
 	model = model.pendingAndSaidCleared()
-	return model.scrolledTo(model.positions[model.chosen].scroll + lines), nil
+	shown := model.screen
+	return model.withScreen(shown.scrolledTo(shown.positions[shown.chosen].scroll + lines)), nil
 }

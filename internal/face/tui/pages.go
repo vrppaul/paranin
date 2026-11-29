@@ -84,8 +84,8 @@ func (model Model) showing(page document.Page) Model {
 	if _, viewed := model.reading.viewing[page]; viewed {
 		return model.viewed(page, document.PageOf(document.PageNone))
 	}
-	if shown := model.tabShowing(page); shown != noPlace {
-		return model.choose(shown)
+	if shown := model.screen.tabShowing(page); shown != noPlace {
+		return model.withScreen(model.screen.choose(shown))
 	}
 	model = model.kept()
 	switch {
@@ -109,9 +109,8 @@ func (model Model) viewed(filtered, view document.Page) Model {
 	model.reading.sitePage, _ = filtered.Whole()
 	model.reading.inBlog = false
 	model = model.windowed()
-	model = model.choose(model.tabShowing(filtered))
-	model.screen = model.withLinksInSight()
-	return model
+	shown := model.screen
+	return model.withScreen(shown.choose(shown.tabShowing(filtered)).withLinksInSight())
 }
 
 // switchedTo is the model showing a session as its reader left it, as tmux switches a client to a session: the site's
@@ -170,17 +169,18 @@ func (model Model) sessionFrame() compose.Frame {
 // kept is the model with where the reader stands in the tabs shown kept for their pages, and, in the blog's session,
 // whether they stand at the post's window.
 func (model Model) kept() Model {
-	for index, shown := range model.tabs {
-		place := model.reading.left[shown.page]
+	shown := model.screen
+	for index, standing := range shown.tabs {
+		place := model.reading.left[standing.page]
 		place.positions = slices.Clone(place.positions)
-		place.positions[shown.place] = model.positions[index]
-		if index == model.chosen {
-			place.chosen = shown.place
+		place.positions[standing.place] = shown.positions[index]
+		if index == shown.chosen {
+			place.chosen = standing.place
 		}
-		model.reading = model.reading.withLeft(shown.page, place)
+		model.reading = model.reading.withLeft(standing.page, place)
 	}
 	if model.reading.inBlog {
-		model.reading.blog.atPost = model.tabs[model.chosen].page.Kind == document.PagePost
+		model.reading.blog.atPost = shown.chosenTab().page.Kind == document.PagePost
 	}
 	return model
 }
@@ -233,18 +233,7 @@ func (model Model) windowed() Model {
 		positions = append(positions, model.reading.left[shown.page].positions[shown.place])
 	}
 	places := shownPlacesOf(tabs, model.held.sitePlaces, model.held.pagePlaces)
-	model.screen = model.screen.showing(tabs, chosen, positions, places, model.screenInputs())
-	return model.modeSettled()
-}
-
-// tabShowing is the place among the tabs shown of the tab a page shows alone, by its name, noPlace where the page
-// shows none alone or none of them is it.
-func (model Model) tabShowing(page document.Page) int {
-	whole, inTab := page.Whole()
-	if !inTab {
-		return noPlace
-	}
-	return slices.IndexFunc(model.tabs, func(shown tab) bool { return shown.page == whole && shown.slug == page.Tab })
+	return model.withScreen(model.screen.showing(tabs, chosen, positions, places, model.screenInputs())).modeSettled()
 }
 
 // reached is the model opened on the page a name from outside reaches (New), its letters a terminal does not show as
@@ -298,16 +287,10 @@ func openedPages(pages []compose.OpenedPage) map[string]document.Page {
 // the place's section, where it names one the page lays out, which it keeps as the section gone to; on the blog's
 // list the keys on the section's first tile.
 func (model Model) wentTo(place document.Place) Model {
-	if model.tabs[model.chosen].page != place.Page {
+	if model.screen.chosenTab().page != place.Page {
 		model = model.showing(place.Page)
 	}
-	line, laid := model.laid[model.chosen].sections[place.Section]
-	if !laid {
-		return model
-	}
-	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].goneTo = place.Section
-	return model.scrolledTo(line).withFirstLinkFrom(line)
+	return model.withScreen(model.screen.wentToSection(place.Section))
 }
 
 // notFound is what the command line says of a name no page goes by, as Neovim says it of a file.
@@ -320,7 +303,7 @@ func notFound(name string) commandMessage {
 // no list beside it, the résumé shows, where its reader left it; on the résumé the session ends.
 func (model Model) closed() (Model, tea.Cmd) {
 	resume := document.PageOf(document.PageResume)
-	switch shown := model.tabs[model.chosen].page; {
+	switch shown := model.screen.chosenTab().page; {
 	case shown.Kind == document.PagePost && model.holds(model.reading.blog.list):
 		model = model.kept()
 		model.reading.blog.post, model.reading.blog.atPost = document.PageOf(document.PageNone), false

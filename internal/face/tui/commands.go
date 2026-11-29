@@ -47,9 +47,10 @@ func commands() []command {
 
 // offers are what the command line goes round and runs from the tab chosen, the menu over it as tall as the page.
 func (model Model) offers() offers {
+	shown := model.screen
 	return offers{
-		places: model.places.from(model.chosen), chosenTab: model.chosen, pages: model.held.frames[document.Untranslated].Pages,
-		commands: model.held.commands, menuRows: model.frame.rows,
+		places: shown.places.from(shown.chosen), chosenTab: shown.chosen, pages: model.held.frames[document.Untranslated].Pages,
+		commands: model.held.commands, menuRows: shown.frame.rows,
 	}
 }
 
@@ -100,7 +101,7 @@ func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
 	if known, found := commandNamed(model.held.commands, name); found {
 		return model.ranWith(known, strings.TrimSpace(argument))
 	}
-	if known, found := model.placeNamed(typed); found {
+	if known, found := model.screen.placeNamed(typed); found {
 		return known.act(model)
 	}
 	model.said = commandMessage{text: unknownCommand + typed, failed: true}

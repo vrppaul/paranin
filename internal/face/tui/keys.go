@@ -102,7 +102,7 @@ func (model Model) pressed(key tea.KeyPressMsg) (Model, tea.Cmd) {
 func (model Model) normalKey(normal normalMode, key string) (Model, tea.Cmd) {
 	model = model.pendingAndSaidCleared()
 	if digit, isDigit := digitOf(key); isDigit {
-		return model.numbered(digit), nil
+		return model.withScreen(model.screen.numbered(digit)), nil
 	}
 	if key == topKey && !normal.topPending {
 		model.mode = normalMode{topPending: true}
@@ -123,16 +123,6 @@ func (model Model) pendingAndSaidCleared() Model {
 	return model
 }
 
-// numbered chooses the tab of a digit's number at once, as tmux's prefix and a digit chooses a window; a digit no tab
-// is numbered by, zero among them, chooses none.
-func (model Model) numbered(digit int) Model {
-	place := digit - firstTabNumber
-	if place < 0 || place >= len(model.tabs) {
-		return model
-	}
-	return model.choose(place)
-}
-
 // digitOf is the digit a key names, where it names one.
 func digitOf(key string) (int, bool) {
 	digit, err := strconv.Atoi(key)
@@ -143,20 +133,30 @@ func (model Model) quit() (Model, tea.Cmd) {
 	return model, tea.Quit
 }
 
+// downward is j's and the down arrow's: on a tab with links a link on, else a line down.
+func (model Model) downward() (Model, tea.Cmd) {
+	return model.withScreen(model.screen.movedBy(forwardStep)), nil
+}
+
+// upward is k's and the up arrow's: on a tab with links a link back, else a line up.
+func (model Model) upward() (Model, tea.Cmd) {
+	return model.withScreen(model.screen.movedBy(backwardStep)), nil
+}
+
 func (model Model) home() (Model, tea.Cmd) {
-	return model.scrolledTo(0), nil
+	return model.withScreen(model.screen.scrolledTo(0)), nil
 }
 
 func (model Model) end() (Model, tea.Cmd) {
-	return model.scrolledTo(len(model.drawn.tabs[model.chosen].lines)), nil
+	return model.withScreen(model.screen.scrolledToEnd()), nil
 }
 
 func (model Model) nextTab() (Model, tea.Cmd) {
-	return model.choose(model.chosen + 1), nil
+	return model.withScreen(model.screen.choose(model.screen.chosen + 1)), nil
 }
 
 func (model Model) previousTab() (Model, tea.Cmd) {
-	return model.choose(model.chosen - 1), nil
+	return model.withScreen(model.screen.choose(model.screen.chosen - 1)), nil
 }
 
 // shownLetter is a letter of a text from outside as strings.Map keeps it: a letter a terminal shows as it is, any

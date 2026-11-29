@@ -38,14 +38,15 @@ type commandRow struct {
 // commandRow is the command line while the reader types after a slash or a colon; or, where they type nothing, what
 // the last key said.
 func (model Model) commandRow() commandRow {
+	shown := model.screen
 	switch typing := model.mode.(type) {
 	case searchMode:
-		return model.typedRow(searchMark, typing.typed, model.searchHints())
+		return shown.typedRow(searchMark, typing.typed, shown.searchHints())
 	case commandMode:
-		return model.typedRow(commandKey, typing.typed, typing.completion.hints())
+		return shown.typedRow(commandKey, typing.typed, typing.completion.hints())
 	case normalMode, keysMode:
 	}
-	return model.saidRow(model.said)
+	return shown.saidRow(model.said)
 }
 
 // saidRow is the command line saying what a key said, alone on the row, so it has the row's whole width; or nothing.

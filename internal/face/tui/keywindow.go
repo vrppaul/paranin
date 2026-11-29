@@ -59,7 +59,7 @@ func (screen screen) keyNotes(place int) []hint {
 // openKeys opens the window of keys where it shows whole on the screen; where it does not, the keys stay in normal
 // mode, so no mode opens unseen, and the command line says there is no room, as Neovim does.
 func (model Model) openKeys() (Model, tea.Cmd) {
-	if !model.shows(model.drawn.tabs[model.chosen].keyWindow) {
+	if !model.screen.showsKeys() {
 		model.said = commandMessage{text: notEnoughRoom, failed: true}
 		return model, nil
 	}

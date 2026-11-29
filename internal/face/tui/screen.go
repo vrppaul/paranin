@@ -210,15 +210,15 @@ func (screen screen) placeOf(wanted tab) int {
 }
 
 // withChosenRelaid is the screen with the chosen tab laid out and painted anew, as a role's fold opened or shut
-// leaves it, the keys on a link they stood on.
-func (screen screen) withChosenRelaid(stoodOn chosenLink, given screenInputs) screen {
-	screen = screen.withTabLaidOut(screen.chosen, given)
-	screen.positions = slices.Clone(screen.positions)
-	screen.positions[screen.chosen].link = stoodOn
+// leaves it, the keys on the link they stood on, held as a link a key stood on.
+func (screen screen) withChosenRelaid(given screenInputs) screen {
+	position := screen.positions[screen.chosen]
+	position.link = chosenLinkOf(screen.laid[screen.chosen].links, position.linkPlace)
+	screen = screen.withTabLaidOut(screen.chosen, given).withPosition(screen.chosen, position)
 	screen = screen.withLinksPlaced().clamped()
-	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
-	screen.drawn.tabs[screen.chosen].paintedTab = screen.paintedTab(screen.chosen, given.typing)
-	return screen
+	drawn := screen.drawn.tabs[screen.chosen]
+	drawn.paintedTab = screen.paintedTab(screen.chosen, given.typing)
+	return screen.withDrawnTab(screen.chosen, drawn)
 }
 
 // repainted is the screen with every tab and the frame around it painted again, for the terminal's background and
@@ -235,9 +235,9 @@ func (screen screen) repainted(given screenInputs) screen {
 
 // repaintedChosen is the screen with the chosen tab's page painted again, for the search it marks.
 func (screen screen) repaintedChosen(typing incsearch) screen {
-	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
-	screen.drawn.tabs[screen.chosen].paintedPage = screen.paintedPage(screen.chosen, typing)
-	return screen
+	drawn := screen.drawn.tabs[screen.chosen]
+	drawn.paintedPage = screen.paintedPage(screen.chosen, typing)
+	return screen.withDrawnTab(screen.chosen, drawn)
 }
 
 // repaintedPages is the screen with every tab's page painted again, for the search they mark.
@@ -263,6 +263,91 @@ func (screen screen) clamped() screen {
 // out now.
 func (screen screen) scrollWithin(place, scroll int) int {
 	return min(max(scroll, 0), max(len(screen.laid[place].lines)-screen.frame.rows, 0))
+}
+
+// withPosition is the screen with the reader standing in a tab, by its place, where a position says.
+func (screen screen) withPosition(place int, position tabPosition) screen {
+	screen.positions = slices.Clone(screen.positions)
+	screen.positions[place] = position
+	return screen
+}
+
+// withDrawnTab is the screen with a tab, by its place, painted as a drawn tab has it.
+func (screen screen) withDrawnTab(place int, drawn drawnTab) screen {
+	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
+	screen.drawn.tabs[place] = drawn
+	return screen
+}
+
+// chosenTab is the tab the reader stands at.
+func (screen screen) chosenTab() tab {
+	return screen.tabs[screen.chosen]
+}
+
+// choose shows a tab by its place, round from the last to the first and back.
+func (screen screen) choose(place int) screen {
+	screen.chosen = wrapped(place, len(screen.tabs))
+	return screen
+}
+
+// numbered chooses the tab of a digit's number at once, as tmux's prefix and a digit chooses a window; a digit no tab
+// is numbered by, zero among them, chooses none.
+func (screen screen) numbered(digit int) screen {
+	place := digit - firstTabNumber
+	if place < 0 || place >= len(screen.tabs) {
+		return screen
+	}
+	return screen.choose(place)
+}
+
+// tabShowing is the place among the tabs shown of the tab a page shows alone, by its name, noPlace where the page
+// shows none alone or none of them is it.
+func (screen screen) tabShowing(page document.Page) int {
+	whole, inTab := page.Whole()
+	if !inTab {
+		return noPlace
+	}
+	return slices.IndexFunc(screen.tabs, func(shown tab) bool { return shown.page == whole && shown.slug == page.Tab })
+}
+
+// scrolledTo is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out of
+// sight, they stand on the link in sight nearest the line, the later of a row going down and the earlier going up.
+func (screen screen) scrolledTo(line int) screen {
+	column := 0
+	if line > screen.positions[screen.chosen].scroll {
+		column = screen.frame.inner
+	}
+	return screen.scrolledToward(line, spot{line: line, column: column})
+}
+
+// scrolledToEnd is the chosen tab scrolled to its last line.
+func (screen screen) scrolledToEnd() screen {
+	return screen.scrolledTo(len(screen.drawn.tabs[screen.chosen].lines))
+}
+
+// scrolledToward is the chosen tab scrolled to a line; on a tab with links, where the link the keys stand on goes out
+// of sight, they stand on the link in sight nearest a spot the move went to.
+func (screen screen) scrolledToward(line int, near spot) screen {
+	position := screen.positions[screen.chosen]
+	position.scroll = line
+	return screen.withPosition(screen.chosen, position).clamped().withChosenLinkNear(near)
+}
+
+// wentToSection is the chosen tab scrolled to a section, by its anchor, where it lays one out, which it keeps as the
+// section gone to; on the blog's list the keys on the section's first tile.
+func (screen screen) wentToSection(section string) screen {
+	line, laid := screen.laid[screen.chosen].sections[section]
+	if !laid {
+		return screen
+	}
+	position := screen.positions[screen.chosen]
+	position.goneTo = section
+	return screen.withPosition(screen.chosen, position).scrolledTo(line).withFirstLinkFrom(line)
+}
+
+// showsKeys is whether the screen shows the chosen tab's window of keys whole.
+func (screen screen) showsKeys() bool {
+	return screen.shows(screen.drawn.tabs[screen.chosen].keyWindow)
 }
 
 // frame is where the page sits on a screen of a size: its left edge and width, the rows of nothing above it, the rows

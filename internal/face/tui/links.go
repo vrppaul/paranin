@@ -316,70 +316,60 @@ func (screen screen) withLinksPlaced() screen {
 }
 
 // walksLinks is whether the keys go from link to link on the tab chosen: whether it holds any.
-func (model Model) walksLinks() bool {
-	return len(model.laid[model.chosen].links) > 0
+func (screen screen) walksLinks() bool {
+	return len(screen.laid[screen.chosen].links) > 0
 }
 
-// downward is j's and the down arrow's: on a tab with links a link on, else a line down.
-func (model Model) downward() (Model, tea.Cmd) {
-	return model.movedBy(forwardStep), nil
-}
-
-// upward is k's and the up arrow's: on a tab with links a link back, else a line up.
-func (model Model) upward() (Model, tea.Cmd) {
-	return model.movedBy(backwardStep), nil
-}
-
-// movedBy is the model a step on or back: on a tab with links a link; where the link the keys stand on shows not, as
+// movedBy is the screen a step on or back: on a tab with links a link; where the link the keys stand on shows not, as
 // the first screen's under a short screen's last row, that link brought in sight by a step toward it, and a line
 // scrolled by a step away; on any other tab a line.
-func (model Model) movedBy(step int) Model {
-	pointed, scroll := model.pointedLink(model.chosen), model.positions[model.chosen].scroll
+func (screen screen) movedBy(step int) screen {
+	pointed, scroll := screen.pointedLink(screen.chosen), screen.positions[screen.chosen].scroll
 	// a link out of sight lies under the page where it starts below its top, else above it
 	linkBelow, stepDown := pointed.top >= scroll, step > 0
 	switch {
-	case !model.walksLinks():
-	case model.inSight(model.chosen, pointed):
-		return model.toLink(model.linkStoodOn(model.chosen) + step)
+	case !screen.walksLinks():
+	case screen.inSight(screen.chosen, pointed):
+		return screen.toLink(screen.linkStoodOn(screen.chosen) + step)
 	case linkBelow == stepDown:
-		return model.broughtInSight()
+		return screen.broughtInSight()
 	}
-	return model.scrolledTo(scroll + step)
+	return screen.scrolledTo(scroll + step)
 }
 
 // toLink has the keys stand on a link of the chosen tab, by its place in reading order, and the page scrolled to show
 // it whole; past the first link or the last the keys stay and the page scrolls by the line the step went past, so what
 // stands before the first link and after the last comes in sight.
-func (model Model) toLink(wanted int) Model {
-	links, scroll := model.laid[model.chosen].links, model.positions[model.chosen].scroll
+func (screen screen) toLink(wanted int) screen {
+	links, scroll := screen.laid[screen.chosen].links, screen.positions[screen.chosen].scroll
 	chosen := min(max(wanted, 0), len(links)-1)
-	if chosen == model.linkStoodOn(model.chosen) {
-		return model.scrolledTo(scroll + wanted - chosen)
+	if chosen == screen.linkStoodOn(screen.chosen) {
+		return screen.scrolledTo(scroll + wanted - chosen)
 	}
-	model = model.choseLink(chosen)
-	return model.scrolledTo(model.scrollShowing(model.chosen, links[chosen]))
+	screen = screen.choseLink(chosen)
+	return screen.scrolledTo(screen.scrollShowing(screen.chosen, links[chosen]))
 }
 
 // choseLink has the keys stand on a link of the chosen tab, by its place, the link left and the link chosen painted
 // again and no other line.
-func (model Model) choseLink(chosen int) Model {
-	laid := model.laid[model.chosen]
-	left, link := model.pointedLink(model.chosen), laid.links[chosen]
-	marks := model.drawn.tabs[model.chosen].marks
+func (screen screen) choseLink(chosen int) screen {
+	laid := screen.laid[screen.chosen]
+	left, link := screen.pointedLink(screen.chosen), laid.links[chosen]
+	marks := screen.drawn.tabs[screen.chosen].marks
 	marks.pointed = link
-	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].link, model.positions[model.chosen].linkPlace = chosenLinkOf(laid.links, chosen), chosen
-	model.screen = model.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
-	return model
+	position := screen.positions[screen.chosen]
+	position.link, position.linkPlace = chosenLinkOf(laid.links, chosen), chosen
+	screen = screen.withPosition(screen.chosen, position)
+	return screen.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
 }
 
-// withChosenLinkNear is the model where, on a tab with links chosen, the link the keys stand on has gone out of sight:
-// the keys stand on the link nearest a spot the page went to, among those in sight where any is.
-func (model Model) withChosenLinkNear(near spot) Model {
-	if len(model.laid[model.chosen].links) == 0 || model.inSight(model.chosen, model.pointedLink(model.chosen)) {
-		return model
+// withChosenLinkNear is the screen where, on a tab with links chosen, the link the keys stand on has gone out of
+// sight: the keys stand on the link nearest a spot the page went to, among those in sight where any is.
+func (screen screen) withChosenLinkNear(near spot) screen {
+	if !screen.walksLinks() || screen.inSight(screen.chosen, screen.pointedLink(screen.chosen)) {
+		return screen
 	}
-	return model.choseLink(model.nearestLink(model.chosen, near))
+	return screen.choseLink(screen.nearestLink(screen.chosen, near))
 }
 
 // nearestLink is the place among a tab's links of the one nearest a spot, among those in sight where any is.
@@ -400,14 +390,14 @@ func (screen screen) nearestLink(place int, near spot) int {
 	return nearest
 }
 
-// withFirstLinkFrom is the model, on a tab with links chosen, with the keys on the first link at or after a line,
+// withFirstLinkFrom is the screen, on a tab with links chosen, with the keys on the first link at or after a line,
 // where any is.
-func (model Model) withFirstLinkFrom(line int) Model {
-	first := slices.IndexFunc(model.laid[model.chosen].links, func(link laidLink) bool { return link.top >= line })
-	if first < 0 || first == model.linkStoodOn(model.chosen) {
-		return model
+func (screen screen) withFirstLinkFrom(line int) screen {
+	first := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.top >= line })
+	if first < 0 || first == screen.linkStoodOn(screen.chosen) {
+		return screen
 	}
-	return model.choseLink(first)
+	return screen.choseLink(first)
 }
 
 // inSight is whether a line of a link shows on a tab's page at its scroll.
@@ -430,23 +420,23 @@ func (screen screen) withLinksInSight() screen {
 	return screen.clamped()
 }
 
-// broughtInSight is the model with the chosen tab scrolled to show the link the keys stand on, which they now hold as
-// a link a key stood on.
-func (model Model) broughtInSight() Model {
-	position := model.positions[model.chosen]
-	model.positions = slices.Clone(model.positions)
-	model.positions[model.chosen].link = chosenLinkOf(model.laid[model.chosen].links, position.linkPlace)
-	return model.scrolledTo(model.scrollShowing(model.chosen, model.pointedLink(model.chosen)))
+// broughtInSight is the screen with the chosen tab scrolled to show the link the keys stand on, which they now hold
+// as a link a key stood on.
+func (screen screen) broughtInSight() screen {
+	position := screen.positions[screen.chosen]
+	position.link = chosenLinkOf(screen.laid[screen.chosen].links, position.linkPlace)
+	screen = screen.withPosition(screen.chosen, position)
+	return screen.scrolledTo(screen.scrollShowing(screen.chosen, screen.pointedLink(screen.chosen)))
 }
 
-// withMatchLinkTop is the model, on a tab with links, with the page scrolled up where it shows a line of the link the
-// keys stand on but not its first, so a tile shows its date, as j shows it.
-func (model Model) withMatchLinkTop(line int) Model {
-	link := model.pointedLink(model.chosen)
-	if !model.walksLinks() || line < link.top || line > link.bottom || link.top >= model.positions[model.chosen].scroll {
-		return model
+// withMatchLinkTop is the screen, on a tab with links, with the page scrolled up where it shows a line of the link
+// the keys stand on but not its first, so a tile shows its date, as j shows it.
+func (screen screen) withMatchLinkTop(line int) screen {
+	link := screen.pointedLink(screen.chosen)
+	if !screen.walksLinks() || line < link.top || line > link.bottom || link.top >= screen.positions[screen.chosen].scroll {
+		return screen
 	}
-	return model.scrolledTo(link.top)
+	return screen.scrolledTo(link.top)
 }
 
 // linesBetween are the lines from a first to a last, both among them.
@@ -464,20 +454,50 @@ func (screen screen) scrollShowing(place int, link laidLink) int {
 	return min(max(screen.positions[place].scroll, link.bottom+1-screen.frame.rows), link.top)
 }
 
+// following is the screen as Enter leaves it, and what the link the keys stand on does, for the root to do: on a tab
+// with links, that link brought in sight where it is out of it, and what it does once it is; nothing on another tab.
+func (screen screen) following() (screen, linkAction) {
+	pointed := screen.pointedLink(screen.chosen)
+	switch {
+	case !screen.walksLinks():
+		return screen, nil
+	case !screen.inSight(screen.chosen, pointed):
+		return screen.broughtInSight(), nil
+	}
+	return screen, pointed.action
+}
+
+// clickedOn is the screen after a click on a row of the page and a column of it, and what Enter on the link there
+// does: on a tab with links, the link there stood on, as j and k stand on it, and followed; nothing anywhere else.
+func (screen screen) clickedOn(row, column int) (screen, linkAction) {
+	if row < 0 || row >= screen.frame.rows {
+		return screen, nil
+	}
+	at := spot{line: screen.positions[screen.chosen].scroll + row, column: column}
+	found := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.holds(at) })
+	if found < 0 {
+		return screen, nil
+	}
+	if found != screen.linkStoodOn(screen.chosen) {
+		screen = screen.choseLink(found)
+	}
+	return screen.following()
+}
+
 // followLink is Enter's: on a tab with links it does what the link the keys stand on does, once that link is in sight.
 func (model Model) followLink() (Model, tea.Cmd) {
-	pointed := model.pointedLink(model.chosen)
-	switch {
-	case !model.walksLinks():
-		return model, nil
-	case !model.inSight(model.chosen, pointed):
-		return model.broughtInSight(), nil
-	}
-	switch action := pointed.action.(type) {
+	followed, action := model.screen.following()
+	return model.withScreen(followed).followed(action), nil
+}
+
+// followed is the model after a link's action: a page of the site shown, or a role's description opened or shut;
+// nothing where the link does nothing.
+func (model Model) followed(action linkAction) Model {
+	switch action := action.(type) {
 	case openingPage:
-		return model.showing(action.page), nil
+		return model.showing(action.page)
 	case togglingFold:
-		return model.toggled(action.role), nil
+		return model.toggled(action.role)
 	}
-	return model, nil
+	return model
 }

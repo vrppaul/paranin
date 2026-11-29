@@ -64,19 +64,16 @@ func back() matchWay {
 // startSearch opens the search line, empty, after a slash: the chosen tab marks nothing until the reader types,
 // where Neovim keeps the marks of the search before until then.
 func (model Model) startSearch() (Model, tea.Cmd) {
-	model.mode = searchMode{typed: "", begunAt: model.positions[model.chosen].scroll}
-	model.screen = model.repaintedChosen(model.incsearch())
-	return model, nil
+	model.mode = searchMode{typed: "", begunAt: model.screen.positions[model.screen.chosen].scroll}
+	return model.withScreen(model.screen.repaintedChosen(model.incsearch())), nil
 }
 
 // endSearch takes the search away, its marks and the matches it showed with it.
 func (model Model) endSearch() (Model, tea.Cmd) {
-	if model.marks.query == "" {
+	if model.screen.marks.query == "" {
 		return model, nil
 	}
-	model.marks = searchMarks{query: "", shown: make([]shownMatch, len(model.tabs))}
-	model.screen = model.repaintedPages(model.incsearch())
-	return model, nil
+	return model.withScreen(model.screen.markedWith("")), nil
 }
 
 // typedInSearch is the model after a key while the reader types a search: Enter searches; any other key edits the
@@ -86,7 +83,7 @@ func (model Model) typedInSearch(typing searchMode, key tea.KeyPressMsg) Model {
 	switch edit {
 	case lineChanged:
 		model.mode = typing
-		return model.retyped(typing.begunAt)
+		return model.withScreen(model.screen.retyped(model.incsearch()))
 	case lineLeft:
 		return model.searchLeft(typing.begunAt)
 	case lineEntered:
@@ -96,16 +93,16 @@ func (model Model) typedInSearch(typing searchMode, key tea.KeyPressMsg) Model {
 	return model
 }
 
-// retyped is the model after what is typed changes, as Neovim's incsearch shows it: the chosen tab painted again
+// retyped is the screen after what is typed changes, as Neovim's incsearch shows it: the chosen tab painted again
 // with what is typed marked, its page at the first match at or after the line the search began at, or back at
 // that line where nothing matches.
-func (model Model) retyped(begunAt int) Model {
-	model.screen = model.repaintedChosen(model.incsearch())
-	drawn := model.drawn.tabs[model.chosen]
+func (screen screen) retyped(typing incsearch) screen {
+	screen = screen.repaintedChosen(typing)
+	drawn := screen.drawn.tabs[screen.chosen]
 	if named := drawn.marks.named; named.occurrence != noMatch {
-		return model.scrolledToward(named.line, drawn.spotOf(named)).withMatchLinkTop(named.line)
+		return screen.scrolledToward(named.line, drawn.spotOf(named)).withMatchLinkTop(named.line)
 	}
-	return model.scrolledTo(begunAt)
+	return screen.scrolledTo(typing.begunAt)
 }
 
 // spotOf is where a match a tab's count names stands: its line, and the column its letters start at.
@@ -124,8 +121,7 @@ func (page paintedPage) spotOf(named namedMatch) spot {
 // before it again, and its page is back where it stood.
 func (model Model) searchLeft(begunAt int) Model {
 	model.mode = normalMode{topPending: false}
-	model.screen = model.repaintedChosen(model.incsearch())
-	return model.scrolledTo(begunAt)
+	return model.withScreen(model.screen.repaintedChosen(model.incsearch()).scrolledTo(begunAt))
 }
 
 // searched is the model after the search typed is confirmed: every tab painted again with its matches marked, no
@@ -136,56 +132,74 @@ func (model Model) searched(typing searchMode) Model {
 		return model.searchLeft(typing.begunAt)
 	}
 	model.mode = normalMode{topPending: false}
-	model.marks = searchMarks{query: typing.typed, shown: make([]shownMatch, len(model.tabs))}
-	model.screen = model.repaintedPages(model.incsearch())
-	return model.toMatch(func(matches []int) int { return matchAtOrAfter(matches, model.positions[model.chosen].scroll) })
+	marked := model.screen.markedWith(typing.typed)
+	return model.matched(marked.toMatch(func(matches []int) int { return matchAtOrAfter(matches, marked.positions[marked.chosen].scroll) }))
 }
 
 // nextMatch goes a match on, from the one the tab showed last, or from the page's top line, as Enter does, where it
 // shows none.
 func (model Model) nextMatch() (Model, tea.Cmd) {
-	return model.toMatch(func(matches []int) int { return model.stepped(matches, onward()) }), nil
+	shown := model.screen
+	return model.matched(shown.toMatch(func(matches []int) int { return shown.stepped(matches, onward()) })), nil
 }
 
 // previousMatch goes a match back, from the one the tab showed last, or from the page's top line.
 func (model Model) previousMatch() (Model, tea.Cmd) {
-	return model.toMatch(func(matches []int) int { return model.stepped(matches, back()) }), nil
+	shown := model.screen
+	return model.matched(shown.toMatch(func(matches []int) int { return shown.stepped(matches, back()) })), nil
+}
+
+// matched is the model drawn on the screen a match left, the command line saying what the screen said of it.
+func (model Model) matched(shown screen, said commandMessage) Model {
+	model.said = said
+	return model.withScreen(shown)
+}
+
+// markedWith is the screen with every tab painted again to mark a search, no match shown yet on any; none where the
+// query is empty.
+func (screen screen) markedWith(query string) screen {
+	screen.marks = searchMarks{query: query, shown: make([]shownMatch, len(screen.tabs))}
+	return screen.repaintedPages(incsearchOff())
 }
 
 // stepped is the place of the match a step one way goes to: a step from the match the tab showed last, while the page
 // stays there, round from the last to the first; with none, the match the way picks by the page's top line.
-func (model Model) stepped(matches []int, way matchWay) int {
-	if last, standing := model.standingMatch(); standing {
+func (screen screen) stepped(matches []int, way matchWay) int {
+	if last, standing := screen.standingMatch(); standing {
 		return wrapped(last.place+way.step, len(matches))
 	}
-	return way.byTheTop(matches, model.positions[model.chosen].scroll)
+	return way.byTheTop(matches, screen.positions[screen.chosen].scroll)
 }
 
 // standingMatch is the match the chosen tab showed last, while its page stays where the match left it, and whether
 // there is one: n steps on from it, and y copies from its line.
-func (model Model) standingMatch() (shownMatch, bool) {
-	last := model.marks.shown[model.chosen]
-	return last, last.shown && last.scroll == model.positions[model.chosen].scroll
+func (screen screen) standingMatch() (shownMatch, bool) {
+	last := screen.marks.shown[screen.chosen]
+	return last, last.shown && last.scroll == screen.positions[screen.chosen].scroll
 }
 
-// toMatch shows a match of the chosen tab, the one a choice picks among its matches, and says which of how many it
-// is; or says the search found nothing in the tab.
-func (model Model) toMatch(choose func(matches []int) int) Model {
-	query, matches := model.marks.query, model.drawn.tabs[model.chosen].matches
+// toMatch is the screen at a match of the chosen tab, the one a choice picks among its matches, and what the command
+// line says: which of how many it is, or that the search found nothing in the tab; nothing where no search is.
+func (screen screen) toMatch(choose func(matches []int) int) (screen, commandMessage) {
+	query, matches := screen.marks.query, screen.drawn.tabs[screen.chosen].matches
 	if query == "" {
-		return model
+		return screen, commandMessage{text: "", failed: false}
 	}
 	if len(matches) == 0 {
-		model.said = commandMessage{text: notFoundError + query, failed: true}
-		return model
+		return screen, commandMessage{text: notFoundError + query, failed: true}
 	}
 	place := choose(matches)
-	model.said = commandMessage{text: searchMark + query + space + matchCount(place, len(matches)), failed: false}
-	model = model.scrolledToward(matches[place], model.drawn.tabs[model.chosen].spotOf(namedAt(matches, place))).withMatchLinkTop(matches[place])
-	model.marks.shown = slices.Clone(model.marks.shown)
-	model.marks.shown[model.chosen] = shownMatch{place: place, scroll: model.positions[model.chosen].scroll, shown: true}
-	model.screen = model.renamed()
-	return model
+	said := commandMessage{text: searchMark + query + space + matchCount(place, len(matches)), failed: false}
+	screen = screen.scrolledToward(matches[place], screen.drawn.tabs[screen.chosen].spotOf(namedAt(matches, place))).withMatchLinkTop(matches[place])
+	screen = screen.withShownMatch(screen.chosen, shownMatch{place: place, scroll: screen.positions[screen.chosen].scroll, shown: true})
+	return screen.renamed(), said
+}
+
+// withShownMatch is the screen with a tab, by its place, having shown a match last.
+func (screen screen) withShownMatch(place int, shown shownMatch) screen {
+	screen.marks.shown = slices.Clone(screen.marks.shown)
+	screen.marks.shown[place] = shown
+	return screen
 }
 
 // renamed is the screen with the chosen tab's match its count names named anew, as a search confirmed, n and N name
@@ -213,9 +227,8 @@ func (screen screen) repaintedLines(changed []int, marks pageMarks) screen {
 	for _, line := range slices.Compact(changed) {
 		lines[line] = screen.paint.pageLine(drawn.marked[line], screen.frame, nil, marks.on(line))
 	}
-	screen.drawn.tabs = slices.Clone(screen.drawn.tabs)
-	screen.drawn.tabs[screen.chosen].lines, screen.drawn.tabs[screen.chosen].marks = lines, marks
-	return screen
+	drawn.lines, drawn.marks = lines, marks
+	return screen.withDrawnTab(screen.chosen, drawn)
 }
 
 // matchCount says which match of how many a place among them is, as Neovim counts them: "[2/5]".

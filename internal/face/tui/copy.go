@@ -18,7 +18,7 @@ const (
 // showed stands in for the cursor this TUI has not. The value goes to the reader's clipboard over OSC 52, which the
 // terminal at their end takes.
 func (model Model) copiedValue() (Model, tea.Cmd) {
-	value, found := model.valueFound()
+	value, found := model.screen.valueFound()
 	if !found {
 		model.said = commandMessage{text: nothingToCopyOpening + searchKey + nothingToCopyClosing, failed: true}
 		return model, nil
@@ -31,12 +31,12 @@ func (model Model) copiedValue() (Model, tea.Cmd) {
 
 // valueFound is the value of the fact on the line of the match standing on the chosen tab, and whether that line
 // holds one.
-func (model Model) valueFound() (string, bool) {
-	shown, standing := model.standingMatch()
+func (screen screen) valueFound() (string, bool) {
+	shown, standing := screen.standingMatch()
 	if !standing {
 		return "", false
 	}
-	found := model.laid[model.chosen].lines[model.drawn.tabs[model.chosen].matches[shown.place]]
+	found := screen.laid[screen.chosen].lines[screen.drawn.tabs[screen.chosen].matches[shown.place]]
 	for _, piece := range found {
 		if piece.copied != "" {
 			return piece.copied, true

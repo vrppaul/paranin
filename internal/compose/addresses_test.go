@@ -96,10 +96,11 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 	}
 }
 
-// faultSpot is where a fault of a link stands, as a test reads it: its file and its line.
+// faultSpot is where a fault of a link stands, as a test reads it: its file and its line, and its kind.
 type faultSpot struct {
 	file string
 	line int
+	kind content.FaultKind
 }
 
 // A post's link inside the site leads to a page the site serves by the path it is served at, and to a section of that
@@ -129,30 +130,30 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 			name: "a translation, its heading, and its language's list and feed", body: "[a](/ru/blog/reading-slowly) [b](/ru/blog/reading-slowly#потом) [c](/ru/blog) [d](/ru/blog.atom)",
 			change: fixtures.KeepFolder, want: []faultSpot{},
 		},
-		{name: "a heading of the original its translation has not", body: "[a](/ru/blog/reading-slowly#what-a-reader-keeps)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a post in a language it has no translation in", body: "[a](/ru/blog/notes-on-tools)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a translation's link to no page", body: "[a](/)", change: translationLinkingNowhere, want: []faultSpot{{file: translationFile, line: translationBodyLine}}},
-		{name: "a draft translation's link to no page", body: "[a](/)", change: draftTranslationLinkingNowhere, want: []faultSpot{{file: translationFile, line: translationBodyLine}}},
-		{name: "a section of a feed", body: "[a](/blog.atom#reading)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a revision's link to no page", body: "Its text.", change: revisionLinkingNowhere, want: []faultSpot{{file: sampleRevisionFile, line: sampleRevisionLine}}},
-		{name: "the list filtered by a tag no post carries", body: "[a](/blog?tag=nothing)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a path no page takes", body: "[a](/blog/no-such-post)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a post's number", body: "[a](/blog/1)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a page's markdown", body: "[a](/p/tidy-tool.md)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a draft's page", body: "[a](/blog/reading-slowly)", change: fixturePostDrafted, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a post out after the post linking it", body: "[a](/blog/reading-slowly)", change: fixturePostLater, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a post out after the post linking it, both later", body: "[a](/blog/reading-slowly)", change: linkingPostSooner, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
+		{name: "a heading of the original its translation has not", body: "[a](/ru/blog/reading-slowly#what-a-reader-keeps)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoSection}}},
+		{name: "a post in a language it has no translation in", body: "[a](/ru/blog/notes-on-tools)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a translation's link to no page", body: "[a](/)", change: translationLinkingNowhere, want: []faultSpot{{file: translationFile, line: translationBodyLine, kind: content.FaultNoPage}}},
+		{name: "a draft translation's link to no page", body: "[a](/)", change: draftTranslationLinkingNowhere, want: []faultSpot{{file: translationFile, line: translationBodyLine, kind: content.FaultNoPage}}},
+		{name: "a section of a feed", body: "[a](/blog.atom#reading)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoSection}}},
+		{name: "a revision's link to no page", body: "Its text.", change: revisionLinkingNowhere, want: []faultSpot{{file: sampleRevisionFile, line: sampleRevisionLine, kind: content.FaultNoPage}}},
+		{name: "the list filtered by a tag no post carries", body: "[a](/blog?tag=nothing)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a path no page takes", body: "[a](/blog/no-such-post)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a post's number", body: "[a](/blog/1)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a page's markdown", body: "[a](/p/tidy-tool.md)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a draft's page", body: "[a](/blog/reading-slowly)", change: fixturePostDrafted, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a post out after the post linking it", body: "[a](/blog/reading-slowly)", change: fixturePostLater, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultLaterPost}}},
+		{name: "a post out after the post linking it, both later", body: "[a](/blog/reading-slowly)", change: linkingPostSooner, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultLaterPost}}},
 		{name: "a post out before the post linking it, both later", body: "[a](/blog/reading-slowly)", change: linkingPostLater, want: []faultSpot{}},
 		{name: "a post out with the post linking it, both later", body: "[a](/blog/reading-slowly)", change: bothPostsLaterTogether, want: []faultSpot{}},
-		{name: "a draft's link to no page", body: "[a](/nowhere)", change: samplePostDrafted, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
+		{name: "a draft's link to no page", body: "[a](/nowhere)", change: samplePostDrafted, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
 		{name: "a draft's link to a draft", body: "[a](/blog/reading-slowly)", change: bothDrafted, want: []faultSpot{}},
 		{name: "a draft's link to a post out later", body: "[a](/blog/reading-slowly)", change: draftLinkingALaterPost, want: []faultSpot{}},
-		{name: "a heading no post holds", body: "[a](/blog/reading-slowly#no-such-heading)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "an anchor of a page whose sections take none", body: "[a](/experience#experience)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}}},
-		{name: "a link on a later line", body: "[a](/), then\n[b](/nowhere)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine + 1}}},
+		{name: "a heading no post holds", body: "[a](/blog/reading-slowly#no-such-heading)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoSection}}},
+		{name: "an anchor of a page whose sections take none", body: "[a](/experience#experience)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoSection}}},
+		{name: "a link on a later line", body: "[a](/), then\n[b](/nowhere)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine + 1, kind: content.FaultNoPage}}},
 		{
 			name: "links on several lines, in their order", body: "[a](/nowhere), then\n[b](/elsewhere), then\n[c](/anywhere)", change: fixtures.KeepFolder,
-			want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine}, {file: samplePostFile, line: samplePostBodyLine + 1}, {file: samplePostFile, line: samplePostBodyLine + 2}},
+			want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}, {file: samplePostFile, line: samplePostBodyLine + 1, kind: content.FaultNoPage}, {file: samplePostFile, line: samplePostBodyLine + 2, kind: content.FaultNoPage}},
 		},
 	}
 	for _, testCase := range cases {
@@ -168,7 +169,7 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 			errors.As(Check(snapshot, fixtures.Day()), &faults)
 			got := []faultSpot{}
 			for _, fault := range faults {
-				got = append(got, faultSpot{file: fault.File, line: fault.Line})
+				got = append(got, faultSpot{file: fault.File, line: fault.Line, kind: fault.Kind})
 			}
 			if !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the faults of the links of %q = %+v, want %+v", testCase.body, got, testCase.want)

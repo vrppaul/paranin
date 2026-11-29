@@ -17,8 +17,6 @@ const (
 	fixturePostFile = "posts/reading-slowly/post.en.md"
 	publishedStatus = "status: published"
 	unlistedStatus  = "status: unlisted"
-	fixtureDraft    = "notes-on-tools"
-	olderVersion    = "2026-11-10"
 	russian         = "ru"
 )
 
@@ -93,31 +91,12 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	}
 }
 
-// A page shows its own card, a tab its page's; a page no preview shows shows none: an older version of a post, which a
-// newer stands over, a filtered list, a view of the list, and a draft, which its author alone reads.
-func TestAPageShowsItsOwnCardOrItsPagesOrNone(test *testing.T) {
+// A tab of the résumé shows its page's card; the pages with none of their own are held by the site's cards below.
+func TestATabShowsItsPagesCard(test *testing.T) {
 	site := siteOf(fixtures.LoadedContent(test), false)
-	drafts := siteOf(fixtures.LoadedContent(test), true)
-	none := document.PageOf(document.PageNone)
-	cases := []struct {
-		name string
-		site compose.Site
-		page document.Page
-		want document.Page
-	}{
-		{name: "the résumé", site: site, page: document.PageOf(document.PageResume), want: document.PageOf(document.PageResume)},
-		{name: "a tab of the résumé", site: site, page: resumeTab("experience"), want: document.PageOf(document.PageResume)},
-		{name: "a post", site: site, page: document.PostPage(fixturePostSlug), want: document.PostPage(fixturePostSlug)},
-		{name: "an older version", site: site, page: document.PostPage(fixturePostSlug).OlderVersion(olderVersion), want: none},
-		{name: "a filtered list", site: site, page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: none},
-		{name: "a draft", site: drafts, page: document.PostPage(fixtureDraft), want: none},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if got := fixtures.DocumentOf(test, testCase.site.Served(), testCase.page).Head.CardPage(); got != testCase.want {
-				test.Errorf("the card %+v shows = %+v, want %+v", testCase.page, got, testCase.want)
-			}
-		})
+	want := document.PageOf(document.PageResume)
+	if got := fixtures.DocumentOf(test, site.Served(), resumeTab("experience")).Head.CardPage(); got != want {
+		test.Errorf("the card a tab shows = %+v, want its page's %+v", got, want)
 	}
 }
 

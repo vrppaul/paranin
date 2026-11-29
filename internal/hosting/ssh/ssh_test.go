@@ -286,16 +286,23 @@ func countOf(record slog.Record, key string) int64 {
 	return count
 }
 
-// A connection opens one session: a second is refused while the first is open, so one connection cannot hold the
-// TUI's memory many times over.
-func TestASecondSessionOnAConnectionIsRefused(test *testing.T) {
-	address := serving(test, slog.New(slog.DiscardHandler))
-	client, first := sessionOver(test, dialed(test, address), address, "reader")
+// A connection opens one session: a second is refused for want of resources while the first is open, so one connection
+// cannot hold the TUI's memory many times over, and the refusal reaches the log with its kind and the client's address
+// (SEC-13).
+func TestASecondSessionOnAConnectionIsRefusedAndLogged(test *testing.T) {
+	records := make(chan slog.Record, logLines)
+	address := serving(test, slog.New(fixtures.RecordedLog{Records: records}))
+	connection := dialed(test, address)
+	client, first := sessionOver(test, connection, address, "reader")
 	output, _ := openTerminal(test, first, commonTerminal())
 	readUntil(test, output, lastTab)
 	var refusal *gossh.OpenChannelError
 	if _, err := client.NewSession(); !errors.As(err, &refusal) || refusal.Reason != gossh.ResourceShortage {
 		test.Errorf("a second session on the connection = %v, want it refused for want of resources", err)
+	}
+	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String()}
+	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
+		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
 	}
 }
 
@@ -317,20 +324,24 @@ func TestAClosedSessionLeavesNoGoroutineBehind(test *testing.T) {
 }
 
 // A connection that starts no session, however far it goes, is closed once its time to start one is up, so a client
-// that only connects, or only shakes hands, holds a descriptor of the server's for that time at most.
-func TestAConnectionThatStartsNoSessionIsClosed(test *testing.T) {
+// that only connects, or only shakes hands, holds a descriptor of the server's for that time at most; its refusal is
+// logged once with its kind, and a handshake the limit cut short is not logged again (SEC-13).
+func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
 	cases := []struct {
 		name    string
 		reaches func(test *testing.T, connection net.Conn)
+		want    []connectionRefusal
 	}{
-		{name: "sending nothing", reaches: sendingNothing},
-		{name: "shaking hands", reaches: shakingHands},
-		{name: "opening a channel with no shell", reaches: openingAChannel},
-		{name: "asking for a subsystem", reaches: askingForASubsystem},
+		{name: "sending nothing", reaches: sendingNothing, want: []connectionRefusal{openingTimedOut}},
+		{name: "shaking hands", reaches: shakingHands, want: []connectionRefusal{openingTimedOut}},
+		{name: "opening a channel with no shell", reaches: openingAChannel, want: []connectionRefusal{openingTimedOut}},
+		{name: "asking for a subsystem", reaches: askingForASubsystem, want: []connectionRefusal{subsystemRefused, openingTimedOut}},
+		{name: "leaving the handshake", reaches: leavingTheHandshake, want: []connectionRefusal{handshakeFailed}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
+			records := make(chan slog.Record, logLines)
+			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
 			synctest.Test(test, func(test *testing.T) {
 				clientEnd, serverEnd := memoryConnections()
 				go server.server.HandleConn(serverEnd)
@@ -341,6 +352,13 @@ func TestAConnectionThatStartsNoSessionIsClosed(test *testing.T) {
 					test.Errorf("a connection %s was held %s, want it closed within %s", testCase.name, held, openingTimeout)
 				}
 			})
+			want := []loggedRefusal{}
+			for _, kind := range testCase.want {
+				want = append(want, loggedRefusal{kind: string(kind), remote: memoryAddress})
+			}
+			if logged := refusalsLogged(records); !slices.Equal(logged, want) {
+				test.Errorf("the log of a connection %s holds the refusals %+v, want %+v", testCase.name, logged, want)
+			}
 		})
 	}
 }
@@ -470,15 +488,36 @@ const (
 	ordinaryPaste = 4 << 10
 )
 
+// The room a test leaves for an ordinary paste (its marks, the command after it and the terminal's answers as the TUI
+// opens), and how soon a paste must arrive to count as at once.
+const (
+	pasteRoom  = 256
+	pasteDelay = time.Second
+)
+
 // A flood of a client's input, keys or a paste left open, reaches the TUI no faster than a reader types, so a client
-// can spend the server's time and memory only at that pace: a command typed after the flood is answered no sooner.
-func TestAFloodOfInputReachesTheTUIAtAReadersPace(test *testing.T) {
+// can spend the server's time and memory only at that pace: a command typed after the flood is answered no sooner. An
+// ordinary paste is never stalled by that pace: a command typed after it is answered within a second.
+func TestInputReachesTheTUIAtAReadersPaceAndAPasteAtOnce(test *testing.T) {
+	flood := strings.Repeat(floodKey, floodBytes)
 	cases := []struct {
-		name  string
-		flood string
+		name    string
+		sent    string
+		atLeast time.Duration
+		atMost  time.Duration
 	}{
-		{name: "keys", flood: strings.Repeat(floodKey, floodBytes)},
-		{name: "a paste", flood: pasteOpens + strings.Repeat(floodKey, floodBytes) + pasteCloses},
+		{
+			name: "a flood of keys", sent: flood,
+			atLeast: time.Duration(len(flood)-ordinaryPaste) * time.Second / readersPace, atMost: longTimeout,
+		},
+		{
+			name: "a flood of a paste", sent: pasteOpens + flood + pasteCloses,
+			atLeast: time.Duration(len(flood)+len(pasteOpens)+len(pasteCloses)-ordinaryPaste) * time.Second / readersPace, atMost: longTimeout,
+		},
+		{
+			name: "an ordinary paste", sent: pasteOpens + strings.Repeat(floodKey, ordinaryPaste-pasteRoom) + pasteCloses,
+			atLeast: 0, atMost: pasteDelay,
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -489,50 +528,19 @@ func TestAFloodOfInputReachesTheTUIAtAReadersPace(test *testing.T) {
 				client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 				output, input := openTerminal(test, session, commonTerminal())
 				readUntil(test, output, lastTab)
-				flooded := time.Now()
-				if _, err := io.WriteString(input, testCase.flood+":e tidy-tool\r"); err != nil {
-					test.Fatalf("send a flood of %s = %v, want it taken", testCase.name, err)
+				sent := time.Now()
+				if _, err := io.WriteString(input, testCase.sent+":e tidy-tool\r"); err != nil {
+					test.Fatalf("send %s = %v, want it taken", testCase.name, err)
 				}
 				readUntil(test, output, "tidies files")
-				paced := time.Duration(len(testCase.flood)-ordinaryPaste) * time.Second / readersPace
-				if taken := time.Since(flooded); taken < paced {
-					test.Errorf("a flood of %d bytes of %s took %s to reach the TUI, want %s at least", len(testCase.flood),
-						testCase.name, taken, paced)
+				if taken := time.Since(sent); taken < testCase.atLeast || taken > testCase.atMost {
+					test.Errorf("%s of %d bytes took %s to reach the TUI, want between %s and %s", testCase.name, len(testCase.sent),
+						taken, testCase.atLeast, testCase.atMost)
 				}
 				closeClient(client, session)
 			})
 		})
 	}
-}
-
-// The room a test leaves for an ordinary paste (its marks, the command after it and the terminal's answers as the TUI
-// opens), and how soon a paste must arrive to count as at once.
-const (
-	pasteRoom  = 256
-	pasteDelay = time.Second
-)
-
-// An ordinary paste reaches the TUI at once, never stalled by the pace a flood is held to: a command typed after it
-// is answered within a second.
-func TestAnOrdinaryPasteReachesTheTUIAtOnce(test *testing.T) {
-	server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
-	synctest.Test(test, func(test *testing.T) {
-		clientEnd, serverEnd := memoryConnections()
-		go server.server.HandleConn(serverEnd)
-		client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
-		output, input := openTerminal(test, session, commonTerminal())
-		readUntil(test, output, lastTab)
-		pasted := time.Now()
-		paste := pasteOpens + strings.Repeat(floodKey, ordinaryPaste-pasteRoom) + pasteCloses
-		if _, err := io.WriteString(input, paste+":e tidy-tool\r"); err != nil {
-			test.Fatalf("paste %d bytes = %v, want them taken", len(paste), err)
-		}
-		readUntil(test, output, "tidies files")
-		if taken := time.Since(pasted); taken > pasteDelay {
-			test.Errorf("a paste of %d bytes took %s to reach the TUI, want %s at most", len(paste), taken, pasteDelay)
-		}
-		closeClient(client, session)
-	})
 }
 
 // A session its reader closes ends there, its TUI with it, though its client keeps the connection, as OpenSSH's
@@ -651,6 +659,36 @@ func TestASessionIsLoggedOpeningAndClosing(test *testing.T) {
 			if openedLasted || !closedLasted || openedUser.String() != testCase.logged || closedUser.String() != testCase.logged {
 				test.Errorf("the log = %v then %v, want the session of %q opened, then closed with how long it lasted", opened,
 					closed, testCase.logged)
+			}
+		})
+	}
+}
+
+// A host key that cannot be read or made, as one under a file where a folder is wanted, refuses the server.
+func TestAnUnwritableHostKeyRefusesTheServer(test *testing.T) {
+	settings := fixtureSettings(test)
+	notFolder := filepath.Join(test.TempDir(), "file")
+	if err := os.WriteFile(notFolder, nil, 0o600); err != nil {
+		test.Fatalf("write %q: %v", notFolder, err)
+	}
+	settings.HostKeyPath = filepath.Join(notFolder, "host_key")
+	store := release.NewStore(release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}, false)
+	if server, err := New(store, slog.New(slog.DiscardHandler), settings); !errors.Is(err, syscall.ENOTDIR) {
+		test.Errorf("New with a host key path under a file = %v, %v; want the fault %v", server, err, syscall.ENOTDIR)
+	}
+}
+
+// A client may open no channel but a session: port forwarding and X11, whose channels would reach what the server
+// can reach, are refused as of an unknown type (SEC-2).
+func TestAChannelOfAnyTypeButASessionIsRefused(test *testing.T) {
+	address := serving(test, slog.New(slog.DiscardHandler))
+	for _, channelType := range []string{"direct-tcpip", "forwarded-tcpip", "x11", "tun@openssh.com"} {
+		test.Run(channelType, func(test *testing.T) {
+			client := clientOver(test, dialed(test, address), address, "reader")
+			test.Cleanup(func() { _ = client.Close() })
+			var refusal *gossh.OpenChannelError
+			if _, _, err := client.OpenChannel(channelType, nil); !errors.As(err, &refusal) || refusal.Reason != gossh.UnknownChannelType {
+				test.Errorf("a channel of the type %q = %v, want it refused as of an unknown type", channelType, err)
 			}
 		})
 	}
@@ -918,53 +956,6 @@ func refusalsLogged(records <-chan slog.Record) []loggedRefusal {
 	return logged
 }
 
-// A second session on a connection, refused, reaches the log with its kind and the client's address (SEC-13).
-func TestASecondSessionOnAConnectionIsLogged(test *testing.T) {
-	records := make(chan slog.Record, logLines)
-	address := serving(test, slog.New(fixtures.RecordedLog{Records: records}))
-	connection := dialed(test, address)
-	client, first := sessionOver(test, connection, address, "reader")
-	output, _ := openTerminal(test, first, commonTerminal())
-	readUntil(test, output, lastTab)
-	if _, err := client.NewSession(); err == nil {
-		test.Fatalf("a second session on the connection = %v, want it refused", err)
-	}
-	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String()}
-	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
-		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
-	}
-}
-
-// What a connection the server refuses is logged as, by what it did: a subsystem asked, no session started in time,
-// a handshake that failed (SEC-13).
-func TestAConnectionsRefusalIsLoggedWithItsKind(test *testing.T) {
-	cases := []struct {
-		name    string
-		reaches func(test *testing.T, connection net.Conn)
-		want    connectionRefusal
-	}{
-		{name: "asking for a subsystem", reaches: askingForASubsystem, want: subsystemRefused},
-		{name: "shaking hands and starting no session", reaches: shakingHands, want: openingTimedOut},
-		{name: "leaving the handshake", reaches: leavingTheHandshake, want: handshakeFailed},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			records := make(chan slog.Record, logLines)
-			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
-			synctest.Test(test, func(test *testing.T) {
-				clientEnd, serverEnd := memoryConnections()
-				go server.server.HandleConn(serverEnd)
-				testCase.reaches(test, clientEnd)
-				<-serverEnd.own.closed
-			})
-			want := loggedRefusal{kind: string(testCase.want), remote: memoryAddress}
-			if logged := refusalsLogged(records); !slices.Contains(logged, want) {
-				test.Errorf("the log of a connection %s holds the refusals %+v, want %+v among them", testCase.name, logged, want)
-			}
-		})
-	}
-}
-
 // leavingTheHandshake is a client that sends its version, then leaves before the handshake is done.
 func leavingTheHandshake(test *testing.T, connection net.Conn) {
 	if _, err := io.WriteString(connection, clientVersion); err != nil {
@@ -972,22 +963,5 @@ func leavingTheHandshake(test *testing.T, connection net.Conn) {
 	}
 	if err := connection.Close(); err != nil {
 		test.Fatalf("Close of the client's end = %v, want it closed", err)
-	}
-}
-
-// A connection the opening limit closes before its handshake is done is one refusal, the limit's: the handshake it
-// cut short is not logged again (SEC-13).
-func TestAConnectionClosedForTheOpeningLimitIsLoggedOnce(test *testing.T) {
-	records := make(chan slog.Record, logLines)
-	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
-	synctest.Test(test, func(test *testing.T) {
-		clientEnd, serverEnd := memoryConnections()
-		go server.server.HandleConn(serverEnd)
-		sendingNothing(test, clientEnd)
-		<-serverEnd.own.closed
-	})
-	want := []loggedRefusal{{kind: string(openingTimedOut), remote: memoryAddress}}
-	if logged := refusalsLogged(records); !slices.Equal(logged, want) {
-		test.Errorf("the log of a connection closed for the opening limit holds the refusals %+v, want %+v alone", logged, want)
 	}
 }

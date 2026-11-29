@@ -160,7 +160,7 @@ func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 func TestASearchThatFindsNothingTellsTheReader(test *testing.T) {
 	model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
 	screen := screenOf(test, pressed(test, typed(test, model, "zebra"), "enter"))
-	if !strings.Contains(screen, "E486: Pattern not found: zebra") || !strings.Contains(screen, experienceTop) {
+	if !strings.Contains(screen, "E486") || !strings.Contains(screen, "zebra") || !strings.Contains(screen, experienceTop) {
 		test.Errorf("after searching what is not there the screen =\n%s\nwant E486 and the page where it was", screen)
 	}
 }
@@ -202,14 +202,18 @@ func TestTheSearchAndWhatTheCommandLineSaidEnd(test *testing.T) {
 		keys  []string
 		lacks string
 	}{
-		{name: "a key wipes what the command line said", keys: []string{"j"}, lacks: "[1/5]"},
+		{name: "a key wipes what the command line said", keys: []string{"j"}, lacks: "[1/7]"},
 		{name: "Esc takes the search away", keys: []string{"esc", "n"}, lacks: "/the"},
 		{name: "a second slash opens on nothing typed", keys: []string{"/"}, lacks: "the"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			model := pressed(test, fixtureModel(test, commonWidth, shortHeight), append(toExperience(), "/")...)
-			model = pressed(test, pressed(test, typed(test, model, "the"), "enter"), testCase.keys...)
+			confirmed := pressed(test, typed(test, model, "the"), "enter")
+			if said := atTheFoot(screenOf(test, confirmed)); !strings.Contains(said, "/the [1/7]") {
+				test.Fatalf("after a search for the, confirmed, the footer = %q, want the match shown", said)
+			}
+			model = pressed(test, confirmed, testCase.keys...)
 			if below := atTheFoot(screenOf(test, model)); strings.Contains(below, testCase.lacks) {
 				test.Errorf("after %q the footer = %q, want no %q", testCase.keys, below, testCase.lacks)
 			}

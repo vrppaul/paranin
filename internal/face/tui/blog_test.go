@@ -855,22 +855,23 @@ func codeModel(test *testing.T, code string) Model {
 	return handPost(test, commonWidth, tallHeight, document.CodeBlock{Language: "", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: code}}})
 }
 
-// A tab in a post's code reaches no terminal, which would widen it to its own eight: the code's letters arrive, a tab
-// never.
+// A tab in a post's code reaches no terminal, which would widen it to its own eight: it stands as spaces, and the
+// code's letters stay apart by them.
 func TestATabInCodeReachesNoTerminal(test *testing.T) {
 	cases := []struct {
 		name  string
 		code  string
-		holds []string
+		apart string
 	}{
-		{name: "in the middle of a line", code: "ab\tc", holds: []string{"ab", "c"}},
-		{name: "at a line's start", code: "x\n\ty", holds: []string{"x", "y"}},
+		{name: "in the middle of a line", code: "ab\tc", apart: `ab +c`},
+		{name: "at a line's start", code: "x\n\ty", apart: ` y`},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			screen := screenOf(test, codeModel(test, testCase.code))
-			if strings.Contains(screen, tabCharacter) || slices.ContainsFunc(testCase.holds, func(letters string) bool { return !strings.Contains(screen, letters) }) {
-				test.Errorf("the post of %q =\n%s\nwant %q on it, and no tab", testCase.code, screen, testCase.holds)
+			model := codeModel(test, testCase.code)
+			screen := screenOf(test, model)
+			if strings.Contains(model.View().Content, tabCharacter) || !regexp.MustCompile(testCase.apart).MatchString(screen) {
+				test.Errorf("the post of %q =\n%s\nwant the letters apart as %q, and no tab", testCase.code, screen, testCase.apart)
 			}
 		})
 	}

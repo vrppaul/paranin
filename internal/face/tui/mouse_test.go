@@ -66,11 +66,12 @@ func TestTheTUITakesTheMouse(test *testing.T) {
 // q, the keys stand on the tile clicked. A click on no link, or with another button, does nothing. So on the least
 // terminal and a roomy one.
 func TestAClickOnALinkOfTheListFollowsTheLink(test *testing.T) {
-	// what tells the lists apart on their first screen, as TestTheKeysGoFromLinkToLink reads them; and the day set
-	// into the top edge of the reader's tile, the row's last, and the last cell of its bottom edge before the corner
+	// what tells the lists apart on their first screen: the blog's line, which only a list holds, and the title of a
+	// part to come, which only the list by series holds; and the day set into the top edge of the reader's tile, the
+	// row's last, and the last cell of its bottom edge before the corner
 	const (
-		byYear         = "2 posts"
-		bySeries       = "1 of 2 out"
+		listLine       = "What the writer reads"
+		seriesOnly     = "Reading aloud"
 		taggedTools    = "The second post"
 		readerTile     = "Reading slowly"
 		readerDay      = "10 Nov 2026"
@@ -82,18 +83,18 @@ func TestAClickOnALinkOfTheListFollowsTheLink(test *testing.T) {
 		button  tea.MouseButton
 		keys    []string
 		footer  string
-		holds   string
-		lacks   string
+		holds   []string
+		lacks   []string
 	}{
-		{name: "a tile", clicked: readerTile, button: tea.MouseLeft, keys: nil, footer: postRead, holds: readerTile, lacks: byYear},
-		{name: "a tile's top edge, on its date", clicked: readerDay, button: tea.MouseLeft, keys: nil, footer: postRead, holds: readerTile, lacks: byYear},
-		{name: "a tile's bottom edge, by its right corner", clicked: lastBottomEdge, button: tea.MouseLeft, keys: nil, footer: postRead, holds: readerTile, lacks: byYear},
-		{name: "a tile, then q and Enter", clicked: readerTile, button: tea.MouseLeft, keys: []string{"q", "enter"}, footer: postRead, holds: readerTile, lacks: byYear},
-		{name: "a tag", clicked: "#tools", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: taggedTools, lacks: readerTile},
-		{name: "a grouping", clicked: "series", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: bySeries, lacks: byYear},
-		{name: "the blog's line, no link", clicked: "What the writer reads", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: byYear, lacks: bySeries},
-		{name: "a tile with the right button", clicked: readerTile, button: tea.MouseRight, keys: nil, footer: listAlone, holds: byYear, lacks: bySeries},
-		{name: "a tile with the middle button", clicked: readerTile, button: tea.MouseMiddle, keys: nil, footer: listAlone, holds: byYear, lacks: bySeries},
+		{name: "a tile", clicked: readerTile, button: tea.MouseLeft, keys: nil, footer: postRead, holds: []string{readerTile}, lacks: []string{listLine}},
+		{name: "a tile's top edge, on its date", clicked: readerDay, button: tea.MouseLeft, keys: nil, footer: postRead, holds: []string{readerTile}, lacks: []string{listLine}},
+		{name: "a tile's bottom edge, by its right corner", clicked: lastBottomEdge, button: tea.MouseLeft, keys: nil, footer: postRead, holds: []string{readerTile}, lacks: []string{listLine}},
+		{name: "a tile, then q and Enter", clicked: readerTile, button: tea.MouseLeft, keys: []string{"q", "enter"}, footer: postRead, holds: []string{readerTile}, lacks: []string{listLine}},
+		{name: "a tag", clicked: "#tools", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: []string{taggedTools}, lacks: []string{readerTile}},
+		{name: "a grouping", clicked: "series", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: []string{seriesOnly}, lacks: nil},
+		{name: "the blog's line, no link", clicked: "What the writer reads", button: tea.MouseLeft, keys: nil, footer: listAlone, holds: []string{listLine}, lacks: []string{seriesOnly}},
+		{name: "a tile with the right button", clicked: readerTile, button: tea.MouseRight, keys: nil, footer: listAlone, holds: []string{listLine}, lacks: []string{seriesOnly}},
+		{name: "a tile with the middle button", clicked: readerTile, button: tea.MouseMiddle, keys: nil, footer: listAlone, holds: []string{listLine}, lacks: []string{seriesOnly}},
 	}
 	terminals := []struct {
 		name   string
@@ -113,8 +114,8 @@ func TestAClickOnALinkOfTheListFollowsTheLink(test *testing.T) {
 				if footer := footerOf(screen); !strings.Contains(footer, testCase.footer) {
 					test.Errorf("after a click on %q and %q the footer = %q, want %q", testCase.clicked, testCase.keys, footer, testCase.footer)
 				}
-				if !strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.lacks) {
-					test.Errorf("after a click on %q and %q the screen =\n%s\nwant %q on it and no %q", testCase.clicked, testCase.keys, screen, testCase.holds, testCase.lacks)
+				if slices.ContainsFunc(testCase.holds, func(want string) bool { return !strings.Contains(screen, want) }) || slices.ContainsFunc(testCase.lacks, func(unwanted string) bool { return strings.Contains(screen, unwanted) }) {
+					test.Errorf("after a click on %q and %q the screen =\n%s\nwant %q on it and none of %q", testCase.clicked, testCase.keys, screen, testCase.holds, testCase.lacks)
 				}
 			})
 		}

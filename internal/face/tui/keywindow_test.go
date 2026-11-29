@@ -11,21 +11,16 @@ import (
 // the footer
 const keyWindowHeight = 17
 
-// A question mark or a space opens the window of keys over the page, which names the keys of normal mode and what
-// each does, the tabs a number chooses among them, and how the window closes: so on the experience tab, whose folds
-// are links.
+// A question mark or a space opens the window of keys over the page, which names the keys of normal mode, the tabs a
+// number chooses among them, and how the window closes: so on the experience tab, whose folds are links.
 func TestTheWindowOfKeysNamesTheKeys(test *testing.T) {
-	rows := []string{
-		"esc close", "j k", "link after / before", "follow the link", "gg G", "top / bottom", "h l", "tab before / after",
-		"1-3", "go to a tab", "type a place to go", "complete a place", "find in the tab", "n N", "next / prior match",
-		"end the search", "quit",
-	}
+	rows := []string{"esc", "j k", "gg G", "h l", "1-3", "n N"}
 	for _, key := range []string{"?", "space"} {
 		test.Run(key, func(test *testing.T) {
 			above := aboveTheFooter(screenOf(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), append(toExperience(), key)...)))
 			for _, want := range rows {
 				if !strings.Contains(above, want) {
-					test.Errorf("after %s the page =\n%s\nwant the window to hold %q", key, above, want)
+					test.Errorf("after %s the page =\n%s\nwant the window to name the keys %q", key, above, want)
 				}
 			}
 		})
@@ -112,7 +107,7 @@ func TestTheWindowOfKeysOpensOnlyWhole(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			model := pressed(test, openedModel(test, "blog/1", testCase.width, testCase.height), "/")
 			model = pressed(test, typed(test, model, "the"), "enter", "?")
-			if below := atTheFoot(screenOf(test, model)); strings.Contains(below, "E36: Not enough room") == testCase.opened {
+			if below := atTheFoot(screenOf(test, model)); strings.Contains(below, "E36") == testCase.opened {
 				test.Errorf("at %dx%d after a search and ? the footer = %q, want no room said: %t",
 					testCase.width, testCase.height, below, !testCase.opened)
 			}

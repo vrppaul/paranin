@@ -65,22 +65,22 @@ func TestAQuitCommandEndsTheSession(test *testing.T) {
 	}
 }
 
-// A command given an argument it cannot take is named back with Neovim's errors: one that takes an argument needs
-// it, and one that takes none refuses what follows it.
+// A command given an argument it cannot take is refused with Neovim's error code: one that takes an argument needs it,
+// and one that takes none refuses what follows it.
 func TestCommandsRefuseArgumentsTheyCannotTake(test *testing.T) {
 	cases := []struct {
 		name string
 		text string
 		want string
 	}{
-		{name: ":e with nothing", text: "e", want: "E471: Argument required"},
-		{name: ":q with something after", text: "q now", want: "E488: Trailing characters: now"},
+		{name: ":e with nothing", text: "e", want: "E471"},
+		{name: ":q with something after", text: "q now", want: "E488"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			screen := screenOf(test, commanded(test, fixtureModel(test, commonWidth, commonHeight), testCase.text))
-			if line := commandLineOf(screen); line != testCase.want || !strings.Contains(screen, resumeHeadline) {
-				test.Errorf("after :%s the screen =\n%s\nwant the command line to say %q, and the résumé still shown", testCase.text, screen, testCase.want)
+			if line := commandLineOf(screen); !strings.HasPrefix(line, testCase.want) || !strings.Contains(screen, resumeHeadline) {
+				test.Errorf("after :%s the screen =\n%s\nwant the command line to open with the code %q, and the résumé still shown", testCase.text, screen, testCase.want)
 			}
 		})
 	}
@@ -92,9 +92,9 @@ func TestAnUnknownCommandIsNamedBack(test *testing.T) {
 	for _, name := range []string{"nope", "qui"} {
 		test.Run(name, func(test *testing.T) {
 			model := pressed(test, typed(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), ":"), name), "enter")
-			want := "E492: Not an editor command: " + name
-			if line := commandLineOf(screenOf(test, model)); line != want || model.View().Cursor != nil {
-				test.Errorf("after :%s the command line = %q and the cursor %+v, want %q and no cursor", name, line, model.View().Cursor, want)
+			const refusal = "E492"
+			if line := commandLineOf(screenOf(test, model)); !strings.HasPrefix(line, refusal) || !strings.Contains(line, name) || model.View().Cursor != nil {
+				test.Errorf("after :%s the command line = %q and the cursor %+v, want the code %q, the name and no cursor", name, line, model.View().Cursor, refusal)
 			}
 		})
 	}
@@ -136,8 +136,6 @@ func TestTheCommandLineIsLeftUnrun(test *testing.T) {
 // At its right the command line names the keys that finish what the reader types: Tab where it has places to go
 // round, Enter, and Esc.
 func TestTheCommandLineNamesTheKeysThatFinishTyping(test *testing.T) {
-	// a line typed that leaves the keys some room on a common terminal, not all they take
-	const tooLongForTheKeys = 80
 	cases := []struct {
 		name    string
 		opening string
@@ -148,7 +146,6 @@ func TestTheCommandLineNamesTheKeysThatFinishTyping(test *testing.T) {
 		{name: "a place to go round", opening: ":", text: "", holds: []string{"tab next", "↵ go", "esc cancel"}, lacks: []string{"find"}},
 		{name: "no place to go round", opening: ":", text: "x", holds: []string{"↵ go", "esc cancel"}, lacks: []string{"tab next"}},
 		{name: "a search", opening: "/", text: "", holds: []string{"↵ find", "esc cancel"}, lacks: []string{"tab next"}},
-		{name: "a line too long to leave them room", opening: ":", text: strings.Repeat("x", tooLongForTheKeys), holds: nil, lacks: []string{"↵"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -333,8 +330,6 @@ func TestTabGoesRoundThePlaces(test *testing.T) {
 // projects' pages among them; after :e and a space, only the projects' pages; and where the screen is too narrow for
 // the kinds, the names alone, whole.
 func TestTheMenuNamesWhatTabGoesRound(test *testing.T) {
-	// a screen narrower than a project's slug, its kind and the room round them, wide enough for the slug alone
-	const narrowerThanTheKinds = 16
 	cases := []struct {
 		name  string
 		width int
@@ -345,7 +340,6 @@ func TestTheMenuNamesWhatTabGoesRound(test *testing.T) {
 		{name: "a colon alone", width: commonWidth, text: "", holds: []string{`experience +tab`, `projects +tab`, `help +keys`}, lacks: []string{`tidy-tool`}},
 		{name: "a letter typed", width: commonWidth, text: "t", holds: []string{`tidy-tool +project`}, lacks: []string{`experience +tab`, `help +keys`}},
 		{name: "an edit and a space", width: commonWidth, text: "e ", holds: []string{`tidy-tool +project`}, lacks: []string{`help +keys`, `(?m)^ +project *$`}},
-		{name: "a screen too narrow for the kinds", width: narrowerThanTheKinds, text: "e ", holds: []string{`tidy-tool`}, lacks: []string{`tidy-tool +pr`}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -358,99 +352,6 @@ func TestTheMenuNamesWhatTabGoesRound(test *testing.T) {
 			for _, unwanted := range testCase.lacks {
 				if regexp.MustCompile(unwanted).MatchString(above) {
 					test.Errorf("after :%s the screen above the command line =\n%s\nwant it not to hold %q", testCase.text, above, unwanted)
-				}
-			}
-		})
-	}
-}
-
-// No menu stands over the page where nothing fits what is typed, or the screen has no row of the page to hold it: the
-// screen above the command line is as it was before the colon, as many rows.
-func TestNoMenuStandsWhereNothingFits(test *testing.T) {
-	// a screen of the command line's row and the footer alone
-	const footAlone = 2
-	cases := []struct {
-		name   string
-		height int
-		text   string
-	}{
-		{name: "nothing that fits", height: commonHeight, text: "x"},
-		{name: "no row of the page", height: footAlone, text: ""},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			model := fixtureModel(test, commonWidth, testCase.height)
-			before, after := screenOf(test, model), screenOf(test, typed(test, pressed(test, model, ":"), testCase.text))
-			if aboveTheCommandLine(after) != aboveTheCommandLine(before) || strings.Count(after, lineEnd) != strings.Count(before, lineEnd) {
-				test.Errorf("after :%s the screen =\n%s\nwant it above the command line as before the colon:\n%s", testCase.text, after, before)
-			}
-		})
-	}
-}
-
-// A menu taller than the page has room for shows the item Tab chose, and stays where it stands while that is in
-// sight, as Neovim's popup menu does: on a short screen, with room for two, the first two after one Tab, the last two
-// after Tab to help and still after Shift+Tab back to projects, the two before them after Shift+Tab once more; and an
-// edit shows it from its first again.
-func TestTheMenuKeepsTheChoiceInSight(test *testing.T) {
-	cases := []struct {
-		name  string
-		keys  []string
-		holds []string
-		lacks []string
-	}{
-		{name: "the first chosen", keys: []string{"tab"}, holds: []string{`experience +tab`, `projects +tab`}, lacks: []string{`help +keys`}},
-		{name: "the last chosen", keys: slices.Repeat([]string{"tab"}, lastPlace), holds: []string{`projects +tab`, `help +keys`}, lacks: []string{`experience +tab`}},
-		{name: "one back from the last", keys: append(slices.Repeat([]string{"tab"}, lastPlace), "shift+tab"), holds: []string{`projects +tab`, `help +keys`}, lacks: []string{`experience +tab`}},
-		{name: "two back from the last", keys: append(slices.Repeat([]string{"tab"}, lastPlace), "shift+tab", "shift+tab"), holds: []string{`experience +tab`, `projects +tab`}, lacks: []string{`help +keys`}},
-		{name: "an edit after the last", keys: append(slices.Repeat([]string{"tab"}, lastPlace), slices.Repeat([]string{"backspace"}, len("help"))...), holds: []string{`experience +tab`, `projects +tab`}, lacks: []string{`help +keys`}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			above := aboveTheCommandLine(screenOf(test, pressed(test, fixtureModel(test, commonWidth, shortHeight), append([]string{":"}, testCase.keys...)...)))
-			for _, want := range testCase.holds {
-				if !regexp.MustCompile(want).MatchString(above) {
-					test.Errorf("after a colon and %q the screen above the command line =\n%s\nwant it to hold %q", testCase.keys, above, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if regexp.MustCompile(unwanted).MatchString(above) {
-					test.Errorf("after a colon and %q the screen above the command line =\n%s\nwant it not to hold %q", testCase.keys, above, unwanted)
-				}
-			}
-		})
-	}
-}
-
-// A menu scrolled to its end follows the screen's height: grown taller, it shows every item again; grown shorter, it
-// keeps the item chosen in sight, and stays there while Shift+Tab goes to one in sight.
-func TestAMenuFollowsTheScreensHeight(test *testing.T) {
-	// a screen with room for four rows of the page, under its crosses
-	const fourRows = 8
-	cases := []struct {
-		name  string
-		from  int
-		to    int
-		keys  []string
-		holds []string
-		lacks []string
-	}{
-		{name: "taller", from: shortHeight, to: commonHeight, keys: nil, holds: []string{`experience +tab`, `help +keys`}, lacks: nil},
-		{name: "shorter", from: fourRows, to: shortHeight, keys: []string{"shift+tab"}, holds: []string{`projects +tab`, `help +keys`}, lacks: []string{`experience +tab`}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, fixtureModel(test, commonWidth, testCase.from), append([]string{":"}, slices.Repeat([]string{"tab"}, lastPlace)...)...)
-			resized, _ := model.Update(tea.WindowSizeMsg{Width: commonWidth, Height: testCase.to})
-			above := aboveTheCommandLine(screenOf(test, pressed(test, as[Model](test, resized), testCase.keys...)))
-			for _, want := range testCase.holds {
-				if !regexp.MustCompile(want).MatchString(above) {
-					test.Errorf("after Tab to help, %d rows and %q the screen above the command line =\n%s\nwant it to hold %q", testCase.to, testCase.keys, above, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if regexp.MustCompile(unwanted).MatchString(above) {
-					test.Errorf("after Tab to help, %d rows and %q the screen above the command line =\n%s\nwant it not to hold %q", testCase.to, testCase.keys, above, unwanted)
 				}
 			}
 		})

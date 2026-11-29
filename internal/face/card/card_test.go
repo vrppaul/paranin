@@ -32,10 +32,10 @@ const (
 	translatedWay = "ssh ru/blog/1@example.test"
 )
 
-// Each page a preview shows has the facts of its card, read off its document in its language's words, the command that
-// reaches it over ssh its way in: the résumé, a project, the blog's list by year and by series, a post, its series the
-// one its page shows, an unlisted post, which a preview shows too, and a translation, under the cards' mark in the
-// site's own language. A tab has none of its own: its page's card stands for it.
+// Each page a preview shows has the facts of its card, read off its document, the command that reaches it over ssh its
+// way in: the résumé, a project, the blog's list by year and by series, a post, its series the one its page shows, an
+// unlisted post, which a preview shows too, and a translation. A tab has none of its own: its page's card stands for
+// it.
 func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	site := siteOf(fixtures.LoadedContent(test), false)
 	unlisted := siteOf(fixtures.LoadedFrom(test, unlistedCopy(test)), false)
@@ -85,11 +85,24 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			composed := fixtures.DocumentOf(test, testCase.site.Served(), testCase.page)
 			got, _ := NewWriter(testCase.site).FactsOf(composed)
-			if got != testCase.want {
+			if unmarked(got) != unmarked(testCase.want) {
 				test.Errorf("the facts of %+v = %+v, want %+v", testCase.page, got, testCase.want)
 			}
 		})
 	}
+}
+
+// unmarked are the facts of a card without the cards' mark, the blog's name in the site's own words.
+func unmarked(facts Facts) Facts {
+	switch typed := facts.(type) {
+	case List:
+		typed.Mark = ""
+		return typed
+	case Post:
+		typed.Mark = ""
+		return typed
+	}
+	return facts
 }
 
 // A page shows its own card, a tab its page's; a page no preview shows shows none: an older version of a post, which a

@@ -1,19 +1,13 @@
-// Command pages draws the pages of the fixture site, the content, the build and the cards the Go tests run on, as the
-// real server answers a browser, for the page's own tests (web/tests): its controllers run over markup the HTML face
-// draws, never over a copy kept in git. Vitest's global setup runs it once for each run.
-//
-// It draws at the real clock, as the server reads it: only the career line moves with the calendar, which no test
-// reads.
-//
-// Its usage, from the repository's root:
+// Command pages draws the pages of the fixture site as the real server answers a browser, for the page's own tests
+// (web/tests), so their controllers run over the markup the HTML face draws and not over a copy kept in git. Vitest's
+// global setup runs it once per run.
 //
 //	go run ./scripts/pages <folder> <path>...
 //
-// For each path, a path alone with no query, it writes the body of the answer to a request for it, a browser's Accept
-// in its head, to a file of the folder, whatever the status, so a path of no page is drawn as the page of no page; and
-// it writes manifest.json beside them, the file of each path by the path. The folder is there already; it makes the
-// folders the files stand in and prints nothing. It exits with 0 when every page is written, 1 when the release does
-// not open or a file is not written, and 2 when it is run with no folder or no path.
+// It writes the answer to each path (no query) into the existing folder, whatever the status, so a missing page is
+// drawn as the 404 page, and writes manifest.json mapping each path to its file. It prints nothing and exits 0 when
+// every page is written, 1 when the release does not open or a file is not written, and 2 when run with no folder or
+// no path.
 package main
 
 import (
@@ -31,25 +25,24 @@ import (
 	"github.com/vrppaul/paranin/internal/release"
 )
 
-// What the program exits with
+// The exit codes.
 const (
 	succeeded     = 0
 	failed        = 1
 	usageMistaken = 2
 )
 
-// The arguments before the paths: the folder the pages are written to
+// folderCount is the number of arguments before the paths: the folder the pages are written to.
 const folderCount = 1
 
-// How the command is written, and what a request for a page carries, as a browser's does: the types it takes, HTML
-// first
+// The usage text and the Accept header of a request, as a browser sends it: HTML first.
 const (
 	usage         = "usage: go run ./scripts/pages <folder> <path>..."
 	browserAccept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
 )
 
-// How a page is named in the folder: the file of the site's root, the ending of every file, the manifest of the files,
-// who may read what is written, and who may enter a folder
+// The file names and modes in the folder: the file of the site's root, the ending of every file, the manifest, and the
+// permissions of files and folders.
 const (
 	rootFile     = "index"
 	fileEnding   = ".html"
@@ -62,7 +55,7 @@ func main() {
 	os.Exit(run(os.Args[1:]))
 }
 
-// run draws the pages the arguments name, the folder first, into it.
+// run draws the pages the arguments name into the folder, the first argument.
 func run(arguments []string) int {
 	if len(arguments) <= folderCount {
 		fmt.Fprintln(os.Stderr, usage)
@@ -75,7 +68,7 @@ func run(arguments []string) int {
 	return succeeded
 }
 
-// drawPages writes the page of each path into a folder that is there already, and the manifest of their files.
+// drawPages writes the page of each path into the existing folder, and the manifest of the files.
 func drawPages(folder string, paths []string) (err error) {
 	server, err := fixtureServer()
 	if err != nil {
@@ -104,7 +97,7 @@ func drawPages(folder string, paths []string) (err error) {
 	return nil
 }
 
-// fixtureServer is the site's server over a release of the fixture folders, as the public reads it.
+// fixtureServer returns the site's server over a release of the fixture folders, as the public sees it.
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
 	store := release.NewStore(folders, false)
@@ -115,7 +108,7 @@ func fixtureServer() (*web.Server, error) {
 	return server, nil
 }
 
-// writePage writes the body of the answer to a request for a path into a folder opened as a root, at a file.
+// writePage writes the body of the answer for the path to the file, in the folder opened as a root.
 func writePage(server http.Handler, root *os.Root, requested, file string) error {
 	request := httptest.NewRequest(http.MethodGet, requested, nil)
 	request.Header.Set("Accept", browserAccept)
@@ -130,7 +123,8 @@ func writePage(server http.Handler, root *os.Root, requested, file string) error
 	return nil
 }
 
-// fileOf is the file a page is written to, from the folder: its path, with no slash at its start, and the ending.
+// fileOf returns the file a page is written to, relative to the folder: its path without the leading slash, plus the
+// file ending.
 func fileOf(requested string) string {
 	name := strings.Trim(path.Clean(requested), "/")
 	if name == "" {

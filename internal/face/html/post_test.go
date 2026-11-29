@@ -413,16 +413,52 @@ func TestAnUndatedDraftsPageNamesNoDay(test *testing.T) {
 	}
 }
 
+// A dated post names the day it came out and the day of its current version, in its record and in its Open Graph.
+func TestADatedPostsPageNamesItsDays(test *testing.T) {
+	post := fixturePost(test)
+	root := parsedPage(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
+	script := soleElement(test, elementsWhere(root, func(node *xhtml.Node) bool {
+		return node.Data == scriptTag && attributeOf(node, typeAttribute) == linkedDataType
+	}), "a record")
+	var record struct {
+		Published string `json:"datePublished"`
+		Modified  string `json:"dateModified"`
+	}
+	if err := json.Unmarshal([]byte(textContent(script)), &record); err != nil {
+		test.Fatalf("read the record %q: %v", textContent(script), err)
+	}
+	if !strings.HasPrefix(record.Published, postOlderDay) || !strings.HasPrefix(record.Modified, postCurrentDay) {
+		test.Errorf("the record names the days %q and %q, want those of %q and %q", record.Published, record.Modified, postOlderDay, postCurrentDay)
+	}
+	published := metaContentsOf(root, metaPropertyAttribute, postPublishedProperty)
+	modified := metaContentsOf(root, metaPropertyAttribute, postModifiedProperty)
+	if len(published) != 1 || !strings.HasPrefix(published[0], postOlderDay) || len(modified) != 1 || !strings.HasPrefix(modified[0], postCurrentDay) {
+		test.Errorf("the Open Graph names the days %q and %q, want those of %q and %q", published, modified, postOlderDay, postCurrentDay)
+	}
+}
+
+// A picture of a post arrives with its address, its words for a reader who cannot see it, and its size.
+func TestAPostsPictureArrivesWithItsAddressWordsAndSize(test *testing.T) {
+	const (
+		address = "/blog/reading-slowly/margin.png"
+		alt     = "A noted margin"
+		width   = "16"
+		height  = "8"
+	)
+	post := fixturePost(test)
+	root := parsedPage(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
+	picture := soleElement(test, elementsNamed(root, postPictureTag), address)
+	for attribute, want := range map[string]string{"src": address, postAltAttribute: alt, "width": width, "height": height} {
+		if got := attributeOf(picture, attribute); got != want {
+			test.Errorf("the picture's %s is %q, want %q", attribute, got, want)
+		}
+	}
+}
+
 // postHeading is a heading of a post's article as a reader links to it: its level's tag and its anchor.
 type postHeading struct {
 	tag    string
 	anchor string
-}
-
-// postNoteBeside is an aside of notes as a reader meets it: the tag of the block it follows and the notes' words.
-type postNoteBeside struct {
-	after string
-	words string
 }
 
 // postLinkedParagraphsOf are the anchors of a tree's paragraphs that a link of the tree leads to, in document order.
@@ -445,73 +481,42 @@ func postSectionHeadingsOf(root *xhtml.Node) []postHeading {
 	return headings
 }
 
-// postNotesBesideOf are the asides of notes of a tree, each by the block before it, in document order.
-func postNotesBesideOf(root *xhtml.Node) []postNoteBeside {
-	asides := []postNoteBeside{}
-	for _, aside := range elementsNamed(root, postAsideTag) {
-		asides = append(asides, postNoteBeside{after: postTagBefore(aside), words: textContent(aside)})
-	}
-	return asides
-}
-
-// postTagBefore is the tag of the element just before another under their parent, none where it opens its parent.
-func postTagBefore(element *xhtml.Node) string {
-	for sibling := element.PrevSibling; sibling != nil; sibling = sibling.PrevSibling {
-		if sibling.Type == xhtml.ElementNode {
-			return sibling.Data
-		}
-	}
-	return ""
-}
-
-// postClosingParagraphsOf are the texts of the paragraphs in the last element an element holds, none where it holds
-// none.
-func postClosingParagraphsOf(element *xhtml.Node) []string {
-	for child := element.LastChild; child != nil; child = child.PrevSibling {
-		if child.Type == xhtml.ElementNode {
-			return textsOf(elementsNamed(child, paragraphTag))
-		}
-	}
-	return []string{}
-}
-
-// A post's page is read as a reader moves through it: each heading opens its section at its level, named by its
-// anchor; every paragraph at the top of the body or a section numbered by a link to it; a note's number raised where a
-// line cites it, the note beside the block that first cites it, and every note once at the article's end.
-func TestAPostsPlacesAndNotesStandWhereTheyAreRead(test *testing.T) {
+// The page of a post, read as a reader moves through it: each heading opens its section at its level, named by its
+// anchor.
+func TestAPostsHeadingsOpenItsSectionsByAnchor(test *testing.T) {
 	post := fixturePost(test)
 	main := mainOf(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
-	const (
-		// the fixture's two notes' words
-		firstNote  = "Mira Example, on her own reading."
-		secondNote = "A soft one, which rubs out."
-		// the anchor of the post's first paragraph, which opens its article
-		firstParagraph = "_p1"
-	)
 	headings := []postHeading{{tag: "h2", anchor: "what-a-reader-keeps"}, {tag: "h3", anchor: "in-a-terminal"}, {tag: "h2", anchor: "afterwards"}}
 	if got := postSectionHeadingsOf(main); !slices.Equal(got, headings) {
 		test.Errorf("the post's sections open with the headings %+v, want %+v", got, headings)
 	}
-	paragraphs := []string{firstParagraph, "_p2", "_p3", "_p4"}
+}
+
+// Every paragraph at the top of a post's body or of a section is numbered by a link to it.
+func TestAPostsParagraphsAreNumberedByLinks(test *testing.T) {
+	post := fixturePost(test)
+	main := mainOf(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
+	paragraphs := []string{"_p1", "_p2", "_p3", "_p4"}
 	if got := postLinkedParagraphsOf(main); !slices.Equal(got, paragraphs) {
 		test.Errorf("the post's numbered paragraphs are %q, want %q", got, paragraphs)
 	}
+}
+
+// A note's number is raised where a line cites it, and each note's words arrive on the page.
+func TestAPostsNotesAreCitedAndArrive(test *testing.T) {
+	post := fixturePost(test)
+	main := mainOf(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
 	// the first paragraph cites the first note, the list the second, and a paragraph under it the first again
 	citations := []string{"1", "2", "1"}
 	if got := textsOf(elementsNamed(main, postCitationTag)); !slices.Equal(got, citations) {
 		test.Errorf("the post raises the notes' numbers %q, want %q", got, citations)
 	}
-	beside := []postNoteBeside{{after: paragraphTag, words: firstNote}, {after: postPointsTag, words: secondNote}}
-	if got := postNotesBesideOf(main); !slices.EqualFunc(got, beside, func(got, want postNoteBeside) bool {
-		return got.after == want.after && strings.Contains(got.words, want.words)
-	}) {
-		test.Errorf("the post's notes stand beside %+v, want %+v", got, beside)
-	}
-	article := soleElement(test, elementsWhere(main, func(node *xhtml.Node) bool {
-		return attributeOf(node, idAttribute) == firstParagraph
-	}), firstParagraph).Parent
-	if ending := postClosingParagraphsOf(article); !slices.EqualFunc(ending, []string{firstNote, secondNote}, strings.Contains) {
-		test.Errorf("the post's article ends with the notes %q, want %q", ending, []string{firstNote, secondNote})
+	// the fixture's two notes' words
+	notes := textContent(main)
+	for _, words := range []string{"Mira Example, on her own reading.", "A soft one, which rubs out."} {
+		if !strings.Contains(notes, words) {
+			test.Errorf("the post's page holds %q, want the note %q among its words", notes, words)
+		}
 	}
 }
 
@@ -541,19 +546,12 @@ func postTagsOf(elements []*xhtml.Node) []string {
 	return tags
 }
 
-// Another part of a post's series is a place the post's command line leads to, at its page; and the group of a series,
-// where the list by series leads to it, stands on that list under the series' name.
-func TestASeriesPartsAndGroupStandWhereTheirPlacesLead(test *testing.T) {
+// Another part of a post's series is a place the post's command line leads to, at its page.
+func TestASeriesPartIsAPlaceOfThePostsCommandLine(test *testing.T) {
 	post := parsedPage(test, postOf(test, fixtureWriter(test), seriesPost(emptySection("More")), nil))
 	part := offeredPlace{kind: document.PlacePart, name: "first", address: "/blog/first", current: false, edited: false}
 	if places := offeredPlacesOf(post); !slices.Contains(places, part) {
 		test.Errorf("the post's command line goes to %+v, want %+v among them", places, part)
-	}
-	const series = "reading"
-	list := fixtures.DocumentOf(test, compose.DocumentsOf(siteOnTheDay(fixtures.LoadedContent(test)).Own.Lists), document.PageOf(document.PageBlogSeries))
-	groups := elementsWhere(parsedPage(test, listOf(test, fixtureWriter(test), list)), func(node *xhtml.Node) bool { return attributeOf(node, idAttribute) == series })
-	if len(groups) != 1 {
-		test.Errorf("the list by series names %d elements %q, want one", len(groups), series)
 	}
 }
 

@@ -144,6 +144,17 @@ func All() []Field {
 	return []Field{FieldMail, FieldName, FieldAbout, FieldSalary, FieldCurrency, FieldMessage}
 }
 
+// IsRequired is whether a letter must hold the field: Read finds it missing where it is empty. A salary's currency is
+// asked only once a salary is chosen, so no letter requires it of itself.
+func IsRequired(field Field) bool {
+	switch field {
+	case FieldMail, FieldMessage:
+		return true
+	case FieldName, FieldAbout, FieldSalary, FieldCurrency:
+	}
+	return false
+}
+
 // Salary is the salary a letter asks for: a bracket of the profile's range from its low end to its high end, or from
 // its low end up where the high end is zero, in a currency, over a period.
 type Salary struct {
@@ -229,16 +240,51 @@ func (letter *Letter) UnmarshalJSON(encoded []byte) error {
 func Read(fields Fields, offer Offer) (Letter, Problems) {
 	problems := Problems{}
 	fields = cleanedFields(fields)
-	problems.checkMail(fields.Mail)
-	problems.checkName(fields.Name)
-	problems.checkAbout(fields.About, offer.About)
-	salary := problems.salaryOf(fields.Salary, fields.Currency, fields.About, offer)
-	problems.checkMessage(fields.Message)
+	var salary *Salary
+	for _, field := range All() {
+		if fields.valueOf(field) == "" && IsRequired(field) {
+			problems.add(field, Missing)
+			continue
+		}
+		switch field {
+		case FieldMail:
+			problems.checkMail(fields.Mail)
+		case FieldName:
+			problems.checkName(fields.Name)
+		case FieldAbout:
+			problems.checkAbout(fields.About, offer.About)
+		case FieldSalary:
+			salary = problems.salaryOf(fields.Salary, fields.Currency, fields.About, offer)
+		case FieldMessage:
+			problems.checkMessage(fields.Message)
+		case FieldCurrency:
+			// checked with the salary, which it belongs to
+		}
+	}
 	letter := Letter{facts: facts{
 		Source: fields.Source, Mail: fields.Mail, Name: fields.Name, About: fields.About, Salary: salary,
 		Message: fields.Message,
 	}}
 	return letter, problems
+}
+
+// valueOf is what a face handed over for a field.
+func (fields Fields) valueOf(field Field) string {
+	switch field {
+	case FieldMail:
+		return fields.Mail
+	case FieldName:
+		return fields.Name
+	case FieldAbout:
+		return fields.About
+	case FieldSalary:
+		return fields.Salary
+	case FieldCurrency:
+		return fields.Currency
+	case FieldMessage:
+		return fields.Message
+	}
+	return ""
 }
 
 // cleanedFields are the fields as they are read: each cleaned, a message's lines a line feed's each.
@@ -265,11 +311,11 @@ func (problems *Problems) add(field Field, kind ProblemKind) {
 
 // checkMail holds a mail address to one a reply could plausibly reach: one sign, a mailbox before it, a domain of
 // two labels or more after it, and no space nor a character a reader acts on anywhere. net/mail's ParseAddress would
-// take a display name and comments, which a reply has no use for.
+// take a display name and comments, which a reply has no use for. An empty one is Read's to find missing.
 func (problems *Problems) checkMail(address string) {
 	switch {
 	case address == "":
-		problems.add(FieldMail, Missing)
+		return
 	case len(address) > longestMail:
 		problems.add(FieldMail, TooLong)
 	case !isPlausibleMail(address):
@@ -306,7 +352,7 @@ func (problems *Problems) checkAbout(about string, choices []string) {
 func (problems *Problems) checkMessage(message string) {
 	switch {
 	case message == "":
-		problems.add(FieldMessage, Missing)
+		return
 	case utf8.RuneCountInString(message) > longestMessage:
 		problems.add(FieldMessage, TooLong)
 	case strings.ContainsFunc(message, refusedInMessage):

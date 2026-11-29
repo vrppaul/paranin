@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -20,27 +19,27 @@ import (
 
 // A reload, asked by SIGHUP or by a change in the folders, takes good content and refuses content with faults,
 // keeping what the site served, and tells IndexNow's notifier of a reload that took alone; a stop then ends the site
-// cleanly.
+// cleanly. The log tells a reload taken, with what its content warns of, from one refused, by its level.
 func TestTheSiteAnswersItsSignals(test *testing.T) {
 	cases := []struct {
 		name        string
 		replacement string
 		ask         func(tested siteUnderTest)
-		wantLog     string
 		wantName    string
 		wantTold    bool
+		wantLog     []seenRecord
 	}{
 		{
-			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantLog: "the release is loaded again",
-			wantName: "Mira Other", wantTold: true,
+			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantName: "Mira Other", wantTold: true,
+			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}},
 		},
 		{
-			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantLog: "the new release is refused",
-			wantName: "Mira Example", wantTold: false,
+			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantName: "Mira Example", wantTold: false,
+			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelError, values: 1}, {level: slog.LevelInfo, values: 0}},
 		},
 		{
-			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantLog: "the release is loaded again",
-			wantName: "Mira Other", wantTold: true,
+			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantName: "Mira Other", wantTold: true,
+			wantLog: []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}},
 		},
 	}
 	for _, testCase := range cases {
@@ -50,17 +49,12 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 				tested := testSite(test, folder)
-				stopping, stop := context.WithCancel(context.Background())
-				exits := make(chan int, 1)
-				go func() { exits <- tested.running.watch(stopping) }()
 				fixtures.ReplaceIn(test, folder, "profile.yaml", "name: Mira Example", testCase.replacement)
-				testCase.ask(tested)
-				stop()
-				code := <-exits
+				code, seen := watchUntilStopped(tested, testCase.ask)
 				name, told := tested.running.store.Current().Content.Profile.Person.Name, len(tested.running.reloaded) > 0
-				if code != succeeded || name != testCase.wantName || !strings.Contains(tested.log.String(), testCase.wantLog) || told != testCase.wantTold {
-					test.Errorf("exit %d with the name %q, logging %q, IndexNow's notifier told %t; want exit %d with %q, logging %q, told %t",
-						code, name, tested.log.String(), told, succeeded, testCase.wantName, testCase.wantLog, testCase.wantTold)
+				if code != succeeded || name != testCase.wantName || told != testCase.wantTold || !slices.Equal(seen, testCase.wantLog) {
+					test.Errorf("exit %d with the name %q, logging %+v, IndexNow's notifier told %t; want exit %d with %q, logging %+v, told %t",
+						code, name, seen, told, succeeded, testCase.wantName, testCase.wantLog, testCase.wantTold)
 				}
 			})
 		})
@@ -76,24 +70,31 @@ type seenRecord struct {
 	values int
 }
 
+// watchUntilStopped starts a site's watch, asks it what a case asks, stops it, and hands back its exit code and the
+// records it logged.
+func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (int, []seenRecord) {
+	records := make(chan slog.Record, recordsKept)
+	tested.running.logger = slog.New(fixtures.RecordedLog{Records: records})
+	stopping, stop := context.WithCancel(context.Background())
+	exits := make(chan int, 1)
+	go func() { exits <- tested.running.watch(stopping) }()
+	ask(tested)
+	stop()
+	code := <-exits
+	close(records)
+	seen := []seenRecord{}
+	for record := range records {
+		seen = append(seen, seenRecord{level: record.Level, values: record.NumAttrs()})
+	}
+	return code, seen
+}
+
 // The site logs what its content warns of, the fixture's translation older than its original, as it starts and again
 // at each load, among what else it logs.
 func TestTheSiteLogsWhatItsContentWarnsOfAtEachLoad(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		tested := testSite(test, fixtures.Copy(test, fixtures.ContentFolder(test)))
-		records := make(chan slog.Record, recordsKept)
-		tested.running.logger = slog.New(fixtures.RecordedLog{Records: records})
-		stopping, stop := context.WithCancel(context.Background())
-		exits := make(chan int, 1)
-		go func() { exits <- tested.running.watch(stopping) }()
-		askBySignal(tested)
-		stop()
-		<-exits
-		close(records)
-		seen := []seenRecord{}
-		for record := range records {
-			seen = append(seen, seenRecord{level: record.Level, values: record.NumAttrs()})
-		}
+		_, seen := watchUntilStopped(tested, askBySignal)
 		// the warnings as it starts, the reload and its warnings, and the stop
 		want := []seenRecord{{level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}, {level: slog.LevelWarn, values: 1}, {level: slog.LevelInfo, values: 0}}
 		if !slices.Equal(seen, want) {
@@ -198,11 +199,9 @@ func (stopping *stoppingServer) Shutdown(context.Context) error {
 	return stopping.fault
 }
 
-// siteUnderTest is the serving a test runs, beside the log it writes and the way a test tells it its folders
-// changed.
+// siteUnderTest is the serving a test runs, beside the way a test tells it its folders changed.
 type siteUnderTest struct {
 	running serving
-	log     *bytes.Buffer
 	changes chan<- struct{}
 }
 
@@ -213,8 +212,7 @@ func testSite(test *testing.T, folder string) siteUnderTest {
 	if err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	log := &bytes.Buffer{}
-	logger := slog.New(slog.NewTextHandler(log, nil))
+	logger := slog.New(slog.DiscardHandler)
 	changes := make(chan struct{})
 	running := serving{
 		logger:      logger,
@@ -226,7 +224,7 @@ func testSite(test *testing.T, folder string) siteUnderTest {
 		failures:    make(chan error, 1),
 		stopSignals: keepSignals,
 	}
-	return siteUnderTest{running: running, log: log, changes: changes}
+	return siteUnderTest{running: running, changes: changes}
 }
 
 // keepSignals gives no signal back: a test sends none.

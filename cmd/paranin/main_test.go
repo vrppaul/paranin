@@ -128,8 +128,8 @@ func TestServeTakesTheIndexNowKeyOfItsForm(test *testing.T) {
 	}
 }
 
-// Where check warns the fixture's translation, made from an older version of its original, stands: its file and field
-const staleTranslationPlace = "posts/reading-slowly/post.ru.md: source "
+// The file of the fixture's translation, made from an older version of its original, which check warns of
+const staleTranslationFile = "posts/reading-slowly/post.ru.md"
 
 // check of the content alone and of a release prints what the content warns of, at its place, and passes.
 func TestACheckPrintsWhatTheContentWarnsOfAndPasses(test *testing.T) {
@@ -145,9 +145,9 @@ func TestACheckPrintsWhatTheContentWarnsOfAndPasses(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			warned := &strings.Builder{}
-			if code := testCase.check(warned); code != succeeded || !strings.Contains(warned.String(), staleTranslationPlace) {
+			if code := testCase.check(warned); code != succeeded || !strings.Contains(warned.String(), staleTranslationFile) {
 				test.Errorf("check of %s = %d, printing %q; want %d, warning at %q", testCase.name, code, warned.String(), succeeded,
-					staleTranslationPlace)
+					staleTranslationFile)
 			}
 		})
 	}

@@ -179,14 +179,15 @@ and web routes.
   snapshot. `release.Store` holds it beside the page's build (ADR-0004) and
   the cards (ADR-0005), the three loaded as one snapshot, so the pages of a
   snapshot name only files that snapshot serves. A release is built, then
-  swapped in: the folders change or SIGHUP comes; the store loads the three
-  parts and checks them whole, the site's own check (below) and the cards'
-  (ADR-0005) among them; composes the site once, for the audience the process
-  serves, the public, or the author under `paranin serve --drafts`; runs
-  over that one composition every drawing a host registered on the store
-  before it opened (`release.Register`, typed by the host's drawing, since
-  `release` knows no face); and only then swaps the whole, the snapshot,
-  its composition and every drawing, in one `atomic.Pointer`. A host reads
+  swapped in: SIGHUP comes, or, under `serve --watch`, the folders
+  change; the store loads the three parts and checks them whole, the
+  site's own check (below) and the cards' (ADR-0005) among them; composes
+  the site once, for the audience the process serves, the public, or the
+  author under `paranin serve --drafts`; runs over that one composition
+  every drawing a host registered on the store before it opened
+  (`release.Register`, typed by the host's drawing, since `release` knows
+  no face); and only then swaps the whole, the snapshot, its composition
+  and every drawing, in one `atomic.Pointer`. A host reads
   its drawing of the release served by a lookup (`Drawing.Current`), so no
   request or session composes or draws the site, and every host draws one
   composition of a snapshot; a page few read the drawing may draw the
@@ -202,8 +203,10 @@ and web routes.
   coming out during a reload lands before it or after it, never mixed with
   it. A page fetched before a swap that asks for a file after it finds the
   file gone, until the files of the snapshot before are kept beside the
-  current ones (TODO). The composition root calls `Reload` on SIGHUP and on
-  a change in the folders once the changes settle. Nothing of the content
+  current ones (TODO). The composition root calls `Reload` on SIGHUP, and under
+  `serve --watch`, which development runs, on a change in the folders once the
+  changes settle; production, which switches a release in by the link and
+  SIGHUP, does not watch, so no release is loaded twice. Nothing of the content
   is embedded; tests read fixtures. Way weighed: a memo each host kept of
   the snapshot a reader met, which composed and drew the whole site inside
   the first request after each reload, once for each request racing it,
@@ -1071,8 +1074,9 @@ sessions on a stop.
 
 - `cmd/paranin` runs the SSH and HTTP servers in one process over one
   `release.Store`, the content folder, the page's build and the cards,
-  reloads it on `SIGHUP` and once a change in the folders holds still for
-  a look (`release.Watch`), and stops both on `SIGINT` or `SIGTERM`.
+  reloads it on `SIGHUP`, and under `--watch` once a change in the folders
+  holds still for a look (`release.Watch`), and stops both on `SIGINT` or
+  `SIGTERM`.
 - `hosting/web` registers its drawing on the store, which hands it each
   release's one composition before the release is served, and hands the
   documents and the build to the faces to draw. A request only reads the

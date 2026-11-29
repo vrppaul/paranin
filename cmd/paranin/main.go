@@ -1,37 +1,6 @@
-// Command paranin is the composition root of the site: it builds every part and hands each what it needs.
-//
-//	paranin check content                        loads a content folder as the site would and lists every fault in it
-//	paranin check content build/web build/cards  loads it, the page's build and the cards as one release, the same way
-//	paranin serve content build/web build/cards  serves the site from a release's folders over HTTP and SSH
-//	paranin serve --drafts content ...           the same, the drafts and posts dated later too, for their author to
-//	                                             read, a draft marked as one and a post dated later by its day
-//	paranin cards content build/cards            draws each page's card into the cards' folder, with their manifest
-//	paranin revise content <slug>                takes a revision of a post out, its current version, beside it
-//
-// cards takes --watch to draw them again each time the content changes, until stopped; revise takes --language and a
-// language's tag, as ru, for a post's translation into it.
-//
-// check prints the faults, one a line, and where there are none what the content warns of, a translation older than its
-// original, which refuses nothing; serve logs it at each load. The commit's hook checks the content alone, and CI the
-// release it builds. Every load, check's and serve's, holds the content to no two of the site's pages sharing an
-// address, and to no post's link inside the site leading to no page or no section of one, now or as each post dated
-// later comes out, the drafts' among them, which the content alone cannot know, since routes writes the addresses and
-// compose names the anchors; a release's load holds its cards to one for every page a preview shows, now or as a post
-// dated later comes out. cards draws those cards, run in the repository's root, where it finds the faces they are set
-// in, and takes away the cards no page shows any more; it refuses a folder that holds anything but cards.
-// serve listens for HTTP at PARANIN_HTTP_ADDR (localhost:8080 when unset) and for SSH at PARANIN_SSH_ADDR
-// (localhost:23234), with the host key in the file PARANIN_SSH_HOST_KEY names (.paranin/ssh_host_ed25519_key,
-// made there when missing). Where PARANIN_INDEXNOW_KEY sets a key, of IndexNow's form, and the drafts are not served,
-// serve serves the key's file and tells IndexNow each address to read again as a reload takes or a post dated later
-// comes out. serve loads the three folders again, as one release, on SIGHUP and once a change in any holds still, as
-// `pnpm --dir web watch` writes the page again and `cards --watch` the cards, keeping what it serves when any has
-// faults, and stops on SIGINT or SIGTERM once the requests in hand are answered and the sessions open have ended, or
-// the wait for them runs out. revise writes the post's title, lead and text as they stand to
-// revisions/<day>.<language>.md beside it, the day its current version came out, dates the post as updated on the day
-// it runs, and prints the file's path: its author then rewrites the post, which loads as its new version. The program
-// exits 0 when it did what it was asked, 1 when the content, the build or the cards have faults, the IndexNow key is
-// of another form, the server failed, no card could be drawn, or no revision could be taken, and 2 when the command
-// itself is written wrong.
+// Command paranin is the composition root of the site: it reads a command, builds every part and hands each what it
+// needs, answers the signals, prints, and exits with a code, 0 for done, 1 for faults or a failure, 2 for a command
+// written wrong. Its usage string lists the commands; the environment variables it reads are named below.
 package main
 
 import (
@@ -76,7 +45,7 @@ const (
 	cardsCommand  = "cards"
 	reviseCommand = "revise"
 	usage         = "usage: paranin check <content folder> [<build folder> <cards folder>] | " +
-		"paranin serve [--drafts] <content folder> <build folder> <cards folder> | paranin cards [--watch] <content folder> <cards folder> | " +
+		"paranin serve [--drafts] [--watch] <content folder> <build folder> <cards folder> | paranin cards [--watch] <content folder> <cards folder> | " +
 		"paranin revise [--language ru] <content folder> <slug>"
 	commandArgument      = 1
 	contentArgument      = 2
@@ -112,11 +81,15 @@ const (
 	postArguments = 2
 )
 
+// The flag serve and cards share to follow a change in their folders, until stopped; each command words its own usage
+const watchFlag = "watch"
+
 // How serve is written after its command: the flag that serves the drafts too, then the content folder, the build
 // folder and the cards' folder, by their places among the words past the flags
 const (
 	draftsFlag       = "drafts"
 	draftsUsage      = "serve the drafts too, marked as drafts, for their author to read"
+	serveWatchUsage  = "load the release again each time a folder changes, as in development; SIGHUP reloads it always"
 	contentPlace     = 0
 	buildPlace       = 1
 	servedCardsPlace = 2
@@ -235,10 +208,12 @@ func usageWrong() int {
 	return usageMistaken
 }
 
-// servingAsked is what serve is asked to serve: the release's folders, and whether the drafts too.
+// servingAsked is what serve is asked to serve: the release's folders, whether the drafts too, and whether to load the
+// release again as its folders change.
 type servingAsked struct {
 	folders release.Folders
 	drafts  bool
+	watch   bool
 }
 
 // servingOf reads what serve is asked from the words after its command, and whether they are written right.
@@ -247,11 +222,12 @@ func servingOf(words []string) (servingAsked, bool) {
 	// a mistake is told by the usage alone, as for any other command
 	flags.SetOutput(io.Discard)
 	drafts := flags.Bool(draftsFlag, false, draftsUsage)
+	watch := flags.Bool(watchFlag, false, serveWatchUsage)
 	if err := flags.Parse(words); err != nil || flags.NArg() != servedArguments {
-		return servingAsked{folders: release.Folders{Content: "", Build: "", Cards: ""}, drafts: false}, false
+		return servingAsked{folders: release.Folders{Content: "", Build: "", Cards: ""}, drafts: false, watch: false}, false
 	}
 	folders := release.Folders{Content: flags.Arg(contentPlace), Build: flags.Arg(buildPlace), Cards: flags.Arg(servedCardsPlace)}
-	return servingAsked{folders: folders, drafts: *drafts}, true
+	return servingAsked{folders: folders, drafts: *drafts, watch: *watch}, true
 }
 
 // commandOf is the command the arguments name, or nothing where they name none.
@@ -459,8 +435,12 @@ func serve(asked servingAsked) int {
 	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	folders := asked.folders
-	// The watch looks before the first load, so a change made while the site starts is a change it sees
-	changes := release.Watch(stopping, folders.Paths(), lookInterval)
+	// a nil channel never fires in a select, so a site that is not watched reloads on SIGHUP alone
+	var changes <-chan struct{}
+	if asked.watch {
+		// The watch looks before the first load, so a change made while the site starts is a change it sees
+		changes = release.Watch(stopping, folders.Paths(), lookInterval)
+	}
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	indexNowKey, err := indexNowKeyOf(asked.drafts)
 	if err != nil {
@@ -511,7 +491,7 @@ func serve(asked servingAsked) int {
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, cardsKey, folders.Cards,
 		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "")
-	return running.watch(stopping)
+	return running.answer(stopping)
 }
 
 // indexNowKeyOf is the IndexNow key the site is known by: the environment's, held to IndexNow's form; none where it
@@ -590,9 +570,9 @@ type serving struct {
 	stopSignals context.CancelFunc
 }
 
-// watch answers each signal until the site stops: a reload, a change in the folders, a stop, or the server failing;
+// answer answers each signal until the site stops: a reload, a change in the folders, a stop, or the server failing;
 // first it logs what the release it starts with warns of.
-func (running serving) watch(stopping context.Context) int {
+func (running serving) answer(stopping context.Context) int {
 	running.logWarnings()
 	for {
 		select {

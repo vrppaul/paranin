@@ -24,10 +24,9 @@ import (
 	"github.com/vrppaul/paranin/internal/release"
 )
 
-// How cards is written after its command: the flag that draws again as the content changes, then the content folder
-// and the cards' folder, by their places among the words past the flags
+// How cards is written after its command: the flag that draws again as the content changes (watchFlag), then the
+// content folder and the cards' folder, by their places among the words past the flags
 const (
-	watchFlag      = "watch"
 	watchUsage     = "draw the cards again each time the content changes, until stopped"
 	cardsPlace     = 1
 	cardsArguments = 2

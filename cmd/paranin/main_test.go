@@ -287,16 +287,18 @@ func TestReviseTakesAFolderAndASlugAlone(test *testing.T) {
 	}
 }
 
-// serve serves the drafts too only where its flag asks, before the content folder, the build folder and the cards'.
-func TestServeServesTheDraftsWhereAsked(test *testing.T) {
+// serve serves the drafts too and watches the folders only where its flags ask, before the content folder, the build
+// folder and the cards'.
+func TestServeServesTheDraftsAndWatchesWhereAsked(test *testing.T) {
 	folders := release.Folders{Content: "content", Build: "build/web", Cards: "build/cards"}
 	cases := []struct {
 		name  string
 		words []string
 		want  servingAsked
 	}{
-		{name: "the folders alone", words: []string{"content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: false}},
-		{name: "the drafts asked", words: []string{"--drafts", "content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: true}},
+		{name: "the folders alone", words: []string{"content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: false, watch: false}},
+		{name: "the drafts asked", words: []string{"--drafts", "content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: true, watch: false}},
+		{name: "the watch asked", words: []string{"--watch", "content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: false, watch: true}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

@@ -49,7 +49,7 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 				folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 				tested := testSite(test, folder)
 				fixtures.ReplaceIn(test, folder, "profile.yaml", "name: Mira Example", testCase.replacement)
-				code, seen := watchUntilStopped(tested, testCase.ask)
+				code, seen := answerUntilStopped(tested, testCase.ask)
 				name := tested.running.store.Current().Snapshot.Content.Profile.Person.Name
 				if code != succeeded || name != testCase.wantName || !slices.Equal(seen, testCase.wantLog) {
 					test.Errorf("exit %d with the name %q, logging %+v; want exit %d with %q, logging %+v",
@@ -63,14 +63,14 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 // How many records a test of the site's log keeps, more than a start, a reload and a stop write
 const recordsKept = 16
 
-// watchUntilStopped starts a site's watch, asks it what a case asks, stops it, and hands back its exit code and the
+// answerUntilStopped starts a site answering, asks it what a case asks, stops it, and hands back its exit code and the
 // levels of the records it logged.
-func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (int, []slog.Level) {
+func answerUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (int, []slog.Level) {
 	records := make(chan slog.Record, recordsKept)
 	tested.running.logger = slog.New(fixtures.RecordedLog{Records: records})
 	stopping, stop := context.WithCancel(context.Background())
 	exits := make(chan int, 1)
-	go func() { exits <- tested.running.watch(stopping) }()
+	go func() { exits <- tested.running.answer(stopping) }()
 	ask(tested)
 	stop()
 	code := <-exits
@@ -87,7 +87,7 @@ func watchUntilStopped(tested siteUnderTest, ask func(tested siteUnderTest)) (in
 func TestTheSiteLogsWhatItsContentWarnsOfAtEachLoad(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		tested := testSite(test, fixtures.Copy(test, fixtures.ContentFolder(test)))
-		_, seen := watchUntilStopped(tested, askBySignal)
+		_, seen := answerUntilStopped(tested, askBySignal)
 		// the warnings as it starts, the reload and its warnings, and the stop
 		want := []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo}
 		if !slices.Equal(seen, want) {
@@ -110,7 +110,7 @@ func askByChange(tested siteUnderTest) {
 func TestASiteWhoseServerFailsExitsFailed(test *testing.T) {
 	running := testSite(test, fixtures.ContentFolder(test)).running
 	running.failures <- errors.New("the port went away")
-	if code := running.watch(context.Background()); code != failed {
+	if code := running.answer(context.Background()); code != failed {
 		test.Errorf("exit %d, want %d", code, failed)
 	}
 }
@@ -132,7 +132,7 @@ func TestAStopShutsEveryServerDown(test *testing.T) {
 			running.servers = []server{first, second}
 			stopping, stop := context.WithCancel(context.Background())
 			stop()
-			if code := running.watch(stopping); code != testCase.want || !first.stopped || !second.stopped {
+			if code := running.answer(stopping); code != testCase.want || !first.stopped || !second.stopped {
 				test.Errorf("exit %d, the servers stopped %t and %t; want exit %d and both stopped", code, first.stopped,
 					second.stopped, testCase.want)
 			}

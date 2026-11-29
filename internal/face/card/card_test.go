@@ -22,10 +22,9 @@ const (
 	russian         = "ru"
 )
 
-// The cards' mark in the fixture, the blog's name in the site's own language, and the commands that reach its pages
-// over ssh: the site's own, the list's, the post's by its number and its translation's
+// The commands that reach the fixture's pages over ssh: the site's own, the list's, the post's by its number and its
+// translation's
 const (
-	fixtureMark   = "blog"
 	fixtureWayIn  = "ssh example.test"
 	listWay       = "ssh blog@example.test"
 	postWay       = "ssh blog/1@example.test"
@@ -39,11 +38,13 @@ const (
 func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	site := siteOf(fixtures.LoadedContent(test), false)
 	unlisted := siteOf(fixtures.LoadedFrom(test, unlistedCopy(test)), false)
+	// the cards' mark is the blog's name in the site's own words, which the same site gives the facts
+	mark := site.Own.Frame.BlogName
 	post := Post{
-		Mark: fixtureMark, Day: "10 Nov 2026", Series: "Reading", Title: "Reading slowly", Lead: "Why a page read twice is read once.",
+		Mark: mark, Day: "10 Nov 2026", Series: "Reading", Title: "Reading slowly", Lead: "Why a page read twice is read once.",
 		WayIn: postWay,
 	}
-	list := List{Mark: fixtureMark, Line: "What the writer reads, and how.", WayIn: listWay}
+	list := List{Mark: mark, Line: "What the writer reads, and how.", WayIn: listWay}
 	cases := []struct {
 		name string
 		site compose.Site
@@ -61,23 +62,23 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 		{name: "the list by year", site: site, page: document.PageOf(document.PageBlog), want: list},
 		{
 			name: "the list by series", site: site, page: document.PageOf(document.PageBlogSeries),
-			want: List{Mark: fixtureMark, Line: list.Line, WayIn: "ssh blog/series@example.test"},
+			want: List{Mark: mark, Line: list.Line, WayIn: "ssh blog/series@example.test"},
 		},
 		{name: "a post", site: site, page: document.PostPage(fixturePostSlug), want: post},
 		{
 			name: "an unlisted post, whose page shows no series", site: unlisted, page: document.PostPage(fixturePostSlug),
-			want: Post{Mark: fixtureMark, Day: post.Day, Series: "", Title: post.Title, Lead: post.Lead, WayIn: postWay},
+			want: Post{Mark: mark, Day: post.Day, Series: "", Title: post.Title, Lead: post.Lead, WayIn: postWay},
 		},
 		{
 			name: "a translation", site: site, page: document.PostPage(fixturePostSlug).InLanguage(russian),
 			want: Post{
-				Mark: fixtureMark, Day: "15 нояб. 2026", Series: "Чтение", Title: "Медленное чтение",
+				Mark: mark, Day: "15 нояб. 2026", Series: "Чтение", Title: "Медленное чтение",
 				Lead: "Почему страницу, прочитанную дважды, читают один раз.", WayIn: translatedWay,
 			},
 		},
 		{
 			name: "the list in a translation", site: site, page: document.PageOf(document.PageBlog).InLanguage(russian),
-			want: List{Mark: fixtureMark, Line: "Что читает автор, и как.", WayIn: "ssh ru/blog@example.test"},
+			want: List{Mark: mark, Line: "Что читает автор, и как.", WayIn: "ssh ru/blog@example.test"},
 		},
 		{name: "a tab of the résumé", site: site, page: resumeTab("experience"), want: nil},
 	}
@@ -85,24 +86,11 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			composed := fixtures.DocumentOf(test, testCase.site.Served(), testCase.page)
 			got, _ := NewWriter(testCase.site).FactsOf(composed)
-			if unmarked(got) != unmarked(testCase.want) {
+			if got != testCase.want {
 				test.Errorf("the facts of %+v = %+v, want %+v", testCase.page, got, testCase.want)
 			}
 		})
 	}
-}
-
-// unmarked are the facts of a card without the cards' mark, the blog's name in the site's own words.
-func unmarked(facts Facts) Facts {
-	switch typed := facts.(type) {
-	case List:
-		typed.Mark = ""
-		return typed
-	case Post:
-		typed.Mark = ""
-		return typed
-	}
-	return facts
 }
 
 // A page shows its own card, a tab its page's; a page no preview shows shows none: an older version of a post, which a

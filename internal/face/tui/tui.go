@@ -6,7 +6,6 @@
 package tui
 
 import (
-	"maps"
 	"slices"
 	"time"
 
@@ -79,20 +78,10 @@ func holdingsOf(drawing Drawing, today time.Time) *holdings {
 // Model is one reader's session: what its drawing holds, the tabs of the page shown, the terminal it is drawn in, and
 // where the reader is.
 type Model struct {
-	held *holdings
-	// sitePage is the page the site's session shows, blog what the blog's session shows, in one language, and inBlog
-	// whether the blog's is the session shown; tabs are its windows. left is where the reader stood in each page, as
-	// they left it, and chosen, scrolls and links below where they stand in the tabs shown
-	sitePage document.Page
-	blog     blogSession
-	inBlog   bool
+	held    *holdings
+	reading reading
+	// tabs are the windows of the session shown, and chosen, scrolls and links below where the reader stands in them
 	tabs     []tab
-	left     map[document.Page]readerPlace
-	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
-	// ends
-	unfolded map[document.Page]roleSet
-	// viewing is the view each tab shows, by the page of the tab alone, a tab it names none of shown whole
-	viewing  map[document.Page]document.Page
 	terminal terminal
 	// frame and laid are where the page sits and each tab laid out in it, worked out again when the terminal's
 	// size changes; paint and drawn are how it looks and each tab painted, worked out again when its size, its
@@ -132,13 +121,8 @@ func New(drawing Drawing, reachedBy string, width, height int, today time.Time) 
 	held := holdingsOf(drawing, today)
 	model := Model{
 		held:     held,
-		sitePage: document.PageOf(document.PageResume),
-		blog:     blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
-		inBlog:   false,
+		reading:  readingOf(held.buffers),
 		tabs:     nil,
-		left:     placesLeft(held.buffers),
-		unfolded: map[document.Page]roleSet{},
-		viewing:  map[document.Page]document.Page{},
 		terminal: terminal{width: width, height: height, theme: look.ThemeDark, profile: colorprofile.TrueColor},
 		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
 		laid:     nil,
@@ -207,7 +191,7 @@ func themeOf(dark bool) look.Theme {
 // relaid is the model with every tab laid out again for the terminal's size, then painted, each tab with links scrolled
 // to keep the link the keys stand on in sight (withLinksInSight).
 func (model Model) relaid() Model {
-	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.inBlog))
+	model.frame = frameOf(model.terminal.width, model.terminal.height, widestPageOf(model.reading.inBlog))
 	model.laid, model.search.shown = make([]laidTab, len(model.tabs)), make([]shownMatch, len(model.tabs))
 	for place := range model.tabs {
 		model = model.withTabLaidOut(place)
@@ -243,7 +227,7 @@ func (model Model) modeSettled() Model {
 func (model Model) layoutOf(page document.Page) layout {
 	return layout{
 		site: model.held.site, siteFrame: model.held.frames[page.Translation], width: model.frame.inner, pageRows: model.frame.rows, today: model.held.today,
-		unfolded: model.unfolded[page],
+		unfolded: model.reading.unfolded[page],
 	}
 }
 
@@ -262,8 +246,7 @@ func (model Model) withTabLaidOut(place int) Model {
 func (model Model) toggled(role roleKey) Model {
 	page := model.tabs[model.chosen].page
 	stoodOn := chosenLinkOf(model.laid[model.chosen].links, model.linkStoodOn(model.chosen))
-	model.unfolded = maps.Clone(model.unfolded)
-	model.unfolded[page] = model.unfolded[page].toggled(role)
+	model.reading = model.reading.withUnfolded(page, model.reading.unfolded[page].toggled(role))
 	model = model.withTabLaidOut(model.chosen)
 	model.positions = slices.Clone(model.positions)
 	model.positions[model.chosen].link = stoodOn

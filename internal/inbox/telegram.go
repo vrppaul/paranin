@@ -13,6 +13,8 @@ import (
 	"unicode/utf16"
 
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/outbox"
+	"github.com/vrppaul/paranin/internal/outbox/overhttp"
 )
 
 // BotAPI is the address of Telegram's Bot API, which the composition root hands a Telegram.
@@ -212,10 +214,10 @@ func refusalOf(status int, answer []byte) error {
 	_ = json.Unmarshal(answer, &refused)
 	refusedErr := fmt.Errorf("telegram refused a part with %d: %q", status, refused.Description)
 	if status == http.StatusTooManyRequests && refused.Parameters.RetryAfter > 0 {
-		return &RetryAfter{After: time.Duration(refused.Parameters.RetryAfter) * time.Second, Err: refusedErr}
+		return &outbox.RetryAfter{After: time.Duration(refused.Parameters.RetryAfter) * time.Second, Err: refusedErr}
 	}
-	if status >= http.StatusBadRequest && status < http.StatusInternalServerError && status != http.StatusTooManyRequests {
-		return &Refusal{Err: refusedErr}
+	if overhttp.Refuses(status) {
+		return &outbox.Refusal{Err: refusedErr}
 	}
 	return refusedErr
 }

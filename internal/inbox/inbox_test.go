@@ -21,6 +21,7 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/outbox"
 )
 
 // The fixture profile's choices: a letter about a role, which a salary is asked for; the low ends of its salary's
@@ -51,23 +52,15 @@ const (
 	anotherBlockIPv6 = "2001:db8:1:2::1"
 )
 
-// How long an adapter asks to wait, and how long the tests let a refused letter go unattempted
+// How long the tests let a refused letter go unattempted, and how long a pruned one is waited on past an adapter's
+// longest wait
 const (
-	askedWait      = 5 * time.Minute
-	pastTheKeeping = 367 * 24 * time.Hour
+	pastTheKeeping     = 367 * 24 * time.Hour
+	pastTheLongestWait = 2 * outbox.WaitCeiling
 )
 
 // The mode of a file its owner alone reads and writes
 const ownerAlone os.FileMode = 0o600
-
-// The waits the tests expect between the attempts at a letter an adapter keeps refusing: they double from the first
-// to the ceiling, an hour, and stay there
-func expectedWaits() []time.Duration {
-	return []time.Duration{
-		30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute,
-		32 * time.Minute, time.Hour, time.Hour, time.Hour,
-	}
-}
 
 // recordingAdapter is an adapter that answers each attempt as the test says and keeps when each was made.
 type recordingAdapter struct {
@@ -229,86 +222,6 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 	})
 }
 
-// A letter an adapter refuses stays pending and is tried again after a wait that doubles to a ceiling; the reader is
-// told it is sent whatever the adapter answers.
-func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
-	synctest.Test(test, func(test *testing.T) {
-		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
-		}
-		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, inbox)
-		waits := expectedWaits()
-		time.Sleep(time.Duration(len(waits)) * time.Hour)
-		stop()
-		<-ended
-		gaps := []time.Duration{}
-		attempts := refusing.attemptTimes()
-		for place := 1; place < len(attempts) && place <= len(waits); place++ {
-			gaps = append(gaps, attempts[place].Sub(attempts[place-1]))
-		}
-		if !slices.Equal(gaps, waits) {
-			test.Errorf("the waits between attempts were %v, want %v", gaps, waits)
-		}
-		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || !slices.Equal(after[0].Pending, []string{firstAdapter}) {
-			test.Errorf("after the refusals the file holds %+v, want the letter pending for %q", after, firstAdapter)
-		}
-	})
-}
-
-// An adapter that says how long to wait is waited for that long, in place of the wait that doubles.
-func TestAnAdapterSaysHowLongToWait(test *testing.T) {
-	synctest.Test(test, func(test *testing.T) {
-		asking := adapterOf(firstAdapter, askingOnce)
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), asking)
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
-		}
-		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, inbox)
-		time.Sleep(askedWait)
-		stop()
-		<-ended
-		if attempts := asking.attemptTimes(); len(attempts) != 2 || attempts[1].Sub(attempts[0]) != askedWait {
-			test.Errorf("the attempts were at %v, want two, %v apart", attempts, askedWait)
-		}
-	})
-}
-
-// askingOnce is the answer of an adapter that asks to be tried again in five minutes, and takes the letter then.
-func askingOnce(attempt int) error {
-	if attempt > 1 {
-		return nil
-	}
-	return &RetryAfter{After: askedWait, Err: errors.New("the adapter is busy")}
-}
-
-// errorCounter is a log handler that counts the records of the level Error and above, and keeps nothing else.
-type errorCounter struct {
-	count *atomic.Int32
-}
-
-func (errorCounter) Enabled(context.Context, slog.Level) bool {
-	return true
-}
-
-func (counter errorCounter) Handle(_ context.Context, record slog.Record) error {
-	if record.Level >= slog.LevelError {
-		counter.count.Add(1)
-	}
-	return nil
-}
-
-func (counter errorCounter) WithAttrs([]slog.Attr) slog.Handler {
-	return counter
-}
-
-func (counter errorCounter) WithGroup(string) slog.Handler {
-	return counter
-}
-
 // A line of the file that does not decode is logged as an error and never passed over in silence, and the letters
 // round it are delivered.
 func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
@@ -323,14 +236,14 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 		if err := before.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take = %v, want nil", err)
 		}
-		adapter, logged := adapterOf(firstAdapter, succeeds), errorCounter{count: &atomic.Int32{}}
+		adapter, logged := adapterOf(firstAdapter, succeeds), fixtures.ErrorCounter{Count: &atomic.Int32{}}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, New(path, slog.New(logged), adapter))
 		synctest.Wait()
 		stop()
 		<-ended
-		if adapter.deliveries != 2 || logged.count.Load() == 0 {
-			test.Errorf("the start delivered %d letters and logged %d errors; want two and some", adapter.deliveries, logged.count.Load())
+		if adapter.deliveries != 2 || logged.Count.Load() == 0 {
+			test.Errorf("the start delivered %d letters and logged %d errors; want two and some", adapter.deliveries, logged.Count.Load())
 		}
 	})
 }
@@ -350,7 +263,7 @@ func TestAPrunedLetterIsNeverAttemptedAgain(test *testing.T) {
 			test.Fatalf("Prune = %v, want nil", err)
 		}
 		attemptsBefore := len(refusing.attemptTimes())
-		time.Sleep(2 * waitCeiling)
+		time.Sleep(pastTheLongestWait)
 		stop()
 		<-ended
 		if attemptsAfter := len(refusing.attemptTimes()); attemptsAfter != attemptsBefore {
@@ -365,7 +278,7 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		quiet := slog.New(slog.DiscardHandler)
-		refusing := adapterOf(firstAdapter, func(int) error { return &Refusal{Err: errors.New("the adapter is set up wrong")} })
+		refusing := adapterOf(firstAdapter, func(int) error { return &outbox.Refusal{Err: errors.New("the adapter is set up wrong")} })
 		inbox := New(path, quiet, refusing)
 		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
 			test.Fatalf("Take = %v, want nil", err)
@@ -391,36 +304,6 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 			test.Errorf("the next start delivered %d times, leaving %+v; want once and nothing pending", mended.deliveries, kept)
 		}
 	})
-}
-
-// An attempt in hand when the inbox stops is bounded by its context and the letter stays pending.
-func TestALetterStaysPendingWhenTheInboxStops(test *testing.T) {
-	synctest.Test(test, func(test *testing.T) {
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), blockedAdapter{})
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
-		}
-		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, inbox)
-		synctest.Wait()
-		stop()
-		<-ended
-		if after := keptLettersOf(test, inbox.store.path); len(after) != 1 || !slices.Equal(after[0].Pending, []string{firstAdapter}) {
-			test.Errorf("after the stop the file holds %+v, want the letter pending for %q", after, firstAdapter)
-		}
-	})
-}
-
-// blockedAdapter is an adapter whose attempt lasts until its context ends.
-type blockedAdapter struct{}
-
-func (blockedAdapter) Name() string {
-	return firstAdapter
-}
-
-func (blockedAdapter) Deliver(ctx context.Context, _ letter.Letter) error {
-	<-ctx.Done()
-	return ctx.Err()
 }
 
 // A letter the file cannot keep is told as not kept, with the fault under it, and no adapter is handed it.

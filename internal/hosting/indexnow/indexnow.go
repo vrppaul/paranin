@@ -5,17 +5,17 @@
 package indexnow
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/outbox"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -33,14 +33,6 @@ const (
 	contentTypeHeader = "Content-Type"
 	submissionType    = "application/json; charset=utf-8"
 	answerTimeout     = 10 * time.Second
-)
-
-// The keys of what the log says of a submission that failed: the status IndexNow answered with, the error that kept
-// it from answering, and how many addresses it held
-const (
-	statusKey    = "status"
-	errorKey     = "error"
-	addressesKey = "addresses"
 )
 
 // CheckKey refuses a key of another form than IndexNow's, saying why.
@@ -65,25 +57,35 @@ type Settings struct {
 	Client   *http.Client
 }
 
-// Notifier tells IndexNow, as the site changes, each address a search engine should read again.
+// Notifier tells IndexNow, as the site changes, each address a search engine should read again, by the outbox, which
+// retries a submission until IndexNow takes it or refuses it for good.
 type Notifier struct {
-	indexed  *release.Drawing[indexed]
-	swaps    <-chan struct{}
-	logger   *slog.Logger
-	settings Settings
+	indexed     *release.Drawing[indexed]
+	swaps       <-chan struct{}
+	key         string
+	submissions *submissions
+	outbox      *outbox.Outbox[submission]
 }
 
 // New is a notifier of the site the store serves, which composes for the public, registering its drawing on the store,
-// which has yet to open, and logging a submission that failed through the logger.
+// which has yet to open, and logging each submission's attempts through the logger.
 func New(store *release.Store, logger *slog.Logger, settings Settings) *Notifier {
-	return &Notifier{indexed: release.Register(store, indexedOf), swaps: store.Swaps(), logger: logger, settings: settings}
+	held := newSubmissions()
+	return &Notifier{
+		indexed: release.Register(store, indexedOf), swaps: store.Swaps(), key: settings.Key, submissions: held,
+		outbox: outbox.New(held, logger, sender{settings: settings}),
+	}
 }
 
 // Run tells IndexNow what changed until the context ends. What is indexed as it starts is known already, so a start
 // tells nothing; then, each time the store swaps another release in, as a reload takes or a post dated later comes
-// out, it sends every address added, whose day changed or gone since it last looked, in one submission, and none where
-// none did. A submission that failed is logged and never sent again: the next change sends its own.
+// out, it queues every address added, whose day changed or gone since it last looked, in one submission, and none where
+// none did. The outbox sends a submission again, after a longer wait each time, until IndexNow takes it; one it
+// refuses for good is logged once and left, and the next change sends its own.
 func (notifier *Notifier) Run(ctx context.Context) {
+	var running sync.WaitGroup
+	running.Go(func() { notifier.outbox.Run(ctx) })
+	defer running.Wait()
 	known := notifier.indexed.Current()
 	for {
 		select {
@@ -93,7 +95,7 @@ func (notifier *Notifier) Run(ctx context.Context) {
 		}
 		latest := notifier.indexed.Current()
 		if changed := latest.changedSince(known); len(changed) > 0 {
-			notifier.submit(ctx, latest.addresses, changed)
+			notifier.queue(latest.addresses, changed)
 		}
 		known = latest
 	}
@@ -151,39 +153,8 @@ type submission struct {
 	URLList     []string `json:"urlList"`
 }
 
-// submit tells IndexNow the addresses that changed of a site, and logs a submission that failed: one it was not sent,
-// or one it answered with a status not of success.
-func (notifier *Notifier) submit(ctx context.Context, addresses routes.Site, changed []string) {
-	key := notifier.settings.Key
-	status, err := notifier.send(ctx, submission{Host: addresses.Host(), Key: key, KeyLocation: addresses.KeyAddress(key), URLList: changed})
-	switch {
-	case err != nil:
-		notifier.logger.Error("IndexNow could not be told what changed", errorKey, err, addressesKey, len(changed))
-	case status < http.StatusOK || status >= http.StatusMultipleChoices:
-		notifier.logger.Error("IndexNow refused what changed", statusKey, status, addressesKey, len(changed))
-	}
-}
-
-// send sends a submission to the endpoint and is the status it is answered with, waiting for no longer than an answer
-// takes; an error where it was not sent or not answered.
-func (notifier *Notifier) send(ctx context.Context, sent submission) (int, error) {
-	body, err := json.Marshal(sent)
-	if err != nil {
-		return 0, fmt.Errorf("write the submission: %w", err)
-	}
-	answering, cancel := context.WithTimeout(ctx, answerTimeout)
-	defer cancel()
-	endpoint := notifier.settings.Endpoint
-	request, err := http.NewRequestWithContext(answering, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return 0, fmt.Errorf("make the submission to %q: %w", endpoint, err)
-	}
-	request.Header.Set(contentTypeHeader, submissionType)
-	response, err := notifier.settings.Client.Do(request)
-	if err != nil {
-		return 0, fmt.Errorf("send the submission to %q: %w", endpoint, err)
-	}
-	// the answer's body says nothing a notifier acts on, and a close that fails loses nothing it reads
-	_ = response.Body.Close()
-	return response.StatusCode, nil
+// queue has IndexNow told the addresses that changed of a site.
+func (notifier *Notifier) queue(addresses routes.Site, changed []string) {
+	sent := submission{Host: addresses.Host(), Key: notifier.key, KeyLocation: addresses.KeyAddress(notifier.key), URLList: changed}
+	notifier.outbox.Queue(notifier.submissions.keep(sent, notifier.outbox.Names()))
 }

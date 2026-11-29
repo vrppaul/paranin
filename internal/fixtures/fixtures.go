@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -394,3 +395,22 @@ func (recorded RecordedLog) Handle(_ context.Context, record slog.Record) error 
 func (recorded RecordedLog) WithAttrs([]slog.Attr) slog.Handler { return recorded }
 
 func (recorded RecordedLog) WithGroup(string) slog.Handler { return recorded }
+
+// ErrorCounter is a log handler that counts the records of the level Error and above, and keeps nothing else, so a test
+// reads how many faults a part logged, never their words.
+type ErrorCounter struct {
+	Count *atomic.Int32
+}
+
+func (ErrorCounter) Enabled(context.Context, slog.Level) bool { return true }
+
+func (counter ErrorCounter) Handle(_ context.Context, record slog.Record) error {
+	if record.Level >= slog.LevelError {
+		counter.Count.Add(1)
+	}
+	return nil
+}
+
+func (counter ErrorCounter) WithAttrs([]slog.Attr) slog.Handler { return counter }
+
+func (counter ErrorCounter) WithGroup(string) slog.Handler { return counter }

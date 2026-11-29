@@ -11,7 +11,8 @@ The rules for code in any language are in `.claude/rules/code.md`.
 
 - The parts build on each other in one direction, as ADR-0003 of `docs/ARCHITECTURE.md` draws them; depguard holds each border, saying why (`.golangci.yml`).
 - What two parts of one layer share goes down a layer: one face never builds on another, nor one host on another.
-- `content`, `words`, `letter`, `document`, `look`, `assets`, `compose`, `routes`, `inbox` and `release` know no face: no web server, no template engine, nothing of Charm. A face never reads `release`: a host hands it what it draws.
+- `content`, `words`, `letter`, `document`, `look`, `assets`, `compose`, `routes`, `inbox`, `outbox` and `release` know no face: no web server, no template engine, nothing of Charm.
+- A face never reads `release`: a host hands it what it draws.
 - Every part but the composition root lives under the module's `internal` directory.
 
 ## The language

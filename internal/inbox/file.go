@@ -2,6 +2,7 @@ package inbox
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -236,18 +238,43 @@ func (store *store) decode(ctx context.Context, line []byte) (keptLetter, bool) 
 	return kept, false
 }
 
-// find is the letter of an id that an adapter has still to deliver: the store's memory owns what is pending, and a
-// worker asks it before each attempt. A letter that is gone, delivered, or none waits for no adapter, so its pending
-// is empty.
-func (store *store) find(id string) keptLetter {
+// Pending are the ids of the letters an adapter has still to deliver, the oldest first, as the store's memory holds
+// them once load has read the file.
+func (store *store) Pending(adapter string) []string {
 	store.writing.Lock()
 	defer store.writing.Unlock()
-	return store.waiting[id]
+	waiting := []keptLetter{}
+	for _, kept := range store.waiting {
+		if slices.Contains(kept.Pending, adapter) {
+			waiting = append(waiting, kept)
+		}
+	}
+	slices.SortFunc(waiting, func(first, second keptLetter) int {
+		return cmp.Or(first.At.Compare(second.At), strings.Compare(first.ID, second.ID))
+	})
+	ids := make([]string, 0, len(waiting))
+	for _, kept := range waiting {
+		ids = append(ids, kept.ID)
+	}
+	return ids
 }
 
-// markDelivered takes an adapter's name out of the pending of the letter of an id; nothing changes where the file has
+// Find is the letter of an id that an adapter has still to deliver: the store's memory owns what is pending, and a
+// worker asks it before each attempt. A letter that is gone, delivered, or none waits for no adapter.
+func (store *store) Find(id, adapter string) (letter.Letter, bool) {
+	store.writing.Lock()
+	defer store.writing.Unlock()
+	kept := store.waiting[id]
+	return kept.Letter, slices.Contains(kept.Pending, adapter)
+}
+
+// Refused leaves a letter an adapter refused for good pending in the file, for the next start, when a mended adapter
+// delivers it.
+func (store *store) Refused(context.Context, string, string) {}
+
+// Delivered takes an adapter's name out of the pending of the letter of an id; nothing changes where the file has
 // no such letter, as where a prune has dropped it. A mark rewrites the whole file, which its bound keeps small.
-func (store *store) markDelivered(ctx context.Context, id, adapter string) error {
+func (store *store) Delivered(ctx context.Context, id, adapter string) error {
 	return store.rewrite(ctx, marking{id: id, adapter: adapter})
 }
 

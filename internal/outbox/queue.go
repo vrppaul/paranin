@@ -1,4 +1,4 @@
-package inbox
+package outbox
 
 import (
 	"context"
@@ -7,20 +7,20 @@ import (
 	"time"
 )
 
-// waiting is a letter an adapter has to deliver, by its id alone, since the file owns the letter and what waits for
-// it: how many attempts have been made, and when the next may be, which is any moment past for a letter not yet tried.
+// waiting is something an adapter has to deliver, by its id alone, since the store owns it and what waits for it: how
+// many attempts have been made, and when the next may be, which is any moment past for one not yet tried.
 type waiting struct {
 	id      string
 	attempt int
 	due     time.Time
 }
 
-// queue holds the ids of the letters one adapter has still to deliver, the one due first at the head. One worker takes
+// queue holds the ids of what one adapter has still to deliver, the one due first at the head. One worker takes
 // from it; any goroutine adds.
 type queue struct {
 	mutex   sync.Mutex
 	waiting []waiting
-	// wake tells the worker that a letter came while it waited; one token is enough, since it looks at them all
+	// wake tells the worker that an item came while it waited; one token is enough, since it looks at them all
 	wake chan struct{}
 }
 
@@ -28,7 +28,7 @@ func newQueue() *queue {
 	return &queue{mutex: sync.Mutex{}, waiting: nil, wake: make(chan struct{}, 1)}
 }
 
-// add queues a letter after those due as early, unless one of its id is queued already.
+// add queues an item after those due as early, unless one of its id is queued already.
 func (queue *queue) add(item waiting) {
 	queue.mutex.Lock()
 	defer queue.mutex.Unlock()
@@ -43,7 +43,7 @@ func (queue *queue) add(item waiting) {
 	}
 }
 
-// dueBeforeOrWith orders a queued letter before a letter added where it is due no later, so letters due together
+// dueBeforeOrWith orders a queued item before one added where it is due no later, so items due together
 // keep the order they came in.
 func dueBeforeOrWith(queued, added waiting) int {
 	if queued.due.After(added.due) {
@@ -52,7 +52,7 @@ func dueBeforeOrWith(queued, added waiting) int {
 	return -1
 }
 
-// next is the letter due first, taken out of the queue once it is due; nil where the context ends first.
+// next is the item due first, taken out of the queue once it is due; nil where the context ends first.
 func (queue *queue) next(ctx context.Context) *waiting {
 	for {
 		if item := queue.takeDue(time.Now()); item != nil {
@@ -76,7 +76,7 @@ func (queue *queue) takeDue(now time.Time) *waiting {
 	return &head
 }
 
-// sleep waits until the head is due, a letter comes or the context ends; false where it ended.
+// sleep waits until the head is due, an item comes or the context ends; false where it ended.
 func (queue *queue) sleep(ctx context.Context) bool {
 	var expiry <-chan time.Time
 	if wait, isAny := queue.untilHead(); isAny {

@@ -219,6 +219,65 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/letter
               desc: a letter's model builds on content, never the other way
+        # The word catalogues and the delivery stand on nothing of ours: the catalogues are read by the parts above them,
+        # and the delivery is handed what to store and how to attempt, so it reads no file and reaches no network
+        words-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/words/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/words
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the word catalogues stand on nothing of ours
+        outbox-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/outbox/**"
+            - "!**/internal/outbox/overhttp/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/outbox
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: &outbox-alone the delivery stands on nothing of ours; its caller hands it a store and adapters
+            - pkg: os
+              desc: *outbox-alone
+            - pkg: net
+              desc: *outbox-alone
+            - pkg: syscall
+              desc: *outbox-alone
+            - pkg: io/ioutil
+              desc: *outbox-alone
+            - pkg: crypto/tls
+              desc: *outbox-alone
+            - pkg: path/filepath
+              desc: *outbox-alone
+        # What the adapters that deliver over HTTP share stands on net/http alone
+        overhttp-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/outbox/overhttp/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/outbox/overhttp
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: what the HTTP adapters share stands on net/http alone
+        # What leaves the process is delivered by the outbox, which the inbox and IndexNow's notifier build on and
+        # nothing of the foundation, a release or compose does
+        nothing-below-builds-on-outbox:
+          files:
+            - "**/internal/words/**"
+            - "**/internal/content/**"
+            - "**/internal/document/**"
+            - "**/internal/look/**"
+            - "**/internal/assets/**"
+            - "**/internal/routes/**"
+            - "**/internal/compose/**"
+            - "**/internal/letter/**"
+            - "**/internal/release/**"
+          deny:
+            - pkg: github.com/vrppaul/paranin/internal/outbox
+              desc: the outbox is for what leaves the process; the inbox and the notifier build on it, never the other way
         # A release checks, composes and draws each snapshot for the hosts, so it builds on compose and routes; the
         # inbox stands beside it, and neither needs the other
         release-beside-the-inbox:

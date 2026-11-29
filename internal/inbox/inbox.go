@@ -1,9 +1,8 @@
 // Package inbox takes the letters a hirer writes to the owner, on the web page or in the terminal, and sees each
 // delivered: it holds each client and everyone to a rate, keeps each letter a year in a file of the owner's alone with
-// the adapters that have still to deliver it, and runs one worker per adapter, which tries again, after a longer wait
-// each time, until the letter is delivered; a refusal no retry mends is logged and left for the next start. What a
-// letter holds and how it is checked is the letter package's. The reader is told a letter is sent once it is kept, and
-// never how its delivery goes.
+// the adapters that have still to deliver it, and has the outbox deliver it, trying again until it is; a refusal no
+// retry mends is logged and left for the next start. What a letter holds and how it is checked is the letter package's.
+// The reader is told a letter is sent once it is kept, and never how its delivery goes.
 package inbox
 
 import (
@@ -14,22 +13,20 @@ import (
 	"maps"
 	"net/netip"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/outbox"
 )
 
 // What the inbox's log lines call each value they carry
 const (
-	keyAdapter  = "adapter"
-	keyID       = "id"
-	keySource   = "source"
-	keySize     = "size"
-	keyAttempt  = "attempt"
-	keyNextWait = "next_wait"
-	keyError    = "error"
-	keyCount    = "count"
+	keyAdapter = "adapter"
+	keyID      = "id"
+	keySource  = "source"
+	keySize    = "size"
+	keyError   = "error"
+	keyCount   = "count"
 )
 
 // Inbox takes letters into one file and has its adapters deliver them. A process holds one for its file, since the
@@ -38,26 +35,17 @@ type Inbox struct {
 	store  *store
 	rates  *rates
 	logger *slog.Logger
+	outbox *outbox.Outbox[letter.Letter]
 	// names are the adapters' names in the order they were handed, which a letter kept waits for
-	names   []string
-	workers map[string]*worker
-	// handing is held while a letter is kept and queued, and while the start queues what the file holds, so a letter
-	// reaches a queue once
-	handing sync.Mutex
+	names []string
 }
 
 // New is an inbox that keeps its letters in the file at a path, made where there is none, and has each adapter
 // deliver them. It delivers nothing until Run.
-func New(path string, logger *slog.Logger, adapters ...Adapter) *Inbox {
-	inbox := &Inbox{
-		store: newStore(path, logger), rates: newRates(), logger: logger, names: make([]string, 0, len(adapters)),
-		workers: map[string]*worker{}, handing: sync.Mutex{},
-	}
-	for _, adapter := range adapters {
-		inbox.names = append(inbox.names, adapter.Name())
-		inbox.workers[adapter.Name()] = &worker{adapter: adapter, queue: newQueue(), store: inbox.store, logger: logger}
-	}
-	return inbox
+func New(path string, logger *slog.Logger, adapters ...outbox.Adapter[letter.Letter]) *Inbox {
+	letters := newStore(path, logger)
+	delivery := outbox.New(letters, logger, adapters...)
+	return &Inbox{store: letters, rates: newRates(), logger: logger, outbox: delivery, names: delivery.Names()}
 }
 
 // FailureKind is how Take fell short of a letter kept: a host turns each into what the reader is told. A letter kept
@@ -121,54 +109,32 @@ func sizeOf(written letter.Letter) int {
 
 // keepAndQueue keeps a letter in the file and queues it for each adapter it waits for.
 func (inbox *Inbox) keepAndQueue(kept keptLetter) error {
-	inbox.handing.Lock()
-	defer inbox.handing.Unlock()
 	if err := inbox.store.keep(kept); err != nil {
 		return err
 	}
-	inbox.queue(kept)
+	inbox.outbox.Queue(kept.ID)
 	return nil
-}
-
-// queue queues a letter kept for each adapter that runs and that it waits for. A queue takes a letter once, whoever
-// hands it.
-func (inbox *Inbox) queue(kept keptLetter) {
-	for _, name := range kept.Pending {
-		if worker, isRunning := inbox.workers[name]; isRunning {
-			worker.queue.add(waiting{id: kept.ID, attempt: 0, due: time.Time{}})
-		}
-	}
 }
 
 // Run delivers the letters until the context ends: first the file's, each by the adapters it still waits for, then
 // each letter taken. A letter that waits for an adapter that does not run stays in the file. An attempt in hand when
 // the context ends is bounded by it, and the letters left stay pending. It is an error where the file cannot be read.
 func (inbox *Inbox) Run(ctx context.Context) error {
-	if err := inbox.queuePending(ctx); err != nil {
-		return err
-	}
-	var running sync.WaitGroup
-	for _, worker := range inbox.workers {
-		running.Go(func() { worker.run(ctx) })
-	}
-	running.Wait()
-	return nil
-}
-
-// queuePending queues each letter of the file for the adapters it waits for, and says once how many wait for an
-// adapter that does not run.
-func (inbox *Inbox) queuePending(ctx context.Context) error {
-	inbox.handing.Lock()
-	defer inbox.handing.Unlock()
 	pending, err := inbox.store.load(ctx)
 	if err != nil {
 		return fmt.Errorf("find the letters still to deliver: %w", err)
 	}
+	inbox.warnOfUnrun(ctx, pending)
+	inbox.outbox.Run(ctx)
+	return nil
+}
+
+// warnOfUnrun says once how many of the letters still to deliver wait for an adapter that does not run.
+func (inbox *Inbox) warnOfUnrun(ctx context.Context, pending []keptLetter) {
 	unrun := map[string]int{}
 	for _, kept := range pending {
-		inbox.queue(kept)
 		for _, name := range kept.Pending {
-			if _, isRunning := inbox.workers[name]; !isRunning {
+			if !slices.Contains(inbox.names, name) {
 				unrun[name]++
 			}
 		}
@@ -177,7 +143,6 @@ func (inbox *Inbox) queuePending(ctx context.Context) error {
 		inbox.logger.WarnContext(ctx, "letters wait for an adapter that does not run",
 			slog.String(keyAdapter, name), slog.Int(keyCount, unrun[name]))
 	}
-	return nil
 }
 
 // Prune drops from the file each letter that came longer than a year ago, delivered or not: the host calls it as it

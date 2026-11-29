@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
-	"net/http/httptest"
 	"path"
 	"reflect"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/outbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -96,33 +96,35 @@ func addedPostPaths() []string {
 // How many submissions and log records a test keeps, more than any test makes
 const keptPerTest = 16
 
+// How long a test waits for the first retry of a submission: the outbox's first wait and a second more
+const firstRetryWithin = outbox.FirstWait + time.Second
+
+// endpointAddress is where the tests tell IndexNow, which no socket listens at: the endpoint answers in process.
+const endpointAddress = "https://indexnow.test/indexnow"
+
 // endpoint stands for IndexNow's: it hands the test each submission it takes, and answers with the status the test
-// sets. It runs outside the test's bubble, since a socket listened at in one would hold the bubble's clock still.
+// sets. It is the transport of the notifier's client, in process, since a socket inside a test's bubble is no durable
+// wait and the bubble's clock would move while a request is on the wire.
 type endpoint struct {
-	server      *httptest.Server
 	submissions chan submission
 	status      *atomic.Int64
 }
 
-// endpointOf is an endpoint that answers 200 until the test says otherwise, closed when the test ends.
-func endpointOf(test *testing.T) endpoint {
+// endpointOf is an endpoint that answers 200 until the test says otherwise.
+func endpointOf() endpoint {
 	status := &atomic.Int64{}
 	status.Store(http.StatusOK)
-	submissions := make(chan submission, keptPerTest)
-	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		takeSubmission(writer, request, submissions, int(status.Load()))
-	}))
-	test.Cleanup(server.Close)
-	return endpoint{server: server, submissions: submissions, status: status}
+	return endpoint{submissions: make(chan submission, keptPerTest), status: status}
 }
 
-// takeSubmission reads a submission off a request, hands it on and answers with a status.
-func takeSubmission(writer http.ResponseWriter, request *http.Request, submissions chan<- submission, status int) {
-	var taken submission
+// RoundTrip reads a submission off a request, hands it on and answers with a status.
+func (taken endpoint) RoundTrip(request *http.Request) (*http.Response, error) {
+	var sent submission
 	// a body that does not read is handed on empty, which no test wants
-	_ = json.NewDecoder(request.Body).Decode(&taken)
-	submissions <- taken
-	writer.WriteHeader(status)
+	_ = json.NewDecoder(request.Body).Decode(&sent)
+	taken.submissions <- sent
+	status := int(taken.status.Load())
+	return &http.Response{StatusCode: status, Status: http.StatusText(status), Header: http.Header{}, Body: http.NoBody, Request: request}, nil
 }
 
 // takenSubmissions are the submissions an endpoint has taken and not yet handed to the test, in the order it took them.
@@ -144,11 +146,10 @@ func movedSubmissionOf(addresses ...string) submission {
 	return submission{Host: movedHost, Key: testKey, KeyLocation: movedKeyFile, URLList: addresses}
 }
 
-// notifiedSite is a site under test: the folder of its content, its store, and what its notifier logs.
+// notifiedSite is a site under test: the folder of its content and its store.
 type notifiedSite struct {
-	folder  string
-	store   *release.Store
-	records chan slog.Record
+	folder string
+	store  *release.Store
 }
 
 // addPost writes a post into the site's content and loads it again.
@@ -164,16 +165,17 @@ func (site notifiedSite) reload(test *testing.T) {
 	}
 }
 
-// notify starts a notifier of the fixture content, changed first as start changes it, telling an endpoint, and its
-// store, which swaps a post dated later in at its moment, until the test ends; then waits for the notifier to stop.
-func notify(test *testing.T, toldAt endpoint, start func(test *testing.T, folder string)) notifiedSite {
+// notify starts a notifier of the fixture content, changed first as start changes it, telling an endpoint and logging
+// through a handler, and its store, which swaps a post dated later in at its moment, until the test ends; then waits
+// for the notifier to stop.
+func notify(test *testing.T, toldAt endpoint, logged slog.Handler, start func(test *testing.T, folder string)) notifiedSite {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
 	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsWith(test, addedPostPaths()...)}
 	store := release.NewStore(folders, false)
-	site := notifiedSite{folder: folder, store: store, records: make(chan slog.Record, keptPerTest)}
-	notifier := New(store, slog.New(fixtures.RecordedLog{Records: site.records}),
-		Settings{Key: testKey, Endpoint: toldAt.server.URL, Client: &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}})
+	notifier := New(store, slog.New(logged),
+		Settings{Key: testKey, Endpoint: endpointAddress, Client: &http.Client{Transport: toldAt}})
+	site := notifiedSite{folder: folder, store: store}
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -250,9 +252,9 @@ func TestTheNotifierTellsIndexNowWhatChanged(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			toldAt := endpointOf(test)
+			toldAt := endpointOf()
 			synctest.Test(test, func(test *testing.T) {
-				site := notify(test, toldAt, testCase.start)
+				site := notify(test, toldAt, slog.DiscardHandler, testCase.start)
 				synctest.Wait()
 				testCase.change(site, test)
 				synctest.Wait()
@@ -307,26 +309,43 @@ func waitForThePost(notifiedSite, *testing.T) {
 	time.Sleep(comingIn)
 }
 
-// A submission IndexNow refuses is logged and never sent again, and the next change is sent all the same: a post out
-// after it alone, since the lists' day did not change.
-func TestARefusedSubmissionIsLoggedAndTheNextChangeSent(test *testing.T) {
-	toldAt := endpointOf(test)
+// A submission IndexNow fails to take, with a server's error, is sent again after a wait and not lost; the next change
+// is sent as its own submission all the same, a post out after it alone, since the lists' day did not change.
+func TestAFailedSubmissionIsSentAgainAndTheNextChangeSent(test *testing.T) {
+	toldAt := endpointOf()
 	synctest.Test(test, func(test *testing.T) {
-		site := notify(test, toldAt, fixtures.KeepFolder)
+		site := notify(test, toldAt, slog.DiscardHandler, fixtures.KeepFolder)
 		toldAt.status.Store(http.StatusServiceUnavailable)
+		site.addPost(test, addedPostFile, addedPostText)
+		synctest.Wait()
+		toldAt.status.Store(http.StatusOK)
+		site.addPost(test, otherPostFile, otherPostText)
+		time.Sleep(firstRetryWithin)
+		synctest.Wait()
+		first, other := submissionOf(yearListAddress, addedPostAddress, seriesListAddress), submissionOf(otherPostAddress)
+		want := []submission{first, other, first}
+		if got := toldAt.takenSubmissions(); !reflect.DeepEqual(got, want) {
+			test.Errorf("IndexNow was told %+v, want %+v: the first submission, the other change and the first again", got, want)
+		}
+	})
+}
+
+// A submission IndexNow refuses for good, as it does a key it does not know, is logged once and sent no more, and the
+// next change is sent all the same; the store forgets it (TestASubmissionIsForgottenByEachAdapterAlone).
+func TestARefusedSubmissionIsLoggedOnceAndTheNextChangeSent(test *testing.T) {
+	toldAt := endpointOf()
+	synctest.Test(test, func(test *testing.T) {
+		logged := fixtures.ErrorCounter{Count: &atomic.Int32{}}
+		site := notify(test, toldAt, logged, fixtures.KeepFolder)
+		toldAt.status.Store(http.StatusForbidden)
 		site.addPost(test, addedPostFile, addedPostText)
 		synctest.Wait()
 		toldAt.status.Store(http.StatusOK)
 		site.addPost(test, otherPostFile, otherPostText)
 		synctest.Wait()
 		want := []submission{submissionOf(yearListAddress, addedPostAddress, seriesListAddress), submissionOf(otherPostAddress)}
-		got := toldAt.takenSubmissions()
-		levels := []slog.Level{}
-		for range len(site.records) {
-			levels = append(levels, (<-site.records).Level)
-		}
-		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(levels, []slog.Level{slog.LevelError}) {
-			test.Errorf("IndexNow was told %+v, logging %v; want %+v, logging %v", got, levels, want, []slog.Level{slog.LevelError})
+		if got := toldAt.takenSubmissions(); !reflect.DeepEqual(got, want) || logged.Count.Load() != 1 {
+			test.Errorf("IndexNow was told %+v, logging %d errors; want %+v, logging one", got, logged.Count.Load(), want)
 		}
 	})
 }

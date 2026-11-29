@@ -15,6 +15,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/outbox"
 )
 
 // The bot the tests deliver through, and the chat it writes to; how Telegram answers a part it refuses, and one it
@@ -174,7 +175,7 @@ func TestOnlyARefusalOfTheRequestIsFinal(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			err := testCase.reach(test).settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
-			if _, isFinal := errors.AsType[*Refusal](err); isFinal != testCase.want {
+			if _, isFinal := errors.AsType[*outbox.Refusal](err); isFinal != testCase.want {
 				test.Errorf("Deliver = %v, final: %t; want final: %t", err, isFinal, testCase.want)
 			}
 		})
@@ -231,9 +232,9 @@ func closedTelegram(test *testing.T) telegramStub {
 func TestARateLimitedPartAsksToWaitAsLongAsTelegramSays(test *testing.T) {
 	stub := telegramOf(test, http.StatusTooManyRequests, rateLimitAnswer)
 	err := stub.settings().Deliver(context.Background(), letterOf(test, fieldsOfARole()))
-	asked, isAsked := errors.AsType[*RetryAfter](err)
+	asked, isAsked := errors.AsType[*outbox.RetryAfter](err)
 	if !isAsked || asked.After != rateLimitSeconds*time.Second {
-		test.Errorf("Deliver = %v, want a *RetryAfter of %v", err, rateLimitSeconds*time.Second)
+		test.Errorf("Deliver = %v, want a *outbox.RetryAfter of %v", err, rateLimitSeconds*time.Second)
 	}
 }
 

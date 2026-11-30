@@ -143,17 +143,8 @@ const (
 	productEnd = "/"
 )
 
-// pageFormat is a format a reader may choose a page in at its own address.
-type pageFormat int
-
-const (
-	formatMarkdown pageFormat = iota
-	formatManual
-	formatBrowsed
-)
-
-// byFormat is a value for each format a reader may choose a page in.
-type byFormat[Value any] map[pageFormat]Value
+// byFormat is a value for each format a reader may choose a page in at its own address.
+type byFormat[Value any] map[routes.Format]Value
 
 // negotiable is a format a reader may choose, of a page or of another answer, and the media type an Accept header
 // names it by.
@@ -165,11 +156,11 @@ type negotiable[Format comparable] struct {
 // negotiated are the formats a reader may choose a page in, in the order two a request ranks and names alike go:
 // markdown, the manual, then HTML, since a browser names neither of the first two, so a reader who names one asks for
 // it.
-func negotiated() []negotiable[pageFormat] {
-	return []negotiable[pageFormat]{
-		{format: formatMarkdown, mediaType: routes.MarkdownType},
-		{format: formatManual, mediaType: routes.PlainType},
-		{format: formatBrowsed, mediaType: routes.PageType},
+func negotiated() []negotiable[routes.Format] {
+	return []negotiable[routes.Format]{
+		{format: routes.FormatMarkdown, mediaType: routes.MarkdownType},
+		{format: routes.FormatManual, mediaType: routes.PlainType},
+		{format: routes.FormatChosen, mediaType: routes.PageType},
 	}
 }
 
@@ -496,7 +487,7 @@ func (served answers) serveLater(later laterPage) {
 	served.fixedLater[routes.Path(later.page, routes.FormatMarkdown)] = later.markdown
 	served.fixedLater[routes.Path(later.page, routes.FormatManual)] = later.manual
 	served.chosenLater[routes.Path(later.page, routes.FormatChosen)] = byFormat[func() answer]{
-		formatMarkdown: later.markdown, formatManual: later.manual, formatBrowsed: later.browsed,
+		routes.FormatMarkdown: later.markdown, routes.FormatManual: later.manual, routes.FormatChosen: later.browsed,
 	}
 }
 
@@ -522,12 +513,12 @@ func chosenFormat[Format comparable](request *http.Request, offered []negotiable
 
 // ownFormatOf is the format an agent gets where its request names none, by the product its User-Agent opens with: the
 // manual to a terminal's client, and HTML to anyone else.
-func ownFormatOf(userAgent string) pageFormat {
+func ownFormatOf(userAgent string) routes.Format {
 	product, _, _ := strings.Cut(userAgent, productEnd)
 	if slices.ContainsFunc(terminalClients(), func(client string) bool { return strings.EqualFold(client, product) }) {
-		return formatManual
+		return routes.FormatManual
 	}
-	return formatBrowsed
+	return routes.FormatChosen
 }
 
 // mediaRange is a range of an Accept header: the media types it names, as family/kind, family/* or */*, and the
@@ -734,9 +725,9 @@ type missingDrawing struct {
 func (missing missingDrawing) choice(frame compose.Frame) byFormat[missingFormat] {
 	plain := missingFormat{mediaType: routes.PlainType, draw: text.NewNotFound(missing.site, missing.status).For}
 	return byFormat[missingFormat]{
-		formatMarkdown: plain,
-		formatManual:   plain,
-		formatBrowsed:  {mediaType: routes.PageType, draw: html.NewNotFound(missing.site, missing.status, missing.build, frame).For},
+		routes.FormatMarkdown: plain,
+		routes.FormatManual:   plain,
+		routes.FormatChosen:   {mediaType: routes.PageType, draw: html.NewNotFound(missing.site, missing.status, missing.build, frame).For},
 	}
 }
 
@@ -808,7 +799,7 @@ func (served answers) serveEveryFormat(shown document.Document, browsed string, 
 	served.fixed[routes.Path(page, routes.FormatMarkdown)] = markdown
 	served.fixed[routes.Path(page, routes.FormatManual)] = manual
 	served.chosen[routes.Path(page, routes.FormatChosen)] = byFormat[answer]{
-		formatMarkdown: markdown, formatManual: manual, formatBrowsed: drawnAs(routes.PageType, browsed).knownAs(shown.Head, writer.site),
+		routes.FormatMarkdown: markdown, routes.FormatManual: manual, routes.FormatChosen: drawnAs(routes.PageType, browsed).knownAs(shown.Head, writer.site),
 	}
 }
 

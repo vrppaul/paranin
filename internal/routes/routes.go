@@ -22,7 +22,7 @@ const (
 	FormatMarkdown
 	// FormatManual is a manual page laid out as text, for a terminal
 	FormatManual
-	// FormatChosen is the page at the address where the reader's request chooses its format
+	// FormatChosen is the page at the address where the reader's request chooses its format; HTML, for a browser
 	FormatChosen
 )
 

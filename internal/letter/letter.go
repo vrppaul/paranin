@@ -148,6 +148,37 @@ func (kind ProblemKind) Name() string {
 	return ""
 }
 
+// NotTaken is why a letter that reads was not taken, which an inbox says and a face words.
+type NotTaken int
+
+const (
+	// Taken, the zero value, is no reason: a letter taken, or one no inbox has seen
+	Taken NotTaken = iota
+	// TooMany is a letter past the rate of its client or of everyone's
+	TooMany
+	// NotKept is a letter its file did not keep, full or not written
+	NotKept
+)
+
+// The names of the reasons a letter was not taken, as a face marks the words of each and a host names it to a script
+const (
+	tooManyName = "too-many"
+	notKeptName = "not-kept"
+)
+
+// Name is the reason's name, which a face marks its words by and a host names it to the page's script by; none for a
+// letter taken.
+func (reason NotTaken) Name() string {
+	switch reason {
+	case TooMany:
+		return tooManyName
+	case NotKept:
+		return notKeptName
+	case Taken:
+	}
+	return ""
+}
+
 // Problem is what is wrong with one field of a letter.
 type Problem struct {
 	Field Field

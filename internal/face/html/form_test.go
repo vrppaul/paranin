@@ -7,7 +7,6 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
-	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -185,8 +184,8 @@ func TestALetterNotSentKeepsItsAnswersUnderItsWords(test *testing.T) {
 		value string
 		shown []string
 	}{
-		{name: "too many", state: FormNotSent{Fields: fields, Reason: compose.NotSentTooMany}, value: keptMail, shown: []string{compose.NotSentTooMany.Name()}},
-		{name: "not kept", state: FormNotSent{Fields: fields, Reason: compose.NotSentNotKept}, value: keptMail, shown: []string{compose.NotSentNotKept.Name()}},
+		{name: "too many", state: FormNotSent{Fields: fields, Reason: letter.TooMany}, value: keptMail, shown: []string{letter.TooMany.Name()}},
+		{name: "not kept", state: FormNotSent{Fields: fields, Reason: letter.NotKept}, value: keptMail, shown: []string{letter.NotKept.Name()}},
 		{name: "asked", state: FormAsked{}, value: "", shown: []string{}},
 	}
 	for _, testCase := range cases {

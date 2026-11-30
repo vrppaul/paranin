@@ -63,36 +63,30 @@ func (inbox *Inbox) Adapters() []string {
 	return slices.Clone(inbox.names)
 }
 
-// FailureKind is how Take fell short of a letter kept: a host turns each into what the reader is told. A letter kept
-// is sent, whatever comes of its delivery.
-type FailureKind int
-
-const (
-	// TooMany is a letter past the rate of its client or of everyone's, not kept
-	TooMany FailureKind = iota
-	// NotKept is a letter the file did not keep, full or not written
-	NotKept
-)
-
-// Failure is why Take did not keep a letter, and the fault under it where there is one.
+// Failure is why Take did not keep a letter, which a host turns into what the reader is told, and the fault under it
+// where there is one. A letter kept is sent, whatever comes of its delivery.
 type Failure struct {
-	Kind FailureKind
+	Kind letter.NotTaken
 	Err  error
 }
 
-// failureWords say what each kind of failure is, for a log.
-func failureWords() map[FailureKind]string {
-	return map[FailureKind]string{
-		TooMany: "too many letters lately",
-		NotKept: "the letter was not kept",
+// failureWords say what a kind of failure is, for a log; none of a letter taken, which is no failure.
+func failureWords(kind letter.NotTaken) string {
+	switch kind {
+	case letter.TooMany:
+		return "too many letters lately"
+	case letter.NotKept:
+		return "the letter was not kept"
+	case letter.Taken:
 	}
+	return ""
 }
 
 func (failure *Failure) Error() string {
 	if failure.Err == nil {
-		return failureWords()[failure.Kind]
+		return failureWords(failure.Kind)
 	}
-	return failureWords()[failure.Kind] + ": " + failure.Err.Error()
+	return failureWords(failure.Kind) + ": " + failure.Err.Error()
 }
 
 func (failure *Failure) Unwrap() error {
@@ -106,7 +100,7 @@ func (inbox *Inbox) Take(ctx context.Context, incoming letter.Letter, address ne
 	encoded, err := json.Marshal(incoming)
 	if err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.Any(keyError, err))
-		return &Failure{Kind: NotKept, Err: err}
+		return &Failure{Kind: letter.NotKept, Err: err}
 	}
 	client := clientOf(address)
 	inbox.taking.Lock()
@@ -119,12 +113,12 @@ func (inbox *Inbox) Take(ctx context.Context, incoming letter.Letter, address ne
 	}
 	if inbox.recent.isFull(client) {
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
-		return &Failure{Kind: TooMany, Err: nil}
+		return &Failure{Kind: letter.TooMany, Err: nil}
 	}
 	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names)}
 	if err := inbox.keepAndQueue(kept); err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.String(keyID, kept.ID), slog.Any(keyError, err))
-		return &Failure{Kind: NotKept, Err: err}
+		return &Failure{Kind: letter.NotKept, Err: err}
 	}
 	inbox.recent.add(client, string(encoded), now)
 	inbox.logger.InfoContext(ctx, "a letter was kept",

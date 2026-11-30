@@ -102,14 +102,14 @@ func TestALetterNotSentLeadsToTheAuthorsMail(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	form := SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Frame.Form
 	wantMail := document.Mail{Address: snapshot.Profile.Person.Email}
-	reasons := []NotSentReason{}
+	reasons := []letter.NotTaken{}
 	for _, said := range form.NotSent {
 		reasons = append(reasons, said.Reason)
 		if !linksTo(said.Words, wantMail) {
 			test.Errorf("the words of a letter not sent for %v = %+v, want a link to %+v", said.Reason, said.Words, wantMail)
 		}
 	}
-	if want := []NotSentReason{NotSentTooMany, NotSentNotKept}; !slices.Equal(reasons, want) {
+	if want := []letter.NotTaken{letter.TooMany, letter.NotKept}; !slices.Equal(reasons, want) {
 		test.Errorf("the form says why a letter was not sent for %v, want %v", reasons, want)
 	}
 }

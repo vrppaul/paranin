@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/net/html"
+
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -119,8 +121,8 @@ func TestAPostedLetterIsAnsweredByItsOutcome(test *testing.T) {
 	}{
 		{name: "a letter kept", fields: goodFields(), answer: nil, want: http.StatusOK},
 		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, answer: nil, want: http.StatusUnprocessableEntity},
-		{name: "too many lately", fields: goodFields(), answer: &inbox.Failure{Kind: inbox.TooMany, Err: nil}, want: http.StatusTooManyRequests},
-		{name: "a letter not kept", fields: goodFields(), answer: &inbox.Failure{Kind: inbox.NotKept, Err: nil}, want: http.StatusServiceUnavailable},
+		{name: "too many lately", fields: goodFields(), answer: &inbox.Failure{Kind: letter.TooMany, Err: nil}, want: http.StatusTooManyRequests},
+		{name: "a letter not kept", fields: goodFields(), answer: &inbox.Failure{Kind: letter.NotKept, Err: nil}, want: http.StatusServiceUnavailable},
 	}
 	for _, testCase := range cases {
 		for _, accept := range []string{browserAcceptForm, jsonType} {
@@ -134,9 +136,36 @@ func TestAPostedLetterIsAnsweredByItsOutcome(test *testing.T) {
 	}
 }
 
-// problemsSeen are the problems of a letter as the page's script reads them from the answer.
+// problemsSeen are the problems of a letter as the page's script reads them from the answer, and why it was not taken.
 type problemsSeen struct {
 	Problems []problemSeen `json:"problems"`
+	Reason   string        `json:"reason"`
+}
+
+// A letter not taken says why, the page by the reason the words it shows are marked by, the script by its name: too
+// many lately and not kept each their own.
+func TestALetterNotTakenSaysWhy(test *testing.T) {
+	cases := []struct {
+		name   string
+		reason letter.NotTaken
+	}{
+		{name: "too many lately", reason: letter.TooMany},
+		{name: "not kept", reason: letter.NotKept},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server := letterServer(test, &fakeInbox{answer: &inbox.Failure{Kind: testCase.reason, Err: nil}, taken: nil}, false)
+			shown := shownReasons(test, post(server, letterRequest{fields: goodFields(), accept: browserAcceptForm}).Body.String())
+			var seen problemsSeen
+			if err := json.Unmarshal(post(server, letterRequest{fields: goodFields(), accept: jsonType}).Body.Bytes(), &seen); err != nil {
+				test.Fatalf("read the script's answer: %v", err)
+			}
+			want := testCase.reason.Name()
+			if !slices.Equal(shown, []string{want}) || seen.Reason != want {
+				test.Errorf("a letter not taken shows %q and tells the script %q, want %q both", shown, seen.Reason, want)
+			}
+		})
+	}
 }
 
 // problemSeen is one problem as the script reads it: the field's name and the kind's.
@@ -309,6 +338,24 @@ func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
 			}
 		})
 	}
+}
+
+// shownReasons are the reasons a contact page shows the words of, of a letter not taken: those of its parts not
+// hidden.
+func shownReasons(test *testing.T, body string) []string {
+	test.Helper()
+	reasons := []string{}
+	for _, said := range elementsNamed(parsedPage(test, body), "p") {
+		if attributeOf(said, "data-part") == "not-sent" && !isHidden(said) {
+			reasons = append(reasons, attributeOf(said, "data-reason"))
+		}
+	}
+	return reasons
+}
+
+// isHidden is whether a part of a page is hidden, by its attribute, whatever its value.
+func isHidden(element *html.Node) bool {
+	return slices.ContainsFunc(element.Attr, func(attribute html.Attribute) bool { return attribute.Key == "hidden" })
 }
 
 // readLetter is the letter of the good fields, as the web page writes it.

@@ -235,8 +235,8 @@ func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 		}
 		err := inbox.Take(context.Background(), letterNumbered(test, clientLetters), client)
 		failure, isFailure := errors.AsType[*Failure](err)
-		if kept := keptLettersOf(test, path); !isFailure || failure.Kind != TooMany || len(kept) != clientLetters {
-			test.Errorf("Take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), TooMany, clientLetters)
+		if kept := keptLettersOf(test, path); !isFailure || failure.Kind != letter.TooMany || len(kept) != clientLetters {
+			test.Errorf("Take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), letter.TooMany, clientLetters)
 		}
 	})
 }
@@ -385,8 +385,8 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 				stop()
 				<-ended
 				failure, isFailure := errors.AsType[*Failure](err)
-				if !isFailure || failure.Kind != NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
-					test.Errorf("Take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), NotKept, testCase.wantFull)
+				if !isFailure || failure.Kind != letter.NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
+					test.Errorf("Take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), letter.NotKept, testCase.wantFull)
 				}
 			})
 		})
@@ -586,8 +586,8 @@ func TestALetterNotKeptCostsNoRate(test *testing.T) {
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters + 1 {
 			err := inbox.Take(context.Background(), letterNumbered(test, number), client)
-			if failure, isFailure := errors.AsType[*Failure](err); !isFailure || failure.Kind != NotKept {
-				test.Fatalf("Take of the letter %d = %v, want a failure %d", number, err, NotKept)
+			if failure, isFailure := errors.AsType[*Failure](err); !isFailure || failure.Kind != letter.NotKept {
+				test.Fatalf("Take of the letter %d = %v, want a failure %d", number, err, letter.NotKept)
 			}
 		}
 		if err := os.Remove(filepath.Dir(path)); err != nil {
@@ -656,7 +656,7 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 				time.Sleep(testCase.wait)
 				err := inbox.Take(context.Background(), letterNumbered(test, len(testCase.earlier)), netip.MustParseAddr(testCase.last))
 				failure, isFailure := errors.AsType[*Failure](err)
-				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failure.Kind != TooMany)) {
+				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failure.Kind != letter.TooMany)) {
 					test.Errorf("Take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)
 				}
 			})

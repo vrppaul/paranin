@@ -225,7 +225,7 @@ test("Enter in the message starts a new line, Ctrl+Enter sends the letter", () =
   });
 });
 
-test("a letter sent shows every question asked as its line and where the answer goes", async () => {
+test("a letter sent shows every question asked as its line, and where the answer goes with the focus on it", async () => {
   started(SENT_STATUS, {});
   answerToMessage();
   type(MESSAGE, WRITTEN_MESSAGE);
@@ -235,11 +235,13 @@ test("a letter sent shows every question asked as its line and where the answer 
   inputOf(MESSAGE).dispatchEvent(new Event("change", { bubbles: true }));
   expect({
     said: !found(SENT).hidden,
+    focused: document.activeElement === found(SENT),
     asked: asked(),
     lines: lines(),
     mail: found(SENT_MAIL).textContent,
   }).toEqual({
     said: true,
+    focused: true,
     asked: undefined,
     lines: [MAIL, NAME, ABOUT, MESSAGE],
     mail: WRITTEN_MAIL,

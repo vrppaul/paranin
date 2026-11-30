@@ -4151,6 +4151,11 @@ legend.question-ask {
   display: none;
 }
 
+/* the focus stands on what happened only for a screen reader to read it; it is no control, so no ring shows round it */
+.write-sent:focus-visible {
+  outline: none;
+}
+
 .write-privacy {
   margin: 0;
   color: var(--muted);

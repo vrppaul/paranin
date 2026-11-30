@@ -50,7 +50,6 @@ const NEXT = '[data-part="next"]';
 const SEND_KEYS = '[data-part="send-keys"]';
 const SENT = '[data-part="sent"]';
 const SENT_MAIL = '[data-part="sent-mail"]';
-const SENT_CLOSE = '[data-part="write-close"]';
 
 // What a question answers by: its inputs, the choices among them chosen, and the subject the salary is asked of chosen
 const ANSWERING = "input, textarea";
@@ -334,7 +333,7 @@ class FormAsking {
       case "sent":
         this.stage = "sent";
         this.render();
-        sent.querySelector<HTMLElement>(SENT_CLOSE)?.focus();
+        sent.focus();
         return;
       case "refused":
         this.stage = "asking";

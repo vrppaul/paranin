@@ -799,9 +799,8 @@ and web routes.
   process, retrying a failed attempt until it takes or is refused for good,
   over a store its caller owns; `inbox`, which keeps a letter in its file,
   the one owner of what is pending, and has the outbox deliver it, on
-  `letter` and `outbox`, beside `compose` and `routes`, and beside the faces:
-  a face never keeps a letter, a host hands it a way to the inbox typed in
-  `letter`, what came of a letter among it (not approved); IndexNow's notifier,
+  `letter` and `outbox`, beside `compose`, `routes` and the faces, which a
+  host hands a way to it typed in `letter`; IndexNow's notifier,
   in `hosting`, on the same `outbox` with its submissions in memory, which a
   restart loses, since a crawler finds the pages through the sitemap all the
   same; the faces and `brain` side by side on

@@ -24,12 +24,7 @@ type format struct {
 
 func formats() []format {
 	return []format{
-		{
-			format: routes.FormatMarkdown, holds: strings.Contains,
-			write: func(composed document.Document, site routes.Site, _ words.Words) string {
-				return Markdown(composed, site)
-			},
-		},
+		{format: routes.FormatMarkdown, write: Markdown, holds: strings.Contains},
 		{format: routes.FormatManual, write: Manual, holds: manualHolds},
 	}
 }
@@ -133,7 +128,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
-	text := Markdown(index, fixtures.Site(snapshot))
+	text := Markdown(index, fixtures.Site(snapshot), ownWords(test))
 	listings := listingsOf(index.Blocks)
 	if len(listings) == 0 {
 		test.Fatalf("the index lists no page, want at least one")
@@ -182,7 +177,7 @@ func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 func TestEveryPhraseOfTheIndexReachesItsMarkdown(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
-	text := Markdown(index, fixtures.Site(snapshot))
+	text := Markdown(index, fixtures.Site(snapshot), ownWords(test))
 	for _, phrase := range document.Phrases(index) {
 		if !strings.Contains(text, phrase) {
 			test.Errorf("the index's markdown %q holds no %q", text, phrase)
@@ -198,7 +193,7 @@ func TestABarInATablesCellStaysInItsCell(test *testing.T) {
 		Rows:   []document.Row{{Cells: []document.Cell{cellOf("a | b"), cellOf("both")}}},
 	}
 	composed := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}, nil), Blocks: []document.Block{table}}
-	if got, want := Markdown(composed, fixtures.Site(fixtures.LoadedContent(test))), `| a \| b | both |`; !strings.Contains(got, want) {
+	if got, want := Markdown(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test)), `| a \| b | both |`; !strings.Contains(got, want) {
 		test.Errorf("Markdown = %q, want %q", got, want)
 	}
 }

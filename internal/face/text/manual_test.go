@@ -52,7 +52,7 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 		name    string
 		written string
 	}{
-		{name: "markdown", written: Markdown(composed, site)},
+		{name: "markdown", written: Markdown(composed, site, ownWords(test))},
 		{name: "the manual", written: Manual(composed, site, ownWords(test))},
 	}
 	for _, testCase := range cases {

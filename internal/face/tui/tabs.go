@@ -170,7 +170,7 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 		return postBody{post: composed, kind: kind}
 	case document.HeadList:
 		return listBody{head: head, list: kind, groups: blocks}
-	case document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab, document.HeadView:
 	}
 	return plainOpening{head: head, blocks: blocks}
 }
@@ -246,13 +246,14 @@ func (layout layout) lead(head document.Head) []line {
 
 // subtitleLines are a subtitle with the place beside it, under the title.
 func (layout layout) subtitleLines(subtitle []document.Span, location *document.Location) []line {
-	return layout.fill(markedWords(layout.words(subtitle, kindText), placeWords(location), placeMark), 0)
+	return layout.fill(markedWords(layout.words(subtitle, kindText), layout.placeWords(location), placeMark), 0)
 }
 
-// placeWords are where the author is, each part muted, the place mark between each two, as the page writes them.
-func placeWords(location *document.Location) []word {
+// placeWords are where the author is, each part muted as the site's words say it, the place mark between each two, as
+// the page writes them.
+func (layout layout) placeWords(location *document.Location) []word {
 	words := []word{}
-	for _, part := range location.Parts() {
+	for _, part := range location.Said(layout.siteFrame.Words.BasedIn.Fill) {
 		words = markedWords(words, textWords(part, kindMuted), placeMark)
 	}
 	return words
@@ -267,7 +268,8 @@ func (layout layout) head(head document.Head) []line {
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
 		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Subtitle, kind.Location))
-	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadCV,
+		document.HeadTab, document.HeadView:
 		lines = slices.Concat(layout.fill(title, 0), layout.subtitleLines(head.Subtitle(), nil))
 	}
 	return stacked(lines, layout.lead(head))

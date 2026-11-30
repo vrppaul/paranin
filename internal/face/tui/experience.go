@@ -295,11 +295,14 @@ func (layout layout) technologyWords(technology document.Technology, shown, filt
 
 // experienceEnd lays out where the experience's reader goes next (DESIGN.md, ExperienceEnd), each row under a quiet
 // rule: the ways to write to the author; the projects with a page of their own, where one has; and the blog's latest
-// posts, where one is out.
-func (layout layout) experienceEnd(end document.ExperienceEnd, grid experienceGrid) []line {
+// posts, where one is out. An experience with no end lays out nothing after its roles.
+func (layout layout) experienceEnd(end *document.ExperienceEnd, grid experienceGrid) []line {
+	if end == nil {
+		return nil
+	}
 	inParts := layout
 	inParts.width = grid.partsWidth()
-	rows := [][]line{layout.endRow(end.Contact.Title, nil, layout.contactParts(end, grid), grid)}
+	rows := [][]line{layout.endRow(end.Contact.Title, nil, layout.contactParts(*end, grid), grid)}
 	if projects := end.Projects; projects != nil {
 		rows = append(rows, layout.endRow(projects.Title, []document.Span{projects.All}, inParts.otherTiles(projects.List), grid))
 	}

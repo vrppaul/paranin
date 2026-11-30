@@ -198,19 +198,19 @@ func resumeHead(profile content.Profile, siteWords words.Words, tabs workTabs, f
 	return document.Head{
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
-			Greeting: siteWords.Greeting, Subtitle: markedSpans(person.Title), Location: placeOf(person, siteWords),
+			Greeting: siteWords.Greeting, Subtitle: markedSpans(person.Title), Location: placeOf(person),
 			Description: headline, Feeds: feeds, Latest: latest,
 		},
 	}
 }
 
-// placeOf is where the author is (DESIGN.md, Pages): the city they are based in, in the site's words, then where they
-// work from, none where the profile says nowhere; none where it names no city.
-func placeOf(person content.Person, siteWords words.Words) *document.Location {
+// placeOf is where the author is (DESIGN.md, Pages): the city they are based in, then where they work from, none where
+// the profile says nowhere; none where it names no city.
+func placeOf(person content.Person) *document.Location {
 	if person.Location == "" {
 		return nil
 	}
-	return &document.Location{BasedIn: siteWords.BasedIn.Fill(person.Location), WorksFrom: person.WorksFrom}
+	return &document.Location{City: person.Location, WorksFrom: person.WorksFrom}
 }
 
 // ways are the ways to reach the author, in the order a reader tries them: mail, the public profiles, ssh.
@@ -242,7 +242,7 @@ func experienceSection(
 		})
 	}
 	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, siteWords, roles), AllRoles: nil}
-	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles, End: end}}}
+	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles, End: &end}}}
 }
 
 // experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd).
@@ -365,6 +365,7 @@ func projectList(projects content.Projects) document.ProjectList {
 		case content.ProjectFeatured:
 			list.Featured = append(list.Featured, document.FeaturedProject{
 				Name: name, Tagline: tagline, Description: description, Stack: projectMadeOf(project), Page: projectPage(project),
+				Repository: repositoryAddress(project),
 			})
 		case content.ProjectAuxiliary:
 			list.Auxiliary = append(list.Auxiliary, document.AuxiliaryProject{Name: name, Tagline: tagline, Repository: document.Address{URL: project.Repo}})
@@ -544,10 +545,19 @@ func projectPage(project content.Project) document.Page {
 // projectRepository is where a project's code lives, under the site's word for it; none where the project names no
 // place.
 func projectRepository(project content.Project, siteWords words.Words) *document.Repository {
+	address := repositoryAddress(project)
+	if address == nil {
+		return nil
+	}
+	return &document.Repository{Label: siteWords.Repository, Address: *address}
+}
+
+// repositoryAddress is where a project's code lives; none where the project names no place.
+func repositoryAddress(project content.Project) *document.Address {
 	if project.Repo == "" {
 		return nil
 	}
-	return &document.Repository{Label: siteWords.Repository, Address: document.Address{URL: project.Repo}}
+	return &document.Address{URL: project.Repo}
 }
 
 // durationSpans are how long a skill was used, by every kind a snapshot holds: a span as written, a gap as a gap

@@ -168,7 +168,7 @@ func (layout layout) brief(opening briefOpening) []line {
 		rule := plainRun(strings.Repeat(briefRuleMark, runsWidth(addressLine)), kindFaint)
 		lines = append(lines, addressLine, line{rule})
 	}
-	role, place := layout.fill(layout.words(opening.resume.Subtitle, kindText), 0), layout.fill(placeWords(opening.resume.Location), 0)
+	role, place := layout.fill(layout.words(opening.resume.Subtitle, kindText), 0), layout.fill(layout.placeWords(opening.resume.Location), 0)
 	facts := slices.Concat(lines, role, place, layout.facts(opening.brief, 0, kindLabel))
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	way := layout.siteFrame.SSH()

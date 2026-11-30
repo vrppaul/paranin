@@ -144,17 +144,17 @@ func (writer manualWriter) pageName(shown document.Page) string {
 func (writer manualWriter) name(head document.Head) []string {
 	name := joinedWords(dashWord, writer.words(head.Title), writer.words(head.Subtitle()))
 	place := [][]string{}
-	for _, part := range locationParts(head) {
+	for _, part := range writer.locationParts(head) {
 		place = append(place, strings.Fields(part))
 	}
 	lines := append([]string{"", strings.ToUpper(writer.siteWords.ManualName)}, paragraph(sectionIndent, 0, name)...)
 	return append(lines, paragraph(sectionIndent, 0, joinedWords(dotWord, place...))...)
 }
 
-// locationParts returns the words of the author's location, on the résumé only.
-func locationParts(head document.Head) []string {
+// locationParts returns the author's location as the site's words say it, on the résumé only.
+func (writer manualWriter) locationParts(head document.Head) []string {
 	if resume, isResume := head.Kind.(document.HeadResume); isResume {
-		return resume.Location.Parts()
+		return resume.Location.Said(writer.siteWords.BasedIn.Fill)
 	}
 	return nil
 }
@@ -170,7 +170,7 @@ func (writer manualWriter) description(head document.Head, others []document.Blo
 		lines = append(lines, writer.tagLines(kind.Filters)...)
 	case document.HeadProject:
 		lines = append(lines, writer.project(kind.Project)...)
-	case document.HeadResume, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadResume, document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab, document.HeadView:
 	}
 	lines = trimBlank(append(lines, writer.blocks(others, sectionIndent)...))
 	if len(lines) == 0 {
@@ -381,7 +381,7 @@ func (writer manualWriter) linkAddress(target document.Target) string {
 // experience writes the line, the technologies as facts, then each role a view does not filter out, each part after a
 // blank line.
 func (writer manualWriter) experience(indent int, experience document.Experience) []string {
-	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, experience.Head.TechnologyFacts())}
+	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, document.TechnologyFacts(experience.Head.Technologies))}
 	for _, role := range experience.Roles {
 		if !role.FilteredOut {
 			parts = append(parts, writer.entry(indent, role))

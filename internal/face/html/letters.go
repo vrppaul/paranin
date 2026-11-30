@@ -60,7 +60,8 @@ func (writer PageWriter) drawnTitle(head document.Head) templ.Component {
 			return letteredHeadingOne(drawingOf(drawing, words, nameLetters))
 		}
 		return headingOne(writer.spans(head.Title))
-	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadTab, document.HeadView:
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadCV,
+		document.HeadTab, document.HeadView:
 	}
 	return titleHeading(words, writer.spans(head.Title))
 }

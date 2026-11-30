@@ -257,7 +257,9 @@ func TestAnExperienceEndsWithTheContactAloneWhereNothingElseIs(test *testing.T) 
 		Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "now", Value: textOf("here")}}}},
 	}
 	experience := fixtures.RolesAlone(roleOf("Northwind", monthOf(2023, time.April), document.CurrentMonth{Text: "present"}))
-	experience.End.Contact = document.Contact{Title: textOf(contactTitle), Mail: document.Mail{Address: fixtureMail}}
+	experience.End = &document.ExperienceEnd{
+		Contact: document.Contact{Title: textOf(contactTitle), Mail: document.Mail{Address: fixtureMail}}, Profiles: nil, Projects: nil, Blog: nil,
+	}
 	work := document.Section{Title: textOf("Experience"), Name: "", Blocks: []document.Block{experience}}
 	main := mainOf(test, fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), document.SlugOf("Experience")))
 	if links := addressesOf(main); !slices.Equal(links, []string{fixtureMailAddress}) {

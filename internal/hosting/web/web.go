@@ -662,7 +662,7 @@ func draw(composition *release.Composition) *drawing {
 	addresses, frame := site.Addresses, site.Own.Frame
 	pageWriter := html.NewPageWriter(addresses, build, snapshot.Cards, frame, moment)
 	served := answersOf()
-	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(site.Index, addresses))
+	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(site.Index, addresses, frame.Words))
 	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnAs(routes.PlainType, feed.Robots(addresses))
 	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
 	for path, file := range build.Files() {
@@ -807,7 +807,7 @@ type textWriter struct {
 
 // markdownOf is a page in markdown, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) markdownOf(shown document.Document) answer {
-	return drawnAs(routes.MarkdownType, text.Markdown(shown, writer.site)).knownAs(shown.Head, writer.site)
+	return drawnAs(routes.MarkdownType, text.Markdown(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
 }
 
 // manualOf is a page as a manual, as the site writes its addresses, naming the address the page is known by.

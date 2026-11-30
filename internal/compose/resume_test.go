@@ -135,10 +135,10 @@ func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing
 	cases := []struct {
 		name     string
 		snapshot *content.Snapshot
-		want     document.ExperienceEnd
+		want     *document.ExperienceEnd
 	}{
-		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: panes, Blog: nil}},
-		{name: "no project with a page", snapshot: withNoProjectPage(test), want: document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: nil, Blog: nil}},
+		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: &document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: panes, Blog: nil}},
+		{name: "no project with a page", snapshot: withNoProjectPage(test), want: &document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: nil, Blog: nil}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -247,8 +247,9 @@ func TestEveryLinkLeadsWhereTheProfileSays(test *testing.T) {
 }
 
 // The résumé's projects stand as one list at their levels, each level in the profile's order: under the line the
-// author gives them, a featured project by its name, line, description, what it is made of, its language first, and
-// its page; an auxiliary one by its name, line and repository; one told in words by its name, line and description.
+// author gives them, a featured project by its name, line, description, what it is made of, its language first, its
+// page and its repository; an auxiliary one by its name, line and repository; one told in words by its name, line and
+// description.
 func TestTheProjectsStandAtTheirLevels(test *testing.T) {
 	got := sectionTitled(test, Resume(fixtures.LoadedContent(test), nil, nil), "Projects").Blocks
 	want := []document.Block{document.ProjectList{
@@ -263,8 +264,9 @@ func TestTheProjectsStandAtTheirLevels(test *testing.T) {
 			Description: []document.Span{
 				document.Text{Text: "A tool that "}, document.Highlight{Spans: []document.Span{document.Text{Text: "tidies files"}}}, document.Text{Text: "."},
 			},
-			Stack: []string{"Lua", "Penlight", "LPeg"},
-			Page:  document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},
+			Stack:      []string{"Lua", "Penlight", "LPeg"},
+			Page:       document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},
+			Repository: &document.Address{URL: "https://github.test/mira/tidy"},
 		}},
 		Auxiliary: []document.AuxiliaryProject{{
 			Name:       []document.Span{document.Text{Text: "trim-tool"}},

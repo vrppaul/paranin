@@ -13,6 +13,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The marks and separators markdown is written with.
@@ -97,20 +98,22 @@ const (
 // replacementWidth is the letters an escaper writes for one: the escape, then the letter.
 const replacementWidth = 2
 
-// markdownWriter writes one document: the site gives the addresses, and the escapers keep text, gaps and a picture's
-// title from reading as markup.
+// markdownWriter writes one document: the site gives the addresses, its words those the page says of its own, and the
+// escapers keep text, gaps and a picture's title from reading as markup.
 type markdownWriter struct {
 	site        routes.Site
+	siteWords   words.Words
 	textEscape  *strings.Replacer
 	gapEscape   *strings.Replacer
 	titleEscape *strings.Replacer
 }
 
-// Markdown writes a document as CommonMark: the head, the blocks with a blank line between, a project's end sections,
-// and the notes at the end.
-func Markdown(composed document.Document, site routes.Site) string {
+// Markdown writes a document as CommonMark, in the site's words: the head, the blocks with a blank line between, a
+// project's end sections, and the notes at the end.
+func Markdown(composed document.Document, site routes.Site, siteWords words.Words) string {
 	writer := markdownWriter{
-		site: site, textEscape: escaperOf(inlineMarkup), gapEscape: escaperOf(gapMarkup), titleEscape: escaperOf(titleMarkup),
+		site: site, siteWords: siteWords,
+		textEscape: escaperOf(inlineMarkup), gapEscape: escaperOf(gapMarkup), titleEscape: escaperOf(titleMarkup),
 	}
 	chunks := writer.head(composed.Head)
 	chunks = writer.blocks(chunks, composed.Blocks, sectionDepth)
@@ -140,7 +143,7 @@ func (writer markdownWriter) head(head document.Head) []string {
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
 		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
-		chunks = appendLine(chunks, joined(dot, writer.texts(kind.Location.Parts())...))
+		chunks = appendLine(chunks, joined(dot, writer.texts(kind.Location.Said(writer.siteWords.BasedIn.Fill))...))
 		return appendChunk(chunks, lead)
 	case document.HeadProject:
 		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
@@ -162,7 +165,7 @@ func (writer markdownWriter) head(head document.Head) []string {
 	case document.HeadView:
 		chunks = appendLine(chunks, writer.spans(kind.Subtitle))
 		return appendChunk(chunks, lead)
-	case document.HeadContact, document.HeadIndex, document.HeadTab:
+	case document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab:
 	}
 	return appendChunk(chunks, lead)
 }
@@ -406,7 +409,7 @@ func (writer markdownWriter) fact(fact document.Fact) string {
 // experience writes the line, the technologies as facts, then each role a view does not filter out.
 func (writer markdownWriter) experience(chunks []string, experience document.Experience, depth int) []string {
 	chunks = appendLine(chunks, writer.spans(experience.Head.Line))
-	chunks = appendChunk(chunks, writer.facts(experience.Head.TechnologyFacts()))
+	chunks = appendChunk(chunks, writer.facts(document.TechnologyFacts(experience.Head.Technologies)))
 	for _, role := range experience.Roles {
 		if !role.FilteredOut {
 			chunks = writer.entry(chunks, role, depth)

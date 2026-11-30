@@ -76,6 +76,13 @@ type HeadContact struct {
 // HeadIndex is the head of the site's index, which no browser reads: it holds nothing of its own.
 type HeadIndex struct{}
 
+// HeadCV is the head of the CV, the résumé as cv.pdf prints it (DESIGN.md, cv.pdf): the author's title under their
+// name, which the head's title holds, and where they are, none where the profile says nowhere.
+type HeadCV struct {
+	Subtitle []Span
+	Location *Location
+}
+
 // HeadTab is the head of one tab of a page, shown alone (Head.InTab): the description and the feeds of the page it is a
 // tab of.
 type HeadTab struct {
@@ -97,14 +104,17 @@ func (HeadPost) headKind()    {}
 func (HeadList) headKind()    {}
 func (HeadContact) headKind() {}
 func (HeadIndex) headKind()   {}
+func (HeadCV) headKind()      {}
 func (HeadTab) headKind()     {}
 func (HeadView) headKind()    {}
 
-// Subtitle is what stands beside the title where the kind of page has one: the author's title on the résumé, a
-// project's tagline, the filter on a filtered list or a filtered tab; none on any other page.
+// Subtitle is what stands beside the title where the kind of page has one: the author's title on the résumé and the
+// CV, a project's tagline, the filter on a filtered list or a filtered tab; none on any other page.
 func (head Head) Subtitle() []Span {
 	switch kind := head.Kind.(type) {
 	case HeadResume:
+		return kind.Subtitle
+	case HeadCV:
 		return kind.Subtitle
 	case HeadProject:
 		return kind.Subtitle
@@ -118,7 +128,8 @@ func (head Head) Subtitle() []Span {
 }
 
 // Description is what the page is about, for its metadata: a search engine's snippet, a link's preview where it is
-// shared. A face writes it as plain text; none where no browser reads the page (the index) or the content gives none.
+// shared. A face writes it as plain text; none where no browser reads the page (the index, the CV) or the content gives
+// none.
 func (head Head) Description() []Span {
 	switch kind := head.Kind.(type) {
 	case HeadResume:
@@ -135,13 +146,13 @@ func (head Head) Description() []Span {
 		return kind.Description
 	case HeadContact:
 		return kind.Description
-	case HeadIndex:
+	case HeadIndex, HeadCV:
 	}
 	return nil
 }
 
 // Feeds are the feeds that follow a page of the blog, each a link to a Feed by its title; none on a page no feed
-// follows, a project's or the index, or where no feed holds a post.
+// follows, a project's, the index or the CV, or where no feed holds a post.
 func (head Head) Feeds() []Link {
 	switch kind := head.Kind.(type) {
 	case HeadResume:
@@ -154,7 +165,7 @@ func (head Head) Feeds() []Link {
 		return kind.Feeds
 	case HeadView:
 		return kind.Feeds
-	case HeadProject, HeadContact, HeadIndex:
+	case HeadProject, HeadContact, HeadIndex, HeadCV:
 	}
 	return nil
 }

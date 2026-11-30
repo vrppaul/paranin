@@ -171,12 +171,13 @@ const (
 	FactsWays
 )
 
-// Experience is the author's work as one, the experience tab's (DESIGN.md, ExperienceHead and Position): its head,
-// then each role in the profile's order, newest first, then its end.
+// Experience is the author's work as one, the experience tab's (DESIGN.md, ExperienceHead and Position), or the CV's
+// roles: its head, then each role in the profile's order, newest first, then its end.
 type Experience struct {
 	Head  ExperienceHead
 	Roles []Entry
-	End   ExperienceEnd
+	// End is where the experience's reader goes next; none where the roles end the part, as on the CV
+	End *ExperienceEnd
 }
 
 // ExperienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), which a text face leaves out.
@@ -240,11 +241,11 @@ type UsedTechnology struct {
 	Used       []Span
 }
 
-// TechnologyFacts are the technologies put forward as a face that lists them among facts writes them: each labelled by
-// its name, its value how long it was used.
-func (head ExperienceHead) TechnologyFacts() []Fact {
-	facts := make([]Fact, 0, len(head.Technologies))
-	for _, used := range head.Technologies {
+// TechnologyFacts are technologies put forward as facts, as a face that lists them so writes them and the CV holds
+// them: each labelled by its name, its value how long it was used.
+func TechnologyFacts(technologies []UsedTechnology) []Fact {
+	facts := make([]Fact, 0, len(technologies))
+	for _, used := range technologies {
 		facts = append(facts, Fact{Label: used.Technology.Name, Value: used.Used})
 	}
 	return facts
@@ -365,13 +366,16 @@ type ProjectList struct {
 }
 
 // FeaturedProject is a project with a page of its own: its name, its line, its description, what it is made of, its
-// language first, and its page.
+// language first, its page, and where its code lives, which a face that serves no page of the site, as the CV, links
+// instead.
 type FeaturedProject struct {
 	Name        []Span
 	Tagline     []Span
 	Description []Span
 	Stack       []string
 	Page        Page
+	// Repository is where the project's code lives; none where the profile names no place
+	Repository *Address
 }
 
 // AuxiliaryProject is a project shown in brief: its name, its line, and its repository, where it leads.

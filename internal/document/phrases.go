@@ -20,11 +20,10 @@ func headPhrases(head Head) []string {
 	phrases := spanPhrases(nil, head.Title)
 	switch kind := head.Kind.(type) {
 	case HeadResume:
-		phrases = spanPhrases(phrases, kind.Subtitle)
-		for _, part := range kind.Location.Parts() {
-			phrases = textPhrase(phrases, part)
-		}
+		phrases = locationPhrases(spanPhrases(phrases, kind.Subtitle), kind.Location)
 		phrases = spanPhrases(phrases, head.Lead)
+	case HeadCV:
+		phrases = locationPhrases(spanPhrases(phrases, kind.Subtitle), kind.Location)
 	case HeadProject:
 		phrases = spanPhrases(phrases, kind.Subtitle)
 		phrases = spanPhrases(phrases, head.Lead)
@@ -266,6 +265,14 @@ func spanPhrases(phrases []string, spans []Span) []string {
 		case Note:
 			phrases = spanPhrases(phrases, typed.Spans)
 		}
+	}
+	return phrases
+}
+
+// locationPhrases adds each part of where the author is as a phrase of its own.
+func locationPhrases(phrases []string, location *Location) []string {
+	for _, part := range location.Parts() {
+		phrases = textPhrase(phrases, part)
 	}
 	return phrases
 }

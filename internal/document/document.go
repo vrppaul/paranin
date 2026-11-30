@@ -19,20 +19,36 @@ type Document struct {
 	Blocks []Block
 }
 
-// Location is where the author is (DESIGN.md, Pages): the city they are based in, in the site's words, and where they
-// work from, none where the profile says nowhere. Each face joins its parts with its own mark.
+// Location is where the author is (DESIGN.md, Pages): the city they are based in, as the profile names it, and where
+// they work from, none where the profile says nowhere. Each face joins its parts with its own mark.
 type Location struct {
-	BasedIn   string
+	City      string
 	WorksFrom string
 }
 
-// Parts are the words a location says, in their order: where the author is based, then where they work from; none of
-// no location, or of a part it leaves empty.
+// Parts are a location's facts, in their order: the city, then where the author works from; none of no location, or
+// of a part it leaves empty.
 func (location *Location) Parts() []string {
 	if location == nil {
 		return nil
 	}
-	return slices.DeleteFunc([]string{location.BasedIn, location.WorksFrom}, func(part string) bool { return part == "" })
+	return nonEmpty(location.City, location.WorksFrom)
+}
+
+// Said are a location's parts as a face words them: the city by the face's phrase for where the author is based, then
+// where they work from; none of no location, or of a part it leaves empty.
+func (location *Location) Said(basedIn func(city string) string) []string {
+	if location == nil {
+		return nil
+	}
+	return nonEmpty(basedIn(location.City), location.WorksFrom)
+}
+
+// nonEmpty are parts in their order, but those left empty.
+//
+//wrapper:names what a location says of its parts, its facts and its words alike
+func nonEmpty(parts ...string) []string {
+	return slices.DeleteFunc(parts, func(part string) bool { return part == "" })
 }
 
 // LatestPosts are the blog's name, the way to its list and its newest posts: a hint a text face leaves out.

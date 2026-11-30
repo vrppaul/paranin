@@ -187,13 +187,9 @@ func EmptyList() document.HeadList {
 	return document.HeadList{Subtitle: nil, Filters: nil, Description: nil, Feeds: nil}
 }
 
-// RolesAlone is an experience a test builds by hand: its roles alone, under an empty head, before an empty end.
+// RolesAlone is an experience a test builds by hand: its roles alone, under an empty head, with no end.
 func RolesAlone(roles ...document.Entry) document.Experience {
-	return document.Experience{
-		Head:  document.ExperienceHead{Line: nil, Technologies: nil, AllRoles: nil},
-		Roles: roles,
-		End:   document.ExperienceEnd{Contact: document.Contact{Title: nil, Mail: document.Mail{Address: ""}}, Profiles: nil, Projects: nil, Blog: nil},
-	}
+	return document.Experience{Head: document.ExperienceHead{Line: nil, Technologies: nil, AllRoles: nil}, Roles: roles, End: nil}
 }
 
 // LatestPost is a post out a test hands the résumé's latest posts: titled by its slug, out days before the tests' day.

@@ -1059,7 +1059,7 @@ func foldAloneResume(test *testing.T, line string) Model {
 	experience := document.Experience{
 		Head:  document.ExperienceHead{Line: textOf(line), Technologies: nil, AllRoles: nil},
 		Roles: []document.Entry{role},
-		End:   document.ExperienceEnd{Contact: document.Contact{Title: textOf("contact"), Mail: document.Mail{Address: "mira@example.test"}}, Profiles: nil, Projects: nil, Blog: nil},
+		End:   &document.ExperienceEnd{Contact: document.Contact{Title: textOf("contact"), Mail: document.Mail{Address: "mira@example.test"}}, Profiles: nil, Projects: nil, Blog: nil},
 	}
 	return handResume(test, "home", roomyWidth, tallHeight, document.Section{Title: textOf("Experience"), Name: "experience", Blocks: []document.Block{experience}})
 }

@@ -33,7 +33,8 @@ func (writer PageWriter) openingPart(composed document.Document, opening documen
 			return writer.resumeMain(head, kind, partsOf(opening.Brief, writer.today))
 		}
 		return writer.plainMain(head, kind.Subtitle, kind.Location, blocks)
-	case document.HeadList, document.HeadView, document.HeadPost, document.HeadContact, document.HeadIndex, document.HeadTab:
+	case document.HeadList, document.HeadView, document.HeadPost, document.HeadContact, document.HeadIndex, document.HeadCV,
+		document.HeadTab:
 	}
 	return writer.plainMain(head, head.Subtitle(), nil, blocks)
 }
@@ -58,11 +59,11 @@ func partsOf(briefed *document.Briefed, today time.Time) resumeParts {
 	}
 }
 
-// placeLine is where the author is, its parts in one line, the line's dot between two. It is joined here, not in a
-// template's loop, where templ writes a space before each part.
-func placeLine(location *document.Location) templ.Component {
+// placeLine is where the author is, its parts in one line as the page's words say them, the line's dot between two. It
+// is joined here, not in a template's loop, where templ writes a space before each part.
+func (writer PageWriter) placeLine(location *document.Location) templ.Component {
 	parts := []templ.Component{}
-	for index, part := range location.Parts() {
+	for index, part := range location.Said(writer.frame.Words.BasedIn.Fill) {
 		if index > 0 {
 			parts = append(parts, text(dot))
 		}

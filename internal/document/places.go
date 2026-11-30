@@ -51,7 +51,7 @@ func PlacesOf(composed Document) []Place {
 		return slices.Concat(headingPlaces(head.Page, composed.Blocks), partPlaces(kind.Place), versionPlaces(kind.Version), languagePlaces(kind.Languages))
 	case HeadList:
 		return listPlaces(kind, composed.Blocks)
-	case HeadResume, HeadProject, HeadContact, HeadIndex, HeadTab, HeadView:
+	case HeadResume, HeadProject, HeadContact, HeadIndex, HeadCV, HeadTab, HeadView:
 	}
 	return nil
 }

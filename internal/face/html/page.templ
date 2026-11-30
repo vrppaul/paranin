@@ -408,7 +408,7 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 			}
 			if len(resume.Location.Parts()) > 0 {
 				<p class="place">
-					@placeLine(resume.Location)
+					@writer.placeLine(resume.Location)
 				</p>
 			}
 		</div>
@@ -676,7 +676,7 @@ templ (writer PageWriter) head(head document.Head, subtitle []document.Span, loc
 				if len(subtitle) > 0 && len(location.Parts()) > 0 {
 					@text(dot)
 				}
-				@placeLine(location)
+				@writer.placeLine(location)
 			</p>
 		}
 		if len(head.Lead) > 0 {
@@ -761,7 +761,7 @@ templ linkHere(name string, words templ.Component) {
 }
 
 // experience is the experience tab's body on a grid of its own (DESIGN.md, Layout): its head, where it holds anything,
-// then each role as a row of the grid, newest first, then its end.
+// then each role as a row of the grid, newest first, then its end, where it has one.
 templ (writer PageWriter) experience(experience document.Experience, depth int) {
 	<div class="experience">
 		if len(experience.Head.Line) > 0 || len(experience.Head.Technologies) > 0 {
@@ -770,7 +770,9 @@ templ (writer PageWriter) experience(experience document.Experience, depth int) 
 		for _, role := range experience.Roles {
 			@writer.position(role, depth)
 		}
-		@writer.experienceEnd(experience.End, depth)
+		if experience.End != nil {
+			@writer.experienceEnd(*experience.End, depth)
+		}
 	</div>
 }
 

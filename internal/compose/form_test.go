@@ -116,6 +116,55 @@ func TestTheSalaryHintNamesTheOffersPeriod(test *testing.T) {
 	}
 }
 
+// A letter's lines answer each question the form asks with what the letter holds of it, the salary in the currency
+// chosen, and a question skipped with nothing.
+func TestALettersLinesAnswerEachQuestion(test *testing.T) {
+	form := formOfTheFixtures(test)
+	fields := letter.Fields{
+		Source: letter.SourceWeb, Mail: "mira@example.test", Name: "", About: form.Offer.SalaryAbout,
+		Salary: strconv.Itoa(form.Offer.Brackets[0].Low), Currency: form.Offer.Currencies[0], Message: "Hello there.",
+	}
+	read, problems := letter.Read(fields, form.Offer)
+	if len(problems) > 0 {
+		test.Fatalf("the letter %+v has the problems %+v, want none", fields, problems)
+	}
+	answers := map[letter.Field]string{}
+	for _, line := range form.Lines(read) {
+		answers[line.Field] = line.Answer
+	}
+	cases := []struct {
+		name  string
+		field letter.Field
+		holds string
+	}{
+		{name: "the mail", field: letter.FieldMail, holds: fields.Mail},
+		{name: "the name skipped", field: letter.FieldName, holds: ""},
+		{name: "what it is about", field: letter.FieldAbout, holds: fields.About},
+		{name: "the salary's currency", field: letter.FieldSalary, holds: fields.Currency},
+		{name: "the message", field: letter.FieldMessage, holds: fields.Message},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			answer, isAnswered := answers[testCase.field]
+			if !isAnswered || !strings.Contains(answer, testCase.holds) || (testCase.holds == "") != (answer == "") {
+				test.Errorf("the line of %v answers %q (a line: %t), want one holding %q", testCase.field, answer, isAnswered, testCase.holds)
+			}
+		})
+	}
+}
+
+// A letter about anything but what the salary is asked of has no line of the salary, which the form never asked it.
+func TestALetterNotAskedTheSalaryHasNoSalaryLine(test *testing.T) {
+	form := formOfTheFixtures(test)
+	other := slices.DeleteFunc(slices.Clone(form.Offer.About), func(about string) bool { return about == form.Offer.SalaryAbout })
+	read, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", About: other[0], Message: "Hello."}, form.Offer)
+	for _, line := range form.Lines(read) {
+		if line.Field == letter.FieldSalary {
+			test.Errorf("a letter about %q has the salary's line %+v, want none", other[0], line)
+		}
+	}
+}
+
 // linksTo is whether spans hold a link to a target.
 func linksTo(spans []document.Span, target document.Target) bool {
 	for _, span := range spans {

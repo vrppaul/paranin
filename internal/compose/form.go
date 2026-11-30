@@ -72,6 +72,8 @@ type Question struct {
 
 // Form is what a face asks a hirer, as the profile and the letter make it. The words round it are the frame's.
 type Form struct {
+	// To is the author's mail, where a letter goes
+	To document.Mail
 	// Questions are in the order the letter reads its fields
 	Questions []Question
 	// NotSent is what is said where the letter did not go, naming the author's mail, which always works
@@ -92,11 +94,64 @@ func (form Form) Says(problem letter.Problem) (string, bool) {
 	return "", false
 }
 
+// Line is a question answered, as a letter's header writes it: the field it asked, its label and the answer, empty
+// where the question was skipped.
+type Line struct {
+	Field  letter.Field
+	Label  string
+	Answer string
+}
+
+// Lines are a letter's answers to the questions the form asked it, in their order, each choice by its label: the salary
+// is asked only of a letter about what it is asked of.
+func (form Form) Lines(sent letter.Letter) []Line {
+	lines := make([]Line, 0, len(form.Questions))
+	for _, question := range form.Questions {
+		if salary, isSalary := question.Answer.(SalaryAnswer); isSalary && sent.About() != salary.AskedOf {
+			continue
+		}
+		lines = append(lines, Line{Field: question.Field, Label: question.Label, Answer: answerOf(question, sent)})
+	}
+	return lines
+}
+
+// What stands between the parts of a salary answered: its bracket, the word before its currency and the currency
+const answerSpace = " "
+
+// answerOf is what a letter answers a question with, empty where it answers nothing.
+func answerOf(question Question, sent letter.Letter) string {
+	switch answer := question.Answer.(type) {
+	case LineAnswer, MessageAnswer:
+		return sent.TextOf(question.Field)
+	case ChoiceAnswer:
+		return labelOf(answer.Choices, sent.TextOf(question.Field))
+	case SalaryAnswer:
+		salary, isAsked := sent.Salary()
+		if !isAsked {
+			return ""
+		}
+		bracket := labelOf(answer.Brackets, strconv.Itoa(salary.Low))
+		return bracket + answerSpace + answer.Currency.Label + answerSpace + labelOf(answer.Currency.Choices, salary.Currency)
+	}
+	return ""
+}
+
+// labelOf is the label of the choice of a value, empty where none has it, as a value left empty.
+func labelOf(choices []Choice, value string) string {
+	for _, choice := range choices {
+		if choice.Value == value {
+			return choice.Label
+		}
+	}
+	return ""
+}
+
 // formOf is the form of a profile in a language's words.
 func formOf(profile content.Profile, siteWords words.Words) Form {
 	offer := letter.OfferOf(profile.Contact)
 	mail := profile.Person.Email
 	return Form{
+		To:        document.Mail{Address: mail},
 		Questions: questionsOf(offer, siteWords),
 		NotSent:   spansAround(siteWords.FormNotSent, document.Mail{Address: mail}, mail),
 		Offer:     offer,

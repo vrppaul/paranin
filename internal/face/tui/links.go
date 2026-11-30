@@ -88,8 +88,8 @@ func linkedTab(linked linkedLines) laidTab {
 	return laid
 }
 
-// stackedLinks are lines and their links above others and theirs, a row of nothing between where there are lines on
-// both sides, as stacked parts them.
+// stackedLinks are lines and their links above others and theirs, a blank row between the two where both hold lines,
+// as stacked parts them.
 func stackedLinks(above, below linkedLines) linkedLines {
 	lines := stacked(above.lines, below.lines)
 	shift := len(lines) - len(below.lines)

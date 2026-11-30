@@ -62,8 +62,8 @@ func unmarked(lines []line) laidForm {
 	return laidForm{lines: lines, focus: groundRow{line: 0, columns: columnSpan{start: 0, end: 0}}, caret: spot{line: 0, column: 0}, typing: false}
 }
 
-// followedBy is a form's lines with a part after them, a row of nothing between where there are lines on both sides,
-// as stacked parts them.
+// followedBy is a form's lines with a part after them, a blank row between the two where both hold lines, as stacked
+// parts them.
 func (laid laidForm) followedBy(part laidForm) laidForm {
 	if len(laid.lines) == 0 || len(part.lines) == 0 {
 		return laid.joinedWith(part)
@@ -298,16 +298,16 @@ func wrappedRows(text string, width int) []string {
 func brokenRows(paragraph string, width int) []string {
 	rows, row, used := []string{}, "", 0
 	for rest := paragraph; rest != ""; {
-		letter, letterWidth := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
-		rest = rest[len(letter):]
-		if used > 0 && used+letterWidth > width {
+		cluster, clusterWidth := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
+		rest = rest[len(cluster):]
+		if used > 0 && used+clusterWidth > width {
 			kept, carried := row, ""
 			if cut := strings.LastIndex(row, space); cut >= 0 {
 				kept, carried = row[:cut+len(space)], row[cut+len(space):]
 			}
 			rows, row, used = append(rows, kept), carried, textWidth(carried)
 		}
-		row, used = row+letter, used+letterWidth
+		row, used = row+cluster, used+clusterWidth
 	}
 	return append(rows, row)
 }

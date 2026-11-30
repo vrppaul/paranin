@@ -220,7 +220,7 @@ func linesAlone(lines []line) laidTab {
 	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil}
 }
 
-// stacked is lines above others, a row of nothing between where there are lines on both sides.
+// stacked is lines above others, a blank row between the two where both hold lines.
 func stacked(above, below []line) []line {
 	if len(above) == 0 || len(below) == 0 {
 		return slices.Concat(above, below)

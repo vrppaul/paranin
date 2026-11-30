@@ -687,8 +687,8 @@ type seenLatestPost struct {
 
 // The résumé's first screen ends with the blog's latest posts out in the site's language as its reader reads the site,
 // three at most, newest first, each by its day and its title alone, after the blog's name and the way to its list:
-// never a draft, an unlisted post or one that comes later than its reader; none where no post is out (DESIGN.md,
-// LatestPosts).
+// never a draft, an unlisted post or one that comes later than its reader; and the experience ends with the blog
+// (DESIGN.md, LatestPosts).
 func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: content.StatusPublished, published: earliest, tags: "reading"},
@@ -698,46 +698,45 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 		{slug: "drafted", id: 7, status: content.StatusDraft, published: later, tags: ""},
 		{slug: "coming", id: 8, status: content.StatusPublished, published: afterTheDay, tags: ""},
 	}
-	// a day before the fixture's post comes out, when no post is out yet
-	const beforeAnyPost = "2026-01-01T00:00+00:00"
-	cases := []struct {
-		name     string
-		snapshot *content.Snapshot
-		reader   Audience
-		want     *seenLatest
-	}{
-		{
-			name: "the three latest of the posts out", snapshot: withPostsAndSeries(test, posts, nil), reader: publicOnTheDay(),
-			want: &seenLatest{
-				list: document.PageOf(document.PageBlog),
-				posts: []seenLatestPost{
-					{out: "2026-11-21T09:00:00+01:00", title: "newest", page: document.PostPage("newest")},
-					{out: "2026-11-10T09:00:00+01:00", title: fixturePostTitle, page: document.PostPage(fixturePostSlug)},
-					{out: "2026-11-02T09:00:00+01:00", title: "second", page: document.PostPage("second")},
-				},
-			},
+	want := seenLatest{
+		list: document.PageOf(document.PageBlog),
+		posts: []seenLatestPost{
+			{out: "2026-11-21T09:00:00+01:00", title: "newest", page: document.PostPage("newest")},
+			{out: "2026-11-10T09:00:00+01:00", title: fixturePostTitle, page: document.PostPage(fixturePostSlug)},
+			{out: "2026-11-02T09:00:00+01:00", title: "second", page: document.PostPage("second")},
 		},
-		{name: "none where no post is out", snapshot: fixtures.LoadedContent(test), reader: Audience{At: fixtures.MomentOf(test, beforeAnyPost), Drafts: false}, want: nil},
 	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), testCase.reader).Pages), document.PageOf(document.PageResume))
-			if got := seenLatestOf(fixtures.KindOf[document.HeadResume](test, resume.Head).Latest); !reflect.DeepEqual(got, testCase.want) {
-				test.Errorf("the first screen's latest posts = %+v, want %+v", got, testCase.want)
-			}
-			if endsWithBlog := experienceOf(test, resume).End.Blog != nil; endsWithBlog != (testCase.want != nil) {
-				test.Errorf("the experience ends with a blog = %t, want %t where the first screen's latest posts are %+v", endsWithBlog, testCase.want != nil, testCase.want)
-			}
-		})
+	resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), publicOnTheDay()).Pages), document.PageOf(document.PageResume))
+	latest := fixtures.KindOf[document.HeadResume](test, resume.Head).Latest
+	if latest == nil {
+		test.Fatalf("the first screen ends with no latest posts, want %+v", want)
+	}
+	if got := seenLatestOf(*latest); !reflect.DeepEqual(got, want) {
+		test.Errorf("the first screen's latest posts = %+v, want %+v", got, want)
+	}
+	if experienceOf(test, resume).End.Blog == nil {
+		test.Errorf("the experience ends with no blog, want it to end with the latest posts %+v", want)
 	}
 }
 
-// seenLatestOf are the latest posts the résumé ends with as a test reads them, none where it ends with none.
-func seenLatestOf(latest *document.LatestPosts) *seenLatest {
-	if latest == nil {
-		return nil
+// Where no post is out as its reader reads the site, neither the résumé's first screen nor its experience ends with the
+// blog (DESIGN.md, LatestPosts).
+func TestTheResumeEndsWithNoBlogWhereNoPostIsOut(test *testing.T) {
+	// a day before the fixture's post comes out, when no post is out yet
+	const beforeAnyPost = "2026-01-01T00:00+00:00"
+	reader := Audience{At: fixtures.MomentOf(test, beforeAnyPost), Drafts: false}
+	resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), reader).Pages), document.PageOf(document.PageResume))
+	if latest := fixtures.KindOf[document.HeadResume](test, resume.Head).Latest; latest != nil {
+		test.Errorf("the first screen's latest posts = %+v, want none", seenLatestOf(*latest))
 	}
-	seen := &seenLatest{list: latest.All.Target, posts: []seenLatestPost{}}
+	if blog := experienceOf(test, resume).End.Blog; blog != nil {
+		test.Errorf("the experience ends with the blog %+v, want none", blog)
+	}
+}
+
+// seenLatestOf are the latest posts the résumé ends with as a test reads them.
+func seenLatestOf(latest document.LatestPosts) seenLatest {
+	seen := seenLatest{list: latest.All.Target, posts: []seenLatestPost{}}
 	for _, post := range latest.Posts {
 		seen.posts = append(seen.posts, seenLatestPost{out: post.Out.Published.Format(time.RFC3339), title: document.PlainText(post.Title), page: post.Out.Page})
 	}

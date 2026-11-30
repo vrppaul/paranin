@@ -151,15 +151,16 @@ func formOf(request *http.Request) (postedForm, error) {
 // errNoForm is a letter's body of a kind no browser posts a form as.
 var errNoForm = errors.New("a letter's body is no form")
 
-// posted is a letter posted and what came of it: one filling the trap answered as sent, with nothing of it read, and
-// kept nowhere; one whose body ran past the bound refused, as it holds a message too long whatever the rest of it says;
-// any other handed to the inbox against the offer of the release served, and as the inbox answers.
+// posted is a letter posted and what came of it: one filling the trap answered as sent, as its fields read, and kept
+// nowhere; one whose body ran past the bound refused, as it holds a message too long whatever the rest of it says; any
+// other handed to the inbox against the offer of the release served, and as the inbox answers.
 func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
 	fields := fieldsOf(form.fields)
 	switch {
 	case form.fields.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
-		return postedLetter{fields: fields, outcome: inbox.Sent{Letter: letter.Letter{}}}
+		written, _ := letter.Read(fields, drawn.offer)
+		return postedLetter{fields: fields, outcome: inbox.Sent{Letter: written}}
 	case form.pastBound:
 		tooLong := letter.Problems{{Field: letter.FieldMessage, Kind: letter.TooLong}}
 		return postedLetter{fields: fields, outcome: inbox.Refused{Problems: tooLong}}

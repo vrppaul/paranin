@@ -256,15 +256,29 @@ func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
 	}
 }
 
-// A letter that fills the trap a bot fills is answered as sent, and reaches no inbox.
+// A letter that fills the trap a bot fills is answered as sent, as its fields read, and reaches no inbox.
 func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
 	letters := &fakeInbox{refusal: nil, taken: nil}
 	fields := goodFields()
 	fields.Set(letter.TrapName, "https://spam.example")
-	response := post(letterServer(test, letters, false), letterRequest{fields: fields, accept: jsonType})
-	if response.Code != http.StatusOK || len(letters.taken) != 0 {
-		test.Errorf("a letter in the trap = %d, the inbox taking %d; want %d and none", response.Code, len(letters.taken), http.StatusOK)
+	response := post(letterServer(test, letters, false), letterRequest{fields: fields, accept: browserAcceptForm})
+	answeredAt := sentMails(test, response.Body.String())
+	if response.Code != http.StatusOK || !slices.Equal(answeredAt, []string{goodMail}) || len(letters.taken) != 0 {
+		test.Errorf("a letter in the trap = %d, said answered at %q, the inbox taking %d; want %d, %q and none",
+			response.Code, answeredAt, len(letters.taken), http.StatusOK, goodMail)
 	}
+}
+
+// sentMails are the mails a contact page says a letter sent is answered at.
+func sentMails(test *testing.T, body string) []string {
+	test.Helper()
+	mails := []string{}
+	for _, part := range elementsNamed(parsedPage(test, body), "span") {
+		if attributeOf(part, "data-part") == "sent-mail" && part.FirstChild != nil {
+			mails = append(mails, part.FirstChild.Data)
+		}
+	}
+	return mails
 }
 
 // A letter is refused before it is read where a browser says it comes from another site, or its body is no form a

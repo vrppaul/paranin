@@ -112,11 +112,12 @@ func fixtureServer() (*web.Server, error) {
 	return server, nil
 }
 
-// noLetters answers every letter as sent and keeps none: the pages drawn are only read.
+// noLetters answers every letter as sent, as its fields read, and keeps none: the pages drawn are only read.
 type noLetters struct{}
 
-func (noLetters) Receive(context.Context, letter.Fields, letter.Offer, netip.Addr) inbox.Outcome {
-	return inbox.Sent{Letter: letter.Letter{}}
+func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, _ netip.Addr) inbox.Outcome {
+	written, _ := letter.Read(fields, offer)
+	return inbox.Sent{Letter: written}
 }
 
 // writePage writes the body of the answer for the path to the file, in the folder opened as a root.

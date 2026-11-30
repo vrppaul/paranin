@@ -26,7 +26,6 @@ import (
 	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
-	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -115,9 +114,9 @@ func fixtureServer() (*web.Server, error) {
 // noLetters answers every letter as sent, as its fields read, and keeps none: the pages drawn are only read.
 type noLetters struct{}
 
-func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, _ netip.Addr) inbox.Outcome {
+func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, _ netip.Addr) letter.Outcome {
 	written, _ := letter.Read(fields, offer)
-	return inbox.Sent{Letter: written}
+	return letter.Sent{Letter: written}
 }
 
 // writePage writes the body of the answer for the path to the file, in the folder opened as a root.

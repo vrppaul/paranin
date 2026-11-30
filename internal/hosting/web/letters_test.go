@@ -16,7 +16,6 @@ import (
 	"golang.org/x/net/html"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
-	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -55,22 +54,22 @@ type takenLetter struct {
 }
 
 // fakeInbox reads each letter handed it as the inbox does, refusing one with problems, and takes every other, answering
-// each as not taken for the same reason where it has one, and as sent where it has none.
+// each as not sent for the same reason where it has one, and as sent where it has none.
 type fakeInbox struct {
 	refusal *letter.NotTaken
 	taken   []takenLetter
 }
 
-func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) inbox.Outcome {
+func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
 	written, problems := letter.Read(fields, offer)
 	if len(problems) > 0 {
-		return inbox.Refused{Problems: problems}
+		return letter.Refused{Problems: problems}
 	}
 	fake.taken = append(fake.taken, takenLetter{written: written, client: client})
 	if fake.refusal != nil {
-		return inbox.NotTaken{Reason: *fake.refusal}
+		return letter.NotSent{Reason: *fake.refusal}
 	}
-	return inbox.Sent{Letter: written}
+	return letter.Sent{Letter: written}
 }
 
 // letterServer is a server of the fixture content that hands its letters to an inbox, trusting a proxy's word for the

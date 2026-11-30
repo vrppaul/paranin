@@ -63,52 +63,25 @@ func (inbox *Inbox) Adapters() []string {
 	return slices.Clone(inbox.names)
 }
 
-// Outcome is what came of a letter a hirer wrote, which a host answers them by: sent, refused for its problems, or not
-// taken for a reason. A letter kept is sent, whatever comes of its delivery.
-//
-//sumtype:decl
-type Outcome interface {
-	outcome()
-}
-
-// Sent is a letter kept, which the adapters deliver.
-type Sent struct {
-	Letter letter.Letter
-}
-
-// Refused is a letter with problems, which its writer mends.
-type Refused struct {
-	Problems letter.Problems
-}
-
-// NotTaken is a letter that reads and was not kept, and why.
-type NotTaken struct {
-	Reason letter.NotTaken
-}
-
-func (Sent) outcome()     {}
-func (Refused) outcome()  {}
-func (NotTaken) outcome() {}
-
 // Receive reads a letter a client wrote against the offer and takes it: refused where it has problems, else sent or
-// not taken as the inbox takes it.
-func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) Outcome {
+// not sent as the inbox takes it.
+func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
 	written, problems := letter.Read(fields, offer)
 	if len(problems) > 0 {
-		return Refused{Problems: problems}
+		return letter.Refused{Problems: problems}
 	}
 	return inbox.take(ctx, written, client)
 }
 
-// take keeps a letter Read made from a client, once the client is within its rate: sent where it is kept, not taken
+// take keeps a letter Read made from a client, once the client is within its rate: sent where it is kept, not sent
 // otherwise, the fault under it logged. A letter the client had kept within the window is answered as sent, not kept
 // again; only a letter kept counts to the rate. The client is the address the host trusts; an IPv6 one counts by its
 // /64.
-func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address netip.Addr) Outcome {
+func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address netip.Addr) letter.Outcome {
 	encoded, err := json.Marshal(incoming)
 	if err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.Any(keyError, err))
-		return NotTaken{Reason: letter.NotKept}
+		return letter.NotSent{Reason: letter.NotKept}
 	}
 	client := clientOf(address)
 	inbox.taking.Lock()
@@ -117,21 +90,21 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 	inbox.recent.forget(now)
 	if inbox.recent.isResent(client, string(encoded)) {
 		inbox.logger.InfoContext(ctx, "a letter sent again was answered as kept", slog.Int(keySize, sizeOf(incoming)))
-		return Sent{Letter: incoming}
+		return letter.Sent{Letter: incoming}
 	}
 	if inbox.recent.isFull(client) {
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
-		return NotTaken{Reason: letter.TooMany}
+		return letter.NotSent{Reason: letter.TooMany}
 	}
 	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names)}
 	if err := inbox.keepAndQueue(kept); err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.String(keyID, kept.ID), slog.Any(keyError, err))
-		return NotTaken{Reason: letter.NotKept}
+		return letter.NotSent{Reason: letter.NotKept}
 	}
 	inbox.recent.add(client, string(encoded), now)
 	inbox.logger.InfoContext(ctx, "a letter was kept",
 		slog.String(keyID, kept.ID), slog.String(keySource, string(incoming.Source())), slog.Int(keySize, sizeOf(incoming)))
-	return Sent{Letter: incoming}
+	return letter.Sent{Letter: incoming}
 }
 
 // sizeOf is how many bytes the text of a letter holds.

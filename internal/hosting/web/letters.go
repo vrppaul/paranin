@@ -15,7 +15,6 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/face/html/clientdata"
-	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -23,7 +22,7 @@ import (
 // LetterTaker reads a letter written on the page against the offer and takes it from the client it came from, saying
 // what came of it. The inbox is one.
 type LetterTaker interface {
-	Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) inbox.Outcome
+	Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome
 }
 
 // The most of a letter's body read, twice the most a letter that reads takes as a browser posts it, each byte past
@@ -62,13 +61,13 @@ func notTakenStatuses() map[letter.NotTaken]int {
 }
 
 // statusOf is the status a letter posted is answered with, by what came of it.
-func statusOf(outcome inbox.Outcome) int {
+func statusOf(outcome letter.Outcome) int {
 	switch typed := outcome.(type) {
-	case inbox.Sent:
+	case letter.Sent:
 		return http.StatusOK
-	case inbox.Refused:
+	case letter.Refused:
 		return http.StatusUnprocessableEntity
-	case inbox.NotTaken:
+	case letter.NotSent:
 		return notTakenStatuses()[typed.Reason]
 	}
 	return http.StatusInternalServerError
@@ -77,7 +76,7 @@ func statusOf(outcome inbox.Outcome) int {
 // postedLetter is a letter posted: its fields as the reader posted them, and what came of it.
 type postedLetter struct {
 	fields  letter.Fields
-	outcome inbox.Outcome
+	outcome letter.Outcome
 }
 
 // takeLetter reads a letter posted to the contact page, hands it to the inbox where it reads, and answers with what
@@ -109,11 +108,11 @@ func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer
 // it was written on; refused, its problems said; not sent, its answers kept.
 func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.FormState {
 	switch typed := posted.outcome.(type) {
-	case inbox.Sent:
+	case letter.Sent:
 		return html.FormSent{Letter: typed.Letter, Back: drawn.wayBack(request)}
-	case inbox.Refused:
+	case letter.Refused:
 		return html.FormRefused{Fields: posted.fields, Problems: typed.Problems}
-	case inbox.NotTaken:
+	case letter.NotSent:
 		return html.FormNotSent{Fields: posted.fields, Reason: typed.Reason}
 	}
 	return html.FormAsked{}
@@ -160,10 +159,10 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 	case form.fields.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
 		written, _ := letter.Read(fields, drawn.offer)
-		return postedLetter{fields: fields, outcome: inbox.Sent{Letter: written}}
+		return postedLetter{fields: fields, outcome: letter.Sent{Letter: written}}
 	case form.pastBound:
 		tooLong := letter.Problems{{Field: letter.FieldMessage, Kind: letter.TooLong}}
-		return postedLetter{fields: fields, outcome: inbox.Refused{Problems: tooLong}}
+		return postedLetter{fields: fields, outcome: letter.Refused{Problems: tooLong}}
 	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
 	return postedLetter{fields: fields, outcome: outcome}
@@ -216,15 +215,15 @@ func letterFormats() []negotiable[letterFormat] {
 
 // jsonAnswer is the answer to a letter the page's script reads: nothing of one sent, each problem of one refused by its
 // field and its kind, and why one was not taken.
-func jsonAnswer(outcome inbox.Outcome) answer {
+func jsonAnswer(outcome letter.Outcome) answer {
 	answered := clientdata.LetterAnswer{Problems: nil, Reason: ""}
 	switch typed := outcome.(type) {
-	case inbox.Sent:
-	case inbox.Refused:
+	case letter.Sent:
+	case letter.Refused:
 		for _, problem := range typed.Problems {
 			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
 		}
-	case inbox.NotTaken:
+	case letter.NotSent:
 		answered.Reason = typed.Reason.Name()
 	}
 	// strings and a slice of them, which JSON always encodes

@@ -145,8 +145,8 @@ func fieldsNumbered(number int) letter.Fields {
 }
 
 // isSent is whether a letter came out sent.
-func isSent(outcome Outcome) bool {
-	_, sent := outcome.(Sent)
+func isSent(outcome letter.Outcome) bool {
+	_, sent := outcome.(letter.Sent)
 	return sent
 }
 
@@ -240,8 +240,8 @@ func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 			}
 		}
 		got := inbox.Receive(context.Background(), fieldsNumbered(clientLetters), offerOf(test), client)
-		tooMany := NotTaken{Reason: letter.TooMany}
-		if kept := keptLettersOf(test, path); got != Outcome(tooMany) || len(kept) != clientLetters {
+		tooMany := letter.NotSent{Reason: letter.TooMany}
+		if kept := keptLettersOf(test, path); got != letter.Outcome(tooMany) || len(kept) != clientLetters {
 			test.Errorf("Receive over the rate = %+v, the file holding %d letters; want %+v and %d letters", got, len(kept), tooMany, clientLetters)
 		}
 	})
@@ -376,10 +376,10 @@ func TestALetterReceivedComesOutSentAsReadOrRefusedByItsProblems(test *testing.T
 	cases := []struct {
 		name   string
 		fields letter.Fields
-		want   Outcome
+		want   letter.Outcome
 	}{
-		{name: "a letter that reads", fields: fieldsOfARole(), want: Sent{Letter: letterOf(test, fieldsOfARole())}},
-		{name: "a letter with problems", fields: badMail, want: Refused{Problems: mailProblems}},
+		{name: "a letter that reads", fields: fieldsOfARole(), want: letter.Sent{Letter: letterOf(test, fieldsOfARole())}},
+		{name: "a letter with problems", fields: badMail, want: letter.Refused{Problems: mailProblems}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -417,8 +417,8 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 				synctest.Wait()
 				stop()
 				<-ended
-				notKept := NotTaken{Reason: letter.NotKept}
-				if got != Outcome(notKept) || len(adapter.attemptTimes()) != 0 {
+				notKept := letter.NotSent{Reason: letter.NotKept}
+				if got != letter.Outcome(notKept) || len(adapter.attemptTimes()) != 0 {
 					test.Errorf("Receive = %+v after %d attempts; want %+v and no attempt", got, len(adapter.attemptTimes()), notKept)
 				}
 			})
@@ -618,8 +618,8 @@ func TestALetterNotKeptCostsNoRate(test *testing.T) {
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters + 1 {
-			notKept := NotTaken{Reason: letter.NotKept}
-			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); got != Outcome(notKept) {
+			notKept := letter.NotSent{Reason: letter.NotKept}
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); got != letter.Outcome(notKept) {
 				test.Fatalf("Receive of the letter %d = %+v, want %+v", number, got, notKept)
 			}
 		}
@@ -688,7 +688,7 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 				}
 				time.Sleep(testCase.wait)
 				got := inbox.Receive(context.Background(), fieldsNumbered(len(testCase.earlier)), offerOf(test), netip.MustParseAddr(testCase.last))
-				if isSent(got) != testCase.want || (!testCase.want && got != Outcome(NotTaken{Reason: letter.TooMany})) {
+				if isSent(got) != testCase.want || (!testCase.want && got != letter.Outcome(letter.NotSent{Reason: letter.TooMany})) {
 					test.Errorf("Receive from %s after %v = %+v; want it sent: %t, else too many", testCase.last, testCase.earlier, got, testCase.want)
 				}
 			})

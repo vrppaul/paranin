@@ -189,6 +189,33 @@ type Problem struct {
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
 type Problems []Problem
 
+// Outcome is what came of a letter a hirer wrote, which an inbox says and a host or a face answers them by: sent,
+// refused for its problems, or not sent for a reason. A letter kept is sent, whatever comes of its delivery.
+//
+//sumtype:decl
+type Outcome interface {
+	outcome()
+}
+
+// Sent is a letter kept, which the adapters deliver.
+type Sent struct {
+	Letter Letter
+}
+
+// Refused is a letter with problems, which its writer mends.
+type Refused struct {
+	Problems Problems
+}
+
+// NotSent is a letter that reads and was not kept, and why.
+type NotSent struct {
+	Reason NotTaken
+}
+
+func (Sent) outcome()    {}
+func (Refused) outcome() {}
+func (NotSent) outcome() {}
+
 // Bracket is one step of the salary offered: a Salary's low and high ends, a zero high end being open as Salary says.
 type Bracket struct {
 	Low  int

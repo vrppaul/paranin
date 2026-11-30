@@ -308,7 +308,7 @@ and web routes.
   parts (their role), a place (where the author lives, the city as the profile
   names it, each face wording it in its own words), a description, the feeds a
   reader handed the site's address finds, and the blog's latest posts. The CV's
-  head (`HeadCV`, the owner's word for the CV) holds the role and the place
+  head (`HeadCV`) holds the role and the place
   alone, as the sheet prints them under the name: the CV's own kind, so no
   kind holds the greeting, the feeds and the latest posts it would leave empty.
   It is a page of no address until one serves `cv.pdf`. A project's holds its
@@ -629,13 +629,14 @@ and web routes.
   text, code and a gap (`[text]`, still to fill) are leaves. A gap may sit
   inside a highlight, as the profile has it. The profile's marks and a post's
   markdown become the same spans.
-- **Parts** are words that stand as wholes one after another (`Parts`, the
-  owner's word on the title, 2026-11-30): the author's title, what a project
-  is made of, what tells about it, a role's technologies. Each face writes
-  them with its own mark between two, by one routine of its own, and breaks
-  a line only after a mark, never opening one; inside a part only where it
-  is wider than its line, its mark kept on its last word. The mark is the
-  face's; plain text, a record's or a fault's, writes `PartMark`.
+- **Parts** are words that stand as wholes one after another (`Parts`): the
+  author's title, what a project is made of, what tells about it, a role's
+  technologies. Each face writes them with its own mark between two, by one
+  routine of its own, and breaks a line only after a mark, never opening
+  one; inside a part only where it is wider than its line, its mark kept on
+  its last word. The role breaks only between its parts (owner, 2026-11-30).
+  The mark is the face's; plain text, a record's or a fault's, writes
+  `PartMark`.
 - **A block of code is runs of kinds of word** (amended 2026-11-23): its
   text whole in runs, each one kind of a closed set, a keyword, a string, a
   number, a function's name, a type, a builtin, an operator, a variable, a

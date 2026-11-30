@@ -912,10 +912,10 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   held to its measure.
 - The résumé's opening as the page's: the headline's two kinds of work links to their tabs, the place with where he
   works from, and LatestPosts under the career line, its small Tiles framed as tmux's panes (owner, 2026-11-26). Its
-  links lead inside the TUI as the list's do: j and k go from link to link, the headline's two, `all posts`, then the
-  tiles; the link chosen as on the list; Enter or a click follows it, a tab's link to its tab, a tile to its post in
-  the blog's session, `all posts` to the list. The opening stands at its top, the name in sight, until a key moves to
-  a link (owner, 2026-11-27).
+  links lead inside the TUI as the list's do: j and k go from link to link, the headline's two, the primary button
+  beside them (not approved), `all posts`, then the tiles; the link chosen as on the list; Enter or a click follows
+  it, a tab's link to its tab, the button to the Form, a tile to its post in the blog's session, `all posts` to the
+  list. The opening stands at its top, the name in sight, until a key moves to a link (owner, 2026-11-27).
 - The list: BLOG in the title font, as the page's; the groups' names in a column, 22 cells wide, 18 under 132, the
   year in the title font in the gradient,
   staying in sight at the top while its tiles scroll; under 100 cells the name stands over its tiles as one line in the

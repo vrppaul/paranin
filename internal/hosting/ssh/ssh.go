@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"net/netip"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -62,6 +63,8 @@ type Settings struct {
 	OpeningTimeout time.Duration
 	IdleTimeout    time.Duration
 	MaxTimeout     time.Duration
+	// Letters take the letters written in a session's form, the inbox the web's form writes to
+	Letters tui.LetterTaker
 }
 
 // Server serves the TUI to each session with a terminal.
@@ -69,10 +72,11 @@ type Server struct {
 	server *charmssh.Server
 }
 
-// sessions open each session's TUI on what the current release draws.
+// sessions open each session's TUI on what the current release draws, its form writing to the letters.
 type sessions struct {
-	logger *slog.Logger
-	drawn  *release.Drawing[*tui.Holdings]
+	logger  *slog.Logger
+	drawn   *release.Drawing[*tui.Holdings]
+	letters tui.LetterTaker
 }
 
 // guard logs each session and ends one that panics, leaving the server up.
@@ -82,7 +86,7 @@ type guard struct {
 
 // New returns a server of the site the store serves. It registers its drawing on the store, which must not be open yet.
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
-	opening := sessions{logger: logger, drawn: release.Register(store, draw)}
+	opening := sessions{logger: logger, drawn: release.Register(store, draw), letters: settings.Letters}
 	watching := guard{logger: logger}
 	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the refusal of a
 	// session with no terminal, the TUI.
@@ -140,16 +144,26 @@ func draw(composition *release.Composition) *tui.Holdings {
 	return tui.HoldingsOf(tui.Drawing{Documents: documents, Frames: site.Frames(), Site: site.Addresses})
 }
 
-// open starts a session's TUI at the terminal's size, on the page its user's name reaches (D26).
+// open starts a session's TUI at the terminal's size, on the page its user's name reaches (D26), its form writing
+// from the client's address.
 func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.ProgramOption) {
 	terminal, _, _ := session.Pty()
-	opened := time.Now()
-	model := watchedModel{
-		logger: opening.logger,
-		model:  tui.New(opening.drawn.Current(), session.User(), terminal.Window.Width, terminal.Window.Height, opened),
-		remote: session.RemoteAddr().String(),
+	opened := tui.Session{
+		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
+		Letters: opening.letters, Client: clientOf(session.RemoteAddr()),
 	}
+	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), remote: session.RemoteAddr().String()}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}
+}
+
+// clientOf is the address of the client a session came from, the connection's; the unspecified address where it
+// reads as none.
+func clientOf(remote net.Addr) netip.Addr {
+	connected, err := netip.ParseAddrPort(remote.String())
+	if err != nil {
+		return netip.IPv6Unspecified()
+	}
+	return connected.Addr().Unmap()
 }
 
 // watchedModel is a session's TUI that logs its panics, with the session's address and the stack, before they reach

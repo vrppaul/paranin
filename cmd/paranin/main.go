@@ -376,7 +376,7 @@ func serve(asked servingAsked) int {
 	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
 		HostKeyPath: fromEnvironment(hostKeyVariable, defaultHostKey), OpeningTimeout: openingTimeout,
-		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
+		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout, Letters: letters,
 	}
 	sshServer, err := ssh.New(store, logger, settings)
 	if err != nil {

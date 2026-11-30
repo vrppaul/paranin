@@ -54,24 +54,24 @@ const (
 // about lays out the résumé's opening as neofetch prints a system: the name's column, the greeting, the name and the
 // lead, beside the brief where the page has room for both, above it where not; then the career's line and the blog's
 // latest posts. Its links lead inside the TUI, as the blog's list's do (DESIGN.md, The TUI): the lead's kinds of
-// work to their tabs, the way to the blog's list, each post's tile.
+// work to their tabs, the primary button to the form, the way to the blog's list, each post's tile; the name's column
+// read before the brief's.
 func (layout layout) about(opening briefOpening) laidTab {
 	name := layout.nameColumn(slices.Concat(layout.greeting(opening.resume.Greeting), blankLines()), document.PlainText(opening.head.Title))
 	nameWidth := linesWidth(name)
-	var lines []line
+	var opened linkedLines
 	if room := layout.width - nameWidth - columnsApart; room >= narrowestBrief {
 		// the brief lays out in the column beside the name, the lead under the name as wide as it
 		underName := layout
 		underName.width = nameWidth
 		briefColumn := layout
 		briefColumn.width = room
-		lines = besideLines(stacked(name, underName.lead(opening.head)), nameWidth+columnsApart, briefColumn.brief(opening))
+		opened = besideLinks(wordLinked(stacked(name, underName.lead(opening.head))), nameWidth+columnsApart, wordLinked(briefColumn.brief(opening)))
 	} else {
-		lines = stacked(stacked(name, layout.lead(opening.head)), layout.brief(opening))
+		opened = wordLinked(stacked(stacked(name, layout.lead(opening.head)), layout.brief(opening)))
 	}
-	lines = stacked(lines, layout.career(opening.career))
-	// the lead's are the only links to a page of the site above the latest posts
-	laid := linkedTab(stackedLinks(linkedLines{lines: lines, links: wordLinks(lines), margin: nil}, layout.latestPosts(opening.resume.Latest)))
+	opened = stackedLinks(opened, unlinked(layout.career(opening.career)))
+	laid := linkedTab(stackedLinks(opened, layout.latestPosts(opening.resume.Latest)))
 	// the name comes first, though a short screen shows no link under it, the lead being under the name
 	laid.opensAtTop = true
 	return laid
@@ -87,7 +87,7 @@ func (layout layout) latestPosts(latest *document.LatestPosts) linkedLines {
 		return unlinked(nil)
 	}
 	headLines := slices.Concat(layout.fill(layout.words(latest.Title, kindStrong), 0), layout.fill(layout.words([]document.Span{latest.All}, kindText), 0))
-	head, headWidth := linkedLines{lines: headLines, links: wordLinks(headLines), margin: nil}, linesWidth(headLines)
+	head, headWidth := wordLinked(headLines), linesWidth(headLines)
 	if room := layout.width - headWidth - nameGap; room >= look.LatestPosts*leastSmallTile+textWidth(frameDown) {
 		return besideLinks(head, headWidth+nameGap, layout.smallTiles(latest.Posts, filledGrid(look.LatestPosts, room)))
 	}

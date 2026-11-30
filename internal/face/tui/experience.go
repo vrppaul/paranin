@@ -84,8 +84,8 @@ func (layout layout) experience(experience document.Experience) linkedLines {
 		roles = roles.followedBy(linkedLines{lines: rows, links: wordLinks(rows), margin: []marginMark{bar}})
 	}
 	headLines := layout.experienceHead(experience.Head, grid)
-	head := linkedLines{lines: headLines, links: wordLinks(headLines), margin: nil}
-	return stackedLinks(stackedLinks(head, roles), unlinked(layout.experienceEnd(experience.End, grid)))
+	head := wordLinked(headLines)
+	return stackedLinks(stackedLinks(head, roles), layout.experienceEnd(experience.End, grid))
 }
 
 // barKind is the career's bar's kind beside a role: the role still held stands out, the rest stand back.
@@ -295,25 +295,24 @@ func (layout layout) technologyWords(technology document.Technology, shown, filt
 
 // experienceEnd lays out where the experience's reader goes next (DESIGN.md, ExperienceEnd), each row under a quiet
 // rule: the ways to write to the author; the projects with a page of their own, where one has; and the blog's latest
-// posts, where one is out. An experience with no end lays out nothing after its roles.
-func (layout layout) experienceEnd(end *document.ExperienceEnd, grid experienceGrid) []line {
+// posts, where one is out. An experience with no end lays out nothing after its roles. The primary button is the end's
+// one link the keys stop at.
+func (layout layout) experienceEnd(end *document.ExperienceEnd, grid experienceGrid) linkedLines {
 	if end == nil {
-		return nil
+		return unlinked(nil)
 	}
 	inParts := layout
 	inParts.width = grid.partsWidth()
-	rows := [][]line{layout.endRow(end.Contact.Title, nil, layout.contactParts(*end, grid), grid)}
+	rule := []line{quietRule(0, layout.width)}
+	contact := stacked(rule, layout.endRow(end.Contact.Title, nil, layout.contactParts(*end, grid), grid))
+	ended := wordLinked(contact)
 	if projects := end.Projects; projects != nil {
-		rows = append(rows, layout.endRow(projects.Title, []document.Span{projects.All}, inParts.otherTiles(projects.List), grid))
+		ended = stackedLinks(ended, unlinked(stacked(rule, layout.endRow(projects.Title, []document.Span{projects.All}, inParts.otherTiles(projects.List), grid))))
 	}
 	if blog := end.Blog; blog != nil {
-		rows = append(rows, layout.endRow(blog.Latest.Title, []document.Span{blog.Latest.All}, inParts.endPosts(*blog), grid))
+		ended = stackedLinks(ended, unlinked(stacked(rule, layout.endRow(blog.Latest.Title, []document.Span{blog.Latest.All}, inParts.endPosts(*blog), grid))))
 	}
-	lines := []line{}
-	for _, row := range rows {
-		lines = stacked(lines, stacked([]line{quietRule(0, layout.width)}, row))
-	}
-	return lines
+	return ended
 }
 
 // endRow is a row of the experience's end: its name bold and the way to more under it, in the dates' column beside
@@ -349,11 +348,17 @@ func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGri
 	return besideLines(reached, grid.sideColumn-grid.roleColumn, button)
 }
 
-// buttonLine is the primary button, its words padded either side as the page pads a regular control. It does nothing
-// yet: it waits for :hire, which writes to the author.
+// buttonLine is the primary button, a link that opens the form as :hire does (DESIGN.md, The TUI).
 func buttonLine(words string) line {
+	button := buttonRun(words, kindButton)
+	button.action = openingForm{}
+	return line{gapRun(0), button}
+}
+
+// buttonRun is a button's words of a kind, padded either side as the page pads a regular control.
+func buttonRun(words string, shown kind) run {
 	padding := strings.Repeat(space, look.Cell2)
-	return line{gapRun(0), plainRun(padding+words+padding, kindButton)}
+	return plainRun(padding+words+padding, shown)
 }
 
 // endPosts are the blog's latest posts at the experience's end: the line the author gives them, muted, over their

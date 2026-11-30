@@ -6,6 +6,8 @@
 package tui
 
 import (
+	"context"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -63,7 +66,7 @@ func HoldingsOf(drawing Drawing) *Holdings {
 		buffers:    buffers,
 		viewTabs:   viewTabsOf(drawing.Documents, buffers),
 		pagePlaces: pagePlacesOf(drawing.Documents),
-		sitePlaces: sitePlaces(own.Projects),
+		sitePlaces: sitePlaces(own),
 		pages:      own.Pages,
 		opened:     openedPages(own.Pages),
 		frames:     drawing.Frames,
@@ -81,25 +84,48 @@ type Model struct {
 	screen  screen
 	mode    mode
 	said    commandMessage
+	// letters is where a letter written in the form goes, and client the address it comes from
+	letters LetterTaker
+	client  netip.Addr
+}
+
+// LetterTaker reads a letter written in the form against the offer and takes it from the client it came from, saying
+// what came of it. The inbox is one.
+type LetterTaker interface {
+	Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome
+}
+
+// Session is a reader's session as a host opens it: the name it is reached by, an SSH session's user's (D26); its
+// terminal's size; the day it opens, which a role still held runs to on the career's line; and where a letter written
+// in its form goes, from the client's address.
+type Session struct {
+	ReachedBy string
+	Width     int
+	Height    int
+	Today     time.Time
+	Letters   LetterTaker
+	Client    netip.Addr
 }
 
 // New is a session on what a host's release holds, the résumé among its documents, opened on the page the name it is
-// reached by names, an SSH session's user's (D26): a page of the blog in any language; that language's list, saying it
-// finds no page, where the name is under its blog's but names none; the résumé where it names nothing of a blog. In a
-// terminal of a size, a dark one of full colour until it says what it is, on a day, which a role still held runs to on
-// the career's line. A size of nothing is taken for a common terminal's.
-func New(held *Holdings, reachedBy string, width, height int, today time.Time) Model {
+// reached by names: a page of the blog in any language; that language's list, saying it finds no page, where the name
+// is under its blog's but names none; the résumé where it names nothing of a blog. In a terminal of its size, a dark
+// one of full colour until it says what it is. A size of nothing is taken for a common terminal's.
+func New(held *Holdings, session Session) Model {
+	width, height := session.Width, session.Height
 	if width <= 0 || height <= 0 {
 		width, height = assumedWidth, assumedHeight
 	}
 	model := Model{
 		held:    held,
-		reading: openingReading(today),
+		reading: openingReading(session.Today),
 		screen:  openingScreen(width, height),
 		mode:    backToNormal(),
 		said:    commandMessage{text: "", failed: false},
+		letters: session.Letters,
+		client:  session.Client,
 	}
-	return model.reached(reachedBy)
+	return model.reached(session.ReachedBy)
 }
 
 // Init asks the terminal for its background, so the theme follows it.
@@ -107,7 +133,8 @@ func (model Model) Init() tea.Cmd {
 	return tea.RequestBackgroundColor
 }
 
-// Update takes what the terminal says: its size, its background, its colours, a key, a click or a step of the wheel.
+// Update takes what the terminal says: its size, its background, its colours, a key, a paste, a click or a step of the
+// wheel; and what came of a letter the form sent.
 func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	switch typed := message.(type) {
 	case tea.WindowSizeMsg:
@@ -115,35 +142,42 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 			return model.withScreen(model.screen.resized(typed.Width, typed.Height, model.screenInputs())).modeSettled(), nil
 		}
 	case tea.BackgroundColorMsg:
-		return model.withScreen(model.screen.themed(themeOf(typed.IsDark()), model.screenInputs())), nil
+		return model.withScreen(model.screen.themed(themeOf(typed.IsDark()), model.screenInputs())).modeSettled(), nil
 	case tea.ColorProfileMsg:
-		return model.withScreen(model.screen.coloured(typed.Profile, model.screenInputs())), nil
+		return model.withScreen(model.screen.coloured(typed.Profile, model.screenInputs())).modeSettled(), nil
 	case tea.KeyPressMsg:
 		return model.pressed(typed)
+	case tea.PasteMsg:
+		return model.pasted(typed.Content)
 	case tea.MouseClickMsg:
 		return model.clicked(tea.Mouse(typed))
 	case tea.MouseWheelMsg:
 		return model.wheeled(tea.Mouse(typed))
+	case letterAnswered:
+		return model.answered(typed.outcome), nil
 	}
 	return model, nil
 }
 
 // View is the screen as the reader sees it, over the whole terminal: the page and the footer, the command line over
-// the footer where it shows, and over the page its menu, or the window of keys where it is open; and the cursor, where
-// the reader types.
+// the footer where it shows, and over the page its menu, the window of keys or the form's where it is open; and the
+// cursor, where the reader types.
 func (model Model) View() tea.View {
 	command := model.commandLine()
 	rows := model.screen.rows(command)
+	cursor := command.cursor
 	switch typing := model.mode.(type) {
 	case commandMode:
 		rows = model.screen.withMenu(rows, command, typing.completion)
 	case keysMode:
-		rows = model.screen.withKeys(rows)
+		rows = model.screen.withWindow(rows, model.screen.drawn.tabs[model.screen.chosen].keyWindow)
+	case formMode:
+		rows, cursor = model.screen.withWindow(rows, typing.window.window), model.screen.formCursor(typing.window)
 	case normalMode, searchMode:
 	}
 	view := tea.NewView(strings.Join(rows, lineEnd))
 	view.AltScreen = true
-	view.Cursor = command.cursor
+	view.Cursor = cursor
 	// clicks and the wheel; all motion would report each move of the pointer, which nothing here draws
 	view.MouseMode = tea.MouseModeCellMotion
 	return view
@@ -172,8 +206,9 @@ func (model Model) withScreen(changed screen) Model {
 
 // modeSettled is the model with its mode held to the screen as it is laid out now: the line a search began at held
 // within the chosen tab, as every scroll is; the menu over the command line keeping the item chosen in sight, full in
-// the rows the page has; and an open window of keys closed where the screen cannot show the chosen tab's whole, so no
-// mode stays open unseen.
+// the rows the page has; an open window of keys closed where the screen cannot show the chosen tab's whole, so no
+// mode stays open unseen; and the form's window laid out and painted for the screen, closed as well where it cannot
+// show whole.
 func (model Model) modeSettled() Model {
 	shown := model.screen
 	switch typing := model.mode.(type) {
@@ -188,6 +223,8 @@ func (model Model) modeSettled() Model {
 		if !shown.showsKeys() {
 			model.mode = backToNormal()
 		}
+	case formMode:
+		model = model.withForm(typing.form)
 	case normalMode:
 	}
 	return model

@@ -37,14 +37,27 @@ type paintedWindow struct {
 	width int
 }
 
-// withWindow lays a window over the rows of a screen, its bottom edge above the footer and its left edge at a
-// column, held within the screen, where it shows.
-func (screen screen) withWindow(rows []string, window paintedWindow, left int) []string {
+// withWindow lays a window over the rows of a screen where it shows, at its corner.
+func (screen screen) withWindow(rows []string, window paintedWindow) []string {
 	if !screen.shows(window) {
 		return rows
 	}
-	top := len(rows) - footerRows - len(window.rows)
-	return laidOver(rows, window.rows, top, min(max(left, 0), screen.frame.width-window.width), screen.frame.width)
+	corner := screen.windowCorner(window)
+	return laidOver(rows, window.rows, corner.line, corner.column, screen.frame.width)
+}
+
+// windowCorner is the row and the column of the screen a window's top left corner stands at: its bottom edge above
+// the footer, its right edge by the page's right crosses, held within the screen.
+func (screen screen) windowCorner(window paintedWindow) spot {
+	left := screen.frame.left + screen.frame.inner + crossRoom - window.width
+	return spot{line: screen.frame.height - footerRows - len(window.rows), column: min(max(left, 0), screen.frame.width-window.width)}
+}
+
+// windowHeading is a window's heading, as wide as its inside: its title at the left, and how it closes at the right.
+func (paint paint) windowHeading(title string, inner int) string {
+	closing := escapeKey + space + closeHint + space
+	pieces := []piece{{text: padded(space+title, inner-textWidth(closing)), part: partWindowNote}, {text: closing, part: partWindowNote}}
+	return paint.cut(pieces, inner).text
 }
 
 // shows is whether a window shows whole on the screen: no wider than it, and no taller than the rows the frame

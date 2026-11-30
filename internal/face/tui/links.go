@@ -8,8 +8,8 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// linkAction is what a link a key goes to does on Enter: open a page of the site, or open or shut a role's
-// description under its fold. A run of no link does nothing, nil.
+// linkAction is what a link a key goes to does on Enter: open a page of the site, open or shut a role's description
+// under its fold, or open the form, as the primary button does. A run of no link does nothing, nil.
 //
 //sumtype:decl
 type linkAction interface {
@@ -26,8 +26,12 @@ type togglingFold struct {
 	role roleKey
 }
 
+// openingForm opens the form a reader writes to the author in.
+type openingForm struct{}
+
 func (openingPage) linkAction()  {}
 func (togglingFold) linkAction() {}
+func (openingForm) linkAction()  {}
 
 // pageAction is what a link to a page does, open it; none for PageNone, where a technology no role names leads, nor for
 // the CV, a PDF no terminal shows, whose address the link shows alone.
@@ -69,6 +73,11 @@ type linkedLines struct {
 //wrapper:names lines that carry nothing a key goes to, which most blocks lay out
 func unlinked(lines []line) linkedLines {
 	return linkedLines{lines: lines, links: nil, margin: nil}
+}
+
+// wordLinked are lines with the links their words lead by (wordLinks), and no mark in the margin.
+func wordLinked(lines []line) linkedLines {
+	return linkedLines{lines: lines, links: wordLinks(lines), margin: nil}
 }
 
 // linkedTab is a tab laid out in lines with links among them, opening on its first link, and the marks its lines hang
@@ -492,14 +501,16 @@ func (model Model) followLink() (Model, tea.Cmd) {
 	return model.withScreen(followed).followed(action), nil
 }
 
-// followed is the model after a link's action: a page of the site shown, or a role's description opened or shut;
-// nothing where the link does nothing.
+// followed is the model after a link's action: a page of the site shown, a role's description opened or shut, or the
+// form opened; nothing where the link does nothing.
 func (model Model) followed(action linkAction) Model {
 	switch action := action.(type) {
 	case openingPage:
 		return model.showing(action.page)
 	case togglingFold:
 		return model.toggled(action.role)
+	case openingForm:
+		return model.formOpened()
 	}
 	return model
 }

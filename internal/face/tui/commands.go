@@ -33,13 +33,15 @@ type command struct {
 type commandAction func(model Model, argument string) (Model, tea.Cmd)
 
 // commands are the commands the command line runs: Neovim's ways to close a window, as q closes it, and to quit, as
-// Ctrl+C does, its way to open a file, here a project's page by its slug, and its :help, here the window of keys.
+// Ctrl+C does, its way to open a file, here a project's page by its slug, and its :help, here the window of keys; and
+// :hire, which opens the form, as the primary button does.
 func commands() []command {
 	return []command{
 		{names: []string{"q", "quit", "q!"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.closed() }},
 		{names: []string{"qa"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.quit() }},
 		{names: []string{editCommand, "edit"}, takesArgument: true, act: Model.edit},
 		{names: []string{keysPlace}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.openKeys() }},
+		{names: []string{hireCommand}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.formOpened(), nil }},
 	}
 }
 

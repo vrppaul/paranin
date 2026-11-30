@@ -4,7 +4,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## The foundation
 
-- The faces, each its own commit (§8, step 5): the rest of `face/tui`: `:hire`, the Form's window (`DESIGN.md`, The TUI), built with the form. Each reads the first version under _old/tree while the face is written, or in the archive where _old/tree lacks it (the TUI), and deletes what it replaces; the archive `paranin-first-version-2026-11-01.tar.gz` beside the repository keeps it whole.
 - A project's page as `DESIGN.md` draws it (owner, 2026-11-26): the projects' words from their READMEs, their links,
   details and clips, with the owner. A post beside a section, the blog's post tagged with the project, comes with the owner's first such post.
 - The projects' line, `[the line you give your projects]` in the profile, is the author's words.

@@ -44,7 +44,7 @@ func (model Model) commandLine() commandLine {
 		return shown.typedLine(searchMark, typing.typed, shown.searchHints())
 	case commandMode:
 		return shown.typedLine(commandKey, typing.typed, typing.completion.hints())
-	case normalMode, keysMode:
+	case normalMode, keysMode, formMode:
 	}
 	return shown.saidLine(model.said)
 }
@@ -94,7 +94,13 @@ func (screen screen) typedLine(mark, typed string, hints []piece) commandLine {
 		return commandLine{row: row, typedEnd: end, cursor: nil}
 	}
 	position := tea.Position{X: max(min(end, screen.frame.width-cursorWidth), 0), Y: line}
-	return commandLine{row: row, typedEnd: end, cursor: &tea.Cursor{Position: position, Color: screen.paint.cursorColour, Shape: tea.CursorBar, Blink: true}}
+	return commandLine{row: row, typedEnd: end, cursor: screen.paint.cursorAt(position)}
+}
+
+// cursorAt is the terminal's own cursor at a place of the screen, where the reader types: a bar the terminal blinks,
+// in the accent where the terminal shows many colours.
+func (paint paint) cursorAt(position tea.Position) *tea.Cursor {
+	return &tea.Cursor{Position: position, Color: paint.cursorColour, Shape: tea.CursorBar, Blink: true}
 }
 
 // shownTyping is the end of what is typed that fits in the room, from a whole letter, and how wide it is.

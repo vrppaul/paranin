@@ -82,6 +82,16 @@ const (
 	kindLiveMark
 	// kindButton is the primary button's words, padded, which stand on the accent as the page's primary button
 	kindButton
+	// kindQuietButton is a quiet button's words, padded, on the quiet ground, as the form's Skip and Close; and
+	// kindWaitingButton the form's Next while it waits for an answer, faint on that ground (DESIGN.md, The TUI)
+	kindQuietButton
+	kindWaitingButton
+	// kindAskedMark is the mark before a question the form asks and before the line its answer is typed on
+	kindAskedMark
+	// kindDoneMark is the tick before a thing done: a question answered, a letter sent
+	kindDoneMark
+	// kindError is words that say what went wrong and what to do: a problem of an answer, a letter not sent
+	kindError
 	// kindFoldMark is the mark of the line a role's description folds under, where a point has its dash
 	kindFoldMark
 	// kindFilter is the technology the experience is filtered by beside a role, and kindFilterStrong where the head

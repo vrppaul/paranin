@@ -12,10 +12,11 @@ const wheelLines = 3
 // clicked is the model after a press of a button of the mouse, as Neovim with mouse=nvi and tmux with mouse on take
 // it, in normal mode alone and from the left button alone: on the footer what the key its part names does, on a link
 // a key goes to what Enter on it does. With the window of keys open any click closes it, as any key does, and does
-// nothing more, since the window hides what lies under it.
+// nothing more, since the window hides what lies under it; with the form open a click does nothing, so none drops
+// what the reader wrote.
 func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 	switch model.mode.(type) {
-	case searchMode, commandMode:
+	case searchMode, commandMode, formMode:
 		return model, nil
 	case keysMode:
 		model.mode = backToNormal()
@@ -67,7 +68,7 @@ func (screen screen) footerSpotAt(column int) (footerSpot, bool) {
 // button reported as a wheel's, do nothing.
 func (model Model) wheeled(wheel tea.Mouse) (Model, tea.Cmd) {
 	switch model.mode.(type) {
-	case searchMode, commandMode, keysMode:
+	case searchMode, commandMode, keysMode, formMode:
 		return model, nil
 	case normalMode:
 	}

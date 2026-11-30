@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -49,6 +51,9 @@ const (
 	clientVersion = "SSH-2.0-test\r\n"
 	// lastTab is the footer's last window on the résumé; a test reads up to it, so the first screen is whole.
 	lastTab = "3:projects"
+	// loopbackClient is the address a test's client connects from; endOfTransmission is Ctrl+D as a terminal sends it.
+	loopbackClient    = "127.0.0.1"
+	endOfTransmission = "\x04"
 )
 
 // commonTerminal is the size of a reader's terminal, well within the bound.
@@ -620,6 +625,42 @@ func TestASessionOpensAProjectsPage(test *testing.T) {
 		test.Fatalf("type :e tidy-tool = %v, want the session open", err)
 	}
 	readUntil(test, output, "tidies files")
+}
+
+// clientLetters hands on the client each letter came from, and answers it as sent.
+type clientLetters struct {
+	clients chan netip.Addr
+}
+
+func (letters clientLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
+	letters.clients <- client
+	written, _ := letter.Read(fields, offer)
+	return letter.Sent{Letter: written}
+}
+
+// A letter written in a session's form reaches the letters the server was given from the address the session's client
+// connected from: the form opened by :hire, the mail answered, the name and the subject skipped, the message sent by
+// Ctrl+D.
+func TestALetterFromTheFormComesFromTheSessionsClient(test *testing.T) {
+	letters := clientLetters{clients: make(chan netip.Addr, 1)}
+	settings := fixtureSettings(test)
+	settings.Letters = letters
+	address := listening(test, newServer(test, slog.New(slog.DiscardHandler), settings, false))
+	output, input := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
+	readUntil(test, output, lastTab)
+	go func() { _, _ = io.Copy(io.Discard, output) }()
+	if _, err := io.WriteString(input, ":hire\rreader@example.test\r\t\r\t\rHello"+endOfTransmission); err != nil {
+		test.Fatalf("write a letter in the form = %v, want the session open", err)
+	}
+	want := netip.MustParseAddr(loopbackClient)
+	select {
+	case client := <-letters.clients:
+		if client != want {
+			test.Errorf("the letter came from %s, want %s", client, want)
+		}
+	case <-time.After(logWait):
+		test.Fatalf("no letter reached the letters for %s", logWait)
+	}
 }
 
 // A session with no terminal is refused, and a command sent with it is never run: the server is a kiosk, not a

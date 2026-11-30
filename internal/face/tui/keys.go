@@ -35,6 +35,9 @@ const (
 	escapeKey        = "esc"
 	enterKey         = "enter"
 	backspaceKey     = "backspace"
+	// sendKey sends the letter from the form's message, as Ctrl+D ends a letter in mail(1), since a terminal tells no
+	// Ctrl+Enter from Enter
+	sendKey = "ctrl+d"
 )
 
 // action is what a key does in normal mode. No number before a key counts it, as the page's vim keys take none.
@@ -92,6 +95,8 @@ func (model Model) pressed(key tea.KeyPressMsg) (Model, tea.Cmd) {
 		return model.typedInCommand(typing, key)
 	case keysMode:
 		return model.keyInWindow(key.String())
+	case formMode:
+		return model.formAfter(typing.form.key(key))
 	case normalMode:
 		return model.normalKey(typing, key.String())
 	}

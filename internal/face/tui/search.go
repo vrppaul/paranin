@@ -254,7 +254,7 @@ func (model Model) incsearch() incsearch {
 	switch typing := model.mode.(type) {
 	case searchMode:
 		return incsearch{typed: typing.typed, begunAt: typing.begunAt, on: true}
-	case normalMode, commandMode, keysMode:
+	case normalMode, commandMode, keysMode, formMode:
 	}
 	return incsearchOff()
 }

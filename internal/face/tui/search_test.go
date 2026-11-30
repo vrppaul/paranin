@@ -253,7 +253,7 @@ func TestTheNextMatchFollowsThePage(test *testing.T) {
 		holds string
 	}{
 		{name: "from the match shown", keys: []string{"n"}, holds: "/the [2/7]"},
-		{name: "from the top line after a scroll", keys: append(toTheFold(), "n"), holds: "/the [3/7]"},
+		{name: "from the top line after a scroll to the fold", keys: []string{"j", "j", "n"}, holds: "/the [3/7]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

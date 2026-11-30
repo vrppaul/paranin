@@ -75,10 +75,9 @@ type paint struct {
 	// with none underlined
 	highlightGround color.Color
 	highlightText   color.Color
-	// the link the keys stand on stands on the panel's ground, its words, a tile's its title, underlined in the
-	// accent, or in the terminal's own colour where it shows few colours or none, whose panel is the terminal's own
-	// ground
-	pointedGround    color.Color
+	// the link the keys stand on stands on the panel's ground (onPanel), its words, a tile's its title, underlined in
+	// the accent, or in the terminal's own colour where it shows few colours or none, whose panel is the terminal's own
+	// ground; so does the stop the keys stand on in the form's window
 	pointedUnderline color.Color
 	// the match of the search the count names stands on the accent, its text laid on it, and with few colours or none
 	// reversed; the others are underlined in the accent, or in the terminal's own colour where it shows few or none
@@ -135,6 +134,12 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			// the dot that says a widget runs in the colour of a thing passed, the word beside it telling it with none
 			kindLiveMark: plain.Foreground(colour(look.ColourPassed)),
 			kindButton:   buttonStyle(colour, fewColours),
+			// a quiet button reversed where the terminal shows no colours, which leaves it no ground
+			kindQuietButton:   plain.Background(colour(look.ColourQuiet)).Foreground(colour(look.ColourText)).Reverse(noColours),
+			kindWaitingButton: waitingButtonStyle(colour, fewColours, noColours),
+			kindAskedMark:     plain.Foreground(colour(look.ColourAccent)),
+			kindDoneMark:      plain.Foreground(colour(look.ColourPassed)),
+			kindError:         plain.Foreground(colour(look.ColourError)),
 			// bold in the accent, as the page draws it (DESIGN.md, Position)
 			kindFoldMark: plain.Foreground(colour(look.ColourAccent)).Bold(true),
 			// in the accent small text takes, as the page draws it (DESIGN.md, Position); underlined too where the
@@ -191,7 +196,6 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 		fadedMost:        colour(look.ColourEdge),
 		highlightGround:  colour(look.ColourTint),
 		highlightText:    colour(look.ColourOnAccent),
-		pointedGround:    colour(look.ColourSunk),
 		pointedUnderline: accentMark,
 		matchGround:      colour(look.ColourAccent),
 		matchText:        colour(look.ColourOnAccent),
@@ -224,7 +228,8 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.gradient
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
-		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindQuietButton, kindWaitingButton,
+		kindAskedMark, kindDoneMark, kindError, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil
@@ -248,6 +253,16 @@ func buttonStyle(colour func(look.Colour) color.Color, fewColours bool) lipgloss
 		return lipgloss.NewStyle().Foreground(colour(look.ColourAccent)).Bold(true).Reverse(true)
 	}
 	return lipgloss.NewStyle().Background(colour(look.ColourAccent)).Foreground(colour(look.ColourOnAccent)).Bold(true)
+}
+
+// waitingButtonStyle is the form's Next while it waits for an answer: its words faint on the quiet ground; where the
+// terminal shows few colours, which give the two one colour, its words faint alone.
+func waitingButtonStyle(colour func(look.Colour) color.Color, fewColours, noColours bool) lipgloss.Style {
+	faint := lipgloss.NewStyle().Foreground(colour(look.ColourFaint)).Faint(noColours)
+	if fewColours {
+		return faint
+	}
+	return faint.Background(colour(look.ColourQuiet))
 }
 
 // colours are the design's colours in one theme, as a terminal of a profile shows them.
@@ -424,11 +439,11 @@ func (paint paint) style(piece matchedRun, faded color.Color, named, pointed boo
 	if faded != nil {
 		style = style.Foreground(faded)
 	}
-	if pointed {
-		style = style.Background(paint.pointedGround)
-	}
 	if pointed && piece.isLink() {
-		style = style.Underline(true).UnderlineColor(paint.pointedUnderline)
+		style = paint.underlined(style)
+	}
+	if pointed {
+		style = paint.onPanel(style)
 	}
 	if piece.highlighted {
 		style = paint.highlightedStyle(style, piece.kind)

@@ -6,6 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 )
 
@@ -13,13 +14,15 @@ import (
 const noTab = -1
 
 // place is somewhere the command line goes by its name: a tab of the page shown, a place of the tab's page's own, a
-// page :e opens, or the window of keys; the kind the menu over the command line names it by, as Neovim's popup menu
-// names a completion's, the window of keys going by its title; and where it leads, which the root goes to.
+// page :e opens, the window of keys or the form; the kind the menu over the command line names it by, as Neovim's popup
+// menu names a completion's, the window of keys and the form going by their titles; and where it leads, which the root
+// goes to.
 type place struct {
 	name string
 	kind string
 	// offeredIdle is whether Tab offers the place before anything is typed: the tabs and the window of keys it does,
-	// the page's own places and the projects' pages only once the reader types, so Tab goes round the page shown first
+	// the page's own places, the projects' pages and the form only once the reader types, so Tab goes round the page
+	// shown first
 	offeredIdle bool
 	leads       placeLead
 	// key is the place as the menu tells it from another, and tab the tab shown it is, noTab where it is none, both
@@ -29,8 +32,8 @@ type place struct {
 }
 
 // placeLead is where a place leads, and so what going there does, which the root does (Model.atPlace): a tab shown
-// chosen, as its digit chooses it; a place of a page's own gone to; a page opened, as :e opens it; or the window of
-// keys opened, as the question mark opens it.
+// chosen, as its digit chooses it; a place of a page's own gone to; a page opened, as :e opens it; the window of keys
+// opened, as the question mark opens it; or the form opened, as :hire opens it.
 //
 //sumtype:decl
 type placeLead interface {
@@ -55,16 +58,20 @@ type pageLead struct {
 	page document.Page
 }
 
-// keysLead is the window of keys.
-type keysLead struct{}
+// keysLead is the window of keys, and formLead the form.
+type (
+	keysLead struct{}
+	formLead struct{}
+)
 
 func (tabLead) placeLead()  {}
 func (ownLead) placeLead()  {}
 func (pageLead) placeLead() {}
 func (keysLead) placeLead() {}
+func (formLead) placeLead() {}
 
 // destination is where a place leads, whatever kind of place it is: a page, the tab of its buffer and the section of
-// it, by its anchor; the zero destination is the window of keys, which is no page.
+// it, by its anchor; the zero destination is a window, the keys' or the form's, which is no page.
 type destination struct {
 	page    document.Page
 	tab     int
@@ -94,7 +101,7 @@ func leadTarget(lead placeLead) (int, destination) {
 		return noTab, destination{page: target.place.Page, tab: 0, section: target.place.Section}
 	case pageLead:
 		return noTab, destination{page: target.page, tab: 0, section: ""}
-	case keysLead:
+	case keysLead, formLead:
 	}
 	return noTab, destination{page: document.PageOf(document.PageNone), tab: 0, section: ""}
 }
@@ -110,14 +117,15 @@ type shownPlaces struct {
 	named []map[placeKey]bool
 }
 
-// sitePlaces are the places every page's command line goes to after its tabs and its own: each project's page, as :e
-// opens it, and the window of keys, as the question mark opens it.
-func sitePlaces(projects []document.Place) []place {
-	places := make([]place, 0, len(projects)+1)
-	for _, project := range projects {
+// sitePlaces are the places every page's command line goes to after its tabs and its own, as a frame names them: each
+// project's page, as :e opens it; the window of keys, as the question mark opens it; and the form, as :hire opens it,
+// by its window's title, offered once the reader types, as the primary button shows it on the page.
+func sitePlaces(frame compose.Frame) []place {
+	places := make([]place, 0, len(frame.Projects))
+	for _, project := range frame.Projects {
 		places = append(places, placeOf(project.Name, string(project.Kind), false, pageLead{name: project.Name, page: project.Page}))
 	}
-	return append(places, placeOf(keysPlace, keysTitle, true, keysLead{}))
+	return append(places, placeOf(keysPlace, keysTitle, true, keysLead{}), placeOf(hireCommand, frame.Words.ContactTitle, false, formLead{}))
 }
 
 // shownPlacesOf are the places of tabs shown, beside the site's, each page's own as pagePlaces holds them.
@@ -201,6 +209,8 @@ func (model Model) atPlace(lead placeLead) (Model, tea.Cmd) {
 		return model.edit(target.name)
 	case keysLead:
 		return model.openKeys()
+	case formLead:
+		return model.formOpened(), nil
 	}
 	return model, nil
 }

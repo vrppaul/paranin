@@ -78,12 +78,6 @@ func (model Model) keyInWindow(key string) (Model, tea.Cmd) {
 	return model.normalKey(normal, key)
 }
 
-// withKeys lays the window of keys over the rows of a screen, its right edge by the page's right crosses.
-func (screen screen) withKeys(rows []string) []string {
-	window := screen.drawn.tabs[screen.chosen].keyWindow
-	return screen.withWindow(rows, window, screen.frame.left+screen.frame.inner+crossRoom-window.width)
-}
-
 // keyWindow paints the window of keys: its title, and how it closes, at the right; a rule; then each row, its keys
 // in a column as wide as the widest and what they do after it.
 func (paint paint) keyWindow(notes []hint) paintedWindow {
@@ -92,12 +86,10 @@ func (paint paint) keyWindow(notes []hint) paintedWindow {
 		keysWidth, doesWidth = max(keysWidth, textWidth(note.key)), max(doesWidth, textWidth(note.does))
 	}
 	inner := spaceWidth + keysWidth + itemGap + doesWidth + spaceWidth
-	closing := escapeKey + space + closeHint + space
-	title := []piece{{text: padded(space+keysTitle, inner-textWidth(closing)), part: partWindowNote}, {text: closing, part: partWindowNote}}
 	rows := []string{}
 	for _, note := range notes {
 		pieces := []piece{{text: space + padded(note.key, keysWidth+itemGap), part: partWindowName}, {text: padded(note.does, doesWidth+spaceWidth), part: partWindowNote}}
 		rows = append(rows, paint.cut(pieces, inner).text)
 	}
-	return paint.framed(paint.cut(title, inner).text, rows, inner)
+	return paint.framed(paint.windowHeading(keysTitle, inner), rows, inner)
 }

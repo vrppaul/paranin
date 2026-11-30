@@ -12,7 +12,7 @@ import (
 const typedLimit = 256
 
 // mode is what the keys do, with what the keys pressed so far leave pending in it: move through the page, type a
-// search, type a command, or close the window of keys.
+// search, type a command, close the window of keys, or write in the form.
 //
 //sumtype:decl
 type mode interface {
@@ -47,10 +47,18 @@ type commandMode struct {
 // keysMode shows the window of keys, which the next key closes.
 type keysMode struct{}
 
+// formMode shows the form's window, where the keys write a letter to the author: the form, and its window as the
+// form stands, laid out and painted again for each key that changes it, the page under it kept.
+type formMode struct {
+	form   letterForm
+	window paintedForm
+}
+
 func (normalMode) mode()  {}
 func (searchMode) mode()  {}
 func (commandMode) mode() {}
 func (keysMode) mode()    {}
+func (formMode) mode()    {}
 
 // lineEdit is what a key does to the line the reader types: nothing, a change to it, leaving it, or Enter on it.
 type lineEdit int

@@ -1,6 +1,6 @@
-// Package release holds what the site serves: a release's content, its front-end build, and what Typst drew of it, its
-// pages' cards and the CV, loaded
-// together and held as one snapshot that nothing changes after (docs/ARCHITECTURE.md, ADR-0003, ADR-0004, ADR-0005).
+// Package release holds what the site serves: a release's content, its front-end build, and the cards and the CV
+// Typst drew of it, loaded together and held as one snapshot that nothing changes after (docs/ARCHITECTURE.md,
+// ADR-0003, ADR-0004, ADR-0005).
 // A page names the files of the build it was drawn with, so the parts are never swapped apart: a load that fails in any
 // keeps all as they were. Beside each part's own load, a release holds its content to the site's own check and its
 // cards to every page a preview shows, which only a composed site knows. A store composes each snapshot once and runs
@@ -56,12 +56,12 @@ type Snapshot struct {
 	Prepared *compose.Prepared
 }
 
-// Load reads the three parts of a release and checks each whole, the content by the site's own check too
-// (compose.Check), and what was drawn holding the CV as a PDF (assets.LoadDrawn), from a moment on: a snapshot, or
-// every fault of any part. Once all load, it holds them together: a snapshot, or the faults of every page a preview
-// shows from the moment on whose card the drawn folder lacks, and of every
-// widget a post shows whose code the build lacks or whose props its schema refuses. Beside the snapshot it hands back
-// the site the public reads at the moment, which the check composed, so a store serving the public composes it no more.
+// Load reads the three parts of a release and checks each whole from a moment on: the content by the site's own check
+// too (compose.Check), and the drawn folder for a CV that is a PDF (assets.LoadDrawn). It hands back a snapshot, or
+// every fault of any part. Once all load, it holds them together: it refuses a page a preview shows from the moment on
+// whose card the drawn folder lacks, and a widget a post shows whose code the build lacks or whose props its schema
+// refuses. Beside the snapshot it hands back the site the public reads at the moment, which the check composed, so a
+// store serving the public composes it no more.
 func Load(folders Folders, moment time.Time) (*Snapshot, compose.Site, error) {
 	loaded, contentErr := LoadContent(folders.Content, moment)
 	build, buildErr := ReadFolder(folders.Build, assets.Load)

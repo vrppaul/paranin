@@ -177,11 +177,12 @@ and web routes.
 - **Content lives on disk.** `content` loads a folder (the profile, the
   posts and their series, the word catalogues), checks it whole and makes an immutable
   snapshot. `release.Store` holds it beside the page's build (ADR-0004) and
-  the cards (ADR-0005), the three loaded as one snapshot, so the pages of a
+  what Typst draws, the cards and the CV (ADR-0005), the three loaded as one
+  snapshot, so the pages of a
   snapshot name only files that snapshot serves. A release is built, then
   swapped in: SIGHUP comes, or, under `serve --watch`, the folders
   change; the store loads the three parts and checks them whole, the
-  site's own check (below) and the cards' (ADR-0005) among them; composes
+  site's own check (below) and the drawn folder's (ADR-0005) among them; composes
   the site once, for the audience the process serves, the public, or the
   author under `paranin serve --drafts`; runs over that one composition
   every drawing a host registered on the store before it opened
@@ -311,7 +312,7 @@ and web routes.
   head (`HeadCV`) holds the role and the place
   alone, as the sheet prints them under the name: the CV's own kind, so no
   kind holds the greeting, the feeds and the latest posts it would leave empty.
-  It is a page of no address until one serves `cv.pdf`. A project's holds its
+  It stands on the CV's own page, which routes writes as `/cv.pdf`. A project's holds its
   tagline, a description and its project part (amended 2026-11-26, the owner's word):
   what gets the project, a repository typed as its address and the site's word for
   it, and each way to install it, the first under the site's word and each later one
@@ -803,7 +804,7 @@ and web routes.
   restart loses, since a crawler finds the pages through the sitemap all the
   same; the faces and `brain` side by side on
   those, no face on another; `release`, which loads the content, the build
-  and the cards as one snapshot, checks it, composes it and runs the hosts'
+  and what Typst drew as one snapshot, checks it, composes it and runs the hosts'
   drawings over it, on `compose` and `routes`, beside the faces and the
   inbox, none of which it reads nor they it; `hosting` over everything but
   the composition root (owner, 2026-11-29). depguard holds each
@@ -1028,8 +1029,8 @@ stands beside the faces, on `compose` and `routes`, `compose` building on
 `routes` to find two pages at one address. It composes each snapshot once
 and runs over that composition every drawing a host registers on its store,
 each drawn by a face, so the hosts bring the faces and the release
-together. `face/pdf` prints the CV, which no host serves until `/cv.pdf`
-lands with hosting. The parts still to come land with their steps of
+together. `face/pdf` prints the CV, which `hosting/web` serves at
+`/cv.pdf`. The parts still to come land with their steps of
 [FOUNDATION](FOUNDATION.md) §8, where §5.2 places them: the brain beside the
 faces.
 
@@ -1096,7 +1097,7 @@ sessions on a stop.
 ```
 
 - `cmd/paranin` runs the SSH and HTTP servers in one process over one
-  `release.Store`, the content folder, the page's build and the cards,
+  `release.Store`, the content folder, the page's build and the drawn folder,
   reloads it on `SIGHUP`, and under `--watch` once a change in the folders
   holds still for a look (`release.Watch`), and stops both on `SIGINT` or
   `SIGTERM`.

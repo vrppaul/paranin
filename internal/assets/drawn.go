@@ -24,8 +24,8 @@ type CardNames map[string]string
 // Manifest is what the drawn folder's manifest names: each page's card's file by the path the page is served at, and
 // the CV's file.
 type Manifest struct {
-	Cards     CardNames `json:"cards"`
-	PrintedCV string    `json:"cv"`
+	Cards         CardNames `json:"cards"`
+	PrintedCVFile string    `json:"cv"`
 }
 
 // How a drawn file is named: by the start of the sha256 of what it holds, 64 bits in small hex digits, so its name
@@ -94,7 +94,7 @@ func LoadDrawn(folder fs.FS) (*Drawn, error) {
 		}
 		files[name] = file
 	}
-	printedCV, err := readPrintedCV(folder, manifest.PrintedCV)
+	printedCV, err := readPrintedCV(folder, manifest.PrintedCVFile)
 	if err := errors.Join(append(faults, err)...); err != nil {
 		return nil, err
 	}

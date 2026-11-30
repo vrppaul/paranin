@@ -61,7 +61,8 @@ func TestACardsPictureChangedTakesAnotherNameAndTheOldLeaves(test *testing.T) {
 	oldName := cardNamed(test, folder, "/")
 	writeTestDrawing(test, folder, assets.Drawing{Cards: []assets.DrawnCard{{Path: "/", Picture: []byte(listPicture)}}, PrintedCV: []byte(firstCV)})
 	newName, files := cardNamed(test, folder, "/"), fixtures.FilesIn(test, folder)
-	wantFiles := sortedNames(newName, printedCVNamed(test, folder), assets.DrawnManifest)
+	wantFiles := []string{newName, printedCVNamed(test, folder), assets.DrawnManifest}
+	slices.Sort(wantFiles)
 	if shown := pictureOf(test, folder, "/"); newName == oldName || shown != listPicture || !slices.Equal(files, wantFiles) {
 		test.Errorf("the card is %q before and %q after, showing %q, in the folder %q; want another name, %q and the folder %q",
 			oldName, newName, shown, files, listPicture, wantFiles)
@@ -76,7 +77,9 @@ func TestACVPrintedAnewTakesAnotherNameAndTheOldLeaves(test *testing.T) {
 	writeTestDrawing(test, folder, assets.Drawing{Cards: nil, PrintedCV: []byte(revisedCV)})
 	newName, files := printedCVNamed(test, folder), fixtures.FilesIn(test, folder)
 	shown := string(loadedFrom(test, folder).PrintedCV().Body)
-	if newName == oldName || shown != revisedCV || !slices.Equal(files, sortedNames(newName, assets.DrawnManifest)) {
+	wantFiles := []string{newName, assets.DrawnManifest}
+	slices.Sort(wantFiles)
+	if newName == oldName || shown != revisedCV || !slices.Equal(files, wantFiles) {
 		test.Errorf("the CV is %q before and %q after, holding %q, in the folder %q; want another name, %q, beside the manifest alone",
 			oldName, newName, shown, files, revisedCV)
 	}
@@ -86,7 +89,9 @@ func TestACVPrintedAnewTakesAnotherNameAndTheOldLeaves(test *testing.T) {
 func TestTwoPagesShowingOnePictureShareOneFile(test *testing.T) {
 	folder := cardsWrittenTwice(test, nil, []assets.DrawnCard{{Path: "/p/tidy-tool", Picture: []byte(projectPicture)}, {Path: "/blog/series", Picture: []byte(projectPicture)}})
 	first, second := cardNamed(test, folder, "/p/tidy-tool"), cardNamed(test, folder, "/blog/series")
-	if files := fixtures.FilesIn(test, folder); first != second || !slices.Equal(files, sortedNames(first, printedCVNamed(test, folder), assets.DrawnManifest)) {
+	wantFiles := []string{first, printedCVNamed(test, folder), assets.DrawnManifest}
+	slices.Sort(wantFiles)
+	if files := fixtures.FilesIn(test, folder); first != second || !slices.Equal(files, wantFiles) {
 		test.Errorf("the cards of two pages with one picture are %q and %q, the folder %q; want one file beside the CV and the manifest", first, second, files)
 	}
 }
@@ -96,7 +101,8 @@ func TestACardNoPageShowsAnyMoreLeavesTheFolder(test *testing.T) {
 	before := []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}, {Path: "/blog", Picture: []byte(listPicture)}}
 	folder := cardsWrittenTwice(test, before, before[:1])
 	_, listKept := loadedFrom(test, folder).NameOf("/blog")
-	wantFiles := sortedNames(cardNamed(test, folder, "/"), printedCVNamed(test, folder), assets.DrawnManifest)
+	wantFiles := []string{cardNamed(test, folder, "/"), printedCVNamed(test, folder), assets.DrawnManifest}
+	slices.Sort(wantFiles)
 	if files := fixtures.FilesIn(test, folder); listKept || !slices.Equal(files, wantFiles) {
 		test.Errorf("the list's card kept: %t, the folder holding %q; want none, %q", listKept, files, wantFiles)
 	}
@@ -109,7 +115,8 @@ func TestALeftoverOfAStoppedWritingLeavesTheFolder(test *testing.T) {
 	writeTestDrawing(test, folder, drawing)
 	fixtures.WriteIn(test, folder, atomicfile.Leftover(cardNamed(test, folder, "/")), resumePicture)
 	writeTestDrawing(test, folder, drawing)
-	wantFiles := sortedNames(cardNamed(test, folder, "/"), printedCVNamed(test, folder), assets.DrawnManifest)
+	wantFiles := []string{cardNamed(test, folder, "/"), printedCVNamed(test, folder), assets.DrawnManifest}
+	slices.Sort(wantFiles)
 	if files := fixtures.FilesIn(test, folder); !slices.Equal(files, wantFiles) {
 		test.Errorf("the folder holds %q after a leftover and a writing, want %q", files, wantFiles)
 	}
@@ -136,14 +143,7 @@ func printedCVNamed(test *testing.T, folder string) string {
 	if err := json.Unmarshal(written, &manifest); err != nil {
 		test.Fatalf("decode the manifest of %q: %v", folder, err)
 	}
-	return manifest.PrintedCV
-}
-
-// sortedNames are names in order, as a folder's files are listed.
-//
-//wrapper:names the files a test wants a folder to hold, in the order fixtures.FilesIn lists them
-func sortedNames(names ...string) []string {
-	return slices.Sorted(slices.Values(names))
+	return manifest.PrintedCVFile
 }
 
 // writeTestDrawing writes a drawing into a folder, or ends the test where it cannot be written.

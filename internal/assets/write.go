@@ -17,7 +17,7 @@ const manifestIndent = "  "
 
 // ErrForeignFile is what a drawn folder is refused for: holding a file no writing of it makes, which the writing would
 // take away.
-var ErrForeignFile = errors.New("the drawn folder holds what Typst drew not")
+var ErrForeignFile = errors.New("the drawn folder holds a file no drawing wrote")
 
 // DrawnCard is a page's card as drawn: the path its page is served at, and the picture.
 type DrawnCard struct {
@@ -53,7 +53,7 @@ func writeDrawnIn(root *os.Root, drawing Drawing) error {
 	if err != nil {
 		return err
 	}
-	manifest := Manifest{Cards: CardNames{}, PrintedCV: drawnFile(drawing.PrintedCV, printedCVEnding)}
+	manifest := Manifest{Cards: CardNames{}, PrintedCVFile: drawnFile(drawing.PrintedCV, printedCVEnding)}
 	for _, card := range drawing.Cards {
 		name := drawnFile(card.Picture, cardEnding)
 		manifest.Cards[card.Path] = name
@@ -61,7 +61,7 @@ func writeDrawnIn(root *os.Root, drawing Drawing) error {
 			return err
 		}
 	}
-	if err := writeChanged(root, manifest.PrintedCV, drawing.PrintedCV); err != nil {
+	if err := writeChanged(root, manifest.PrintedCVFile, drawing.PrintedCV); err != nil {
 		return err
 	}
 	written, err := json.MarshalIndent(manifest, "", manifestIndent)
@@ -109,7 +109,7 @@ func writeChanged(root *os.Root, name string, text []byte) error {
 // removeStale takes away the files a drawn folder held that its manifest names no more: cards no page shows, a CV
 // printed before, and any left beside its place by a writing that stopped.
 func removeStale(root *os.Root, held []string, manifest Manifest) error {
-	kept := map[string]bool{DrawnManifest: true, manifest.PrintedCV: true}
+	kept := map[string]bool{DrawnManifest: true, manifest.PrintedCVFile: true}
 	for _, name := range manifest.Cards {
 		kept[name] = true
 	}

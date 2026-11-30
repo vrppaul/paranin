@@ -60,12 +60,13 @@ func (layout layout) projectEnd(project document.Project) []line {
 		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}
 		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List))
 	}
-	return stacked(stacked([]line{quietRule(0, layout.width)}, others), []line{layout.mailLine(project.Contact)})
+	return stacked(stacked([]line{quietRule(0, layout.width)}, others), []line{layout.mailLine(project.Contact.Mail)})
 }
 
-// mailLine is the author's mail at a page's end, parted as the brief parts it, a link that writes to them.
-func (layout layout) mailLine(contact document.Contact) line {
-	return mailRuns(wordRuns(layout.valueWords([]document.Span{contact.MailLink()})), contact.Mail)
+// mailLine is the author's mail, parted as the brief parts it, a link that writes to them: at a page's end, and where
+// the form's window says where a letter goes.
+func (layout layout) mailLine(mail document.Mail) line {
+	return mailRuns(wordRuns(layout.valueWords([]document.Span{mail.Link()})), mail)
 }
 
 // otherTiles are the other projects on the blog's grid of tiles, as many in a row as hold a tile each, sharing their

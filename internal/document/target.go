@@ -157,6 +157,11 @@ type Mail struct {
 	Address string
 }
 
+// Link is the mail as a link that reads as its address, for a face that writes no mail of its own.
+func (mail Mail) Link() Link {
+	return Link{Target: mail, Spans: []Span{Text{Text: mail.Address}}}
+}
+
 // MailAt is the at a mail address parts at, between its mailbox and its host, which a face draws between the two
 const MailAt = "@"
 

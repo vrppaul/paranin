@@ -121,7 +121,7 @@ func (form letterForm) laidOut(laying layout, room int) laidForm {
 // was not sent where it was not, and its foot; once sent, every question as its line and what happened.
 func (form letterForm) laidWith(laying layout, boxRows int) laidForm {
 	command := line{gapRun(0), plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth), plainRun(form.frame.Form.Program, kindText), gapRun(spaceWidth)}
-	command = append(command, laying.mailLine(document.Contact{Title: nil, Mail: form.frame.Form.To})...)
+	command = append(command, laying.mailLine(form.frame.Form.To)...)
 	laid := unmarked([]line{command})
 	if form.stage == formSent {
 		return laid.followedBy(form.letterLines(laying, form.frame.Form.Lines(form.sent))).followedBy(form.sentSaid(laying))

@@ -333,7 +333,7 @@ func (layout layout) endRow(name, way []document.Span, parts []line, grid experi
 // under it, the CV and the profiles, the place mark faint between two; and the primary button, level with the mail in
 // the technologies' column, under them on a page of one column.
 func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) []line {
-	mail := []line{layout.mailLine(end.Contact)}
+	mail := []line{layout.mailLine(end.Contact.Mail)}
 	ways := make([][]word, 0, len(end.Ways))
 	for _, way := range end.Ways {
 		ways = append(ways, layout.words([]document.Span{way}, kindText))

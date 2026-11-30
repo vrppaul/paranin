@@ -58,7 +58,7 @@ type ProjectLabels struct {
 // the project has others, under the heading over them, the way to them all and each other project, a link by its name
 // with its tagline; then, under the site's word for contact, the author's mail.
 func (project Project) EndSections() []Section {
-	contact := Section{Title: project.Contact.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{project.Contact.MailLink()}}}}
+	contact := Section{Title: project.Contact.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{project.Contact.Mail.Link()}}}}
 	others := project.Others
 	if others == nil {
 		return []Section{contact}
@@ -76,11 +76,6 @@ func (panes ProjectPanes) Listings() []Listing {
 		listings = append(listings, Listing{Target: pane.Page, Title: pane.Name, Note: pane.Tagline})
 	}
 	return listings
-}
-
-// MailLink is the mail as a link that reads as its address, for a face that writes no mail of its own.
-func (contact Contact) MailLink() Link {
-	return Link{Target: contact.Mail, Spans: []Span{Text{Text: contact.Mail.Address}}}
 }
 
 // InstallFact is the install as a face that lists commands among facts writes it, under the site's word; none where

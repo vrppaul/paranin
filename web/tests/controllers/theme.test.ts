@@ -1,9 +1,9 @@
 // The reader's theme, run over the pages the server draws: the fixture site's pages (tests/drawn.ts), so a change to
 // the markup the controller runs over fails here too.
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import type { ChoiceStore } from "../../src/controllers/choice";
 import { startTheme } from "../../src/controllers/theme";
-import { FakeSystem } from "../browser";
+import { closeWindows, FakeSystem, openedWindow } from "../browser";
 import { drawnPage } from "../drawn";
 
 const resumePage = drawnPage("/");
@@ -48,6 +48,7 @@ function pressed(page: Document): string | null {
 }
 
 beforeEach(() => localStorage.clear());
+afterEach(closeWindows);
 
 test("a press turns the page to the theme it is not in, and every next page with it, before it is seen", () => {
   const first = parsed(resumePage);
@@ -106,6 +107,27 @@ test("a page the reader chose no theme on follows the system's, and says whether
     theme: null,
     whileDark: "true",
     whileLight: "false",
+  });
+});
+
+test("a page the browser shows again from its cache takes the theme a page opened since chose or gave up", () => {
+  const pageWindow = openedWindow(resumePage);
+  startTheme(pageWindow.document, () => localStorage, new FakeSystem(false));
+  localStorage.setItem(STORAGE_KEY, "dark");
+  pageWindow.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+  const notShownAgain = themeOf(pageWindow.document);
+  pageWindow.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  const chosen = { theme: themeOf(pageWindow.document), pressed: pressed(pageWindow.document) };
+  localStorage.removeItem(STORAGE_KEY);
+  pageWindow.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  expect({
+    notShownAgain,
+    chosen,
+    gaveUp: { theme: themeOf(pageWindow.document), pressed: pressed(pageWindow.document) },
+  }).toEqual({
+    notShownAgain: null,
+    chosen: { theme: "dark", pressed: "true" },
+    gaveUp: { theme: null, pressed: "false" },
   });
 });
 

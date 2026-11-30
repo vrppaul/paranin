@@ -50,6 +50,27 @@ export class RecordingPen {
   }
 }
 
+// The frame that holds a test's window; jsdom gives each frame a window and a document of its own
+const PAGE_FRAME = "iframe";
+
+/** A window of its own, in a frame of the test's document, that holds the page the server drew. */
+export function openedWindow(drawn: string): Window & typeof globalThis {
+  const frame = document.createElement(PAGE_FRAME);
+  document.body.append(frame);
+  const pageWindow = frame.contentWindow as (Window & typeof globalThis) | null;
+  if (pageWindow === null) {
+    throw new Error("jsdom opened no window for the page");
+  }
+  const parsed = new DOMParser().parseFromString(drawn, "text/html");
+  pageWindow.document.documentElement.innerHTML = parsed.documentElement.innerHTML;
+  return pageWindow;
+}
+
+/** Closes the windows opened for a test, as the test's own document holds them. */
+export function closeWindows(): void {
+  document.querySelectorAll(PAGE_FRAME).forEach((frame) => frame.remove());
+}
+
 /** An element's box, in CSS pixels. */
 export interface Box {
   width: number;

@@ -1,8 +1,9 @@
 // The switch that turns the vim keys on, run over the pages the server draws: the fixture site's pages
 // (tests/drawn.ts).
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
 import type { ChoiceStore } from "../../src/controllers/choice";
 import { startVimSwitch } from "../../src/controllers/vimswitch";
+import { closeWindows, openedWindow } from "../browser";
 import { drawnPage } from "../drawn";
 
 const resumePage = drawnPage("/");
@@ -39,6 +40,33 @@ function press(page: Document): void {
 }
 
 beforeEach(() => localStorage.clear());
+afterEach(closeWindows);
+
+// What a browser keeps once the reader ticked the switch, and the key it keeps it under
+const TICK_KEY = "vim-keys";
+const TICK = "on";
+
+/** The browser shows a window's page again from its cache, or, with persisted false, opens it as new. */
+function shownAgain(page: Window, persisted: boolean): void {
+  page.dispatchEvent(new PageTransitionEvent("pageshow", { persisted }));
+}
+
+test("a page the browser shows again from its cache takes the tick a page opened since left or took back", () => {
+  const pageWindow = openedWindow(resumePage);
+  startVimSwitch(pageWindow.document, () => localStorage);
+  localStorage.setItem(TICK_KEY, TICK);
+  shownAgain(pageWindow, false);
+  const notShownAgain = seen(pageWindow.document).ticked;
+  shownAgain(pageWindow, true);
+  const ticked = seen(pageWindow.document).ticked;
+  localStorage.removeItem(TICK_KEY);
+  shownAgain(pageWindow, true);
+  expect({ notShownAgain, ticked, taken: seen(pageWindow.document).ticked }).toEqual({
+    notShownAgain: false,
+    ticked: true,
+    taken: false,
+  });
+});
 
 test("the switch shows unticked until a reader ticks it", () => {
   expect(seen(started(() => localStorage))).toEqual({ shown: true, ticked: false });

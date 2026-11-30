@@ -36,10 +36,7 @@ export type SystemScheme = Pick<MediaQueryList, "matches" | "addEventListener" |
  */
 export function startTheme(page: Document, storage: () => ChoiceStore, system: SystemScheme): void {
   const root = page.documentElement;
-  const chosen = storedChoice(storage, STORAGE_KEY);
-  if (isTheme(chosen)) {
-    root.setAttribute(THEME_ATTRIBUTE, chosen);
-  }
+  setChosen(root, storage);
   const themeSwitch = page.querySelector<HTMLElement>(SWITCH);
   if (themeSwitch === null) {
     return;
@@ -50,8 +47,34 @@ export function startTheme(page: Document, storage: () => ChoiceStore, system: S
   }
   button.addEventListener("click", () => turn(root, button, storage, system));
   system.addEventListener("change", () => pressShown(root, button, system));
+  // a page the browser shows again from its cache takes the theme a page opened since chose
+  page.defaultView?.addEventListener("pageshow", (event) => shownAgain(event, root, button, storage, system));
   pressShown(root, button, system);
   themeSwitch.hidden = false;
+}
+
+/** A page the browser shows again from its cache takes the theme chosen since, and its button is pressed for it. */
+function shownAgain(
+  event: PageTransitionEvent,
+  root: HTMLElement,
+  button: HTMLButtonElement,
+  storage: () => ChoiceStore,
+  system: SystemScheme,
+): void {
+  if (event.persisted) {
+    setChosen(root, storage);
+    pressShown(root, button, system);
+  }
+}
+
+/** Sets the page in the theme the reader chose, or takes the choice off the page where they chose none. */
+function setChosen(root: HTMLElement, storage: () => ChoiceStore): void {
+  const chosen = storedChoice(storage, STORAGE_KEY);
+  if (isTheme(chosen)) {
+    root.setAttribute(THEME_ATTRIBUTE, chosen);
+  } else {
+    root.removeAttribute(THEME_ATTRIBUTE);
+  }
 }
 
 /**

@@ -18,9 +18,24 @@ export function startVimSwitch(page: Document, storage: () => ChoiceStore): void
   if (label === null || box === null || box === undefined) {
     return;
   }
-  box.checked = storedChoice(storage, STORAGE_KEY) === TICKED;
+  box.checked = storedTick(storage);
   box.addEventListener("change", () => keepTick(storage, box.checked));
+  // a page the browser shows again from its cache takes the tick a page opened since left; the command line, which
+  // listens after, marks the page by the switch read again
+  page.defaultView?.addEventListener("pageshow", (event) => shownAgain(event, box, storage));
   label.hidden = false;
+}
+
+/** A page the browser shows again from its cache takes the tick left since. */
+function shownAgain(event: PageTransitionEvent, box: HTMLInputElement, storage: () => ChoiceStore): void {
+  if (event.persisted) {
+    box.checked = storedTick(storage);
+  }
+}
+
+/** Whether the reader ticked the switch on an earlier page. */
+function storedTick(storage: () => ChoiceStore): boolean {
+  return storedChoice(storage, STORAGE_KEY) === TICKED;
 }
 
 /** Keeps a tick for the pages after, or forgets it. */

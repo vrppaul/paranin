@@ -8,6 +8,7 @@ import { startCommandLine } from "../../src/controllers/commandline";
 import { Overlay } from "../../src/controllers/overlay";
 import { hideOnEsc, startTooltips } from "../../src/controllers/tooltip";
 import type { Layout, Marks } from "../../src/controllers/search";
+import { closeWindows, openedWindow } from "../browser";
 import { drawnPage } from "../drawn";
 
 const experiencePage = drawnPage("/experience");
@@ -17,29 +18,12 @@ const SWITCH = '[data-part="vim-keys"]';
 const BOX = `${SWITCH} input`;
 const FIELD = '[data-part="command-field"]';
 
-// The frame that holds a test's window; jsdom gives each frame a window and a document of its own
-const PAGE_FRAME = "iframe";
-
 // Each started line gets a window of its own, which the globals the line and the tests read (the document, and the
 // classes the line checks elements by) name until the test ends: a line of an earlier test hears nothing here
 afterEach(() => {
   vi.unstubAllGlobals();
-  document.querySelectorAll(PAGE_FRAME).forEach((frame) => frame.remove());
+  closeWindows();
 });
-
-/** A window of its own, in a frame of the test's document, that holds the page the server drew. */
-function openedWindow(drawn: string): Window & typeof globalThis {
-  const frame = document.createElement(PAGE_FRAME);
-  document.body.append(frame);
-  const pageWindow = frame.contentWindow as (Window & typeof globalThis) | null;
-  if (pageWindow === null) {
-    throw new Error("jsdom opened no window for the page");
-  }
-  const parsed = new DOMParser().parseFromString(drawn, "text/html");
-  const { document: framed } = pageWindow;
-  framed.documentElement.innerHTML = parsed.documentElement.innerHTML;
-  return pageWindow;
-}
 
 // A part of the page the browser shows nothing of
 const HIDDEN = "[hidden]";

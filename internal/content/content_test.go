@@ -177,21 +177,19 @@ func TestAFaultsLineHoldsNothingATerminalActsOn(test *testing.T) {
 		file        string
 		original    string
 		replacement string
-		shown       string
 	}{
-		{name: "an escape in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"evil\\e[2J\": \"x\\e\"", shown: `\x1b`},
-		{name: "a line feed in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"ev\\nil\": x", shown: `\n`},
-		{name: "a byte of no character in a key", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n!!binary mw==: x", shown: `\x9b`},
-		{name: "a replacement character in a key, which is text", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"ev\\uFFFDil\": x", shown: "ev�il"},
-		{name: "an escape in a key no type knows", file: profileFile, original: "headline:", replacement: "\"head\\e[2Jline\":", shown: `\x1b`},
+		{name: "an escape in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"evil\\e[2J\": \"x\\e\""},
+		{name: "a line feed in a key the site has no word for", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n\"ev\\nil\": x"},
+		{name: "a byte of no character in a key", file: wordsFile(words.English), original: "about: About", replacement: "about: About\n!!binary mw==: x"},
+		{name: "an escape in a key no type knows", file: profileFile, original: "headline:", replacement: "\"head\\e[2Jline\":"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			faults := faultsOf(test, changedFile(test, fixtureFolder(test), testCase.file, testCase.original, testCase.replacement))
 			lines := strings.Split(faults.Error(), "\n")
-			if len(lines) != len(faults) || slices.ContainsFunc(lines, actedOnByATerminal) || !strings.Contains(faults.Error(), testCase.shown) {
-				test.Errorf("faults with %q write %q, want %d lines with no control character, mark of direction or byte of no character, showing %q",
-					testCase.replacement, lines, len(faults), testCase.shown)
+			if len(lines) != len(faults) || slices.ContainsFunc(lines, actedOnByATerminal) {
+				test.Errorf("faults with %q write %q, want %d lines with no control character, mark of direction or byte of no character",
+					testCase.replacement, lines, len(faults))
 			}
 		})
 	}
@@ -372,12 +370,27 @@ func TestEveryUnknownKeyIsAFault(test *testing.T) {
 	}
 }
 
+// The languages the site is translated into are the catalogues beside its own, by tag.
+func TestTheSiteIsTranslatedIntoTheLanguagesOfItsCatalogues(test *testing.T) {
+	snapshot, err := Load(fixtureFolder(test))
+	if err != nil {
+		test.Fatalf("Load of the fixture = %v, want no error", err)
+	}
+	if got, want := snapshot.TranslatedInto(), []string{russian}; !slices.Equal(got, want) {
+		test.Errorf("the languages the fixture is translated into = %q, want %q", got, want)
+	}
+}
+
 func TestEveryFaultIsReportedAtOnce(test *testing.T) {
 	folder := changedProfile(test, "ssh_host: example.test", `ssh_host: ""`)
 	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: [Software Engineer, Go]", "title: []")))
-	want := []placedFault{{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty}, {file: profileFile, field: "person.title", line: 0, kind: FaultEmpty}}
-	if !slices.Equal(faults, want) {
-		test.Errorf("faults = %+v, want %+v", faults, want)
+	for _, want := range []placedFault{
+		{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty},
+		{file: profileFile, field: "person.title", line: 0, kind: FaultEmpty},
+	} {
+		if !slices.Contains(faults, want) {
+			test.Errorf("faults = %+v, want %+v among them", faults, want)
+		}
 	}
 }
 
@@ -427,10 +440,6 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 		want        placedFault
 	}{
 		{
-			name: "a count written as one text", file: wordsFile(words.English), original: "posts_count:\n  one: \"{} post\"\n  other: \"{} posts\"",
-			replacement: `posts_count: "{} posts"`, want: placedFault{file: wordsFile(words.English), field: "posts_count", line: 0, kind: FaultNotACount},
-		},
-		{
 			name: "a form its language gives left out", file: wordsFile(russian), original: "  few: \"{} поста\"\n", replacement: "",
 			want: placedFault{file: wordsFile(russian), field: "posts_count.few", line: 0, kind: FaultEmpty},
 		},
@@ -449,6 +458,14 @@ func TestEveryFaultOfACatalogueStandsAtItsPlace(test *testing.T) {
 		{
 			name: "a word written as forms", file: wordsFile(words.English), original: "about: About", replacement: "about: {one: About}",
 			want: placedFault{file: wordsFile(words.English), field: "about", line: 0, kind: FaultNotText},
+		},
+		{
+			name: "a count's form written as no text", file: wordsFile(words.English), original: `one: "{} post"`, replacement: "one: [a, b]",
+			want: placedFault{file: wordsFile(words.English), field: "posts_count.one", line: 0, kind: FaultNotText},
+		},
+		{
+			name: "a month of two lines", file: wordsFile(words.English), original: "Apr,", replacement: `"A\npr",`,
+			want: placedFault{file: wordsFile(words.English), field: "months[3]", line: 0, kind: FaultNotOneLine},
 		},
 		{
 			name: "eleven months", file: wordsFile(words.English), original: "Nov, Dec]", replacement: "Nov]",

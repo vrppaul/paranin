@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -171,72 +172,87 @@ func momentOf(test *testing.T, written string) time.Time {
 // as that version once the post is dated by a later update; a post whose text is its newest revision's already has
 // no version to take, though one whose title or lead alone changed has.
 func TestARevisionTakenHoldsThePostsVersion(test *testing.T) {
-	folder := fixtureFolder(test)
-	snapshot, err := Load(folder)
-	if err != nil {
-		test.Fatalf("Load = %v, want no error", err)
+	folderPath := copiedFixture(test)
+	post := loadedPost(test, folderPath, "")
+	revisionPath, err := TakeRevision(folderPath, post, momentOf(test, dayAfterTheVersion))
+	if want := "posts/reading-slowly/revisions/2026-11-12.en.md"; err != nil || revisionPath != want {
+		test.Fatalf("TakeRevision(%s) = %q, %v; want a revision at %q", fixturePostSlug, revisionPath, err, want)
 	}
-	taken, err := revisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, dayAfterTheVersion))
-	if err != nil {
-		test.Fatalf("revisionOf(%s) = %v, want a revision", fixturePostSlug, err)
-	}
-	if want := "posts/reading-slowly/revisions/2026-11-12.en.md"; taken.path != want {
-		test.Errorf("the revision taken is written at %q, want %q", taken.path, want)
-	}
-	folder = changedFile(test, writtenFile(folder, taken.path, string(taken.text)), "posts/reading-slowly/post.en.md", "updated: 2026-11-12", "updated: 2026-11-20")
-	revised, err := Load(folder)
-	if err != nil {
-		test.Fatalf("Load with the revision taken = %v, want no error", err)
-	}
-	post := postNamed(test, revised, "", fixturePostSlug)
-	newest := post.Revisions[len(post.Revisions)-1]
+	taken := loadedPost(test, folderPath, "").Revisions
+	newest := taken[len(taken)-1]
 	got := revisionFields{Name: newest.Day.Written(), Day: newest.Day.Start().Format(time.DateOnly), Title: newest.Title, Description: newest.Description}
 	want := revisionFields{Name: "2026-11-12", Day: "2026-11-12", Title: post.Title, Description: post.Description}
 	if got != want || !bytes.Equal(newest.Body.Source, post.Body.Source) {
 		test.Errorf("the revision taken loads as %+v with the body %q, want %+v with the post's", got, newest.Body.Source, want)
 	}
+}
+
+// A post whose text is its newest revision's already has no version to take, though one whose title or lead alone
+// changed has.
+func TestAPostWhoseTextIsItsNewestRevisionsHasNoVersionToTake(test *testing.T) {
 	cases := []struct {
-		name  string
-		title string
-		lead  string
-		want  error
+		name        string
+		original    string
+		replacement string
+		want        error
 	}{
-		{name: "no change", title: post.Title, lead: post.Description, want: errNoChange},
-		{name: "the title changed", title: "Reading slowly, again", lead: post.Description, want: nil},
-		{name: "the lead changed", title: post.Title, lead: "Why a page read once is read twice.", want: nil},
+		{name: "no change", original: "title: Reading slowly", replacement: "title: Reading slowly", want: errNoChange},
+		{name: "the title changed", original: "title: Reading slowly", replacement: "title: Reading slowly, again", want: nil},
+		{name: "the lead changed", original: "description: Why a page read twice is read once.", replacement: "description: Why a page read once is read twice.", want: nil},
 	}
-	later := momentOf(test, dayAfterTheRewrite)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			changed := post
-			changed.Title, changed.Description = testCase.title, testCase.lead
-			if _, err := revisionOf(changed, later); !errors.Is(err, testCase.want) {
-				test.Errorf("revisionOf a post titled %q, led %q = %v, want %v", testCase.title, testCase.lead, err, testCase.want)
+			folderPath := copiedFixture(test)
+			if _, err := TakeRevision(folderPath, loadedPost(test, folderPath, ""), momentOf(test, dayAfterTheVersion)); err != nil {
+				test.Fatalf("TakeRevision of the first version = %v, want a revision", err)
+			}
+			postPath := filepath.Join(folderPath, textPath(fixturePostSlug, ""))
+			text, err := os.ReadFile(postPath)
+			if err != nil || strings.Count(string(text), testCase.original) != 1 {
+				test.Fatalf("read %q = %v; want it to hold %q once", postPath, err, testCase.original)
+			}
+			changed := strings.Replace(string(text), testCase.original, testCase.replacement, 1)
+			if err := os.WriteFile(postPath, []byte(changed), 0o600); err != nil {
+				test.Fatalf("write %q: %v", postPath, err)
+			}
+			if _, err := TakeRevision(folderPath, loadedPost(test, folderPath, ""), momentOf(test, dayAfterTheRewrite)); !errors.Is(err, testCase.want) {
+				test.Errorf("TakeRevision after %q = %v, want %v", testCase.replacement, err, testCase.want)
 			}
 		})
 	}
 }
 
+// copiedFixture is the fixture content copied into a folder of its own, which a revision is taken in.
+func copiedFixture(test *testing.T) string {
+	test.Helper()
+	folderPath := test.TempDir()
+	if err := os.CopyFS(folderPath, os.DirFS(fixturePath)); err != nil {
+		test.Fatalf("copy the fixture: %v", err)
+	}
+	return folderPath
+}
+
+// loadedPost is the post of the fixture's slug in a folder, as it loads now, in the language it is translated into.
+func loadedPost(test *testing.T, folderPath, translation string) Post {
+	test.Helper()
+	snapshot, err := Load(os.DirFS(folderPath))
+	if err != nil {
+		test.Fatalf("Load of %q = %v, want no error", folderPath, err)
+	}
+	return postNamed(test, snapshot, translation, fixturePostSlug)
+}
+
 // A translation keeps revisions of its own, taken under its language's name and loaded with it alone, as the original
 // keeps its.
 func TestATranslationKeepsRevisionsOfItsOwn(test *testing.T) {
-	folder := fixtureFolder(test)
-	snapshot, err := Load(folder)
-	if err != nil {
-		test.Fatalf("Load = %v, want no error", err)
-	}
-	taken, err := revisionOf(postNamed(test, snapshot, russian, fixturePostSlug), momentOf(test, dayAfterTheRewrite))
-	if want := "posts/reading-slowly/revisions/2026-11-15.ru.md"; err != nil || taken.path != want {
-		test.Fatalf("revisionOf the Russian %s = %q, %v; want it written at %q", fixturePostSlug, taken.path, err, want)
-	}
-	folder = changedFile(test, writtenFile(folder, taken.path, string(taken.text)), translationFile, "status: published", "status: published\nupdated: 2026-11-18")
-	revised, err := Load(folder)
-	if err != nil {
-		test.Fatalf("Load with the Russian revision taken = %v, want no error", err)
+	folderPath := copiedFixture(test)
+	revisionPath, err := TakeRevision(folderPath, loadedPost(test, folderPath, russian), momentOf(test, dayAfterTheRewrite))
+	if want := "posts/reading-slowly/revisions/2026-11-15.ru.md"; err != nil || revisionPath != want {
+		test.Fatalf("TakeRevision of the Russian %s = %q, %v; want it written at %q", fixturePostSlug, revisionPath, err, want)
 	}
 	names := map[string][]string{}
 	for _, translation := range []string{"", russian} {
-		for _, revision := range postNamed(test, revised, translation, fixturePostSlug).Revisions {
+		for _, revision := range loadedPost(test, folderPath, translation).Revisions {
 			names[translation] = append(names[translation], revision.Day.Written())
 		}
 	}
@@ -248,23 +264,22 @@ func TestATranslationKeepsRevisionsOfItsOwn(test *testing.T) {
 // A post's version is taken the day after it came out at the soonest, as the post's own zone counts the day: one
 // version a day, and a change on the version's own day an edit of it.
 func TestARevisionIsTakenTheDayAfterItsVersionAtTheSoonest(test *testing.T) {
-	snapshot, err := Load(fixtureFolder(test))
-	if err != nil {
-		test.Fatalf("Load = %v, want no error", err)
-	}
 	cases := []struct {
 		name   string
 		moment string
-		want   error
 	}{
-		{name: "the day after", moment: dayAfterTheVersion, want: nil},
-		{name: "the version's own day, late in the post's zone", moment: lateOnTheVersion, want: errSameDay},
-		{name: "before the version", moment: "2026-11-11T09:00:00+01:00", want: errSameDay},
+		{name: "the version's own day, late in the post's zone", moment: lateOnTheVersion},
+		{name: "before the version", moment: "2026-11-11T09:00:00+01:00"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if _, err := revisionOf(postNamed(test, snapshot, "", fixturePostSlug), momentOf(test, testCase.moment)); !errors.Is(err, testCase.want) {
-				test.Errorf("revisionOf at %s = %v, want %v", testCase.moment, err, testCase.want)
+			folderPath := copiedFixture(test)
+			revisionPath, err := TakeRevision(folderPath, loadedPost(test, folderPath, ""), momentOf(test, testCase.moment))
+			if !errors.Is(err, errSameDay) {
+				test.Errorf("TakeRevision at %s = %q, %v; want %v", testCase.moment, revisionPath, err, errSameDay)
+			}
+			if revisions := loadedPost(test, folderPath, "").Revisions; len(revisions) != 1 {
+				test.Errorf("the revisions after a refusal at %s = %d, want the fixture's one", testCase.moment, len(revisions))
 			}
 		})
 	}
@@ -283,11 +298,6 @@ const (
 // place of the day it said, quoted or not, a comment after it kept, or on a line of its own after its published: where
 // it said none; every other byte as its author wrote it.
 func TestARevisedPostIsDatedOnItsDay(test *testing.T) {
-	snapshot, err := Load(fixtureFolder(test))
-	if err != nil {
-		test.Fatalf("Load = %v, want no error", err)
-	}
-	post := postNamed(test, snapshot, "", fixturePostSlug)
 	dated := datedOpening + "updated: 2026-11-21\n" + datedClosing
 	cases := []struct {
 		name    string
@@ -305,9 +315,17 @@ func TestARevisedPostIsDatedOnItsDay(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			got, err := updatedText(post, textPath(post.Slug, post.Translation), []byte(testCase.written), momentOf(test, testCase.moment))
-			if err != nil || string(got) != testCase.want {
-				test.Errorf("updatedText of %q at %s = %q, %v; want %q", testCase.written, testCase.moment, got, err, testCase.want)
+			folderPath := copiedFixture(test)
+			post := loadedPost(test, folderPath, "")
+			postPath := filepath.Join(folderPath, textPath(post.Slug, post.Translation))
+			if err := os.WriteFile(postPath, []byte(testCase.written), 0o600); err != nil {
+				test.Fatalf("write %q: %v", postPath, err)
+			}
+			if _, err := TakeRevision(folderPath, post, momentOf(test, testCase.moment)); err != nil {
+				test.Fatalf("TakeRevision at %s = %v, want a revision", testCase.moment, err)
+			}
+			if got, err := os.ReadFile(postPath); err != nil || string(got) != testCase.want {
+				test.Errorf("the post taken at %s from %q = %q, %v; want %q", testCase.moment, testCase.written, got, err, testCase.want)
 			}
 		})
 	}
@@ -317,15 +335,8 @@ func TestARevisedPostIsDatedOnItsDay(test *testing.T) {
 // post is left as it was, not dated.
 func TestARevisionThereAlreadyIsKept(test *testing.T) {
 	const kept = "a revision there already"
-	folderPath := test.TempDir()
-	if err := os.CopyFS(folderPath, os.DirFS(fixturePath)); err != nil {
-		test.Fatalf("copy the fixture: %v", err)
-	}
-	snapshot, err := Load(os.DirFS(folderPath))
-	if err != nil {
-		test.Fatalf("Load = %v, want no error", err)
-	}
-	post := postNamed(test, snapshot, "", fixturePostSlug)
+	folderPath := copiedFixture(test)
+	post := loadedPost(test, folderPath, "")
 	revisionPath := filepath.Join(folderPath, "posts/reading-slowly/revisions/2026-11-12.en.md")
 	postPath := filepath.Join(folderPath, textPath(post.Slug, post.Translation))
 	before, err := os.ReadFile(postPath)

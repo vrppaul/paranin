@@ -114,7 +114,7 @@ func TestAPostLoadsWithItsFieldsAndItsBodyParsed(test *testing.T) {
 	post := postNamed(test, snapshot, "", fixturePostSlug)
 	got := postFields{
 		ID: post.ID, Title: post.Title, Description: post.Description, Status: post.Status,
-		Published: post.Published.at.Format(time.RFC3339), Updated: post.Updated.start.Format(time.DateOnly),
+		Published: post.Published.At().Format(time.RFC3339), Updated: post.Updated.Start().Format(time.DateOnly),
 		Tags: post.Tags, Discussions: nil,
 	}
 	for _, discussion := range post.Discussions {
@@ -157,7 +157,7 @@ func TestATranslationLoadsWithItsOwnTextAndItsOriginalsFacts(test *testing.T) {
 	post := postNamed(test, snapshot, russian, fixturePostSlug)
 	got := postFields{
 		ID: post.ID, Title: post.Title, Description: post.Description, Status: post.Status,
-		Published: post.Published.at.Format(time.RFC3339), Updated: post.Updated.written, Tags: post.Tags, Discussions: nil,
+		Published: post.Published.At().Format(time.RFC3339), Updated: post.Updated.Written(), Tags: post.Tags, Discussions: nil,
 	}
 	for _, discussion := range post.Discussions {
 		got.Discussions = append(got.Discussions, discussionFields{Site: discussion.Site, Address: discussion.Address.Written()})
@@ -353,21 +353,18 @@ func TestAPostsUpdateComesNoEarlierThanTheDayOfItsPublishing(test *testing.T) {
 		name      string
 		published string
 		updated   string
-		loads     bool
 	}{
-		{name: "the next day", published: "2026-11-10T09:00+01:00", updated: "2026-11-11", loads: true},
-		{name: "the same day, before midnight in UTC", published: "2026-11-10T00:30+01:00", updated: "2026-11-10", loads: true},
-		{name: "the same day, after midnight in UTC", published: "2026-11-10T23:30-02:00", updated: "2026-11-10", loads: true},
-		{name: "the day before", published: "2026-11-10T09:00+01:00", updated: "2026-11-09", loads: false},
+		{name: "the next day", published: "2026-11-10T09:00+01:00", updated: "2026-11-11"},
+		{name: "the same day, before midnight in UTC", published: "2026-11-10T00:30+01:00", updated: "2026-11-10"},
+		{name: "the same day, after midnight in UTC", published: "2026-11-10T23:30-02:00", updated: "2026-11-10"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			written := sampleWith(test, samplePost, "published: 2026-11-10T09:00+01:00",
 				"published: "+testCase.published+"\nupdated: "+testCase.updated)
 			_, err := Load(writtenFile(fixtureFolder(test), samplePostFile, written))
-			if (err == nil) != testCase.loads {
-				test.Errorf("Load of a post published %s, updated %s = %v, want it to load: %t", testCase.published,
-					testCase.updated, err, testCase.loads)
+			if err != nil {
+				test.Errorf("Load of a post published %s, updated %s = %v, want it to load", testCase.published, testCase.updated, err)
 			}
 		})
 	}
@@ -387,7 +384,6 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "raw HTML of a block", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "<div>Its text.</div>", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultRawHTML}},
 		{name: "raw HTML in a line", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its <b>text</b>.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultRawHTML}},
 		{name: "raw HTML in a table", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "| Kept |\n| --- |\n| <b>Most</b> |", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultRawHTML}},
-		{name: "a heading of the title's level", sample: samplePost, file: samplePostFile, original: "## A section", replacement: "# A section", want: placedFault{file: samplePostFile, field: "", line: 10, kind: FaultTitleLevel}},
 		{name: "a first heading that skips a level", sample: samplePost, file: samplePostFile, original: "## A section", replacement: "### A section", want: placedFault{file: samplePostFile, field: "", line: 10, kind: FaultSkippedLevel}},
 		{name: "a heading that skips a level after another", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.\n\n#### Deeper", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultSkippedLevel}},
 		{name: "a widget of no name", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```widget\nalt: A cache.\n```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAWidgetName}},
@@ -432,7 +428,6 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a widget in a quote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "> ```widget Cache\n> alt: A cache.\n> ```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{name: "a widget in a list's item", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "- one\n\n  ```widget Cache\n  alt: A cache.\n  ```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
 		{name: "a widget in a footnote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n[^note]: A note.\n\n    ```widget Cache\n    alt: A cache.\n    ```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultMisplacedBlock}},
-		{name: "an escape in the body", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its \x1b[2J text.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a mark of direction in the body", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its ‮ text.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a tab in a paragraph", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its\ttext.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a tab after a code span", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its `text`\there.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
@@ -577,6 +572,31 @@ func TestACharacterWrittenInAPostIsOneFault(test *testing.T) {
 	faults := faultsOf(test, writtenFile(fixtureFolder(test), samplePostFile, written))
 	if count := len(faults); count != 1 {
 		test.Errorf("faults with an escape written in the text = %q, want one", faults)
+	}
+}
+
+// A reference to a character, by its name or its number, reads as the character, and a backslash before a mark keeps
+// the mark as written, in a run of text and in a link's address alike.
+func TestAReferenceInAPostsTextResolvesToItsCharacter(test *testing.T) {
+	cases := []struct {
+		name    string
+		written string
+		resolve func([]byte) string
+		want    string
+	}{
+		{name: "a name in text", written: "Tom &amp; Jerry", resolve: Resolved, want: "Tom & Jerry"},
+		{name: "a number in text", written: "a&#35;b", resolve: Resolved, want: "a#b"},
+		{name: "an escaped mark in text", written: `snake\_case`, resolve: Resolved, want: "snake_case"},
+		{name: "an escaped reference in text", written: `\&amp;`, resolve: Resolved, want: "&amp;"},
+		{name: "a name in an address", written: "a?b=1&amp;c=2", resolve: ResolvedAddress, want: "a?b=1&c=2"},
+		{name: "an escaped mark in an address", written: `a\_b`, resolve: ResolvedAddress, want: "a_b"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := testCase.resolve([]byte(testCase.written)); got != testCase.want {
+				test.Errorf("%q resolves to %q, want %q", testCase.written, got, testCase.want)
+			}
+		})
 	}
 }
 

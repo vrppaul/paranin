@@ -141,7 +141,7 @@ func TestEveryFaultOfAPictureStandsAtItsPlace(test *testing.T) {
 			want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock},
 		},
 		{name: "a file missing", body: "![A page](margin.png)", file: "other.png", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnreadable}},
-		{name: "a path out of the folder", body: "![A page](../reading-slowly/margin.png)", file: "", picture: nil, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
+		{name: "a path out of the folder", body: "![A page](../reading-slowly/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
 		{name: "a path from the root", body: "![A page](/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
 		{name: "a path into a folder", body: "![A page](figures/margin.png)", file: "figures/margin.png", picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
 		{name: "a remote address", body: "![A page](https://example.test/margin.png)", file: samplePictureName, picture: fixturePicture(test), want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultBadFileName}},
@@ -183,10 +183,7 @@ func TestEveryFaultOfAPictureStandsAtItsPlace(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folder := writtenFile(fixtureFolder(test), samplePostFile, sampleWith(test, samplePost, "Its text.", testCase.body))
-			if testCase.file != "" {
-				folder = writtenFile(folder, "posts/sample-post/"+testCase.file, string(testCase.picture))
-			}
-			faults := faultsOf(test, folder)
+			faults := faultsOf(test, writtenFile(folder, "posts/sample-post/"+testCase.file, string(testCase.picture)))
 			if !slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault) == testCase.want }) {
 				test.Errorf("faults with %q beside %q = %q, want one at %+v", testCase.body, testCase.file, faults, testCase.want)
 			}

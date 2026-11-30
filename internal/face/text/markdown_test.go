@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/yuin/goldmark/ast"
+
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
@@ -201,9 +203,39 @@ func TestABarInATablesCellStaysInItsCell(test *testing.T) {
 		Header: document.Row{Cells: []document.Cell{cellOf("Pipe"), cellOf("Reads")}},
 		Rows:   []document.Row{{Cells: []document.Cell{cellOf("a | b"), cellOf("both")}}},
 	}
-	composed := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}, nil), Blocks: []document.Block{table}}
-	if got, want := Markdown(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test)), `| a \| b | both |`; !strings.Contains(got, want) {
-		test.Errorf("Markdown = %q, want %q", got, want)
+	tree := parsedMarkdown(markdownOf(test, table))
+	cells := []string{}
+	for cell := tree.root.LastChild().LastChild().FirstChild(); cell != nil; cell = cell.NextSibling() {
+		cells = append(cells, tree.plainText(cell))
+	}
+	if want := []string{"a | b", "both"}; !slices.Equal(cells, want) {
+		test.Errorf("the table's last row reads as the cells %q, want %q", cells, want)
+	}
+}
+
+// A code block holding a fence of its own stays one block: it is fenced by a longer one, and its code reads as written.
+func TestCodeHoldingAFenceStaysOneBlock(test *testing.T) {
+	const code = "```go\nfmt.Println()\n```"
+	block := document.CodeBlock{Language: "", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: code}}}
+	tree := parsedMarkdown(markdownOf(test, block))
+	fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
+	if !isFenced {
+		test.Fatalf("the code block reads as a %v, want a fenced block", tree.root.LastChild().Kind())
+	}
+	if got := string(fenced.Lines().Value(tree.source)); got != code+"\n" {
+		test.Errorf("the code block reads as %q, want %q", got, code+"\n")
+	}
+}
+
+// A list in order is numbered from its start, one to an item.
+func TestAListInOrderIsNumberedFromItsStart(test *testing.T) {
+	const start = 3
+	item := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "x"}}}}}
+	list := document.List{Ordered: true, Start: start, Items: []document.Item{item, item}}
+	tree := parsedMarkdown(markdownOf(test, list))
+	parsed, isList := tree.root.LastChild().(*ast.List)
+	if !isList || !parsed.IsOrdered() || parsed.Start != start || parsed.ChildCount() != len(list.Items) {
+		test.Errorf("the list in order reads as %v, want an ordered list of %d items from %d", tree.root.LastChild().Kind(), len(list.Items), start)
 	}
 }
 

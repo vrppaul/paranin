@@ -7,8 +7,12 @@ answers for what an agent writes as if it wrote it.
   later is no work until he asks for it.
 - Before a brief, step back as `AGENTS.md` asks, on the whole too: what the chunk may break in what stands.
 - Changes that share files go to one author, in one branch, a commit each, each read and reviewed before the author
-  starts the next, since a new agent spends its tokens learning the context again; authors run side by side only on
-  work that shares no files.
+  starts the next, since a new agent spends its tokens learning the context again.
+- One job, one agent: parts that read the same context first (the same rules, documents or code) go to that agent in
+  turn, however independent their outputs. A second agent runs beside it only on work that shares neither files nor
+  that context, or where the owner asks for more.
+- The owner's words set the count: "a subagent" is one agent, whatever the job holds; a standing word of his never
+  widens a request he has just worded.
 - Before the brief, settle the chunk's construction yourself from the code: where each part lives, its types, its
   contract. The brief states it; the author builds it and stops where it does not hold.
 - Nothing is built on a product decision without the owner's explicit yes (`.claude/rules/prose.md`): a feature, a

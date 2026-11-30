@@ -66,6 +66,8 @@
   --title-soft-end: light-dark(#7736ce, #c7aaf6);
   /* the tint under the pointer, where it is a link, as a version's note, an older version's way to the newer and a translation's to its original */
   --tint-strong: light-dark(#fe640b47, #f5a97f5c);
+  /* the page behind a dialog, faded toward its own ground, so the dialog stands out and the page shows where it came from */
+  --scrim: light-dark(#eff1f5d9, #24273ad9);
   /* the face the page is written in, monospace as a terminal's, then what stands in for it where it is missing */
   --face: "JetBrains Mono", ui-monospace, "SFMono-Regular", "menlo", monospace;
   /* the face an article's words are read in, proportional where it may be, then the page's own face */
@@ -228,6 +230,8 @@
   --content: 80rem;
   /* the widest a window over the page runs, a dialog's or a hint's */
   --dialog: 35rem;
+  /* the least height of a message's box, five rows, a few lines in sight before it grows */
+  --textarea: 7.5rem;
   /* the least width of a pick's window, a part's number, a title of a few words and its state on one line */
   --pick: 48ch;
   /* the room either side of the content */
@@ -252,6 +256,8 @@
   --quick: 120ms;
   /* how long a toast stays, and a copied command's button says so */
   --toast: 2400ms;
+  /* how long a dialog on a phone takes to rise from the screen's foot as it opens, and to go back down as it closes */
+  --sheet: 200ms;
   /* how many of the blog's latest posts the first screen names at most, a place of a row each */
   --latest-posts: 3;
   /* how many featured projects' tiles stand in a row across the projects' tab, each as wide as two auxiliary ones */

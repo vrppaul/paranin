@@ -41,6 +41,11 @@ page_blends:
     over: accent
     light: 0.1
     dark: 0.25
+  - name: fade
+    about: the page behind a window, faded toward its own ground
+    over: background
+    light: 0.5
+    dark: 0.75
 mixes:
   - name: soft
     about: the accent softened
@@ -265,6 +270,7 @@ func TestEachColourIsACustomPropertyOfBothThemes(test *testing.T) {
 		{name: "the page itself", want: "--background: light-dark(#000000, #000000);"},
 		{name: "a colour", want: "--accent: light-dark(#ffffff, #ff8700);"},
 		{name: "a blend at its strength", want: "--tint: light-dark(#ffffff80, #ff870040);"},
+		{name: "a blend of the page itself", want: "--fade: light-dark(#00000080, #000000bf);"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

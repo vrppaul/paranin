@@ -227,8 +227,12 @@ func readTokens(data []byte) (tokens, error) {
 	if err != nil {
 		return tokens{}, err
 	}
+	// the page lays a blend of its own ground too, a scrim, which no terminal draws
+	laidByThePage := append(slices.Clone(colours), readColour{
+		name: backgroundName, about: written.Background.About, values: background, basic: ownBasic, leastContrast: nil,
+	})
 	pageBlends, err := readEach(written.PageBlends, named, func(token pageBlendToken, named map[string]bool) (readPageBlend, error) {
-		return readPageBlendToken(token, colours, named)
+		return readPageBlendToken(token, laidByThePage, named)
 	})
 	if err != nil {
 		return tokens{}, err

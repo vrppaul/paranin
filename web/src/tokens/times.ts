@@ -8,4 +8,6 @@ export const TIMES = {
   quick: 120,
   /** how long a toast stays, and a copied command's button says so */
   toast: 2400,
+  /** how long a dialog on a phone takes to rise from the screen's foot as it opens, and to go back down as it closes */
+  sheet: 200,
 } as const;

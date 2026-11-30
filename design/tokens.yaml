@@ -241,6 +241,11 @@ page_blends:
     over: accent
     light: 0.28
     dark: 0.36
+  - name: scrim
+    about: the page behind a dialog, faded toward its own ground, so the dialog stands out and the page shows where it came from
+    over: background
+    light: 0.85
+    dark: 0.85
 
 mixes:
   - name: title_soft_start
@@ -476,6 +481,9 @@ lengths:
   - name: dialog
     about: the widest a window over the page runs, a dialog's or a hint's
     rem: 35
+  - name: textarea
+    about: the least height of a message's box, five rows, a few lines in sight before it grows
+    rem: 7.5
   - name: pick
     about: the least width of a pick's window, a part's number, a title of a few words and its state on one line
     cells: 48
@@ -514,6 +522,9 @@ times:
   - name: toast
     about: how long a toast stays, and a copied command's button says so
     milliseconds: 2400
+  - name: sheet
+    about: how long a dialog on a phone takes to rise from the screen's foot as it opens, and to go back down as it closes
+    milliseconds: 200
 
 screen_shares:
   - name: reading_line

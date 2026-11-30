@@ -96,6 +96,8 @@
   content: 80,
   // the widest a window over the page runs, a dialog's or a hint's
   dialog: 35,
+  // the least height of a message's box, five rows, a few lines in sight before it grows
+  textarea: 7.5,
   // the room either side of the content
   gutter: 3,
   // the room either side of the content on a phone

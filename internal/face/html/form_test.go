@@ -149,7 +149,8 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 		Source: letter.SourceWeb, Mail: refusedMail, Name: "", About: offer.About[0], Salary: "", Currency: "", Message: keptMessage,
 	}
 	_, problems := letter.Read(fields, offer)
-	form := soleElement(test, elementsNamed(parsedPage(test, contact.For(FormRefused{Fields: fields, Problems: problems})), formTag), formTag)
+	answered := FormAnswered{Fields: fields, Outcome: letter.Refused{Problems: problems}, Back: document.PageOf(document.PageResume)}
+	form := soleElement(test, elementsNamed(parsedPage(test, contact.For(answered)), formTag), formTag)
 	mail := soleElement(test, fieldsNamed(form, letter.FieldMail.Name()), letter.FieldMail.Name())
 	if value, invalid := attributeOf(mail, valueAttribute), attributeOf(mail, invalidAttribute); value != refusedMail || invalid != refused {
 		test.Errorf("the mail refused reads %q, refused %q, want %q, refused %q", value, invalid, refusedMail, refused)
@@ -178,14 +179,21 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 // why it was not, the others hidden, as the form asked holds them all.
 func TestALetterNotSentKeepsItsAnswersUnderItsWords(test *testing.T) {
 	fields := letter.Fields{Source: letter.SourceWeb, Mail: keptMail, Name: "", About: "", Salary: "", Currency: "", Message: keptMessage}
+	start := document.PageOf(document.PageResume)
 	cases := []struct {
 		name  string
 		state FormState
 		value string
 		shown []string
 	}{
-		{name: "too many", state: FormNotSent{Fields: fields, Reason: letter.TooMany}, value: keptMail, shown: []string{letter.TooMany.Name()}},
-		{name: "not kept", state: FormNotSent{Fields: fields, Reason: letter.NotKept}, value: keptMail, shown: []string{letter.NotKept.Name()}},
+		{
+			name: "too many", state: FormAnswered{Fields: fields, Outcome: letter.NotSent{Reason: letter.TooMany}, Back: start},
+			value: keptMail, shown: []string{letter.TooMany.Name()},
+		},
+		{
+			name: "not kept", state: FormAnswered{Fields: fields, Outcome: letter.NotSent{Reason: letter.NotKept}, Back: start},
+			value: keptMail, shown: []string{letter.NotKept.Name()},
+		},
 		{name: "asked", state: FormAsked{}, value: "", shown: []string{}},
 	}
 	for _, testCase := range cases {
@@ -205,9 +213,10 @@ func TestALetterNotSentKeepsItsAnswersUnderItsWords(test *testing.T) {
 // A letter sent shows on the contact page with a way back to the page the host hands it.
 func TestASentLetterLeadsBackToThePageHanded(test *testing.T) {
 	offer := siteOnTheDay(fixtures.LoadedContent(test)).Own.Frame.Form.Offer
-	sent, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", Message: keptMessage}, offer)
+	fields := letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", Message: keptMessage}
+	sent, _ := letter.Read(fields, offer)
 	back := projectPage(backProject)
-	main := mainOf(test, contactPageOf(test).For(FormSent{Letter: sent, Back: back}))
+	main := mainOf(test, contactPageOf(test).For(FormAnswered{Fields: fields, Outcome: letter.Sent{Letter: sent}, Back: back}))
 	want := routes.Path(back, routes.FormatChosen)
 	if links := addressesOf(main); !slices.Contains(links, want) {
 		test.Errorf("the page of a letter sent leads to %q, want %q among them", links, want)

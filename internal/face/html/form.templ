@@ -302,14 +302,14 @@ templ (contact ContactPage) mainOf(form templ.Component) {
 // sentLetter is the letter sent (DESIGN.md, Form and FormStates): each question it was asked as a line of its header,
 // the tick, its label and the answer, or a dash and `skipped` where it skipped one; then what happened and where the
 // answer goes, and the way back to where the reader wrote from.
-templ (writer PageWriter) sentLetter(sent FormSent) {
+templ (writer PageWriter) sentLetter(sent letter.Letter, back document.Page) {
 	<ul class="sent-lines">
-		for _, line := range writer.frame.Form.Lines(sent.Letter) {
+		for _, line := range writer.frame.Form.Lines(sent) {
 			<li class="sent-line">
 				@writer.letterLine(line.Label, line.Answer)
 			</li>
 		}
 	</ul>
-	@writer.sentSaid(sent.Letter.Mail())
-	<p class="sent-back"><a href={ routes.Reference(sent.Back, routes.FormatChosen) }>{ writer.backWords(sent.Back) }</a></p>
+	@writer.sentSaid(sent.Mail())
+	<p class="sent-back"><a href={ routes.Reference(back, routes.FormatChosen) }>{ writer.backWords(back) }</a></p>
 }

@@ -150,8 +150,8 @@ func problemID(problem letter.Problem) string {
 	return fieldID(problem.Field) + problemIDJoint + problem.Kind.Name()
 }
 
-// FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, refused, sent,
-// or not sent; a host hands the page the state its answer to a reader is in.
+// FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, or answered by
+// what came of a letter; a host hands the page the state its answer to a reader is in.
 //
 //sumtype:decl
 type FormState interface {
@@ -161,29 +161,16 @@ type FormState interface {
 // FormAsked is the form asked, every question empty, as a reader opens the page.
 type FormAsked struct{}
 
-// FormRefused is the form handed back: the fields as the reader handed them in, and what is wrong with them.
-type FormRefused struct {
-	Fields   letter.Fields
-	Problems letter.Problems
+// FormAnswered is the form as a letter handed in leaves it: the fields as the reader handed them in, what came of the
+// letter, and the page the reader goes back to once it is sent.
+type FormAnswered struct {
+	Fields  letter.Fields
+	Outcome letter.Outcome
+	Back    document.Page
 }
 
-// FormSent is the letter sent, and the page the reader goes back to.
-type FormSent struct {
-	Letter letter.Letter
-	Back   document.Page
-}
-
-// FormNotSent is the form handed back where its letter read but was not sent: the fields as the reader handed them
-// in, and why it was not, which its words say, naming the author's mail, which always works (DESIGN.md, FormStates).
-type FormNotSent struct {
-	Fields letter.Fields
-	Reason letter.NotTaken
-}
-
-func (FormAsked) formState()   {}
-func (FormRefused) formState() {}
-func (FormSent) formState()    {}
-func (FormNotSent) formState() {}
+func (FormAsked) formState()    {}
+func (FormAnswered) formState() {}
 
 // formFill is what the form shows in its fields: the answers handed in and what is wrong with them, none of either
 // where it is asked; why it says its letter was not taken, none where it was or is yet to be; and whether its first
@@ -281,16 +268,25 @@ func (contact ContactPage) For(state FormState) string {
 
 // main is the contact page's main part with its form in a state.
 func (contact ContactPage) main(state FormState) templ.Component {
-	writer := contact.writer
 	switch typed := state.(type) {
 	case FormAsked:
-		return contact.mainOf(writer.askedForm(askedFill(false)))
-	case FormRefused:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: typed.Problems, notSent: nil, focusesFirst: false}))
-	case FormSent:
-		return contact.mainOf(writer.sentLetter(typed))
-	case FormNotSent:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: &typed.Reason, focusesFirst: false}))
+		return contact.mainOf(contact.writer.askedForm(askedFill(false)))
+	case FormAnswered:
+		return contact.mainOf(contact.writer.answeredForm(typed))
+	}
+	return templ.NopComponent
+}
+
+// answeredForm is the form as what came of its letter leaves it: the letter's lines and the way back where it was
+// sent; else asked again, its answers kept, under the words of what is wrong with them or of why it was not sent.
+func (writer PageWriter) answeredForm(answered FormAnswered) templ.Component {
+	switch outcome := answered.Outcome.(type) {
+	case letter.Sent:
+		return writer.sentLetter(outcome.Letter, answered.Back)
+	case letter.Refused:
+		return writer.askedForm(formFill{fields: answered.Fields, problems: outcome.Problems, notSent: nil, focusesFirst: false})
+	case letter.NotSent:
+		return writer.askedForm(formFill{fields: answered.Fields, problems: nil, notSent: &outcome.Reason, focusesFirst: false})
 	}
 	return templ.NopComponent
 }

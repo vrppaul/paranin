@@ -2224,7 +2224,7 @@ func (contact ContactPage) mainOf(form templ.Component) templ.Component {
 // sentLetter is the letter sent (DESIGN.md, Form and FormStates): each question it was asked as a line of its header,
 // the tick, its label and the answer, or a dash and `skipped` where it skipped one; then what happened and where the
 // answer goes, and the way back to where the reader wrote from.
-func (writer PageWriter) sentLetter(sent FormSent) templ.Component {
+func (writer PageWriter) sentLetter(sent letter.Letter, back document.Page) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -2245,7 +2245,7 @@ func (writer PageWriter) sentLetter(sent FormSent) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, line := range writer.frame.Form.Lines(sent.Letter) {
+		for _, line := range writer.frame.Form.Lines(sent) {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 172, "<li class=\"sent-line\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
@@ -2263,7 +2263,7 @@ func (writer PageWriter) sentLetter(sent FormSent) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = writer.sentSaid(sent.Letter.Mail()).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = writer.sentSaid(sent.Mail()).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
@@ -2272,9 +2272,9 @@ func (writer PageWriter) sentLetter(sent FormSent) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var111 string
-		templ_7745c5c3_Var111, templ_7745c5c3_Err = templruntime.NewAttributeExpression(routes.Reference(sent.Back, routes.FormatChosen)).ResolveURL(ctx)
+		templ_7745c5c3_Var111, templ_7745c5c3_Err = templruntime.NewAttributeExpression(routes.Reference(back, routes.FormatChosen)).ResolveURL(ctx)
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/form.templ`, Line: 314, Col: 80}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/form.templ`, Line: 314, Col: 75}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ_7745c5c3_Var111)
 		if templ_7745c5c3_Err != nil {
@@ -2285,9 +2285,9 @@ func (writer PageWriter) sentLetter(sent FormSent) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		var templ_7745c5c3_Var112 string
-		templ_7745c5c3_Var112, templ_7745c5c3_Err = templ.JoinStringErrs(writer.backWords(sent.Back))
+		templ_7745c5c3_Var112, templ_7745c5c3_Err = templ.JoinStringErrs(writer.backWords(back))
 		if templ_7745c5c3_Err != nil {
-			return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/form.templ`, Line: 314, Col: 112}
+			return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/form.templ`, Line: 314, Col: 102}
 		}
 		_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var112))
 		if templ_7745c5c3_Err != nil {

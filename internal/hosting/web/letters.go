@@ -101,21 +101,8 @@ func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer
 	if chosenFormat(request, letterFormats(), letterAsPage) == letterAsJSON {
 		return jsonAnswer(posted.outcome)
 	}
-	return drawnAs(routes.PageType, drawn.contact.For(stateOf(request, drawn, posted)))
-}
-
-// stateOf is the state a letter leaves the contact page's form in, by what came of it: sent, leading back to the page
-// it was written on; refused, its problems said; not sent, its answers kept.
-func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.FormState {
-	switch typed := posted.outcome.(type) {
-	case letter.Sent:
-		return html.FormSent{Letter: typed.Letter, Back: drawn.wayBack(request)}
-	case letter.Refused:
-		return html.FormRefused{Fields: posted.fields, Problems: typed.Problems}
-	case letter.NotSent:
-		return html.FormNotSent{Fields: posted.fields, Reason: typed.Reason}
-	}
-	return html.FormAsked{}
+	answered := html.FormAnswered{Fields: posted.fields, Outcome: posted.outcome, Back: drawn.wayBack(request)}
+	return drawnAs(routes.PageType, drawn.contact.For(answered))
 }
 
 // postedForm is a letter's body as the host reads it: its fields, and whether the body ran past the bound, the fields

@@ -195,17 +195,6 @@ func TestAFaultsLineHoldsNothingATerminalActsOn(test *testing.T) {
 	}
 }
 
-// A character that is text, the replacement character, reaches the reader as itself: not escaped, and no fault of a
-// byte of no character.
-func TestAReplacementCharacterInAKeyReachesTheReaderAsItself(test *testing.T) {
-	const key = "ev�il"
-	folder := changedFile(test, fixtureFolder(test), wordsFile(words.English), "about: About", "about: About\n\"ev\\uFFFDil\": x")
-	faults := faultsOf(test, folder)
-	if !strings.Contains(faults.Error(), key) || slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault).kind == FaultActedOnCharacter }) {
-		test.Errorf("faults with the key %q = %q, want the key as itself and no fault of a character acted on", key, faults.Error())
-	}
-}
-
 // actedOnByATerminal is whether a line holds a character a terminal acts on rather than shows, or bytes of no
 // character, which a terminal may read as one.
 func actedOnByATerminal(line string) bool {

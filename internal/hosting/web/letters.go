@@ -15,6 +15,7 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/face/html/clientdata"
+	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -178,11 +179,7 @@ func (server *Server) clientOf(request *http.Request) netip.Addr {
 			return client.Unmap()
 		}
 	}
-	connected, err := netip.ParseAddrPort(request.RemoteAddr)
-	if err != nil {
-		return netip.IPv6Unspecified()
-	}
-	return connected.Addr().Unmap()
+	return inbox.RemoteClient(request.RemoteAddr)
 }
 
 // letterFormat is a format a letter is answered in: the contact page, every agent's own, or JSON, which the page's

@@ -696,6 +696,34 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 	}
 }
 
+// A connection's remote address, its host and port, names the client it came from: an IPv4 address written as IPv6
+// as IPv4, and an address that reads as none the unspecified one.
+func TestARemoteAddressNamesItsClient(test *testing.T) {
+	// the port a client connects from, which names no client
+	const remotePort = 4711
+	cases := []struct {
+		name   string
+		remote string
+		want   netip.Addr
+	}{
+		{name: "IPv4", remote: netip.AddrPortFrom(netip.MustParseAddr(firstClient), remotePort).String(), want: netip.MustParseAddr(firstClient)},
+		{name: "IPv6", remote: netip.AddrPortFrom(netip.MustParseAddr(firstIPv6), remotePort).String(), want: netip.MustParseAddr(firstIPv6)},
+		{
+			name: "IPv4 written as IPv6", remote: netip.AddrPortFrom(netip.MustParseAddr("::ffff:"+firstClient), remotePort).String(),
+			want: netip.MustParseAddr(firstClient),
+		},
+		{name: "no port", remote: firstClient, want: netip.IPv6Unspecified()},
+		{name: "no address", remote: "pipe", want: netip.IPv6Unspecified()},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := RemoteClient(testCase.remote); got != testCase.want {
+				test.Errorf("RemoteClient(%q) = %v, want %v", testCase.remote, got, testCase.want)
+			}
+		})
+	}
+}
+
 // manyClients are as many addresses, no two alike and none of the tests' named clients.
 func manyClients(count int) []string {
 	clients := []string{}

@@ -66,6 +66,16 @@ func (recent *recentLetters) add(client netip.Prefix, encoded string, keptAt tim
 	recent.kept = append(recent.kept, recentLetter{client: client, encoded: encoded, keptAt: keptAt})
 }
 
+// RemoteClient is the address of the client a connection came from, by its remote address, host and port, as a host
+// is handed it; the unspecified address where it reads as none.
+func RemoteClient(remote string) netip.Addr {
+	connected, err := netip.ParseAddrPort(remote)
+	if err != nil {
+		return netip.IPv6Unspecified()
+	}
+	return connected.Addr().Unmap()
+}
+
 // clientOf is the block of addresses one client writes from; every address of no kind is one client.
 func clientOf(address netip.Addr) netip.Prefix {
 	address = address.Unmap()

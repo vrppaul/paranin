@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
-	"net/netip"
 	"runtime/debug"
 	"slices"
 	"sync"
@@ -29,6 +28,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/face/tui"
+	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -150,20 +150,10 @@ func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.Program
 	terminal, _, _ := session.Pty()
 	opened := tui.Session{
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
-		Letters: opening.letters, Client: clientOf(session.RemoteAddr()),
+		Letters: opening.letters, Client: inbox.RemoteClient(session.RemoteAddr().String()),
 	}
 	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), remote: session.RemoteAddr().String()}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}
-}
-
-// clientOf is the address of the client a session came from, the connection's; the unspecified address where it
-// reads as none.
-func clientOf(remote net.Addr) netip.Addr {
-	connected, err := netip.ParseAddrPort(remote.String())
-	if err != nil {
-		return netip.IPv6Unspecified()
-	}
-	return connected.Addr().Unmap()
 }
 
 // watchedModel is a session's TUI that logs its panics, with the session's address and the stack, before they reach

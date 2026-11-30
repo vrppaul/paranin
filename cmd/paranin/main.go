@@ -367,6 +367,11 @@ func serve(asked servingAsked) int {
 		logger.Error("the inbox cannot be made", errorKey, err)
 		return failed
 	}
+	trustsProxy, err := proxyTrustedOf()
+	if err != nil {
+		logger.Error("the proxy's trust is refused", errorKey, err)
+		return failed
+	}
 	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
 	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
@@ -378,7 +383,8 @@ func serve(asked servingAsked) int {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
 	}
-	webServer := newServer(webServerOf(store, indexNowKey, letters, logger), logger)
+	webSettings := web.Settings{IndexNowKey: indexNowKey, Letters: letters, TrustProxy: trustsProxy, Logger: logger}
+	webServer := newServer(web.New(store, webSettings), logger)
 	var notifier *indexnow.Notifier
 	if indexNowKey != "" {
 		notifier = indexnow.New(store, logger, indexnow.Settings{Key: indexNowKey, Endpoint: indexNowEndpoint, Client: &http.Client{}})
@@ -434,11 +440,17 @@ func inboxOf(logger *slog.Logger) (*inbox.Inbox, error) {
 	return inbox.New(path, logger, telegram), nil
 }
 
-// webServerOf is the web's server of a store, which keeps the letters written on it in an inbox and trusts the proxy in
-// front of it to name each client where the environment says so.
-func webServerOf(store *release.Store, indexNowKey string, letters web.LetterTaker, logger *slog.Logger) *web.Server {
-	trusted := os.Getenv(trustProxyVariable) == proxyTrusted
-	return web.New(store, web.Settings{IndexNowKey: indexNowKey, Letters: letters, TrustProxy: trusted, Logger: logger})
+// proxyTrustedOf is whether the web trusts the proxy in front of it to name each client: where the environment says so
+// by its one word, not where it says nothing, and a fault where it says anything else.
+func proxyTrustedOf() (bool, error) {
+	switch value := os.Getenv(trustProxyVariable); value {
+	case "":
+		return false, nil
+	case proxyTrusted:
+		return true, nil
+	default:
+		return false, fmt.Errorf("%s is %q, where %q trusts the proxy and nothing does not", trustProxyVariable, value, proxyTrusted)
+	}
 }
 
 // deliverLetters has an inbox deliver its letters until the context ends, logging a file it cannot read.

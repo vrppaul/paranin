@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -187,7 +188,7 @@ func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 		test.Fatalf("inboxOf() = %v, want no error", err)
 	}
 	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
-	server := webServerOf(store, "", letters, logger)
+	server := web.New(store, web.Settings{IndexNowKey: "", Letters: letters, TrustProxy: false, Logger: logger})
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
@@ -249,6 +250,29 @@ func TestTelegramHalfSetIsRefused(test *testing.T) {
 			setInbox(test, testCase.token, testCase.chat)
 			if _, err := inboxOf(slog.New(slog.DiscardHandler)); err == nil {
 				test.Errorf("inboxOf() with the token %q and the chat %q = no error, want a refusal", testCase.token, testCase.chat)
+			}
+		})
+	}
+}
+
+// The web trusts the proxy in front of it where the environment says so by its one word, and not where it says
+// nothing; any other word refuses the site's start.
+func TestTheProxyIsTrustedByOneWordAlone(test *testing.T) {
+	cases := []struct {
+		name      string
+		value     string
+		trusted   bool
+		isRefused bool
+	}{
+		{name: "nothing said", value: "", trusted: false, isRefused: false},
+		{name: "its word", value: proxyTrusted, trusted: true, isRefused: false},
+		{name: "another word", value: "yes", trusted: false, isRefused: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			test.Setenv(trustProxyVariable, testCase.value)
+			if trusted, err := proxyTrustedOf(); trusted != testCase.trusted || (err != nil) != testCase.isRefused {
+				test.Errorf("proxyTrustedOf() with %q = %t, %v; want %t, refused: %t", testCase.value, trusted, err, testCase.trusted, testCase.isRefused)
 			}
 		})
 	}

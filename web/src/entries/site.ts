@@ -16,9 +16,10 @@ import { TIMES } from "../tokens/times";
 
 // The system's own theme, which a page follows until its reader chooses one
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
-// A window the browser opens over the page, a way's hint, a series' pick or the form's Dialog, which it closes on Esc
-// after the page's listeners have heard the key
-const OPEN_WINDOW = ":popover-open, dialog:modal";
+// A window the browser opens over the page, which it closes on Esc after the page's listeners have heard the key: the
+// form's Dialog, modal, which leaves the page under it no key, and a way's hint or a series' pick
+const MODAL_WINDOW = "dialog:modal";
+const OPEN_WINDOW = `:popover-open, ${MODAL_WINDOW}`;
 // What a browser that runs a button's command on a dialog itself has; one that has it not, older, needs the script
 const RUNS_COMMANDS = "command" in HTMLButtonElement.prototype;
 // Every widget's code, by its component's path, each loaded only when called: the folder internal/assets finds a
@@ -32,7 +33,11 @@ startVimSwitch(document, () => localStorage);
 // what stands over the page, which the tooltips and the command line ask before they answer Esc
 const loadedOverlay = Promise.all([import("../controllers/tooltip"), import("../controllers/overlay")]).then(
   ([{ startTooltips }, { Overlay }]) =>
-    new Overlay(startTooltips(document), () => document.querySelector(OPEN_WINDOW) !== null),
+    new Overlay(
+      startTooltips(document),
+      () => document.querySelector(OPEN_WINDOW) !== null,
+      () => document.querySelector(MODAL_WINDOW) !== null,
+    ),
 );
 void Promise.all([import("../controllers/tooltip"), loadedOverlay]).then(([{ hideOnEsc }, overlay]) =>
   hideOnEsc(document, overlay),

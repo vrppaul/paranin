@@ -37,7 +37,14 @@ beforeEach(() => {
   document.documentElement.innerHTML = parsed.documentElement.innerHTML;
   // the control's part shows, as the site's script shows it, so its control takes the focus
   found(SHOWN_PART).hidden = false;
-  hideOnEsc(document, new Overlay(startTooltips(document), () => NO_WINDOW));
+  hideOnEsc(
+    document,
+    new Overlay(
+      startTooltips(document),
+      () => NO_WINDOW,
+      () => NO_WINDOW,
+    ),
+  );
 });
 
 test("Esc hides the tooltip of the control in focus, and nothing under it, until the focus leaves it", () => {

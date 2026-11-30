@@ -7,14 +7,6 @@
 const TYPED_IN =
   "textarea, select, input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset])";
 
-// A window over the page a key may come to: the form's Dialog, a way's hint or a series' pick
-const WINDOW_OVER_THE_PAGE = "dialog, [popover]";
-
-/** Whether a key comes to a window over the page, which takes its keys for its own, as a choice of the form's. */
-export function inWindow(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest(WINDOW_OVER_THE_PAGE) !== null;
-}
-
 /** What stands on top of the page for a key: a field typed in, the tooltips shown, a window open, or the page. */
 export type Layer =
   { kind: "field" } | { kind: "tooltips"; shown: readonly HTMLElement[] } | { kind: "window" } | { kind: "page" };
@@ -29,11 +21,15 @@ export function typedIn(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || target.matches(TYPED_IN));
 }
 
-/** What stands over a page: the tooltips it shows now, and whether a window stands open over it. */
+/**
+ * What stands over a page: the tooltips it shows now, whether a window stands open over it, and whether that window
+ * is modal, the form's Dialog, which leaves the page under it no key, as a way's hint and a series' pick do not.
+ */
 export class Overlay {
   constructor(
     private readonly shownTooltips: () => readonly HTMLElement[],
     private readonly windowOpen: () => boolean,
+    readonly modalOpen: () => boolean,
   ) {}
 
   /** What stands on top for a key come to a target, which an Esc there puts away. */

@@ -70,9 +70,10 @@ class FakeMarks implements Marks {
   }
 }
 
-/** Whether a window stands open over the page, as the test says. */
+/** Whether a window stands open over the page, and whether it is modal, as the test says. */
 interface Windows {
   open: boolean;
+  modal: boolean;
 }
 
 /** The line run over the page: the addresses it went to, the page's layout and marks, and its windows. */
@@ -119,8 +120,12 @@ export function started(
   const went: string[] = [];
   const layout = new FakeLayout(found("main"));
   const marks = new FakeMarks(layout);
-  const windows: Windows = { open: false };
-  const overlay = new Overlay(startTooltips(document), () => windows.open);
+  const windows: Windows = { open: false, modal: false };
+  const overlay = new Overlay(
+    startTooltips(document),
+    () => windows.open,
+    () => windows.modal,
+  );
   hideOnEsc(document, overlay);
   startCommandLine(
     document,

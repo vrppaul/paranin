@@ -18,7 +18,7 @@ import {
   type Places,
 } from "../domain/commandline";
 import type { ChoiceStore } from "./choice";
-import { inWindow, typedIn, type Overlay } from "./overlay";
+import { typedIn, type Overlay } from "./overlay";
 import { BACK, ONWARD, Search, type Layout, type Marks, type MatchWay, type Said } from "./search";
 
 // The parts as the server draws them: the switch and its box; the line, the part a reader types in, its field and the
@@ -339,14 +339,14 @@ class CommandLine {
 
   /**
    * A key on the page: it puts away what the line said, and where the keys are on, answers the vim keys, but in a
-   * field typed in or a window over the page, which keep their keys.
+   * field typed in, which keeps its keys, or under a modal window, which leaves the page none.
    */
   private pageKey(event: KeyboardEvent): void {
     if (this.saying) {
       this.close();
     }
     const modified = event.ctrlKey || event.metaKey || event.altKey;
-    if (modified || !this.keysOn() || !this.parts.line.hidden || typedIn(event.target) || inWindow(event.target)) {
+    if (modified || !this.keysOn() || !this.parts.line.hidden || typedIn(event.target) || this.overlay.modalOpen()) {
       return;
     }
     switch (event.key) {

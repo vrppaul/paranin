@@ -2,11 +2,12 @@
 // sys.inputs.facts, so no author's word is written into Typst's markup; the template holds the look: A4 in Latte, each
 // row its main part at the left and what adds to it in a column at the right, the foot line across the sheet's bottom
 // and the corner crosses on every page. A screening tool reads the text in order: each row's main part, then its side,
-// the foot last; the cursor and the crosses are drawn, never typed.
+// the foot last; the cursor and the crosses are drawn, never typed. Where the facts run to a second page, a section's
+// name, a role and a project each stand whole beside what follows them.
 
 // The design's tokens, and how a line sets parts, which internal/typst lays out beside every template it compiles
 #import "tokens.typ": face, light as written-colours
-#import "parts.typ": part-mark, parts-line
+#import "parts.typ": parts-line
 
 #let facts = json(bytes(sys.inputs.facts))
 
@@ -19,26 +20,23 @@
 #let heading-size = 10.5pt
 #let name-size = 22pt
 
-// The sheet: its width, its margins, the side's column and the gutter before it, the foot line's height
-#let sheet-width = 210mm
+// The sheet: its margins, the side's column and the gutter before it, the foot line's height
 #let margin = 17mm
 #let side-width = 58mm
 #let gutter = 7mm
 #let foot-height = 6.5mm
-
-// The room of a row's main part: the sheet between its margins, but the side and its gutter
-#let main-width = sheet-width - 2 * margin - side-width - gutter
 
 // The corner crosses: how far in from the sheet's edges, how long each arm, and the hairline they are drawn in
 #let cross-inset = 7mm
 #let cross-arm = 3.2mm
 #let cross-stroke = 0.4pt
 
-// The hairlines: a section's, from its name to the margin; the one between two roles, lighter than quiet by its share;
-// the foot line's top
+// How far an address may run, whole on one line: across the side's column and into the margin up to the crosses
+#let way-room = side-width + margin - cross-inset - cross-arm
+
+// The hairlines: a section's, from its name to the margin; the one between two roles; the foot line's top
 #let section-rule = 0.5pt
 #let role-rule = 0.4pt
-#let role-rule-lightening = 45%
 #let foot-rule = 0.5pt
 
 // The spaces: over a section's name and under it, beside it; round the hairline between two roles; under the name and
@@ -55,9 +53,10 @@
 #let side-list-gap = 0.5em
 #let ways-top = 0.35em
 
-// The columns' gaps: between a role's company and its dates, between a skill's name and its length
+// The columns' gaps: between a role's company and its dates; between a skill's longest name and its length, in cells
+// of the face, as the frame pads each name
 #let dates-gap = 1.2em
-#let length-gap = 1em
+#let length-gap-cells = 2
 
 // The lines: the space between two lines of a paragraph and between two paragraphs; a point's marker and its gaps
 #let leading = 0.65em
@@ -95,6 +94,13 @@
 // they stand unbroken
 #let unbroken(words) = context box(width: measure(words).width, words)
 
+// The room of a row's main part: the page between its margins, but the side and its gutter. Reads the page, so it
+// needs a context
+#let main-room() = page.width - 2 * margin - side-width - gutter
+
+// A cell of the face, the width of its zero. Measures, so it needs a context
+#let cell() = measure("0").width
+
 // A row: the main part at the left, what adds to it in the side's column at the right
 #let row(main, side) = grid(columns: (1fr, side-width), column-gutter: gutter, main, side)
 
@@ -104,13 +110,14 @@
 // A list's name inside the side, as faint as a section's
 #let label(name) = text(fill: colours.edge, lower(name))
 
-// A section's name, lower case, with a hairline running from it to the sheet's margin
+// A section's name, lower case, with a hairline running from it to the sheet's margin, held to what follows it so it
+// never ends a page
 #let section-name(name) = {
   v(section-gap)
-  grid(columns: (auto, 1fr), column-gutter: section-name-gap, align: horizon,
+  block(sticky: true, grid(columns: (auto, 1fr), column-gutter: section-name-gap, align: horizon,
     text(size: heading-size, fill: colours.edge, lower(name)),
     line(length: 100%, stroke: section-rule + colours.quiet),
-  )
+  ))
   v(section-after)
 }
 
@@ -144,44 +151,53 @@
   unbroken[#link(held.address, name) #h(session-gap) #command(held.command)]
 }
 
-// The foot line across the whole sheet at its very bottom: each session, then the command that reads the site
-#let foot-line(foot) = block(width: sheet-width, height: foot-height, fill: colours.sunk,
+// The foot line across the whole sheet at its very bottom: each session, then the command that reads the site, which
+// a reader types and which leads nowhere on the sheet
+#let foot-line(foot) = context block(width: page.width, height: foot-height, fill: colours.sunk,
   stroke: (top: foot-rule + colours.quiet), inset: (x: margin), {
   set text(size: small-size)
   set align(horizon)
   let sessions = foot.sessions.map(session)
-  grid(columns: (auto,) * sessions.len() + (1fr, auto), column-gutter: foot-gap,
-    ..sessions, [], link(foot.read.address, command(foot.read.text)))
+  grid(columns: (auto,) * sessions.len() + (1fr, auto), column-gutter: foot-gap, ..sessions, [], command(foot.read))
 })
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The rows
 
+// A way to reach the author: its address, a link, whole on one line; refused where it would run past the crosses, as
+// no address on the sheet wraps
+#let way-line(way) = context {
+  let address = link(way.address, way.text)
+  assert(measure(address).width <= way-room,
+    message: "the address " + way.text + " runs past the corner crosses, and the CV wraps no address")
+  unbroken(address)
+}
+
 // The head: the name in bold capitals with the cursor after it, the title under it, bold, and the place, muted | the
-// ways to reach the author, each an address that is a link, whole on one line however long, so a reader copies it as
-// it reads
+// ways to reach the author
 #let head-row(facts) = row(
   {
     text(size: name-size, weight: "bold", tracking: name-tracking, upper(facts.name))
     h(cursor-gap)
     text(size: name-size, box(width: cursor-width, height: cursor-height, fill: colours.accent))
     v(under-name)
-    context parts-in(facts.role, (size: heading-size, weight: "bold"), main-width)
+    context parts-in(facts.title, (size: heading-size, weight: "bold"), main-room())
     v(under-title)
-    context parts-in(facts.place, (fill: colours.muted), main-width)
+    context parts-in(facts.place, (fill: colours.muted), main-room())
   },
   side({
     v(ways-top)
-    facts.ways.map(way => unbroken(link(way.address, way.text))).join(linebreak())
+    facts.ways.map(way-line).join(linebreak())
   }),
 )
 
-// A list of the side under its name: facts, each its label and its value, the labels in a column; or parts
+// A list of the side under its name: facts, each its label and its value, the values in a column past the widest
+// label; or parts
 #let side-list(listed) = {
   label(listed.title)
   linebreak()
   if listed.facts.len() > 0 {
-    grid(columns: (auto, auto), column-gutter: length-gap, row-gutter: leading,
+    context grid(columns: (auto, auto), column-gutter: cell() * length-gap-cells, row-gutter: leading,
       ..listed.facts.map(fact => (text(fill: colours.text, fact.label), fact.value)).flatten())
   }
   if listed.parts.len() > 0 { context parts-in(listed.parts, (:), side-width) }
@@ -211,18 +227,22 @@
   side({ v(under-title); role.technologies.map(runs).join(linebreak()) }),
 ))
 
-// The roles, newest first, a hairline between two
-#let roles(listed) = listed.map(role-row).join({
+// The hairline between two roles, held to the role after it so it never ends a page
+#let role-rule-line = {
   v(role-gap)
-  line(length: 100%, stroke: role-rule + colours.quiet.lighten(role-rule-lightening))
+  block(sticky: true, line(length: 100%, stroke: role-rule + colours.role_rule))
   v(role-gap)
-})
+}
 
-// A project: its name, a link to its repository where it has one, over its line | what it is made of, one a line
+// The roles, newest first, a hairline between two
+#let roles(listed) = listed.map(role-row).join(role-rule-line)
+
+// A project: its name, a link to its repository where it has one, over its line | what it is made of, one a line;
+// never split across two pages
 #let project-row(project) = {
   let name = text(weight: "bold", project.name)
   let named = if project.address == "" { name } else { link(project.address, name) }
-  row([#named \ #text(fill: colours.muted, runs(project.line))], side(project.stack.join(linebreak())))
+  block(breakable: false, row([#named \ #text(fill: colours.muted, runs(project.line))], side(project.stack.join(linebreak()))))
   v(project-gap)
 }
 

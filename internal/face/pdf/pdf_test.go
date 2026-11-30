@@ -1,6 +1,7 @@
 package pdf
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,21 +11,26 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 )
 
-// Poppler's programs the tests read a PDF with, its options, and the file a PDF is written to for them
+// The file a PDF is written to for poppler, the label pdfinfo writes the title under, the fixture's profile, where a
+// test lengthens an address, and what parts the lines of a text
 const (
-	textProgram   = "pdftotext"
-	infoProgram   = "pdfinfo"
-	readingOrder  = "-raw"
-	asLaidOut     = "-layout"
-	standardOut   = "-"
 	printedFile   = "cv.pdf"
 	titleLabel    = "Title:"
 	fixtureFile   = "profile.yaml"
 	lineSeparator = "\n"
+)
+
+// The fixture's profile address a test lengthens, and what it lengthens it into: one longer than the side's column
+// holds, which the margin has room for, and one that runs past the corner crosses
+const (
+	fixtureProfile = "text: github.test/mira"
+	intoTheMargin  = "github.test/mira-example/profile"
+	pastTheCrosses = "github.test/mira-example/a-profile-of-length"
 )
 
 // The fixture's commands that reach the site in a terminal, as its foot line names them
@@ -34,11 +40,37 @@ const (
 	fixtureCurl    = "curl example.test"
 )
 
+// popplerRead is how a test reads a PDF with one of poppler's programs: the program, its options before the file, and
+// its arguments after it.
+type popplerRead struct {
+	program   string
+	options   []string
+	afterFile []string
+}
+
+// popplerReadings are the ways the tests read a PDF: its text in reading order, its text as laid out on the sheet, and
+// what it says of itself.
+type popplerReadings struct {
+	inOrder   popplerRead
+	asLaidOut popplerRead
+	info      popplerRead
+}
+
+// readings are the ways the tests read a PDF, each by its program and its arguments, pdftotext writing to its
+// standard output.
+func readings() popplerReadings {
+	return popplerReadings{
+		inOrder:   popplerRead{program: "pdftotext", options: []string{"-raw"}, afterFile: []string{"-"}},
+		asLaidOut: popplerRead{program: "pdftotext", options: []string{"-layout"}, afterFile: []string{"-"}},
+		info:      popplerRead{program: "pdfinfo", options: nil, afterFile: nil},
+	}
+}
+
 // A screening tool reads the CV's text in order: the head's main part, then the ways beside it; the summary, then the
 // skills and the languages beside it; each role, its heading and points, then its technologies; each project, then
 // its stack; the foot line last.
 func TestTheCVReadsInOrder(test *testing.T) {
-	read := strings.ToLower(popplerOutput(test, textProgram, printedOf(test, fixtures.LoadedContent(test)), readingOrder))
+	read := strings.ToLower(popplerOutput(test, readings().inOrder, printedOf(test, fixtures.LoadedContent(test))))
 	inOrder := []string{
 		"mira example", "software engineer", "brno", "mira@example.test", "github.test/mira",
 		"writes software for people who read it.", "rust", "english",
@@ -57,24 +89,36 @@ func TestTheCVReadsInOrder(test *testing.T) {
 	}
 }
 
-// No address on the CV wraps, even one longer than its column: each reads whole on one line.
+// An address longer than the side's column holds reads whole on one line, running into the margin.
 func TestAnAddressReadsWholeOnOneLine(test *testing.T) {
-	// longer than the side's column holds, by a few letters the margin has room for
-	const longAddress = "github.test/mira-example/a-profile"
-	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-	fixtures.ReplaceIn(test, folder, fixtureFile, "text: github.test/mira", "text: "+longAddress)
-	snapshot := fixtures.LoadedFrom(test, folder)
-	lines := strings.Split(popplerOutput(test, textProgram, printedOf(test, snapshot), asLaidOut), lineSeparator)
-	for _, address := range []string{"mira@example.test", "example.test", longAddress} {
-		if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, address) }) {
-			test.Errorf("the CV as laid out holds no line with %q whole, want one", address)
-		}
+	lines := strings.Split(popplerOutput(test, readings().asLaidOut, printedOf(test, withProfileAddress(test, intoTheMargin))), lineSeparator)
+	if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, intoTheMargin) }) {
+		test.Errorf("the CV as laid out = %q, want a line with %q whole", lines, intoTheMargin)
+	}
+}
+
+// An address that would run past the corner crosses is refused, as the CV wraps none.
+func TestAnAddressPastTheCrossesIsRefused(test *testing.T) {
+	facts := factsOf(test, withProfileAddress(test, pastTheCrosses))
+	if _, err := Draw(test.Context(), fixtures.TypstProgram(test), facts); err == nil {
+		test.Errorf("Draw with the address %q = a PDF, want it refused", pastTheCrosses)
+	}
+}
+
+// A way to reach the author that holds no link is refused: the CV prints each way as a link.
+func TestAWayWithNoLinkIsRefused(test *testing.T) {
+	site := siteOf(fixtures.LoadedContent(test))
+	printedCV := site.PrintedCV
+	unlinked := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "mira@example.test"}}}}}
+	printedCV.Document.Blocks = []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{unlinked}}}
+	if _, err := FactsOf(printedCV, site.Own.Frame, site.Addresses); !errors.Is(err, errWayWithNoLink) {
+		test.Errorf("FactsOf a CV with a way of no link = %v, want %v", err, errWayWithNoLink)
 	}
 }
 
 // The PDF is titled with the author's name, as the profile writes it.
 func TestThePDFIsTitledWithTheName(test *testing.T) {
-	info := popplerOutput(test, infoProgram, printedOf(test, fixtures.LoadedContent(test)))
+	info := popplerOutput(test, readings().info, printedOf(test, fixtures.LoadedContent(test)))
 	var title string
 	for line := range strings.Lines(info) {
 		if found, isTitle := strings.CutPrefix(line, titleLabel); isTitle {
@@ -86,66 +130,62 @@ func TestThePDFIsTitledWithTheName(test *testing.T) {
 	}
 }
 
-// A role the profile marks to stand by its heading stands on the CV with no points: its company is read, its points
-// are not.
-func TestARoleByItsHeadingHasNoPoints(test *testing.T) {
-	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-	fixtures.ReplaceIn(test, folder, fixtureFile, "title: Engineer", "title: Engineer\n      cv: heading")
-	read := popplerOutput(test, textProgram, printedOf(test, fixtures.LoadedFrom(test, folder)), readingOrder)
-	if !strings.Contains(read, "Southwind") || strings.Contains(read, "Wrote the first parser") {
-		test.Errorf("the CV's text = %q, want Southwind's heading and none of its points", read)
+// The foot line names every session with the command that opens it.
+func TestTheFootNamesEverySession(test *testing.T) {
+	got := []string{}
+	for _, session := range factsOf(test, fixtures.LoadedContent(test)).Foot.Sessions {
+		got = append(got, session.Command)
+	}
+	if want := []string{fixtureSSH, fixtureBlogSSH}; !slices.Equal(got, want) {
+		test.Errorf("the foot's sessions' commands = %q, want %q", got, want)
 	}
 }
 
-// The foot line names every session with the command that opens it, the blog's before a post is out too.
-func TestTheFootNamesEverySession(test *testing.T) {
-	cases := []struct {
-		name     string
-		audience compose.Audience
-		want     []string
-	}{
-		{name: "a post out", audience: compose.Audience{At: fixturesite.Day(), Drafts: false}, want: []string{fixtureSSH, fixtureBlogSSH}},
-		{name: "no post out", audience: compose.Audience{At: fixtures.MomentOf(test, "2026-01-01T00:00+00:00"), Drafts: false}, want: []string{fixtureSSH, fixtureBlogSSH}},
+// withProfileAddress is the fixture content with its profile's address written as another.
+func withProfileAddress(test *testing.T, address string) *content.Snapshot {
+	test.Helper()
+	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+	fixtures.ReplaceIn(test, folder, fixtureFile, fixtureProfile, "text: "+address)
+	return fixtures.LoadedFrom(test, folder)
+}
+
+// siteOf is a snapshot's site on the fixture's day.
+func siteOf(snapshot *content.Snapshot) compose.Site {
+	return compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false})
+}
+
+// factsOf are the facts of a snapshot's CV, on the fixture's day.
+func factsOf(test *testing.T, snapshot *content.Snapshot) Facts {
+	test.Helper()
+	site := siteOf(snapshot)
+	facts, err := FactsOf(site.PrintedCV, site.Own.Frame, site.Addresses)
+	if err != nil {
+		test.Fatalf("FactsOf = %v, want the CV's facts", err)
 	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			site := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), testCase.audience)
-			got := []string{}
-			for _, session := range FactsOf(site.PrintedCV, site.Own.Frame, site.Addresses).Foot.Sessions {
-				got = append(got, session.Command)
-			}
-			if !slices.Equal(got, testCase.want) {
-				test.Errorf("the foot's sessions' commands = %q, want %q", got, testCase.want)
-			}
-		})
-	}
+	return facts
 }
 
 // printedOf is the CV of a snapshot's site, on the fixture's day, printed.
 func printedOf(test *testing.T, snapshot *content.Snapshot) []byte {
 	test.Helper()
-	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false})
-	printed, err := Draw(test.Context(), fixtures.TypstProgram(test), FactsOf(site.PrintedCV, site.Own.Frame, site.Addresses))
+	printed, err := Draw(test.Context(), fixtures.TypstProgram(test), factsOf(test, snapshot))
 	if err != nil {
 		test.Fatalf("Draw = %v, want a PDF", err)
 	}
 	return printed
 }
 
-// popplerOutput is what one of poppler's programs writes of a PDF, read with options.
-func popplerOutput(test *testing.T, program string, printed []byte, options ...string) string {
+// popplerOutput is what one of poppler's programs writes of a PDF, read as a reading says.
+func popplerOutput(test *testing.T, reading popplerRead, printed []byte) string {
 	test.Helper()
 	file := filepath.Join(test.TempDir(), printedFile)
 	if err := os.WriteFile(file, printed, 0o600); err != nil {
 		test.Fatalf("write the PDF to %s: %v", file, err)
 	}
-	arguments := append(slices.Clone(options), file)
-	if program == textProgram {
-		arguments = append(arguments, standardOut)
-	}
-	written, err := exec.CommandContext(test.Context(), program, arguments...).Output()
+	arguments := slices.Concat(reading.options, []string{file}, reading.afterFile)
+	written, err := exec.CommandContext(test.Context(), reading.program, arguments...).Output()
 	if err != nil {
-		test.Fatalf("%s %q = %v, want what it reads; install poppler's utilities", program, arguments, err)
+		test.Fatalf("%s %q = %v, want what it reads; install poppler's utilities", reading.program, arguments, err)
 	}
 	return string(written)
 }

@@ -5,26 +5,32 @@
 package pdf
 
 import (
+	"errors"
+	"fmt"
+
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
+// errWayWithNoLink is the fault of a way to reach the author that leads nowhere: the CV prints each as a link.
+var errWayWithNoLink = errors.New("a way to reach the author holds no link")
+
 // Facts are the CV as its template prints it: the author's name, title and place over the ways to reach them, each
 // section in the document's order, and the foot line.
 type Facts struct {
 	Name string `json:"name"`
-	// Role is the author's title as its parts
-	Role []string `json:"role"`
+	// Title is the author's title as its parts
+	Title []string `json:"title"`
 	// Place is where the author is, as its parts: the city, then where they work from
 	Place    []string  `json:"place"`
-	Ways     []Link    `json:"ways"`
+	Ways     []Way     `json:"ways"`
 	Sections []Section `json:"sections"`
 	Foot     Foot      `json:"foot"`
 }
 
-// Link is words that lead somewhere: as a reader reads them, and the address they lead to, whole.
-type Link struct {
+// Way is a way to reach the author, a link: as a reader reads it, and the address it leads to, whole.
+type Way struct {
 	Text    string `json:"text"`
 	Address string `json:"address"`
 }
@@ -78,11 +84,10 @@ type Project struct {
 	Stack   []string `json:"stack"`
 }
 
-// Foot is the foot line: each session, then the command that reads the site in a terminal, leading to the page it
-// reads.
+// Foot is the foot line: each session, then the command that reads the site in a terminal, to be typed off the sheet.
 type Foot struct {
 	Sessions []Session `json:"sessions"`
-	Read     Link      `json:"read"`
+	Read     string    `json:"read"`
 }
 
 // Session is a session of the foot line: its name, where it starts, the command that opens it over ssh, and whether
@@ -103,21 +108,25 @@ const (
 
 // FactsOf are the facts of a CV as a reader of the finished work sees them, a point or a technology put forward that
 // holds nothing but a gap left out (document.WrittenBlocks), in the frame round it, each address whole as the site
-// writes it.
-func FactsOf(printedCV compose.Headed[document.HeadCV], frame compose.Frame, site routes.Site) Facts {
+// writes it; a fault where a way to reach the author holds no link.
+func FactsOf(printedCV compose.Headed[document.HeadCV], frame compose.Frame, site routes.Site) (Facts, error) {
 	head := printedCV.Document.Head
 	facts := Facts{
 		Name:     document.PlainText(head.Title),
-		Role:     printedCV.Kind.Role.Texts(),
+		Title:    printedCV.Kind.Role.Texts(),
 		Place:    printedCV.Kind.Location.Parts(),
-		Ways:     []Link{},
+		Ways:     []Way{},
 		Sections: []Section{},
 		Foot:     footOf(head.Page, frame, site),
 	}
 	for _, block := range document.WrittenBlocks(printedCV.Document.Blocks) {
 		switch typed := block.(type) {
 		case document.List:
-			facts.Ways = append(facts.Ways, waysOf(typed, site)...)
+			ways, err := waysOf(typed, site)
+			if err != nil {
+				return Facts{}, fmt.Errorf("the CV of %q: %w", facts.Name, err)
+			}
+			facts.Ways = append(facts.Ways, ways...)
 		case document.Section:
 			facts.Sections = append(facts.Sections, sectionOf(typed, site))
 		case document.Paragraph, document.Table, document.CodeBlock, document.Quote, document.Pause, document.Figure,
@@ -125,18 +134,22 @@ func FactsOf(printedCV compose.Headed[document.HeadCV], frame compose.Frame, sit
 			document.ProjectList, document.Reference, document.Contents, document.Posts:
 		}
 	}
-	return facts
+	return facts, nil
 }
 
 // waysOf are the ways to reach the author a list holds, an item each: its words, and the address of the link among
-// them.
-func waysOf(list document.List, site routes.Site) []Link {
-	ways := make([]Link, 0, len(list.Items))
+// them; a fault where an item holds no link.
+func waysOf(list document.List, site routes.Site) ([]Way, error) {
+	ways := make([]Way, 0, len(list.Items))
 	for _, item := range list.Items {
 		spans := itemSpans(item)
-		ways = append(ways, Link{Text: document.PlainText(spans), Address: addressAmong(spans, site)})
+		link, found := linkAmong(spans)
+		if !found {
+			return nil, fmt.Errorf("%w: %q", errWayWithNoLink, document.PlainText(spans))
+		}
+		ways = append(ways, Way{Text: document.PlainText(spans), Address: site.Address(link.Target, routes.FormatChosen)})
 	}
-	return ways
+	return ways, nil
 }
 
 // itemSpans are the words of a list's item: its paragraphs' spans, one after another.
@@ -150,14 +163,14 @@ func itemSpans(item document.Item) []document.Span {
 	return spans
 }
 
-// addressAmong is the address, whole, of the first link among spans; none where they hold none.
-func addressAmong(spans []document.Span, site routes.Site) string {
+// linkAmong is the first link among spans, and whether they hold one.
+func linkAmong(spans []document.Span) (document.Link, bool) {
 	for _, span := range spans {
 		if link, isLink := span.(document.Link); isLink {
-			return site.Address(link.Target, routes.FormatChosen)
+			return link, true
 		}
 	}
-	return ""
+	return document.Link{Target: nil, Spans: nil}, false
 }
 
 // sectionOf is a section of the CV under its title, with each block it holds.
@@ -294,8 +307,7 @@ func runsOf(spans []document.Span) []Run {
 }
 
 // footOf is the CV's foot line: each session of the frame, the one holding the CV's page its own, each leading to where
-// it starts; then the command that reads the site in a terminal by its host, to be typed off the sheet, leading to the
-// résumé.
+// it starts; then the command that reads the site in a terminal by its host, to be typed off the sheet.
 func footOf(page document.Page, frame compose.Frame, site routes.Site) Foot {
 	sessions := make([]Session, 0, len(frame.Sessions))
 	for _, held := range frame.Sessions {
@@ -304,6 +316,5 @@ func footOf(page document.Page, frame compose.Frame, site routes.Site) Foot {
 			Command: frame.SSHWayToSession(held).Command.Text, Own: held.Holds(page),
 		})
 	}
-	resume := document.PageOf(document.PageResume)
-	return Foot{Sessions: sessions, Read: Link{Text: site.HostReadCommand(), Address: site.Address(resume, routes.FormatChosen)}}
+	return Foot{Sessions: sessions, Read: site.HostReadCommand()}
 }

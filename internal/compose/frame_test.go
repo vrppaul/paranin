@@ -89,7 +89,7 @@ func TestAVersionIsStatedByItsStandForItsReader(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := frame.VersionState(testCase.version); got != testCase.want {
+			if got := VersionState(frame.Words, testCase.version); got != testCase.want {
 				test.Errorf("the state of %s = %q, want %q", testCase.name, got, testCase.want)
 			}
 		})
@@ -112,7 +112,7 @@ func TestAPartIsStatedByItsStandForItsReader(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := frame.PartState(testCase.state); got != testCase.want {
+			if got := PartState(frame.Words, testCase.state); got != testCase.want {
 				test.Errorf("the state of %s = %q, want %q", testCase.name, got, testCase.want)
 			}
 		})
@@ -135,7 +135,7 @@ func TestASideOfAPostsFootIsNamedByItsPart(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := frame.PaneName(side, testCase.neighbour); got != testCase.want {
+			if got := PaneName(frame.Words, side, testCase.neighbour); got != testCase.want {
 				test.Errorf("the name of the side holding %s = %q, want %q", testCase.name, got, testCase.want)
 			}
 		})

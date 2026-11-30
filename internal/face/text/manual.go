@@ -137,10 +137,22 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 			lines = append(lines, writer.pageSection(section)...)
 		}
 	}
+	for _, section := range postLinkSections(composed.Head, siteWords) {
+		lines = append(lines, writer.linkSection(section)...)
+	}
 	lines = append(lines, writer.notes(document.NotesOf(composed.Blocks))...)
 	lines = append(lines, writer.references()...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
 	return strings.Join(lines, lineEnd) + lineEnd
+}
+
+// linkSection writes a section of links: its heading in capitals over its entries, a line each.
+func (writer manualWriter) linkSection(section linkSection) []string {
+	lines := []string{"", strings.ToUpper(section.heading)}
+	for _, entry := range section.entries {
+		lines = append(lines, paragraph(sectionIndent, 0, writer.words(entry))...)
+	}
+	return lines
 }
 
 // reference writes a project's details after its story, set off by a pause line.

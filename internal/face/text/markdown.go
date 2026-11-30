@@ -122,6 +122,9 @@ func Markdown(composed document.Document, site routes.Site, siteWords words.Word
 			chunks = writer.block(chunks, section, sectionDepth)
 		}
 	}
+	for _, section := range postLinkSections(composed.Head, siteWords) {
+		chunks = appendChunk(appendChunk(chunks, heading(sectionDepth, writer.text(section.heading))), writer.linkEntries(section))
+	}
 	chunks = appendChunk(chunks, writer.notes(document.NotesOf(composed.Blocks)))
 	return strings.Join(chunks, blankLine) + lineEnd
 }
@@ -367,6 +370,15 @@ func hung(mark, text string) string {
 		}
 	}
 	return mark + strings.Join(lines, lineEnd)
+}
+
+// linkEntries writes the entries of a section of links as a list.
+func (writer markdownWriter) linkEntries(section linkSection) string {
+	items := make([]string, 0, len(section.entries))
+	for _, entry := range section.entries {
+		items = append(items, writer.spans(entry))
+	}
+	return list(items)
 }
 
 // notes writes the cited notes as GFM footnotes, a line each.

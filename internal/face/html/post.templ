@@ -184,7 +184,7 @@ templ (writer PageWriter) pickVersion(version document.PostVersion) {
 // versionRow is a version's row in its pick's window: its day, and where it stands, none for an older one not read.
 templ (writer PageWriter) versionRow(version document.PostVersion) {
 	@writer.day(version.Day)
-	if state := writer.frame.VersionState(version); state != "" {
+	if state := compose.VersionState(writer.frame.Words, version); state != "" {
 		@text(wordSpace)
 		<span class="version-state">{ state }</span>
 	}
@@ -306,7 +306,7 @@ templ (writer PageWriter) partRow(part document.Part) {
 	<span class="part-title">
 		@writer.spans(part.Title)
 	</span>
-	<span class="part-state">{ writer.frame.PartState(part.State) }</span>
+	<span class="part-state">{ compose.PartState(writer.frame.Words, part.State) }</span>
 }
 
 // panes are the foot of a post's article (DESIGN.md, Panes): a heading saying where they lead, the series' pick beside
@@ -352,7 +352,7 @@ templ (writer PageWriter) pane(side paneSide) {
 			<span class="pane-title pane-to-come">
 				@writer.spans(side.neighbour.Title)
 				@text(wordSpace)
-				<span class="pane-soon">{ writer.frame.PartState(document.PartToCome) }</span>
+				<span class="pane-soon">{ compose.PartState(writer.frame.Words, document.PartToCome) }</span>
 			</span>
 		</div>
 	} else {

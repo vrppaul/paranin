@@ -130,7 +130,8 @@ func (writer PageWriter) headPick(series document.Series) pick {
 // beside it, each side named by its part's number; outside one, under the heading of the blog's other posts, the way
 // to the blog's list beside it, each side named older or newer.
 func (writer PageWriter) panesOf(place document.PostPlace) panesFoot {
-	panes, siteWords := writer.frame.Panes(), writer.frame.Words
+	siteWords := writer.frame.Words
+	panes := compose.Panes(siteWords)
 	sides, heading, allPosts := panes.Posts, siteWords.OtherPosts, routes.Reference(writer.frame.blogList, routes.FormatChosen)
 	var allParts *pick
 	if series := place.Series; series != nil {
@@ -150,7 +151,7 @@ func (writer PageWriter) panesOf(place document.PostPlace) panesFoot {
 
 // paneSideOf is a side of a post's foot holding a neighbour, named as compose.Frame.PaneName names it.
 func (writer PageWriter) paneSideOf(side compose.SideWords, neighbour *document.Neighbour, after bool) paneSide {
-	return paneSide{name: writer.frame.PaneName(side, neighbour), neighbour: neighbour, none: side.None, after: after}
+	return paneSide{name: compose.PaneName(writer.frame.Words, side, neighbour), neighbour: neighbour, none: side.None, after: after}
 }
 
 // postFoot is the foot line of a post's page, in the blog's session: the blog's list by year its first window, since a

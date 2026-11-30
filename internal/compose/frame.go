@@ -154,28 +154,29 @@ func (frame Frame) BlogWindows(list, post document.Page) []Window {
 	return append(windows, Window{Name: post.Slug, Page: post})
 }
 
-// VersionState is where a version stands for its reader, as a face writes it beside the version's day: the current
-// version, read or not; an older one read; nothing for any other.
-func (frame Frame) VersionState(version document.PostVersion) string {
+// VersionState is where a version stands for its reader, as a face writes it beside the version's day, in the site's
+// words of a language: the current version, read or not; an older one read; nothing for any other.
+func VersionState(siteWords words.Words, version document.PostVersion) string {
 	switch {
 	case version.Current:
-		return frame.Words.Current
+		return siteWords.Current
 	case version.Read:
-		return frame.Words.VersionRead
+		return siteWords.VersionRead
 	}
 	return ""
 }
 
-// Panes are the words of the panes at a post's foot in the frame's language: each side's in a series and outside one.
-func (frame Frame) Panes() PaneWords {
+// Panes are the words of the panes at a post's foot in the site's words of a language: each side's in a series and
+// outside one.
+func Panes(siteWords words.Words) PaneWords {
 	return PaneWords{
 		Parts: PaneSides{
-			Before: SideWords{Name: frame.Words.Previous, None: frame.Words.FirstPart},
-			After:  SideWords{Name: frame.Words.Next, None: frame.Words.LastPart},
+			Before: SideWords{Name: siteWords.Previous, None: siteWords.FirstPart},
+			After:  SideWords{Name: siteWords.Next, None: siteWords.LastPart},
 		},
 		Posts: PaneSides{
-			Before: SideWords{Name: frame.Words.Older, None: frame.Words.FirstPost},
-			After:  SideWords{Name: frame.Words.Newer, None: frame.Words.NewestPost},
+			Before: SideWords{Name: siteWords.Older, None: siteWords.FirstPost},
+			After:  SideWords{Name: siteWords.Newer, None: siteWords.NewestPost},
 		},
 	}
 }
@@ -187,9 +188,9 @@ func (frame Frame) PartOf(number, parts int) string {
 
 // PaneName is the name set into the top edge of a side of a post's foot holding a neighbour: the neighbour's part,
 // where it is one of a series, "part 4"; else the side's own name, "older".
-func (frame Frame) PaneName(side SideWords, neighbour *document.Neighbour) string {
+func PaneName(siteWords words.Words, side SideWords, neighbour *document.Neighbour) string {
 	if neighbour != nil && neighbour.Part > 0 {
-		return frame.Words.Part.Fill(strconv.Itoa(neighbour.Part))
+		return siteWords.Part.Fill(strconv.Itoa(neighbour.Part))
 	}
 	return side.Name
 }
@@ -197,14 +198,14 @@ func (frame Frame) PaneName(side SideWords, neighbour *document.Neighbour) strin
 // PartState is where a part stands for the reader of the part read, as a face writes it beside the part's title: the
 // part read, the part to read next, a part to come, and nothing for any other part out. exhaustive holds the switch to
 // every state.
-func (frame Frame) PartState(state document.PartState) string {
+func PartState(siteWords words.Words, state document.PartState) string {
 	switch state {
 	case document.PartReading:
-		return frame.Words.Reading
+		return siteWords.Reading
 	case document.PartNext:
-		return frame.Words.Next
+		return siteWords.Next
 	case document.PartToCome:
-		return frame.Words.Soon
+		return siteWords.Soon
 	case document.PartOut:
 	}
 	return ""

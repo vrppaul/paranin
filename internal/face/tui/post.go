@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
@@ -641,13 +642,13 @@ type paneSide struct {
 // panes lays out a post's foot (DESIGN.md, Panes) from the text's column: a heading saying where its panes lead and
 // the way to all of them, then the two panes, side by side or one under the other; then where the post is discussed.
 func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
-	frame, panes := layout.siteFrame, layout.siteFrame.Panes()
+	frame, panes := layout.siteFrame, compose.Panes(layout.siteFrame.Words)
 	sides, heading, all := panes.Posts, frame.Words.OtherPosts, frame.Words.AllPosts
 	if series := place.Series; series != nil {
 		sides, heading, all = panes.Parts, frame.Words.OtherParts.Fill(document.PlainText(series.Title)), frame.Words.AllParts.Of(len(series.Parts))
 	}
-	after := paneSide{name: frame.PaneName(sides.After, place.Neighbours.After), neighbour: place.Neighbours.After, none: sides.After.None}
-	before := paneSide{name: frame.PaneName(sides.Before, place.Neighbours.Before), neighbour: place.Neighbours.Before, none: sides.Before.None}
+	after := paneSide{name: compose.PaneName(frame.Words, sides.After, place.Neighbours.After), neighbour: place.Neighbours.After, none: sides.After.None}
+	before := paneSide{name: compose.PaneName(frame.Words, sides.Before, place.Neighbours.Before), neighbour: place.Neighbours.Before, none: sides.Before.None}
 	title := line{gapRun(textColumn), plainRun(heading, kindStrong), gapRun(headingGap), plainRun(all, kindMuted)}
 	lines := slices.Concat([]line{title}, blankLines(), shiftedLines(layout.paneGrid(after, before, sideBySide), textColumn))
 	if len(place.Discussions) == 0 {
@@ -698,7 +699,7 @@ func (layout layout) paneWordsOf(side paneSide) []line {
 	case neighbour == nil:
 		return layout.fill(textWords(side.none, kindFaint), 0)
 	case neighbour.Page.Kind == document.PageNone:
-		soon := textWords(layout.siteFrame.PartState(document.PartToCome), kindFaint)
+		soon := textWords(compose.PartState(layout.siteFrame.Words, document.PartToCome), kindFaint)
 		return layout.fill(append(layout.words(neighbour.Title, kindMuted), soon...), 0)
 	}
 	title := layout.words([]document.Span{document.Link{Target: neighbour.Page, Spans: neighbour.Title}}, kindStrong)

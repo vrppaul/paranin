@@ -111,7 +111,7 @@ func fixtureServer() (*web.Server, error) {
 	return server, nil
 }
 
-// noLetters keeps no letter, where the pages drawn are only read.
+// noLetters answers every letter as kept, which nil means, and keeps none: the pages drawn are only read.
 type noLetters struct{}
 
 func (noLetters) Take(context.Context, letter.Letter, netip.Addr) error {

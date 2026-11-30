@@ -223,9 +223,8 @@ type Server struct {
 	logger     *slog.Logger
 }
 
-// Settings are what a server is handed beside its store: the IndexNow key the site is known by, none where it has
-// none; what keeps its letters; whether a proxy in front of it names each client, last in X-Forwarded-For, which only
-// a proxy the server sits behind may be trusted to write; and the log it writes to.
+// Settings are what a server is handed beside its store. A proxy in front of it is trusted to name each client only
+// where the server sits behind one, which writes the header itself; anyone else may write it too.
 type Settings struct {
 	IndexNowKey string
 	Letters     LetterTaker

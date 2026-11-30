@@ -339,9 +339,9 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 func TestAnOpeningOfGapsStaysTheFirstScreen(test *testing.T) {
 	// the gap the only fact is
 	const gap = "[later]"
-	// the foot line's links: the sessions, the site's and the blog's, then the tabs, the opening and the work, and the
-	// opening's markdown
-	footLinks := []string{"/", "/blog", "/", "/work", "/index.md"}
+	// the foot line's links: the sessions, the site's and the blog's, then the tabs, the opening and the work, the
+	// opening's markdown and the CV
+	footLinks := []string{"/", "/blog", "/", "/work", "/index.md", "/cv.pdf"}
 	about := document.Section{
 		Title:  textOf("About"),
 		Name:   "",

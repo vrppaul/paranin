@@ -433,14 +433,15 @@ func framedPagesOf(test *testing.T) framedPages {
 // Every page ends with the foot line, the page of no page among them: the sessions, the site's leading to where it
 // begins and the blog's to its list; the document's tabs as windows, each leading to its page, the one shown the
 // current page, on the blog's pages its list the first window and a post the second; the markdown of the page whole,
-// the résumé's where a page has none; the programs that read the site in a terminal, each opening its hint, which
-// holds its command whole, the page's own over ssh and curl, the résumé's where there is none; the switch of the vim
-// keys, the command line they open and the theme button.
+// the résumé's where a page has none, then the CV; the programs that read the site in a terminal, each opening its
+// hint, which holds its command whole, the page's own over ssh and curl, the résumé's where there is none; the switch
+// of the vim keys, the command line they open and the theme button.
 func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 	pages := framedPagesOf(test)
 	const (
-		resumeSSH  = "ssh example.test"
-		resumeCurl = "curl https://example.test/"
+		resumeSSH     = "ssh example.test"
+		resumeCurl    = "curl https://example.test/"
+		printedCVPath = "/cv.pdf"
 	)
 	cases := []struct {
 		name     string
@@ -451,42 +452,42 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 	}{
 		{
 			name: "the résumé's opening", page: pages.resumeOpening,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md"}, current: []string{"/"},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md", printedCVPath}, current: []string{"/"},
 			commands: []string{resumeSSH, resumeCurl},
 		},
 		{
 			name: "a tab of the résumé", page: pages.resumeTab,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md"}, current: []string{"/experience"},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md", printedCVPath}, current: []string{"/experience"},
 			commands: []string{resumeSSH, resumeCurl},
 		},
 		{
 			name: "a project's page", page: pages.project,
-			links: []string{"/", "/blog", "/p/tidy-tool", "/p/tidy-tool.md"}, current: []string{"/p/tidy-tool"},
+			links: []string{"/", "/blog", "/p/tidy-tool", "/p/tidy-tool.md", printedCVPath}, current: []string{"/p/tidy-tool"},
 			commands: []string{resumeSSH, "curl https://example.test/p/tidy-tool"},
 		},
 		{
 			name: "the contact page", page: pages.contact,
-			links: []string{"/", "/blog", "/contact", "/contact.md"}, current: []string{"/contact"},
+			links: []string{"/", "/blog", "/contact", "/contact.md", printedCVPath}, current: []string{"/contact"},
 			commands: []string{resumeSSH, "curl https://example.test/contact"},
 		},
 		{
 			name: "the page of no page", page: pages.missing,
-			links: []string{"/", "/blog", "/index.md"}, current: []string{}, commands: []string{resumeSSH, resumeCurl},
+			links: []string{"/", "/blog", "/index.md", printedCVPath}, current: []string{}, commands: []string{resumeSSH, resumeCurl},
 		},
 		{
 			name: "a post's page", page: pages.post,
-			links:    []string{"/", "/blog", "/blog", "/blog/reading-slowly", "/blog/reading-slowly.md"},
+			links:    []string{"/", "/blog", "/blog", "/blog/reading-slowly", "/blog/reading-slowly.md", printedCVPath},
 			current:  []string{"/blog/reading-slowly"},
 			commands: []string{"ssh blog/1@example.test", "curl https://example.test/blog/reading-slowly"},
 		},
 		{
 			name: "the blog's list by year", page: pages.blogByYear,
-			links: []string{"/", "/blog", "/blog", "/blog.md"}, current: []string{"/blog"},
+			links: []string{"/", "/blog", "/blog", "/blog.md", printedCVPath}, current: []string{"/blog"},
 			commands: []string{"ssh blog@example.test", "curl https://example.test/blog"},
 		},
 		{
 			name: "the blog's list by series", page: pages.blogBySeries,
-			links: []string{"/", "/blog", "/blog/series", "/blog/series.md"}, current: []string{"/blog/series"},
+			links: []string{"/", "/blog", "/blog/series", "/blog/series.md", printedCVPath}, current: []string{"/blog/series"},
 			commands: []string{"ssh blog/series@example.test", "curl https://example.test/blog/series"},
 		},
 	}

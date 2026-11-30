@@ -49,16 +49,18 @@ type folder struct {
 }
 
 // footLine is a page's foot line (DESIGN.md, FootLine), as tmux's status line: the sessions, the document's tabs as
-// windows, the hints of the ways a terminal reaches the page, the path of the page's markdown and its file's name; and
-// the places the command line over it goes to.
+// windows, the hints of the ways a terminal reaches the page, the path of the page's markdown and its file's name, the
+// CV's and its file's name, on every page; and the places the command line over it goes to.
 type footLine struct {
-	frame        frame
-	sessions     []session
-	windows      []window
-	hints        []hint
-	markdown     string
-	markdownName string
-	places       []place
+	frame         frame
+	sessions      []session
+	windows       []window
+	hints         []hint
+	markdown      string
+	markdownName  string
+	printedCV     string
+	printedCVName string
+	places        []place
 }
 
 // hint is a way a terminal reaches the page, as the foot line offers it (DESIGN.md, Hint): its chip opens a window that
@@ -156,15 +158,18 @@ func (around frame) blogWindowsOf(windows []compose.Window, shown document.Page)
 // way given, by curl at its address, and as markdown; its command line going to the page's own places too.
 func footLineOf(around frame, ssh compose.Way, sessions []session, windows []window, page document.Page, own []document.Place) footLine {
 	markdown := routes.Reference(page, routes.FormatMarkdown)
+	printedCV := routes.Reference(document.PageOf(document.PageCV), routes.FormatChosen)
 	reading := around.Way(around.site.ReadCommand(page), around.Words.ReadingGives)
 	return footLine{
-		frame:        around,
-		sessions:     sessions,
-		windows:      windows,
-		hints:        []hint{hintOf(ssh), hintOf(reading)},
-		markdown:     markdown,
-		markdownName: path.Base(markdown),
-		places:       placesOf(windows, own, around, page),
+		frame:         around,
+		sessions:      sessions,
+		windows:       windows,
+		hints:         []hint{hintOf(ssh), hintOf(reading)},
+		markdown:      markdown,
+		markdownName:  path.Base(markdown),
+		printedCV:     printedCV,
+		printedCVName: path.Base(printedCV),
+		places:        placesOf(windows, own, around, page),
 	}
 }
 

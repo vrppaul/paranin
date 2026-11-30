@@ -19,11 +19,15 @@ const PROBLEM = '[data-part="problem"]';
 const NOT_SENT = '[data-part="not-sent"]';
 const SENT = '[data-part="sent"]';
 const SENT_MAIL = '[data-part="sent-mail"]';
+// The subject the salary is asked of, as the form marks it, and another
+const SALARY_SUBJECT = `${FORM} [name="about"][data-asks-salary]`;
+const OTHER_SUBJECT = `${FORM} [name="about"]:not([data-asks-salary])`;
 
 // The fields of the letter as the host names them, and what the test writes in them
 const MAIL = "mail";
 const NAME = "name";
 const ABOUT = "about";
+const SALARY = "salary";
 const MESSAGE = "message";
 const WRITTEN_MAIL = "jane@example.com";
 const WRITTEN_MESSAGE = "Hello";
@@ -161,11 +165,29 @@ test("Enter on a line does what Next does", () => {
   expect(asked()).toBe(NAME);
 });
 
-test("a press on a question's line asks it again", () => {
+test("a press on a question's line asks it again, and Next goes back to where the reader had got to", () => {
   started(SENT_STATUS, {});
   answerToMessage();
   found(`${LINE}[data-field="${MAIL}"]`).click();
-  expect(asked()).toBe(MAIL);
+  const askedAgain = { asked: asked(), lines: lines() };
+  found(NEXT).click();
+  expect({ askedAgain, back: { asked: asked(), lines: lines() } }).toEqual({
+    askedAgain: { asked: MAIL, lines: [NAME, ABOUT] },
+    back: { asked: MESSAGE, lines: [MAIL, NAME, ABOUT] },
+  });
+});
+
+test("the salary, asked since the reader passed its place, is asked before they go back", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  found(SKIP).click();
+  found(OTHER_SUBJECT).click();
+  found(NEXT).click();
+  found(`${LINE}[data-field="${ABOUT}"]`).click();
+  found(SALARY_SUBJECT).click();
+  found(NEXT).click();
+  expect({ asked: asked(), lines: lines() }).toEqual({ asked: SALARY, lines: [MAIL, NAME, ABOUT] });
 });
 
 test("Enter in the message starts a new line, Ctrl+Enter sends the letter", () => {

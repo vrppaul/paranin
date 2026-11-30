@@ -16,9 +16,10 @@ import {
 } from "../domain/clientdata";
 import {
   buttonsOf,
+  firstAsking,
   isAsked,
+  linesOf,
   nextOf,
-  passedOf,
   pressesNext,
   skipOf,
   type Answers,
@@ -191,7 +192,7 @@ class FormAsking {
     private readonly parts: FormParts,
     private readonly post: Post,
   ) {
-    this.asking = { asked: parts.first, furthest: parts.first };
+    this.asking = firstAsking(parts.first);
   }
 
   /** Turns the form to one question at a time and listens to what the reader does in it. */
@@ -227,10 +228,10 @@ class FormAsking {
   /** Shows the question asked alone, each passed as its line, and the buttons as it wants them. */
   private render(): void {
     const answers = this.answers();
-    const passed = passedOf(this.parts.questions, this.asking, answers);
+    const lines = linesOf(this.parts.questions, this.asking, answers);
     for (const question of this.parts.questions) {
       question.element.hidden = question !== this.asking.asked;
-      showLine(question, passed.includes(question));
+      showLine(question, lines.includes(question));
     }
     const buttons = buttonsOf(this.parts.questions, this.asking, answers);
     const { skip, next, nextWords } = this.parts;
@@ -312,7 +313,7 @@ class FormAsking {
     const line = event.target instanceof Element ? event.target.closest(ANSWERED) : null;
     const question = this.parts.questions.find((candidate) => candidate.line === line);
     if (question !== undefined && this.stage === "asking") {
-      this.ask({ asked: question, furthest: this.asking.furthest });
+      this.ask({ asked: question, passed: this.asking.passed });
     }
   }
 
@@ -386,7 +387,7 @@ class FormAsking {
       this.notSent(undefined);
       return;
     }
-    this.ask({ asked: first, furthest: this.asking.furthest });
+    this.ask({ asked: first, passed: this.asking.passed });
   }
 
   /** Not sent: the words for why stand over the buttons, those for a letter not kept where nothing says why, and Next

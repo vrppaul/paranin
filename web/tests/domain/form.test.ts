@@ -3,8 +3,8 @@
 import { expect, test } from "vitest";
 import {
   buttonsOf,
+  linesOf,
   nextOf,
-  passedOf,
   pressesNext,
   skipOf,
   type Answers,
@@ -26,9 +26,9 @@ const SALARY: Named = { name: "salary", kind: "salary", required: false };
 const MESSAGE: Named = { name: "message", kind: "message", required: true };
 const QUESTIONS = [MAIL, NAME, ABOUT, SALARY, MESSAGE];
 
-/** Where the asking stands: the question asked, and the furthest one reached, the asked one where none is named. */
-function asking(asked: Named, furthest: Named = asked): Asking<Named> {
-  return { asked, furthest };
+/** Where the asking stands: the question asked, and those passed. */
+function asking(asked: Named, passed: Named[] = []): Asking<Named> {
+  return { asked, passed: new Set(passed) };
 }
 
 /** The answers given: the questions answered, and whether the salary is asked. */
@@ -36,9 +36,9 @@ function answers(answered: Named[], salaryAsked = false): Answers<Named> {
   return { answered: new Set(answered), salaryAsked };
 }
 
-/** A move that asks a question, with the furthest one reached. */
-function asks(asked: Named, furthest: Named = asked): Move<Named> {
-  return { kind: "ask", asking: asking(asked, furthest) };
+/** A move that asks a question, with those passed. */
+function asks(asked: Named, passed: Named[]): Move<Named> {
+  return { kind: "ask", asking: asking(asked, passed) };
 }
 
 test.each([
@@ -46,7 +46,7 @@ test.each([
     name: "a required question answered asks the next",
     asking: asking(MAIL),
     answers: answers([MAIL]),
-    want: asks(NAME),
+    want: asks(NAME, [MAIL]),
   },
   {
     name: "a required question unanswered is refused",
@@ -57,46 +57,57 @@ test.each([
   { name: "an optional question unanswered waits", asking: asking(NAME), answers: answers([]), want: { kind: "stay" } },
   {
     name: "the subject the salary is asked of asks the salary",
-    asking: asking(ABOUT),
+    asking: asking(ABOUT, [MAIL, NAME]),
     answers: answers([ABOUT], true),
-    want: asks(SALARY),
+    want: asks(SALARY, [MAIL, NAME, ABOUT]),
   },
   {
     name: "any other subject passes the salary by",
-    asking: asking(ABOUT),
+    asking: asking(ABOUT, [MAIL, NAME]),
     answers: answers([ABOUT]),
-    want: asks(MESSAGE),
+    want: asks(MESSAGE, [MAIL, NAME, ABOUT]),
   },
   {
     name: "the last question answered sends",
-    asking: asking(MESSAGE),
+    asking: asking(MESSAGE, [MAIL, NAME, ABOUT]),
     answers: answers([MESSAGE]),
     want: { kind: "send" },
   },
   {
     name: "a question asked again goes back to where the reader had got to",
-    asking: asking(NAME, MESSAGE),
+    asking: asking(NAME, [MAIL, NAME, ABOUT]),
     answers: answers([NAME]),
-    want: asks(MESSAGE),
+    want: asks(MESSAGE, [MAIL, NAME, ABOUT]),
   },
   {
-    name: "where the reader had got to the salary, asked no more, it goes on to the next asked",
-    asking: asking(NAME, SALARY),
-    answers: answers([NAME]),
-    want: asks(MESSAGE),
+    name: "the salary asked since the reader passed its place is asked before they go back",
+    asking: asking(ABOUT, [MAIL, NAME, ABOUT]),
+    answers: answers([ABOUT], true),
+    want: asks(SALARY, [MAIL, NAME, ABOUT]),
+  },
+  {
+    name: "a question refused once the letter went is passed back to the last",
+    asking: asking(MAIL, [MAIL, NAME, ABOUT]),
+    answers: answers([MAIL]),
+    want: asks(MESSAGE, [MAIL, NAME, ABOUT]),
   },
 ])("Next: $name", ({ asking, answers, want }) => {
   expect(nextOf(QUESTIONS, asking, answers)).toEqual(want);
 });
 
 test.each([
-  { name: "an optional question is passed", asking: asking(NAME), answers: answers([]), want: asks(ABOUT) },
+  {
+    name: "an optional question is passed",
+    asking: asking(NAME, [MAIL]),
+    answers: answers([]),
+    want: asks(ABOUT, [MAIL, NAME]),
+  },
   { name: "a required question stays", asking: asking(MAIL), answers: answers([]), want: { kind: "stay" } },
   {
     name: "a question asked again goes back to where the reader had got to",
-    asking: asking(ABOUT, MESSAGE),
+    asking: asking(ABOUT, [MAIL, NAME, ABOUT]),
     answers: answers([]),
-    want: asks(MESSAGE),
+    want: asks(MESSAGE, [MAIL, NAME, ABOUT]),
   },
 ])("Skip: $name", ({ asking, answers, want }) => {
   expect(skipOf(QUESTIONS, asking, answers)).toEqual(want);
@@ -111,21 +122,27 @@ test.each([
   },
   {
     name: "an optional question unanswered has Skip and a Next that waits",
-    asking: asking(NAME),
+    asking: asking(NAME, [MAIL]),
     answers: answers([]),
     want: { skips: true, waits: true, sends: false },
   },
   {
     name: "an optional question answered has a Next that goes on",
-    asking: asking(NAME),
+    asking: asking(NAME, [MAIL]),
     answers: answers([NAME]),
     want: { skips: true, waits: false, sends: false },
   },
   {
     name: "the last question's Next sends",
-    asking: asking(MESSAGE),
+    asking: asking(MESSAGE, [MAIL, NAME, ABOUT]),
     answers: answers([]),
     want: { skips: false, waits: false, sends: true },
+  },
+  {
+    name: "a question asked again has a Next that goes back, not one that sends",
+    asking: asking(MAIL, [MAIL, NAME, ABOUT]),
+    answers: answers([MAIL]),
+    want: { skips: false, waits: false, sends: false },
   },
 ])("the buttons: $name", ({ asking, answers, want }) => {
   expect(buttonsOf(QUESTIONS, asking, answers)).toEqual(want);
@@ -133,26 +150,26 @@ test.each([
 
 test.each([
   {
-    name: "every question up to the one asked, the salary passed by",
-    asking: asking(MESSAGE),
+    name: "every question passed, the salary not asked left out",
+    asking: asking(MESSAGE, [MAIL, NAME, ABOUT, SALARY]),
     salaryAsked: false,
     want: [MAIL, NAME, ABOUT],
   },
   {
     name: "the salary too where it is asked",
-    asking: asking(MESSAGE),
+    asking: asking(MESSAGE, [MAIL, NAME, ABOUT, SALARY]),
     salaryAsked: true,
     want: [MAIL, NAME, ABOUT, SALARY],
   },
   {
-    name: "every one up to the furthest but the one asked again",
-    asking: asking(NAME, MESSAGE),
+    name: "every one passed but the one asked again, none past where the reader had got to",
+    asking: asking(NAME, [MAIL, NAME, ABOUT]),
     salaryAsked: false,
-    want: [MAIL, ABOUT, MESSAGE],
+    want: [MAIL, ABOUT],
   },
   { name: "none before the first", asking: asking(MAIL), salaryAsked: false, want: [] },
-])("the lines passed: $name", ({ asking, salaryAsked, want }) => {
-  expect(passedOf(QUESTIONS, asking, answers([], salaryAsked))).toEqual(want);
+])("the lines: $name", ({ asking, salaryAsked, want }) => {
+  expect(linesOf(QUESTIONS, asking, answers([], salaryAsked))).toEqual(want);
 });
 
 test.each([

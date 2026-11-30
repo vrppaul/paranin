@@ -10,11 +10,11 @@ export interface Question {
   required: boolean;
 }
 
-/** Where the asking stands: the question asked, and the furthest one the reader has got to, which the asked one is
- * when the reader has not gone back. */
+/** Where the asking stands: the question asked, and those the reader has passed, answered or skipped, each of which
+ * stands as its line. Where the reader has got to is the first question asked that they have not passed. */
 export interface Asking<Asked extends Question> {
   asked: Asked;
-  furthest: Asked;
+  passed: ReadonlySet<Asked>;
 }
 
 /** What the reader has answered so far: the questions that hold an answer, and whether the salary is asked, as it is
@@ -25,7 +25,7 @@ export interface Answers<Asked extends Question> {
 }
 
 /** The buttons at the form's foot: whether Skip stands, as on an optional question alone; whether Next waits, as on an
- * optional question unanswered, so the two never do one thing; and whether Next sends, as on the last question. */
+ * optional question unanswered, so the two never do one thing; and whether Next sends, as from the last question. */
 export interface Buttons {
   skips: boolean;
   waits: boolean;
@@ -43,21 +43,24 @@ export interface Press {
   control: boolean;
 }
 
+/** The asking as the form opens: its first question asked, none passed. */
+export function firstAsking<Asked extends Question>(first: Asked): Asking<Asked> {
+  return { asked: first, passed: new Set() };
+}
+
 /** Whether a question is asked at all: the salary only while its subject is chosen. */
 export function isAsked<Asked extends Question>(question: Asked, answers: Answers<Asked>): boolean {
   return question.kind !== QuestionKindSalary || answers.salaryAsked;
 }
 
-/** The questions a reader has passed, each standing as a line where it was asked: every one asked up to the furthest,
- * but the one asked now. */
-export function passedOf<Asked extends Question>(
+/** The questions that stand as their lines: each asked that the reader has passed, but the one asked again now. */
+export function linesOf<Asked extends Question>(
   questions: readonly Asked[],
   asking: Asking<Asked>,
   answers: Answers<Asked>,
 ): Asked[] {
-  const furthest = questions.indexOf(asking.furthest);
   return questions.filter(
-    (question, place) => place <= furthest && question !== asking.asked && isAsked(question, answers),
+    (question) => asking.passed.has(question) && question !== asking.asked && isAsked(question, answers),
   );
 }
 
@@ -71,12 +74,11 @@ export function buttonsOf<Asked extends Question>(
   return {
     skips: !asked.required,
     waits: !asked.required && !answers.answered.has(asked),
-    sends: followingOf(questions, asked, answers) === undefined,
+    sends: onwardOf(questions, asking, answers) === undefined,
   };
 }
 
-/** What Next does: waits on an optional question unanswered, refuses a required one, sends from the last, and asks
- * the next question otherwise. */
+/** What Next does: waits on an optional question unanswered, refuses a required one, and passes one answered. */
 export function nextOf<Asked extends Question>(
   questions: readonly Asked[],
   asking: Asking<Asked>,
@@ -85,7 +87,7 @@ export function nextOf<Asked extends Question>(
   if (!answers.answered.has(asking.asked)) {
     return asking.asked.required ? { kind: "refuse" } : { kind: "stay" };
   }
-  return onwardOf(questions, asking, answers);
+  return passed(questions, asking, answers);
 }
 
 /** What Skip does: nothing on a required question; on an optional one, what Next would with it answered. */
@@ -94,7 +96,7 @@ export function skipOf<Asked extends Question>(
   asking: Asking<Asked>,
   answers: Answers<Asked>,
 ): Move<Asked> {
-  return asking.asked.required ? { kind: "stay" } : onwardOf(questions, asking, answers);
+  return asking.asked.required ? { kind: "stay" } : passed(questions, asking, answers);
 }
 
 /** Whether a key pressed in a question does what Next does: Enter, but in the message, whose Enter starts a new line,
@@ -103,37 +105,27 @@ export function pressesNext(kind: QuestionKind, press: Press): boolean {
   return press.enter && (kind !== QuestionKindMessage || press.control);
 }
 
-/** Past a question answered or skipped: the letter sent from the last; back to where the reader had got to from one
- * asked again, or to the first asked after it where that one is asked no more; else the next question asked. */
-function onwardOf<Asked extends Question>(
+/** The question asked passed: the next one the reader has not passed asked, or the letter sent where none is left. */
+function passed<Asked extends Question>(
   questions: readonly Asked[],
   asking: Asking<Asked>,
   answers: Answers<Asked>,
 ): Move<Asked> {
-  const wentBack = questions.indexOf(asking.asked) < questions.indexOf(asking.furthest);
-  const resumed = wentBack ? askedFrom(questions, asking.furthest, answers) : undefined;
-  const onward = resumed ?? followingOf(questions, asking.asked, answers);
+  const onward = onwardOf(questions, asking, answers);
   if (onward === undefined) {
     return { kind: "send" };
   }
-  const furthest = questions.indexOf(onward) > questions.indexOf(asking.furthest) ? onward : asking.furthest;
-  return { kind: "ask", asking: { asked: onward, furthest } };
+  return { kind: "ask", asking: { asked: onward, passed: new Set([...asking.passed, asking.asked]) } };
 }
 
-/** The first question asked after one, none past the last. */
-function followingOf<Asked extends Question>(
+/** The first question after the one asked that is asked and that the reader has not passed: the next, or, from one
+ * asked again, one asked since they passed its place, else where they had got to; none past the last. */
+function onwardOf<Asked extends Question>(
   questions: readonly Asked[],
-  question: Asked,
+  asking: Asking<Asked>,
   answers: Answers<Asked>,
 ): Asked | undefined {
-  return questions.slice(questions.indexOf(question) + 1).find((later) => isAsked(later, answers));
-}
-
-/** The first question asked from one on, itself where it is asked. */
-function askedFrom<Asked extends Question>(
-  questions: readonly Asked[],
-  question: Asked,
-  answers: Answers<Asked>,
-): Asked | undefined {
-  return questions.slice(questions.indexOf(question)).find((later) => isAsked(later, answers));
+  return questions
+    .slice(questions.indexOf(asking.asked) + 1)
+    .find((later) => isAsked(later, answers) && !asking.passed.has(later));
 }

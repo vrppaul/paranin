@@ -195,6 +195,17 @@ func TestAFaultsLineHoldsNothingATerminalActsOn(test *testing.T) {
 	}
 }
 
+// A character that is text, the replacement character, reaches the reader as itself: not escaped, and no fault of a
+// byte of no character.
+func TestAReplacementCharacterInAKeyReachesTheReaderAsItself(test *testing.T) {
+	const key = "ev�il"
+	folder := changedFile(test, fixtureFolder(test), wordsFile(words.English), "about: About", "about: About\n\"ev\\uFFFDil\": x")
+	faults := faultsOf(test, folder)
+	if !strings.Contains(faults.Error(), key) || slices.ContainsFunc(faults, func(fault Fault) bool { return placedOf(fault).kind == FaultActedOnCharacter }) {
+		test.Errorf("faults with the key %q = %q, want the key as itself and no fault of a character acted on", key, faults.Error())
+	}
+}
+
 // actedOnByATerminal is whether a line holds a character a terminal acts on rather than shows, or bytes of no
 // character, which a terminal may read as one.
 func actedOnByATerminal(line string) bool {
@@ -384,13 +395,13 @@ func TestTheSiteIsTranslatedIntoTheLanguagesOfItsCatalogues(test *testing.T) {
 func TestEveryFaultIsReportedAtOnce(test *testing.T) {
 	folder := changedProfile(test, "ssh_host: example.test", `ssh_host: ""`)
 	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: [Software Engineer, Go]", "title: []")))
-	for _, want := range []placedFault{
-		{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty},
+	slices.SortFunc(faults, func(first, second placedFault) int { return strings.Compare(first.field, second.field) })
+	want := []placedFault{
 		{file: profileFile, field: "person.title", line: 0, kind: FaultEmpty},
-	} {
-		if !slices.Contains(faults, want) {
-			test.Errorf("faults = %+v, want %+v among them", faults, want)
-		}
+		{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty},
+	}
+	if !slices.Equal(faults, want) {
+		test.Errorf("faults, sorted by field = %+v, want %+v", faults, want)
 	}
 }
 

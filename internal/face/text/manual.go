@@ -68,9 +68,43 @@ const (
 	dotWord  = "·"
 )
 
-// partSpace is the space between two words of one part, U+00A0, written as its bytes so the code shows it: wrap breaks
-// a line at it only where the part is wider than the line, and the manual writes it as a space. No content holds one.
-const partSpace = "\xc2\xa0"
+// manualWord is a word the manual lays in lines, by its pieces: a plain word one piece, a part each of its words, which
+// wrap lays whole where the part fits the line and apart where it is wider, a space between two.
+type manualWord struct {
+	pieces []string
+}
+
+// text is a word as a line writes it whole.
+//
+//wrapper:names a word written whole, which wrap measures against the line and every line writes
+func (written manualWord) text() string {
+	return strings.Join(written.pieces, space)
+}
+
+// plainWords are texts as words of one piece each.
+func plainWords(texts ...string) []manualWord {
+	words := make([]manualWord, 0, len(texts))
+	for _, text := range texts {
+		words = append(words, manualWord{pieces: []string{text}})
+	}
+	return words
+}
+
+// fieldWords are a text's words, split at its spaces: a place, a tag, a day.
+//
+//wrapper:names the words a text of no marks is read as, the manual's every plain text
+func fieldWords(text string) []manualWord {
+	return plainWords(strings.Fields(text)...)
+}
+
+// wordsText is words as one line writes them.
+func wordsText(words []manualWord) string {
+	texts := make([]string, 0, len(words))
+	for _, written := range words {
+		texts = append(texts, written.text())
+	}
+	return strings.Join(texts, space)
+}
 
 // manualWriter writes one document as a manual page. The site gives its addresses and the résumé's name; siteWords
 // names the sections in the page's language.
@@ -102,7 +136,7 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	}
 	lines = append(lines, writer.notes(document.NotesOf(composed.Blocks))...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
-	return strings.ReplaceAll(strings.Join(lines, lineEnd), partSpace, space) + lineEnd
+	return strings.Join(lines, lineEnd) + lineEnd
 }
 
 // reference writes a project's details after its story, set off by a pause line.
@@ -147,9 +181,9 @@ func (writer manualWriter) pageName(shown document.Page) string {
 // name writes the NAME section: the title with its subtitle, then the author's location on its own line.
 func (writer manualWriter) name(head document.Head) []string {
 	name := joinedWords(dashWord, writer.words(head.Title), writer.words(head.Subtitle()))
-	place := [][]string{}
+	place := [][]manualWord{}
 	for _, part := range writer.locationParts(head) {
-		place = append(place, strings.Fields(part))
+		place = append(place, fieldWords(part))
 	}
 	lines := append([]string{"", strings.ToUpper(writer.siteWords.ManualName)}, paragraph(sectionIndent, 0, name)...)
 	return append(lines, paragraph(sectionIndent, 0, joinedWords(dotWord, place...))...)
@@ -190,7 +224,7 @@ func (writer manualWriter) postDescription(head document.Head, post document.Hea
 		lines = append(append(paragraph(sectionIndent, 0, writer.words(note)), ""), lines...)
 	}
 	if len(post.Languages) > 0 {
-		languages := make([][]string, 0, len(post.Languages))
+		languages := make([][]manualWord, 0, len(post.Languages))
 		for _, language := range post.Languages {
 			languages = append(languages, writer.words(language.Spans()))
 		}
@@ -205,9 +239,9 @@ func (writer manualWriter) tagLines(filters []document.Filter) []string {
 	if len(named) == 0 {
 		return nil
 	}
-	tags := make([][]string, 0, len(named))
+	tags := make([][]manualWord, 0, len(named))
 	for _, tag := range named {
-		tags = append(tags, strings.Fields(tag))
+		tags = append(tags, fieldWords(tag))
 	}
 	return append([]string{""}, paragraph(sectionIndent, 0, joinedWords(dotWord, tags...))...)
 }
@@ -232,7 +266,7 @@ func (writer manualWriter) project(project document.Project) []string {
 
 // pageSection writes a section: its title in capitals over its blocks.
 func (writer manualWriter) pageSection(section document.Section) []string {
-	lines := []string{"", strings.ToUpper(strings.Join(writer.words(section.Title), space))}
+	lines := []string{"", strings.ToUpper(wordsText(writer.words(section.Title)))}
 	return append(lines, trimBlank(writer.blocks(section.Blocks, sectionIndent))...)
 }
 
@@ -299,11 +333,11 @@ func (writer manualWriter) projectList(indent int, list document.ProjectList) []
 		lines = append(lines, writer.projectTitle(indent, project.Name, project.Tagline)...)
 		lines = append(lines, paragraph(inner, 0, writer.words(project.Description))...)
 		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack)))...)
-		lines = append(lines, paragraph(inner, 0, strings.Fields(writer.site.Address(project.Page, routes.FormatManual)))...)
+		lines = append(lines, paragraph(inner, 0, fieldWords(writer.site.Address(project.Page, routes.FormatManual)))...)
 	}
 	for _, project := range list.Auxiliary {
 		lines = append(lines, writer.projectTitle(indent, project.Name, project.Tagline)...)
-		lines = append(lines, paragraph(inner, 0, []string{project.Repository.URL})...)
+		lines = append(lines, paragraph(inner, 0, plainWords(project.Repository.URL))...)
 	}
 	if len(list.Told) > 0 {
 		lines = append(lines, "", pauseLine(indent))
@@ -320,17 +354,19 @@ func (writer manualWriter) projectTitle(indent int, name, tagline []document.Spa
 	return append([]string{""}, paragraph(indent, 0, joinedWords(dashWord, writer.words(name), writer.words(tagline)))...)
 }
 
-// partWords are parts as words: each part one word, its words held by the part's own space, which wrap breaks at only
-// where the part is wider than its line, and a dot on the last word of each but the last, so a line breaks after a
-// dot and a dot never opens one.
-func (writer manualWriter) partWords(parts document.Parts) []string {
-	words := make([]string, 0, len(parts.List))
+// partWords are parts as words: each part one word, its words its pieces, and a dot on the last piece of each but the
+// last, so a line breaks after a dot and a dot never opens one.
+func (writer manualWriter) partWords(parts document.Parts) []manualWord {
+	words := make([]manualWord, 0, len(parts.List))
 	for index, part := range parts.List {
-		inPart := writer.words(part)
-		if last := len(inPart) - 1; last >= 0 && index < len(parts.List)-1 {
-			inPart[last] += space + dotWord
+		pieces := []string{}
+		for _, written := range writer.words(part) {
+			pieces = append(pieces, written.pieces...)
 		}
-		words = append(words, strings.Join(inPart, partSpace))
+		if last := len(pieces) - 1; last >= 0 && index < len(parts.List)-1 {
+			pieces[last] += space + dotWord
+		}
+		words = append(words, manualWord{pieces: pieces})
 	}
 	return words
 }
@@ -347,10 +383,10 @@ func (writer manualWriter) posts(indent int, posts document.Posts) []string {
 
 // listedPost writes one post of the blog's list as an entry: title and day, then the lines that say what it is.
 func (writer manualWriter) listedPost(indent int, post document.ListedPost) []string {
-	when, address := []string{}, ""
+	when, address := []manualWord{}, ""
 	switch typed := post.Readiness.(type) {
 	case document.PostOut:
-		when, address = strings.Fields(dayText(typed.Published)), writer.site.Address(typed.Page, routes.FormatManual)
+		when, address = fieldWords(dayText(typed.Published)), writer.site.Address(typed.Page, routes.FormatManual)
 	case document.ComingPart:
 		when = writer.words(typed.Coming)
 	}
@@ -358,12 +394,12 @@ func (writer manualWriter) listedPost(indent int, post document.ListedPost) []st
 	inner := indent + sectionIndent
 	lines = append(lines, paragraph(inner, 0, writer.words(post.Lead))...)
 	lines = append(lines, paragraph(inner, 0, joinedWords(dotWord, writer.words(post.Part), writer.words(post.Series)))...)
-	tags := make([][]string, 0, len(post.Tags))
+	tags := make([][]manualWord, 0, len(post.Tags))
 	for _, tag := range post.Tags {
-		tags = append(tags, strings.Fields(tag))
+		tags = append(tags, fieldWords(tag))
 	}
 	lines = append(lines, paragraph(inner, 0, joinedWords(dotWord, tags...))...)
-	return append(lines, paragraph(inner, 0, strings.Fields(address))...)
+	return append(lines, paragraph(inner, 0, fieldWords(address))...)
 }
 
 // contents writes each listing as a bullet: title, address (linkAddress) and a note.
@@ -372,7 +408,7 @@ func (writer manualWriter) contents(indent int, contents document.Contents) []st
 	for _, listing := range contents.Listings {
 		title := writer.words(listing.Title)
 		if address := writer.linkAddress(listing.Target); address != "" {
-			title = append(title, addressOpening+address+addressClosing)
+			title = append(title, plainWords(addressOpening+address+addressClosing)...)
 		}
 		lines = append(lines, bullet(indent, joinedWords(dashWord, title, writer.words(listing.Note)))...)
 	}
@@ -410,7 +446,7 @@ func (writer manualWriter) experience(indent int, experience document.Experience
 // description paragraphs, each paragraph after a blank line.
 func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
-	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
+	lines := titleLine(indent, left, fieldWords(periodText(entry.Period)))
 	inner := indent + sectionIndent
 	lines = append(lines, paragraph(inner, 0, writer.partWords(entry.TechnologyNames()))...)
 	lines = append(lines, writer.bullets(inner, entry.Points)...)
@@ -427,13 +463,13 @@ func (writer manualWriter) table(indent int, table document.Table) []string {
 	if len(table.Header.Cells) > 0 {
 		rows = append([]document.Row{table.Header}, rows...)
 	}
-	cellWords := make([][][]string, 0, len(rows))
+	cellWords := make([][][]manualWord, 0, len(rows))
 	cellTexts := make([][]string, 0, len(rows))
 	for _, row := range rows {
-		words, texts := [][]string{}, []string{}
+		words, texts := [][]manualWord{}, []string{}
 		for _, cell := range row.Cells {
 			words = append(words, writer.words(cell.Spans))
-			texts = append(texts, strings.Join(words[len(words)-1], space))
+			texts = append(texts, wordsText(words[len(words)-1]))
 		}
 		cellWords, cellTexts = append(cellWords, words), append(cellTexts, texts)
 	}
@@ -573,8 +609,8 @@ func pauseLine(indent int) string {
 // its own line.
 func standIn(indent int, alt, address, caption string) []string {
 	enclosed := addressOpening + address + addressClosing
-	lines := slices.Concat(paragraph(indent, 0, strings.Fields(alt)), paragraph(indent, 0, []string{enclosed}))
-	return append(lines, paragraph(indent, 0, strings.Fields(caption))...)
+	lines := slices.Concat(paragraph(indent, 0, fieldWords(alt)), paragraph(indent, 0, plainWords(enclosed)))
+	return append(lines, paragraph(indent, 0, fieldWords(caption))...)
 }
 
 // notes writes the notes the blocks cite in their own section, each after its number; none if there are none.
@@ -585,7 +621,7 @@ func (writer manualWriter) notes(notes []document.Note) []string {
 	lines := []string{"", strings.ToUpper(writer.siteWords.ManualNotes)}
 	for _, note := range notes {
 		mark := noteMark(note.Number)
-		lines = append(lines, paragraph(sectionIndent, textWidth(mark)+1, append([]string{mark}, writer.words(note.Spans)...))...)
+		lines = append(lines, paragraph(sectionIndent, textWidth(mark)+1, append(plainWords(mark), writer.words(note.Spans)...))...)
 	}
 	return lines
 }
@@ -617,8 +653,8 @@ func (writer manualWriter) pairs(indent int, facts []document.Fact) []string {
 
 // titleLine writes the left words and, right-aligned on the same line, the right words; they take their own lines if
 // both do not fit.
-func titleLine(indent int, left, right []string) []string {
-	leftText, rightText := strings.Join(left, space), strings.Join(right, space)
+func titleLine(indent int, left, right []manualWord) []string {
+	leftText, rightText := wordsText(left), wordsText(right)
 	gap := pageWidth - indent - textWidth(leftText) - textWidth(rightText)
 	if rightText == "" || gap < columnGap {
 		return append(paragraph(indent, 0, left), paragraph(indent, 0, right)...)
@@ -636,12 +672,12 @@ func (writer manualWriter) bullets(indent int, points []document.Point) []string
 }
 
 // bullet writes words as a list item, later lines standing in under its text.
-func bullet(indent int, words []string) []string {
-	return paragraph(indent, bulletHang, append([]string{bulletMark}, words...))
+func bullet(indent int, words []manualWord) []string {
+	return paragraph(indent, bulletHang, append(plainWords(bulletMark), words...))
 }
 
 // paragraph wraps words at an indent; lines after the first stand in by the hang.
-func paragraph(indent, hang int, words []string) []string {
+func paragraph(indent, hang int, words []manualWord) []string {
 	lines := []string{}
 	for index, line := range wrap(words, pageWidth-indent-hang) {
 		lead := indent
@@ -688,12 +724,12 @@ func columns(left, centre, right string) string {
 	return line + strings.Repeat(space, max(pageWidth-textWidth(line)-textWidth(right), 1)) + right
 }
 
-// wrap breaks words into lines of at most width; a part wider than that breaks at its own spaces, and a longer word
-// gets a line of its own.
-func wrap(words []string, width int) []string {
+// wrap breaks words into lines of at most width: a word whole where it fits, a part's pieces apart where the part is
+// wider, and a longer piece on a line of its own.
+func wrap(words []manualWord, width int) []string {
 	lines := []string{}
 	line := ""
-	for _, word := range laidWords(words, width) {
+	for _, word := range laidTexts(words, width) {
 		switch {
 		case line == "":
 			line = word
@@ -710,24 +746,24 @@ func wrap(words []string, width int) []string {
 	return lines
 }
 
-// laidWords are words as wrap lays them in lines of a width: a part, its words held by the part's own space, one word
-// where it fits the width, its words apart where it is wider.
-func laidWords(words []string, width int) []string {
+// laidTexts are words as wrap lays them in lines of a width: each whole where it fits the width, its pieces apart
+// where it is wider.
+func laidTexts(words []manualWord, width int) []string {
 	laid := make([]string, 0, len(words))
 	for _, word := range words {
-		if textWidth(word) > width {
-			laid = append(laid, strings.Split(word, partSpace)...)
+		if whole := word.text(); textWidth(whole) <= width {
+			laid = append(laid, whole)
 			continue
 		}
-		laid = append(laid, word)
+		laid = append(laid, word.pieces...)
 	}
 	return laid
 }
 
 // words returns the words of spans as a terminal shows them: marks dropped, a link as its text and, where it leads to
 // a page or outside the site, its address, and a command as one unbreakable word.
-func (writer manualWriter) words(spans []document.Span) []string {
-	reader := wordReader{words: []string{}, word: ""}
+func (writer manualWriter) words(spans []document.Span) []manualWord {
+	reader := wordReader{words: []manualWord{}, word: ""}
 	writer.readSpans(&reader, spans)
 	return reader.done()
 }
@@ -783,7 +819,7 @@ func namesAddress(spans []document.Span, address string) bool {
 
 // wordReader gathers words from text read piece by piece; a space ends a word.
 type wordReader struct {
-	words []string
+	words []manualWord
 	word  string
 }
 
@@ -805,25 +841,25 @@ func (reader *wordReader) keep(text string) {
 
 func (reader *wordReader) end() {
 	if reader.word != "" {
-		reader.words = append(reader.words, reader.word)
+		reader.words = append(reader.words, plainWords(reader.word)...)
 	}
 	reader.word = ""
 }
 
-func (reader *wordReader) done() []string {
+func (reader *wordReader) done() []manualWord {
 	reader.end()
 	return reader.words
 }
 
 // joinedWords joins the non-empty parts with the separator between each two.
-func joinedWords(separator string, parts ...[]string) []string {
-	words := []string{}
+func joinedWords(separator string, parts ...[]manualWord) []manualWord {
+	words := []manualWord{}
 	for _, part := range parts {
 		if len(part) == 0 {
 			continue
 		}
 		if len(words) > 0 {
-			words = append(words, separator)
+			words = append(words, plainWords(separator)...)
 		}
 		words = append(words, part...)
 	}

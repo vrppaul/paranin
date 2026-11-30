@@ -4056,6 +4056,13 @@ legend.question-ask {
   display: none;
 }
 
+/* on a screen whose pointer is a finger, as most with no keys are, the keys go unsaid */
+@media (pointer: coarse) {
+  .send-keys {
+    display: none;
+  }
+}
+
 /* the salary is asked of one choice alone, which the form marks: until it is chosen, the salary stands out of sight */
 .asked:not(:has([data-asks-salary]:checked)) .question-salary {
   display: none;
@@ -4275,10 +4282,6 @@ legend.question-ask {
   .write-foot .button {
     flex: 1 1 0;
     justify-content: center;
-  }
-
-  .send-keys {
-    display: none;
   }
 }
 

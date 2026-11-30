@@ -83,8 +83,10 @@ export default {
       width: ["rem"],
       "/.*/": [],
     },
+    // A pointer is asked of alone whether it is a finger, which tells a screen with no keys
     "media-feature-name-value-allowed-list": {
       width: ["53.75rem", "80rem"],
+      pointer: ["coarse"],
     },
     "at-rule-disallowed-list": ["container"],
     // Never a length fixed in pixels or another of CSS's absolute units, in a declaration or a media query, whatever

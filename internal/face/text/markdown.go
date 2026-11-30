@@ -421,10 +421,10 @@ func (writer markdownWriter) fact(fact document.Fact) string {
 	return writer.text(fact.Label) + labelEnd + writer.spans(fact.Value)
 }
 
-// experience writes the line, the technologies as facts, then each role a view does not filter out.
+// experience writes the line, the technologies on one line, then each role a view does not filter out.
 func (writer markdownWriter) experience(chunks []string, experience document.Experience, depth int) []string {
 	chunks = appendLine(chunks, writer.spans(experience.Head.Line))
-	chunks = appendChunk(chunks, writer.facts(document.TechnologyFacts(experience.Head.Technologies)))
+	chunks = appendLine(chunks, writer.parts(document.TechnologyParts(experience.Head.Technologies)))
 	for _, role := range experience.Roles {
 		if !role.FilteredOut {
 			chunks = writer.entry(chunks, role, depth)

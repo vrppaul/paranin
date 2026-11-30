@@ -260,8 +260,8 @@ func profileWays(person content.Person) []document.Fact {
 }
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
-// puts forward, each by its name and how long it was used; then each role, with the technologies it worked with. Each
-// technology a role names leads to the experience's tab filtered by it.
+// puts forward, each by its name; then each role, with the technologies it worked with. Each technology a role names
+// leads to the experience's tab filtered by it.
 func experienceSection(
 	experience content.Experience, groups []content.SkillGroup, siteWords words.Words, title []document.Span, tab document.Page, end document.ExperienceEnd,
 ) document.Section {
@@ -269,7 +269,7 @@ func experienceSection(
 	for _, role := range experience.Roles {
 		roles = append(roles, roleEntry(role, groups, siteWords, tab))
 	}
-	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, siteWords, roles), AllRoles: nil}
+	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, roles), AllRoles: nil}
 	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles, End: &end}}}
 }
 
@@ -356,29 +356,22 @@ func technologyOf(name string, tab document.Page) document.Technology {
 	return document.Technology{Name: name, View: tab.FilteredBy(document.SlugOf(name)), Current: false}
 }
 
-// putForward are the skills of names the groups list as technologies, each by its name and how long it was used, as
-// the skills' list writes it, leading where the roles' technology of its name leads, nowhere where no role names it;
-// the check holds every name to a skill of a group.
-func putForward(names []string, groups []content.SkillGroup, siteWords words.Words, roles []document.Entry) []document.UsedTechnology {
-	durations := map[string]content.Duration{}
-	for _, group := range groups {
-		for _, skill := range group.Skills {
-			durations[skill.Name] = skill.Duration
-		}
-	}
+// putForward are the skills of names as technologies, each by its name, leading where the roles' technology of its name
+// leads, nowhere where no role names it; the check holds every name to a skill of a group.
+func putForward(names []string, roles []document.Entry) []document.Technology {
 	named := map[string]document.Technology{}
 	for _, role := range roles {
 		for _, technology := range role.Named() {
 			named[technology.Name] = technology
 		}
 	}
-	technologies := make([]document.UsedTechnology, 0, len(names))
+	technologies := make([]document.Technology, 0, len(names))
 	for _, name := range names {
 		technology, isNamed := named[name]
 		if !isNamed {
 			technology = document.Technology{Name: name, View: document.PageOf(document.PageNone), Current: false}
 		}
-		technologies = append(technologies, document.UsedTechnology{Technology: technology, Used: durationSpans(durations[name], siteWords)})
+		technologies = append(technologies, technology)
 	}
 	return technologies
 }
@@ -600,24 +593,6 @@ func repositoryAddress(project content.Project) *document.Address {
 		return nil
 	}
 	return &document.Address{URL: project.Repo}
-}
-
-// durationSpans are how long a skill was used, by every kind a snapshot holds: a span as written, a gap as a gap
-// still to fill, and a skill used on the side or still being learnt in the site's words.
-func durationSpans(duration content.Duration, siteWords words.Words) []document.Span {
-	switch duration.Kind() {
-	case content.DurationMeasured:
-		return textSpans(duration.Written())
-	case content.DurationGap:
-		return markedSpans(duration.Written())
-	case content.DurationSide:
-		return textSpans(siteWords.Side)
-	case content.DurationLearning:
-		return textSpans(siteWords.Learning)
-	}
-	// A snapshot holds no other kind: a load refuses a duration it cannot read and one left out alike. Shown as
-	// written, such a duration would say what the content says
-	return textSpans(duration.Written())
 }
 
 func factList(facts []content.Fact) []document.Fact {

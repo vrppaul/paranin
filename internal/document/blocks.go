@@ -219,7 +219,7 @@ type EndBlog struct {
 // the experience filtered by a technology, the way back to every role.
 type ExperienceHead struct {
 	Line         []Span
-	Technologies []UsedTechnology
+	Technologies []Technology
 	// AllRoles leads to the experience unfiltered; none where it is shown so
 	AllRoles *Link
 }
@@ -239,20 +239,13 @@ func (technology Technology) Filters() bool {
 	return technology.View.Kind != PageNone
 }
 
-// UsedTechnology is a technology the experience puts forward, and how long it was used.
-type UsedTechnology struct {
-	Technology Technology
-	Used       []Span
-}
-
-// TechnologyFacts are technologies put forward as facts, as a face that lists them so writes them and the CV holds
-// them: each labelled by its name, its value how long it was used.
-func TechnologyFacts(technologies []UsedTechnology) []Fact {
-	facts := make([]Fact, 0, len(technologies))
-	for _, used := range technologies {
-		facts = append(facts, Fact{Label: used.Technology.Name, Value: used.Used})
+// TechnologyParts are technologies as parts, for a face that writes them as words: each by its name.
+func TechnologyParts(technologies []Technology) Parts {
+	names := make([]string, 0, len(technologies))
+	for _, technology := range technologies {
+		names = append(names, technology.Name)
 	}
-	return facts
+	return NameParts(names)
 }
 
 // Entry is a role, work for an employer or a client, over a span of time, with what came of it: the technologies it
@@ -305,11 +298,7 @@ func (entry Entry) Named() []Technology {
 func (entry Entry) TechnologyNames() Parts {
 	switch typed := entry.Technologies.(type) {
 	case NamedTechnologies:
-		names := make([]string, 0, len(typed.List))
-		for _, technology := range typed.List {
-			names = append(names, technology.Name)
-		}
-		return NameParts(names)
+		return TechnologyParts(typed.List)
 	case TechnologiesToFill:
 		return Parts{List: [][]Span{{typed.Gap}}}
 	}

@@ -104,12 +104,12 @@ projects:
 skill_groups:
   - title: Languages
     skills:
-      - {name: Rust, duration: learning, sources: [a hobby], learning: true}
-      - {name: Go, duration: 3y, sources: [tidy-tool, a hobby, Northwind]}
-      - {name: Shell scripts for the build machines, duration: 2y, sources: [Northwind]}
+      - {name: Rust, sources: [a hobby], learning: true}
+      - {name: Go, sources: [tidy-tool, a hobby, Northwind]}
+      - {name: Shell scripts for the build machines, sources: [Northwind]}
   - title: Tools
     skills:
-      - {name: Docker, duration: side, sources: [Northwind], learning: true}
+      - {name: Docker, sources: [Northwind], learning: true}
 
 languages:
   - {name: English}

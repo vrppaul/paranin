@@ -39,7 +39,7 @@ each part with the tokens and the rules it draws by; `TODO.md` lists the parts s
   of is no tag: its words as the profile writes them, the parts of a line.
 - A heading joins a title and its subtitle with an em dash, `Seznam.cz — Backend Developer`; a line joins its parts
   with a middle dot, `Python · Browser-based code review`; a label ends in a colon where text follows it.
-- Lengths of time as the profile writes them: `7y`, `1y 7m`, `11m`, or the words `side` and `learning`.
+- A skill has no length of time: every face names it alone (owner, 2026-11-30).
 
 ## The grid
 
@@ -706,7 +706,7 @@ Mail and the Button.
 The experience tab's first screen, on its page's grid (owner, 2026-11-26). Its title in block letters on a row of its
 own; under it, in the dates' and the positions' columns, the one line the author wants a reader to keep, in `lead`,
 held to `measure`; in the technologies' column, level with it, what he puts forward: each technology bold in `lead`,
-how long he has used it beside it in `muted`, the lengths in one column. No rule under it: the first Position follows.
+one a line, its name alone (owner, 2026-11-30). No rule under it: the first Position follows.
 On a phone the line, then the technologies.
 
 ### Position
@@ -838,8 +838,8 @@ https://claude.ai/artifact/J7GpnYn5bafcGTfYWtM31j (owner, 2026-11-29): A4, Latte
 name 22pt, 17mm margins. One page where the facts fit, a second where they do not.
 
 - Every row holds the main thing at the left and, in a column 58mm wide and 7mm from it, what adds to it: the name, the
-  title and the place | the ways to reach him; the summary | the skills put forward, each with its length, and the
-  languages; a role, its company and dates over its title and points | its technologies; a project, its name over its
+  title and the place | the ways to reach him; the summary | the skills put forward, each by its name alone
+  (owner, 2026-11-30), and the languages; a role, its company and dates over its title and points | its technologies; a project, its name over its
   line | what it is made of.
 - The name in bold capitals, its cursor an underscore a letter wide in `accent`, drawn, so a reader of the text meets
   the name alone. Under it the title, bold, as everywhere; then the place, `muted`. No phone.
@@ -884,7 +884,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The experience tab as the page's (owner, 2026-11-27). On a page 90 cells wide or more, the page's three columns: the
   dates, the role, what it worked with; narrower, one, as the page on a phone, the dates over the company and the
   technologies in a row joined by ` · ` under the title. The head: the line, and beside it the technologies he puts
-  forward, bold, how long beside each `muted`. A role: its dates, the company bold and its title `muted` under it, its
+  forward, bold, one a line, names alone (owner, 2026-11-30). A role: its dates, the company bold and its title `muted` under it, its
   points, its technologies one a line; the roles set apart by a `quiet` rule. The career's bar hangs in the page's
   margin beside each role, `▌`, the role still held `accent`, the rest `edge`, meeting as one. A role's description
   folds under `+` and the site's words for it, `−` and `hide` while open; Enter opens and closes it. Enter on a

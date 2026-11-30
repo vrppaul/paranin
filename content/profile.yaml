@@ -3,9 +3,7 @@
 #
 # A role still held ends `current`.
 #
-# A skill's duration is a span, years first and months below twelve (`7y`, `1y 7m`, `11m`); `side`, for a skill used
-# on the side; `learning`, for one still being learnt, which says `learning: true` too; or a gap. The site shows
-# `side` and `learning` in its own words, from i18n.
+# A skill still being learnt says `learning: true`, which keeps it out of the skills the site's records say he knows.
 #
 # Marks in prose and titles; a label, a place, a language, a stack's name, an address, a link's text and a
 # command are shown as written:
@@ -60,10 +58,10 @@ facts:
   - {label: available, value: "[notice period]"}
   - {label: open source, value: 3 tools for AI coding agents}
 
-# The experience's line is the one thing a reader should keep; it puts forward skills by their names in skill_groups,
-# whose durations say how long. A role's technologies are the skills whose sources name its company, and it tells
-# itself at length in its description. Its cv: says how it stands in cv.pdf: heading, by its heading alone, with no
-# points; none, left out; with none written, whole. The site shows every role whole.
+# The experience's line is the one thing a reader should keep; it puts forward skills by their names in skill_groups.
+# A role's technologies are the skills whose sources name its company, and it tells itself at length in its
+# description. Its cv: says how it stands in cv.pdf: heading, by its heading alone, with no points; none, left out;
+# with none written, whole. The site shows every role whole.
 experience:
   line: >-
     I take large projects end to end, from the plan to monitoring in production, across team boundaries, and find what
@@ -241,40 +239,40 @@ projects:
 skill_groups:
   - title: Languages
     skills:
-      - {name: Python, duration: 7y, sources: [Kiwi.com, Twisto, crypto-tools, Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
-      - {name: Kotlin, duration: 1y 7m, sources: [Blindspot Solutions]}
-      - {name: Rust, duration: side, sources: [graph-rs]}
-      - {name: SQL, duration: side, sources: [water-tracker]}
-      - {name: Go, duration: learning, sources: [paranin, study lab], learning: true}
+      - {name: Python, sources: [Kiwi.com, Twisto, crypto-tools, Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
+      - {name: Kotlin, sources: [Blindspot Solutions]}
+      - {name: Rust, sources: [graph-rs]}
+      - {name: SQL, sources: [water-tracker]}
+      - {name: Go, sources: [paranin, study lab], learning: true}
   - title: Backend
     skills:
-      - {name: Kubernetes, duration: 1y 6m, sources: [Twisto, Seznam.cz]}
-      - {name: Django, duration: "[how long]", sources: [Twisto, crypto-tools]}
-      - {name: GraphQL, duration: "[how long]", sources: [Twisto]}
-      - {name: Kafka, duration: "[how long]", sources: [Twisto]}
-      - {name: Datadog, duration: "[how long]", sources: [Twisto]}
-      - {name: Elasticsearch, duration: "[how long]", sources: [Twisto, Seznam.cz]}
-      - {name: FastAPI, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: asyncio, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: PostgreSQL, duration: "[how long]", sources: [Kiwi.com, Twisto, crypto-tools, water-tracker]}
-      - {name: Redis, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: GCP, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: BigQuery, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: Pub/Sub, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: Celery, duration: "[how long]", sources: [Kiwi.com, Twisto, crypto-tools]}
-      - {name: Web3.py, duration: "[how long]", sources: [crypto-tools]}
-      - {name: Event sourcing, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: DDD, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: Docker, duration: side, sources: [padel-bot]}
+      - {name: Kubernetes, sources: [Twisto, Seznam.cz]}
+      - {name: Django, sources: [Twisto, crypto-tools]}
+      - {name: GraphQL, sources: [Twisto]}
+      - {name: Kafka, sources: [Twisto]}
+      - {name: Datadog, sources: [Twisto]}
+      - {name: Elasticsearch, sources: [Twisto, Seznam.cz]}
+      - {name: FastAPI, sources: [Kiwi.com]}
+      - {name: asyncio, sources: [Kiwi.com]}
+      - {name: PostgreSQL, sources: [Kiwi.com, Twisto, crypto-tools, water-tracker]}
+      - {name: Redis, sources: [Kiwi.com]}
+      - {name: GCP, sources: [Kiwi.com]}
+      - {name: BigQuery, sources: [Kiwi.com]}
+      - {name: Pub/Sub, sources: [Kiwi.com]}
+      - {name: Celery, sources: [Kiwi.com, Twisto, crypto-tools]}
+      - {name: Web3.py, sources: [crypto-tools]}
+      - {name: Event sourcing, sources: [Kiwi.com]}
+      - {name: DDD, sources: [Kiwi.com]}
+      - {name: Docker, sources: [padel-bot]}
   - title: AI and ML
     skills:
-      - {name: MCP, duration: 1y, sources: [semantic-code-mcp]}
-      - {name: AI agents, duration: 1y, sources: [Kiwi.com, claude-review, semantic-code-mcp]}
-      - {name: Embeddings and vector search, duration: 1y, sources: [semantic-code-mcp]}
-      - {name: scikit-learn, duration: 1y 7m, sources: [Blindspot Solutions]}
+      - {name: MCP, sources: [semantic-code-mcp]}
+      - {name: AI agents, sources: [Kiwi.com, claude-review, semantic-code-mcp]}
+      - {name: Embeddings and vector search, sources: [semantic-code-mcp]}
+      - {name: scikit-learn, sources: [Blindspot Solutions]}
   - title: Design
     skills:
-      - {name: UX design, duration: 11m, sources: [Česká spořitelna]}
+      - {name: UX design, sources: [Česká spořitelna]}
 
 languages:
   - {name: English}

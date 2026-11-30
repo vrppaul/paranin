@@ -51,17 +51,20 @@ func cvWays(profile content.Profile, siteWords words.Words) document.List {
 	return document.List{Ordered: false, Start: 0, Tight: true, Items: items}
 }
 
-// cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward, each
-// by its name and how long it was used, and the languages the author speaks, each under the site's word for them and
-// left out where the profile names none; no side where it names neither.
+// cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward and the
+// languages the author speaks, each by its name, under the site's word for them and left out where the profile names
+// none; no side where it names neither.
 func cvSummary(profile content.Profile, siteWords words.Words) document.Section {
 	side := []document.Block{}
-	skills := document.TechnologyFacts(putForward(profile.Experience.PutForward, profile.SkillGroups, siteWords, nil))
-	if len(skills) > 0 {
-		side = append(side, section(siteWords.Skills, document.Facts{Kind: document.FactsDetails, List: skills}))
+	if skills := profile.Experience.PutForward; len(skills) > 0 {
+		side = append(side, section(siteWords.Skills, nameList(skills)))
 	}
 	if len(profile.Languages) > 0 {
-		side = append(side, section(siteWords.Languages, languageList(profile.Languages)))
+		languages := make([]string, 0, len(profile.Languages))
+		for _, language := range profile.Languages {
+			languages = append(languages, language.Name)
+		}
+		side = append(side, section(siteWords.Languages, nameList(languages)))
 	}
 	blocks := []document.Block{document.Paragraph{Spans: markedSpans(profile.Summary)}}
 	if len(side) > 0 {
@@ -70,11 +73,11 @@ func cvSummary(profile content.Profile, siteWords words.Words) document.Section 
 	return document.Section{Title: textSpans(siteWords.Summary), Name: "", Blocks: blocks}
 }
 
-// languageList is the languages the author speaks, one an item, each name as written.
-func languageList(languages []content.Language) document.List {
-	items := make([]document.Item, 0, len(languages))
-	for _, language := range languages {
-		items = append(items, document.Item{Blocks: []document.Block{document.Paragraph{Spans: textSpans(language.Name)}}})
+// nameList is names one an item, each as written.
+func nameList(names []string) document.List {
+	items := make([]document.Item, 0, len(names))
+	for _, name := range names {
+		items = append(items, document.Item{Blocks: []document.Block{document.Paragraph{Spans: textSpans(name)}}})
 	}
 	return document.List{Ordered: false, Start: 0, Tight: true, Items: items}
 }

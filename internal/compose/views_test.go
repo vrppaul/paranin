@@ -125,15 +125,11 @@ type markedTechnology struct {
 // filteringOf is what the experience a tab holds marks.
 func filteringOf(test *testing.T, tab document.Document) filtering {
 	experience := as[document.Experience](test, tab.Blocks[0])
-	head := []document.Technology{}
-	for _, used := range experience.Head.Technologies {
-		head = append(head, used.Technology)
-	}
 	roles := []markedRole{}
 	for _, role := range experience.Roles {
 		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Named())})
 	}
-	return filtering{head: markedTechnologies(head), roles: roles, allRoles: experience.Head.AllRoles != nil && experience.Head.AllRoles.Target == experienceTab()}
+	return filtering{head: markedTechnologies(experience.Head.Technologies), roles: roles, allRoles: experience.Head.AllRoles != nil && experience.Head.AllRoles.Target == experienceTab()}
 }
 
 // markedTechnologies are technologies as a view marks them, in their order.

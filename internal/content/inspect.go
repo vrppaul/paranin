@@ -30,8 +30,6 @@ const (
 	headlineShared             = "%q shares words of the headline with %s, %q"
 	unknownMonth               = "%q is no month, YYYY-MM"
 	unknownEnd                 = unknownMonth + ", nor " + currentWord
-	unknownDuration            = "%q is no span, as 1y 7m, nor " + sideWord + ", " + learningWord + " or a " + GapOpening + "gap" + GapClosing
-	unflaggedLearning          = "%q says the skill is still being learnt, but learning is not true"
 	orderProblem               = "%q comes before the start, %q"
 	slugProblem                = "%q is no slug: " + slugForm
 	numberNameProblem          = "%q is digits alone, which an address would read as a number"
@@ -487,7 +485,7 @@ func inspectStack(inspection *inspection, project *Project) {
 }
 
 // inspectSkills holds every group to a title of its own and to a skill at least, every skill to a name no skill of any
-// group has before it, since the experience and a role read skills by name, and every skill as inspectSkill does.
+// group has before it, since the experience and a role read skills by name.
 func inspectSkills(inspection *inspection, groups []SkillGroup) {
 	seenTitles, seenNames := map[string]bool{}, map[string]bool{}
 	for groupIndex := range groups {
@@ -506,20 +504,8 @@ func inspectSkills(inspection *inspection, groups []SkillGroup) {
 				inspection.add(at(inspection, &skill.Name), FaultNamedTwice, sharedSkillProblem, skill.Name)
 			}
 			seenNames[skill.Name] = true
-			inspectSkill(inspection, skill)
+			inspection.require(&skill.Name)
 		}
-	}
-}
-
-// inspectSkill holds a skill to its name and to a duration it reads, which says a skill is still being learnt only of
-// one whose learning says so too.
-func inspectSkill(inspection *inspection, skill *Skill) {
-	inspection.require(&skill.Name)
-	switch {
-	case skill.Duration.Kind() == durationUnread:
-		inspection.add(at(inspection, &skill.Duration), FaultNotASpan, unknownDuration, skill.Duration.Written())
-	case skill.Duration.Kind() == DurationLearning && !skill.Learning:
-		inspection.add(at(inspection, &skill.Duration), FaultUnflaggedLearning, unflaggedLearning, skill.Duration.Written())
 	}
 }
 

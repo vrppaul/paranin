@@ -25,31 +25,28 @@ type Words struct {
 	tag string
 
 	// The résumé.
-	About         string `yaml:"about"`
-	Greeting      string `yaml:"greeting"`
-	Experience    string `yaml:"experience"`
-	Projects      string `yaml:"projects"`
-	Skills        string `yaml:"skills"`
-	Summary       string `yaml:"summary"`
-	Languages     string `yaml:"languages"`
-	Mail          string `yaml:"mail"`
-	SSH           string `yaml:"ssh"`
-	Repository    string `yaml:"repository"`
-	Install       string `yaml:"install"`
-	Stack         string `yaml:"stack"`
-	Release       string `yaml:"release"`
-	Latest        string `yaml:"latest"`
-	Changelog     string `yaml:"changelog"`
-	Licence       string `yaml:"licence"`
-	OtherProjects string `yaml:"other_projects"`
-	AllProjects   string `yaml:"all_projects"`
-	EndProjects   string `yaml:"end_projects"`
-	EndBlogLine   string `yaml:"end_blog_line"`
-	Contact       string `yaml:"contact"`
-	Present       string `yaml:"present"`
-	// Side labels a skill used on the side.
-	Side               string `yaml:"side"`
-	Learning           string `yaml:"learning"`
+	About              string `yaml:"about"`
+	Greeting           string `yaml:"greeting"`
+	Experience         string `yaml:"experience"`
+	Projects           string `yaml:"projects"`
+	Skills             string `yaml:"skills"`
+	Summary            string `yaml:"summary"`
+	Languages          string `yaml:"languages"`
+	Mail               string `yaml:"mail"`
+	SSH                string `yaml:"ssh"`
+	Repository         string `yaml:"repository"`
+	Install            string `yaml:"install"`
+	Stack              string `yaml:"stack"`
+	Release            string `yaml:"release"`
+	Latest             string `yaml:"latest"`
+	Changelog          string `yaml:"changelog"`
+	Licence            string `yaml:"licence"`
+	OtherProjects      string `yaml:"other_projects"`
+	AllProjects        string `yaml:"all_projects"`
+	EndProjects        string `yaml:"end_projects"`
+	EndBlogLine        string `yaml:"end_blog_line"`
+	Contact            string `yaml:"contact"`
+	Present            string `yaml:"present"`
 	TechnologiesToFill string `yaml:"technologies_to_fill"`
 	AllRoles           string `yaml:"all_roles"`
 	Resume             string `yaml:"resume"`

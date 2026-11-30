@@ -5,8 +5,7 @@ import "time"
 // The marks a text of the profile may carry, which the faces draw: ==text== a result worth highlighting, [text] a gap
 // the author has still to fill, and `text` code, inside which no mark is read. Prose and titles carry them: a name, a
 // title, a line, a point, a paragraph, a description, a value. A label, a place, a language's name, a stack's or a
-// technology's name, an address, a link's text and a command are shown as written. A gap is also how a duration not
-// known yet is written, the gap its whole value
+// technology's name, an address, a link's text and a command are shown as written
 const (
 	HighlightMark = "=="
 	GapOpening    = "["
@@ -216,10 +215,10 @@ type SkillGroup struct {
 	Skills []Skill `yaml:"skills"`
 }
 
-// Skill is something the author can do: how long, and where it was proven.
+// Skill is something the author can do, where it was proven, and whether he is still learning it, which keeps it out
+// of what the site's records say he knows.
 type Skill struct {
 	Name     string   `yaml:"name"`
-	Duration Duration `yaml:"duration"`
 	Sources  []string `yaml:"sources"`
 	Learning bool     `yaml:"learning"`
 }

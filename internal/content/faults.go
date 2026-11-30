@@ -43,12 +43,10 @@ const (
 	FaultTwiceInHeadline       FaultKind = "twice-in-headline"       // a link's words the headline holds more than once
 	FaultHeadlineOverlap       FaultKind = "headline-overlap"        // two links' words sharing words of the headline
 	FaultNotAMonth             FaultKind = "not-a-month"             // a month that reads as none
-	FaultNotASpan              FaultKind = "not-a-span"              // a skill's duration that reads as none
 	FaultNotADay               FaultKind = "not-a-day"               // a day that reads as none
 	FaultNotAMoment            FaultKind = "not-a-moment"            // a moment that reads as none
 	FaultTooEarly              FaultKind = "too-early"               // a day or a month before the one it follows
 	FaultTooLate               FaultKind = "too-late"                // a revision's day no earlier than the version after it
-	FaultUnflaggedLearning     FaultKind = "unflagged-learning"      // a skill still being learnt by its duration alone
 	FaultNotASlug              FaultKind = "not-a-slug"              // a slug or a tag of other letters than a slug's
 	FaultNumberName            FaultKind = "number-name"             // a name of digits alone, which an address reads as a number
 	FaultNotPositive           FaultKind = "not-positive"            // a number not above nought

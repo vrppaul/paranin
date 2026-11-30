@@ -102,7 +102,7 @@ func barKind(role document.Entry) kind {
 func (layout layout) experienceHead(head document.ExperienceHead, grid experienceGrid) []line {
 	inSide := layout
 	inSide.width = grid.sideWidth()
-	technologies := inSide.usedTechnologies(head.Technologies)
+	technologies := inSide.headTechnologies(head.Technologies)
 	if allRoles := head.AllRoles; allRoles != nil {
 		technologies = stacked(technologies, inSide.fill(inSide.words([]document.Span{*allRoles}, kindText), 0))
 	}
@@ -119,19 +119,12 @@ func (layout layout) experienceHead(head document.ExperienceHead, grid experienc
 	return besideLines(headLine, grid.sideColumn, technologies)
 }
 
-// usedTechnologies lays out the technologies an experience puts forward: each name bold, a link to the experience
-// filtered by it, and how long it was used muted, in a column after the widest name.
-func (layout layout) usedTechnologies(technologies []document.UsedTechnology) []line {
-	names := make([]string, 0, len(technologies))
-	for _, used := range technologies {
-		names = append(names, used.Technology.Name)
-	}
-	column := labelColumn(names)
+// headTechnologies lays out the technologies an experience puts forward, one a line: each name bold, a link to the
+// experience filtered by it, a long name going on under itself.
+func (layout layout) headTechnologies(technologies []document.Technology) []line {
 	lines := []line{}
-	for _, used := range technologies {
-		lead := append(line{gapRun(0)}, wordRuns(layout.technologyWords(used.Technology, kindStrong, kindFilterStrong))...)
-		lead = append(lead, gapRun(column-runsWidth(lead)))
-		lines = append(lines, layout.continued(lead, layout.words(used.Used, kindMuted), column)...)
+	for _, technology := range technologies {
+		lines = append(lines, layout.fill(layout.technologyWords(technology, kindStrong, kindFilterStrong), 0)...)
 	}
 	return lines
 }

@@ -30,7 +30,6 @@ func TestTheRepositoryContentLoads(test *testing.T) {
 // author with is read by no test.
 func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 	const (
-		firstSkill  = "skill_groups[0].skills[1].duration"
 		tidyClip    = "projects.list[1].sections[1].clip"
 		tidyProject = "projects.list[1]"
 	)
@@ -85,22 +84,9 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		{name: "a release with no newest", original: "latest: https://github.test/mira/tidy/releases/latest\n        ", replacement: "", field: tidyProject + ".release.latest", kind: FaultNotAnAddress},
 		{name: "a group with no title", original: "title: Tools", replacement: `title: ""`, field: "skill_groups[1].title", kind: FaultEmpty},
 		{name: "a group written twice", original: "title: Tools", replacement: "title: Languages", field: "skill_groups[1].title", kind: FaultNamedTwice},
-		{name: "a group with no skills", original: "    skills:\n      - {name: Docker, duration: side, sources: [Northwind], learning: true}\n", replacement: "    skills: []\n", field: "skill_groups[1].skills", kind: FaultEmpty},
+		{name: "a group with no skills", original: "    skills:\n      - {name: Docker, sources: [Northwind], learning: true}\n", replacement: "    skills: []\n", field: "skill_groups[1].skills", kind: FaultEmpty},
 		{name: "a skill with no name", original: "name: Docker", replacement: `name: ""`, field: "skill_groups[1].skills[0].name", kind: FaultEmpty},
 		{name: "a skill another group names", original: "name: Docker", replacement: "name: Go", field: "skill_groups[1].skills[0].name", kind: FaultNamedTwice},
-		{name: "a duration of no span", original: "duration: 3y", replacement: "duration: three years", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span of months before years", original: "duration: 3y", replacement: "duration: 7m 1y", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span of no months", original: "duration: 3y", replacement: "duration: 0m", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span with more after its months", original: "duration: 3y", replacement: "duration: 1y 7mo", field: firstSkill, kind: FaultNotASpan},
-		{name: "a duration left empty", original: "duration: 3y", replacement: `duration: ""`, field: firstSkill, kind: FaultNotASpan},
-		{name: "a duration left out", original: "duration: 3y, ", replacement: "", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span with no space between years and months", original: "duration: 3y", replacement: "duration: 1y7m", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span with a space after it", original: "duration: 3y", replacement: `duration: "1y "`, field: firstSkill, kind: FaultNotASpan},
-		{name: "a span with a sign", original: "duration: 3y", replacement: "duration: +1y", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span with a nought before its count", original: "duration: 3y", replacement: "duration: 01y", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span of a year's months after years", original: "duration: 3y", replacement: "duration: 1y 12m", field: firstSkill, kind: FaultNotASpan},
-		{name: "a span of a year's months alone", original: "duration: 3y", replacement: "duration: 12m", field: firstSkill, kind: FaultNotASpan},
-		{name: "a skill still being learnt by its duration alone", original: "duration: 3y", replacement: "duration: learning", field: firstSkill, kind: FaultUnflaggedLearning},
 		{name: "a salary from nothing", original: "min: 1000", replacement: "min: 0", field: "contact.salary.min", kind: FaultNotPositive},
 		{name: "a salary range upside down", original: "soft_max: 9000", replacement: "soft_max: 500", field: "contact.salary.soft_max", kind: FaultNotAboveMin},
 		{name: "a salary range of no width", original: "soft_max: 9000", replacement: "soft_max: 1000", field: "contact.salary.soft_max", kind: FaultNotAboveMin},
@@ -201,59 +187,6 @@ func actedOnByATerminal(line string) bool {
 	return !utf8.ValidString(line) || strings.ContainsFunc(line, func(character rune) bool {
 		return unicode.IsControl(character) || unicode.Is(unicode.Bidi_Control, character)
 	})
-}
-
-// How long a skill was used reads as what the profile writes: a span, years before months, as the months it comes to;
-// a skill used on the side, one still being learnt, by its duration and its learning alike, or a gap still to fill,
-// as one of no months.
-func TestASkillsDurationReadsAsItsKindAndMonths(test *testing.T) {
-	// Go's line of the fixture, whose duration each case but the one on Rust's line writes anew
-	const goDuration = "name: Go, duration: 3y"
-	kindNames := map[DurationKind]string{
-		durationUnread: "unread", DurationMeasured: "span", DurationSide: "side", DurationLearning: "learning", DurationGap: "gap",
-	}
-	cases := []struct {
-		name        string
-		original    string
-		replacement string
-		skill       string
-		kind        DurationKind
-		months      int
-	}{
-		{name: "years", original: goDuration, replacement: goDuration, skill: "Go", kind: DurationMeasured, months: 36},
-		{name: "years and months", original: goDuration, replacement: "name: Go, duration: 1y 7m", skill: "Go", kind: DurationMeasured, months: 19},
-		{name: "years of two counts and months", original: goDuration, replacement: "name: Go, duration: 10y 11m", skill: "Go", kind: DurationMeasured, months: 131},
-		{name: "months", original: goDuration, replacement: "name: Go, duration: 11m", skill: "Go", kind: DurationMeasured, months: 11},
-		{name: "on the side", original: goDuration, replacement: "name: Go, duration: side", skill: "Go", kind: DurationSide, months: 0},
-		{name: "a gap", original: goDuration, replacement: `name: Go, duration: "[2y?]"`, skill: "Go", kind: DurationGap, months: 0},
-		{name: "still being learnt", original: "name: Rust", replacement: "name: Rust", skill: "Rust", kind: DurationLearning, months: 0},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			snapshot, err := Load(changedProfile(test, testCase.original, testCase.replacement))
-			if err != nil {
-				test.Fatalf("Load with %q = %v, want no error", testCase.replacement, err)
-			}
-			duration := skillNamed(test, snapshot, testCase.skill).Duration
-			if duration.Kind() != testCase.kind || duration.Months() != testCase.months {
-				test.Errorf("%s's duration = a %s of %d months, want a %s of %d", testCase.skill, kindNames[duration.Kind()],
-					duration.Months(), kindNames[testCase.kind], testCase.months)
-			}
-		})
-	}
-}
-
-// skillNamed is the skill of a name, in whichever group the profile lists it.
-func skillNamed(test *testing.T, snapshot *Snapshot, name string) Skill {
-	for _, group := range snapshot.Profile.SkillGroups {
-		for _, skill := range group.Skills {
-			if skill.Name == name {
-				return skill
-			}
-		}
-	}
-	test.Fatalf("the profile lists no skill %q", name)
-	return Skill{Name: name, Duration: Duration{}, Sources: nil, Learning: false}
 }
 
 // The site's tag authority (RFC 4151) takes one form: a domain, a comma, and a day its author held it on, a year or a

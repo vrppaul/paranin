@@ -98,7 +98,7 @@ func TestARecordReadsTheMarksAway(test *testing.T) {
 	currentRole := slices.IndexFunc(roles, func(role content.Role) bool { return role.End.Kind() == content.MonthCurrent })
 	roles[currentRole].Company = "==North==wind"
 	profile.Experience.Roles = roles
-	profile.SkillGroups = []content.SkillGroup{{Title: "Languages", Skills: []content.Skill{{Name: "==Go==", Duration: content.Duration{}, Sources: nil, Learning: false}}}}
+	profile.SkillGroups = []content.SkillGroup{{Title: "Languages", Skills: []content.Skill{{Name: "==Go==", Sources: nil, Learning: false}}}}
 	record := as[PersonRecord](test, recordOf(test, SiteOf(Prepare(&marked), publicOnTheDay()), document.PageOf(document.PageResume)))
 	got := markedFacts{Name: record.Name, Title: record.Title, Employer: record.Employer, Skills: record.Skills}
 	want := markedFacts{Name: "Mira Example", Title: "Software Engineer", Employer: "Northwind", Skills: []string{"Go"}}

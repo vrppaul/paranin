@@ -5,11 +5,11 @@ import (
 	"strings"
 )
 
-// WrittenBlocks are blocks as a reader of the finished work sees them (DESIGN.md, Content): a fact, a point or a
-// technology put forward, a label and its value as a fact is, that holds nothing but gaps still to fill is left out
-// until its author fills it, and a list of facts or of points left with none goes with it; a gap among written words
-// stays, and so does every other part that is only a gap, which a face shows as one. A face that keeps the author's
-// notes, as the text faces do, draws the blocks whole. The blocks it is handed keep everything they had.
+// WrittenBlocks are blocks as a reader of the finished work sees them (DESIGN.md, Content): a fact or a point that
+// holds nothing but gaps still to fill is left out until its author fills it, and a list of facts or of points left
+// with none goes with it; a gap among written words stays, and so does every other part that is only a gap, which a
+// face shows as one. A face that keeps the author's notes, as the text faces do, draws the blocks whole. The blocks it
+// is handed keep everything they had.
 func WrittenBlocks(blocks []Block) []Block {
 	kept := make([]Block, 0, len(blocks))
 	for _, block := range blocks {
@@ -20,8 +20,8 @@ func WrittenBlocks(blocks []Block) []Block {
 	return kept
 }
 
-// writtenBlock is a block with its facts, points and technologies put forward that are only gaps left out; not shown at
-// all where it is a list of facts or of points left with none.
+// writtenBlock is a block with its facts and points that are only gaps left out; not shown at all where it is a list
+// of facts or of points left with none.
 func writtenBlock(block Block) (Block, bool) {
 	switch typed := block.(type) {
 	case Section:
@@ -49,10 +49,8 @@ func writtenBlock(block Block) (Block, bool) {
 	return block, true
 }
 
-// writtenExperience is the experience with each technology put forward and each role's point that is only a gap left
-// out.
+// writtenExperience is the experience with each role's point that is only a gap left out.
 func writtenExperience(experience Experience) Experience {
-	experience.Head.Technologies = slices.DeleteFunc(slices.Clone(experience.Head.Technologies), func(used UsedTechnology) bool { return !written(used.Used) })
 	experience.Roles = slices.Clone(experience.Roles)
 	for roleIndex, role := range experience.Roles {
 		experience.Roles[roleIndex].Points = writtenPoints(role.Points)

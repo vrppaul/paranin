@@ -1,6 +1,6 @@
 /* the experience tab (DESIGN.md, Layout): one grid from its head to its foot, the dates' column, three cells, the
  * positions', three rows of air, then the technologies', in the shares a project's page has; neither narrower than
- * its longest word, a length put forward among them, so neither column squeezes the other to nothing */
+ * its longest word, so neither column squeezes the other to nothing */
 .experience {
   display: grid;
   grid-template-columns:
@@ -13,9 +13,8 @@
 }
 
 /* its head (DESIGN.md, ExperienceHead): the line in the lead's style across the dates' and the positions' columns, held
- * to the measure; level with it, in the technologies' column, each technology bold in the lead's style and how long it
- * was used muted, the lengths in one column, a long name wrapping where the column is narrow; two rows of air under
- * it, and no rule */
+ * to the measure; level with it, in the technologies' column, each technology bold in the lead's style, one a line,
+ * a long name wrapping where the column is narrow; two rows of air under it, and no rule */
 .experience-head {
   display: grid;
   grid-column: 1 / -1;
@@ -31,11 +30,10 @@
 }
 
 .experience-technologies {
-  display: grid;
   grid-column: technologies;
-  grid-template-columns: minmax(min-content, max-content) max-content;
-  column-gap: var(--cell-3);
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .experience-line,
@@ -46,15 +44,8 @@
   line-height: var(--type-lead-line);
 }
 
-.experience-technologies dt {
+.experience-technologies li {
   font-weight: var(--type-strong-weight);
-}
-
-/* a length is one value, never broken between its parts: 1y 6m */
-.experience-technologies dd {
-  margin: 0;
-  color: var(--muted);
-  white-space: nowrap;
 }
 
 /* the way back to every role on a view filtered by a technology, a row under the technologies put forward */

@@ -53,10 +53,8 @@
 #let side-list-gap = 0.5em
 #let ways-top = 0.35em
 
-// The columns' gaps: between a role's company and its dates; between a skill's longest name and its length, in cells
-// of the face, as the frame pads each name
+// The gap between a role's company and its dates
 #let dates-gap = 1.2em
-#let length-gap-cells = 2
 
 // The lines: the space between two lines of a paragraph and between two paragraphs; a point's marker and its gaps
 #let leading = 0.65em
@@ -97,9 +95,6 @@
 // The room of a row's main part: the page between its margins, but the side and its gutter. Reads the page, so it
 // needs a context
 #let main-room() = page.width - 2 * margin - side-width - gutter
-
-// A cell of the face, the width of its zero. Measures, so it needs a context
-#let cell() = measure("0").width
 
 // A row: the main part at the left, what adds to it in the side's column at the right
 #let row(main, side) = grid(columns: (1fr, side-width), column-gutter: gutter, main, side)
@@ -191,16 +186,11 @@
   }),
 )
 
-// A list of the side under its name: facts, each its label and its value, the values in a column past the widest
-// label; or parts
+// A list of the side under its name, its parts on lines as wide as the side
 #let side-list(listed) = {
   label(listed.title)
   linebreak()
-  if listed.facts.len() > 0 {
-    context grid(columns: (auto, auto), column-gutter: cell() * length-gap-cells, row-gutter: leading,
-      ..listed.facts.map(fact => (text(fill: colours.text, fact.label), fact.value)).flatten())
-  }
-  if listed.parts.len() > 0 { context parts-in(listed.parts, (:), side-width) }
+  context parts-in(listed.parts, (:), side-width)
 }
 
 // A section's paragraphs | its side's lists: the summary, with the skills put forward and the languages

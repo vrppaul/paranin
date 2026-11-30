@@ -40,7 +40,6 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 		{name: "a role's description", want: "Joined a team of four that ran a "},
 		{name: "the experience's line", want: "Ships tools a team "},
 		{name: "a skill the experience puts forward", want: "Go"},
-		{name: "how long it was used", want: "3y"},
 		{name: "a highlighted result", want: "queue"},
 	}
 	for _, testCase := range cases {
@@ -81,8 +80,8 @@ func TestTheAboutSectionHoldsTheSummaryTheFactsAndTheWays(test *testing.T) {
 }
 
 // The experience section holds one experience, which opens with its head, its line and the skills it puts forward,
-// each by its name and how long it was used, in the profile's order, as the skills' list writes a duration, leading to
-// the tab filtered by it where a role names it and nowhere where none does; its roles come after.
+// each by its name, in the profile's order, leading to the tab filtered by it where a role names it and nowhere where
+// none does; its roles come after.
 func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	blocks := sectionTitled(test, Resume(fixtures.LoadedContent(test), nil, nil), "Experience").Blocks
 	if len(blocks) != 1 {
@@ -94,12 +93,9 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	}
 	head := experience.Head
 	want := document.ExperienceHead{
-		Line: []document.Span{document.Text{Text: "Ships tools a team "}, document.Highlight{Spans: []document.Span{document.Text{Text: "leans on"}}}, document.Text{Text: " every day."}},
-		Technologies: []document.UsedTechnology{
-			{Technology: experienceTechnology("Go", "go"), Used: []document.Span{document.Text{Text: "3y"}}},
-			{Technology: leadingNowhere("Rust"), Used: []document.Span{document.Text{Text: "still learning"}}},
-		},
-		AllRoles: nil,
+		Line:         []document.Span{document.Text{Text: "Ships tools a team "}, document.Highlight{Spans: []document.Span{document.Text{Text: "leans on"}}}, document.Text{Text: " every day."}},
+		Technologies: []document.Technology{experienceTechnology("Go", "go"), leadingNowhere("Rust")},
+		AllRoles:     nil,
 	}
 	if !reflect.DeepEqual(head, want) {
 		test.Errorf("the experience's head = %+v, want %+v", head, want)

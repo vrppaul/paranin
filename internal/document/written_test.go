@@ -6,10 +6,9 @@ import (
 	"time"
 )
 
-// A document as a reader of the finished work sees it leaves out a fact, a point or a technology put forward, a label
-// and its value as a fact is, that holds nothing but gaps still to fill, and a list of facts or of points left with
-// none; a gap among written words stays, and so does every other part only a gap, a line, a role's technologies, a
-// paragraph of its description, which a face shows as a gap.
+// A document as a reader of the finished work sees it leaves out a fact or a point that holds nothing but gaps still
+// to fill, and a list of facts or of points left with none; a gap among written words stays, and so does every other
+// part only a gap, a line, a role's technologies, a paragraph of its description, which a face shows as a gap.
 func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	later := Fact{Label: "looking for", Value: []Span{Gap{Text: "[later]"}}}
 	where := Fact{Label: "where", Value: []Span{Text{Text: "Prague · "}, Gap{Text: "[remote?]"}}}
@@ -24,8 +23,7 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	strongWords := Point{Spans: []Span{Strong{Spans: []Span{Text{Text: "Shipped"}}}}}
 	stressedWords := Point{Spans: []Span{Emphasis{Spans: []Span{Text{Text: "Twice"}}}}}
 	gapLine := []Span{Gap{Text: "[the one thing]"}}
-	usedTechnology := UsedTechnology{Technology: Technology{Name: "Go"}, Used: []Span{Text{Text: "3y"}}}
-	gapTechnology := UsedTechnology{Technology: Technology{Name: "Lua"}, Used: []Span{Gap{Text: "[1y?]"}}}
+	technology := Technology{Name: "Go"}
 	toldProject := ToldProject{Name: []Span{Text{Text: "other-tool"}}, Tagline: nil, Description: nil}
 	cases := []struct {
 		name  string
@@ -76,13 +74,8 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 		{name: "a section's points left with none", block: Points{List: []Point{onlyAGap}}, want: []Block{}},
 		{
 			name:  "the experience's line only a gap, which stays",
-			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []UsedTechnology{usedTechnology}}),
-			want:  []Block{headAlone(ExperienceHead{Line: gapLine, Technologies: []UsedTechnology{usedTechnology}})},
-		},
-		{
-			name:  "a technology put forward only a gap",
-			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []UsedTechnology{gapTechnology, usedTechnology}}),
-			want:  []Block{headAlone(ExperienceHead{Line: gapLine, Technologies: []UsedTechnology{usedTechnology}})},
+			block: headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{technology}}),
+			want:  []Block{headAlone(ExperienceHead{Line: gapLine, Technologies: []Technology{technology}})},
 		},
 		{name: "a paragraph, which is no fact and no point", block: gapParagraph, want: []Block{gapParagraph}},
 	}

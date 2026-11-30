@@ -43,10 +43,7 @@ func technologiesNamed(blocks []document.Block) []document.Technology {
 // experienceTechnologies are the technologies an experience names, those its head puts forward, then each role's, as
 // often as each stands.
 func experienceTechnologies(experience document.Experience) []document.Technology {
-	technologies := []document.Technology{}
-	for _, used := range experience.Head.Technologies {
-		technologies = append(technologies, used.Technology)
-	}
+	technologies := slices.Clone(experience.Head.Technologies)
 	for _, role := range experience.Roles {
 		technologies = append(technologies, role.Named()...)
 	}
@@ -74,8 +71,8 @@ func experienceView(tab document.Document, technology document.Technology, siteW
 func filteredExperience(experience document.Experience, view document.Page, allRoles document.Link) document.Experience {
 	head := experience.Head
 	head.Technologies = slices.Clone(head.Technologies)
-	for index, used := range head.Technologies {
-		head.Technologies[index].Technology.Current = used.Technology.View == view
+	for index, technology := range head.Technologies {
+		head.Technologies[index].Current = technology.View == view
 	}
 	head.AllRoles = &allRoles
 	roles := slices.Clone(experience.Roles)

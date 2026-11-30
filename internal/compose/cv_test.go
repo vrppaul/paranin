@@ -124,28 +124,30 @@ const (
 	languagesPlace = 1
 )
 
-// seenSide is what stands beside the CV's summary as a test reads it: each skill's length by its name, and the
-// languages.
+// seenSide is what stands beside the CV's summary as a test reads it: the skills' names, and the languages'.
 type seenSide struct {
-	skills    map[string]string
+	skills    []string
 	languages []string
 }
 
-// Beside the CV's summary stand the skills the experience puts forward, each with how long it was used, then the
-// languages the author speaks.
+// Beside the CV's summary stand the skills the experience puts forward, each by its name, then the languages the
+// author speaks.
 func TestTheCVsSummaryStandsBesideTheSkillsAndTheLanguages(test *testing.T) {
-	printed := PrintedCV(puttingForward(fixtures.LoadedContent(test), "Go")).Document
+	printed := PrintedCV(puttingForward(fixtures.LoadedContent(test), "Go", "Rust")).Document
 	side := as[document.Side](test, summaryOf(test, printed).Blocks[sidePlace])
-	got := seenSide{skills: map[string]string{}, languages: []string{}}
-	for _, fact := range as[document.Facts](test, as[document.Section](test, side.Blocks[skillsPlace]).Blocks[0]).List {
-		got.skills[fact.Label] = document.PlainText(fact.Value)
-	}
-	for _, item := range as[document.List](test, as[document.Section](test, side.Blocks[languagesPlace]).Blocks[0]).Items {
-		got.languages = append(got.languages, document.PlainText(as[document.Paragraph](test, item.Blocks[0]).Spans))
-	}
-	if want := (seenSide{skills: map[string]string{"Go": "3y"}, languages: []string{"English"}}); !reflect.DeepEqual(got, want) {
+	got := seenSide{skills: sideNames(test, side.Blocks[skillsPlace]), languages: sideNames(test, side.Blocks[languagesPlace])}
+	if want := (seenSide{skills: []string{"Go", "Rust"}, languages: []string{"English"}}); !reflect.DeepEqual(got, want) {
 		test.Errorf("beside the summary stand %+v, want %+v", got, want)
 	}
+}
+
+// sideNames are the names a section of the CV's side lists, in their order.
+func sideNames(test *testing.T, block document.Block) []string {
+	names := []string{}
+	for _, item := range as[document.List](test, as[document.Section](test, block).Blocks[0]).Items {
+		names = append(names, document.PlainText(as[document.Paragraph](test, item.Blocks[0]).Spans))
+	}
+	return names
 }
 
 // seenSummary is how much a CV's summary holds as a test counts it: its blocks, and the parts of what stands beside

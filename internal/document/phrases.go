@@ -163,13 +163,13 @@ func factPhrases(phrases []string, facts []Fact) []string {
 	return phrases
 }
 
-// experiencePhrases are what the experience says: its head's line, each technology it puts forward and how long it was
-// used, the way back to every role, then each role; not its end, whose ways and projects have sections of their own.
+// experiencePhrases are what the experience says: its head's line, each technology it puts forward, the way back to
+// every role, then each role; not its end, whose ways and projects have sections of their own.
 func experiencePhrases(phrases []string, experience Experience) []string {
 	head := experience.Head
 	phrases = spanPhrases(phrases, head.Line)
-	for _, used := range head.Technologies {
-		phrases = spanPhrases(textPhrase(phrases, used.Technology.Name), used.Used)
+	for _, technology := range head.Technologies {
+		phrases = textPhrase(phrases, technology.Name)
 	}
 	if head.AllRoles != nil {
 		phrases = spanPhrases(phrases, head.AllRoles.Spans)

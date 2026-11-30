@@ -51,18 +51,11 @@ type Section struct {
 	Projects   []Project  `json:"projects"`
 }
 
-// SideList is a list beside a section's paragraphs under its name: facts, each a label and its value, as the skills
-// put forward each with how long it was used; or parts, as the languages.
+// SideList is a list beside a section's paragraphs under its name, its parts each a name: the skills put forward, the
+// languages.
 type SideList struct {
 	Title string   `json:"title"`
-	Facts []Fact   `json:"facts"`
 	Parts []string `json:"parts"`
-}
-
-// Fact is a label and its value.
-type Fact struct {
-	Label string `json:"label"`
-	Value string `json:"value"`
 }
 
 // Role is a role the CV holds: its company, its dates, its title, its points, none where it stands by its heading
@@ -106,9 +99,9 @@ const (
 	rangeDash   = " – "
 )
 
-// FactsOf are the facts of a CV as a reader of the finished work sees them, a point or a technology put forward that
-// holds nothing but a gap left out (document.WrittenBlocks), in the frame round it, each address whole as the site
-// writes it; a fault where a way to reach the author holds no link.
+// FactsOf are the facts of a CV as a reader of the finished work sees them, a point that holds nothing but a gap left
+// out (document.WrittenBlocks), in the frame round it, each address whole as the site writes it; a fault where a way
+// to reach the author holds no link.
 func FactsOf(printedCV compose.Headed[document.HeadCV], frame compose.Frame, site routes.Site) (Facts, error) {
 	head := printedCV.Document.Head
 	facts := Facts{
@@ -207,23 +200,14 @@ func sideListsOf(side document.Side) []SideList {
 	return lists
 }
 
-// sideListOf is a section of a side as a list under its title: its facts, each a label and its value, and its list's
-// items, each a part.
+// sideListOf is a section of a side as a list under its title, its list's items each a part.
 func sideListOf(section document.Section) SideList {
-	listed := SideList{Title: document.PlainText(section.Title), Facts: []Fact{}, Parts: []string{}}
+	listed := SideList{Title: document.PlainText(section.Title), Parts: []string{}}
 	for _, block := range section.Blocks {
-		switch typed := block.(type) {
-		case document.Facts:
-			for _, fact := range typed.List {
-				listed.Facts = append(listed.Facts, Fact{Label: fact.Label, Value: document.PlainText(fact.Value)})
-			}
-		case document.List:
-			for _, item := range typed.Items {
+		if list, isList := block.(document.List); isList {
+			for _, item := range list.Items {
 				listed.Parts = append(listed.Parts, document.PlainText(itemSpans(item)))
 			}
-		case document.Section, document.Paragraph, document.Table, document.CodeBlock, document.Quote, document.Pause,
-			document.Figure, document.Widget, document.Side, document.Clip, document.Experience, document.Points,
-			document.ProjectList, document.Reference, document.Contents, document.Posts:
 		}
 	}
 	return listed

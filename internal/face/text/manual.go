@@ -442,10 +442,11 @@ func (writer manualWriter) linkAddress(target document.Target) string {
 	return writer.siteAddress(target)
 }
 
-// experience writes the line, the technologies as facts, then each role a view does not filter out, each part after a
-// blank line.
+// experience writes the line, the technologies in a paragraph, then each role a view does not filter out, each part
+// after a blank line.
 func (writer manualWriter) experience(indent int, experience document.Experience) []string {
-	parts := [][]string{paragraph(indent, 0, writer.words(experience.Head.Line)), writer.pairs(indent, document.TechnologyFacts(experience.Head.Technologies))}
+	head := experience.Head
+	parts := [][]string{paragraph(indent, 0, writer.words(head.Line)), paragraph(indent, 0, writer.partWords(document.TechnologyParts(head.Technologies)))}
 	for _, role := range experience.Roles {
 		if !role.FilteredOut {
 			parts = append(parts, writer.entry(indent, role))

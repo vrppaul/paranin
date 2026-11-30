@@ -41,6 +41,8 @@ const NOWHERE = "zebra";
 const PARTED = "the queue";
 const ACROSS_BLOCKS = "engineerjoined";
 const ROLE_TITLE = "main .position-title";
+// The fixture's first point, "Kept the queue moving", which a test hides
+const FIRST_POINT = "main .points li";
 const ROLE_DESCRIPTION = "main .fold-body > p";
 
 // Each test opens its first page in a session of its own, which the pages it opens after share
@@ -171,7 +173,7 @@ test("a search starts where the page stands: the first match at or after it, whi
 });
 
 test("a search never matches what the page does not show", () => {
-  const { marks } = started(true, (page) => page.querySelector("main li")?.setAttribute("hidden", ""));
+  const { marks } = started(true, (page) => found(FIRST_POINT, page).setAttribute("hidden", ""));
   searched(KEPT);
   expect(matchOf(marks)).toEqual({ which: 1, of: 1 });
 });

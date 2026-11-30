@@ -637,10 +637,10 @@ func draw(composition *release.Composition) *drawing {
 	for name, card := range snapshot.Cards.Files() {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
+	written := textWriter{site: addresses, words: frame.Words}
 	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the
 		// tab an address shows inside its page
-		written := textWriter{site: addresses, words: frame.Words}
 		for _, shown := range composed.PageAndTabs() {
 			served.serveEveryFormat(shown, pageWriter.Page(composed.Document, composed.Record, shown.Head.Page.Tab), written)
 		}
@@ -648,6 +648,8 @@ func draw(composition *release.Composition) *drawing {
 			served.serveLater(laterPageOf(view, written, func() string { return pageWriter.View(composed.Document, view) }))
 		}
 	}
+	// the contact page with its form asked, as a reader opens it; the host draws it refused or sent for each letter
+	served.serveEveryFormat(site.Contact.Document, pageWriter.ContactPage(site.Contact).For(html.FormAsked{}), written)
 	served.serveProjectFiles(site.ProjectFiles)
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}

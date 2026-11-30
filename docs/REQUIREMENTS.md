@@ -177,7 +177,8 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
 
 **`inbox` and the form.**
 - POST alone, its `Origin` checked; the body read through
-  `http.MaxBytesReader`, each field bounded, parsed into a typed struct.
+  `io.LimitReader` to its bound, so the answers before the bound are kept
+  where a body runs past it, each field bounded, parsed into a typed struct.
 - A rate for each client and one for all. Behind Cloudflare the client is
   `CF-Connecting-IP`, trusted only from Cloudflare's addresses, and the
   origin's HTTP open to them alone, since anyone can write

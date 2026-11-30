@@ -5,9 +5,66 @@
 // the face the page is written in, monospace as a terminal's, then what stands in for it where it is missing
 #let face = "JetBrains Mono"
 
-// The design's colours in the dark theme, Catppuccin Macchiato, which the cards are drawn in, each #rrggbb: the
-// page's own colour, each colour, then each mix, by its token's name
-#let colours = (
+// The design's colours in the light theme, Catppuccin Latte, which the CV prints in, each #rrggbb:
+// the page's own colour, each colour, then each mix, by its token's name
+#let latte = (
+  // the page itself, which every blend is laid over
+  background: "#eff1f5",
+  // the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page
+  sunk: "#e6e9ef",
+  // a shade below the panel, the ground of the foot line's chips, of a part of it under the pointer and of a quiet control pressed
+  deep: "#dce0e8",
+  // what a reader reads
+  text: "#4c4f69",
+  // what stands beside the text and says less
+  muted: "#5c5f77",
+  // what a reader may pass over, a gap still to fill among it
+  faint: "#6c6f85",
+  // a rule between two parts of a bar, and the ground of the TUI's menu
+  quiet: "#ccd0da",
+  // the border of a window laid over the page, a role that ended on the career's line, and the words of a role the experience filtered by a technology leaves out
+  edge: "#9ca0b0",
+  // what the eye goes to first, a command among it
+  accent: "#fe640b",
+  // the accent where small text takes it, as a repository's owner
+  accent_text: "#c82d00",
+  // the site's host where it is written, as the footer's session, and the far end of the author's name
+  host: "#8230e7",
+  // what names the text after it, as a fact's label
+  label: "#1e66f5",
+  // the mark after which the reader types, on the command line, or a command stands
+  prompt: "#40a02b",
+  // text laid on the accent
+  on_accent: "#24273a",
+  // what says something went wrong, as a search that found nothing
+  error: "#d10e39",
+  // what says a thing is done or running, as the toast's mark and a widget's live dot
+  passed: "#40a02b",
+  // a word of the language itself in code, as func and return
+  code_keyword: "#8738ee",
+  // text written into code, in its quotes
+  code_string: "#0e7a00",
+  // a number in code, or a constant the language names, as true and nil
+  code_number: "#00757c",
+  // a function's name in code, and a key of data, as YAML's
+  code_function: "#155dec",
+  // the name of a type in code, as int and string
+  code_type: "#a15500",
+  // a function a language comes with, as len
+  code_builtin: "#d10d38",
+  // a sign in code that works on values, as * and :=
+  code_operator: "#006eab",
+  // a variable a language marks as one, as a shell's $HOME
+  code_variable: "#c9253c",
+  // the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
+  title_soft_start: "#da601e",
+  // the end of a title set in text, the host's colour a fifth toward the text
+  title_soft_end: "#7736ce",
+)
+
+// The design's colours in the dark theme, Catppuccin Macchiato, which the cards are drawn in, each #rrggbb:
+// the page's own colour, each colour, then each mix, by its token's name
+#let macchiato = (
   // the page itself, which every blend is laid over
   background: "#24273a",
   // the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page

@@ -2,6 +2,7 @@ package compose
 
 import (
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -34,6 +35,32 @@ func TestAPageIsReachedOverSSHByTheNameItsSessionOpens(test *testing.T) {
 			way := frame.SSHWayTo(head)
 			if way.Command.Text != testCase.want || way.Gives != testCase.gives {
 				test.Errorf("the ssh way to %+v = %q giving %q, want %q giving %q", testCase.page, way.Command.Text, way.Gives, testCase.want, testCase.gives)
+			}
+		})
+	}
+}
+
+// A session is opened over ssh where it starts, as the page it starts at is reached: the blog's as the user its list
+// is, the site's own by the site's command, in each language's frame.
+func TestASessionIsOpenedOverSSHAtItsStart(test *testing.T) {
+	cases := []struct {
+		name     string
+		language string
+		want     []string
+	}{
+		{name: "the site's own language", language: "", want: []string{"ssh example.test", "ssh blog@example.test"}},
+		{name: "a translation", language: "ru", want: []string{"ssh example.test", "ssh ru/blog@example.test"}},
+	}
+	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			frame := site.Frames()[testCase.language]
+			got := []string{}
+			for _, session := range frame.Sessions {
+				got = append(got, frame.SSHWayToSession(session).Command.Text)
+			}
+			if !slices.Equal(got, testCase.want) {
+				test.Errorf("the sessions' ssh commands = %q, want %q", got, testCase.want)
 			}
 		})
 	}

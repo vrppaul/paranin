@@ -340,12 +340,26 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHPostGives)
 	case document.HeadList:
 		unfiltered, _ := page.Unfiltered()
-		path := routes.Path(unfiltered, routes.FormatChosen)
-		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHBlogGives)
+		return frame.listWay(unfiltered)
 	case document.HeadResume, document.HeadProject, document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab,
 		document.HeadView:
 	}
 	return frame.SSH()
+}
+
+// SSHWayToSession is the way a terminal opens a session over ssh where it starts, as a foot line that names each
+// session with its command gives it: the blog's as the user its list is reached as, the site's own by its command.
+func (frame Frame) SSHWayToSession(session Session) Way {
+	if session.Start.InBlog() {
+		return frame.listWay(session.Start)
+	}
+	return frame.SSH()
+}
+
+// listWay is the way a terminal reaches a list of the blog over ssh: as the user its path names.
+func (frame Frame) listWay(list document.Page) Way {
+	path := routes.Path(list, routes.FormatChosen)
+	return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHBlogGives)
 }
 
 // Way is the way a command reaches the site, giving what the words say: named by its program, the command's first

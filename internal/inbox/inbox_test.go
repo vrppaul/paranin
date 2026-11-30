@@ -137,11 +137,17 @@ func letterOf(test *testing.T, fields letter.Fields) letter.Letter {
 	return read
 }
 
-// letterNumbered is a letter that reads, set apart from the letters of other numbers by its message.
-func letterNumbered(test *testing.T, number int) letter.Letter {
+// fieldsNumbered are the fields of a letter that reads, set apart from the letters of other numbers by its message.
+func fieldsNumbered(number int) letter.Fields {
 	fields := fieldsOfARole()
 	fields.Message = fmt.Sprintf("%s (%d)", fixtureMessage, number)
-	return letterOf(test, fields)
+	return fields
+}
+
+// isSent is whether a letter came out sent.
+func isSent(outcome Outcome) bool {
+	_, sent := outcome.(Sent)
+	return sent
 }
 
 // lettersPath is where a test's inbox keeps its letters.
@@ -180,8 +186,8 @@ func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds))
 		taken := letterOf(test, fieldsOfARole())
-		if err := inbox.take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		kept := keptLettersOf(test, path)
 		status, err := os.Stat(path)
@@ -205,8 +211,8 @@ func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler), first, second)
-		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -229,14 +235,14 @@ func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
-			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("take of the letter %d = %v, want nil", number, err)
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
+				test.Fatalf("Receive of the letter %d = %+v, want it sent", number, got)
 			}
 		}
-		err := inbox.take(context.Background(), letterNumbered(test, clientLetters), client)
-		failed, isFailure := errors.AsType[*failure](err)
-		if kept := keptLettersOf(test, path); !isFailure || failed.kind != letter.TooMany || len(kept) != clientLetters {
-			test.Errorf("take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), letter.TooMany, clientLetters)
+		got := inbox.Receive(context.Background(), fieldsNumbered(clientLetters), offerOf(test), client)
+		tooMany := NotTaken{Reason: letter.TooMany}
+		if kept := keptLettersOf(test, path); got != Outcome(tooMany) || len(kept) != clientLetters {
+			test.Errorf("Receive over the rate = %+v, the file holding %d letters; want %+v and %d letters", got, len(kept), tooMany, clientLetters)
 		}
 	})
 }
@@ -261,8 +267,8 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 		path := lettersPath(test)
 		quiet := slog.New(slog.DiscardHandler)
 		before := New(path, quiet, adapterOf(firstAdapter, succeeds))
-		if err := before.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := before.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		ctx, stop := context.WithCancel(context.Background())
@@ -287,12 +293,12 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
-		if err := before.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := before.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		appendTo(test, path, []byte("a line a crash cut short"))
-		if err := before.take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := before.Receive(context.Background(), fieldsNumbered(1), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		adapter, logged := adapterOf(firstAdapter, succeeds), fixtures.ErrorCounter{Count: &atomic.Int32{}}
 		ctx, stop := context.WithCancel(context.Background())
@@ -311,8 +317,8 @@ func TestADroppedLetterIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
-		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -335,8 +341,8 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		quiet := slog.New(slog.DiscardHandler)
 		refusing := adapterOf(firstAdapter, func(int) error { return &outbox.Refusal{Err: errors.New("the adapter is set up wrong")} })
 		inbox := New(path, quiet, refusing)
-		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -361,27 +367,24 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 	})
 }
 
-// A letter received comes out as what came of it: one that reads sent, as read; one with problems refused, by them; one
-// the file cannot keep not taken, as not kept.
-func TestALetterReceivedComesOutSentRefusedOrNotTaken(test *testing.T) {
+// A letter received comes out as what came of it: one that reads sent, as read; one with problems refused, by them, and
+// kept nowhere.
+func TestALetterReceivedComesOutSentAsReadOrRefusedByItsProblems(test *testing.T) {
 	badMail := fieldsOfARole()
 	badMail.Mail = "nobody"
 	_, mailProblems := letter.Read(badMail, offerOf(test))
 	cases := []struct {
-		name    string
-		prepare func(test *testing.T, path string)
-		fields  letter.Fields
-		want    Outcome
+		name   string
+		fields letter.Fields
+		want   Outcome
 	}{
-		{name: "a letter that reads", prepare: leaveFolder, fields: fieldsOfARole(), want: Sent{Letter: letterOf(test, fieldsOfARole())}},
-		{name: "a letter with problems", prepare: leaveFolder, fields: badMail, want: Refused{Problems: mailProblems}},
-		{name: "a letter the file cannot keep", prepare: blockFolder, fields: fieldsOfARole(), want: NotTaken{Reason: letter.NotKept}},
+		{name: "a letter that reads", fields: fieldsOfARole(), want: Sent{Letter: letterOf(test, fieldsOfARole())}},
+		{name: "a letter with problems", fields: badMail, want: Refused{Problems: mailProblems}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				path := lettersPath(test)
-				testCase.prepare(test, path)
 				inbox := New(path, slog.New(slog.DiscardHandler))
 				got := inbox.Receive(context.Background(), testCase.fields, offerOf(test), netip.MustParseAddr(firstClient))
 				if !reflect.DeepEqual(got, testCase.want) {
@@ -392,18 +395,14 @@ func TestALetterReceivedComesOutSentRefusedOrNotTaken(test *testing.T) {
 	}
 }
 
-// leaveFolder leaves the folder of the letters' file as the test made it.
-func leaveFolder(*testing.T, string) {}
-
-// A letter the file cannot keep is told as not kept, with the fault under it, and no adapter is handed it.
+// A letter the file cannot keep comes out not taken, as not kept, and no adapter is handed it.
 func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 	cases := []struct {
-		name     string
-		prepare  func(test *testing.T, path string)
-		wantFull bool
+		name    string
+		prepare func(test *testing.T, path string)
 	}{
-		{name: "a file at its bound", prepare: fillFile, wantFull: true},
-		{name: "a folder that is a file", prepare: blockFolder, wantFull: false},
+		{name: "a file at its bound", prepare: fillFile},
+		{name: "a folder that is a file", prepare: blockFolder},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -412,15 +411,15 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 				testCase.prepare(test, path)
 				adapter := adapterOf(firstAdapter, succeeds)
 				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
-				err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient))
+				got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient))
 				ctx, stop := context.WithCancel(context.Background())
 				ended := startRun(ctx, inbox)
 				synctest.Wait()
 				stop()
 				<-ended
-				failed, isFailure := errors.AsType[*failure](err)
-				if !isFailure || failed.kind != letter.NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
-					test.Errorf("take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), letter.NotKept, testCase.wantFull)
+				notKept := NotTaken{Reason: letter.NotKept}
+				if got != Outcome(notKept) || len(adapter.attemptTimes()) != 0 {
+					test.Errorf("Receive = %+v after %d attempts; want %+v and no attempt", got, len(adapter.attemptTimes()), notKept)
 				}
 			})
 		})
@@ -454,19 +453,19 @@ func TestAStartDropsTheLettersOfMoreThanAYear(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		start := time.Now()
-		if err := inbox.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take of the older letter = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive of the older letter = %+v, want it sent", got)
 		}
 		time.Sleep(2 * 24 * time.Hour)
 		newer := time.Now()
-		if err := inbox.take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take of the newer letter = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsNumbered(1), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive of the newer letter = %+v, want it sent", got)
 		}
 		cutShort := []byte(`{"at":"2000-01-01T10:00:00Z","mail":"ja`)
 		appendTo(test, path, cutShort)
 		newest := time.Now()
-		if err := inbox.take(context.Background(), letterNumbered(test, 2), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take of the newest letter = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsNumbered(2), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive of the newest letter = %+v, want it sent", got)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 1)))
 		ctx, stop := context.WithCancel(context.Background())
@@ -507,13 +506,13 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 				adapter := adapterOf(firstAdapter, succeeds)
 				path := lettersPath(test)
 				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
-				taken := letterNumbered(test, 0)
-				if err := inbox.take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
-					test.Fatalf("take = %v, want nil", err)
+				taken := fieldsNumbered(0)
+				if got := inbox.Receive(context.Background(), taken, offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+					test.Fatalf("Receive = %+v, want it sent", got)
 				}
 				time.Sleep(testCase.wait)
-				if err := inbox.take(context.Background(), taken, netip.MustParseAddr(testCase.resentFrom)); err != nil {
-					test.Fatalf("take of the letter again = %v, want nil", err)
+				if got := inbox.Receive(context.Background(), taken, offerOf(test), netip.MustParseAddr(testCase.resentFrom)); !isSent(got) {
+					test.Fatalf("Receive of the letter again = %+v, want it sent", got)
 				}
 				ctx, stop := context.WithCancel(context.Background())
 				ended := startRun(ctx, inbox)
@@ -534,13 +533,13 @@ func TestAResentLetterCostsNoRate(test *testing.T) {
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for range clientLetters + 1 {
-			if err := inbox.take(context.Background(), letterNumbered(test, 0), client); err != nil {
-				test.Fatalf("take of the letter again = %v, want nil", err)
+			if got := inbox.Receive(context.Background(), fieldsNumbered(0), offerOf(test), client); !isSent(got) {
+				test.Fatalf("Receive of the letter again = %+v, want it sent", got)
 			}
 		}
 		for number := 1; number < clientLetters; number++ {
-			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("take of the letter %d after the resent one = %v, want nil", number, err)
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
+				test.Fatalf("Receive of the letter %d after the resent one = %+v, want it sent", number, got)
 			}
 		}
 	})
@@ -552,12 +551,12 @@ func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
-			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("take of the letter %d = %v, want nil", number, err)
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
+				test.Fatalf("Receive of the letter %d = %+v, want it sent", number, got)
 			}
 		}
-		if err := inbox.take(context.Background(), letterNumbered(test, clientLetters-1), client); err != nil {
-			test.Errorf("take of the last letter again at the rate = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsNumbered(clientLetters-1), offerOf(test), client); !isSent(got) {
+			test.Errorf("Receive of the last letter again at the rate = %+v, want it sent", got)
 		}
 	})
 }
@@ -567,7 +566,7 @@ func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler))
-		taken := letterNumbered(test, 0)
+		taken := fieldsNumbered(0)
 		var sending sync.WaitGroup
 		for range clientLetters {
 			sending.Go(func() { expectTaken(test, inbox, taken, netip.MustParseAddr(firstClient)) })
@@ -580,9 +579,9 @@ func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 }
 
 // expectTaken fails the test, without ending it, where a letter is not taken.
-func expectTaken(test *testing.T, inbox *Inbox, taken letter.Letter, client netip.Addr) {
-	if err := inbox.take(context.Background(), taken, client); err != nil {
-		test.Errorf("take = %v, want nil", err)
+func expectTaken(test *testing.T, inbox *Inbox, taken letter.Fields, client netip.Addr) {
+	if got := inbox.Receive(context.Background(), taken, offerOf(test), client); !isSent(got) {
+		test.Errorf("Receive = %+v, want it sent", got)
 	}
 }
 
@@ -594,8 +593,8 @@ func TestARunDropsALetterAYearOldAfterADay(test *testing.T) {
 		start := time.Now()
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
-		if err := inbox.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("take = %v, want nil", err)
+		if got := inbox.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(-tieMargin)))
 		if kept := keptLettersOf(test, path); len(kept) != 1 {
@@ -619,17 +618,17 @@ func TestALetterNotKeptCostsNoRate(test *testing.T) {
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters + 1 {
-			err := inbox.take(context.Background(), letterNumbered(test, number), client)
-			if failed, isFailure := errors.AsType[*failure](err); !isFailure || failed.kind != letter.NotKept {
-				test.Fatalf("take of the letter %d = %v, want a failure %d", number, err, letter.NotKept)
+			notKept := NotTaken{Reason: letter.NotKept}
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); got != Outcome(notKept) {
+				test.Fatalf("Receive of the letter %d = %+v, want %+v", number, got, notKept)
 			}
 		}
 		if err := os.Remove(filepath.Dir(path)); err != nil {
 			test.Fatalf("clear the letters' folder's place: %v", err)
 		}
 		for number := range clientLetters {
-			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("take of the letter %d once the file keeps = %v, want nil", number, err)
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
+				test.Fatalf("Receive of the letter %d once the file keeps = %+v, want it sent", number, got)
 			}
 		}
 	})
@@ -683,15 +682,14 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 				for number, client := range testCase.earlier {
-					if err := inbox.take(context.Background(), letterNumbered(test, number), netip.MustParseAddr(client)); err != nil {
-						test.Fatalf("take from %s = %v, want nil", client, err)
+					if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), netip.MustParseAddr(client)); !isSent(got) {
+						test.Fatalf("Receive from %s = %+v, want it sent", client, got)
 					}
 				}
 				time.Sleep(testCase.wait)
-				err := inbox.take(context.Background(), letterNumbered(test, len(testCase.earlier)), netip.MustParseAddr(testCase.last))
-				failed, isFailure := errors.AsType[*failure](err)
-				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failed.kind != letter.TooMany)) {
-					test.Errorf("take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)
+				got := inbox.Receive(context.Background(), fieldsNumbered(len(testCase.earlier)), offerOf(test), netip.MustParseAddr(testCase.last))
+				if isSent(got) != testCase.want || (!testCase.want && got != Outcome(NotTaken{Reason: letter.TooMany})) {
+					test.Errorf("Receive from %s after %v = %+v; want it sent: %t, else too many", testCase.last, testCase.earlier, got, testCase.want)
 				}
 			})
 		})

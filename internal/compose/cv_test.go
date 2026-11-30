@@ -116,34 +116,76 @@ func cvRepositories(test *testing.T, printed document.Document) []document.Targe
 	return targets
 }
 
+// Where the CV holds its summary among its blocks, the ways to reach the author before it; where the summary holds
+// its side, after its paragraph; and where the side holds the skills and the languages
+const (
+	summaryPlace   = 1
+	sidePlace      = 1
+	skillsPlace    = 0
+	languagesPlace = 1
+)
+
 // seenSide is what stands beside the CV's summary as a test reads it: each skill's length by its name, and the
-// languages; none of either where the side holds none.
+// languages.
 type seenSide struct {
 	skills    map[string]string
 	languages []string
 }
 
-// Beside the CV's summary stand the skills the experience puts forward, each with how long it was used, and the
-// languages the author speaks, each left out where the profile names none.
+// Beside the CV's summary stand the skills the experience puts forward, each with how long it was used, then the
+// languages the author speaks.
 func TestTheCVsSummaryStandsBesideTheSkillsAndTheLanguages(test *testing.T) {
-	skills, languages := map[string]string{"Go": "3y"}, []string{"English"}
+	printed := SiteOf(Prepare(puttingForward(fixtures.LoadedContent(test), "Go")), publicOnTheDay()).PrintedCV.Document
+	side := as[document.Side](test, summaryOf(test, printed).Blocks[sidePlace])
+	got := seenSide{skills: map[string]string{}, languages: []string{}}
+	for _, fact := range as[document.Facts](test, as[document.Section](test, side.Blocks[skillsPlace]).Blocks[0]).List {
+		got.skills[fact.Label] = document.PlainText(fact.Value)
+	}
+	for _, item := range as[document.List](test, as[document.Section](test, side.Blocks[languagesPlace]).Blocks[0]).Items {
+		got.languages = append(got.languages, document.PlainText(as[document.Paragraph](test, item.Blocks[0]).Spans))
+	}
+	if want := (seenSide{skills: map[string]string{"Go": "3y"}, languages: []string{"English"}}); !reflect.DeepEqual(got, want) {
+		test.Errorf("beside the summary stand %+v, want %+v", got, want)
+	}
+}
+
+// seenSummary is how much a CV's summary holds as a test counts it: its blocks, and the parts of what stands beside
+// it.
+type seenSummary struct {
+	blocks    int
+	sideParts int
+}
+
+// The CV's side leaves out what the profile names none of, the skills or the languages, and stands not at all where
+// it names neither.
+func TestTheCVsSideLeavesOutWhatTheProfileNamesNone(test *testing.T) {
 	cases := []struct {
 		name     string
 		snapshot *content.Snapshot
-		want     seenSide
+		want     seenSummary
 	}{
-		{name: "both", snapshot: puttingForward(fixtures.LoadedContent(test), "Go"), want: seenSide{skills: skills, languages: languages}},
-		{name: "no skill put forward", snapshot: puttingForward(fixtures.LoadedContent(test)), want: seenSide{skills: nil, languages: languages}},
-		{name: "no language", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test), "Go")), want: seenSide{skills: skills, languages: nil}},
+		{name: "both", snapshot: puttingForward(fixtures.LoadedContent(test), "Go"), want: seenSummary{blocks: 2, sideParts: 2}},
+		{name: "no skill put forward", snapshot: puttingForward(fixtures.LoadedContent(test)), want: seenSummary{blocks: 2, sideParts: 1}},
+		{name: "no language", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test), "Go")), want: seenSummary{blocks: 2, sideParts: 1}},
+		{name: "neither", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test))), want: seenSummary{blocks: 1, sideParts: 0}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			printed := SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).PrintedCV.Document
-			if got := sideOfSummary(test, printed); !reflect.DeepEqual(got, testCase.want) {
-				test.Errorf("beside the summary stand %+v, want %+v", got, testCase.want)
+			summary := summaryOf(test, SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).PrintedCV.Document)
+			got := seenSummary{blocks: len(summary.Blocks), sideParts: 0}
+			for _, side := range summary.Blocks[sidePlace:] {
+				got.sideParts += len(as[document.Side](test, side).Blocks)
+			}
+			if got != testCase.want {
+				test.Errorf("the summary holds %+v, want %+v", got, testCase.want)
 			}
 		})
 	}
+}
+
+// summaryOf is the CV's summary, at its place among the CV's blocks.
+func summaryOf(test *testing.T, printed document.Document) document.Section {
+	return as[document.Section](test, printed.Blocks[summaryPlace])
 }
 
 // puttingForward is a snapshot whose experience puts forward the skills of names, the rest as it was.
@@ -158,40 +200,6 @@ func speakingNone(snapshot *content.Snapshot) *content.Snapshot {
 	changed := *snapshot
 	changed.Profile.Languages = nil
 	return &changed
-}
-
-// sideOfSummary is what stands beside the CV's summary, read by kind: the skills as facts, the languages as a list.
-func sideOfSummary(test *testing.T, printed document.Document) seenSide {
-	seen := seenSide{skills: nil, languages: nil}
-	for _, block := range sectionTitled(test, printed, "Summary").Blocks {
-		side, isSide := block.(document.Side)
-		if !isSide {
-			continue
-		}
-		for _, part := range side.Blocks {
-			seen = withSidePart(test, seen, as[document.Section](test, part).Blocks[0])
-		}
-	}
-	return seen
-}
-
-// withSidePart is what a test has seen beside the summary, and a part of the side read into it by its kind.
-func withSidePart(test *testing.T, seen seenSide, part document.Block) seenSide {
-	switch typed := part.(type) {
-	case document.Facts:
-		seen.skills = map[string]string{}
-		for _, fact := range typed.List {
-			seen.skills[fact.Label] = document.PlainText(fact.Value)
-		}
-	case document.List:
-		seen.languages = []string{}
-		for _, item := range typed.Items {
-			seen.languages = append(seen.languages, document.PlainText(as[document.Paragraph](test, item.Blocks[0]).Spans))
-		}
-	default:
-		test.Fatalf("beside the summary stands %+v, want skills or languages", part)
-	}
-	return seen
 }
 
 // The CV leaves to the site what tells at length: a role's description and a featured project's, of which the

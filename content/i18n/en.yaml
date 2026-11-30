@@ -46,6 +46,7 @@ skills: Skills
 summary: Summary
 languages: Languages
 mail: mail
+web: web
 ssh: ssh
 repository: repository
 install: install

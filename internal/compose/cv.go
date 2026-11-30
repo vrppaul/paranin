@@ -27,16 +27,17 @@ func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.Hea
 	return Headed[document.HeadCV]{Document: document.Document{Head: head, Blocks: blocks}, Kind: kind}
 }
 
-// cvWays are the ways to reach the author a CV gives: mail, the site, by its host, then the public profiles.
+// cvWays are the ways to reach the author a CV gives: mail, the site under the site's word for the web, written as its
+// host, then the public profiles.
 func cvWays(profile content.Profile, siteWords words.Words) []document.Fact {
 	host := profile.Site.BaseURL.Host()
-	site := document.Fact{Label: host, Value: linkSpans(document.PageOf(document.PageResume), host)}
+	site := document.Fact{Label: siteWords.Web, Value: linkSpans(document.PageOf(document.PageResume), host)}
 	return append([]document.Fact{mailWay(profile.Person, siteWords), site}, profileWays(profile.Person)...)
 }
 
 // cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward, each
 // by its name and how long it was used, and the languages the author speaks, each under the site's word for them and
-// left out where the profile names none.
+// left out where the profile names none; no side where it names neither.
 func cvSummary(profile content.Profile, siteWords words.Words) document.Section {
 	side := []document.Block{}
 	skills := document.TechnologyFacts(putForward(profile.Experience.PutForward, profile.SkillGroups, siteWords, nil))
@@ -46,10 +47,11 @@ func cvSummary(profile content.Profile, siteWords words.Words) document.Section 
 	if len(profile.Languages) > 0 {
 		side = append(side, section(siteWords.Languages, languageList(profile.Languages)))
 	}
-	return document.Section{
-		Title: textSpans(siteWords.Summary), Name: "",
-		Blocks: []document.Block{document.Paragraph{Spans: markedSpans(profile.Summary)}, document.Side{Blocks: side}},
+	blocks := []document.Block{document.Paragraph{Spans: markedSpans(profile.Summary)}}
+	if len(side) > 0 {
+		blocks = append(blocks, document.Side{Blocks: side})
 	}
+	return document.Section{Title: textSpans(siteWords.Summary), Name: "", Blocks: blocks}
 }
 
 // languageList is the languages the author speaks, one an item, each name as written.

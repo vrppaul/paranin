@@ -33,6 +33,7 @@ type Words struct {
 	Summary       string `yaml:"summary"`
 	Languages     string `yaml:"languages"`
 	Mail          string `yaml:"mail"`
+	Web           string `yaml:"web"`
 	SSH           string `yaml:"ssh"`
 	Repository    string `yaml:"repository"`
 	Install       string `yaml:"install"`

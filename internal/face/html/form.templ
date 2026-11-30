@@ -72,8 +72,9 @@ templ (writer PageWriter) askedForm(fill formFill) {
 
 // lineQuestion is a question answered on a line: its question, which labels the line, its hint, then the line typed
 // after the line's mark, which takes the focus as the form shows where it is focused. A line and a box take no more
-// than the letter holds of their field, counted in a browser's units, each a character or less, so no reader writes
-// what the letter would refuse as too long.
+// than letter.Longest of their field, which a browser counts in UTF-16 units: a name or a message, which the letter
+// counts in characters, never runs past it so; a mail, which it counts in bytes, still may where it is not ASCII, and
+// is refused as too long.
 templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill, focused bool) {
 	{{ input := lineInputOf(question.Field) }}
 	<div class="question">

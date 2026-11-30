@@ -26,9 +26,10 @@ type LetterTaker interface {
 	Take(ctx context.Context, written letter.Letter, client netip.Addr) error
 }
 
-// The most of a letter's body read, twice the most a letter that reads takes as a browser posts it, each byte of a
-// field past ASCII written %XX: its message, 5,000 characters of up to four bytes, 60,000 bytes; its name, 100 such,
-// 1,200; its mail, 254 bytes, 762; its choices and the fields' names a few hundred more
+// The most of a letter's body read, twice the most a letter that reads takes as a browser posts it, each byte past
+// ASCII written %XX in three: its message and its name, as many characters of up to four bytes as letter.Longest
+// allows each, and its mail, as many bytes, and its choices and the fields' names a few hundred bytes more, some 62 KB
+// in all
 const longestLetter = 128 << 10
 
 // The one kind of body a letter is read from, a form as a browser posts it

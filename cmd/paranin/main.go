@@ -449,7 +449,7 @@ func proxyTrustedOf() (bool, error) {
 	case proxyTrusted:
 		return true, nil
 	default:
-		return false, fmt.Errorf("%s is %q, where %q trusts the proxy and nothing does not", trustProxyVariable, value, proxyTrusted)
+		return false, fmt.Errorf("%s is %q: set it to %q to trust the proxy, or leave it unset", trustProxyVariable, value, proxyTrusted)
 	}
 }
 

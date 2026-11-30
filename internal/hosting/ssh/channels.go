@@ -158,8 +158,9 @@ type openingLimit struct {
 	closed  *closedConnections
 }
 
-// closedConnections holds the client addresses of connections the limit closed, until they end, so the handshake the
-// limit cut short is not logged as a second refusal.
+// closedConnections holds the client addresses of connections the limit closed, until charm.land/ssh reports them
+// closed, so the handshake the limit cut short is not logged as a second refusal. The context of a closed connection
+// ends before the handshake's failure is reported, so only the close report is late enough to forget a client.
 type closedConnections struct {
 	lock    sync.Mutex
 	clients map[string]bool
@@ -191,7 +192,14 @@ func (limit openingLimit) apply(server *charmssh.Server) error {
 	server.ConnCallback = limit.watch
 	server.SessionRequestCallback = limit.markStarted
 	server.ConnectionFailedCallback = limit.failed
+	server.ConnectionCloseCallback = limit.forget
 	return nil
+}
+
+// forget drops a connection's client from the closed ones; charm.land/ssh reports a connection closed after its
+// failure, if any.
+func (limit openingLimit) forget(connection net.Conn) {
+	limit.closed.forget(connection.RemoteAddr().String())
 }
 
 // failed logs a handshake that did not finish, unless the limit closed the connection and logged it.
@@ -201,12 +209,11 @@ func (limit openingLimit) failed(connection net.Conn, _ error) {
 	}
 }
 
-// watch closes a connection that has started no session within the limit, and forgets it when it ends.
+// watch closes a connection that has started no session within the limit.
 func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.Conn {
 	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection) })
 	// A timer left running would hold the connection for the whole limit, and a flood of short connections would add up.
 	context.AfterFunc(ctx, func() { timer.Stop() })
-	context.AfterFunc(ctx, func() { limit.closed.forget(connection.RemoteAddr().String()) })
 	return connection
 }
 

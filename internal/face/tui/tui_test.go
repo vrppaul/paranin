@@ -920,16 +920,15 @@ func TestTheQuitKeysEndTheSession(test *testing.T) {
 // Every phrase of a page's tabs reaches the TUI on one tab or another: of the résumé and of a project's page, so a
 // terminal reader reads every fact a browser reader reads, each at any width. A word wider than a narrow terminal
 // breaks across lines, so the phrases are read with every space and break taken out. The screen is read row by row, so
-// the résumé is read where it is narrow:
-// wider, its brief stands beside the name, and a row holds a piece of each. Its opening shows two phrases by its form
-// (ADR-0003): the address heads the brief without its label, and the facts stand in the brief without their
-// section's title. A tab's title the page draws in the titles' font, or not at all on the opening, reaches the reader
-// by form too, as the footer's name of the tab; a role's description stands folded away, and the career's bar beside
-// each role in the margin is no word. A project's opening shows its repository by its form too: its owner
-// and name under the title, a link to the address, without its label. The blog's list and a post reach it as well,
-// the blog's name in the titles' font; what a frame holds, a post's code, a widget's alt text and a command, is read
-// without the frame's sides, which stand between each two of its rows, and without the mark that opens each row a
-// command goes on in.
+// the résumé is read where it is narrow: wider, its brief stands beside the name, and a row holds a piece of each. Its
+// opening shows three phrases by its form (ADR-0003): the address heads the brief without its label, the facts stand
+// in the brief without their section's title, and a profile stands by its label, its address in its link. A tab's
+// title the page draws in the titles' font, or not at all on the opening, reaches the reader by form too, as the
+// footer's name of the tab; a role's description stands folded away, and the career's bar beside each role in the
+// margin is no word. A project's opening shows its repository by its form too: its owner and name under the title, a
+// link to the address, without its label. The blog's list and a post reach it as well, the blog's name in the titles'
+// font; what a frame holds, a post's code, a widget's alt text and a command, is read without the frame's sides, which
+// stand between each two of its rows, and without the mark that opens each row a command goes on in.
 func TestEveryPhraseReachesTheTUI(test *testing.T) {
 	// a terminal wide enough for the blog's groups' names' column beside the tiles
 	const roomyListWidth = 120
@@ -945,7 +944,7 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 		{
 			name: "the résumé", shown: compose.Resume(snapshot, nil, nil), model: sessionModel(snapshot, narrowWidth, tallHeight),
 			byForm: []string{
-				"mail", "Facts", "About", "Projects", "Skills", "Contact",
+				"mail", "Facts", "github.test/mira", "About", "Projects", "Skills", "Contact",
 				"Joined a team of four that ran a ", "message queue", " for every service.", "[what came of it, in numbers]",
 			},
 		},
@@ -996,6 +995,7 @@ func TestALinkCarriesItsAddress(test *testing.T) {
 		address string
 	}{
 		{name: "the mail address in the brief", model: fixtureModel(test, commonWidth, commonHeight), address: "mailto:mira@example.test"},
+		{name: "the CV on the first tab", model: fixtureModel(test, commonWidth, tallHeight), address: "https://example.test/cv.pdf"},
 		{name: "a public profile on the first tab", model: fixtureModel(test, commonWidth, tallHeight), address: "https://github.test/mira"},
 		{name: "the headline's words for a kind of work", model: fixtureModel(test, commonWidth, tallHeight), address: "https://example.test/projects"},
 		{name: "a featured project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://example.test/p/tidy-tool"},
@@ -1054,7 +1054,7 @@ func TestAPicturesAddressLeadsToThePictureFromEachOfItsLines(test *testing.T) {
 }
 
 // The first tab holds every way to reach the author once, as the page's first screen does (DESIGN.md, Pages): the mail,
-// the public profile and the command.
+// the public profile, by its label, and the command.
 func TestTheFirstTabHoldsEveryWayToReachTheAuthorOnce(test *testing.T) {
 	screen := readRows(aboveTheFooter(screenOf(test, fixtureModel(test, commonWidth, tallHeight))))
 	cases := []struct {
@@ -1062,7 +1062,7 @@ func TestTheFirstTabHoldsEveryWayToReachTheAuthorOnce(test *testing.T) {
 		want string
 	}{
 		{name: "the mail", want: "mira@example.test"},
-		{name: "a public profile", want: "github.test/mira"},
+		{name: "a public profile", want: "GitHub"},
 		{name: "ssh, a command", want: "ssh example.test"},
 	}
 	for _, testCase := range cases {

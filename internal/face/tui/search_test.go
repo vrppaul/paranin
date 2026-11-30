@@ -133,7 +133,7 @@ func TestASearchStartsWhereThePageStands(test *testing.T) {
 // n and N go on from the match shown even where the page can scroll no further, so no match is skipped; each tab
 // keeps the match it showed while the reader looks at another; and a tab that has shown none starts at its top line,
 // as Enter does, and N there goes to the match before it. The experience tab holds an e 71 times, four of them on its
-// top line, and the first tab, which opens at its top, 45 times, its top line among them.
+// top line, and the first tab, which opens at its top, 44 times, its top line among them.
 func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -142,8 +142,8 @@ func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 	}{
 		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [70/71]"},
 		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/71]"},
-		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/45]"},
-		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [45/45]"},
+		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/44]"},
+		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [44/44]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

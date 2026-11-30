@@ -24,8 +24,7 @@ func TestYankCopiesTheValueOnTheLineFound(test *testing.T) {
 		query string
 		value string
 	}{
-		{name: "the mail", model: resume, query: "mira@", value: "mira@example.test"},
-		{name: "a link", model: resume, query: "github.test", value: "github.test/mira"},
+		{name: "the mail, a link", model: resume, query: "mira@", value: "mira@example.test"},
 		{name: "the ssh command in its box", model: resume, query: "ssh ex", value: "ssh example.test"},
 		{
 			name: "a value from its second line", model: resume, query: "next",

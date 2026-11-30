@@ -891,7 +891,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   technology filters the roles as the page's: those that name it stay, the rest turn `edge`, the technology `accent`
   wherever it stands, and `show all roles` under the head's technologies takes the filter off. j and k go from link to
   link in reading order, the tab opening at its top, the keys on its first link. Its end as the page's: `contact`, the
-  mail and `GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, which opens the
+  mail and `cv.pdf · GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, which opens the
   Form as `:hire` does; `projects` and `all projects` over the featured projects' tiles; `blog` and `all posts` over the
   latest posts' tiles.
 - Code in a line stands in `text` on `sunk`; a block of it in a `quiet` frame, its language in the edge, coloured as
@@ -911,8 +911,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The blog's pages run wider than the résumé's column where the screen has room, 132 cells at most, the text still
   held to its measure.
 - The résumé's opening as the page's: the headline's two kinds of work links to their tabs, the place with where he
-  works from, and LatestPosts under the career line, its small Tiles framed as tmux's panes (owner, 2026-11-26). Its
-  links lead inside the TUI as the list's do: j and k go from link to link, the headline's two, the primary button
+  works from, the brief ending in `cv.pdf · GitHub · LinkedIn`, each a link by its name, and LatestPosts under the
+  career line, its small Tiles framed as tmux's panes (owner, 2026-11-26). Its links lead inside the TUI as the list's
+  do: j and k go from link to link, the headline's two, the primary button
   beside them (not approved), `all posts`, then the tiles; the link chosen as on the list; Enter or a click follows
   it, a tab's link to its tab, the button to the Form, a tile to its post in the blog's session, `all posts` to the
   list. The opening stands at its top, the name in sight, until a key moves to a link (owner, 2026-11-27).

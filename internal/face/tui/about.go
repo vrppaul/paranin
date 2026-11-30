@@ -157,7 +157,7 @@ func besideLines(left []line, rightStart int, right []line) []line {
 // brief is the brief as neofetch prints a system's: the address, the first way to reach the author, parted into its
 // mailbox and its host, a rule under it; the subtitle, and the place on a line of its own, as the page's brief stands
 // them; then the facts, each by its label; the primary button and the ssh command, as the page's brief stands them; the
-// author's profiles, as the page's first screen ends its brief with them.
+// ways after the mail, as the page's first screen ends its brief with them.
 func (layout layout) brief(opening briefOpening) []line {
 	lines := []line{}
 	if address := opening.address; len(address) > 0 {
@@ -173,7 +173,7 @@ func (layout layout) brief(opening briefOpening) []line {
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	way := layout.siteFrame.SSH()
 	command := layout.commandBox(document.CommandFact(way.Program, way.Command.Text), 0)
-	return stacked(stacked(stacked(facts, button), command), layout.factBlock(document.ProfileFacts(opening.ways), 0))
+	return stacked(stacked(stacked(facts, button), command), layout.wayLines(opening.resume.Ways))
 }
 
 // mailRuns are a mail as one line, parted as the mail parts: the mailbox, the at faint, the host, each keeping the

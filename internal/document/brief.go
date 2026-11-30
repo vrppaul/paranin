@@ -11,8 +11,8 @@ const briefFacts = 3
 
 // Briefed is a document's sections read for the brief a résumé opens with: the brief, the first three of the first
 // details the first section holds; that section's title; the sections after it; the ways to reach the author, the mail
-// first, which each face places as it chooses; and the roles the sections hold, in order, which CareerOf lays on a
-// line. What else the first section holds stands on no tab, the brief standing for it.
+// first, which heads the brief, the ways after it standing in the résumé's head; and the roles the sections hold, in
+// order, which CareerOf lays on a line. What else the first section holds stands on no tab, the brief standing for it.
 // Its lists share the sections' arrays clipped to their length, so a face that appends to one writes no section.
 type Briefed struct {
 	Brief Facts
@@ -30,33 +30,14 @@ func (briefed *Briefed) Address() []Span {
 	return briefed.Ways[0].Value
 }
 
-// OtherWays are the ways to reach the author after the first, the mail, which a face that heads the brief with the
-// address places apart; none where the sections give no other.
-func (briefed *Briefed) OtherWays() []Fact {
-	if len(briefed.Ways) == 0 {
-		return nil
-	}
-	return briefed.Ways[1:]
-}
-
-// ProfileFacts are the ways that are one link outside the site, the author's profiles, written as facts.
-func ProfileFacts(ways []Fact) []Fact {
-	profiles := []Fact{}
+// ProfilesOf are the ways that are one link outside the site, the author's profiles, each a link by the way's label.
+func ProfilesOf(ways []Fact) []Link {
+	profiles := []Link{}
 	for _, way := range ways {
 		link, isLink := LinkOf(way.Value)
 		if _, outside := link.Target.(Address); isLink && outside {
-			profiles = append(profiles, way)
+			profiles = append(profiles, Link{Target: link.Target, Spans: []Span{Text{Text: way.Label}}})
 		}
-	}
-	return profiles
-}
-
-// ProfilesOf are the profiles, each a link by the way's label.
-func ProfilesOf(ways []Fact) []Link {
-	profiles := []Link{}
-	for _, way := range ProfileFacts(ways) {
-		link, _ := LinkOf(way.Value)
-		profiles = append(profiles, Link{Target: link.Target, Spans: []Span{Text{Text: way.Label}}})
 	}
 	return profiles
 }

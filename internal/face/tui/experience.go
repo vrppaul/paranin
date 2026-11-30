@@ -334,18 +334,24 @@ func (layout layout) endRow(name, way []document.Span, parts []line, grid experi
 // the technologies' column, under them on a page of one column.
 func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) []line {
 	mail := []line{layout.mailLine(end.Contact.Mail)}
-	ways := make([][]word, 0, len(end.Ways))
-	for _, way := range end.Ways {
-		ways = append(ways, layout.words([]document.Span{way}, kindText))
-	}
 	inRole := layout
 	inRole.width = grid.roleWidth()
-	reached := slices.Concat(mail, inRole.fill(markedParts(ways, kindFaint), 0))
+	reached := slices.Concat(mail, inRole.wayLines(end.Ways))
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	if !grid.threeColumns {
 		return stacked(reached, button)
 	}
 	return besideLines(reached, grid.sideColumn-grid.roleColumn, button)
+}
+
+// wayLines are the ways to the author after the mail, each a link by its words, the place mark faint between two, as
+// the first screen and the experience's end write them (DESIGN.md, Pages and ExperienceEnd).
+func (layout layout) wayLines(ways []document.Link) []line {
+	parts := make([][]word, 0, len(ways))
+	for _, way := range ways {
+		parts = append(parts, layout.words([]document.Span{way}, kindText))
+	}
+	return layout.fill(markedParts(parts, kindFaint), 0)
 }
 
 // buttonLine is the primary button, a link that opens the form as :hire does (DESIGN.md, The TUI).

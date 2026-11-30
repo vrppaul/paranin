@@ -87,15 +87,14 @@ type tabBody interface {
 }
 
 // briefOpening is the résumé's opening as neofetch prints a system, where its first section holds details: the head,
-// beside it those details as the brief, headed by the address, the first way to reach the author, the other ways after
-// them; and the roles for the career's line under them. Its kind is its head's, read once by openingBody.
+// beside it those details as the brief, headed by the address, the first way to reach the author; and the roles for
+// the career's line under them. Its kind is its head's, read once by openingBody.
 type briefOpening struct {
 	head    document.Head
 	resume  document.HeadResume
 	brief   []document.Fact
 	address []document.Span
 	career  []document.Entry
-	ways    []document.Fact
 }
 
 // projectOpening is a project's opening: its head as the page lays it, then all its blocks, its sections among them,
@@ -162,7 +161,7 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
 		if briefed := opening.Brief; briefed != nil {
-			return briefOpening{head: head, resume: kind, brief: briefed.Brief.List, address: briefed.Address(), career: briefed.Roles, ways: briefed.OtherWays()}
+			return briefOpening{head: head, resume: kind, brief: briefed.Brief.List, address: briefed.Address(), career: briefed.Roles}
 		}
 	case document.HeadProject:
 		return projectOpening{head: head, project: kind, blocks: blocks}

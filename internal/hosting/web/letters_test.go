@@ -71,8 +71,8 @@ func letterServer(test *testing.T, letters *fakeInbox, trustProxy bool) *Server 
 	return server
 }
 
-// postedLetter is a letter as a test posts it: its fields, and the headers it is sent with, each left out where empty.
-type postedLetter struct {
+// letterRequest is a letter as a test posts it: its fields, and the headers it is sent with, each left out where empty.
+type letterRequest struct {
 	fields       url.Values
 	accept       string
 	referer      string
@@ -86,7 +86,7 @@ func goodFields() url.Values {
 }
 
 // post is the server's answer to a letter posted to the contact page.
-func post(server http.Handler, posted postedLetter) *httptest.ResponseRecorder {
+func post(server http.Handler, posted letterRequest) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, contactPath, strings.NewReader(posted.fields.Encode()))
 	request.Header.Set("Content-Type", formType)
 	headers := map[string]string{
@@ -120,7 +120,7 @@ func TestAPostedLetterIsAnsweredByItsOutcome(test *testing.T) {
 		for _, accept := range []string{browserAcceptForm, jsonType} {
 			test.Run(testCase.name+", "+accept, func(test *testing.T) {
 				server := letterServer(test, &fakeInbox{answer: testCase.answer, taken: nil}, false)
-				if response := post(server, postedLetter{fields: testCase.fields, accept: accept}); response.Code != testCase.want {
+				if response := post(server, letterRequest{fields: testCase.fields, accept: accept}); response.Code != testCase.want {
 					test.Errorf("POST %s, Accept %q = %d, want %d", contactPath, accept, response.Code, testCase.want)
 				}
 			})
@@ -152,7 +152,7 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
-			response := post(server, postedLetter{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: testCase.accept})
+			response := post(server, letterRequest{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: testCase.accept})
 			if got := response.Header().Get("Content-Type"); got != testCase.want {
 				test.Errorf("POST with Accept %q = %q, want %q", testCase.accept, got, testCase.want)
 			}
@@ -163,7 +163,7 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 // A letter refused names each refused field to the page's script, as the form names the field.
 func TestARefusedLetterNamesItsFieldsToTheScript(test *testing.T) {
 	server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
-	response := post(server, postedLetter{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: jsonType})
+	response := post(server, letterRequest{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: jsonType})
 	var seen problemsSeen
 	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
 		test.Fatalf("read the answer %q: %v", response.Body.String(), err)
@@ -195,7 +195,7 @@ func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			letters := &fakeInbox{answer: nil, taken: nil}
-			post(letterServer(test, letters, testCase.trustProxy), postedLetter{fields: goodFields(), forwardedFor: testCase.forwarded})
+			post(letterServer(test, letters, testCase.trustProxy), letterRequest{fields: goodFields(), forwardedFor: testCase.forwarded})
 			want := []takenLetter{{written: readLetter(test), client: netip.MustParseAddr(testCase.want)}}
 			if !slices.EqualFunc(letters.taken, want, sameTaking) {
 				test.Errorf("the inbox took %+v, want %+v", letters.taken, want)
@@ -209,7 +209,7 @@ func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
 	letters := &fakeInbox{answer: nil, taken: nil}
 	fields := goodFields()
 	fields.Set(letter.TrapName, "https://spam.example")
-	response := post(letterServer(test, letters, false), postedLetter{fields: fields, accept: jsonType})
+	response := post(letterServer(test, letters, false), letterRequest{fields: fields, accept: jsonType})
 	if response.Code != http.StatusOK || len(letters.taken) != 0 {
 		test.Errorf("a letter in the trap = %d, the inbox taking %d; want %d and none", response.Code, len(letters.taken), http.StatusOK)
 	}
@@ -222,11 +222,11 @@ func TestALetterFromElsewhereOrPastItsBoundIsRefused(test *testing.T) {
 	pastBound.Set(letter.FieldMessage.Name(), strings.Repeat("a", pastTheBound))
 	cases := []struct {
 		name   string
-		posted postedLetter
+		posted letterRequest
 		want   int
 	}{
-		{name: "from another site", posted: postedLetter{fields: goodFields(), fetchSite: crossSite}, want: http.StatusForbidden},
-		{name: "past the bound", posted: postedLetter{fields: pastBound}, want: http.StatusRequestEntityTooLarge},
+		{name: "from another site", posted: letterRequest{fields: goodFields(), fetchSite: crossSite}, want: http.StatusForbidden},
+		{name: "past the bound", posted: letterRequest{fields: pastBound}, want: http.StatusRequestEntityTooLarge},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -255,7 +255,7 @@ func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
-			response := post(server, postedLetter{fields: goodFields(), accept: browserAcceptForm, referer: testCase.referer})
+			response := post(server, letterRequest{fields: goodFields(), accept: browserAcceptForm, referer: testCase.referer})
 			if back := lastLinkOfMain(test, response.Body.String()); back != testCase.want {
 				test.Errorf("a letter sent from %q leads back to %q, want %q", testCase.referer, back, testCase.want)
 			}

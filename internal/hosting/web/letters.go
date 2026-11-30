@@ -68,10 +68,12 @@ func letterStatuses() map[letterOutcome]int {
 	}
 }
 
-// answeredLetter is what came of a letter posted: its outcome, what the contact page shows of it, and its problems.
-type answeredLetter struct {
+// postedLetter is a letter posted and what came of it: its outcome, its fields as the reader posted them, the letter
+// they read as, and its problems.
+type postedLetter struct {
 	outcome  letterOutcome
-	state    html.FormState
+	fields   letter.Fields
+	written  letter.Letter
 	problems letter.Problems
 }
 
@@ -108,41 +110,62 @@ func (server *Server) takeLetter(writer http.ResponseWriter, request *http.Reque
 
 // answerOf is the answer to a letter in the format its request asks: JSON for the page's script, the contact page in
 // the state the letter leaves it for anyone else.
-func answerOf(request *http.Request, drawn *drawing, posted answeredLetter) answer {
+func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer {
 	if acceptsJSON(request) {
 		return jsonAnswer(posted.problems)
 	}
-	return drawnAs(routes.PageType, drawn.contact.For(posted.state))
+	return drawnAs(routes.PageType, drawn.contact.For(stateOf(request, drawn, posted)))
 }
 
-// posted is what came of a letter posted, read against the offer of the release served: a letter filling the trap
-// answered as sent and kept nowhere; one with problems refused; any other handed to the inbox.
-func (server *Server) posted(request *http.Request, drawn *drawing) answeredLetter {
+// stateOf is the state a letter leaves the contact page's form in, by its outcome: sent, leading back to the page it
+// was written on; refused, its problems said; not sent, its answers kept.
+func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.FormState {
+	switch posted.outcome {
+	case letterSent:
+		return html.FormSent{Letter: posted.written, Back: drawn.wayBack(request)}
+	case letterRefused:
+		return html.FormRefused{Fields: posted.fields, Problems: posted.problems}
+	case letterTooMany, letterNotKept:
+		return html.FormNotSent{Fields: posted.fields}
+	}
+	return html.FormAsked{}
+}
+
+// posted reads a letter posted against the offer of the release served, and says what came of it.
+func (server *Server) posted(request *http.Request, drawn *drawing) postedLetter {
 	fields := fieldsOf(request.PostForm)
 	written, problems := letter.Read(fields, drawn.offer)
-	sent := html.FormSent{Letter: written, Back: drawn.wayBack(request)}
+	return postedLetter{outcome: server.outcome(request, written, problems), fields: fields, written: written, problems: problems}
+}
+
+// outcome is what came of a letter read: one filling the trap answered as sent and kept nowhere; one with problems
+// refused; any other handed to the inbox, and as the inbox answers.
+func (server *Server) outcome(request *http.Request, written letter.Letter, problems letter.Problems) letterOutcome {
 	switch {
 	case request.PostForm.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
-		return answeredLetter{outcome: letterSent, state: sent, problems: nil}
+		return letterSent
 	case len(problems) > 0:
-		return answeredLetter{outcome: letterRefused, state: html.FormRefused{Fields: fields, Problems: problems}, problems: problems}
+		return letterRefused
 	}
-	outcome := outcomeOf(server.letters.Take(request.Context(), written, server.clientOf(request)))
-	if outcome != letterSent {
-		return answeredLetter{outcome: outcome, state: html.FormNotSent{Fields: fields}, problems: nil}
-	}
-	return answeredLetter{outcome: outcome, state: sent, problems: nil}
+	return outcomeOf(server.letters.Take(request.Context(), written, server.clientOf(request)))
 }
 
-// outcomeOf is what came of a letter by the inbox's answer: sent where it is kept, past the rate where the inbox says
-// so, and not kept for any other fault.
+// outcomeOf is what came of a letter by the inbox's answer: sent where it is kept, past the rate or not kept as the
+// inbox says, and not kept for a fault it names no kind of.
 func outcomeOf(err error) letterOutcome {
 	if err == nil {
 		return letterSent
 	}
-	if failure, isFailure := errors.AsType[*inbox.Failure](err); isFailure && failure.Kind == inbox.TooMany {
+	failure, isFailure := errors.AsType[*inbox.Failure](err)
+	if !isFailure {
+		return letterNotKept
+	}
+	switch failure.Kind {
+	case inbox.TooMany:
 		return letterTooMany
+	case inbox.NotKept:
+		return letterNotKept
 	}
 	return letterNotKept
 }

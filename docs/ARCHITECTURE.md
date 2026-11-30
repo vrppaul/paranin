@@ -304,9 +304,14 @@ and web routes.
   beside the document by the one that made it (`compose.Headed`, `ComposedPost`,
   `FeedPost`), never reading it off the head. `Page.Kind` names an address and
   `Head.Kind` what the document holds; a test holds the two to one table of pairs.
-  The résumé's head holds a greeting before its title, a subtitle (the author's
-  title), a place (where the author lives), a description, the feeds a reader handed
-  the site's address finds, and the blog's latest posts. A project's holds its
+  The résumé's head holds a greeting before its title, the author's title as its
+  parts (their role), a place (where the author lives, the city as the profile
+  names it, each face wording it in its own words), a description, the feeds a
+  reader handed the site's address finds, and the blog's latest posts. The CV's
+  head (`HeadCV`, the owner's word for the CV) holds the role and the place
+  alone, as the sheet prints them under the name: the CV's own kind, so no
+  kind holds the greeting, the feeds and the latest posts it would leave empty.
+  It is a page of no address until one serves `cv.pdf`. A project's holds its
   tagline, a description and its project part (amended 2026-11-26, the owner's word):
   what gets the project, a repository typed as its address and the site's word for
   it, and each way to install it, the first under the site's word and each later one
@@ -620,10 +625,17 @@ and web routes.
   have to hold for every series; the manual's words in the document's
   head, which carries the frame's words into every head.
 - **Text inside a block** is a tree of spans, a closed set too: emphasis,
-  strong, a link, a highlight (`==result==`) and a note hold spans; text,
-  code and a gap (`[text]`, still to fill) are leaves. A gap may sit inside a
-  highlight, as the profile has it. The profile's marks and a post's markdown
-  become the same spans.
+  strong, a link, a highlight (`==result==`), a note and parts hold spans;
+  text, code and a gap (`[text]`, still to fill) are leaves. A gap may sit
+  inside a highlight, as the profile has it. The profile's marks and a post's
+  markdown become the same spans.
+- **Parts** are words that stand as wholes one after another (`Parts`, the
+  owner's word on the title, 2026-11-30): the author's title, what a project
+  is made of, what tells about it, a role's technologies. Each face writes
+  them with its own mark between two, by one routine of its own, and breaks
+  a line only after a mark, never opening one; inside a part only where it
+  is wider than its line, its mark kept on its last word. The mark is the
+  face's; plain text, a record's or a fault's, writes `PartMark`.
 - **A block of code is runs of kinds of word** (amended 2026-11-23): its
   text whole in runs, each one kind of a closed set, a keyword, a string, a
   number, a function's name, a type, a builtin, an operator, a variable, a

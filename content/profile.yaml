@@ -74,13 +74,27 @@ experience:
       start: 2024-01
       end: current
       bullets:
-        - "Owned [service] handling ==[N] requests/day=="
-        - "Cut [p95 latency] by ==[40%]== through [change]"
-        - "Brought AI agent tooling into the team's workflow: [what changed, measured]"
+        - Go-to person and main owner of the fintech part of Kiwi.com's largest monolith
+        - "Led a cross-team payments project end to end: my architecture, delivered ==on time==, monitored from day one"
+        - "On my own initiative, built a way for non-developers to disable payments during an outage in ==seconds, not 20 minutes=="
+        - "Lead the team's AI-assisted development: tooling, workshops, secure and restricted data access for agents; mentor juniors"
       description:
-        - "[the context: the team, the product, its scale]"
-        - "[what you built, and how]"
-        - "[what came of it, in numbers]"
+        - >-
+          I am the go-to person for the fintech part of Kiwi.com's largest monolith and for some of our other services,
+          and I own our fintech tooling: other teams come to me, many initiatives go through me, and other seniors
+          settle their questions with me.
+        - >-
+          The biggest project I led changed how a booking is paid, across the monolith and several other services. I
+          designed it to fit our stack without overbuilding, and planned it so we kept our dates. I coordinated and
+          built the changes in our fintech code and services, and linked the teams involved, working directly under
+          the director who sponsored it. From the first day, developers and the business each watched it on their own
+          dashboards.
+        - >-
+          During a provider's outage, customers kept trying payments that could not go through until a developer
+          turned them off by hand. Now the business side does it themselves, at once.
+        - >-
+          I look for what is worth improving and see it through, as with the rewrite of our legacy code. Every change
+          I ship comes with its metrics and alerts.
     - company: Twisto
       title: Backend Developer
       start: 2022-02
@@ -206,7 +220,7 @@ projects:
 skill_groups:
   - title: Languages
     skills:
-      - {name: Python, duration: 7y, sources: [Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
+      - {name: Python, duration: 7y, sources: [Kiwi.com, Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
       - {name: Kotlin, duration: 1y 7m, sources: [Blindspot Solutions]}
       - {name: Rust, duration: side, sources: [graph-rs]}
       - {name: SQL, duration: side, sources: [water-tracker]}
@@ -214,7 +228,15 @@ skill_groups:
   - title: Backend
     skills:
       - {name: Kubernetes, duration: 1y 6m, sources: [Seznam.cz]}
-      - {name: PostgreSQL, duration: side, sources: [water-tracker]}
+      - {name: FastAPI, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: asyncio, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: PostgreSQL, duration: "[how long]", sources: [Kiwi.com, water-tracker]}
+      - {name: Redis, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: BigQuery, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: Pub/Sub, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: Celery, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: Event sourcing, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: DDD, duration: "[how long]", sources: [Kiwi.com]}
       - {name: Docker, duration: side, sources: [padel-bot]}
   - title: AI and ML
     skills:

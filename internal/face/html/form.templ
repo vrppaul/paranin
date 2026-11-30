@@ -20,7 +20,7 @@ templ (writer PageWriter) writeDialog() {
 	<dialog id={ ownID(writeDialogID) } class="write" aria-labelledby={ ownID(writeTitleID) } data-part={ writePart }>
 		<h2 id={ ownID(writeTitleID) } class="write-title">{ writer.frame.Words.ContactTitle }</h2>
 		<div class="write-body">
-			<p class="write-command"><span class="write-prompt" aria-hidden="true">{ look.PromptMark }</span> { mailProgram } @mailParts(writer.frame.Form.To)</p>
+			<p class="write-command"><span class="write-prompt" aria-hidden="true">{ look.PromptMark }</span> { writer.frame.Form.Program } @mailParts(writer.frame.Form.To)</p>
 			@writer.askedForm(askedFill(true))
 			@writer.sentInDialog()
 		</div>
@@ -110,7 +110,7 @@ templ (writer PageWriter) answeredLine(question compose.Question) {
 // other as the answer it sets in.
 templ (writer PageWriter) letterLine(label, answer string) {
 	<span class="sent-mark" aria-hidden="true" data-part={ answeredMarkPart } hidden?={ answer == "" }>{ look.DoneMark }</span>
-	<span class="sent-mark sent-skipped" aria-hidden="true" data-part={ skippedMarkPart } hidden?={ answer != "" }>{ skippedMark }</span>
+	<span class="sent-mark sent-skipped" aria-hidden="true" data-part={ skippedMarkPart } hidden?={ answer != "" }>{ look.SkippedMark }</span>
 	<span class="sent-label">{ label }</span>
 	<span class="sent-answer" data-part={ answerPart } hidden?={ answer == "" }>{ answer }</span>
 	<span class="sent-answer sent-skipped" data-part={ skippedWordPart } hidden?={ answer != "" }>{ writer.frame.Words.FormSkipped }</span>
@@ -129,7 +129,7 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 		</label>
 		@questionHint(question)
 		<div class="question-line">
-			<span class="question-line-mark" aria-hidden="true">{ lineMark }</span>
+			<span class="question-line-mark" aria-hidden="true">{ look.TypedMark }</span>
 			<input
 				class="question-input"
 				id={ fieldID(question.Field) }
@@ -248,7 +248,7 @@ templ radio(question compose.Question, field letter.Field, choice compose.Choice
 // asked is a question as the form asks it: ? in the accent, the question bold, and `optional` after it where a letter
 // may lack its field.
 templ (writer PageWriter) asked(question compose.Question) {
-	<span class="question-mark" aria-hidden="true">{ askedMark }</span>
+	<span class="question-mark" aria-hidden="true">{ look.AskedMark }</span>
 	@text(question.Ask)
 	if !letter.IsRequired(question.Field) {
 		@text(optionalSpace)

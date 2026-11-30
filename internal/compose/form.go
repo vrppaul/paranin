@@ -72,6 +72,8 @@ type Question struct {
 
 // Form is what a face asks a hirer, as the profile and the letter make it. The words round it are the frame's.
 type Form struct {
+	// Program is the program a terminal writes a letter with, which the form's window runs on To, as mail(1)
+	Program string
 	// To is the author's mail, where a letter goes
 	To document.Mail
 	// Questions are in the order the letter reads its fields
@@ -161,8 +163,11 @@ func formOf(profile content.Profile, siteWords words.Words) Form {
 		said := notSentPhrase(siteWords, reason)
 		notSent = append(notSent, NotSentWords{Reason: reason, Words: spansAround(said, document.Mail{Address: mail}, mail)})
 	}
-	return Form{To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer}
+	return Form{Program: mailProgram, To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer}
 }
+
+// The program the form's window runs to write a letter
+const mailProgram = "mail"
 
 // notSentPhrase is what a letter not taken for a reason says, in a language's words.
 func notSentPhrase(siteWords words.Words, reason letter.NotTaken) words.Phrase {

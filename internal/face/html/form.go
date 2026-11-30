@@ -76,16 +76,6 @@ const (
 	sendHint   = "send"
 )
 
-// The form as a terminal program asks (DESIGN.md, Form): the program the window runs to write the letter, the mark
-// before a question asked, the mark before a line typed, and the mark of a question skipped where a letter sent lists
-// its lines, whose questions answered stand after the tick
-const (
-	mailProgram = "mail"
-	askedMark   = "?"
-	lineMark    = "›"
-	skippedMark = "–"
-)
-
 // How a question's parts are named, each an id of the page's own (ownID): its input `write-mail`, its hint
 // `write-mail-hint`, and the words of a problem `write-mail-missing`
 const (

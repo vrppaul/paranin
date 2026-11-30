@@ -6,7 +6,9 @@ package look
 // arrow before what a version of a post says under its day: an older version's way to the newer, a translation older
 // than its original's way to the original; the dot before the word in a widget's edge that says it runs; and the
 // marks of the line that folds a role's description, where a point has its dash (DESIGN.md, Position): while the
-// description is shut, and while it stands open
+// description is shut, and while it stands open; and the marks of the form, as a program in a terminal asks (DESIGN.md,
+// Form): before a question asked, before the line its answer is typed on, and of a question skipped where a letter
+// lists its lines
 const (
 	DoneMark        = "✓"
 	PointMark       = "-"
@@ -16,4 +18,7 @@ const (
 	LiveMark        = "●"
 	FoldShutMark    = "+"
 	FoldOpenMark    = "−"
+	AskedMark       = "?"
+	TypedMark       = "›"
+	SkippedMark     = "–"
 )

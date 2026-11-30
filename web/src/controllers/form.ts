@@ -216,10 +216,10 @@ class FormAsking {
     this.move(nextOf(this.parts.questions, this.asking, this.answers()));
   }
 
-  /** What the reader has answered: each question whose every field holds a value, and whether the salary is asked. */
-  private answers(): Answers<DrawnQuestion> {
+  /** What the reader has answered, as the form's fields hold it now or as a caller read them: each question whose every
+   * field holds a value, and whether the salary is asked. */
+  private answers(filled = new FormData(this.parts.form)): Answers<DrawnQuestion> {
     const { form, questions } = this.parts;
-    const filled = new FormData(form);
     const answered = questions.filter((question) => question.fields.every((field) => textOf(filled, field) !== ""));
     return { answered: new Set(answered), salaryAsked: form.querySelector(SALARY_ASKED) !== null };
   }
@@ -229,7 +229,8 @@ class FormAsking {
    * place of the foot. */
   private render(): void {
     const { form, questions, foot, skip, next, nextWords, sent, sentMail } = this.parts;
-    const answers = this.answers();
+    const filled = new FormData(form);
+    const answers = this.answers(filled);
     const isSent = this.stage === "sent";
     const lines = isSent
       ? questions.filter((question) => isAsked(question, answers))
@@ -246,7 +247,7 @@ class FormAsking {
     foot.hidden = isSent;
     form.inert = isSent;
     sent.hidden = !isSent;
-    sentMail.textContent = textOf(new FormData(form), sentMail.dataset["field"] ?? "");
+    sentMail.textContent = textOf(filled, sentMail.dataset["field"] ?? "");
   }
 
   /** Does what a press on Next or Skip, or on a question's line, comes to while the form asks; nothing while its letter

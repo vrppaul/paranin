@@ -538,6 +538,10 @@ func (writer markdownWriter) spans(spans []document.Span) string {
 			builder.WriteString(link(writer.spans(typed.Spans), linkAddress(writer.site.Address(typed.Target, routes.FormatMarkdown))))
 		case document.Note:
 			builder.WriteString(noteReference(typed.Number))
+		case document.KnownMonth:
+			builder.WriteString(writer.text(monthText(typed)))
+		case document.StatusMark:
+			// the words after the mark say the status
 		}
 	}
 	return builder.String()

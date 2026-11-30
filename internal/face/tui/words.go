@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
@@ -80,6 +81,10 @@ const (
 	kindLookMark
 	// kindLiveMark is the dot in a widget's edge that says it runs
 	kindLiveMark
+	// kindStatusOpen is the dot before the author's status while he is open to offers, and kindStatusClosed the ring
+	// before it while he is not looking
+	kindStatusOpen
+	kindStatusClosed
 	// kindButton is the primary button's words, padded, which stand on the accent as the page's primary button
 	kindButton
 	// kindQuietButton is a quiet button's words, padded, on the quiet ground, as the form's Skip and Close; and
@@ -269,8 +274,27 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			cited := form
 			cited.kind, cited.cites = kindLabel, typed.Number
 			reader.keep(raised(typed.Number), cited)
+		case document.KnownMonth:
+			reader.letters(monthText(typed), form)
+		case document.StatusMark:
+			marked := form
+			glyph, shown := statusMark(typed)
+			marked.kind = shown
+			// the mark is a word of its own, a space apart from the words that say the status
+			reader.end()
+			reader.keep(glyph, marked)
+			reader.end()
 		}
 	}
+}
+
+// statusMark is the mark the author's status opens with, and its kind: a dot while he is open to offers, a ring while
+// he is not looking.
+func statusMark(mark document.StatusMark) (string, kind) {
+	if mark.Open {
+		return look.StatusOpenMark, kindStatusOpen
+	}
+	return look.StatusClosedMark, kindStatusClosed
 }
 
 // raised is a number in raised digits, as a note's number stands after the word that cites it.

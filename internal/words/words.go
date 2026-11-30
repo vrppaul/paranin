@@ -50,6 +50,12 @@ type Words struct {
 	BasedIn       Phrase `yaml:"based_in"`
 	ReadMore      Phrase `yaml:"read_more"`
 	Hide          string `yaml:"hide"`
+	// The author's status: its label, what it says while he is not looking and while he is, and the month he is free
+	// from, after the work he looks for
+	Status        string `yaml:"status"`
+	NotLooking    string `yaml:"not_looking"`
+	OpenToOffers  string `yaml:"open_to_offers"`
+	AvailableFrom Phrase `yaml:"available_from"`
 
 	// The frame round every page.
 	DarkTheme     string `yaml:"dark_theme"`

@@ -15,15 +15,16 @@ const (
 
 // Profile is the résumé: who, what they did and made, what they can do, and how to reach them.
 type Profile struct {
-	Site        Site         `yaml:"site"`
-	Person      Person       `yaml:"person"`
-	Summary     string       `yaml:"summary"`
-	Facts       []Fact       `yaml:"facts"`
-	Experience  Experience   `yaml:"experience"`
-	Projects    Projects     `yaml:"projects"`
-	SkillGroups []SkillGroup `yaml:"skill_groups"`
-	Languages   []Language   `yaml:"languages"`
-	Contact     Contact      `yaml:"contact"`
+	Site         Site         `yaml:"site"`
+	Person       Person       `yaml:"person"`
+	Summary      string       `yaml:"summary"`
+	Availability Availability `yaml:"availability"`
+	Facts        []Fact       `yaml:"facts"`
+	Experience   Experience   `yaml:"experience"`
+	Projects     Projects     `yaml:"projects"`
+	SkillGroups  []SkillGroup `yaml:"skill_groups"`
+	Languages    []Language   `yaml:"languages"`
+	Contact      Contact      `yaml:"contact"`
 }
 
 // Site is where the résumé is found: its address, with no slash at the end, and the host a terminal reaches it at over
@@ -61,6 +62,14 @@ type SocialLink struct {
 	Label string `yaml:"label"`
 	URL   string `yaml:"url"`
 	Text  string `yaml:"text"`
+}
+
+// Availability is whether the author is open to offers, as a chat's status says it: open, with the work he looks for,
+// prose, and the month he is free from; or not looking, which names neither.
+type Availability struct {
+	Open       bool   `yaml:"open"`
+	LookingFor string `yaml:"looking_for"`
+	From       Month  `yaml:"from"`
 }
 
 // Fact is a label and a value.

@@ -56,12 +56,8 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// How a known month is written: as a reader reads it, and as a time's datetime holds it. Each face writes a month
-// its own way (ADR-0003); the text faces write theirs as this one does, by choice, not by one rule
-const (
-	monthLayout        = "01/2006"
-	machineMonthLayout = "2006-01"
-)
+// How a time's datetime holds a known month, beside the month as a reader reads it (document.MonthLayout)
+const machineMonthLayout = "2006-01"
 
 // The kinds of thing Open Graph says a page is: a post an article, every other page a website. The résumé could be a
 // profile, which asks for the person's names in fields of its own; until a page needs that, a website serves it

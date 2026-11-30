@@ -12,6 +12,7 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // Every fact of the profile a person reads reaches the résumé, as a phrase of its own: a face that shows every
@@ -26,9 +27,10 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 		{name: "the title", want: "Software Engineer"},
 		{name: "where the author works from", want: "remote across Europe"},
 		{name: "the summary", want: "Writes software for people who read it."},
-		{name: "a fact's label", want: "available"},
+		{name: "a fact's label", want: "focus"},
 		{name: "a fact's value", want: "5 years"},
-		{name: "a gap", want: "[notice period]"},
+		{name: "a gap", want: "[what came of it, in numbers]"},
+		{name: "the work the author looks for", want: "work on a "},
 		{name: "the mail address", want: "mira@example.test"},
 		{name: "a profile's label", want: "GitHub"},
 		{name: "a profile's address as written", want: "github.test/mira"},
@@ -76,6 +78,62 @@ func TestTheAboutSectionHoldsTheSummaryTheFactsAndTheWays(test *testing.T) {
 	}
 	if ways := as[document.Facts](test, about[len(about)-1]).Kind; ways != document.FactsWays {
 		test.Errorf("the about section's last facts are of kind %d, want the ways' kind, %d", ways, document.FactsWays)
+	}
+}
+
+// The author's status leads the about section's facts, before the profile's own, under the site's word for it: a dot
+// and the site's words for being open, then the work looked for and the month he is free from, as a month a face
+// writes; or a ring and the site's words for not looking alone.
+func TestTheStatusLeadsTheFacts(test *testing.T) {
+	// the work the fixture's author looks for, its marks gone, and the month he is free from
+	const fixtureLookingFor = "work on a small team"
+	freeFrom := document.KnownMonth{Start: firstMoment(2027, time.March)}
+	open := fixtures.LoadedContent(test).Profile.Availability
+	cases := []struct {
+		name         string
+		availability content.Availability
+		wantMark     document.StatusMark
+		// the words the value holds, the site's of its own and what the profile hands in
+		wantWords func(siteWords words.Words) []string
+		wantMonth bool
+	}{
+		{
+			name: "open to offers", availability: open,
+			wantMark:  document.StatusMark{Open: true},
+			wantWords: func(siteWords words.Words) []string { return []string{siteWords.OpenToOffers, fixtureLookingFor} },
+			wantMonth: true,
+		},
+		{
+			name: "not looking", availability: content.Availability{Open: false, LookingFor: "", From: content.Month{}},
+			wantMark:  document.StatusMark{Open: false},
+			wantWords: func(siteWords words.Words) []string { return []string{siteWords.NotLooking} },
+			wantMonth: false,
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			snapshot := fixtures.LoadedContent(test)
+			snapshot.Profile.Availability = testCase.availability
+			siteWords := snapshot.Own.Words
+			about := sectionTitled(test, Resume(snapshot, nil, nil), siteWords.About)
+			facts := as[document.Facts](test, about.Blocks[1]).List
+			if len(facts) != len(snapshot.Profile.Facts)+1 || facts[0].Label != siteWords.Status || facts[1].Label != snapshot.Profile.Facts[0].Label {
+				test.Fatalf("the facts are %+v, want the status under %q, then the profile's", facts, siteWords.Status)
+			}
+			status := facts[0].Value
+			if len(status) == 0 || status[0] != testCase.wantMark {
+				test.Errorf("the status = %+v, want it to open with %+v", status, testCase.wantMark)
+			}
+			text := document.PlainText(status)
+			for _, want := range testCase.wantWords(siteWords) {
+				if !strings.Contains(text, want) {
+					test.Errorf("the status reads %q, want %q in it", text, want)
+				}
+			}
+			if holds := slices.Contains(status, document.Span(freeFrom)); holds != testCase.wantMonth {
+				test.Errorf("the status = %+v holds the month %+v: %t, want %t", status, freeFrom, holds, testCase.wantMonth)
+			}
+		})
 	}
 }
 

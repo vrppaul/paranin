@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/vrppaul/paranin/internal/document"
 )
 
 // A terminal far wider than the widest page: a long value still wraps on the page, and the command line shows what it
@@ -12,13 +14,17 @@ const wideWidth = 160
 
 // y copies the value of the fact on the line the search found, whole, to the reader's clipboard over OSC 52; a link in
 // a fact's value gives the value, as its line shows it, any other link found its address, and a value wrapped over
-// lines is copied whole from any of them. On a project's
+// lines is copied whole from any of them; the status gives its words, without the mark before them. On a project's
 // page a command in its box is copied without the box's edges and the prompt's mark, and the repository's owner and
 // name give its address; a line of a post's code gives the block whole, without its frame.
 func TestYankCopiesTheValueOnTheLineFound(test *testing.T) {
 	resume := fixtureModel(test, wideWidth, commonHeight)
 	project := commanded(test, fixtureModel(test, wideWidth, commonHeight), "e tidy-tool")
 	post := openedModel(test, "blog/1", wideWidth, commonHeight)
+	status := document.Fact{Label: "status", Value: []document.Span{document.StatusMark{Open: false}, document.Text{Text: "not looking"}}}
+	statusBrief := handResume(test, "home", wideWidth, commonHeight, document.Section{
+		Title: textOf("About"), Name: "", Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{status}}},
+	})
 	cases := []struct {
 		name  string
 		model Model
@@ -28,6 +34,7 @@ func TestYankCopiesTheValueOnTheLineFound(test *testing.T) {
 		{name: "the mail, a fact's value", model: resume, query: "mira@", value: "mira@example.test"},
 		{name: "a profile's link, which gives its address", model: resume, query: "GitHub", value: "https://github.test/mira"},
 		{name: "the ssh command in its box", model: resume, query: "ssh ex", value: "ssh example.test"},
+		{name: "the status, its words without its mark", model: statusBrief, query: "not look", value: "not looking"},
 		{
 			name: "a value from its second line", model: resume, query: "next",
 			value: "Small tools for people who live in the terminal, written to last and to be read by whoever comes next",

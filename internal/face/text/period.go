@@ -6,11 +6,9 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// Months and days are written in digits (the day as ISO 8601), so no language's month names are needed.
-const (
-	monthLayout = "01/2006"
-	dayLayout   = time.DateOnly
-)
+// Days are written in digits, as ISO 8601 writes them, as months are (document.MonthLayout), so no language's month
+// names are needed.
+const dayLayout = time.DateOnly
 
 // versionText writes the day the version read came out, or the site's word for a draft; blank on a page with no
 // version.
@@ -65,7 +63,7 @@ func periodText(period document.Period) string {
 func monthText(month document.Month) string {
 	switch typed := month.(type) {
 	case document.KnownMonth:
-		return typed.Start.Format(monthLayout)
+		return typed.Start.Format(document.MonthLayout)
 	case document.CurrentMonth:
 		return typed.Text
 	}

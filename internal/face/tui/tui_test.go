@@ -76,11 +76,11 @@ func TestABriefTallerThanTheNameStandsWhole(test *testing.T) {
 	}
 }
 
-// The first tab briefs the reader with the first three facts the first section holds, and holds nothing more of it:
-// the blocks beside the facts and the facts after the third stand on no tab.
-func TestTheFirstTabBriefsTheFirstThreeFactsAlone(test *testing.T) {
+// The first tab briefs the reader with the first four facts the first section holds, and holds nothing more of it:
+// the blocks beside the facts and the facts after the fourth stand on no tab.
+func TestTheFirstTabBriefsTheFirstFourFactsAlone(test *testing.T) {
 	facts := []document.Fact{}
-	for _, label := range []string{"first", "second", "third", "fourth"} {
+	for _, label := range []string{"first", "second", "third", "fourth", "fifth"} {
 		facts = append(facts, document.Fact{Label: label, Value: textOf(label + " value")})
 	}
 	section := document.Section{Title: textOf("Facts"), Blocks: []document.Block{
@@ -89,12 +89,12 @@ func TestTheFirstTabBriefsTheFirstThreeFactsAlone(test *testing.T) {
 		document.Paragraph{Spans: textOf("said after")},
 	}}
 	page := aboveTheFooter(screenOf(test, handResume(test, "home", commonWidth, tallHeight, section)))
-	for _, want := range []string{"first value", "second value", "third value"} {
+	for _, want := range []string{"first value", "second value", "third value", "fourth value"} {
 		if !strings.Contains(page, want) {
 			test.Errorf("the first tab =\n%s\nholds no %q", page, want)
 		}
 	}
-	for _, unwanted := range []string{"fourth value", "said before", "said after"} {
+	for _, unwanted := range []string{"fifth value", "said before", "said after"} {
 		if strings.Contains(page, unwanted) {
 			test.Errorf("the first tab =\n%s\nholds %q", page, unwanted)
 		}

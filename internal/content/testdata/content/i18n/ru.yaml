@@ -31,6 +31,10 @@ write_to: Написать мне
 play: смотреть
 read_more: "подробнее о работе в {}"
 hide: скрыть
+status: статус
+not_looking: сейчас не ищу работу
+open_to_offers: открыт к предложениям
+available_from: "с {}"
 ssh_gives: Резюме как приложение в терминале.
 ssh_post_gives: Этот пост в терминале.
 ssh_blog_gives: Блог в терминале.

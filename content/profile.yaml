@@ -11,8 +11,9 @@
 #   [text]    a gap still to fill; the site shows it faint
 #   `text`    code, shown as written: no mark is read inside it
 #
-# The first three facts brief the reader beside the name on the page's first screen and in the terminal, so the ones a
-# reader should see first come first; the summary and the rest stand in the markdown and the manual.
+# The status, then the first three facts, brief the reader beside the name on the page's first screen and in the
+# terminal, so the facts a reader should see first come first; the summary and the rest stand in the markdown and the
+# manual.
 
 site:
   base_url: https://paran.in
@@ -49,13 +50,16 @@ summary: >-
   projects end to end across teams, from architecture to production monitoring.
   After work I build open-source tools for AI coding agents.
 
+# Whether he is open to offers, the status the brief opens with: `open: true` names the work he looks for, in prose,
+# and the month he is free from, YYYY-MM; `open: false` says he is not looking, and names neither.
+availability:
+  open: false
+
 facts:
   - {label: experience, value: 7+ years}
   - {label: stack, value: Python · AI agents · PostgreSQL · GCP}
   - {label: languages, value: "English, Czech, Russian"}
   - {label: now, value: "Kiwi.com, since 2024"}
-  - {label: looking for, value: "[later]"}
-  - {label: available, value: "[notice period]"}
   - {label: open source, value: 3 tools for AI coding agents}
 
 # The experience's line is the one thing a reader should keep; it puts forward skills by their names in skill_groups.

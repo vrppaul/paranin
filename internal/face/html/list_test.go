@@ -374,27 +374,6 @@ func listWaysOf(root *xhtml.Node) []listWay {
 	return ways
 }
 
-// listReadText is the text an element holds as a screen reader reads it: all but what it is told to skip.
-func listReadText(element *xhtml.Node) string {
-	var text strings.Builder
-	for node := range element.Descendants() {
-		if node.Type == xhtml.TextNode && !listSkippedByReader(node) {
-			text.WriteString(node.Data)
-		}
-	}
-	return text.String()
-}
-
-// listSkippedByReader is whether a screen reader skips a node, as it does all an element hidden from it holds.
-func listSkippedByReader(node *xhtml.Node) bool {
-	for ancestor := range node.Ancestors() {
-		if attributeOf(ancestor, hiddenAttribute) == hiddenToReader {
-			return true
-		}
-	}
-	return false
-}
-
 // A head's filters stand in their order, the list's and a post's alike, each read by a screen reader as its tag's word
 // alone: each a link to where it leads; the filter shown current, named to a screen reader as the way to the whole
 // list; and a filter that leads nowhere, as a tag of a post the lists name nowhere, as words.
@@ -438,7 +417,7 @@ func TestAHeadsFiltersLeadWhereTheyLead(test *testing.T) {
 			}
 			read := []string{}
 			for _, filter := range listChildrenNamed(filters, listItemTag) {
-				read = append(read, listReadText(filter))
+				read = append(read, readText(filter))
 			}
 			if !slices.Equal(read, testCase.read) {
 				test.Errorf("a screen reader reads the filters as %q, want %q", read, testCase.read)

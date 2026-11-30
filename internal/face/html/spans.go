@@ -39,6 +39,10 @@ func (writer spanWriter) span(span document.Span) templ.Component {
 	case document.Note:
 		// a note's words stand beside the line or at the end; where a line cites it, its number
 		return citation(typed.Number)
+	case document.KnownMonth:
+		return knownMonth(typed.Start)
+	case document.StatusMark:
+		return statusMark(typed)
 	}
 	return templ.NopComponent
 }

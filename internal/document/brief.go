@@ -5,11 +5,11 @@ import (
 	"slices"
 )
 
-// The most facts a brief holds (DESIGN.md, Facts): the first the first section's details list, in the order the
-// profile writes them, which is the author's choice
-const briefFacts = 3
+// The most facts a brief holds, from the start of the first section's details list (DESIGN.md, Facts): the author's
+// status, which leads the list, then the profile's first three, in its order, which is the author's choice
+const briefFacts = 4
 
-// Briefed is a document's sections read for the brief a résumé opens with: the brief, the first three of the first
+// Briefed is a document's sections read for the brief a résumé opens with: the brief, the first four of the first
 // details the first section holds; that section's title; the sections after it; the ways to reach the author, the mail
 // first, which heads the brief, the ways after it standing in the résumé's head; and the roles the sections hold, in
 // order, which CareerOf lays on a line. What else the first section holds stands on no tab, the brief standing for it.

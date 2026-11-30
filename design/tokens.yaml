@@ -520,6 +520,9 @@ lengths:
   - name: underline_hover
     about: how thick a link's underline is under the pointer, two hairlines, and the line under the letters typed on the command line's menu and under a search's matches
     rem: 0.125
+  - name: status_ring
+    about: how thick the ring before a status not looking is drawn round the dot's letter, a share of the text's size, as the drawn marks' stroke is 1.5 of their 16 units
+    em: 0.09375
 
 times:
   - name: blink

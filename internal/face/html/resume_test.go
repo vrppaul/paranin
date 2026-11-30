@@ -37,16 +37,16 @@ const (
 	fixtureMailAddress = "mailto:" + fixtureMail
 )
 
-// The résumé's first screen briefs the reader with the first three facts its first section holds, in their order, and
-// stands alone: what else that section holds, the facts after the third among it, stands on no page.
-func TestTheFirstScreenBriefsTheFirstThreeFactsAlone(test *testing.T) {
+// The résumé's first screen briefs the reader with the first four facts its first section holds, in their order, and
+// stands alone: what else that section holds, the facts after the fourth among it, stands on no page.
+func TestTheFirstScreenBriefsTheFirstFourFactsAlone(test *testing.T) {
 	const (
 		// the words of the first section's paragraphs, before its facts and after them
 		paragraphBefore = "a paragraph before the facts"
 		paragraphAfter  = "a paragraph after the facts"
 	)
 	facts := []document.Fact{}
-	for _, label := range []string{"first", "second", "third", "fourth"} {
+	for _, label := range []string{"first", "second", "third", "fourth", "fifth"} {
 		facts = append(facts, document.Fact{Label: label, Value: textOf(label + " value")})
 	}
 	about := document.Section{
@@ -59,19 +59,47 @@ func TestTheFirstScreenBriefsTheFirstThreeFactsAlone(test *testing.T) {
 		},
 	}
 	main := mainOf(test, fixtureWriter(test).Page(resumeOf(about), blankPerson(), ""))
-	wantLabels := []string{"first", "second", "third"}
+	wantLabels := []string{"first", "second", "third", "fourth"}
 	if labels := textsOf(elementsNamed(main, factLabelTag)); !slices.Equal(labels, wantLabels) {
 		test.Errorf("the first screen briefs the facts %q, want %q", labels, wantLabels)
 	}
-	wantValues := []string{"first value", "second value", "third value"}
+	wantValues := []string{"first value", "second value", "third value", "fourth value"}
 	if values := textsOf(elementsNamed(main, factValueTag)); !slices.Equal(values, wantValues) {
 		test.Errorf("the first screen briefs the values %q, want %q", values, wantValues)
 	}
 	shown := textContent(main)
-	for _, unwanted := range []string{"fourth value", paragraphBefore, paragraphAfter} {
+	for _, unwanted := range []string{"fifth value", paragraphBefore, paragraphAfter} {
 		if strings.Contains(shown, unwanted) {
 			test.Errorf("the first screen shows %q, want no %q in it", shown, unwanted)
 		}
+	}
+}
+
+// The status's mark stands before its words in either state, and a screen reader skips it: the words alone say the
+// status.
+func TestAScreenReaderReadsTheStatusByItsWordsAlone(test *testing.T) {
+	// the words a status says, which a screen reader reads whole
+	const statusWords = "not looking"
+	cases := []struct {
+		name string
+		mark document.StatusMark
+	}{
+		{name: "open to offers", mark: document.StatusMark{Open: true}},
+		{name: "not looking", mark: document.StatusMark{Open: false}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			status := document.Fact{Label: "status", Value: []document.Span{testCase.mark, document.Text{Text: statusWords}}}
+			about := document.Section{Title: textOf("About"), Name: "", Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{status}}}}
+			value := soleElement(test, elementsNamed(mainOf(test, fixtureWriter(test).Page(resumeOf(about), blankPerson(), "")), factValueTag), "the status's value")
+			hidden := elementsWhere(value, func(node *xhtml.Node) bool { return attributeOf(node, hiddenAttribute) == hiddenToReader })
+			if len(hidden) != 1 || textContent(hidden[0]) == "" {
+				test.Errorf("the status's value hides %d parts from a screen reader, want one, its mark", len(hidden))
+			}
+			if read := strings.TrimSpace(readText(value)); read != statusWords {
+				test.Errorf("a screen reader reads the status as %q, want %q", read, statusWords)
+			}
+		})
 	}
 }
 
@@ -271,7 +299,7 @@ func TestAnExperienceEndsWithTheContactAloneWhereNothingElseIs(test *testing.T) 
 }
 
 // The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact or a point that
-// is only a gap still to fill is left out, on the first screen, which briefs the reader with those of the first three
+// is only a gap still to fill is left out, on the first screen, which briefs the reader with those of the first four
 // facts written, in a tab, and in another page's opening; a gap among written words stays.
 func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 	about := document.Section{
@@ -282,6 +310,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 			{Label: "later", Value: []document.Span{document.Gap{Text: "[later]"}}},
 			{Label: "where", Value: []document.Span{document.Text{Text: "Prague · "}, document.Gap{Text: "[remote?]"}}},
 			{Label: "fourth", Value: textOf("fourth value")},
+			{Label: "fifth", Value: textOf("fifth value")},
 		}}},
 	}
 	role := roleOf("Northwind", monthOf(2023, time.April), document.CurrentMonth{Text: "present"})
@@ -301,8 +330,8 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		lacks []string
 	}{
 		{
-			name: "the brief, those of the first three facts written", page: firstScreen,
-			holds: []string{"first value", "Prague", "[remote?]"}, lacks: []string{"[later]", "fourth value"},
+			name: "the brief, those of the first four facts written", page: firstScreen,
+			holds: []string{"first value", "Prague", "[remote?]", "fourth value"}, lacks: []string{"[later]", "fifth value"},
 		},
 		{
 			name: "a point with a gap among its words, and none that is only one", page: workTab,
@@ -310,7 +339,7 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		},
 		{
 			name: "another page's opening, its facts written", page: projectOpening,
-			holds: []string{"first value", "fourth value"}, lacks: []string{"[later]"},
+			holds: []string{"first value", "fifth value"}, lacks: []string{"[later]"},
 		},
 	}
 	for _, testCase := range cases {

@@ -1136,7 +1136,7 @@ templ gap(text string) {
 
 // knownMonth is a month of a year as a time: as a reader reads it, and as a machine does.
 templ knownMonth(start time.Time) {
-	<time datetime={ start.Format(machineMonthLayout) }>{ start.Format(monthLayout) }</time>
+	<time datetime={ start.Format(machineMonthLayout) }>{ start.Format(document.MonthLayout) }</time>
 }
 
 // resumeSection is a section of the résumé (DESIGN.md, Frame and Section): its heading on a row of its own, and its

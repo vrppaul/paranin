@@ -21,6 +21,10 @@ type Month interface {
 	month()
 }
 
+// MonthLayout is how every face writes a known month for a reader, its number and its year (DESIGN.md, Content); a
+// face that sets a month apart from words, as the TUI's career line sets years, lays it out its own way.
+const MonthLayout = "01/2006"
+
 // KnownMonth is a month of a year, by its first moment.
 type KnownMonth struct {
 	Start time.Time

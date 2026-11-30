@@ -853,6 +853,10 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 			reader.keep(numberMark(typed.Number))
 		case document.Link:
 			writer.readLink(reader, typed)
+		case document.KnownMonth:
+			reader.read(monthText(typed))
+		case document.StatusMark:
+			// the words after the mark say the status
 		}
 	}
 }

@@ -363,18 +363,20 @@ and web routes.
   the block font where the page has room for it and the font draws every
   letter of it, so a search finds the name only where it reads as text;
   the résumé's first section, where it holds facts, taken into the first
-  tab, which its title names, its first three facts as a brief beside
-  the name and nothing else of it; and the first way to reach the
+  tab, which its title names, its first four facts as a brief beside
+  the name, the author's status and the profile's first three, and
+  nothing else of it; and the first way to reach the
   author, the mail, at the brief's head without its label, the other ways
   after its facts. Under them a career's line lays out the roles, the
   entries in any of its top-level sections, then the lead, and the blog's
-  latest posts close the tab. The brief is the first three of the first
-  section's first details, and the ways the first facts of their kind,
+  latest posts close the tab. The brief is the first four of the first
+  section's first details, the status `compose` sets first among them, and the ways the first facts of their kind,
   each found by its kind (amended 2026-11-26, the owner's word). The
   page's first screen opens from the same reading, which
   `document.BriefOf` makes for both faces: beside the name the mail, the
-  title, the place and the first three facts in the profile's order, the
-  author's choice of which come first. Nothing of the first section
+  title, the place, the status and the first three facts in the
+  profile's order, the author's choice of which come first (the status,
+  the owner's word, 2026-11-30). Nothing of the first section
   stands under the first screen; the blog's latest posts close it, a hint
   of the blog the résumé's head carries and the text faces leave out
   (amended 2026-11-26, the owner's word, `DESIGN.md` Pages, Facts and

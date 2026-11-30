@@ -76,13 +76,13 @@ func written(spans []Span) bool {
 	return slices.ContainsFunc(spans, spanWritten)
 }
 
-// spanWritten is whether a span holds a word the author wrote: text that is more than spaces, code, or a mark round
-// such a span; a gap is still to write.
+// spanWritten is whether a span holds a word the author wrote: text that is more than spaces, code, a month, or a mark
+// round such a span; a gap is still to write, and the status's mark is the site's.
 func spanWritten(span Span) bool {
 	switch typed := span.(type) {
 	case Text:
 		return strings.TrimSpace(typed.Text) != ""
-	case Code:
+	case Code, KnownMonth:
 		return true
 	case Parts:
 		return slices.ContainsFunc(typed.List, written)
@@ -96,7 +96,7 @@ func spanWritten(span Span) bool {
 		return written(typed.Spans)
 	case Note:
 		return written(typed.Spans)
-	case Gap:
+	case Gap, StatusMark:
 	}
 	return false
 }

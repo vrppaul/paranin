@@ -183,6 +183,32 @@ func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 	}
 }
 
+// A text format writes the status by its words alone: a fact whose value opens with the status's mark reads, in each
+// format, as the same fact with no mark.
+func TestATextFormatWritesTheStatusByItsWords(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	site, siteWords := fixtures.Site(snapshot), ownWords(test)
+	statusWords := document.Text{Text: "not looking"}
+	for _, written := range formats() {
+		for _, mark := range []document.StatusMark{{Open: true}, {Open: false}} {
+			marked := statusPage(document.Fact{Label: "status", Value: []document.Span{mark, statusWords}})
+			unmarked := statusPage(document.Fact{Label: "status", Value: []document.Span{statusWords}})
+			if got, want := written.write(marked, site, siteWords), written.write(unmarked, site, siteWords); got != want {
+				test.Errorf("the %v of a status marked %+v =\n%s\nwant it as with no mark:\n%s", written.format, mark, got, want)
+			}
+		}
+	}
+}
+
+// statusPage is a résumé whose one section holds a fact.
+func statusPage(fact document.Fact) document.Document {
+	about := document.Section{
+		Title: []document.Span{document.Text{Text: "About"}}, Name: "",
+		Blocks: []document.Block{document.Facts{Kind: document.FactsDetails, List: []document.Fact{fact}}},
+	}
+	return document.Document{Head: fixtures.HeadOf(document.PageOf(document.PageResume), nil), Blocks: []document.Block{about}}
+}
+
 // Every phrase of the index reaches llms.txt, the markdown it is served as: an agent reads every page the index
 // lists, by its title and its line.
 func TestEveryPhraseOfTheIndexReachesItsMarkdown(test *testing.T) {

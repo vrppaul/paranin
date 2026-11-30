@@ -3,7 +3,7 @@ package document
 import "strings"
 
 // Span is one kind of text inside a block. A highlight, emphasis, strong text, a link and a note hold spans; text,
-// code and a gap are leaves.
+// code, a gap, a known month and the status's mark are leaves.
 //
 //sumtype:decl
 type Span interface {
@@ -64,18 +64,30 @@ type Parts struct {
 // PartMark is the site's mark between two parts as plain text writes it, where a face that sets a line writes its own.
 const PartMark = " · "
 
-func (Text) span()      {}
-func (Code) span()      {}
-func (Gap) span()       {}
-func (Parts) span()     {}
-func (Highlight) span() {}
-func (Emphasis) span()  {}
-func (Strong) span()    {}
-func (Link) span()      {}
-func (Note) span()      {}
+// StatusMark is the mark before the author's status, a dot while he is open to offers and a ring while he is not
+// looking, as a chat's status shows; the words after it say the same, so a face that draws no mark writes nothing.
+type StatusMark struct {
+	Open bool
+}
+
+func (Text) span()       {}
+func (Code) span()       {}
+func (Gap) span()        {}
+func (Parts) span()      {}
+func (Highlight) span()  {}
+func (Emphasis) span()   {}
+func (Strong) span()     {}
+func (Link) span()       {}
+func (Note) span()       {}
+func (StatusMark) span() {}
+
+// A known month stands among words too, as the month the author is free from, which each face writes as it writes a
+// period's.
+func (KnownMonth) span() {}
 
 // PlainText is the text of spans, marks gone: a title where a face takes text alone, as a terminal's tab and a
-// browser's title bar do. A note's words stand apart from the line that cites them, so they are none of its text.
+// browser's title bar do. A note's words stand apart from the line that cites them, so they are none of its text; nor
+// is the status's mark, whose words follow it.
 func PlainText(spans []Span) string {
 	var builder strings.Builder
 	for _, span := range spans {
@@ -96,7 +108,9 @@ func PlainText(spans []Span) string {
 			builder.WriteString(PlainText(typed.Spans))
 		case Link:
 			builder.WriteString(PlainText(typed.Spans))
-		case Note:
+		case KnownMonth:
+			builder.WriteString(typed.Start.Format(MonthLayout))
+		case Note, StatusMark:
 		}
 	}
 	return builder.String()

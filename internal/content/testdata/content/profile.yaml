@@ -23,9 +23,13 @@ person:
 
 summary: Writes software for people who read it.
 
+availability:
+  open: true
+  looking_for: work on a ==small team==
+  from: 2027-03
+
 facts:
   - {label: experience, value: 5 years}
-  - {label: available, value: "[notice period]"}
   - {label: focus, value: "Small tools for people who live in the terminal, written to last and to be read by whoever comes next"}
 
 experience:

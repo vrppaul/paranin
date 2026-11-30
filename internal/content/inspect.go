@@ -40,6 +40,7 @@ const (
 	stackLanguageProblem       = "%q is the project's language already"
 	auxiliaryRepositoryProblem = "is empty, where an auxiliary project's tile leads to its repository"
 	auxiliaryStandingProblem   = "marks an auxiliary project, which the CV never holds: leave cv: out"
+	closedStatusProblem        = "stands beside a status not open, which shows neither the work looked for nor a month: leave it out"
 	emptyGroupProblem          = "holds no skill"
 	wordlessSectionProblem     = "holds no paragraph and no point"
 	unknownSkillProblem        = "%q is no skill of a group"
@@ -237,6 +238,7 @@ func inspectProfile(profile *Profile, places placeIndex) Faults {
 	inspection := &inspection{file: profileFile, places: places, faults: nil}
 	inspectSite(inspection, &profile.Site)
 	inspectPerson(inspection, &profile.Person)
+	inspectAvailability(inspection, &profile.Availability)
 	inspectExperience(inspection, &profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
@@ -346,8 +348,30 @@ func (span headlineSpan) overlaps(other headlineSpan) bool {
 	return span.start < other.end && other.start < span.end
 }
 
-// inspectExperience holds each skill put forward to one a group lists, which gives how long it was used, and each
-// role to known months, its end a month or current: a role is dated, never a gap.
+// inspectAvailability holds an open status to the work looked for and a known month to start in, and a closed one to
+// neither, since it shows neither.
+func inspectAvailability(inspection *inspection, availability *Availability) {
+	lookingFor, from := at(inspection, &availability.LookingFor), at(inspection, &availability.From)
+	if !availability.Open {
+		if !blank(availability.LookingFor) {
+			inspection.add(lookingFor, FaultIdleMark, closedStatusProblem)
+		}
+		if !blank(availability.From.Written()) {
+			inspection.add(from, FaultIdleMark, closedStatusProblem)
+		}
+		return
+	}
+	inspection.requireAt(lookingFor, availability.LookingFor)
+	switch {
+	case blank(availability.From.Written()):
+		inspection.add(from, FaultEmpty, emptyProblem)
+	case availability.From.Kind() != MonthKnown:
+		inspection.add(from, FaultNotAMonth, unknownMonth, availability.From.Written())
+	}
+}
+
+// inspectExperience holds each skill put forward to one a group lists, and each role to known months, its end a month
+// or current: a role is dated, never a gap.
 func inspectExperience(inspection *inspection, experience *Experience, groups []SkillGroup) {
 	for index := range experience.PutForward {
 		name := &experience.PutForward[index]

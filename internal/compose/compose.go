@@ -83,7 +83,7 @@ func Resume(snapshot *content.Snapshot, feeds []document.Link, latest *document.
 	return document.Document{
 		Head: resumeHead(profile, siteWords, tabs, feeds, latest, linked),
 		Blocks: []document.Block{
-			aboutSection(profile, reach, titles.about),
+			aboutSection(profile, siteWords, reach, titles.about),
 			experienceSection(profile.Experience, profile.SkillGroups, siteWords, titles.experience, tabs.experience, end),
 			projectsSection(profile.Projects, titles.projects),
 		},
@@ -147,18 +147,42 @@ func headlineSpans(person content.Person, tabs workTabs) []document.Span {
 	return append(spans, markedSpans(rest)...)
 }
 
-// aboutSection is the section about the author under its title: the summary, the facts, then the ways to reach them,
-// which the first screen places as each face chooses.
-func aboutSection(profile content.Profile, reach []document.Fact, title []document.Span) document.Section {
+// aboutSection is the section about the author under its title: the summary, the facts, the author's status first,
+// then the ways to reach them, which the first screen places as each face chooses.
+func aboutSection(profile content.Profile, siteWords words.Words, reach []document.Fact, title []document.Span) document.Section {
+	details := append([]document.Fact{statusFact(profile.Availability, siteWords)}, factList(profile.Facts)...)
 	return document.Section{
 		Title: title,
 		Name:  "",
 		Blocks: []document.Block{
 			document.Paragraph{Spans: markedSpans(profile.Summary)},
-			document.Facts{Kind: document.FactsDetails, List: factList(profile.Facts)},
+			document.Facts{Kind: document.FactsDetails, List: details},
 			document.Facts{Kind: document.FactsWays, List: reach},
 		},
 	}
+}
+
+// What parts the work the author looks for from the month he is free from
+const availabilityJoint = ", "
+
+// statusFact is the author's status under the site's word for it (DESIGN.md, Facts): its mark, then, open, the site's
+// words for it, the work he looks for and the month he is free from; not open, the site's words for not looking.
+func statusFact(availability content.Availability, siteWords words.Words) document.Fact {
+	mark := document.StatusMark{Open: availability.Open}
+	if !availability.Open {
+		return document.Fact{Label: siteWords.Status, Value: []document.Span{mark, document.Text{Text: siteWords.NotLooking}}}
+	}
+	beforeMonth, afterMonth := siteWords.AvailableFrom.Around()
+	value := slices.Concat(
+		[]document.Span{mark, document.Text{Text: siteWords.OpenToOffers + document.PartMark}},
+		markedSpans(availability.LookingFor),
+		[]document.Span{
+			document.Text{Text: availabilityJoint + beforeMonth},
+			document.KnownMonth{Start: availability.From.Start()},
+			document.Text{Text: afterMonth},
+		},
+	)
+	return document.Fact{Label: siteWords.Status, Value: value}
 }
 
 // indexOf is the site's index, the list of its pages an agent reads first: whose site it is and its headline, then

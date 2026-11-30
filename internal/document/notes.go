@@ -68,7 +68,7 @@ func (gathering *noteGathering) spans(spans []Span) {
 				gathering.cited[typed.Number] = true
 				gathering.notes = append(gathering.notes, typed)
 			}
-		case Text, Code, Gap:
+		case Text, Code, Gap, KnownMonth, StatusMark:
 		}
 	}
 }

@@ -94,7 +94,7 @@ const (
 	FaultHardBreak             FaultKind = "hard-break"              // a line broken hard
 	FaultOwnAddress            FaultKind = "own-address"             // a link to the site written with its own address
 	FaultLinkTitle             FaultKind = "link-title"              // a link's title, which no face shows
-	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV
+	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV, a closed status's work or month
 	FaultNotASource            FaultKind = "not-a-source"            // a translation's source that names no text of its original
 	FaultStale                 FaultKind = "stale"                   // a translation made from an older text than its original's
 	FaultLaterPost             FaultKind = "later-post"              // a link to a post that comes out after the post linking it

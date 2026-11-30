@@ -2,12 +2,10 @@
 # sections and of the index's, the greeting before the author's name, the labels of the ways to reach the author
 # and of what gets a project and tells about it, the links to its newest release and its history, the heading over
 # a project's other projects and the way to them all, the name of the experience end's row of projects, which a
-# language may write otherwise than the projects' tab's title, and the line over its blog, a gap until the author
-# gives it, the word over where to write to the author, the end of what
-# still goes on, how long a skill was used where the profile says `side` or `learning`, the gap a role's technologies
-# stand as where no skill's sources name its company, filled by naming it there, the way back to every role from the
-# experience filtered by a technology, and the page's frame: the name of its theme button, which is pressed while the page
-# is dark, a command's button that copies it: the word on it, the word it turns to once it has, its name and what the toast says then; the
+# language may write otherwise than the projects' tab's title, and the line over its blog, the word over where to write
+# to the author, the end of what still goes on, the way back to every role from the experience filtered by a
+# technology, and the page's frame: the name of its theme button, which is pressed while the page is dark, a command's
+# button that copies it: the word on it, the word it turns to once it has, its name and what the toast says then; the
 # first screen's button that writes to the author, in the author's own voice, as the site speaks; what ssh and curl
 # give, which their hints say; the blog's session in the foot line, the labels of a post's facts, and a code block's
 # button that copies it: its name and what the toast says then; and a post's series and the panes at its foot: a
@@ -24,18 +22,18 @@
 # the manual's own words, the section of the manual its pages stand in, the names of the sections each opens with and
 # of its notes, which it writes in capitals; what a translation older than its original says of it; the word in a
 # widget's edge that says it runs; where the author is based, before where they work from; and the line that unfolds a
-# role's description on the page, and the word that folds it away again; and the line of the page of an address of no
-# page, which says what to fix. A phrase holds a place, {}, for each value
-# it takes, in the order the site hands them: the command, the code block's number on its page, a part's number and
-# the count of parts, the series' title, the list's title and the grouping's word, the tag, the filter's words, the
-# newer version's day, the author's name, the series' title and the blog's feed's title, the city the author is based
-# in, the role's company, the site's host, which the line of an address of no page links to the start, the author's
-# mail, which the contact page's leads and the form's lines for a letter not sent name, the writer's mail, which the
-# line for a letter sent answers at, the address a letter sent leads back to, the salary's period, and an amount in
-# thousands. A count, how many posts, all the parts of a series and those out, is written in each form the language
-# gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its number in its first
-# place. The contact page's words and the contact form's, each question's and each problem's among them, are all
-# required too.
+# role's description on the page, and the word that folds it away again; the author's status: its label, and what it
+# says while he is not looking and while he is open to offers; and the line of the page of an address of no page,
+# which says what to fix. A phrase holds a place, {}, for each value it takes, in the order the site hands them: the
+# command, the code block's number on its page, a part's number and the count of parts, the series' title, the list's
+# title and the grouping's word, the tag, the filter's words, the newer version's day, the author's name, the series'
+# title and the blog's feed's title, the city the author is based in, the role's company, the site's host, which the
+# line of an address of no page links to the start, the author's mail, which the contact page's leads and the form's
+# lines for a letter not sent name, the writer's mail, which the line for a letter sent answers at, the address a
+# letter sent leads back to, the salary's period, an amount in thousands, and the month the author is free from. A
+# count, how many posts, all the parts of a series and those out, is written in each form the language gives a whole
+# number, as CLDR names them, English one and other, Russian one, few and many, its number in its first place. The
+# contact page's words and the contact form's, each question's and each problem's among them, are all required too.
 # `paranin check content` requires every one of them.
 
 about: About
@@ -69,6 +67,10 @@ write_to: Write to me
 play: play
 read_more: "read more about my {} experience"
 hide: hide
+status: status
+not_looking: not looking right now
+open_to_offers: open to offers
+available_from: "from {}"
 ssh_gives: My résumé as an app in your terminal.
 ssh_post_gives: This post in your terminal.
 ssh_blog_gives: The blog in your terminal.

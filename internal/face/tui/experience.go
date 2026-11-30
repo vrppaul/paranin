@@ -18,12 +18,8 @@ const (
 	technologiesGap   = 4
 )
 
-// How a known month is written, as a reader reads it (DESIGN.md, Content), and what parts a period's start from its
-// end; each face writes a month its own way (docs/ARCHITECTURE.md, ADR-0003)
-const (
-	monthLayout = "01/2006"
-	rangeMark   = "–"
-)
+// What parts a period's start from its end
+const rangeMark = "–"
 
 // experienceGrid is where the experience's columns stand on a page of a width: whether the page holds the three, how
 // wide the dates' column stands, and the columns the role's words and the technologies start at, the role's ending a
@@ -377,7 +373,7 @@ func periodText(period document.Period) string {
 func monthText(month document.Month) string {
 	switch typed := month.(type) {
 	case document.KnownMonth:
-		return typed.Start.Format(monthLayout)
+		return typed.Start.Format(document.MonthLayout)
 	case document.CurrentMonth:
 		return typed.Text
 	}

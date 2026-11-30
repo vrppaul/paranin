@@ -133,7 +133,10 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindLookMark:  plain.Foreground(colour(look.ColourAccent)),
 			// the dot that says a widget runs in the colour of a thing passed, the word beside it telling it with none
 			kindLiveMark: plain.Foreground(colour(look.ColourPassed)),
-			kindButton:   buttonStyle(colour, fewColours),
+			// the status's dot and ring differ in shape, and the words after them tell the status with no colour
+			kindStatusOpen:   plain.Foreground(colour(look.ColourPassed)),
+			kindStatusClosed: plain.Foreground(colour(look.ColourMuted)),
+			kindButton:       buttonStyle(colour, fewColours),
 			// a quiet button reversed where the terminal shows no colours, which leaves it no ground
 			kindQuietButton:   plain.Background(colour(look.ColourQuiet)).Foreground(colour(look.ColourText)).Reverse(noColours),
 			kindWaitingButton: waitingButtonStyle(colour, fewColours, noColours),
@@ -228,8 +231,8 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		return paint.gradient
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
-		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindButton, kindQuietButton, kindWaitingButton,
-		kindAskedMark, kindDoneMark, kindError, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindStatusOpen, kindStatusClosed, kindButton,
+		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil

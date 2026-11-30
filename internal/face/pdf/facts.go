@@ -92,12 +92,8 @@ type Session struct {
 	Own     bool   `json:"own"`
 }
 
-// How a period is written: a known month by its number and its year, as a reader reads it (DESIGN.md, Content), and
-// what parts a period's start from its end; each face writes a month its own way (docs/ARCHITECTURE.md, ADR-0003)
-const (
-	monthLayout = "01/2006"
-	rangeDash   = " – "
-)
+// What parts a period's start from its end
+const rangeDash = " – "
 
 // FactsOf are the facts of a CV as a reader of the finished work sees them, a point that holds nothing but a gap left
 // out (document.WrittenBlocks), in the frame round it, each address whole as the site writes it; a fault where a way
@@ -245,7 +241,7 @@ func periodText(period document.Period) string {
 func monthText(month document.Month) string {
 	switch typed := month.(type) {
 	case document.KnownMonth:
-		return typed.Start.Format(monthLayout)
+		return typed.Start.Format(document.MonthLayout)
 	case document.CurrentMonth:
 		return typed.Text
 	}
@@ -272,7 +268,8 @@ func projectsOf(list document.ProjectList, site routes.Site) []Project {
 }
 
 // runsOf are spans as runs of words, their marks gone but a gap's: each gap a run of its own, among written words.
-// A note's words stand apart from the line that cites them, so they are none of its runs.
+// A note's words stand apart from the line that cites them, so they are none of its runs; nor is the status's mark,
+// whose words follow it.
 func runsOf(spans []document.Span) []Run {
 	runs := []Run{}
 	for _, span := range spans {
@@ -289,7 +286,9 @@ func runsOf(spans []document.Span) []Run {
 			runs = append(runs, runsOf(typed.Spans)...)
 		case document.Text, document.Code, document.Parts:
 			runs = append(runs, Run{Text: document.PlainText([]document.Span{span}), Gap: false})
-		case document.Note:
+		case document.KnownMonth:
+			runs = append(runs, Run{Text: monthText(typed), Gap: false})
+		case document.Note, document.StatusMark:
 		}
 	}
 	return runs

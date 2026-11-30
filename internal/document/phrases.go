@@ -268,6 +268,8 @@ func spanPhrases(phrases []string, spans []Span) []string {
 			phrases = spanPhrases(phrases, typed.Spans)
 		case Note:
 			phrases = spanPhrases(phrases, typed.Spans)
+		case KnownMonth, StatusMark:
+			// a month is each face's to write, as a period's is; the status's mark says what its words say
 		}
 	}
 	return phrases

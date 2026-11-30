@@ -31,6 +31,10 @@ write_to: Write to me
 play: play
 read_more: "read more about my {} experience"
 hide: hide
+status: status
+not_looking: not looking right now
+open_to_offers: open to offers
+available_from: "from {}"
 ssh_gives: The résumé as an app in a terminal.
 ssh_post_gives: This post in a terminal.
 ssh_blog_gives: The blog in a terminal.

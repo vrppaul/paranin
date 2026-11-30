@@ -101,6 +101,27 @@ func textContent(element *xhtml.Node) string {
 	return text.String()
 }
 
+// readText is the text an element holds as a screen reader reads it: all but what it is told to skip.
+func readText(element *xhtml.Node) string {
+	var text strings.Builder
+	for node := range element.Descendants() {
+		if node.Type == xhtml.TextNode && !skippedByReader(node) {
+			text.WriteString(node.Data)
+		}
+	}
+	return text.String()
+}
+
+// skippedByReader is whether a screen reader skips a node, as it does all an element hidden from it holds.
+func skippedByReader(node *xhtml.Node) bool {
+	for ancestor := range node.Ancestors() {
+		if attributeOf(ancestor, hiddenAttribute) == hiddenToReader {
+			return true
+		}
+	}
+	return false
+}
+
 // linkedFilesOf are the addresses a page's links of a relation point at, in document order.
 func linkedFilesOf(root *xhtml.Node, relation string) []string {
 	addresses := []string{}

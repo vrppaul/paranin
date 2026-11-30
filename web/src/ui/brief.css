@@ -18,6 +18,18 @@
   margin: 0;
 }
 
+/* the mark before the author's status (DESIGN.md, Facts): the dot in the colour of a thing passed while he is open to
+ * offers; while he is not looking the same dot hollow, its outline muted, so the ring stands the dot's size on its
+ * baseline, as a chat's mark of away */
+.status-open {
+  color: var(--passed);
+}
+
+.status-closed {
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: var(--status-ring) var(--muted);
+}
+
 /* the résumé's first screen (DESIGN.md, Pages): the introduction, then the career line across the whole width */
 .first-screen {
   position: relative;

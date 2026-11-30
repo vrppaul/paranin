@@ -23,7 +23,7 @@ each part with the tokens and the rules it draws by; `TODO.md` lists the parts s
 - The site is its author's: where it speaks, it speaks in the first person, "Write to me", as the headline does; a fact
   states itself.
 - Sentence case everywhere. Section names, tabs, fact labels and chips are lower case, as the TUI writes them:
-  `experience`, `looking for`. The block-letter titles are capitals because the font has no others.
+  `experience`, `status`. The block-letter titles are capitals because the font has no others.
 - A button's words start with a verb and say what happens: "Write to me", "Copy", "Send". A toast says what was
   done, in the past: "Copied ssh paran.in".
 - An error says what to fix: "Write the whole address, as name@company.com." Never "Invalid input".
@@ -224,7 +224,9 @@ other size: a control that seems to need one is the wrong control.
 ## Iconography
 
 - No icon set. The page uses the terminal's glyphs: `[x]` and `(*)` for a checkbox and a radio, ❯ before a command
-  (`prompt`), the cursor after the name, ✓ in a toast (`passed`), and `-` before a point (`faint`). The blog adds `#`
+  (`prompt`), the cursor after the name, ✓ in a toast (`passed`), `-` before a point (`faint`), and before the status
+  `●` while he is open to offers (`passed`) or `○` while he is not looking (`muted`; the page hollows the dot, Facts)
+  (owner, 2026-11-30). The blog adds `#`
   before a tag (`faint`), `↑` before the way to a newer version (`accent`), `▾` after a pick that opens a window
   (`faint`), `▌` before the Outline's heading read (`accent`), `●` before `live` (`passed`) and `*   *   *` for a
   pause (`faint`).
@@ -398,9 +400,20 @@ in a Tooltip over it under the pointer. Without the script it is hidden and the 
 ### Facts
 
 Label and value, two cells apart: the label `muted`, one or two lower-case words as the profile writes them; the value
-in `text`, on the label's baseline. On the first screen the first three the profile lists, its author's choice
-(experience, stack, languages); where he works from stands with the place, not as a fact (owner, 2026-11-26). On a
-phone a value that is a Command stands under its label across the whole width.
+in `text`, on the label's baseline. On the first screen the status, then the first three the profile lists, its
+author's choice (experience, stack, languages): four rows; where he works from stands with the place, not as a fact
+(owner, 2026-11-26; the status, owner, 2026-11-30). On a phone a value that is a Command stands under its label across
+the whole width.
+
+The status, his availability as a chat's status shows it, is the first fact, labelled `status` and drawn as the
+others, no block of its own (owner, 2026-11-30). Open: `● open to offers · a senior backend role, from 03/2027`, the
+dot filled in `passed` and only the dot coloured, the rest in `text`, wrapping in the value's column; what he looks
+for is the profile's words, the month the profile's. Not looking: `○ not looking right now`, the ring a chat's mark of
+away: the dot's letter at its size on its baseline, hollow, outlined `muted` (`status_ring`). The mark is hidden from a
+screen reader, as the words say the status without colour. The TUI draws `●` in `passed` or `○` in `muted`, then the
+same words, inside 80×24's first screen; the markdown and the manual write the words alone, `status: not looking right
+now`. No status in cv.pdf nor in the page's record (owner, 2026-11-30). The words `status`, `open to offers`, `not
+looking right now` and `from 03/2027` are the site's, in its catalogue (not approved).
 
 ### CareerLine
 

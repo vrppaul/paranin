@@ -22,14 +22,14 @@ type partedName struct {
 	rest    []tabName
 }
 
-// A résumé opens on its brief alone, the first three facts its first section holds; what else that section holds, and
-// the blocks before it, stand on no tab.
+// A résumé opens on its brief alone, the first four facts its first section holds, the status and the profile's first
+// three; what else that section holds, and the blocks before it, stand on no tab.
 func TestADocumentPartsIntoAnOpeningAndATabForEachSectionLeft(test *testing.T) {
-	fourFacts := []document.Fact{}
-	for _, label := range []string{"experience", "stack", "languages", "now"} {
-		fourFacts = append(fourFacts, document.Fact{Label: label, Value: textOf(label + " value")})
+	fiveFacts := []document.Fact{}
+	for _, label := range []string{"status", "experience", "stack", "languages", "now"} {
+		fiveFacts = append(fiveFacts, document.Fact{Label: label, Value: textOf(label + " value")})
 	}
-	facts := document.Facts{Kind: document.FactsDetails, List: fourFacts}
+	facts := document.Facts{Kind: document.FactsDetails, List: fiveFacts}
 	ways := document.Facts{Kind: document.FactsWays, List: []document.Fact{{Label: "mail", Value: textOf("ada@example.test")}}}
 	paragraph := document.Paragraph{Spans: textOf("words")}
 	about := document.Section{Title: textOf("About"), Blocks: []document.Block{paragraph, facts, paragraph}}
@@ -44,9 +44,9 @@ func TestADocumentPartsIntoAnOpeningAndATabForEachSectionLeft(test *testing.T) {
 		want   partedName
 	}{
 		{
-			name: "a résumé opens on its brief alone, the first three facts of its first section", kind: document.PageResume,
+			name: "a résumé opens on its brief alone, the first four facts of its first section", kind: document.PageResume,
 			title: "Ada Lovelace", blocks: []document.Block{paragraph, about, experience},
-			want: partedName{opening: tabName{slug: "about", blocks: 0}, brief: 3, rest: []tabName{{slug: "experience", blocks: 2}}},
+			want: partedName{opening: tabName{slug: "about", blocks: 0}, brief: 4, rest: []tabName{{slug: "experience", blocks: 2}}},
 		},
 		{
 			name: "a résumé with no brief opens with its head", kind: document.PageResume,

@@ -58,6 +58,11 @@ func New(path string, logger *slog.Logger, adapters ...outbox.Adapter[letter.Let
 	return &Inbox{store: letters, taking: sync.Mutex{}, recent: recentLetters{kept: nil}, logger: logger, outbox: delivery, names: delivery.Names()}
 }
 
+// Adapters are the names of the adapters the inbox delivers by, in the order they were handed.
+func (inbox *Inbox) Adapters() []string {
+	return slices.Clone(inbox.names)
+}
+
 // FailureKind is how Take fell short of a letter kept: a host turns each into what the reader is told. A letter kept
 // is sent, whatever comes of its delivery.
 type FailureKind int

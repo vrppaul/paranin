@@ -136,9 +136,9 @@ const (
 	errorKey    = "error"
 	faultsKey   = "faults"
 	warningsKey = "warnings"
-	// whether IndexNow is told what changed, and whether Telegram delivers the letters
+	// whether IndexNow is told what changed, and what delivers the letters
 	indexNowToldKey = "indexnow"
-	telegramKey     = "telegram"
+	adaptersKey     = "adapters"
 )
 
 // How long the server waits on a slow reader, and on the requests in hand when it stops
@@ -362,7 +362,7 @@ func serve(asked servingAsked) int {
 		logger.Error("the IndexNow key is refused", errorKey, err)
 		return failed
 	}
-	letters, delivered, err := inboxOf(logger)
+	letters, err := inboxOf(logger)
 	if err != nil {
 		logger.Error("the inbox cannot be made", errorKey, err)
 		return failed
@@ -411,27 +411,27 @@ func serve(asked servingAsked) int {
 		go notifier.Run(stopping)
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, cardsKey, folders.Cards,
-		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", telegramKey, delivered)
+		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", adaptersKey, letters.Adapters())
 	return running.answer(stopping)
 }
 
 // inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,
-// where the environment names both a bot's token and a chat, with whether it does; a fault where it names one alone. A
-// letter is kept all the same where it names neither, and the log warns that nothing delivers it.
-func inboxOf(logger *slog.Logger) (*inbox.Inbox, bool, error) {
+// where the environment names both a bot's token and a chat; a fault where it names one alone. A letter is kept all
+// the same where it names neither, and the log warns that nothing delivers it.
+func inboxOf(logger *slog.Logger) (*inbox.Inbox, error) {
 	token, chat := os.Getenv(telegramTokenVariable), os.Getenv(telegramChatVariable)
 	path := fromEnvironment(messagesPathVariable, defaultMessagesPath)
 	switch {
 	case token == "" && chat == "":
 		logger.Warn("no Telegram is set: the letters are kept and delivered nowhere")
-		return inbox.New(path, logger), false, nil
+		return inbox.New(path, logger), nil
 	case token == "":
-		return nil, false, fmt.Errorf(halfSetFormat, telegramChatVariable, telegramTokenVariable)
+		return nil, fmt.Errorf(halfSetFormat, telegramChatVariable, telegramTokenVariable)
 	case chat == "":
-		return nil, false, fmt.Errorf(halfSetFormat, telegramTokenVariable, telegramChatVariable)
+		return nil, fmt.Errorf(halfSetFormat, telegramTokenVariable, telegramChatVariable)
 	}
 	telegram := inbox.Telegram{Client: &http.Client{}, Address: inbox.BotAPI, Token: inbox.Token(token), Chat: chat}
-	return inbox.New(path, logger, telegram), true, nil
+	return inbox.New(path, logger, telegram), nil
 }
 
 // webServerOf is the web's server of a store, which keeps the letters written on it in an inbox and trusts the proxy in

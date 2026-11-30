@@ -15,6 +15,7 @@ import (
 	"testing/synctest"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -181,7 +182,7 @@ func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 	test.Setenv(telegramTokenVariable, "")
 	test.Setenv(telegramChatVariable, "")
 	logger := slog.New(slog.DiscardHandler)
-	letters, _, err := inboxOf(logger)
+	letters, err := inboxOf(logger)
 	if err != nil {
 		test.Fatalf("inboxOf() = %v, want no error", err)
 	}
@@ -201,32 +202,63 @@ func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 	}
 }
 
-// Telegram delivers the letters where the environment names its bot's token and its chat both, nothing does where it
-// names neither, and the site refuses to start where it names one alone.
-func TestTelegramIsSetWholeOrNotAtAll(test *testing.T) {
+// A bot's token and a chat a test names Telegram by
+const (
+	telegramToken = "123:secret"
+	telegramChat  = "42"
+)
+
+// The inbox delivers the letters by Telegram where the environment names its bot's token and its chat both, and by
+// nothing where it names neither.
+func TestTheInboxDeliversByTelegramWhereBothAreSet(test *testing.T) {
 	cases := []struct {
-		name      string
-		token     string
-		chat      string
-		delivered bool
-		isRefused bool
+		name  string
+		token string
+		chat  string
+		want  []string
 	}{
-		{name: "both", token: "123:secret", chat: "42", delivered: true, isRefused: false},
-		{name: "neither", token: "", chat: "", delivered: false, isRefused: false},
-		{name: "the token alone", token: "123:secret", chat: "", delivered: false, isRefused: true},
-		{name: "the chat alone", token: "", chat: "42", delivered: false, isRefused: true},
+		{name: "both", token: telegramToken, chat: telegramChat, want: []string{inbox.Telegram{}.Name()}},
+		{name: "neither", token: "", chat: "", want: []string{}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			test.Setenv(messagesPathVariable, filepath.Join(test.TempDir(), "messages.jsonl"))
-			test.Setenv(telegramTokenVariable, testCase.token)
-			test.Setenv(telegramChatVariable, testCase.chat)
-			_, delivered, err := inboxOf(slog.New(slog.DiscardHandler))
-			if delivered != testCase.delivered || (err != nil) != testCase.isRefused {
-				test.Errorf("inboxOf() = delivered %t, %v; want delivered %t, refused: %t", delivered, err, testCase.delivered, testCase.isRefused)
+			setInbox(test, testCase.token, testCase.chat)
+			letters, err := inboxOf(slog.New(slog.DiscardHandler))
+			if err != nil {
+				test.Fatalf("inboxOf() = %v, want no error", err)
+			}
+			if adapters := letters.Adapters(); !slices.Equal(adapters, testCase.want) {
+				test.Errorf("the inbox delivers by %q, want %q", adapters, testCase.want)
 			}
 		})
 	}
+}
+
+// The site refuses to start where the environment names Telegram's bot's token or its chat alone.
+func TestTelegramHalfSetIsRefused(test *testing.T) {
+	cases := []struct {
+		name  string
+		token string
+		chat  string
+	}{
+		{name: "the token alone", token: telegramToken, chat: ""},
+		{name: "the chat alone", token: "", chat: telegramChat},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			setInbox(test, testCase.token, testCase.chat)
+			if _, err := inboxOf(slog.New(slog.DiscardHandler)); err == nil {
+				test.Errorf("inboxOf() with the token %q and the chat %q = no error, want a refusal", testCase.token, testCase.chat)
+			}
+		})
+	}
+}
+
+// setInbox sets the environment an inbox is made from: a file of the test's own, and Telegram's two variables.
+func setInbox(test *testing.T, token, chat string) {
+	test.Setenv(messagesPathVariable, filepath.Join(test.TempDir(), "messages.jsonl"))
+	test.Setenv(telegramTokenVariable, token)
+	test.Setenv(telegramChatVariable, chat)
 }
 
 // stoppingServer is a server that records its shutdown and answers it with a fault, or none.

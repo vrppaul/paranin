@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/inbox"
@@ -125,8 +126,10 @@ func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.Fo
 		return html.FormSent{Letter: posted.written, Back: drawn.wayBack(request)}
 	case letterRefused:
 		return html.FormRefused{Fields: posted.fields, Problems: posted.problems}
-	case letterTooMany, letterNotKept:
-		return html.FormNotSent{Fields: posted.fields}
+	case letterTooMany:
+		return html.FormNotSent{Fields: posted.fields, Reason: compose.NotSentTooMany}
+	case letterNotKept:
+		return html.FormNotSent{Fields: posted.fields, Reason: compose.NotSentNotKept}
 	}
 	return html.FormAsked{}
 }

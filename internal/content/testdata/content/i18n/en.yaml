@@ -104,7 +104,8 @@ contact_description: Write to me about a role, a contract or a project, by this 
 form_privacy: Only I read it. It is kept a year.
 form_busy: Sending…
 form_sent: "Sent. I will answer at {}."
-form_not_sent: "Not sent. Try again, or write to me at {}."
+form_too_many: "Not sent: too many letters came at once. Write to me at {} instead."
+form_not_kept: "Not sent. Try again, or write to me at {}."
 form_next: Next
 form_skip: Skip
 form_send: Send

@@ -97,13 +97,20 @@ func TestTheFormSaysEveryProblemALetterHas(test *testing.T) {
 	}
 }
 
-// What a letter not sent says leads to the author's mail, which always works.
+// What a letter not sent says, for each reason it was not, leads to the author's mail, which always works.
 func TestALetterNotSentLeadsToTheAuthorsMail(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	form := SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Frame.Form
 	wantMail := document.Mail{Address: snapshot.Profile.Person.Email}
-	if !linksTo(form.NotSent, wantMail) {
-		test.Errorf("the words of a letter not sent = %+v, want a link to %+v", form.NotSent, wantMail)
+	reasons := []NotSentReason{}
+	for _, said := range form.NotSent {
+		reasons = append(reasons, said.Reason)
+		if !linksTo(said.Words, wantMail) {
+			test.Errorf("the words of a letter not sent for %v = %+v, want a link to %+v", said.Reason, said.Words, wantMail)
+		}
+	}
+	if want := []NotSentReason{NotSentTooMany, NotSentNotKept}; !slices.Equal(reasons, want) {
+		test.Errorf("the form says why a letter was not sent for %v, want %v", reasons, want)
 	}
 }
 

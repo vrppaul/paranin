@@ -30,7 +30,7 @@
 # the count of parts, the series' title, the list's title and the grouping's word, the tag, the filter's words, the
 # newer version's day, the author's name, the series' title and the blog's feed's title, the city the author is based
 # in, the role's company, the site's host, which the line of an address of no page links to the start, the author's
-# mail, which the contact page's leads and the form's line for a letter not sent name, the writer's mail, which the
+# mail, which the contact page's leads and the form's lines for a letter not sent name, the writer's mail, which the
 # line for a letter sent answers at, the address a letter sent leads back to, the salary's period, and an amount in
 # thousands. A count, how many posts, all the parts of a series and those out, is written in each form the language
 # gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its number in its first
@@ -142,7 +142,8 @@ contact_description: Write to me about a role, a contract or a project, by this 
 form_privacy: Only I read it. It is kept a year.
 form_busy: Sending…
 form_sent: "Sent. I will answer at {}."
-form_not_sent: "Not sent. Try again, or write to me at {}."
+form_too_many: "Not sent: too many letters came at once. Write to me at {} instead."
+form_not_kept: "Not sent. Try again, or write to me at {}."
 form_next: Next
 form_skip: Skip
 form_send: Send

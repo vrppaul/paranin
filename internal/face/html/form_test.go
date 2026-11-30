@@ -6,6 +6,7 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -14,7 +15,7 @@ import (
 
 // The attributes a test reads the form by: the way a form sends, where it sends to, a field's name and value, the
 // button's command and what it runs it on, whether a field is refused, the field a problem's words are about and the
-// kind of problem they say, and whether a choice is chosen or a part hidden
+// kind of problem they say, whether a choice is chosen or a part hidden, and why a letter's words say it was not sent
 const (
 	methodAttribute     = "method"
 	actionAttribute     = "action"
@@ -27,6 +28,7 @@ const (
 	problemKindKey      = "data-problem"
 	checkedAttribute    = "checked"
 	hiddenPartAttribute = "hidden"
+	reasonAttribute     = "data-reason"
 )
 
 // What a form sends a letter by, and what aria-invalid says of a field refused
@@ -154,26 +156,29 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 	}
 }
 
-// A letter read but not kept comes back on the contact page with every answer as it was handed in, and the words that
-// say it was not sent shown, where the form asked holds them hidden.
+// A letter read but not sent comes back on the contact page with every answer as it was handed in, under the words of
+// why it was not, the others hidden, as the form asked holds them all.
 func TestALetterNotSentKeepsItsAnswersUnderItsWords(test *testing.T) {
 	fields := letter.Fields{Source: letter.SourceWeb, Mail: keptMail, Name: "", About: "", Salary: "", Currency: "", Message: keptMessage}
 	cases := []struct {
-		name   string
-		state  FormState
-		value  string
-		hidden bool
+		name  string
+		state FormState
+		value string
+		shown []string
 	}{
-		{name: "not sent", state: FormNotSent{Fields: fields}, value: keptMail, hidden: false},
-		{name: "asked", state: FormAsked{}, value: "", hidden: true},
+		{name: "too many", state: FormNotSent{Fields: fields, Reason: compose.NotSentTooMany}, value: keptMail, shown: []string{compose.NotSentTooMany.Name()}},
+		{name: "not kept", state: FormNotSent{Fields: fields, Reason: compose.NotSentNotKept}, value: keptMail, shown: []string{compose.NotSentNotKept.Name()}},
+		{name: "asked", state: FormAsked{}, value: "", shown: []string{}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			form := soleElement(test, elementsNamed(parsedPage(test, contactPageOf(test).For(testCase.state)), formTag), formTag)
 			mail := soleElement(test, fieldsNamed(form, letter.FieldMail.Name()), letter.FieldMail.Name())
-			said := soleElement(test, partsNamed(form, notSentPart), notSentPart)
-			if value, hidden := attributeOf(mail, valueAttribute), hasAttribute(said, hiddenPartAttribute); value != testCase.value || hidden != testCase.hidden {
-				test.Errorf("the mail reads %q and the words of a letter not sent hidden %t, want %q and %t", value, hidden, testCase.value, testCase.hidden)
+			shown := attributesOf(slices.DeleteFunc(partsNamed(form, notSentPart), func(said *xhtml.Node) bool {
+				return hasAttribute(said, hiddenPartAttribute)
+			}), reasonAttribute)
+			if value := attributeOf(mail, valueAttribute); value != testCase.value || !slices.Equal(shown, testCase.shown) {
+				test.Errorf("the mail reads %q and the words of %q show, want %q and %q", value, shown, testCase.value, testCase.shown)
 			}
 		})
 	}

@@ -76,10 +76,41 @@ type Form struct {
 	To document.Mail
 	// Questions are in the order the letter reads its fields
 	Questions []Question
-	// NotSent is what is said where the letter did not go, naming the author's mail, which always works
-	NotSent []document.Span
+	// NotSent is what is said where a letter that reads did not go, for each reason it may not, in their order
+	NotSent []NotSentWords
 	// Offer is what a letter is read against
 	Offer letter.Offer
+}
+
+// NotSentReason is why a letter that reads was not sent: too many letters came lately, or it was not kept.
+type NotSentReason int
+
+const (
+	NotSentTooMany NotSentReason = iota
+	NotSentNotKept
+)
+
+// The names of the reasons a letter was not sent, as a face marks the words of each for its script to find
+const (
+	tooManyName = "too-many"
+	notKeptName = "not-kept"
+)
+
+// Name is the reason's name, which a face marks its words by.
+func (reason NotSentReason) Name() string {
+	switch reason {
+	case NotSentTooMany:
+		return tooManyName
+	case NotSentNotKept:
+		return notKeptName
+	}
+	return ""
+}
+
+// NotSentWords are the words of a letter not sent for a reason, naming the author's mail, which always works.
+type NotSentWords struct {
+	Reason NotSentReason
+	Words  []document.Span
 }
 
 // Says is the words of a problem of a letter, and whether the form has any for it.
@@ -153,8 +184,11 @@ func formOf(profile content.Profile, siteWords words.Words) Form {
 	return Form{
 		To:        document.Mail{Address: mail},
 		Questions: questionsOf(offer, siteWords),
-		NotSent:   spansAround(siteWords.FormNotSent, document.Mail{Address: mail}, mail),
-		Offer:     offer,
+		NotSent: []NotSentWords{
+			{Reason: NotSentTooMany, Words: spansAround(siteWords.FormTooMany, document.Mail{Address: mail}, mail)},
+			{Reason: NotSentNotKept, Words: spansAround(siteWords.FormNotKept, document.Mail{Address: mail}, mail)},
+		},
+		Offer: offer,
 	}
 }
 

@@ -132,10 +132,12 @@ type Words struct {
 	ContactDescription string `yaml:"contact_description"`
 
 	// The contact form.
-	FormPrivacy  string `yaml:"form_privacy"`
-	FormBusy     string `yaml:"form_busy"`
-	FormSent     Phrase `yaml:"form_sent"`
-	FormNotSent  Phrase `yaml:"form_not_sent"`
+	FormPrivacy string `yaml:"form_privacy"`
+	FormBusy    string `yaml:"form_busy"`
+	FormSent    Phrase `yaml:"form_sent"`
+	// FormTooMany says a letter was not sent for too many lately, FormNotKept for any other fault.
+	FormTooMany  Phrase `yaml:"form_too_many"`
+	FormNotKept  Phrase `yaml:"form_not_kept"`
 	FormNext     string `yaml:"form_next"`
 	FormSkip     string `yaml:"form_skip"`
 	FormSend     string `yaml:"form_send"`

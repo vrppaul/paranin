@@ -1129,8 +1129,7 @@ moves it out first.
 9. The content, changed together with Pavel, the profile's placeholders
    filled among it: they block any promotion.
 10. Hosting, last: SEC-6 and SEC-15; `inbox` with delivery to Telegram;
-    `face/pdf` on Typst; the `Dockerfile` with both ports and
-    `PARANIN_HTTP_ADDR`; CI; deploy.
+    the `Dockerfile` with both ports and `PARANIN_HTTP_ADDR`; CI; deploy.
 11. Phase 3: the brain's threat model, SQLite, `brain`, the chat island,
     then the chat in the TUI.
 

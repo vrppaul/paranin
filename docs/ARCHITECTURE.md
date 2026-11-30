@@ -1013,9 +1013,10 @@ description on request, and every page and post needs a card of its own.
 cmd/paranin
   hosting/web · hosting/ssh · hosting/indexnow
     face/html · face/text · face/feed · face/tui · face/card · face/pdf · release · inbox
-      compose · routes · outbox
-        document · content · look · assets · letter
-          words · typst
+      compose · routes
+        letter
+          document · content · look · assets
+            words · typst · outbox
 ```
 
 Each part builds only on those below it, as ADR-0003 draws them; what each

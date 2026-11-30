@@ -76,15 +76,6 @@ func askOf(test *testing.T, field letter.Field) string {
 	return questions[found].Ask
 }
 
-// wordsOf are the words the fixture's form says of a problem.
-func wordsOf(test *testing.T, problem letter.Problem) string {
-	words, says := fixtureFrame(test).Form.Says(problem)
-	if !says {
-		test.Fatalf("the fixture's form says nothing of %+v", problem)
-	}
-	return words
-}
-
 // messageAsked is the keys that answer the mail and skip the name and what the letter is about, so the message is
 // asked, empty.
 func messageAsked(test *testing.T, model Model) Model {
@@ -160,7 +151,7 @@ func TestEscClosesTheFormAndDropsTheDraft(test *testing.T) {
 // Next on a required question unanswered says its answer is missing, and the question stays asked.
 func TestNextOnAnEmptyRequiredQuestionSaysTheAnswerIsMissing(test *testing.T) {
 	screen := screenOf(test, pressed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), "enter"))
-	missing := wordsOf(test, letter.Problem{Field: letter.FieldMail, Kind: letter.Missing})
+	missing := fixtureFrame(test).Form.Says(letter.MailMissing)
 	if ask := askOf(test, letter.FieldMail); !strings.Contains(screen, missing) || !strings.Contains(screen, ask) {
 		test.Errorf("Next on the mail unanswered =\n%s\nwant %q under %q", screen, missing, ask)
 	}
@@ -232,7 +223,6 @@ func TestTheSendKeyInTheMessageSendsTheLetter(test *testing.T) {
 // its problem and its question asked again; not sent, the words for why.
 func TestWhatCameOfTheLetterShowsInTheForm(test *testing.T) {
 	frame := fixtureFrame(test)
-	malformed := letter.Problem{Field: letter.FieldMail, Kind: letter.Malformed}
 	sent, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
 	cases := []struct {
 		name    string
@@ -240,7 +230,10 @@ func TestWhatCameOfTheLetterShowsInTheForm(test *testing.T) {
 		holds   []string
 	}{
 		{name: "sent", outcome: letter.Sent{Letter: sent}, holds: []string{frame.Words.FormSent.Fill(writtenMail)}},
-		{name: "refused", outcome: letter.Refused{Problems: letter.Problems{malformed}}, holds: []string{wordsOf(test, malformed), askOf(test, letter.FieldMail)}},
+		{
+			name: "refused", outcome: letter.Refused{First: letter.MailMalformed, Others: nil},
+			holds: []string{frame.Form.Says(letter.MailMalformed), askOf(test, letter.FieldMail)},
+		},
 		{name: "not sent, too many", outcome: letter.NotSent{Reason: letter.TooMany}, holds: []string{document.PlainText(notSentWords(frame.Form, letter.TooMany))}},
 		{name: "not sent, not kept", outcome: letter.NotSent{Reason: letter.NotKept}, holds: []string{document.PlainText(notSentWords(frame.Form, letter.NotKept))}},
 	}

@@ -149,7 +149,8 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 		Source: letter.SourceWeb, Mail: refusedMail, Name: "", About: offer.About[0], Salary: "", Currency: "", Message: keptMessage,
 	}
 	_, problems := letter.Read(fields, offer)
-	answered := FormAnswered{Fields: fields, Outcome: letter.Refused{Problems: problems}, Back: document.PageOf(document.PageResume)}
+	refusal, _ := letter.RefusedFor(problems)
+	answered := FormAnswered{Fields: fields, Outcome: refusal, Back: document.PageOf(document.PageResume)}
 	form := soleElement(test, elementsNamed(parsedPage(test, contact.For(answered)), formTag), formTag)
 	mail := soleElement(test, fieldsNamed(form, letter.FieldMail.Name()), letter.FieldMail.Name())
 	if value, invalid := attributeOf(mail, valueAttribute), attributeOf(mail, invalidAttribute); value != refusedMail || invalid != refused {
@@ -167,8 +168,8 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 	}
 	for _, problem := range problems {
 		said := soleElement(test, elementsWhere(form, func(node *xhtml.Node) bool {
-			return attributeOf(node, problemFieldKey) == problem.Field.Name() && attributeOf(node, problemKindKey) == problem.Kind.Name()
-		}), "the words of "+problem.Field.Name()+" "+problem.Kind.Name())
+			return attributeOf(node, problemFieldKey) == problem.Field().Name() && attributeOf(node, problemKindKey) == problem.Kind().Name()
+		}), "the words of "+problem.Field().Name()+" "+problem.Kind().Name())
 		if hasAttribute(said, hiddenPartAttribute) {
 			test.Errorf("the words of the problem %+v stand hidden, want them shown", problem)
 		}

@@ -62,8 +62,8 @@ type fakeInbox struct {
 
 func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
 	written, problems := letter.Read(fields, offer)
-	if len(problems) > 0 {
-		return letter.Refused{Problems: problems}
+	if refused, isRefused := letter.RefusedFor(problems); isRefused {
+		return refused
 	}
 	fake.taken = append(fake.taken, takenLetter{written: written, client: client})
 	if fake.refusal != nil {

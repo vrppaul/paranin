@@ -149,8 +149,7 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 		written, _ := letter.Read(fields, drawn.offer)
 		return postedLetter{fields: fields, outcome: letter.Sent{Letter: written}}
 	case form.pastBound:
-		tooLong := letter.Problems{{Field: letter.FieldMessage, Kind: letter.TooLong}}
-		return postedLetter{fields: fields, outcome: letter.Refused{Problems: tooLong}}
+		return postedLetter{fields: fields, outcome: letter.Refused{First: letter.MessageTooLong, Others: nil}}
 	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
 	return postedLetter{fields: fields, outcome: outcome}
@@ -204,8 +203,8 @@ func jsonAnswer(outcome letter.Outcome) answer {
 	switch typed := outcome.(type) {
 	case letter.Sent:
 	case letter.Refused:
-		for _, problem := range typed.Problems {
-			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
+		for _, problem := range typed.Problems() {
+			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field().Name(), Kind: problem.Kind().Name()})
 		}
 	case letter.NotSent:
 		answered.Reason = typed.Reason.Name()

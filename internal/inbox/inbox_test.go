@@ -372,14 +372,13 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 func TestALetterReceivedComesOutSentAsReadOrRefusedByItsProblems(test *testing.T) {
 	badMail := fieldsOfARole()
 	badMail.Mail = "nobody"
-	_, mailProblems := letter.Read(badMail, offerOf(test))
 	cases := []struct {
 		name   string
 		fields letter.Fields
 		want   letter.Outcome
 	}{
 		{name: "a letter that reads", fields: fieldsOfARole(), want: letter.Sent{Letter: letterOf(test, fieldsOfARole())}},
-		{name: "a letter with problems", fields: badMail, want: letter.Refused{Problems: mailProblems}},
+		{name: "a letter with problems", fields: badMail, want: letter.Refused{First: letter.MailMalformed, Others: letter.Problems{}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

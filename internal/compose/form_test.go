@@ -61,39 +61,15 @@ func TestTheSalaryIsAskedByTheOffersSteps(test *testing.T) {
 	}
 }
 
-// Every problem a letter can have has words of the form's to say it, whatever field it is with.
-func TestTheFormSaysEveryProblemALetterHas(test *testing.T) {
-	form := formOfTheFixtures(test)
-	aboutSalary := form.Offer.SalaryAbout
-	cases := []struct {
-		name   string
-		fields letter.Fields
-	}{
-		{name: "nothing written", fields: letter.Fields{}},
-		{name: "a mail that is none", fields: letter.Fields{Mail: "nobody"}},
-		{name: "a mail too long", fields: letter.Fields{Mail: stringOf(300) + "@example.test"}},
-		{name: "a name of two lines", fields: letter.Fields{Name: "two\nlines"}},
-		{name: "a name too long", fields: letter.Fields{Name: stringOf(300)}},
-		{name: "a subject not offered", fields: letter.Fields{About: "nothing offered"}},
-		{name: "a salary that is no number", fields: letter.Fields{About: aboutSalary, Salary: "many", Currency: form.Offer.Currencies[0]}},
-		{name: "a salary of no bracket", fields: letter.Fields{About: aboutSalary, Salary: "1", Currency: form.Offer.Currencies[0]}},
-		{name: "a salary in no currency", fields: letter.Fields{About: aboutSalary, Salary: "1000"}},
-		{name: "a salary in a currency not offered", fields: letter.Fields{About: aboutSalary, Salary: "1000", Currency: "none"}},
-		{name: "a message with an escape", fields: letter.Fields{Message: "\x1b[2J"}},
-		{name: "a message too long", fields: letter.Fields{Message: stringOf(6000)}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			_, problems := letter.Read(testCase.fields, form.Offer)
-			if len(problems) == 0 {
-				test.Errorf("the letter %+v has no problem, which the case is to say words for", testCase.fields)
-			}
-			for _, problem := range problems {
-				if words, isSaid := form.Says(problem); !isSaid || words == "" {
-					test.Errorf("the form has no words for the problem %+v of %+v", problem, testCase.fields)
-				}
-			}
-		})
+// Every problem a letter may have stands under one question of the form, which asks the field it is with, the
+// currency's under the salary's.
+func TestEveryProblemStandsUnderOneQuestion(test *testing.T) {
+	questions := formOfTheFixtures(test).Questions
+	for _, problem := range letter.AllProblems() {
+		under := slices.DeleteFunc(slices.Clone(questions), func(question Question) bool { return !slices.Contains(question.Problems, problem) })
+		if len(under) != 1 {
+			test.Errorf("the problem %v of %s stands under %d questions, want one", problem, problem.Field().Name(), len(under))
+		}
 	}
 }
 
@@ -180,9 +156,4 @@ func linksTo(spans []document.Span, target document.Target) bool {
 		}
 	}
 	return false
-}
-
-// stringOf is a text of a letter's length, one character repeated.
-func stringOf(length int) string {
-	return string(slices.Repeat([]byte("a"), length))
 }

@@ -182,10 +182,11 @@ func (form letterForm) next() (letterForm, formOutcome) {
 	if form.answers(question) {
 		return form.passedOn()
 	}
-	if !letter.IsRequired(question.Field) {
+	missing, required := letter.MissingOf(question.Field)
+	if !required {
 		return form, formKept
 	}
-	form.problems = letter.Problems{{Field: question.Field, Kind: letter.Missing}}
+	form.problems = letter.Problems{missing}
 	return form, formChanged
 }
 
@@ -351,36 +352,31 @@ func choiceSteps() map[string]int {
 // changedTo is the form with a field holding a value, what was wrong with the field said no more.
 func (form letterForm) changedTo(field letter.Field, value string) letterForm {
 	form.fields = form.fields.With(field, value)
-	form.problems = slices.DeleteFunc(slices.Clone(form.problems), func(problem letter.Problem) bool { return problem.Field == field })
+	form.problems = slices.DeleteFunc(slices.Clone(form.problems), func(problem letter.Problem) bool { return problem.Field() == field })
 	return form
 }
 
 // answered is the form as what came of its letter leaves it (DESIGN.md, FormStates): sent, which it shows until it
-// closes; refused, the words of each problem shown and the first question refused asked again; or not sent, the words
-// for why shown, and Next sending again. Every problem Read finds has a question's words, as compose words each; a
-// refusal none has words for says it was not kept, as the page's script does, since the reader can mend nothing.
+// closes; refused, the words of each problem shown and the question of its first problem asked again; or not sent, the
+// words for why shown, and Next sending again.
 func (form letterForm) answered(outcome letter.Outcome) letterForm {
 	form.stage = formAsking
 	switch typed := outcome.(type) {
 	case letter.Sent:
 		form.stage, form.sent = formSent, typed.Letter
 	case letter.Refused:
-		form.problems = typed.Problems
-		first := slices.IndexFunc(form.frame.Form.Questions, func(question compose.Question) bool { return saysAny(question, typed.Problems) })
-		if first < 0 {
-			form.notSent = shownReason{reason: letter.NotKept, shown: true}
-			return form
-		}
-		return form.asking(form.frame.Form.Questions[first].Field)
+		form.problems = typed.Problems()
+		return form.asking(form.questionOf(typed.First).Field)
 	case letter.NotSent:
 		form.notSent = shownReason{reason: typed.Reason, shown: true}
 	}
 	return form
 }
 
-// saysAny is whether a question has words for any of the problems.
-func saysAny(question compose.Question, problems letter.Problems) bool {
-	return slices.ContainsFunc(question.Problems, func(worded compose.ProblemWords) bool { return slices.Contains(problems, worded.Problem) })
+// questionOf is the question that shows a problem, as compose stands every problem a letter may have under one.
+func (form letterForm) questionOf(problem letter.Problem) compose.Question {
+	questions := form.frame.Form.Questions
+	return questions[slices.IndexFunc(questions, func(question compose.Question) bool { return slices.Contains(question.Problems, problem) })]
 }
 
 // focusStepped is the form with the keys a stop on or back, round its stops.

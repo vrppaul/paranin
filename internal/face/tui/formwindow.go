@@ -294,9 +294,9 @@ func (form letterForm) askedHead(laying layout, question compose.Question) []lin
 // problemLines are the words of each problem said of the question asked.
 func (form letterForm) problemLines(laying layout, question compose.Question) []line {
 	problems := []line{}
-	for _, worded := range question.Problems {
-		if slices.Contains(form.problems, worded.Problem) {
-			problems = append(problems, laying.fill(textWords(worded.Words, kindError), 0)...)
+	for _, problem := range question.Problems {
+		if slices.Contains(form.problems, problem) {
+			problems = append(problems, laying.fill(textWords(form.frame.Form.Says(problem), kindError), 0)...)
 		}
 	}
 	return problems

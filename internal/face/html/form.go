@@ -147,7 +147,7 @@ func hintID(field letter.Field) string {
 
 // problemID is the id of the words of a problem, which a field refused is described by.
 func problemID(problem letter.Problem) string {
-	return fieldID(problem.Field) + problemIDJoint + problem.Kind.Name()
+	return fieldID(problem.Field()) + problemIDJoint + problem.Kind().Name()
 }
 
 // FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, or answered by
@@ -210,7 +210,7 @@ func askedFill(focusesFirst bool) formFill {
 
 // refuses is whether a field has a problem.
 func (fill formFill) refuses(field letter.Field) bool {
-	return slices.ContainsFunc(fill.problems, func(problem letter.Problem) bool { return problem.Field == field })
+	return slices.ContainsFunc(fill.problems, func(problem letter.Problem) bool { return problem.Field() == field })
 }
 
 // chose is whether a choice of a field is the one handed in.
@@ -223,7 +223,7 @@ func (fill formFill) chose(field letter.Field, choice compose.Choice) bool {
 func (fill formFill) describedBy(question compose.Question, field letter.Field) string {
 	ids := []string{hintID(question.Field)}
 	for _, problem := range fill.problems {
-		if problem.Field == field {
+		if problem.Field() == field {
 			ids = append(ids, problemID(problem))
 		}
 	}
@@ -284,7 +284,7 @@ func (writer PageWriter) answeredForm(answered FormAnswered) templ.Component {
 	case letter.Sent:
 		return writer.sentLetter(outcome.Letter, answered.Back)
 	case letter.Refused:
-		return writer.askedForm(formFill{fields: answered.Fields, problems: outcome.Problems, notSent: nil, focusesFirst: false})
+		return writer.askedForm(formFill{fields: answered.Fields, problems: outcome.Problems(), notSent: nil, focusesFirst: false})
 	case letter.NotSent:
 		return writer.askedForm(formFill{fields: answered.Fields, problems: nil, notSent: &outcome.Reason, focusesFirst: false})
 	}

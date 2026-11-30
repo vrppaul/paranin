@@ -148,7 +148,7 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 				aria-describedby={ fill.describedBy(question, question.Field) }
 			/>
 		</div>
-		@problemWords(question, fill)
+		@writer.problemWords(question, fill)
 	</div>
 }
 
@@ -177,7 +177,7 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 		<span class="send-keys" data-part={ sendKeysPart } lang={ frameLanguage } hidden>
 			@keyHint(sendHint, "", controlKey, enterMark)
 		</span>
-		@problemWords(question, fill)
+		@writer.problemWords(question, fill)
 	</div>
 }
 
@@ -195,7 +195,7 @@ templ (writer PageWriter) choiceQuestion(question compose.Question, choices []co
 				@radio(question, question.Field, choice, fill, radioMarks{asksSalary: choice.Value == writer.frame.Form.Offer.SalaryAbout, focused: focused && index == firstChoice})
 			}
 		</div>
-		@problemWords(question, fill)
+		@writer.problemWords(question, fill)
 	</fieldset>
 }
 
@@ -219,7 +219,7 @@ templ (writer PageWriter) salaryQuestion(question compose.Question, salary compo
 				@radio(question, letter.FieldCurrency, currency, fill, radioMarks{asksSalary: false, focused: false})
 			}
 		</fieldset>
-		@problemWords(question, fill)
+		@writer.problemWords(question, fill)
 	</fieldset>
 }
 
@@ -264,17 +264,17 @@ templ questionHint(question compose.Question) {
 // problemWords are the words of each problem a question's answer may have, hidden but those the fill says, each marked
 // by its field and its kind, so the site's script shows them without words of its own; those of an answer missing are
 // marked too, as the ones the script shows where Next finds a required question unanswered.
-templ problemWords(question compose.Question, fill formFill) {
-	for _, worded := range question.Problems {
+templ (writer PageWriter) problemWords(question compose.Question, fill formFill) {
+	for _, problem := range question.Problems {
 		<p
-			id={ problemID(worded.Problem) }
+			id={ problemID(problem) }
 			class="question-problem"
 			data-part={ problemPart }
-			data-field={ worded.Problem.Field.Name() }
-			data-problem={ worded.Problem.Kind.Name() }
-			data-missing?={ worded.Problem.Kind == letter.Missing }
-			hidden?={ !slices.Contains(fill.problems, worded.Problem) }
-		>{ worded.Words }</p>
+			data-field={ problem.Field().Name() }
+			data-problem={ problem.Kind().Name() }
+			data-missing?={ problem.Kind() == letter.Missing }
+			hidden?={ !slices.Contains(fill.problems, problem) }
+		>{ writer.frame.Form.Says(problem) }</p>
 	}
 }
 

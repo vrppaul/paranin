@@ -67,8 +67,8 @@ func (inbox *Inbox) Adapters() []string {
 // not sent as the inbox takes it.
 func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
 	written, problems := letter.Read(fields, offer)
-	if len(problems) > 0 {
-		return letter.Refused{Problems: problems}
+	if refused, isRefused := letter.RefusedFor(problems); isRefused {
+		return refused
 	}
 	return inbox.take(ctx, written, client)
 }

@@ -110,7 +110,7 @@ func (field Field) Name() string {
 // fills it for a bot's. A bot fills a field named for a website most readily.
 const TrapName = "website"
 
-// ProblemKind is what is wrong with a field: the face words it.
+// ProblemKind is what is wrong with a field, which a face marks a problem's words by.
 type ProblemKind int
 
 const (
@@ -180,10 +180,66 @@ func (reason NotTaken) Name() string {
 	return ""
 }
 
-// Problem is what is wrong with one field of a letter.
-type Problem struct {
-	Field Field
-	Kind  ProblemKind
+// Problem is what is wrong with one field of a letter: each a letter may have, in the order of its fields, and no
+// other, so a face words every one.
+type Problem int
+
+const (
+	MailMissing Problem = iota
+	MailMalformed
+	MailTooLong
+	NameMalformed
+	NameTooLong
+	AboutNotAChoice
+	SalaryMalformed
+	SalaryNotAChoice
+	CurrencyMissing
+	CurrencyNotAChoice
+	MessageMissing
+	MessageMalformed
+	// MessageTooLong is the last problem, which AllProblems counts to
+	MessageTooLong
+)
+
+// AllProblems are every problem a letter may have, in the order of its fields.
+func AllProblems() []Problem {
+	problems := make([]Problem, 0, MessageTooLong+1)
+	for problem := range MessageTooLong + 1 {
+		problems = append(problems, problem)
+	}
+	return problems
+}
+
+// Field is the field the problem is with.
+func (problem Problem) Field() Field {
+	switch problem {
+	case MailMissing, MailMalformed, MailTooLong:
+		return FieldMail
+	case NameMalformed, NameTooLong:
+		return FieldName
+	case AboutNotAChoice:
+		return FieldAbout
+	case SalaryMalformed, SalaryNotAChoice:
+		return FieldSalary
+	case CurrencyMissing, CurrencyNotAChoice:
+		return FieldCurrency
+	case MessageMissing, MessageMalformed, MessageTooLong:
+	}
+	return FieldMessage
+}
+
+// Kind is what is wrong with the problem's field.
+func (problem Problem) Kind() ProblemKind {
+	switch problem {
+	case MailMissing, CurrencyMissing, MessageMissing:
+		return Missing
+	case MailMalformed, NameMalformed, SalaryMalformed, MessageMalformed:
+		return Malformed
+	case MailTooLong, NameTooLong, MessageTooLong:
+		return TooLong
+	case AboutNotAChoice, SalaryNotAChoice, CurrencyNotAChoice:
+	}
+	return NotAChoice
 }
 
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
@@ -202,9 +258,25 @@ type Sent struct {
 	Letter Letter
 }
 
-// Refused is a letter with problems, which its writer mends.
+// Refused is a letter with problems, which its writer mends: the first, in the order of its fields, and the others
+// after it, so a letter refused has one at least.
 type Refused struct {
-	Problems Problems
+	First  Problem
+	Others Problems
+}
+
+// RefusedFor is a letter refused for its problems, and whether it has any.
+func RefusedFor(problems Problems) (Refused, bool) {
+	if len(problems) == 0 {
+		var reads Refused
+		return reads, false
+	}
+	return Refused{First: problems[0], Others: problems[1:]}, true
+}
+
+// Problems are every problem of a letter refused, the first first.
+func (refused Refused) Problems() Problems {
+	return append(Problems{refused.First}, refused.Others...)
 }
 
 // NotSent is a letter that reads and was not kept, and why.
@@ -274,15 +346,27 @@ func Longest(field Field) (int, bool) {
 	return 0, false
 }
 
-// IsRequired is whether a letter must hold the field: Read finds it missing where it is empty. A salary's currency is
-// asked only once a salary is chosen, so no letter requires it of itself.
-func IsRequired(field Field) bool {
+// MissingOf is the problem a field has that a letter must hold, where it is empty, and whether a letter must hold it:
+// Read finds it missing. A salary's currency is asked only once a salary is chosen, so no letter requires it of
+// itself.
+func MissingOf(field Field) (Problem, bool) {
 	switch field {
-	case FieldMail, FieldMessage:
-		return true
+	case FieldMail:
+		return MailMissing, true
+	case FieldMessage:
+		return MessageMissing, true
 	case FieldName, FieldAbout, FieldSalary, FieldCurrency:
 	}
-	return false
+	var notRequired Problem
+	return notRequired, false
+}
+
+// IsRequired is whether a letter must hold the field, which a face marks as it asks.
+//
+//wrapper:names a field's being required, which a face asks by, apart from the problem an empty one has
+func IsRequired(field Field) bool {
+	_, required := MissingOf(field)
+	return required
 }
 
 // Salary is the salary a letter asks for: a bracket of the profile's range from its low end to its high end, or from
@@ -389,8 +473,8 @@ func Read(fields Fields, offer Offer) (Letter, Problems) {
 	fields = cleanedFields(fields)
 	var salary *Salary
 	for _, field := range All() {
-		if fields.ValueOf(field) == "" && IsRequired(field) {
-			problems.add(field, Missing)
+		if missing, required := MissingOf(field); required && fields.ValueOf(field) == "" {
+			problems.add(missing)
 			continue
 		}
 		switch field {
@@ -471,8 +555,8 @@ func cleaned(field string) string {
 	return strings.TrimSpace(strings.ToValidUTF8(field, strayByte))
 }
 
-func (problems *Problems) add(field Field, kind ProblemKind) {
-	*problems = append(*problems, Problem{Field: field, Kind: kind})
+func (problems *Problems) add(problem Problem) {
+	*problems = append(*problems, problem)
 }
 
 // checkMail holds a mail address to one a reply could plausibly reach: one sign, a mailbox before it, a domain of
@@ -483,9 +567,9 @@ func (problems *Problems) checkMail(address string) {
 	case address == "":
 		return
 	case len(address) > longestMail:
-		problems.add(FieldMail, TooLong)
+		problems.add(MailTooLong)
 	case !isPlausibleMail(address):
-		problems.add(FieldMail, Malformed)
+		problems.add(MailMalformed)
 	}
 }
 
@@ -501,15 +585,15 @@ func isPlausibleMail(address string) bool {
 func (problems *Problems) checkName(name string) {
 	switch {
 	case utf8.RuneCountInString(name) > longestName:
-		problems.add(FieldName, TooLong)
+		problems.add(NameTooLong)
 	case strings.ContainsFunc(name, content.BreaksLine):
-		problems.add(FieldName, Malformed)
+		problems.add(NameMalformed)
 	}
 }
 
 func (problems *Problems) checkAbout(about string, choices []string) {
 	if about != "" && !slices.Contains(choices, about) {
-		problems.add(FieldAbout, NotAChoice)
+		problems.add(AboutNotAChoice)
 	}
 }
 
@@ -520,9 +604,9 @@ func (problems *Problems) checkMessage(message string) {
 	case message == "":
 		return
 	case utf8.RuneCountInString(message) > longestMessage:
-		problems.add(FieldMessage, TooLong)
+		problems.add(MessageTooLong)
 	case strings.ContainsFunc(message, refusedInMessage):
-		problems.add(FieldMessage, Malformed)
+		problems.add(MessageMalformed)
 	}
 }
 
@@ -550,12 +634,12 @@ func (problems *Problems) salaryOf(low, currency, about string, offer Offer) *Sa
 func (problems *Problems) bracketOf(low string, brackets []Bracket) (Bracket, bool) {
 	value, err := strconv.Atoi(low)
 	if err != nil {
-		problems.add(FieldSalary, Malformed)
+		problems.add(SalaryMalformed)
 		return Bracket{Low: 0, High: 0}, false
 	}
 	place := slices.IndexFunc(brackets, func(bracket Bracket) bool { return bracket.Low == value })
 	if place < 0 {
-		problems.add(FieldSalary, NotAChoice)
+		problems.add(SalaryNotAChoice)
 		return Bracket{Low: 0, High: 0}, false
 	}
 	return brackets[place], true
@@ -565,9 +649,9 @@ func (problems *Problems) bracketOf(low string, brackets []Bracket) (Bracket, bo
 func (problems *Problems) checkCurrency(currency string, offered []string) bool {
 	switch {
 	case currency == "":
-		problems.add(FieldCurrency, Missing)
+		problems.add(CurrencyMissing)
 	case !slices.Contains(offered, currency):
-		problems.add(FieldCurrency, NotAChoice)
+		problems.add(CurrencyNotAChoice)
 	default:
 		return true
 	}

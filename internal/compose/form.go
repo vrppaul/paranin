@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/vrppaul/paranin/internal/content"
@@ -13,12 +14,6 @@ import (
 type Choice struct {
 	Value string
 	Label string
-}
-
-// ProblemWords are the words that say what a problem of a letter is, and what to do about it.
-type ProblemWords struct {
-	Problem letter.Problem
-	Words   string
 }
 
 // Answer is how a question is answered. A face draws each kind its own way, and a switch over every kind holds a new
@@ -59,15 +54,15 @@ type SalaryCurrency struct {
 }
 
 // Question is a question the form asks: the field of the letter it fills, the label that also names the answer once
-// given, the question asked and its hint, how it is answered and the words of each problem its answer may have. Whether
-// a letter may lack it is letter.IsRequired's of its field.
+// given, the question asked and its hint, how it is answered and each problem its answer may have, which the form
+// Says. Whether a letter may lack it is letter.IsRequired's of its field.
 type Question struct {
 	Field    letter.Field
 	Label    string
 	Ask      string
 	Hint     string
 	Answer   Answer
-	Problems []ProblemWords
+	Problems []letter.Problem
 }
 
 // Form is what a face asks a hirer, as the profile and the letter make it. The words round it are the frame's.
@@ -82,6 +77,8 @@ type Form struct {
 	NotSent []NotSentWords
 	// Offer is what a letter is read against
 	Offer letter.Offer
+	// said are the words of every problem a letter may have
+	said map[letter.Problem]string
 }
 
 // NotSentWords are the words of a letter not taken for a reason, naming the author's mail, which always works.
@@ -90,16 +87,9 @@ type NotSentWords struct {
 	Words  []document.Span
 }
 
-// Says is the words of a problem of a letter, and whether the form has any for it.
-func (form Form) Says(problem letter.Problem) (string, bool) {
-	for _, question := range form.Questions {
-		for _, worded := range question.Problems {
-			if worded.Problem == problem {
-				return worded.Words, true
-			}
-		}
-	}
-	return "", false
+// Says is the words that say what a problem of a letter is, and what to do about it.
+func (form Form) Says(problem letter.Problem) string {
+	return form.said[problem]
 }
 
 // Line is a question answered, as a letter's header writes it: the field it asked, its label and the answer, empty
@@ -163,7 +153,30 @@ func formOf(profile content.Profile, siteWords words.Words) Form {
 		said := notSentPhrase(siteWords, reason)
 		notSent = append(notSent, NotSentWords{Reason: reason, Words: spansAround(said, document.Mail{Address: mail}, mail)})
 	}
-	return Form{Program: mailProgram, To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer}
+	return Form{
+		Program: mailProgram, To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer,
+		said: problemsSaid(siteWords),
+	}
+}
+
+// problemsSaid are the words of every problem a letter may have, in a language's words: a table that names every
+// problem (exhaustive), so a problem added to the letter is worded here before any face shows it.
+func problemsSaid(siteWords words.Words) map[letter.Problem]string {
+	return map[letter.Problem]string{
+		letter.MailMissing:        siteWords.FormMailMissing,
+		letter.MailMalformed:      siteWords.FormMailMalformed,
+		letter.MailTooLong:        siteWords.FormMailTooLong,
+		letter.NameMalformed:      siteWords.FormNameMalformed,
+		letter.NameTooLong:        siteWords.FormNameTooLong,
+		letter.AboutNotAChoice:    siteWords.FormAboutNotAChoice,
+		letter.SalaryMalformed:    siteWords.FormSalaryMalformed,
+		letter.SalaryNotAChoice:   siteWords.FormSalaryNotAChoice,
+		letter.CurrencyMissing:    siteWords.FormCurrencyMissing,
+		letter.CurrencyNotAChoice: siteWords.FormCurrencyNotAChoice,
+		letter.MessageMissing:     siteWords.FormMessageMissing,
+		letter.MessageMalformed:   siteWords.FormMessageMalformed,
+		letter.MessageTooLong:     siteWords.FormMessageTooLong,
+	}
 }
 
 // The program the form's window runs to write a letter
@@ -199,35 +212,24 @@ func questionOf(field letter.Field, offer letter.Offer, siteWords words.Words) (
 	case letter.FieldMail:
 		return Question{
 			Field: field, Label: siteWords.FormMailLabel, Ask: siteWords.FormMailQuestion, Hint: siteWords.FormMailHint,
-			Answer: LineAnswer{},
-			Problems: problemsOf(field, siteWords.FormMailMissing,
-				problemWords(field, letter.Malformed, siteWords.FormMailMalformed),
-				problemWords(field, letter.TooLong, siteWords.FormMailTooLong)),
+			Answer: LineAnswer{}, Problems: problemsWith(field),
 		}, true
 	case letter.FieldName:
 		return Question{
 			Field: field, Label: siteWords.FormNameLabel, Ask: siteWords.FormNameQuestion, Hint: siteWords.FormNameHint,
-			Answer: LineAnswer{},
-			Problems: problemsOf(field, noMissingWords,
-				problemWords(field, letter.Malformed, siteWords.FormNameMalformed),
-				problemWords(field, letter.TooLong, siteWords.FormNameTooLong)),
+			Answer: LineAnswer{}, Problems: problemsWith(field),
 		}, true
 	case letter.FieldAbout:
 		return Question{
 			Field: field, Label: siteWords.FormAboutLabel, Ask: siteWords.FormAboutQuestion, Hint: siteWords.FormAboutHint,
-			Answer: ChoiceAnswer{Choices: choicesOf(offer.About)},
-			Problems: problemsOf(field, noMissingWords,
-				problemWords(field, letter.NotAChoice, siteWords.FormAboutNotAChoice)),
+			Answer: ChoiceAnswer{Choices: choicesOf(offer.About)}, Problems: problemsWith(field),
 		}, true
 	case letter.FieldSalary:
 		return salaryQuestion(offer, siteWords), true
 	case letter.FieldMessage:
 		return Question{
 			Field: field, Label: siteWords.FormMessageLabel, Ask: siteWords.FormMessageQuestion, Hint: siteWords.FormMessageHint,
-			Answer: MessageAnswer{},
-			Problems: problemsOf(field, siteWords.FormMessageMissing,
-				problemWords(field, letter.Malformed, siteWords.FormMessageMalformed),
-				problemWords(field, letter.TooLong, siteWords.FormMessageTooLong)),
+			Answer: MessageAnswer{}, Problems: problemsWith(field),
 		}, true
 	case letter.FieldCurrency:
 	}
@@ -241,31 +243,15 @@ func salaryQuestion(offer letter.Offer, siteWords words.Words) Question {
 	currency := SalaryCurrency{Label: siteWords.FormCurrencyLabel, Choices: choicesOf(offer.Currencies)}
 	return Question{
 		Field: letter.FieldSalary, Label: siteWords.FormSalaryLabel, Ask: siteWords.FormSalaryQuestion,
-		Hint:   siteWords.FormSalaryHint.Fill(offer.Period),
-		Answer: SalaryAnswer{Brackets: bracketChoices(offer.Brackets, siteWords), Currency: currency, AskedOf: offer.SalaryAbout},
-		Problems: problemsOf(letter.FieldSalary, noMissingWords,
-			problemWords(letter.FieldSalary, letter.Malformed, siteWords.FormSalaryMalformed),
-			problemWords(letter.FieldSalary, letter.NotAChoice, siteWords.FormSalaryNotAChoice),
-			problemWords(letter.FieldCurrency, letter.Missing, siteWords.FormCurrencyMissing),
-			problemWords(letter.FieldCurrency, letter.NotAChoice, siteWords.FormCurrencyNotAChoice)),
+		Hint:     siteWords.FormSalaryHint.Fill(offer.Period),
+		Answer:   SalaryAnswer{Brackets: bracketChoices(offer.Brackets, siteWords), Currency: currency, AskedOf: offer.SalaryAbout},
+		Problems: problemsWith(letter.FieldSalary, letter.FieldCurrency),
 	}
 }
 
-// noMissingWords stands where a field has no words for being left out, since no letter requires it.
-const noMissingWords = ""
-
-// problemsOf are the problems of a field with their words: the one for a field left out, where the letter requires the
-// field, then the others.
-func problemsOf(field letter.Field, missing string, others ...ProblemWords) []ProblemWords {
-	if letter.IsRequired(field) {
-		return append([]ProblemWords{problemWords(field, letter.Missing, missing)}, others...)
-	}
-	return others
-}
-
-// problemWords are the words of one problem of a field of a letter.
-func problemWords(field letter.Field, kind letter.ProblemKind, written string) ProblemWords {
-	return ProblemWords{Problem: letter.Problem{Field: field, Kind: kind}, Words: written}
+// problemsWith are the problems a letter may have with any of fields, in the letter's order of them.
+func problemsWith(fields ...letter.Field) []letter.Problem {
+	return slices.DeleteFunc(letter.AllProblems(), func(problem letter.Problem) bool { return !slices.Contains(fields, problem.Field()) })
 }
 
 // choicesOf are values the profile writes as the choices that name themselves.

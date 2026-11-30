@@ -109,20 +109,15 @@ func (model Model) answered(answer letterAnswered) Model {
 // saidOf is what the command line says of what came of a letter, in a frame's words: where the answer goes, once it
 // is sent; the words of its first problem, where it is refused; why, where it was not sent.
 func saidOf(outcome letter.Outcome, frame compose.Frame) commandMessage {
-	notKept := commandMessage{text: document.PlainText(notSentWords(frame.Form, letter.NotKept)), failed: true}
 	switch typed := outcome.(type) {
 	case letter.Sent:
 		return commandMessage{text: frame.Words.FormSent.Fill(typed.Letter.Mail()), failed: false}
 	case letter.Refused:
-		for _, problem := range typed.Problems {
-			if words, says := frame.Form.Says(problem); says {
-				return commandMessage{text: words, failed: true}
-			}
-		}
+		return commandMessage{text: frame.Form.Says(typed.First), failed: true}
 	case letter.NotSent:
 		return commandMessage{text: document.PlainText(notSentWords(frame.Form, typed.Reason)), failed: true}
 	}
-	return notKept
+	return commandMessage{text: "", failed: false}
 }
 
 // formCursor is the terminal's cursor where the reader types in the form's window, as the window stands on the

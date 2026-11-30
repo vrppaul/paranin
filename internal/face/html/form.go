@@ -232,15 +232,18 @@ type ContactPage struct {
 	lead     []document.Span
 }
 
-// ContactPage is the contact page composed, as the writer draws it in its frame.
+// ContactPage is the contact page composed, as the writer draws it in its frame. Its one window is named by the page's
+// title as it reads, `write me` (DESIGN.md, Pages), where a project's is named by its slug.
 func (writer PageWriter) ContactPage(contact compose.Headed[document.HeadContact]) ContactPage {
 	composed := contact.Document
 	head := composed.Head
+	around := writer.frame
+	windows := []window{around.windowOf(firstWindowNumber, document.PlainText(head.Title), head.Page, head.Page)}
 	return ContactPage{
 		writer:   writer,
 		language: head.Language,
 		metadata: writer.metadataOf(head, head.Title, nil),
-		foot:     writer.footOf(head, head.Page, document.TabsOf(composed), document.PlacesOf(composed)),
+		foot:     footLineOf(around, around.SSHWayTo(head), around.sessionsOf(head.Page), windows, head.Page, document.PlacesOf(composed)),
 		heading:  writer.drawnTitle(head),
 		lead:     contact.Kind.FormLead,
 	}

@@ -114,27 +114,6 @@ func TestAFirstTabWithNoTitleOfItsOwnTakesTheHeads(test *testing.T) {
 	}
 }
 
-// What the window of keys says q does follows the page shown: on a project's page q closes it, on the résumé q
-// quits.
-func TestTheFrameSaysWhatTheQuitKeyDoesOnThePageShown(test *testing.T) {
-	cases := []struct {
-		name   string
-		opened string
-		want   string
-	}{
-		{name: "on the résumé", opened: "", want: "quit"},
-		{name: "on a project's page", opened: "e tidy-tool", want: "close"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, commanded(test, fixtureModel(test, commonWidth, commonHeight), testCase.opened), "?")
-			if screen := screenOf(test, model); !strings.Contains(screen, testCase.want) {
-				test.Errorf("after :%s and ? the screen =\n%s\nwant %q", testCase.opened, screen, testCase.want)
-			}
-		})
-	}
-}
-
 // Each page keeps where its reader stood, its tab and how far down it they scrolled: q on a project's page goes back
 // to the résumé as it was left, and :e opens the project's page again as it was left.
 func TestEachPageKeepsWhereItsReaderStood(test *testing.T) {

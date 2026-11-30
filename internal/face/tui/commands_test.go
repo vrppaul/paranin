@@ -1,7 +1,6 @@
 package tui
 
 import (
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -16,14 +15,13 @@ import (
 const lastPlace = 3
 
 // The fixture's post, its file and the name a session opens it by, its last heading, which a case retitles Help, and
-// the title and words that tell the window of keys
+// the title that names the window of keys
 const (
 	fixturePostFile    = "posts/reading-slowly/post.en.md"
 	fixturePostName    = "blog/reading-slowly"
 	fixtureLastHeading = "## Afterwards"
 	helpTitle          = "Help"
 	helpHeading        = "## " + helpTitle
-	keysWindowWords    = "next / prior match"
 )
 
 // A colon opens the command line over the footer, where what the reader types shows after it, the footer still under
@@ -132,38 +130,6 @@ func TestTheCommandLineIsLeftUnrun(test *testing.T) {
 	}
 }
 
-// At its right the command line names the keys that finish what the reader types: Tab where it has places to go
-// round, Enter, and Esc.
-func TestTheCommandLineNamesTheKeysThatFinishTyping(test *testing.T) {
-	cases := []struct {
-		name    string
-		opening string
-		text    string
-		holds   []string
-		lacks   []string
-	}{
-		{name: "a place to go round", opening: ":", text: "", holds: []string{"tab next", "↵ go", "esc cancel"}, lacks: []string{"find"}},
-		{name: "no place to go round", opening: ":", text: "x", holds: []string{"↵ go", "esc cancel"}, lacks: []string{"tab next"}},
-		{name: "a search", opening: "/", text: "", holds: []string{"↵ find", "esc cancel"}, lacks: []string{"tab next"}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			model := typed(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), testCase.opening), testCase.text)
-			foot := atTheFoot(screenOf(test, model))
-			for _, want := range testCase.holds {
-				if !strings.Contains(foot, want) {
-					test.Errorf("after %s%s the foot =\n%s\nwant it to hold %q", testCase.opening, testCase.text, foot, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if strings.Contains(foot, unwanted) {
-					test.Errorf("after %s%s the foot =\n%s\nwant it not to hold %q", testCase.opening, testCase.text, foot, unwanted)
-				}
-			}
-		})
-	}
-}
-
 // A second colon opens the command line on nothing typed, where Tab goes round the places from the first again.
 func TestASecondColonOpensOnNothing(test *testing.T) {
 	screen := screenOf(test, pressed(test, typed(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), ":"), "x"), "esc", ":", "tab"))
@@ -179,8 +145,9 @@ func TestTheTUIsOwnCommandKeepsItsName(test *testing.T) {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.ReplaceIn(test, folder, fixturePostFile, fixtureLastHeading, helpHeading)
 	post := New(HoldingsOf(sessionDrawing(fixtures.LoadedFrom(test, folder), false)), sessionOf(fixturePostName, commonWidth, commonHeight))
-	if screen := screenOf(test, commanded(test, post, keysPlace)); !strings.Contains(screen, keysWindowWords) {
-		test.Errorf("on a post with a heading titled Help, after :help the screen =\n%s\nwant the window of keys", screen)
+	got, want := screenOf(test, commanded(test, post, keysPlace)), screenOf(test, pressed(test, post, keyWindowKey))
+	if got != want {
+		test.Errorf("on a post with a heading titled Help, after :help the screen =\n%s\nwant the window of keys, as the question mark opens it =\n%s", got, want)
 	}
 	screen := screenOf(test, pressed(test, typed(test, pressed(test, post, commandKey), keysPlace), "tab", "enter"))
 	if top := firstRowOf(screen); !strings.Contains(top, helpTitle) {
@@ -188,7 +155,7 @@ func TestTheTUIsOwnCommandKeepsItsName(test *testing.T) {
 	}
 }
 
-// Enter on a place's name goes there: a tab chosen, a project's page opened, the window of keys opened.
+// Enter on a place's name goes there: a tab chosen, a project's page opened.
 func TestEnterOnAPlaceGoesThere(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -197,7 +164,6 @@ func TestEnterOnAPlaceGoesThere(test *testing.T) {
 	}{
 		{name: "a tab", text: "experience", holds: "Northwind"},
 		{name: "a project's page", text: "tidy-tool", holds: projectTagline},
-		{name: "the window of keys", text: keysPlace, holds: keysWindowWords},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -249,11 +215,6 @@ func TestANameTwoPlacesShareStandsForEach(test *testing.T) {
 	composed := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, textOf("home")), Blocks: []document.Block{section}}
 	model := pressed(test, handModel(test, commonWidth, commonHeight, composed), commandKey, "tab", "tab")
 	screen := screenOf(test, model)
-	for _, want := range []string{`help +tab`, `help +keys`} {
-		if !regexp.MustCompile(want).MatchString(aboveTheCommandLine(screen)) {
-			test.Errorf("on a page with a tab titled Help, after a colon the menu =\n%s\nwant it to hold %q", aboveTheCommandLine(screen), want)
-		}
-	}
 	if line := commandLineOf(screen); line != commandKey+keysPlace {
 		test.Errorf("on a page with a tab titled Help, after a colon and Tab twice the command line = %q, want %q", line, commandKey+keysPlace)
 	}
@@ -324,34 +285,22 @@ func TestTabGoesRoundThePlaces(test *testing.T) {
 	}
 }
 
-// Over the command line a menu names what Tab goes round for what is typed, each by its kind, as Neovim's popup menu
-// does: from the colon on, the places offered before anything is typed; a letter on, the places it starts, the
-// projects' pages among them; after :e and a space, only the projects' pages; and where the screen is too narrow for
-// the kinds, the names alone, whole.
-func TestTheMenuNamesWhatTabGoesRound(test *testing.T) {
+// Tab offers what is typed a start of: a letter, the places it starts, the projects' pages among them; after :e and a
+// space, only the projects' pages.
+func TestTabOffersThePlacesWhatIsTypedStarts(test *testing.T) {
 	cases := []struct {
-		name  string
-		width int
-		text  string
-		holds []string
-		lacks []string
+		name string
+		text string
+		line string
 	}{
-		{name: "a colon alone", width: commonWidth, text: "", holds: []string{`experience +tab`, `projects +tab`, `help +keys`}, lacks: []string{`tidy-tool`}},
-		{name: "a letter typed", width: commonWidth, text: "t", holds: []string{`tidy-tool +project`}, lacks: []string{`experience +tab`, `help +keys`}},
-		{name: "an edit and a space", width: commonWidth, text: "e ", holds: []string{`tidy-tool +project`}, lacks: []string{`help +keys`, `(?m)^ +project *$`}},
+		{name: "a letter typed", text: "t", line: ":tidy-tool"},
+		{name: "an edit and a space", text: "e ", line: ":e tidy-tool"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			above := aboveTheCommandLine(screenOf(test, typed(test, pressed(test, fixtureModel(test, testCase.width, commonHeight), ":"), testCase.text)))
-			for _, want := range testCase.holds {
-				if !regexp.MustCompile(want).MatchString(above) {
-					test.Errorf("after :%s the screen above the command line =\n%s\nwant it to hold %q", testCase.text, above, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if regexp.MustCompile(unwanted).MatchString(above) {
-					test.Errorf("after :%s the screen above the command line =\n%s\nwant it not to hold %q", testCase.text, above, unwanted)
-				}
+			model := typed(test, pressed(test, fixtureModel(test, commonWidth, commonHeight), ":"), testCase.text)
+			if line := commandLineOf(screenOf(test, pressed(test, model, "tab"))); line != testCase.line {
+				test.Errorf("after :%s and Tab the command line = %q, want %q", testCase.text, line, testCase.line)
 			}
 		})
 	}

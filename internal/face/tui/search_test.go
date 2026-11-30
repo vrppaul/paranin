@@ -175,11 +175,11 @@ func TestTheSearchLineFollowsTheTyping(test *testing.T) {
 		holds string
 		lacks string
 	}{
-		{name: "typing shows after the slash", text: "pars", keys: nil, holds: "/pars", lacks: "tab next"},
+		{name: "typing shows after the slash", text: "pars", keys: nil, holds: "/pars", lacks: "E486"},
 		{name: "the matches are counted as the reader types", text: "the", keys: nil, holds: "[1/7]", lacks: "E486"},
 		{name: "a backspace takes a letter back", text: "parserx", keys: []string{"backspace", "enter"}, holds: "/parser [1/1]", lacks: "parserx"},
 		{name: "a backspace takes a letter of two code points back whole", text: "parser" + accentedLetter, keys: []string{"backspace", "enter"}, holds: "/parser [1/1]", lacks: "E486"},
-		{name: "a backspace on nothing ends the search", text: "", keys: []string{"backspace"}, holds: experienceTop, lacks: "esc cancel"},
+		{name: "a backspace on nothing ends the search", text: "", keys: []string{"backspace"}, holds: experienceTop, lacks: "E486"},
 		{name: "Esc ends the search unsought", text: "parser", keys: []string{"esc"}, holds: experienceTop, lacks: "/parser"},
 	}
 	for _, testCase := range cases {

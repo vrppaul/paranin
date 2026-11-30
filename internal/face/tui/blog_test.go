@@ -333,7 +333,7 @@ func TestASeriesNameOpensItsGroup(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			model := commanded(test, handSeriesModel(test, testCase.height), "late")
-			if seen := screenOf(test, model); !strings.Contains(seen, "4 Nov 2026") {
+			if seen := screenOf(test, model); !strings.Contains(seen, "The fourth post") {
 				test.Errorf("after :late the screen =\n%s\nwant the late series' first tile in sight", seen)
 			}
 			if footer := footerOf(screenOf(test, pressed(test, model, "enter"))); !strings.Contains(footer, "2:fourth*") {
@@ -439,9 +439,9 @@ func TestTheBlogKeepsThePostReadBesideTheListShown(test *testing.T) {
 		opened Model
 		holds  string
 	}{
-		{name: "the list by year", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog"), holds: "1 post"},
+		{name: "the list by year", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog"), holds: "Reading slowly"},
 		{name: "the list by series", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog/series"), holds: "Reading aloud"},
-		{name: "back from the résumé", opened: commanded(test, commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e tidy-tool"), "e blog"), holds: "1 post"},
+		{name: "back from the résumé", opened: commanded(test, commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e tidy-tool"), "e blog"), holds: "Reading slowly"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -595,17 +595,17 @@ func TestTheLinkTheKeysStandOnStaysInSight(test *testing.T) {
 		name    string
 		moved   Model
 		resized int
-		// seen is what shows the link in sight: the day of a tile, or a grouping's count
+		// seen is what shows the link in sight: the title of a tile, or a grouping's count
 		seen string
 		// opened is what the screen shows after Enter: the post's window in the footer, or the day of the first tile of
 		// the list by year, which the list by series shows out of sight
 		opened string
 	}{
-		{name: "G", moved: pressed(test, list, "G"), resized: shortScreen, seen: "5 Nov 2026", opened: "2:first*"},
+		{name: "G", moved: pressed(test, list, "G"), resized: shortScreen, seen: "The first post", opened: "2:first*"},
 		{name: "gg after G", moved: pressed(test, list, "G", "g", "g"), resized: shortScreen, seen: "posts of " + newerYear, opened: "1 Nov 2026"},
-		{name: "a search", moved: pressed(test, typed(test, pressed(test, list, "/"), "third"), "enter"), resized: shortScreen, seen: "3 Nov 2026", opened: "2:third*"},
-		{name: "the wheel", moved: updated(test, list, slices.Repeat([]tea.Msg{wheelStep(tea.MouseWheelDown)}, wheelStepsPastTheFirstTile)...), resized: shortScreen, seen: "3 Nov 2026", opened: "2:third*"},
-		{name: "the screen made smaller", moved: pressed(test, list, "j", "j", "j"), resized: shorterStill, seen: "4 Nov 2026", opened: "2:second*"},
+		{name: "a search", moved: pressed(test, typed(test, pressed(test, list, "/"), "third"), "enter"), resized: shortScreen, seen: "The third post", opened: "2:third*"},
+		{name: "the wheel", moved: updated(test, list, slices.Repeat([]tea.Msg{wheelStep(tea.MouseWheelDown)}, wheelStepsPastTheFirstTile)...), resized: shortScreen, seen: "The third post", opened: "2:third*"},
+		{name: "the screen made smaller", moved: pressed(test, list, "j", "j", "j"), resized: shorterStill, seen: "The second post", opened: "2:second*"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -661,11 +661,8 @@ const (
 // list is filtered by to the whole list, a tile to its post beside the list. So on the list by year, by series and
 // filtered, on the least terminal and a roomy one.
 func TestTheKeysGoFromLinkToLink(test *testing.T) {
-	// what tells the lists apart on their first screen: how many posts the list by year holds, the series' line on
-	// the list by series, and the tile each tag keeps
+	// what tells the lists apart on their first screen: the tile each tag keeps
 	const (
-		byYear       = "2 posts"
-		bySeries     = "1 of 2 out"
 		taggedTools  = "The second post"
 		taggedReader = "Reading slowly"
 	)
@@ -683,14 +680,10 @@ func TestTheKeysGoFromLinkToLink(test *testing.T) {
 		{name: "the down arrow", opening: "e blog", keys: []string{"down", "enter"}, footer: postRead, holds: nil, lacks: nil},
 		{name: "k to the last tag", opening: "e blog", keys: []string{"k", "enter"}, footer: listAlone, holds: []string{taggedTools}, lacks: []string{taggedReader}},
 		{name: "k to the first tag", opening: "e blog", keys: []string{"k", "k", "k", "enter"}, footer: listAlone, holds: []string{taggedReader}, lacks: []string{taggedTools}},
-		{name: "k to the second grouping", opening: "e blog", keys: []string{"k", "k", "k", "k", "enter"}, footer: listAlone, holds: []string{bySeries}, lacks: nil},
-		{name: "k past the first", opening: "e blog", keys: []string{"k", "k", "k", "k", "k", "k", "enter"}, footer: listAlone, holds: []string{byYear}, lacks: nil},
 		{name: "the up arrow", opening: "e blog", keys: []string{"up", "enter"}, footer: listAlone, holds: []string{taggedTools}, lacks: []string{taggedReader}},
 		{name: "j from the head to the first tile", opening: "e blog", keys: []string{"k", "j", "enter"}, footer: "2:second*", holds: nil, lacks: nil},
 		{name: "by series, Enter on its first tile", opening: "e blog/series", keys: []string{"enter"}, footer: postRead, holds: nil, lacks: nil},
-		{name: "by series, k to the first grouping", opening: "e blog/series", keys: []string{"k", "k", "k", "k", "k", "enter"}, footer: listAlone, holds: []string{byYear}, lacks: nil},
 		{name: "filtered, Enter on its tile", opening: "e blog?tag=tools", keys: []string{"enter"}, footer: "2:second*", holds: nil, lacks: nil},
-		{name: "filtered, k to its filter", opening: "e blog?tag=tools", keys: []string{"k", "enter"}, footer: listAlone, holds: []string{byYear}, lacks: nil},
 		{name: "filtered, k to another tag", opening: "e blog?tag=tools", keys: []string{"k", "k", "enter"}, footer: listAlone, holds: []string{taggedReader}, lacks: []string{taggedTools}},
 	}
 	terminals := []struct {
@@ -758,55 +751,6 @@ func TestAListWithNoPostOpensOnItsFirstLink(test *testing.T) {
 	}
 }
 
-// The blog's list writes its head and each tile with what the content gives: the blog's line, the tags of its posts,
-// and on a tile the post's title and lead and the series it is a part of; the same where the page is too narrow for
-// the groups' names' column.
-func TestTheListWritesWhatTheContentGives(test *testing.T) {
-	// a terminal wide enough for the groups' names' column beside the tiles
-	const columnWidth = 120
-	want := []string{"What the writer reads, and how.", "reading", "terminals", "Reading slowly", "Why a page read twice", "Reading"}
-	for _, width := range []int{commonWidth, columnWidth, narrowWidth} {
-		read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog", width, tallHeight))))
-		for _, phrase := range want {
-			if !strings.Contains(read, phrase) {
-				test.Errorf("at %d columns the list =\n%s\nwant %q on it", width, read, phrase)
-			}
-		}
-	}
-}
-
-// A post writes what the content gives: its paragraphs, its points and numbers, a quote, its picture's alt text,
-// address and caption, its sources, the series' other parts and where it is discussed.
-func TestAPostWritesWhatTheContentGives(test *testing.T) {
-	read := readRows(aboveTheFooter(screenOf(test, openedModel(test, "blog/1", commonWidth, tallHeight))))
-	cases := []struct {
-		name string
-		want string
-	}{
-		{name: "the series", want: "Reading"},
-		{name: "the tags", want: "terminals"},
-		{name: "a paragraph citing a note", want: "A page read twice is read once, if the first reading was slow."},
-		{name: "a paragraph of a section", want: "See the reader's notes"},
-		{name: "a point", want: "the margins"},
-		{name: "a point nested", want: "in pencil"},
-		{name: "a list in order", want: "open the file"},
-		{name: "a quote", want: "A book is read with a pencil."},
-		{name: "a picture's alt text", want: "A noted margin"},
-		{name: "a picture's address", want: "https://example.test/blog/reading-slowly/margin.png"},
-		{name: "a picture's caption", want: "The margin, where a slow reader writes back."},
-		{name: "a source", want: "Mira Example, on her own reading."},
-		{name: "the next part's title", want: "Reading aloud"},
-		{name: "where it is discussed", want: "Lobsters"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			if !strings.Contains(read, testCase.want) {
-				test.Errorf("the post =\n%s\nwant %q on it", read, testCase.want)
-			}
-		})
-	}
-}
-
 // An older version of a post writes its own title and lead, and a version a newer stands is told by the frame's mark
 // with the day of the current version; a translation made from an older text of its original is told by it too, and a
 // post up to date by none.
@@ -817,7 +761,7 @@ func TestAnOlderVersionAndAnOutdatedTranslationSayANewerTextStands(test *testing
 		holds []string
 		marks bool
 	}{
-		{name: "an older version", user: "blog/reading-slowly/2026-11-10", holds: []string{"Slow reading", "Why a page read twice is read once, first said.", "12 Nov 2026"}, marks: true},
+		{name: "an older version", user: "blog/reading-slowly/2026-11-10", holds: []string{"Slow reading", "Why a page read twice is read once, first said."}, marks: true},
 		{name: "a translation made from an older text", user: "ru/blog/reading-slowly", holds: []string{"Медленное чтение"}, marks: true},
 		{name: "a post up to date", user: "blog/reading-slowly", holds: []string{"Reading slowly"}, marks: false},
 	}

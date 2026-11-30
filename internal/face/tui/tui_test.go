@@ -886,6 +886,8 @@ func TestTheQuitKeysEndTheSession(test *testing.T) {
 // without the frame's sides, which stand between each two of its rows, and without the mark that opens each row a
 // command goes on in.
 func TestEveryPhraseReachesTheTUI(test *testing.T) {
+	// a terminal wide enough for the blog's groups' names' column beside the tiles
+	const roomyListWidth = 120
 	snapshot := fixtures.LoadedContent(test)
 	drawn := sessionDrawing(snapshot, false)
 	cases := []struct {
@@ -910,6 +912,14 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 		{
 			name: "the blog's list", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
 			model: New(HoldingsOf(drawn), sessionOf("blog", commonWidth, tallHeight)), byForm: []string{"blog"},
+		},
+		{
+			name: "the blog's list in a roomy terminal", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
+			model: New(HoldingsOf(drawn), sessionOf("blog", roomyListWidth, tallHeight)), byForm: []string{"blog"},
+		},
+		{
+			name: "the blog's list in a narrow terminal", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
+			model: New(HoldingsOf(drawn), sessionOf("blog", narrowWidth, tallHeight)), byForm: []string{"blog"},
 		},
 		{
 			name: "a post", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}),

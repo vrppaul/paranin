@@ -207,12 +207,8 @@ func TestAClickOffThePageFollowsNoLink(test *testing.T) {
 // the key to the window of keys, opening it, wherever the page stands; on the gap between two windows, the mark of
 // windows given way, or the blog's session of a site with no blog, nothing.
 func TestAClickOnTheFooterDoesWhatItsKeyDoes(test *testing.T) {
-	// a terminal wide enough for the sessions and one tab in the footer; and what stands before a window's number, the
-	// gap between two windows, then the window's own padding
-	const (
-		oneTabWidth = 47
-		windowGap   = "  "
-	)
+	// what stands before a window's number: the gap between two windows, then the window's own padding
+	const windowGap = "  "
 	resume, post := openedModel(test, "", wideWidth, keyWindowHeight), openedModel(test, "blog/1", commonWidth, keyWindowHeight)
 	cases := []struct {
 		name    string
@@ -228,8 +224,6 @@ func TestAClickOnTheFooterDoesWhatItsKeyDoes(test *testing.T) {
 		{name: "the blog's session as left", opened: commanded(test, post, "e tidy-tool"), clicked: "[blog]", want: postRead},
 		{name: "the blog's session, where the site has no blog", opened: handResume(test, "Mira", wideWidth, keyWindowHeight), clicked: "[blog]", want: "1:mira*"},
 		{name: "the mark of windows given way", opened: pressed(test, openedModel(test, "", oneTabWidth, keyWindowHeight), "h"), clicked: givenWayMark, want: "3:projects*"},
-		{name: "the key to the window of keys", opened: post, clicked: "? keys", want: "esc close"},
-		{name: "the key to the window of keys, the page scrolled", opened: pressed(test, post, "j"), clicked: "? keys", want: "esc close"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -240,21 +234,27 @@ func TestAClickOnTheFooterDoesWhatItsKeyDoes(test *testing.T) {
 	}
 }
 
-// A click opens the window of keys only on the key's own words, however wide the ruler beside them writes where the
-// page stands: on the cell before them it opens nothing.
-func TestAClickBeforeTheKeyToTheWindowOfKeysOpensNothing(test *testing.T) {
+// A click on the key to the window of keys opens the window as the key does, wherever the page stands; on the cell
+// before the key's words, however wide the ruler beside them writes where the page stands, it opens nothing.
+func TestAClickOnTheKeyToTheWindowOfKeysOpensTheWindow(test *testing.T) {
 	post := openedModel(test, "blog/1", commonWidth, keyWindowHeight)
 	cases := []struct {
-		name  string
-		shown Model
+		name    string
+		shown   Model
+		clicked string
+		opens   bool
 	}{
-		{name: "the page at its top", shown: post},
-		{name: "the page scrolled", shown: pressed(test, post, "j")},
+		{name: "the key, the page at its top", shown: post, clicked: "? keys", opens: true},
+		{name: "the key, the page scrolled", shown: pressed(test, post, "j"), clicked: "? keys", opens: true},
+		{name: "before the key, the page at its top", shown: post, clicked: " ? keys", opens: false},
+		{name: "before the key, the page scrolled", shown: pressed(test, post, "j"), clicked: " ? keys", opens: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if screen := screenOf(test, clickedOn(test, testCase.shown, " ? keys")); strings.Contains(screen, "esc close") {
-				test.Errorf("after a click before the key to the window of keys the screen =\n%s\nwant no window of keys", screen)
+			closed, opened := screenOf(test, testCase.shown), screenOf(test, pressed(test, testCase.shown, keyWindowKey))
+			wantScreen := map[bool]string{true: opened, false: closed}[testCase.opens]
+			if got := screenOf(test, clickedOn(test, testCase.shown, testCase.clicked)); got != wantScreen {
+				test.Errorf("after a click on %q the screen =\n%s\nwant the page with the window of keys opened: %t =\n%s", testCase.clicked, got, testCase.opens, wantScreen)
 			}
 		})
 	}

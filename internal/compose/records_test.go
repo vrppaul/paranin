@@ -3,6 +3,7 @@ package compose
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestEachPageHasItsRecord(test *testing.T) {
 	person := PersonRecord{
 		Name:           "Mira Example",
 		AlternateNames: []string{"M. Example"},
-		Title:          "Software Engineer · Go",
+		Title:          strings.Join([]string{"Software Engineer", "Go"}, document.PartMark),
 		Email:          "mira@example.test",
 		Employer:       "Northwind",
 		Skills:         []string{"Go", "Shell scripts for the build machines"},

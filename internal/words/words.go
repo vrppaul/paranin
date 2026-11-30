@@ -69,7 +69,9 @@ type Words struct {
 	SSHPostGives  string `yaml:"ssh_post_gives"`
 	SSHBlogGives  string `yaml:"ssh_blog_gives"`
 	ReadingGives  string `yaml:"reading_gives"`
-	CheckAddress  Phrase `yaml:"check_address"`
+	// PrintedCVGives is what the CV gives a reader, the résumé as a PDF
+	PrintedCVGives string `yaml:"cv_gives"`
+	CheckAddress   Phrase `yaml:"check_address"`
 
 	// A post, its series and the panes at its foot.
 	Blog       string      `yaml:"blog"`

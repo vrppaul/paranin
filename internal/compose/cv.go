@@ -10,14 +10,14 @@ import (
 type roleStanding func(role content.Role) content.CVStanding
 
 // cvOf is the résumé as cv.pdf prints it (DESIGN.md, cv.pdf), in the site's own words. Its head is the author's name,
-// title and place; it is a page of no address until one serves it. Its blocks are the ways to reach the author, then
+// title and place, on the CV's page. Its blocks are the ways to reach the author, then
 // three sections, each under the site's word: the summary, with the skills put forward and the languages beside it;
 // the roles the standing keeps, newest first; and the featured projects. Its foot is the frame's, as every face's is.
 func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.HeadCV] {
 	profile, siteWords := snapshot.Profile, snapshot.Own.Words
 	person := profile.Person
 	kind := document.HeadCV{Role: roleOf(person.Title), Location: placeOf(person)}
-	head := document.Head{Page: document.PageOf(document.PageNone), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: nil, Kind: kind}
+	head := document.Head{Page: document.PageOf(document.PageCV), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: nil, Kind: kind}
 	blocks := []document.Block{
 		cvWays(profile, siteWords),
 		cvSummary(profile, siteWords),

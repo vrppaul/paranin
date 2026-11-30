@@ -23,8 +23,8 @@ type HeadKind interface {
 // HeadResume is the résumé's head: a greeting before the author's name, in the site's words, which a face may leave
 // out; the author's title as its parts, their role, and where they are, none where the profile says nowhere; the
 // page's description and the feeds a reader handed the site's address finds, which are none where no feed holds a
-// post; the blog's latest posts the first screen ends with, none where no post is out; and the way to the CV, by its
-// file's name, which a face that places the profiles places before them, none where nobody composed one.
+// post; the blog's latest posts the first screen ends with, none where no post is out; and the ways to the author
+// after the mail, each a link: the CV, by its file's name, then each profile, by its label.
 type HeadResume struct {
 	Greeting    string
 	Role        Parts
@@ -32,7 +32,7 @@ type HeadResume struct {
 	Description []Span
 	Feeds       []Link
 	Latest      *LatestPosts
-	PrintedCV   *Link
+	Ways        []Link
 }
 
 // HeadProject is a project's head: its tagline, its description, and what gets the project and tells about it, which

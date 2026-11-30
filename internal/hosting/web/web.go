@@ -344,8 +344,13 @@ func besideAPage(mediaType string, body []byte) answer {
 // printedAs is the CV as it is served: a PDF a cache asks for again, since its address stays as it changes, naming the
 // résumé as the page it is known by (docs/SEO.md), so a search engine counts no second résumé.
 func printedAs(file assets.File, site routes.Site) answer {
-	known := linkOpening + site.Address(document.PageOf(document.PageResume), routes.FormatChosen) + canonicalRelation
+	known := canonicalLink(site.Address(document.PageOf(document.PageResume), routes.FormatChosen))
 	return answer{contentType: file.ContentType, link: known, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+}
+
+// canonicalLink is the Link header naming an address as the one an answer is known by (RFC 8288, RFC 6596).
+func canonicalLink(address string) string {
+	return linkOpening + address + canonicalRelation
 }
 
 // siteFilesOf are the site's own files, by the path each is served at: its pictures, and the file of the IndexNow key
@@ -369,7 +374,7 @@ func (sent answer) knownAs(head document.Head, site routes.Site) answer {
 		sent.robots = noIndex
 		return sent
 	}
-	sent.link = linkOpening + site.Address(head.Page, routes.FormatChosen) + canonicalRelation
+	sent.link = canonicalLink(site.Address(head.Page, routes.FormatChosen))
 	return sent
 }
 
@@ -678,7 +683,7 @@ func draw(composition *release.Composition) *drawing {
 	for name, card := range snapshot.Drawn.Cards() {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
-	served.fixed[routes.CVPath] = printedAs(snapshot.Drawn.PrintedCV(), addresses)
+	served.fixed[routes.Path(document.PageOf(document.PageCV), routes.FormatChosen)] = printedAs(snapshot.Drawn.PrintedCV(), addresses)
 	written := textWriter{site: addresses, words: frame.Words}
 	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the

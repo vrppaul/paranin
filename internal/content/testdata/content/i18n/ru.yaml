@@ -40,6 +40,7 @@ ssh_gives: Резюме как приложение в терминале.
 ssh_post_gives: Этот пост в терминале.
 ssh_blog_gives: Блог в терминале.
 reading_gives: Страница как справка в терминале.
+cv_gives: Резюме в PDF.
 blog: блог
 version: версия
 draft: черновик

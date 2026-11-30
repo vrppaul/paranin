@@ -178,7 +178,7 @@ func (site Site) Address(target document.Target, format Format) string {
 	switch target.(type) {
 	case document.Address, document.Mail:
 		return Reference(target, format)
-	case document.Page, document.Anchor, document.File, document.Feed, document.PrintedCV:
+	case document.Page, document.Anchor, document.File, document.Feed:
 		if path := Reference(target, format); path != "" {
 			return site.base + path
 		}
@@ -192,10 +192,10 @@ func (site Site) Identifier(page document.Page, name string) string {
 	return site.Address(page, FormatChosen) + anchorMark + name
 }
 
-// Reference is where a link inside one of the site's own pages leads: a page of the site, a section of one, a file, a
-// feed or the CV, by its path from the root, which a browser reads against the address the page came from, so a page
-// served from this machine or a staging host leads there and not to the live site; an address outside the site as it
-// is; a mailbox under the scheme that writes to it. A target with no path leads nowhere, and its reference is empty.
+// Reference is where a link inside one of the site's own pages leads: a page of the site, a section of one, a file or
+// a feed, by its path from the root, which a browser reads against the address the page came from, so a page served
+// from this machine or a staging host leads there and not to the live site; an address outside the site as it is; a
+// mailbox under the scheme that writes to it. A target with no path leads nowhere, and its reference is empty.
 func Reference(target document.Target, format Format) string {
 	switch typed := target.(type) {
 	case document.Address:
@@ -210,8 +210,6 @@ func Reference(target document.Target, format Format) string {
 		return FilePath(typed)
 	case document.Feed:
 		return FeedPath(typed)
-	case document.PrintedCV:
-		return CVPath
 	}
 	return ""
 }
@@ -254,7 +252,7 @@ func FilePath(file document.File) string {
 	case document.PageProject:
 		return fileIn(projectPaths(file.Page.Slug), file.Name)
 	case document.PageNone, document.PageResume, document.PageIndex,
-		document.PageBlog, document.PageBlogSeries, document.PageContact:
+		document.PageBlog, document.PageBlogSeries, document.PageContact, document.PageCV:
 	}
 	return ""
 }
@@ -286,6 +284,9 @@ func ownPath(page document.Page, format Format) string {
 		return paths{chosen: seriesList, files: seriesList}.inFormat(format)
 	case document.PageContact:
 		return paths{chosen: contactPage, files: contactPage}.inFormat(format)
+	case document.PageCV:
+		// a PDF in every format, the one the build prints
+		return cvPath
 	}
 	return ""
 }
@@ -308,7 +309,7 @@ func filterKey(kind document.PageKind) string {
 	case document.PageResume:
 		return technologyKey
 	case document.PageNone, document.PageProject, document.PageIndex,
-		document.PagePost, document.PageBlogSeries, document.PageContact:
+		document.PagePost, document.PageBlogSeries, document.PageContact, document.PageCV:
 	}
 	return ""
 }
@@ -492,7 +493,7 @@ func PicturePath(picture Picture) string {
 // whatever it shows, since a hirer keeps and passes it on by its address
 const (
 	CVName = "cv.pdf"
-	CVPath = pathStart + CVName
+	cvPath = pathStart + CVName
 )
 
 // The folder the cards stand in, from the site's root, which no page's path opens with: a tab of the résumé stands at

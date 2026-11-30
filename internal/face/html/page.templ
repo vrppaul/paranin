@@ -1,7 +1,6 @@
 package html
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -420,11 +419,9 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 			@writer.writeButton()
 			@command(writer.frame.SSH().Command)
 		</div>
-		if len(parts.profiles) > 0 {
-			<p class="profiles">
-				@writer.linkLine(parts.profiles)
-			</p>
-		}
+		<p class="profiles">
+			@writer.linkLine(resume.Ways)
+		</p>
 	</div>
 }
 
@@ -762,7 +759,7 @@ templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
 		<div class="end-contact">
 			@writer.mailLink(end.Contact.Mail, true)
 			<p class="profiles">
-				@writer.linkLine(slices.Insert(slices.Clone(end.Profiles), 0, end.PrintedCV))
+				@writer.linkLine(end.Ways)
 			</p>
 		</div>
 		// the first screen's button, which opens the form

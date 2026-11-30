@@ -1,7 +1,6 @@
 package html
 
 import (
-	"slices"
 	"time"
 
 	"github.com/a-h/templ"
@@ -10,13 +9,12 @@ import (
 )
 
 // resumeParts are the résumé's opening as the page lays it out (DESIGN.md, Pages): the facts its first screen briefs
-// the reader with, the address heading them and the CV and the profiles ending them, beside the head, and the career
-// line under them.
+// the reader with and the address heading them, beside the head, which ends them with the ways after the mail, and the
+// career line under them.
 type resumeParts struct {
-	brief    []document.Fact
-	address  []document.Span
-	profiles []document.Link
-	career   careerDrawing
+	brief   []document.Fact
+	address []document.Span
+	career  careerDrawing
 }
 
 // openingPart is what the main part holds where a page shows its opening (document.TabsOf), as a reader of the
@@ -31,7 +29,7 @@ func (writer PageWriter) openingPart(composed document.Document, opening documen
 		return writer.projectMain(head, kind, blocks)
 	case document.HeadResume:
 		if opening.Brief != nil {
-			return writer.resumeMain(head, kind, partsOf(opening.Brief, kind.PrintedCV, writer.today))
+			return writer.resumeMain(head, kind, partsOf(opening.Brief, writer.today))
 		}
 		return writer.plainMain(head, kind.Role.Spans(), kind.Location, blocks)
 	case document.HeadList, document.HeadView, document.HeadPost, document.HeadContact, document.HeadIndex, document.HeadCV,
@@ -51,15 +49,11 @@ func (writer PageWriter) tabPart(kind document.PageKind, title []document.Span, 
 	return writer.tabMain(heading, blocks)
 }
 
-// partsOf are the résumé's parts round its brief, on a day: the brief's facts written, the way to the CV where the
-// head gives one before the profiles, and the roles on the career line, which runs to the day.
-func partsOf(briefed *document.Briefed, printedCV *document.Link, today time.Time) resumeParts {
-	profiles := document.ProfilesOf(briefed.OtherWays())
-	if printedCV != nil {
-		profiles = slices.Insert(profiles, 0, *printedCV)
-	}
+// partsOf are the résumé's parts round its brief, on a day: the brief's facts written, and the roles on the career
+// line, which runs to the day.
+func partsOf(briefed *document.Briefed, today time.Time) resumeParts {
 	return resumeParts{
-		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(), profiles: profiles,
+		brief: document.WrittenFacts(briefed.Brief.List), address: briefed.Address(),
 		career: careerDrawingOf(document.CareerOf(briefed.Roles, today)),
 	}
 }

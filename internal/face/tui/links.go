@@ -29,9 +29,10 @@ type togglingFold struct {
 func (openingPage) linkAction()  {}
 func (togglingFold) linkAction() {}
 
-// pageAction is what a link to a page does, open it; none for PageNone, where a technology no role names leads.
+// pageAction is what a link to a page does, open it; none for PageNone, where a technology no role names leads, nor for
+// the CV, a PDF no terminal shows, whose address the link shows alone.
 func pageAction(page document.Page) linkAction {
-	if page.Kind == document.PageNone {
+	if page.Kind == document.PageNone || page.Kind == document.PageCV {
 		return nil
 	}
 	return openingPage{page: page}

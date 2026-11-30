@@ -147,6 +147,7 @@ func wholePageKinds() map[document.PageKind]document.HeadKind {
 		document.PageBlog:       EmptyList(),
 		document.PageBlogSeries: EmptyList(),
 		document.PageContact:    EmptyContact(),
+		document.PageCV:         document.HeadCV{Role: document.Parts{List: nil}, Location: nil},
 	}
 }
 
@@ -157,7 +158,7 @@ func EmptyContact() document.HeadContact {
 
 // EmptyResume is what the résumé's head holds, all of it empty, for a test to fill the part it reads.
 func EmptyResume() document.HeadResume {
-	return document.HeadResume{Greeting: "", Role: document.Parts{List: nil}, Location: nil, Description: nil, Feeds: nil, Latest: nil, PrintedCV: nil}
+	return document.HeadResume{Greeting: "", Role: document.Parts{List: nil}, Location: nil, Description: nil, Feeds: nil, Latest: nil, Ways: nil}
 }
 
 // EmptyProject is what a project's head holds, all of it empty, for a test to fill the part it reads.

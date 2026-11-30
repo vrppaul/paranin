@@ -11,6 +11,7 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // Every fact of the profile a person reads reaches the résumé, as a phrase of its own: a face that shows every
@@ -118,8 +119,10 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 // (ExperienceEnd).
 func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing.T) {
 	contact := document.Contact{Title: []document.Span{document.Text{Text: "contact"}}, Mail: document.Mail{Address: "mira@example.test"}}
-	printedCV := document.Link{Target: document.PrintedCV{}, Spans: []document.Span{document.Text{Text: "cv.pdf"}}}
-	profiles := []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}}}
+	linked := []document.Link{
+		{Target: document.PageOf(document.PageCV), Spans: []document.Span{document.Text{Text: routes.CVName}}},
+		{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}},
+	}
 	panes := &document.ProjectPanes{
 		Title: []document.Span{document.Text{Text: "projects"}},
 		All:   document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, Spans: []document.Span{document.Text{Text: "all projects"}}},
@@ -139,8 +142,8 @@ func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing
 		snapshot *content.Snapshot
 		want     *document.ExperienceEnd
 	}{
-		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: &document.ExperienceEnd{Contact: contact, PrintedCV: printedCV, Profiles: profiles, Projects: panes, Blog: nil}},
-		{name: "no project with a page", snapshot: withNoProjectPage(test), want: &document.ExperienceEnd{Contact: contact, PrintedCV: printedCV, Profiles: profiles, Projects: nil, Blog: nil}},
+		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: &document.ExperienceEnd{Contact: contact, Ways: linked, Projects: panes, Blog: nil}},
+		{name: "no project with a page", snapshot: withNoProjectPage(test), want: &document.ExperienceEnd{Contact: contact, Ways: linked, Projects: nil, Blog: nil}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -473,7 +476,10 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 					{document.Text{Text: "Software Engineer"}}, {document.Text{Text: "Go"}},
 				}}},
 			},
-			{Target: document.PrintedCV{}, Title: []document.Span{document.Text{Text: "cv.pdf"}}, Note: nil},
+			{
+				Target: document.PageOf(document.PageCV), Title: []document.Span{document.Text{Text: routes.CVName}},
+				Note: []document.Span{document.Text{Text: "The résumé as a PDF."}},
+			},
 		}},
 		{name: "the projects' pages", section: "Projects", want: []document.Listing{{
 			Target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},
@@ -506,7 +512,7 @@ func TestTheIndexListsEveryPageComposeMakes(test *testing.T) {
 		want = append(want, page.Head.Page)
 	}
 	// the résumé first, the CV after it
-	want = slices.Insert(want, 1, document.Target(document.PrintedCV{}))
+	want = slices.Insert(want, 1, document.Target(document.PageOf(document.PageCV)))
 	if !slices.Equal(got, want) {
 		test.Errorf("listed pages = %+v, want the pages compose makes, %+v", got, want)
 	}

@@ -3,7 +3,7 @@ package document
 import "strings"
 
 // Target is where a link leads: an address outside the site, a page of it or a section of one, a file served beside a
-// page, a feed of the blog, the CV, or a mailbox, whose address routes writes in each face's format.
+// page, a feed of the blog, or a mailbox, whose address routes writes in each face's format.
 //
 //sumtype:decl
 type Target interface {
@@ -56,6 +56,9 @@ const (
 	PageBlogSeries
 	// PageContact is the page of the form that writes to the author; it has no slug and no tabs
 	PageContact
+	// PageCV is the CV, the résumé as cv.pdf prints it, which no browser reads as a page and no preview shows; it has
+	// no slug and no tabs
+	PageCV
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's
@@ -95,20 +98,20 @@ func (page Page) InBlog() bool {
 	switch page.Kind {
 	case PagePost, PageBlog, PageBlogSeries:
 		return true
-	case PageNone, PageResume, PageProject, PageIndex, PageContact:
+	case PageNone, PageResume, PageProject, PageIndex, PageContact, PageCV:
 	}
 	return false
 }
 
 // OwnAddress is whether a page has an address of its own, which a link's preview shows (Head's Previewed and Indexed
 // name the pages that have none): a page a browser reads as a page of the site, but an older version of a post and a
-// filtered view, a view of the page it filters. No page and the index are read by no browser as one.
+// filtered view, a view of the page it filters. No page, the index and the CV are read by no browser as one.
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
 	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact:
 		return page.Revision == "" && page.Filter == ""
-	case PageNone, PageIndex:
+	case PageNone, PageIndex, PageCV:
 	}
 	return false
 }
@@ -148,9 +151,6 @@ type Feed struct {
 	// Translation is the language of the blog the feed follows, as a page names it
 	Translation string
 }
-
-// PrintedCV is the CV the build prints of the résumé, a PDF (DESIGN.md, cv.pdf), which no format of a page is.
-type PrintedCV struct{}
 
 // Mail is a mailbox a link writes to, by its address as the content writes it.
 type Mail struct {
@@ -193,10 +193,9 @@ func MailOf(spans []Span) (Mail, bool) {
 	return mail, isLink && isMail
 }
 
-func (Address) target()   {}
-func (Page) target()      {}
-func (Anchor) target()    {}
-func (File) target()      {}
-func (Feed) target()      {}
-func (PrintedCV) target() {}
-func (Mail) target()      {}
+func (Address) target() {}
+func (Page) target()    {}
+func (Anchor) target()  {}
+func (File) target()    {}
+func (Feed) target()    {}
+func (Mail) target()    {}

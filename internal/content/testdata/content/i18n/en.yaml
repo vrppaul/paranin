@@ -40,6 +40,7 @@ ssh_gives: The résumé as an app in a terminal.
 ssh_post_gives: This post in a terminal.
 ssh_blog_gives: The blog in a terminal.
 reading_gives: The page as a manual in a terminal.
+cv_gives: The résumé as a PDF.
 blog: blog
 version: version
 draft: draft

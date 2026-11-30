@@ -173,7 +173,7 @@ func (writer manualWriter) pageName(shown document.Page) string {
 		return page.Slug
 	case document.PageBlog, document.PageBlogSeries, document.PageContact:
 		return strings.ReplaceAll(strings.TrimPrefix(routes.Path(page, routes.FormatChosen), pathRoot), pathRoot, nameJoint)
-	case document.PageNone, document.PageIndex:
+	case document.PageNone, document.PageIndex, document.PageCV:
 	}
 	return ""
 }
@@ -776,7 +776,7 @@ func (writer manualWriter) siteAddress(target document.Target) string {
 		return writer.site.Address(typed, routes.FormatManual)
 	case document.Anchor:
 		return writer.site.Address(typed.Page, routes.FormatManual)
-	case document.Address, document.Mail, document.File, document.Feed, document.PrintedCV:
+	case document.Address, document.Mail, document.File, document.Feed:
 	}
 	return ""
 }

@@ -330,18 +330,18 @@ func (layout layout) endRow(name, way []document.Span, parts []line, grid experi
 	return besideLines(head, grid.roleColumn, parts)
 }
 
-// contactParts are the end's ways to write to the author: the mail, as a project's end writes it, the author's
-// profiles under it, the place mark faint between two; and the primary button, level with the mail in the
-// technologies' column, under them on a page of one column.
+// contactParts are the end's ways to write to the author: the mail, as a project's end writes it, the ways after it
+// under it, the CV and the profiles, the place mark faint between two; and the primary button, level with the mail in
+// the technologies' column, under them on a page of one column.
 func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) []line {
 	mail := []line{layout.mailLine(end.Contact)}
-	profiles := make([][]word, 0, len(end.Profiles))
-	for _, profile := range end.Profiles {
-		profiles = append(profiles, layout.words([]document.Span{profile}, kindText))
+	ways := make([][]word, 0, len(end.Ways))
+	for _, way := range end.Ways {
+		ways = append(ways, layout.words([]document.Span{way}, kindText))
 	}
 	inRole := layout
 	inRole.width = grid.roleWidth()
-	reached := slices.Concat(mail, inRole.fill(markedParts(profiles, kindFaint), 0))
+	reached := slices.Concat(mail, inRole.fill(markedParts(ways, kindFaint), 0))
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	if !grid.threeColumns {
 		return stacked(reached, button)

@@ -78,9 +78,10 @@ func Resume(snapshot *content.Snapshot, feeds []document.Link, latest *document.
 	titles := resumeTitlesOf(siteWords)
 	tabs := workTabsOf(titles)
 	reach := ways(profile.Person, profile.Site, siteWords)
-	end := experienceEnd(profile, siteWords, reach, latest)
+	linked := waysAfterMail(reach)
+	end := experienceEnd(profile, siteWords, linked, latest)
 	return document.Document{
-		Head: resumeHead(profile, siteWords, tabs, feeds, latest),
+		Head: resumeHead(profile, siteWords, tabs, feeds, latest, linked),
 		Blocks: []document.Block{
 			aboutSection(profile, reach, titles.about),
 			experienceSection(profile.Experience, profile.SkillGroups, siteWords, titles.experience, tabs.experience, end),
@@ -163,13 +164,16 @@ func aboutSection(profile content.Profile, reach []document.Fact, title []docume
 // indexOf is the site's index, the list of its pages an agent reads first: whose site it is and its headline, then
 // the résumé and the CV, the page of each project that has one, and the blog's lists and the posts they name, each
 // under the site's word for it, the projects' word only where a project has a page. The résumé and a project's page
-// are listed by the title and subtitle their own heads open with, the CV by its file's name; the blog's, as
+// are listed by the title and subtitle their own heads open with, the CV by its file's name and the site's words for
+// what it gives; the blog's, as
 // blogListings has them.
 func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 	siteWords := snapshot.Own.Words
-	resume := resumeHead(snapshot.Profile, siteWords, workTabsOf(resumeTitlesOf(siteWords)), nil, nil)
-	printedCV := printedCVLink()
-	resumeListings := []document.Listing{listing(resume), {Target: printedCV.Target, Title: printedCV.Spans, Note: nil}}
+	resume := resumeHead(snapshot.Profile, siteWords, workTabsOf(resumeTitlesOf(siteWords)), nil, nil, nil)
+	printedCV := document.Listing{
+		Target: document.PageOf(document.PageCV), Title: textSpans(routes.CVName), Note: textSpans(siteWords.PrintedCVGives),
+	}
+	resumeListings := []document.Listing{listing(resume), printedCV}
 	blocks := []document.Block{section(siteWords.Resume, document.Contents{Listings: resumeListings})}
 	projects := []document.Listing{}
 	for _, project := range projectsWithPages(snapshot.Profile.Projects.List) {
@@ -194,23 +198,27 @@ func listing(head document.Head) document.Listing {
 }
 
 // resumeHead is the résumé's head, its headline its description, its words for each kind of work leading to a tab: it
-// greets the reader before the author's name, names its opening, in the site's words, the feeds handed it, and the
-// latest posts its first screen ends with.
-func resumeHead(profile content.Profile, siteWords words.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts) document.Head {
+// greets the reader before the author's name, names its opening, in the site's words, the feeds handed it, the latest
+// posts its first screen ends with, and the ways to the author after the mail its first screen lists.
+func resumeHead(
+	profile content.Profile, siteWords words.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts, linked []document.Link,
+) document.Head {
 	person := profile.Person
 	headline := headlineSpans(person, tabs)
 	return document.Head{
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
 			Greeting: siteWords.Greeting, Role: roleOf(person.Title), Location: placeOf(person),
-			Description: headline, Feeds: feeds, Latest: latest, PrintedCV: new(printedCVLink()),
+			Description: headline, Feeds: feeds, Latest: latest, Ways: linked,
 		},
 	}
 }
 
-// printedCVLink is the way to the CV the build prints of the résumé, by its file's name.
-func printedCVLink() document.Link {
-	return document.Link{Target: document.PrintedCV{}, Spans: textSpans(routes.CVName)}
+// waysAfterMail are the ways to the author after the mail, each a link, as the first screen and the experience's end
+// list them (DESIGN.md, Pages and ExperienceEnd): the CV, by its file's name, then each profile, by its label.
+func waysAfterMail(reach []document.Fact) []document.Link {
+	printedCV := document.Link{Target: document.PageOf(document.PageCV), Spans: textSpans(routes.CVName)}
+	return append([]document.Link{printedCV}, document.ProfilesOf(reach)...)
 }
 
 // roleOf is the author's title as its parts, each read for its marks.
@@ -280,13 +288,12 @@ func roleEntry(role content.Role, groups []content.SkillGroup, siteWords words.W
 }
 
 // experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd).
-func experienceEnd(profile content.Profile, siteWords words.Words, reach []document.Fact, latest *document.LatestPosts) document.ExperienceEnd {
+func experienceEnd(profile content.Profile, siteWords words.Words, linked []document.Link, latest *document.LatestPosts) document.ExperienceEnd {
 	end := document.ExperienceEnd{
-		Contact:   contactOf(profile.Person, siteWords),
-		PrintedCV: printedCVLink(),
-		Profiles:  document.ProfilesOf(reach),
-		Projects:  projectPanes(profile.Projects.List, noProjectLeftOut, siteWords.EndProjects, siteWords),
-		Blog:      nil,
+		Contact:  contactOf(profile.Person, siteWords),
+		Ways:     linked,
+		Projects: projectPanes(profile.Projects.List, noProjectLeftOut, siteWords.EndProjects, siteWords),
+		Blog:     nil,
 	}
 	if latest != nil {
 		end.Blog = &document.EndBlog{Line: markedSpans(siteWords.EndBlogLine), Latest: *latest}

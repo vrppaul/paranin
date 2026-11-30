@@ -258,7 +258,7 @@ func TestAnExperienceEndsWithTheContactAloneWhereNothingElseIs(test *testing.T) 
 	}
 	experience := fixtures.RolesAlone(roleOf("Northwind", monthOf(2023, time.April), document.CurrentMonth{Text: "present"}))
 	experience.End = &document.ExperienceEnd{
-		Contact: document.Contact{Title: textOf(contactTitle), Mail: document.Mail{Address: fixtureMail}}, Profiles: nil, Projects: nil, Blog: nil,
+		Contact: document.Contact{Title: textOf(contactTitle), Mail: document.Mail{Address: fixtureMail}}, Ways: nil, Projects: nil, Blog: nil,
 	}
 	work := document.Section{Title: textOf("Experience"), Name: "", Blocks: []document.Block{experience}}
 	main := mainOf(test, fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), document.SlugOf("Experience")))
@@ -442,9 +442,9 @@ func TestACommandAloneStandsAsAChipThatCopiesTheCommand(test *testing.T) {
 	}), "code of "+codeAmongWords)
 }
 
-// The brief ends with the ways to the author's profiles, each a link by its label, after the mail that heads it; a link
-// with words after it and a command to run are none of them.
-func TestTheBriefEndsWithTheProfiles(test *testing.T) {
+// The brief ends with the ways to the author after the mail that heads it, each a link, in the order the head lists
+// them.
+func TestTheBriefEndsWithTheWaysAfterTheMail(test *testing.T) {
 	about := document.Section{
 		Title:  textOf("About"),
 		Name:   "",
@@ -452,16 +452,19 @@ func TestTheBriefEndsWithTheProfiles(test *testing.T) {
 	}
 	contact := document.Section{Title: textOf("Contact"), Name: "", Blocks: []document.Block{document.Facts{Kind: document.FactsWays, List: []document.Fact{
 		{Label: "mail", Value: []document.Span{document.Link{Target: document.Mail{Address: fixtureMail}, Spans: textOf(fixtureMail)}}},
-		{Label: "GitHub", Value: []document.Span{document.Link{Target: document.Address{URL: "https://github.test/mira"}, Spans: textOf("github.test/mira")}}},
-		{Label: "LinkedIn", Value: []document.Span{document.Link{Target: document.Address{URL: "https://linkedin.test/mira"}, Spans: textOf("linkedin.test/mira")}}},
-		{Label: "blog", Value: []document.Span{document.Link{Target: document.Address{URL: "https://blog.test"}, Spans: textOf("blog.test")}, document.Text{Text: ", in Czech"}}},
-		{Label: "ssh", Value: []document.Span{document.Code{Text: "ssh example.test"}}},
 	}}}}
-	main := mainOf(test, fixtureWriter(test).Page(resumeOf(about, contact), blankPerson(), ""))
+	resume := resumeOf(about, contact)
+	kind := fixtures.EmptyResume()
+	kind.Ways = []document.Link{
+		{Target: document.PageOf(document.PageCV), Spans: textOf("the CV")},
+		{Target: document.Address{URL: "https://github.test/mira"}, Spans: textOf("GitHub")},
+	}
+	resume.Head.Kind = kind
+	main := mainOf(test, fixtureWriter(test).Page(resume, blankPerson(), ""))
 	want := []shownLink{
 		{address: fixtureMailAddress, words: fixtureMail},
+		{address: "/cv.pdf", words: "the CV"},
 		{address: "https://github.test/mira", words: "GitHub"},
-		{address: "https://linkedin.test/mira", words: "LinkedIn"},
 	}
 	if links := linksOf(main); !slices.Equal(links, want) {
 		test.Errorf("the first screen holds the links %+v, want %+v", links, want)
@@ -478,12 +481,15 @@ func TestTheCVIsLedToBeforeTheProfiles(test *testing.T) {
 		{name: "the first screen", tab: ""},
 		{name: "the experience's end", tab: "experience"},
 	}
-	want := []shownLink{{address: "/cv.pdf", words: "cv.pdf"}, {address: "https://github.test/mira", words: "GitHub"}}
+	want := []string{"/cv.pdf", "https://github.test/mira"}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			links := linksOf(mainOf(test, fixtureWriter(test).Page(resume.Document, resume.Record, testCase.tab)))
-			if at := slices.Index(links, want[0]); at < 0 || !slices.Equal(links[at:min(at+len(want), len(links))], want) {
-				test.Errorf("the page holds the links %+v, want %+v one after the other", links, want)
+			addresses := []string{}
+			for _, link := range linksOf(mainOf(test, fixtureWriter(test).Page(resume.Document, resume.Record, testCase.tab))) {
+				addresses = append(addresses, link.address)
+			}
+			if at := slices.Index(addresses, want[0]); at < 0 || !slices.Equal(addresses[at:min(at+len(want), len(addresses))], want) {
+				test.Errorf("the page leads to %q, want %q one after the other", addresses, want)
 			}
 		})
 	}

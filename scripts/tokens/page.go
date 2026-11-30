@@ -186,7 +186,7 @@ func (style readType) properties() []styleProperty {
 // pageTokens are the tokens the page reads besides its colours.
 type pageTokens struct {
 	mixes        []readMix
-	blends       []readPageBlend
+	blends       []readLaidBlend
 	faces        []readFace
 	types        []readType
 	lengths      []readLength
@@ -263,7 +263,7 @@ type readLayer struct {
 }
 
 // readPageTokens reads the page's tokens besides its colours, each named differently from every property named already.
-func readPageTokens(written tokensFile, mixes []readMix, blends []readPageBlend, named map[string]bool) (pageTokens, error) {
+func readPageTokens(written tokensFile, mixes []readMix, blends []readLaidBlend, named map[string]bool) (pageTokens, error) {
 	faces, err := readFaces(written.Faces, named)
 	if err != nil {
 		return pageTokens{}, err

@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -70,19 +71,19 @@ func typstTokens(read tokens) []byte {
 	return []byte(builder.String())
 }
 
-// writePalette writes a palette's dictionary: the page's own colour, each colour, each blend, the terminal's and then
-// the page's own, then each mix, in its theme.
+// writePalette writes a palette's dictionary: the page's own colour, each colour, each blend, the terminal's, the
+// page's own and then print's own, then each mix, in its theme.
 func writePalette(builder *strings.Builder, read tokens, palette typstPalette) {
 	fmt.Fprintf(builder, typstPaletteOpening, palette.theme, palette.name)
 	fmt.Fprintf(builder, typstColour, read.backgroundAbout, backgroundName, hexColour(palette.shade(read.background)))
 	for _, colour := range read.colours {
 		fmt.Fprintf(builder, typstColour, colour.about, colour.name, hexColour(palette.shade(colour.values)))
 	}
-	blends := make([]readPageBlend, 0, len(read.blends)+len(read.page.blends))
+	blends := make([]readLaidBlend, 0, len(read.blends)+len(read.page.blends)+len(read.printBlends))
 	for _, blend := range read.blends {
-		blends = append(blends, blend.readPageBlend)
+		blends = append(blends, blend.readLaidBlend)
 	}
-	for _, blend := range append(blends, read.page.blends...) {
+	for _, blend := range slices.Concat(blends, read.page.blends, read.printBlends) {
 		fmt.Fprintf(builder, typstColour, blend.about, blend.name, hexColour(palette.shade(laidOverPage(read.background, blend))))
 	}
 	for _, mix := range read.page.mixes {
@@ -92,7 +93,7 @@ func writePalette(builder *strings.Builder, read tokens, palette typstPalette) {
 }
 
 // laidOverPage is a blend's colour laid at its strength over the page's colour, in each theme.
-func laidOverPage(background themedValue[color.RGBA], blend readPageBlend) themedValue[color.RGBA] {
+func laidOverPage(background themedValue[color.RGBA], blend readLaidBlend) themedValue[color.RGBA] {
 	return themedValue[color.RGBA]{
 		Light: mixed(background.Light, blend.over.Light, blend.strengths.Light),
 		Dark:  mixed(background.Dark, blend.over.Dark, blend.strengths.Dark),

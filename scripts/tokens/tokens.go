@@ -65,7 +65,8 @@ type tokensFile struct {
 	Background   backgroundToken                `yaml:"background"`
 	Colours      []colourToken                  `yaml:"colours"`
 	Blends       []blendToken                   `yaml:"blends"`
-	PageBlends   []pageBlendToken               `yaml:"page_blends"`
+	PageBlends   []laidBlendToken               `yaml:"page_blends"`
+	PrintBlends  []laidBlendToken               `yaml:"print_blends"`
 	Mixes        []mixToken                     `yaml:"mixes"`
 	Faces        []faceToken                    `yaml:"faces"`
 	Type         []typeToken                    `yaml:"type"`
@@ -106,14 +107,14 @@ type colourToken struct {
 // blendToken is a blend as the file writes it: the colour it lays over the page, its strength per theme, its basic
 // fallback, and how far it leans toward its colour at 256 colours.
 type blendToken struct {
-	pageBlendToken `yaml:",inline"`
+	laidBlendToken `yaml:",inline"`
 	Basic          *basicValue `yaml:"basic"`
 	IndexedLean    *float64    `yaml:"indexed_lean"`
 }
 
-// pageBlendToken is a blend only the page lays, as the file writes it: a colour and its strength per theme. No
-// terminal draws it, so it has no basic fallback and no lean.
-type pageBlendToken struct {
+// laidBlendToken is a blend only the page or only print lays, as the file writes it: a colour and its strength per
+// theme. No terminal draws it, so it has no basic fallback and no lean.
+type laidBlendToken struct {
 	Name  string   `yaml:"name"`
 	About string   `yaml:"about"`
 	Over  string   `yaml:"over"`
@@ -147,6 +148,8 @@ type tokens struct {
 	colours         []readColour
 	blends          []readBlend
 	page            pageTokens
+	// printBlends are the blends only print lays, which Typst alone takes
+	printBlends []readLaidBlend
 }
 
 // readColour is a colour with its values read.
@@ -161,13 +164,13 @@ type readColour struct {
 
 // readBlend is a blend with its colour found and its strengths read.
 type readBlend struct {
-	readPageBlend
+	readLaidBlend
 	basic       basicValue
 	indexedLean float64
 }
 
-// readPageBlend is a page-only blend with its colour found and its strengths read.
-type readPageBlend struct {
+// readLaidBlend is a blend no terminal draws with its colour found and its strengths read.
+type readLaidBlend struct {
 	name      string
 	about     string
 	over      themedValue[color.RGBA]
@@ -231,8 +234,14 @@ func readTokens(data []byte) (tokens, error) {
 	// the page lays a blend of its own ground too, a scrim, which no terminal draws
 	laidByThePage := maps.Clone(coloursByName)
 	laidByThePage[backgroundName] = background
-	pageBlends, err := readEach(written.PageBlends, named, func(token pageBlendToken, named map[string]bool) (readPageBlend, error) {
-		return readPageBlendToken(token, laidByThePage, named)
+	pageBlends, err := readEach(written.PageBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
+		return readLaidBlendToken(token, laidByThePage, named)
+	})
+	if err != nil {
+		return tokens{}, err
+	}
+	printBlends, err := readEach(written.PrintBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
+		return readLaidBlendToken(token, coloursByName, named)
 	})
 	if err != nil {
 		return tokens{}, err
@@ -241,7 +250,9 @@ func readTokens(data []byte) (tokens, error) {
 	if err != nil {
 		return tokens{}, err
 	}
-	return tokens{background: background, backgroundAbout: written.Background.About, colours: colours, blends: blends, page: page}, nil
+	return tokens{
+		background: background, backgroundAbout: written.Background.About, colours: colours, blends: blends, page: page, printBlends: printBlends,
+	}, nil
 }
 
 // readEach reads tokens of one kind in order with their reader, stopping at the first fault.
@@ -289,30 +300,30 @@ func readColourToken(token colourToken, known hues, named map[string]bool) (read
 	return readColour{name: token.Name, about: token.About, values: values, basic: basic, leastContrast: least}, nil
 }
 
-// readBlendToken reads a blend a terminal draws too: as a page-only one, then the basic colour and lean a terminal
-// needs.
+// readBlendToken reads a blend a terminal draws too: as one no terminal draws, then the basic colour and lean a
+// terminal needs.
 func readBlendToken(token blendToken, colours colourValues, named map[string]bool) (readBlend, error) {
-	laid, laidErr := readPageBlendToken(token.pageBlendToken, colours, named)
+	laid, laidErr := readLaidBlendToken(token.laidBlendToken, colours, named)
 	lean, leanErr := strength(token.IndexedLean, token.Name, leanKey)
 	basic, basicErr := required(token.Basic, token.Name, basicKey)
 	if err := errors.Join(laidErr, leanErr, basicErr); err != nil {
 		return readBlend{}, err
 	}
-	return readBlend{readPageBlend: laid, basic: basic, indexedLean: lean}, nil
+	return readBlend{readLaidBlend: laid, basic: basic, indexedLean: lean}, nil
 }
 
-// readPageBlendToken reads a page-only blend: its colour and its strength per theme.
-func readPageBlendToken(token pageBlendToken, colours colourValues, named map[string]bool) (readPageBlend, error) {
+// readLaidBlendToken reads a blend no terminal draws: its colour and its strength per theme.
+func readLaidBlendToken(token laidBlendToken, colours colourValues, named map[string]bool) (readLaidBlend, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
-		return readPageBlend{}, err
+		return readLaidBlend{}, err
 	}
 	over, overErr := colours.named(token.Over, token.Name)
 	light, lightErr := strength(token.Light, token.Name, lightKey)
 	dark, darkErr := strength(token.Dark, token.Name, darkKey)
 	if err := errors.Join(overErr, lightErr, darkErr); err != nil {
-		return readPageBlend{}, err
+		return readLaidBlend{}, err
 	}
-	return readPageBlend{name: token.Name, about: token.About, over: over, strengths: themedValue[float64]{Light: light, Dark: dark}}, nil
+	return readLaidBlend{name: token.Name, about: token.About, over: over, strengths: themedValue[float64]{Light: light, Dark: dark}}, nil
 }
 
 // colourValues are the values of the colours a blend may lay or a mix take, by their names.

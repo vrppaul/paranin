@@ -11,7 +11,9 @@
 # 0 to 15, or `own` where the terminal's own colour serves; and where it must read, `least_contrast`: the ratio, as
 # WCAG 2 works it out, it reads at, at least, over each ground it names, in both themes, which scripts/tokens holds. A
 # blend is a colour the page lays at a strength over its background; a terminal has no opacity, so the blend is
-# worked out into a colour of its own.
+# worked out into a colour of its own. A print blend is a blend only the printed CV lays: paper takes no colour at a
+# strength, so it is worked out over the page's colour into a colour of internal/typst/tokens.typ alone, and becomes
+# nothing of the page's or a terminal's.
 #
 # The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
 # the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
@@ -246,6 +248,8 @@ page_blends:
     over: background
     light: 0.85
     dark: 0.85
+
+print_blends:
   - name: role_rule
     about: the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page
     over: quiet

@@ -46,6 +46,12 @@ page_blends:
     over: background
     light: 0.5
     dark: 0.75
+print_blends:
+  - name: paper_rule
+    about: a hairline on paper
+    over: text
+    light: 0.5
+    dark: 0.5
 mixes:
   - name: soft
     about: the accent softened
@@ -250,6 +256,19 @@ func TestTheKindsOfCodeKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
 func TestABlendOfThePageAloneIsNoColourOfATerminal(test *testing.T) {
 	if shade, isShaded := shadesOf(test, fixtureTokens)["glow"]; isShaded {
 		test.Errorf("the palette holds the page's blend glow: %+v", shade)
+	}
+}
+
+// A blend print alone lays is no custom property of the page: the stylesheet names none of it.
+func TestABlendOfPrintAloneIsNoPropertyOfThePage(test *testing.T) {
+	// the fixture's print blend as the stylesheet would name it
+	const printProperty = "--paper-rule"
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	if written := string(stylesheet(read)); strings.Contains(written, printProperty) {
+		test.Errorf("the stylesheet = %q, want no %q", written, printProperty)
 	}
 }
 
@@ -505,6 +524,7 @@ func TestThePagesFaceAndEachColourReachTheCards(test *testing.T) {
 		{name: "a colour in the dark theme", want: "accent: \"#ff8700\","},
 		{name: "a blend, laid over the page's colour", want: "tint: \"#808080\","},
 		{name: "the page's own blend, laid over the page's colour", want: "glow: \"#402200\","},
+		{name: "a blend of print alone, laid over the page's colour", want: "paper_rule: \"#3b3b3b\","},
 		{name: "a mix in the dark theme", want: "soft: \"#cc6c00\","},
 		{name: "a length in rem, a number of rems", want: "row: 1.5,"},
 	}

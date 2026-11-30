@@ -144,7 +144,7 @@ func (layout layout) roleRows(role document.Entry, grid experienceGrid) []line {
 	inRole := layout
 	inRole.width = grid.roleWidth()
 	if !grid.threeColumns {
-		named := slices.Concat(dates, inRole.roleName(role), inRole.fill(wholeParts(inRole.roleTechnologies(role), inRole.width), 0))
+		named := slices.Concat(dates, inRole.roleName(role), inRole.fill(markedParts(inRole.roleTechnologies(role), kindFaint), 0))
 		return stacked(named, inRole.roleBody(role))
 	}
 	inSide := layout
@@ -341,7 +341,7 @@ func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGri
 	}
 	inRole := layout
 	inRole.width = grid.roleWidth()
-	reached := slices.Concat(mail, inRole.fill(wholeParts(profiles, inRole.width), 0))
+	reached := slices.Concat(mail, inRole.fill(markedParts(profiles, kindFaint), 0))
 	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
 	if !grid.threeColumns {
 		return stacked(reached, button)

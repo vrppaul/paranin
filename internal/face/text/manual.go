@@ -68,6 +68,10 @@ const (
 	dotWord  = "·"
 )
 
+// partSpace is the space between two words of one part, U+00A0, written as its bytes so the code shows it: wrap breaks
+// a line at it only where the part is wider than the line, and the manual writes it as a space. No content holds one.
+const partSpace = "\xc2\xa0"
+
 // manualWriter writes one document as a manual page. The site gives its addresses and the résumé's name; siteWords
 // names the sections in the page's language.
 type manualWriter struct {
@@ -98,7 +102,7 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	}
 	lines = append(lines, writer.notes(document.NotesOf(composed.Blocks))...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
-	return strings.Join(lines, lineEnd) + lineEnd
+	return strings.ReplaceAll(strings.Join(lines, lineEnd), partSpace, space) + lineEnd
 }
 
 // reference writes a project's details after its story, set off by a pause line.
@@ -294,7 +298,7 @@ func (writer manualWriter) projectList(indent int, list document.ProjectList) []
 	for _, project := range list.Featured {
 		lines = append(lines, writer.projectTitle(indent, project.Name, project.Tagline)...)
 		lines = append(lines, paragraph(inner, 0, writer.words(project.Description))...)
-		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack), pageWidth-inner))...)
+		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack)))...)
 		lines = append(lines, paragraph(inner, 0, strings.Fields(writer.site.Address(project.Page, routes.FormatManual)))...)
 	}
 	for _, project := range list.Auxiliary {
@@ -316,20 +320,17 @@ func (writer manualWriter) projectTitle(indent int, name, tagline []document.Spa
 	return append([]string{""}, paragraph(indent, 0, joinedWords(dashWord, writer.words(name), writer.words(tagline)))...)
 }
 
-// partWords are parts as words for a line of a room's width: each part one word, its words apart only where it is
-// wider than the room, and a dot on the last word of each but the last, so a line breaks only after a dot and a dot
-// never opens one.
-func (writer manualWriter) partWords(parts document.Parts, room int) []string {
-	words := []string{}
+// partWords are parts as words: each part one word, its words held by the part's own space, which wrap breaks at only
+// where the part is wider than its line, and a dot on the last word of each but the last, so a line breaks after a
+// dot and a dot never opens one.
+func (writer manualWriter) partWords(parts document.Parts) []string {
+	words := make([]string, 0, len(parts.List))
 	for index, part := range parts.List {
 		inPart := writer.words(part)
 		if last := len(inPart) - 1; last >= 0 && index < len(parts.List)-1 {
 			inPart[last] += space + dotWord
 		}
-		if whole := strings.Join(inPart, space); textWidth(whole) <= room {
-			inPart = []string{whole}
-		}
-		words = append(words, inPart...)
+		words = append(words, strings.Join(inPart, partSpace))
 	}
 	return words
 }
@@ -411,7 +412,7 @@ func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
 	inner := indent + sectionIndent
-	lines = append(lines, paragraph(inner, 0, writer.partWords(entry.TechnologyNames(), pageWidth-inner))...)
+	lines = append(lines, paragraph(inner, 0, writer.partWords(entry.TechnologyNames()))...)
 	lines = append(lines, writer.bullets(inner, entry.Points)...)
 	for _, passage := range entry.Description {
 		lines = append(append(lines, ""), paragraph(inner, 0, writer.words(passage.Spans))...)
@@ -687,11 +688,12 @@ func columns(left, centre, right string) string {
 	return line + strings.Repeat(space, max(pageWidth-textWidth(line)-textWidth(right), 1)) + right
 }
 
-// wrap breaks words into lines of at most width; a longer word gets a line of its own.
+// wrap breaks words into lines of at most width; a part wider than that breaks at its own spaces, and a longer word
+// gets a line of its own.
 func wrap(words []string, width int) []string {
 	lines := []string{}
 	line := ""
-	for _, word := range words {
+	for _, word := range laidWords(words, width) {
 		switch {
 		case line == "":
 			line = word
@@ -706,6 +708,20 @@ func wrap(words []string, width int) []string {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+// laidWords are words as wrap lays them in lines of a width: a part, its words held by the part's own space, one word
+// where it fits the width, its words apart where it is wider.
+func laidWords(words []string, width int) []string {
+	laid := make([]string, 0, len(words))
+	for _, word := range words {
+		if textWidth(word) > width {
+			laid = append(laid, strings.Split(word, partSpace)...)
+			continue
+		}
+		laid = append(laid, word)
+	}
+	return laid
 }
 
 // words returns the words of spans as a terminal shows them: marks dropped, a link as its text and, where it leads to
@@ -739,9 +755,8 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 		case document.Gap:
 			reader.read(typed.Text)
 		case document.Parts:
-			// parts stand in a line at a section's indent, the manual's text: the room a part has whole
 			reader.end()
-			reader.words = append(reader.words, writer.partWords(typed, pageWidth-sectionIndent)...)
+			reader.words = append(reader.words, writer.partWords(typed)...)
 		case document.Highlight:
 			writer.readSpans(reader, typed.Spans)
 		case document.Emphasis:

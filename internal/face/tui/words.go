@@ -152,17 +152,19 @@ type word struct {
 }
 
 // wordSpace is the space between two words, one column wide: of the text's kind but inside words shown as one, as a
-// filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; and doing
-// what the link it lay in does, none outside a link.
+// filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; doing what
+// the link it lay in does, none outside a link; and whether it lies inside a part, where a line breaks only when the
+// part is wider than the line.
 type wordSpace struct {
 	kind        kind
 	highlighted bool
 	action      linkAction
+	inPart      bool
 }
 
 // textSpace is the space between two words that lay in no mark and no link.
 func textSpace() wordSpace {
-	return wordSpace{kind: kindText, highlighted: false, action: nil}
+	return wordSpace{kind: kindText, highlighted: false, action: nil, inPart: false}
 }
 
 // run is the space laid on a line.
@@ -186,7 +188,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, width: layout.width, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -205,11 +207,9 @@ func wordOf(text string, shown kind) word {
 	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
-// wordReader gathers words from spans read one by one: a word goes on until a space ends it; parts are laid whole for
-// the width of the lines the words fill.
+// wordReader gathers words from spans read one by one: a word goes on until a space ends it.
 type wordReader struct {
 	site    routes.Site
-	width   int
 	words   []word
 	current word
 }
@@ -292,30 +292,31 @@ func (reader *wordReader) keep(text string, form run) {
 	reader.current.runs = append(runs, form)
 }
 
-// parts takes parts, each read in the form a run gives them, laid out whole for the reader's width.
+// parts takes parts, each read in the form a run gives them, the place mark between two muted, as the place's.
 func (reader *wordReader) parts(parts document.Parts, form run) {
 	groups := make([][]word, 0, len(parts.List))
 	for _, part := range parts.List {
-		inside := wordReader{site: reader.site, width: reader.width, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+		inside := wordReader{site: reader.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 		inside.read(part, form)
 		groups = append(groups, inside.done())
 	}
 	reader.end()
-	reader.words = append(reader.words, wholeParts(groups, reader.width)...)
+	reader.words = append(reader.words, markedParts(groups, kindMuted)...)
 }
 
-// wholeParts are parts in a row, each laid as one word no line breaks inside, its words apart only where it is wider
-// than the width, and the faint place mark on its last word but the last part's, so a line breaks only after a mark
-// and a mark never opens one: the author's title, what tells about a project, a role's technologies, the profiles.
-func wholeParts(parts [][]word, width int) []word {
+// markedParts are parts in a row, each part's words held by spaces inside it, and the place mark of a kind on the last
+// word of each part but the last, so a mark ends a line and never opens one: the author's title, what tells about a
+// project, a role's technologies, the profiles. The lines they fill break inside a part only where it is wider than
+// the line (packed).
+func markedParts(parts [][]word, mark kind) []word {
 	words := []word{}
 	for index, part := range parts {
 		inPart := slices.Clone(part)
-		if last := len(inPart) - 1; last >= 0 && index < len(parts)-1 {
-			inPart[last].runs = append(slices.Clone(inPart[last].runs), textSpace().run(), plainRun(placeMark, kindFaint))
+		for wordIndex := 1; wordIndex < len(inPart); wordIndex++ {
+			inPart[wordIndex].spaceBefore.inPart = true
 		}
-		if len(inPart) > 0 && runsWidth(wordRuns(inPart)) <= width {
-			inPart = []word{{runs: wordRuns(inPart), spaceBefore: inPart[0].spaceBefore}}
+		if last := len(inPart) - 1; last >= 0 && index < len(parts)-1 {
+			inPart[last].runs = append(slices.Clone(inPart[last].runs), textSpace().run(), plainRun(placeMark, mark))
 		}
 		words = append(words, inPart...)
 	}
@@ -359,10 +360,30 @@ func (layout layout) continued(lead line, words []word, column int) []line {
 // packed are words laid after a lead in lines of a width, each line after the first opening with the onward runs.
 func packed(lead, onward line, words []word, width int) []line {
 	packing := packing{width: width, onward: onward, lines: []line{}, current: lead, used: runsWidth(lead), holdsWord: false}
-	for _, next := range words {
+	for _, next := range laidWords(words, width-runsWidth(onward)) {
 		packing.add(next)
 	}
 	return append(packing.lines, packing.current)
+}
+
+// laidWords are words as lines of a room lay them: a part's words, held by the spaces inside it, as one word where the
+// part fits the room, and apart where it is wider.
+func laidWords(words []word, room int) []word {
+	laid := make([]word, 0, len(words))
+	for start := 0; start < len(words); {
+		end := start + 1
+		for end < len(words) && words[end].spaceBefore.inPart {
+			end++
+		}
+		part := words[start:end]
+		if len(part) > 1 && runsWidth(wordRuns(part)) <= room {
+			laid = append(laid, word{runs: wordRuns(part), spaceBefore: part[0].spaceBefore})
+		} else {
+			laid = append(laid, part...)
+		}
+		start = end
+	}
+	return laid
 }
 
 // packing is words being laid in lines of a width, each line after the first opening with the same runs, a gap that

@@ -44,7 +44,7 @@ func (layout layout) projectAbout(project document.Project) []line {
 		for _, part := range told.Parts.List {
 			parts = append(parts, layout.valueWords(part))
 		}
-		words := wholeParts(parts, layout.width-column)
+		words := markedParts(parts, kindFaint)
 		lines = append(lines, layout.labelled(labelledWords{label: told.Label, words: words}, 0, column, kindMuted)...)
 	}
 	return lines
@@ -96,12 +96,11 @@ func (layout layout) stackFoot(stack []string) []line {
 	if len(stack) == 0 {
 		return nil
 	}
-	return append(blankLines(), layout.fill(layout.faintParts(document.NameParts(stack)), 0)...)
+	return append(blankLines(), layout.fill(faintParts(document.NameParts(stack)), 0)...)
 }
 
-// faintParts are parts laid out whole, faint: what a project is made of, or the gap still to fill that stands for a
-// role's technologies, faint as every gap is.
-func (layout layout) faintParts(parts document.Parts) []word {
+// faintParts are what a project is made of, each name's words and the place mark between two faint.
+func faintParts(parts document.Parts) []word {
 	groups := make([][]word, 0, len(parts.List))
 	for _, part := range parts.List {
 		words := textWords(document.PlainText(part), kindFaint)
@@ -110,7 +109,7 @@ func (layout layout) faintParts(parts document.Parts) []word {
 		}
 		groups = append(groups, words)
 	}
-	return wholeParts(groups, layout.width)
+	return markedParts(groups, kindFaint)
 }
 
 // repositoryWords are a repository's owner and name, as its address names them, the path's mark between the two, each

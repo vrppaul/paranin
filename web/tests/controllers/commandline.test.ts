@@ -1,7 +1,7 @@
 // The command line the vim keys open, run over the page the server draws (./linepage.ts): a place or a command after
 // the colon.
-import { expect, test } from "vitest";
-import { found, input, press, started, type } from "./linepage";
+import { afterEach, expect, test } from "vitest";
+import { closeLine, found, input, press, started, type } from "./linepage";
 import { drawnPage } from "../drawn";
 
 const listPage = drawnPage("/blog");
@@ -17,6 +17,8 @@ const PLACES = '[data-part="places"]';
 const PLACE = '[data-part="place"]';
 const SAID = '[data-part="command-said"]';
 const NEXT = '[data-part="command-next"]';
+
+afterEach(closeLine);
 
 /** The places the menu shows. */
 function shownPlaces(): HTMLElement[] {

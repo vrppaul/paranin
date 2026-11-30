@@ -1,7 +1,7 @@
 // The vim keys' search, run over the page the server draws (./linepage.ts), laid out and marked by the tests' own
 // layout and marks.
-import { beforeEach, expect, test } from "vitest";
-import { found, input, press, started, type } from "./linepage";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { closeLine, found, input, press, started, type } from "./linepage";
 
 // The parts as the server draws them: the line, its field, the colon's mark and the slash's, what the line says, the
 // keys it names for a place and for a search, and the count of a search's matches
@@ -45,6 +45,7 @@ const ROLE_DESCRIPTION = "main .fold-body > p";
 
 // Each test opens its first page in a session of its own, which the pages it opens after share
 beforeEach(() => sessionStorage.clear());
+afterEach(closeLine);
 
 // Where the session keeps the search for the pages after, as a page opened since would leave it
 const SESSION_SEARCH = "search";

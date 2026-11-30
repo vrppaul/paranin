@@ -1,9 +1,9 @@
 // The page the command line's tests run it over, with its tooltips, which hear Esc before it: the fixture site's page
 // of the résumé's experience tab (tests/drawn.ts), or another page a test names. The addresses the line goes to are
 // handed to the test, in place of the browser; and as jsdom lays nothing out, the page's layout and marks are the
-// test's own: a match stands as far down as the letters of the page's main part before it. jsdom opens no window over
-// the page either, so whether one stands open is the test's to say.
-import { afterEach, vi } from "vitest";
+// test's own: a match stands as far down as the letters of the page's main part before it. jsdom opens none of the
+// windows the overlay asks about, a way's hint or a modal dialog, so whether one stands open is the test's to say.
+import { vi } from "vitest";
 import { startCommandLine } from "../../src/controllers/commandline";
 import { Overlay } from "../../src/controllers/overlay";
 import { hideOnEsc, startTooltips } from "../../src/controllers/tooltip";
@@ -18,12 +18,34 @@ const SWITCH = '[data-part="vim-keys"]';
 const BOX = `${SWITCH} input`;
 const FIELD = '[data-part="command-field"]';
 
-// Each started line gets a window of its own, which the globals the line and the tests read (the document, and the
-// classes the line checks elements by) name until the test ends: a line of an earlier test hears nothing here
-afterEach(() => {
+// Each started line gets a window of its own, which these globals name until the test ends, so no controller started
+// through it meets the outer document's classes: the window and its document, and every class and function the
+// controllers read an element by (`instanceof`, a tree walk, a computed style)
+const PAGE_GLOBALS = [
+  "document",
+  "Element",
+  "HTMLElement",
+  "HTMLInputElement",
+  "HTMLTextAreaElement",
+  "Node",
+  "NodeFilter",
+  "Text",
+] as const;
+
+/** Ends the test's line: its globals are the outer window's again, and its window is closed. Each test file passes it to `afterEach`. */
+export function closeLine(): void {
   vi.unstubAllGlobals();
   closeWindows();
-});
+}
+
+/** Makes the page's window and the classes the controllers read the globals of the test. */
+function stubGlobalsOf(pageWindow: Window & typeof globalThis): void {
+  vi.stubGlobal("window", pageWindow);
+  vi.stubGlobal("getComputedStyle", (element: Element) => pageWindow.getComputedStyle(element));
+  for (const name of PAGE_GLOBALS) {
+    vi.stubGlobal(name, pageWindow[name]);
+  }
+}
 
 // A part of the page the browser shows nothing of
 const HIDDEN = "[hidden]";
@@ -139,11 +161,7 @@ export function started(
 ): StartedLine {
   const pageWindow = openedWindow(drawn);
   changed(pageWindow.document);
-  vi.stubGlobal("window", pageWindow);
-  vi.stubGlobal("document", pageWindow.document);
-  vi.stubGlobal("HTMLElement", pageWindow.HTMLElement);
-  vi.stubGlobal("Text", pageWindow.Text);
-  vi.stubGlobal("getComputedStyle", (element: Element) => pageWindow.getComputedStyle(element));
+  stubGlobalsOf(pageWindow);
   // the switch's own script shows it on the page, ticked or not, before the line starts
   found(SWITCH).hidden = false;
   input(BOX).checked = ticked;

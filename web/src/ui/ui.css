@@ -4155,6 +4155,11 @@ legend.question-ask {
   background: var(--deep);
 }
 
+/* on the Dialog's ground, itself the shade a page's quiet button turns to, one shade down from it is the deep one */
+.write .button-quiet:hover {
+  background: var(--deep);
+}
+
 /* Next waiting for an optional question's answer (DESIGN.md, States, disabled): no fill, faint words in a quiet
  * hairline, the same under the pointer; Skip beside it says why. Busy, it waits as its words say */
 .write-buttons .button-primary[aria-disabled="true"] {

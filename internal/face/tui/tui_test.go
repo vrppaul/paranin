@@ -471,6 +471,51 @@ func TestALinkALineBreaksIsOneLink(test *testing.T) {
 	}
 }
 
+// Two links to one page stay two stops, however a line breaks them: on a screen so narrow that each of the headline's
+// first two words stands alone on its line, each leading to the experience tab, one j reaches the second of them, and
+// a second reaches the link to the projects tab.
+func TestTwoLinksToOnePageStayTwoAcrossALineBreak(test *testing.T) {
+	// words each as wide as a line, so a line holds one
+	const (
+		firstWord  = "alphaaaaaaaaaaaaaaaaaa"
+		secondWord = "betaaaaaaaaaaaaaaaaaaa"
+		thirdWord  = "gammaaaaaaaaaaaaaaaaaa"
+		lineWidth  = 40
+	)
+	experience := document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}
+	projects := document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}
+	resume := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, textOf("home")), Blocks: []document.Block{
+		document.Section{Title: textOf("About"), Name: "about", Blocks: []document.Block{
+			document.Facts{Kind: document.FactsDetails, List: []document.Fact{{Label: "label", Value: textOf("value")}}},
+		}},
+		document.Section{Title: textOf("Experience"), Name: "experience", Blocks: []document.Block{document.Paragraph{Spans: textOf("its words")}}},
+		document.Section{Title: textOf("Projects"), Name: "projects", Blocks: []document.Block{document.Paragraph{Spans: textOf("its other words")}}},
+	}}
+	resume.Head.Lead = []document.Span{
+		document.Link{Target: experience, Spans: textOf(firstWord)},
+		document.Text{Text: " "},
+		document.Link{Target: experience, Spans: textOf(secondWord)},
+		document.Text{Text: " "},
+		document.Link{Target: projects, Spans: textOf(thirdWord)},
+	}
+	model := handModel(test, lineWidth, tallHeight, resume)
+	cases := []struct {
+		name  string
+		keys  []string
+		holds string
+	}{
+		{name: "the second word's link", keys: []string{"j", "enter"}, holds: "its words"},
+		{name: "the third word's link", keys: []string{"j", "j", "enter"}, holds: "its other words"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if screen := screenOf(test, pressed(test, model, testCase.keys...)); !strings.Contains(screen, testCase.holds) {
+				test.Errorf("after %q the screen =\n%s\nwant the tab holding %q", testCase.keys, screen, testCase.holds)
+			}
+		})
+	}
+}
+
 // On a screen too short for the first screen's links the résumé still opens at its top, the ruler at the top, and the
 // link the keys stand on, the first kind of work, under it: k leaves the page at its top; the first j, or Enter, brings
 // the link in sight and follows nothing; Enter then follows it.

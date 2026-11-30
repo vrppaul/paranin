@@ -438,16 +438,23 @@ func TestTheBlogKeepsThePostReadBesideTheListShown(test *testing.T) {
 		name   string
 		opened Model
 		holds  string
+		// the title of a part to come, which the list by series shows and the list by year does not
+		toCome string
+		shown  bool
 	}{
-		{name: "the list by year", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog"), holds: "Reading slowly"},
-		{name: "the list by series", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog/series"), holds: "Reading aloud"},
-		{name: "back from the résumé", opened: commanded(test, commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e tidy-tool"), "e blog"), holds: "Reading slowly"},
+		{name: "the list by year", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog"), holds: "Reading slowly", toCome: "Reading aloud", shown: false},
+		{name: "the list by series", opened: commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e blog/series"), holds: "Reading aloud", toCome: "Reading aloud", shown: true},
+		{
+			name: "back from the résumé", opened: commanded(test, commanded(test, openedModel(test, "blog/1", commonWidth, tallHeight), "e tidy-tool"), "e blog"),
+			holds: "Reading slowly", toCome: "Reading aloud", shown: false,
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			screen := screenOf(test, testCase.opened)
-			if footer := footerOf(screen); !strings.Contains(footer, "1:posts*") || !strings.Contains(footer, "2:reading-slowly") || !strings.Contains(screen, testCase.holds) {
-				test.Errorf("the screen =\n%s\nwant the list shown, holding %q, the post's window beside it", screen, testCase.holds)
+			if footer := footerOf(screen); !strings.Contains(footer, "1:posts*") || !strings.Contains(footer, "2:reading-slowly") ||
+				!strings.Contains(screen, testCase.holds) || strings.Contains(screen, testCase.toCome) != testCase.shown {
+				test.Errorf("the screen =\n%s\nwant the list shown, holding %q, the part to come %q shown: %t, the post's window beside it", screen, testCase.holds, testCase.toCome, testCase.shown)
 			}
 		})
 	}
@@ -712,6 +719,44 @@ func TestTheKeysGoFromLinkToLink(test *testing.T) {
 					if strings.Contains(screen, unwanted) {
 						test.Errorf("after :%s and %q the screen =\n%s\nwant no %q on it", testCase.opening, testCase.keys, screen, unwanted)
 					}
+				}
+			})
+		}
+	}
+}
+
+// Enter on a grouping link of the blog's list opens the list grouped so, and on the link of the tag the list is
+// filtered by the whole list again, each as :e opens it, the keys reaching the link by k from the first tile: the
+// grouping by series after the tags, the grouping by year before it.
+func TestEnterOnAGroupingOrFilterLinkOpensItsList(test *testing.T) {
+	// the presses of k from the first tile to the tags (three: the fixture's two and the one a tag filters by), to the
+	// grouping by series and to the grouping by year
+	var (
+		toTheBySeries = slices.Repeat([]string{"k"}, 4)
+		toTheByYear   = slices.Repeat([]string{"k"}, 6)
+	)
+	cases := []struct {
+		name    string
+		opening string
+		keys    []string
+		opens   string
+	}{
+		{name: "k to the second grouping", opening: "e blog", keys: toTheBySeries, opens: "e blog/series"},
+		{name: "k past the first", opening: "e blog", keys: toTheByYear, opens: "e blog"},
+		{name: "by series, k to the first grouping", opening: "e blog/series", keys: slices.Repeat([]string{"k"}, 5), opens: "e blog"},
+		{name: "filtered, k to its filter", opening: "e blog?tag=tools", keys: []string{"k"}, opens: "e blog"},
+	}
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	for _, terminal := range []struct {
+		name          string
+		width, height int
+	}{{name: "the least", width: leastWidth, height: leastHeight}, {name: "a roomy one", width: roomyWidth, height: roomyHeight}} {
+		for _, testCase := range cases {
+			test.Run(terminal.name+"/"+testCase.name, func(test *testing.T) {
+				session := New(HoldingsOf(drawing), sessionOf("blog", terminal.width, terminal.height))
+				opened := screenOf(test, pressed(test, commanded(test, session, testCase.opening), append(testCase.keys, "enter")...))
+				if want := screenOf(test, commanded(test, session, testCase.opens)); opened != want {
+					test.Errorf("after :%s, %q and Enter the screen =\n%s\nwant the list as :%s opens it =\n%s", testCase.opening, testCase.keys, opened, testCase.opens, want)
 				}
 			})
 		}

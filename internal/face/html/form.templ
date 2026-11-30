@@ -40,7 +40,7 @@ templ (writer PageWriter) writeDialog() {
 templ (writer PageWriter) sentInDialog() {
 	<div class="write-sent" tabindex="-1" data-part={ sentPart } hidden>
 		@writer.sentSaid("")
-		<button type="button" class="button-quiet" commandfor={ ownID(writeDialogID) } command={ closeCommand } data-part={ writeClosePart }>{ writer.frame.Words.FormClose }</button>
+		<button type="button" class="button button-quiet" commandfor={ ownID(writeDialogID) } command={ closeCommand } data-part={ writeClosePart }>{ writer.frame.Words.FormClose }</button>
 	</div>
 }
 
@@ -62,7 +62,7 @@ templ closeMark() {
 // writeButton is the primary button (DESIGN.md, Button), which opens the Dialog by its own command; where the browser
 // runs no command, the site's script opens it.
 templ (writer PageWriter) writeButton(classes ...string) {
-	<button type="button" class={ "button-primary", classes } commandfor={ ownID(writeDialogID) } command={ showModalCommand } data-part={ writeOpenPart }>{ writer.frame.Words.WriteTo }</button>
+	<button type="button" class={ "button button-primary", classes } commandfor={ ownID(writeDialogID) } command={ showModalCommand } data-part={ writeOpenPart }>{ writer.frame.Words.WriteTo }</button>
 }
 
 // askedForm is the form with every question at once over one Send, as a browser shows it without the script (DESIGN.md,
@@ -90,8 +90,8 @@ templ (writer PageWriter) askedForm(fill formFill) {
 		<div class="write-foot" data-part={ writeFootPart }>
 			<p class="write-privacy">{ writer.frame.Words.FormPrivacy }</p>
 			<div class="write-buttons">
-				<button type="button" class="button-quiet" data-part={ skipPart } hidden>{ writer.frame.Words.FormSkip }</button>
-				<button type="submit" class="button-primary" data-part={ nextPart } data-next={ writer.frame.Words.FormNext } data-send={ writer.frame.Words.FormSend } data-busy={ writer.frame.Words.FormBusy }>{ writer.frame.Words.FormSend }</button>
+				<button type="button" class="button button-quiet" data-part={ skipPart } hidden>{ writer.frame.Words.FormSkip }</button>
+				<button type="submit" class="button button-primary" data-part={ nextPart } data-next={ writer.frame.Words.FormNext } data-send={ writer.frame.Words.FormSend } data-busy={ writer.frame.Words.FormBusy }>{ writer.frame.Words.FormSend }</button>
 			</div>
 		</div>
 	</form>

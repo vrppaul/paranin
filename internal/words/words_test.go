@@ -59,18 +59,29 @@ const phraseCatalogue = "based_in: \"Based in {}\"\npart_of: \"{} of {}\"\n" +
 // face that draws the value itself, and a month is named by its place in the year.
 func TestAPhraseHoldsItsValuesAtItsPlacesAndAMonthIsNamedByItsNumber(test *testing.T) {
 	catalogue := decoded(test, words.English, phraseCatalogue)
-	if got, want := catalogue.BasedIn.Fill("Brno"), "Based in Brno"; got != want {
-		test.Errorf("a phrase of one place filled with Brno = %q, want %q", got, want)
+	cases := []struct {
+		name    string
+		written func(words.Words) string
+		want    string
+	}{
+		{name: "a phrase of one place filled", written: func(read words.Words) string { return read.BasedIn.Fill("Brno") }, want: "Based in Brno"},
+		{name: "a phrase of two places filled", written: func(read words.Words) string { return read.PartOf.Fill("2", "5") }, want: "2 of 5"},
+		{name: "the text around a place", written: aroundTheBasedInPlace, want: "Based in |"},
+		{name: "the name of a month", written: func(read words.Words) string { return read.Months.Of(time.March) }, want: "Mar"},
 	}
-	if got, want := catalogue.PartOf.Fill("2", "5"), "2 of 5"; got != want {
-		test.Errorf("a phrase of two places filled with 2 and 5 = %q, want %q", got, want)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := testCase.written(catalogue); got != testCase.want {
+				test.Errorf("%s = %q, want %q", testCase.name, got, testCase.want)
+			}
+		})
 	}
-	if before, after := catalogue.BasedIn.Around(); before != "Based in " || after != "" {
-		test.Errorf("the text around the place = %q, %q; want %q, %q", before, after, "Based in ", "")
-	}
-	if got, want := catalogue.Months.Of(time.March), "Mar"; got != want {
-		test.Errorf("the name of March = %q, want %q", got, want)
-	}
+}
+
+// aroundTheBasedInPlace is the text before and after the place of the based-in phrase, parted by a bar.
+func aroundTheBasedInPlace(catalogue words.Words) string {
+	before, after := catalogue.BasedIn.Around()
+	return before + "|" + after
 }
 
 // decoded decodes a catalogue in a language, ignoring its faults.

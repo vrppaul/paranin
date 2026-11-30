@@ -1170,8 +1170,10 @@ MVP reads from env with sane defaults (12-factor):
 | `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored; made when missing) |
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
-| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | where contact messages are appended |
-| `PARANIN_TRUST_PROXY` | off | `1` counts the rate limit by `X-Forwarded-For` |
+| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the file the letters written to the owner are kept in for a year, his alone (0600), each with the adapters still to deliver it |
+| `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write |
+| `PARANIN_TELEGRAM_TOKEN` | unset | the token of the bot Telegram delivers each letter by; never logged; set with the chat or not at all (owner, 2026-11-29) |
+| `PARANIN_TELEGRAM_CHAT` | unset | the chat the bot writes each letter to; with neither set the letters are kept and delivered nowhere, which the log warns of (owner, 2026-11-29) |
 
 No secrets in the repo. Future API keys (Phase 3+) come from env only.
 

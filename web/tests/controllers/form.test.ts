@@ -127,11 +127,24 @@ test("the form asks its first question alone", () => {
   expect({ asked: asked(), lines: lines() }).toEqual({ asked: MAIL, lines: [] });
 });
 
-test("Next on a question answered asks the next, the answered one standing as its line", () => {
+test("Next on a question answered asks the next, the keys on it, the answered one standing as its line", () => {
   started(SENT_STATUS, {});
   type(MAIL, WRITTEN_MAIL);
   found(NEXT).click();
-  expect({ asked: asked(), lines: lines() }).toEqual({ asked: NAME, lines: [MAIL] });
+  expect({ asked: asked(), focused: document.activeElement === inputOf(NAME), lines: lines() }).toEqual({
+    asked: NAME,
+    focused: true,
+    lines: [MAIL],
+  });
+});
+
+test("a second press on Send while the letter goes posts it once", () => {
+  const post = started(SENT_STATUS, {});
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  found(NEXT).click();
+  found(NEXT).click();
+  expect(post).toHaveBeenCalledTimes(1);
 });
 
 test("Next on a required question unanswered says it is missing and asks it still", () => {

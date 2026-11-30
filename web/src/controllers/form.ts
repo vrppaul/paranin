@@ -24,15 +24,15 @@ import {
   skipOf,
   type Answers,
   type Asking,
+  type Buttons,
   type Move,
   type Question,
 } from "../domain/form";
+import { WRITE_DIALOG } from "./writedialog";
 
-// The parts as the server draws them: the Dialog and its form; each question and the line it leaves, that line's marks
-// of answered and skipped, its answer and its skipped word; the words of a problem and of a letter not sent; the
-// form's foot and its two buttons; the keys that send from the message; and what a letter sent shows, the writer's
-// mail in it
-const DIALOG = '[data-part="write"]';
+// The parts as the server draws them: the Dialog's form; each question and the line it leaves, that line's marks of
+// answered and skipped, its answer and its skipped word; the words of a problem and of a letter not sent; the form's
+// foot and its two buttons; the keys that send from the message; and what a letter sent shows, the writer's mail in it
 const FORM = '[data-part="write-form"]';
 const QUESTION = '[data-part="question"]';
 const ANSWERED = '[data-part="answered"]';
@@ -120,7 +120,7 @@ export function startForm(page: Document, post: Post): void {
 
 /** The parts of the page's Dialog, none where any is missing. */
 function formPartsOf(page: Document): FormParts | undefined {
-  const dialog = page.querySelector(DIALOG);
+  const dialog = page.querySelector(WRITE_DIALOG);
   const form = dialog?.querySelector<HTMLFormElement>(FORM) ?? null;
   if (dialog === null || form === null) {
     return undefined;
@@ -225,26 +225,33 @@ class FormAsking {
     return { answered: new Set(answered), salaryAsked: form.querySelector(SALARY_ASKED) !== null };
   }
 
-  /** Shows the question asked alone, each passed as its line, and the buttons as it wants them. */
+  /** Draws the form as its state says: while it asks or sends, the question asked alone, each line that stands, and the
+   * foot's buttons, Next busy while the letter goes; once sent, every question asked as its line, and what happened in
+   * place of the foot. */
   private render(): void {
+    const { form, questions, foot, skip, next, nextWords, sent, sentMail } = this.parts;
     const answers = this.answers();
-    const lines = linesOf(this.parts.questions, this.asking, answers);
-    for (const question of this.parts.questions) {
-      question.element.hidden = question !== this.asking.asked;
+    const isSent = this.stage === "sent";
+    const lines = isSent
+      ? questions.filter((question) => isAsked(question, answers))
+      : linesOf(questions, this.asking, answers);
+    for (const question of questions) {
+      question.element.hidden = isSent || question !== this.asking.asked;
       showLine(question, lines.includes(question));
     }
-    const buttons = buttonsOf(this.parts.questions, this.asking, answers);
-    const { skip, next, nextWords } = this.parts;
-    skip.hidden = !buttons.skips;
-    next.textContent = buttons.sends ? nextWords.send : nextWords.next;
-    if (buttons.waits) {
-      next.setAttribute("aria-disabled", "true");
-    } else {
-      next.removeAttribute("aria-disabled");
-    }
+    const buttons = buttonsOf(questions, this.asking, answers);
+    skip.hidden = this.stage !== "asking" || !buttons.skips;
+    next.textContent = nextWordOf(this.stage, buttons, nextWords);
+    markTrue(next, "aria-busy", this.stage === "sending");
+    markTrue(next, "aria-disabled", this.stage === "asking" && buttons.waits);
+    foot.hidden = isSent;
+    form.inert = isSent;
+    sent.hidden = !isSent;
+    sentMail.textContent = textOf(new FormData(form), sentMail.dataset["field"] ?? "");
   }
 
-  /** Does what a press on Next or Skip comes to. */
+  /** Does what a press on Next or Skip, or on a question's line, comes to while the form asks; nothing while its letter
+   * goes or once it has gone. */
   private move(move: Move<DrawnQuestion>): void {
     if (this.stage !== "asking") {
       return;
@@ -296,12 +303,9 @@ class FormAsking {
     this.move(nextOf(this.parts.questions, this.asking, this.answers()));
   }
 
-  /** An answer changed while the form asks: what was wrong with its field is said no more, and the lines and buttons
-   * follow it. The message tells its change once it loses the focus, which may be after its letter has gone. */
+  /** An answer changed: what was wrong with its field is said no more, and the form is drawn again with it. The
+   * message tells its change once it loses the focus, which may be after its letter has gone. */
   private changed(event: Event): void {
-    if (this.stage !== "asking") {
-      return;
-    }
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
       hideProblems(this.parts.form, event.target.name);
     }
@@ -312,26 +316,24 @@ class FormAsking {
   private pressedLine(event: MouseEvent): void {
     const line = event.target instanceof Element ? event.target.closest(ANSWERED) : null;
     const question = this.parts.questions.find((candidate) => candidate.line === line);
-    if (question !== undefined && this.stage === "asking") {
-      this.ask({ asked: question, passed: this.asking.passed });
+    if (question !== undefined) {
+      this.move({ kind: "ask", asking: { asked: question, passed: this.asking.passed } });
     }
   }
 
   /** Sends the letter, Next busy while it goes, and shows what came of it. */
   private async send(): Promise<void> {
-    const { form, next, skip, nextWords } = this.parts;
+    const { form, sent } = this.parts;
     hideProblems(form);
     hideNotSent(form);
     this.stage = "sending";
-    skip.hidden = true;
-    next.textContent = nextWords.busy;
-    next.setAttribute("aria-busy", "true");
+    this.render();
     const answer = await this.posted();
-    next.removeAttribute("aria-busy");
     switch (answer.status) {
       case "sent":
         this.stage = "sent";
-        this.sent();
+        this.render();
+        sent.querySelector<HTMLElement>(SENT_CLOSE)?.focus();
         return;
       case "refused":
         this.stage = "asking";
@@ -356,21 +358,6 @@ class FormAsking {
     } catch {
       return { status: "not-sent", reason: undefined };
     }
-  }
-
-  /** Sent: every question asked stands as its line, nothing is asked, and the foot gives way to what happened. */
-  private sent(): void {
-    const { form, questions, foot, sent, sentMail } = this.parts;
-    const answers = this.answers();
-    for (const question of questions) {
-      question.element.hidden = true;
-      showLine(question, isAsked(question, answers));
-    }
-    foot.hidden = true;
-    form.inert = true;
-    sentMail.textContent = textOf(new FormData(form), sentMail.dataset["field"] ?? "");
-    sent.hidden = false;
-    sent.querySelector<HTMLElement>(SENT_CLOSE)?.focus();
   }
 
   /** Refused: the words of each problem stand under its question, and the first question refused is asked again. */
@@ -401,6 +388,27 @@ class FormAsking {
       said.hidden = false;
     }
     this.render();
+  }
+}
+
+/** The words Next shows: busy while the letter goes; else Send where it sends, Next where another question follows. */
+function nextWordOf(stage: Stage, buttons: Buttons, words: NextWords): string {
+  switch (stage) {
+    case "sending":
+      return words.busy;
+    case "asking":
+    case "sent":
+      return buttons.sends ? words.send : words.next;
+  }
+}
+
+/** Marks an element with an ARIA state of true where it holds, and takes the mark away where it does not, since a
+ * state written false is read as no state at all. */
+function markTrue(element: HTMLElement, state: string, holds: boolean): void {
+  if (holds) {
+    element.setAttribute(state, "true");
+  } else {
+    element.removeAttribute(state);
   }
 }
 

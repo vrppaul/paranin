@@ -8,6 +8,9 @@
 @import url("../tokens/tokens.css");
 @import url("./base.css");
 @import url("./footline.css");
+@import url("./hint.css");
+@import url("./vimkeys.css");
+@import url("./footline-phone.css");
 @import url("./commandline.css");
 @import url("./theme.css");
 @import url("./tooltip.css");
@@ -17,7 +20,7 @@
 @import url("./command.css");
 @import url("./toast.css");
 @import url("./careerline.css");
-@import url("./firstscreen-phone.css");
+@import url("./brief-narrow.css");
 @import url("./section.css");
 @import url("./experience.css");
 @import url("./contents.css");
@@ -35,6 +38,7 @@
 @import url("./bloglist.css");
 @import url("./switch.css");
 @import url("./tile.css");
+@import url("./bloglist-narrow.css");
 @import url("./latest.css");
 @import url("./experienceend.css");
 @import url("./projects.css");

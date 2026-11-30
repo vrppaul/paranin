@@ -1,0 +1,52 @@
+/* on a phone the gutters narrow; the foot line's session and theme button share its first row, the windows take the
+ * rows below, half a row under it, wrapping, by their names alone, each a nudge past its words, and the ways give way
+ * to them, as the vim keys' switch does, since a phone has no keys */
+@media (width < 53.75rem) {
+  .content-width {
+    padding-inline: var(--gutter-phone);
+  }
+
+  main * {
+    scroll-margin-bottom: calc(var(--row-4) + 2 * var(--focus-width));
+  }
+
+  .foot-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--row-half);
+    padding-block: var(--nudge);
+  }
+
+  .sessions {
+    justify-self: start;
+  }
+
+  .windows {
+    flex-wrap: wrap;
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .window {
+    padding-inline: var(--nudge);
+  }
+
+  .ways,
+  .vim-keys,
+  .window-number,
+  .window[aria-current]::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  a,
+  .fold-words,
+  .session,
+  .window,
+  .way-chip,
+  .hint-close,
+  .vim-keys {
+    transition: none;
+  }
+}

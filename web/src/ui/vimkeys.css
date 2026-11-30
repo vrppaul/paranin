@@ -1,0 +1,45 @@
+/* the switch that turns the vim keys on (DESIGN.md, VimKeys): a checkbox as a terminal writes one, its box in muted
+ * brackets, its tick bold, then its words, the whole label the target; under the pointer on the ground a shade down, as
+ * a window, which reaches a cell past its words. The box itself is drawn as nothing, laid over the whole label, so a
+ * press lands on it, not on the label, which would focus it as a script does, and its focus ring rings the label */
+.vim-keys {
+  position: relative;
+  display: inline-flex;
+  gap: var(--cell);
+  margin-inline: calc(-1 * var(--cell));
+  padding-inline: var(--cell);
+  color: var(--text);
+  cursor: pointer;
+  transition: background var(--quick);
+}
+
+.vim-keys[hidden] {
+  display: none;
+}
+
+.vim-keys:hover {
+  background: var(--deep);
+}
+
+.vim-keys-box {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.vim-keys-mark {
+  color: var(--muted);
+}
+
+.vim-keys-tick {
+  display: inline-block;
+  width: var(--cell);
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+}
+
+.vim-keys:has(:checked) .vim-keys-tick::before {
+  content: "x" / "";
+}

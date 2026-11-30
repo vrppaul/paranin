@@ -196,14 +196,19 @@ func (FormSent) formState()    {}
 func (FormNotSent) formState() {}
 
 // formFill is what the form shows in its fields: the answers handed in and what is wrong with them, none of either
-// where it is asked; why it says its letter was not taken, no reason where it was or is yet to be; and whether its
-// first question takes the focus as it shows, as in the Dialog, which a browser would otherwise focus by what scrolls
-// in it rather than by what it asks.
+// where it is asked; why it says its letter was not taken, none where it was or is yet to be; and whether its first
+// question takes the focus as it shows, as in the Dialog, which a browser would otherwise focus by what scrolls in it
+// rather than by what it asks.
 type formFill struct {
 	fields       letter.Fields
 	problems     letter.Problems
-	notSent      []letter.NotTaken
+	notSent      *letter.NotTaken
 	focusesFirst bool
+}
+
+// says is whether the form says its letter was not taken for a reason.
+func (fill formFill) says(reason letter.NotTaken) bool {
+	return fill.notSent != nil && *fill.notSent == reason
 }
 
 // The place of the form's first question among its questions, and of a question's first choice among its choices
@@ -295,7 +300,7 @@ func (contact ContactPage) main(state FormState) templ.Component {
 	case FormSent:
 		return contact.mainOf(writer.sentLetter(typed))
 	case FormNotSent:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: []letter.NotTaken{typed.Reason}, focusesFirst: false}))
+		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: &typed.Reason, focusesFirst: false}))
 	}
 	return templ.NopComponent
 }

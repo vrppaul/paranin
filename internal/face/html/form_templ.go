@@ -768,7 +768,7 @@ func (writer PageWriter) askedForm(fill formFill) templ.Component {
 					return templ_7745c5c3_Err
 				}
 			}
-			if !slices.Contains(fill.notSent, said.Reason) {
+			if !fill.says(said.Reason) {
 				templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 53, " hidden")
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

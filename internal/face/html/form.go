@@ -39,6 +39,51 @@ const (
 	notSentPart   = "not-sent"
 )
 
+// How the site's script asks the form one question at a time (web/src/controllers/form.ts): each question, by its
+// field and how it is answered; the line a question passed leaves, its marks of answered and skipped, its answer and
+// its skipped word; the form's foot, which a letter sent hides, and its buttons that skip a question and pass it on;
+// the keys that send from the message; and what a letter sent shows, with the writer's mail in it
+const (
+	questionPart     = "question"
+	answeredPart     = "answered"
+	answeredMarkPart = "answered-mark"
+	skippedMarkPart  = "skipped-mark"
+	answerPart       = "answer"
+	skippedWordPart  = "skipped-word"
+	writeFootPart    = "write-foot"
+	skipPart         = "skip"
+	nextPart         = "next"
+	sendKeysPart     = "send-keys"
+	sentPart         = "sent"
+	sentMailPart     = "sent-mail"
+)
+
+// How each kind of question is answered, as the site's script reads it: on a line, by a choice, by the salary's
+// bracket and currency, or in the message's box
+const (
+	lineKind    = "line"
+	choiceKind  = "choice"
+	salaryKind  = "salary"
+	messageKind = "message"
+)
+
+// questionMarks are what the site's script finds a question by and reads of it: its part, its field, how it is
+// answered, and whether a letter must answer it.
+func questionMarks(question compose.Question, kind string) templ.Attributes {
+	return templ.Attributes{
+		"data-part":     questionPart,
+		"data-field":    question.Field.Name(),
+		"data-kind":     kind,
+		"data-required": letter.IsRequired(question.Field),
+	}
+}
+
+// The keys that send the letter from the message, as the command line names its keys, and what they do
+const (
+	controlKey = "ctrl"
+	sendHint   = "send"
+)
+
 // The form as a terminal program asks (DESIGN.md, Form): the program the window runs to write the letter, the mark
 // before a question asked, the mark before a line typed, and the mark of a question skipped where a letter sent lists
 // its lines, whose questions answered stand after the tick

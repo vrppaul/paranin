@@ -21,6 +21,7 @@ templ (writer PageWriter) writeDialog() {
 		<div class="write-body">
 			<p class="write-command"><span class="write-prompt" aria-hidden="true">{ look.PromptMark }</span> { mailProgram } @mailParts(writer.frame.Form.To)</p>
 			@writer.askedForm(askedFill(true))
+			@writer.sentInDialog()
 		</div>
 		<span class="write-close">
 			<button type="button" class="write-close-button" commandfor={ ownID(writeDialogID) } command={ closeCommand } aria-label={ writer.frame.Words.FormClose } aria-describedby={ ownID(closeKeyID) } data-part={ writeClosePart }>
@@ -29,6 +30,17 @@ templ (writer PageWriter) writeDialog() {
 			<span id={ ownID(closeKeyID) } class="tooltip" data-part={ tooltipPart }>{ writer.frame.Words.FormCloseKey }</span>
 		</span>
 	</dialog>
+}
+
+// sentInDialog is what the Dialog shows once the site's script has sent its letter (DESIGN.md, Form and FormStates),
+// hidden until then: the tick, what happened and where the answer goes, the script setting in the writer's mail from
+// the field it names, and the button that closes the window.
+templ (writer PageWriter) sentInDialog() {
+	{{ beforeMail, afterMail := writer.frame.Words.FormSent.Around() }}
+	<div class="write-sent" data-part={ sentPart } hidden>
+		<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { beforeMail }<span data-part={ sentMailPart } data-field={ letter.FieldMail.Name() }></span>{ afterMail }</p>
+		<button type="button" class="button-quiet" commandfor={ ownID(writeDialogID) } command={ closeCommand } data-part={ writeClosePart }>{ writer.frame.Words.FormClose }</button>
+	</div>
 }
 
 // closeMark is the dialog's close cross, drawn as the design draws its marks (DESIGN.md, Iconography): in a box of
@@ -46,28 +58,43 @@ templ (writer PageWriter) writeButton(classes ...string) {
 }
 
 // askedForm is the form with every question at once over one Send, as a browser shows it without the script (DESIGN.md,
-// Form), the answers a fill hands in kept and the problems it has said; then the trap a bot fills, which no reader
-// sees nor reaches; the words of a letter not sent for each reason, marked by it, hidden but the one the fill says; the
-// privacy line and the button that sends the letter to the contact page. The page says what is wrong in its own words,
-// so the browser checks nothing first.
+// Form), each after the line it leaves once the script has asked it, the answers a fill hands in kept and the problems
+// it has said; then the trap a bot fills, which no reader sees nor reaches; the words of a letter not sent for each
+// reason, marked by it, hidden but the one the fill says, those of a letter not kept marked too as what the script says
+// where no answer tells why; the privacy line, then Skip, which the script shows, and the button that sends the letter
+// to the contact page, which the script turns to Next while a question follows and to the busy words while it sends.
+// The page says what is wrong in its own words, so the browser checks nothing first.
 templ (writer PageWriter) askedForm(fill formFill) {
 	<form class="asked" method="post" action={ routes.Reference(document.PageOf(document.PageContact), routes.FormatChosen) } novalidate data-part={ writeFormPart }>
 		for index, question := range writer.frame.Form.Questions {
+			@writer.answeredLine(question)
 			@writer.answerOf(question, fill, fill.focusesFirst && index == firstQuestion)
 		}
 		<div class="write-trap" aria-hidden="true">
 			<input type="text" name={ letter.TrapName } tabindex="-1" autocomplete={ noAutocomplete }/>
 		</div>
 		for _, said := range writer.frame.Form.NotSent {
-			<p class="write-not-sent" data-part={ notSentPart } data-reason={ said.Reason.Name() } hidden?={ fill.notSent != said.Reason }>
+			<p class="write-not-sent" data-part={ notSentPart } data-reason={ said.Reason.Name() } data-otherwise?={ said.Reason == letter.NotKept } hidden?={ fill.notSent != said.Reason }>
 				@writer.spans(said.Words)
 			</p>
 		}
-		<div class="write-foot">
+		<div class="write-foot" data-part={ writeFootPart }>
 			<p class="write-privacy">{ writer.frame.Words.FormPrivacy }</p>
-			<button type="submit" class="button-primary">{ writer.frame.Words.FormSend }</button>
+			<div class="write-buttons">
+				<button type="button" class="button-quiet" data-part={ skipPart } hidden>{ writer.frame.Words.FormSkip }</button>
+				<button type="submit" class="button-primary" data-part={ nextPart } data-next={ writer.frame.Words.FormNext } data-send={ writer.frame.Words.FormSend } data-busy={ writer.frame.Words.FormBusy }>{ writer.frame.Words.FormSend }</button>
+			</div>
 		</div>
 	</form>
+}
+
+// answeredLine is the line a question the site's script asked leaves where it was asked, as a letter's header
+// (DESIGN.md, Form), hidden until the script shows it: ✓ and its answer, which the script sets in, or – and skipped;
+// its label in a column; a press on it asks the question again.
+templ (writer PageWriter) answeredLine(question compose.Question) {
+	<button type="button" class="answered-line" data-part={ answeredPart } data-field={ question.Field.Name() } hidden>
+		<span class="sent-mark" aria-hidden="true" data-part={ answeredMarkPart }>{ look.DoneMark }</span><span class="sent-mark sent-skipped" aria-hidden="true" data-part={ skippedMarkPart }>{ skippedMark }</span><span class="sent-label">{ question.Label }</span><span class="sent-answer" data-part={ answerPart }></span><span class="sent-answer sent-skipped" data-part={ skippedWordPart }>{ writer.frame.Words.FormSkipped }</span>
+	</button>
 }
 
 // lineQuestion is a question answered on a line: its question, which labels the line, its hint, then the line typed
@@ -77,7 +104,7 @@ templ (writer PageWriter) askedForm(fill formFill) {
 // is refused as too long.
 templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill, focused bool) {
 	{{ input := lineInputOf(question.Field) }}
-	<div class="question">
+	<div class="question" { questionMarks(question, lineKind)... }>
 		<label class="question-ask" for={ fieldID(question.Field) }>
 			@writer.asked(question)
 		</label>
@@ -107,9 +134,9 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 }
 
 // messageQuestion is a question answered in lines of their own: its question, which labels the box, its hint, then
-// the box, which grows with what is typed in it.
+// the box, which grows with what is typed in it, and under it the keys that send from it, which the script shows.
 templ (writer PageWriter) messageQuestion(question compose.Question, fill formFill, focused bool) {
-	<div class="question">
+	<div class="question" { questionMarks(question, messageKind)... }>
 		<label class="question-ask" for={ fieldID(question.Field) }>
 			@writer.asked(question)
 		</label>
@@ -128,6 +155,7 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 			}
 			aria-describedby={ fill.describedBy(question, question.Field) }
 		>{ fill.fields.ValueOf(question.Field) }</textarea>
+		<span class="send-keys" data-part={ sendKeysPart } lang={ frameLanguage } hidden><kbd class="command-key">{ controlKey }</kbd> <kbd class="command-key">{ enterMark }</kbd> { sendHint }</span>
 		@problemWords(question, fill)
 	</div>
 }
@@ -136,7 +164,7 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 // under it, then each choice a row. The choice the salary is asked of is marked, so the stylesheet shows the salary
 // while it is chosen. Its first choice takes the focus as the form shows where it is focused.
 templ (writer PageWriter) choiceQuestion(question compose.Question, choices []compose.Choice, fill formFill, focused bool) {
-	<fieldset class="question">
+	<fieldset class="question" { questionMarks(question, choiceKind)... }>
 		<legend class="question-ask">
 			@writer.asked(question)
 		</legend>
@@ -154,7 +182,7 @@ templ (writer PageWriter) choiceQuestion(question compose.Question, choices []co
 // Radio, then in a row under them the currency they are in, none chosen until the reader chooses one. Its first bracket
 // takes the focus as the form shows where it is focused.
 templ (writer PageWriter) salaryQuestion(question compose.Question, salary compose.SalaryAnswer, fill formFill, focused bool) {
-	<fieldset class="question question-salary">
+	<fieldset class="question question-salary" { questionMarks(question, salaryKind)... }>
 		<legend class="question-ask">
 			@writer.asked(question)
 		</legend>
@@ -213,7 +241,8 @@ templ questionHint(question compose.Question) {
 }
 
 // problemWords are the words of each problem a question's answer may have, hidden but those the fill says, each marked
-// by its field and its kind, so the site's script shows them without words of its own.
+// by its field and its kind, so the site's script shows them without words of its own; those of an answer missing are
+// marked too, as the ones the script shows where Next finds a required question unanswered.
 templ problemWords(question compose.Question, fill formFill) {
 	for _, worded := range question.Problems {
 		<p
@@ -222,6 +251,7 @@ templ problemWords(question compose.Question, fill formFill) {
 			data-part={ problemPart }
 			data-field={ worded.Problem.Field.Name() }
 			data-problem={ worded.Problem.Kind.Name() }
+			data-missing?={ worded.Problem.Kind == letter.Missing }
 			hidden?={ !slices.Contains(fill.problems, worded.Problem) }
 		>{ worded.Words }</p>
 	}

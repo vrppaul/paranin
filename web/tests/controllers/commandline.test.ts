@@ -17,6 +17,9 @@ const PLACES = '[data-part="places"]';
 const PLACE = '[data-part="place"]';
 const SAID = '[data-part="command-said"]';
 const NEXT = '[data-part="command-next"]';
+// The form's Dialog, which the experience's end opens, and a choice in it, which keeps no keys typed
+const DIALOG = '[data-part="write"]';
+const CHOICE = 'input[type="radio"]';
 
 /** The places the menu shows. */
 function shownPlaces(): HTMLElement[] {
@@ -110,6 +113,15 @@ test("the colon opens nothing while the reader types in a field of the page", ()
   const other = document.createElement("textarea");
   document.body.append(other);
   other.focus();
+  press(":");
+  expect(seen().open).toBe(false);
+});
+
+test("the colon opens nothing while the reader is in a window over the page, on a choice of the form's", () => {
+  started();
+  // open as the primary button leaves it, which jsdom's dialog cannot do of itself
+  found(DIALOG).setAttribute("open", "");
+  found(`${DIALOG} ${CHOICE}`).focus();
   press(":");
   expect(seen().open).toBe(false);
 });

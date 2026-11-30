@@ -18,7 +18,7 @@ import {
   type Places,
 } from "../domain/commandline";
 import type { ChoiceStore } from "./choice";
-import { typedIn, type Overlay } from "./overlay";
+import { inWindow, typedIn, type Overlay } from "./overlay";
 import { BACK, ONWARD, Search, type Layout, type Marks, type MatchWay, type Said } from "./search";
 
 // The parts as the server draws them: the switch and its box; the line, the part a reader types in, its field and the
@@ -337,13 +337,16 @@ class CommandLine {
     this.went(completion?.written ?? place.name, completion);
   }
 
-  /** A key on the page: it puts away what the line said, and where the keys are on, answers the vim keys. */
+  /**
+   * A key on the page: it puts away what the line said, and where the keys are on, answers the vim keys, but in a
+   * field typed in or a window over the page, which keep their keys.
+   */
   private pageKey(event: KeyboardEvent): void {
     if (this.saying) {
       this.close();
     }
     const modified = event.ctrlKey || event.metaKey || event.altKey;
-    if (modified || !this.keysOn() || !this.parts.line.hidden || typedIn(event.target)) {
+    if (modified || !this.keysOn() || !this.parts.line.hidden || typedIn(event.target) || inWindow(event.target)) {
       return;
     }
     switch (event.key) {

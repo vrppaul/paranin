@@ -39,6 +39,45 @@ func TestATabInCodeReachesNoTerminal(test *testing.T) {
 	}
 }
 
+// outsideLink is a link of the words to an address outside the site.
+func outsideLink(words, address string) document.Link {
+	return document.Link{Target: document.Address{URL: address}, Spans: []document.Span{document.Text{Text: words}}}
+}
+
+// A link outside the site carries a number, and the same number leads, at the page's end, to the address; a second link
+// to the same address carries the same number, and a link to another the next.
+func TestAnOutsideLinksNumberLeadsToItsAddressAtThePagesEnd(test *testing.T) {
+	const (
+		firstAddress  = "https://first.example.test/a"
+		secondAddress = "https://second.example.test/b"
+	)
+	paragraph := document.Paragraph{Spans: []document.Span{
+		outsideLink("alpha", firstAddress), document.Text{Text: " "}, outsideLink("beta", secondAddress), document.Text{Text: " "}, outsideLink("gamma", firstAddress),
+	}}
+	post := document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}
+	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{paragraph}}
+	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	cases := []struct {
+		label   string
+		number  string
+		address string
+	}{
+		{label: "alpha", number: "1", address: firstAddress},
+		{label: "beta", number: "2", address: secondAddress},
+		{label: "gamma", number: "1", address: firstAddress},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.label, func(test *testing.T) {
+			if !strings.Contains(got, testCase.label+"["+testCase.number+"]") {
+				test.Errorf("Manual = %q, want %q numbered %s", got, testCase.label, testCase.number)
+			}
+			if !strings.Contains(got, "\n["+testCase.number+"] "+testCase.address+"\n") {
+				test.Errorf("Manual = %q, want the address %q under its number %s", got, testCase.address, testCase.number)
+			}
+		})
+	}
+}
+
 // An item of a list that opens with a block, a picture or code, keeps the block: what stands for it arrives, in
 // markdown as in the manual.
 func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {

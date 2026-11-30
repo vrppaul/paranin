@@ -34,14 +34,14 @@ const (
 	bulletMark    = "-"
 )
 
-// The marks of a post's blocks: a quote's bar and its text's indent from the bar, the brackets round a note's number,
-// and the rule under a table's header.
+// The marks of a post's blocks: a quote's bar and its text's indent from the bar, the brackets round the number of a
+// note or of an address outside the site, and the rule under a table's header.
 const (
-	quoteBar    = "│"
-	quoteIndent = 2
-	noteOpens   = "["
-	noteCloses  = "]"
-	headerRule  = "─"
+	quoteBar     = "│"
+	quoteIndent  = 2
+	numberOpens  = "["
+	numberCloses = "]"
+	headerRule   = "─"
 )
 
 // tabLetter is a tab in a line of code.
@@ -107,16 +107,19 @@ func wordsText(words []manualWord) string {
 }
 
 // manualWriter writes one document as a manual page. The site gives its addresses and the résumé's name; siteWords
-// names the sections in the page's language.
+// names the sections in the page's language. The register of the addresses its links lead to outside the site fills as
+// the page is written.
 type manualWriter struct {
 	site      routes.Site
 	siteWords words.Words
+	addresses *addressRegister
 }
 
 // Manual writes a document as a man page in plain text, with section names in capitals in the page's language: a title
-// line, NAME, DESCRIPTION, the document's sections, NOTES, and a closing line where man(1) puts the date.
+// line, NAME, DESCRIPTION, the document's sections, NOTES, the numbered addresses its links lead to outside the site,
+// and a closing line where man(1) puts the date.
 func Manual(composed document.Document, site routes.Site, siteWords words.Words) string {
-	writer := manualWriter{site: site, siteWords: siteWords}
+	writer := manualWriter{site: site, siteWords: siteWords, addresses: &addressRegister{addresses: nil}}
 	title := strings.ToUpper(writer.pageName(composed.Head.Page)) + manualSection
 	loose, sections := document.SectionsOf(composed.Blocks)
 	others, details := detailsApart(loose)
@@ -135,6 +138,7 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 		}
 	}
 	lines = append(lines, writer.notes(document.NotesOf(composed.Blocks))...)
+	lines = append(lines, writer.references()...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
 	return strings.Join(lines, lineEnd) + lineEnd
 }
@@ -620,15 +624,44 @@ func (writer manualWriter) notes(notes []document.Note) []string {
 	}
 	lines := []string{"", strings.ToUpper(writer.siteWords.ManualNotes)}
 	for _, note := range notes {
-		mark := noteMark(note.Number)
+		mark := numberMark(note.Number)
 		lines = append(lines, paragraph(sectionIndent, textWidth(mark)+1, append(plainWords(mark), writer.words(note.Spans)...))...)
 	}
 	return lines
 }
 
-// noteMark is a note's number in brackets, where it is cited and where its words open.
-func noteMark(number int) string {
-	return noteOpens + strconv.Itoa(number) + noteCloses
+// numberMark is a number in brackets: a note's, where it is cited and where its words open, and an outside address's,
+// where its link stands and where the page ends with it.
+func numberMark(number int) string {
+	return numberOpens + strconv.Itoa(number) + numberCloses
+}
+
+// addressRegister numbers the addresses outside the site that a manual's links lead to, in the order the page first
+// leads to each, so a reader of the page, with no way to follow a link, finds where it goes at the page's end.
+type addressRegister struct {
+	addresses []string
+}
+
+// numberOf is the number of an address, counted from one; an address met before keeps its number.
+func (register *addressRegister) numberOf(address string) int {
+	if place := slices.Index(register.addresses, address); place >= 0 {
+		return place + 1
+	}
+	register.addresses = append(register.addresses, address)
+	return len(register.addresses)
+}
+
+// references writes the addresses the links of the page lead to, each after its number; none if no link leads outside.
+func (writer manualWriter) references() []string {
+	if len(writer.addresses.addresses) == 0 {
+		return nil
+	}
+	lines := []string{""}
+	for place, address := range writer.addresses.addresses {
+		mark := numberMark(place + 1)
+		lines = append(lines, paragraph(0, textWidth(mark)+1, plainWords(mark, address))...)
+	}
+	return lines
 }
 
 // pairs writes labels with their values in a column after the widest label.
@@ -800,14 +833,31 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 		case document.Strong:
 			writer.readSpans(reader, typed.Spans)
 		case document.Note:
-			reader.keep(noteMark(typed.Number))
+			reader.keep(numberMark(typed.Number))
 		case document.Link:
-			writer.readSpans(reader, typed.Spans)
-			if address := writer.linkAddress(typed.Target); address != "" && !namesAddress(typed.Spans, address) {
-				reader.read(space + addressOpening + address + addressClosing)
-			}
+			writer.readLink(reader, typed)
 		}
 	}
+}
+
+// readLink reads a link's words, then where it leads: a link outside the site carries its address's number, which the
+// page's end explains; a link to a page of the site, the address after it.
+func (writer manualWriter) readLink(reader *wordReader, link document.Link) {
+	writer.readSpans(reader, link.Spans)
+	address := writer.linkAddress(link.Target)
+	switch {
+	case address == "" || namesAddress(link.Spans, address):
+	case isOutside(link.Target):
+		reader.keep(numberMark(writer.addresses.numberOf(address)))
+	default:
+		reader.read(space + addressOpening + address + addressClosing)
+	}
+}
+
+// isOutside is whether a target is an address outside the site.
+func isOutside(target document.Target) bool {
+	_, outside := target.(document.Address)
+	return outside
 }
 
 // namesAddress reports whether a link's text is already its address, with or without the scheme, so the manual does not

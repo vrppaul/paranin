@@ -91,6 +91,9 @@ const TYPED_CELLS = "--typed-cells";
 /** Where the line goes: an address on the site, handed to the browser. */
 type Visit = (address: string) => void;
 
+/** Calls back whenever an element changes size, as a browser's ResizeObserver does: when it is drawn or is no longer. */
+export type WatchSize = (target: Element, callback: () => void) => void;
+
 /** What the line is open for: a place or a command after the colon, a search after the slash. */
 type Mode = "command" | "search";
 
@@ -149,6 +152,7 @@ export function startCommandLine(
   layout: Layout,
   storage: () => ChoiceStore,
   overlay: Overlay,
+  watchSize: WatchSize,
 ): void {
   const parts = partsOf(page);
   const main = page.querySelector<HTMLElement>(MAIN);
@@ -157,7 +161,7 @@ export function startCommandLine(
   }
   const items = [...parts.menu.querySelectorAll<HTMLElement>(PLACE)].flatMap((element) => itemOf(element) ?? []);
   const line = new CommandLine(page, parts, items, visit, new Search(main, marks, layout, storage), overlay);
-  line.listen();
+  line.listen(watchSize);
   line.markKept();
 }
 
@@ -293,7 +297,7 @@ class CommandLine {
     this.completions = completionsOf(this.places, "");
   }
 
-  listen(): void {
+  listen(watchSize: WatchSize): void {
     this.page.addEventListener("keydown", (event) => this.pageKey(event));
     this.parts.field.addEventListener("keydown", (event) => this.fieldKey(event));
     this.parts.field.addEventListener("input", () => this.edited());
@@ -305,6 +309,8 @@ class CommandLine {
     }
     // the marks follow the keys turned on or off, and the session's search as a page opened since left it
     this.parts.box.addEventListener("change", () => this.markKept());
+    // the stylesheet takes the switch, and with it the keys, out of a narrow window: the marks follow its being drawn
+    watchSize(this.parts.switchLabel, () => this.markKept());
     this.page.defaultView?.addEventListener("pageshow", (event) => this.shownAgain(event));
   }
 

@@ -53,6 +53,7 @@ void Promise.all([import("../controllers/commandline"), import("../controllers/s
       new PageLayout(window),
       () => sessionStorage,
       overlay,
+      (target, callback) => new ResizeObserver(callback).observe(target),
     ),
 );
 if (!RUNS_COMMANDS) {

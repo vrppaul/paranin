@@ -15,8 +15,9 @@ const FIELD_NAMES = '[data-part="command-name"], [data-part="search-name"]';
 const COMMAND_KEYS = '[data-part="command-keys"]';
 const SEARCH_KEYS = '[data-part="search-keys"]';
 
-// The box of the switch that turns the vim keys on
-const BOX = '[data-part="vim-keys"] input';
+// The switch that turns the vim keys on, and its box
+const SWITCH = '[data-part="vim-keys"]';
+const BOX = `${SWITCH} input`;
 
 // The theme button's part, which the server draws hidden until the site's script shows it, the button, and its name,
 // its tooltip
@@ -362,6 +363,20 @@ test("unticking the vim keys takes a kept search's marks away, and ticking them 
   expect({ unticked, ticked: { named: marks.current, others: marks.others.length } }).toEqual({
     unticked: { named: undefined, others: 0 },
     ticked: { named: undefined, others: 2 },
+  });
+});
+
+test("a switch that stops being drawn takes a kept search's marks away, and drawn again marks it, none named", () => {
+  const { marks, switchResized } = started();
+  searched(KEPT);
+  found(SWITCH).hidden = true;
+  switchResized();
+  const hidden = { named: marks.current, others: marks.others.length };
+  found(SWITCH).hidden = false;
+  switchResized();
+  expect({ hidden, drawn: { named: marks.current, others: marks.others.length } }).toEqual({
+    hidden: { named: undefined, others: 0 },
+    drawn: { named: undefined, others: 2 },
   });
 });
 

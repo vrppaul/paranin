@@ -107,6 +107,23 @@ export interface StartedLine {
   layout: FakeLayout;
   marks: FakeMarks;
   windows: Windows;
+  /** The switch changed size, as the browser tells of one drawn or no longer drawn. */
+  switchResized: () => void;
+}
+
+/** The size watch the line is handed: it keeps what the line asks to hear, which a test calls as the browser would. */
+class FakeSizeWatch {
+  private readonly heard: (() => void)[] = [];
+
+  watch(_target: Element, callback: () => void): void {
+    this.heard.push(callback);
+  }
+
+  resized(): void {
+    for (const callback of this.heard) {
+      callback();
+    }
+  }
 }
 
 /** The element a selector finds in the document, or in a page a test changes, which the page draws. */
@@ -150,6 +167,7 @@ export function started(
   const layout = new FakeLayout(found("main"));
   const marks = new FakeMarks(layout);
   const windows: Windows = { open: false, modal: false };
+  const sizeWatch = new FakeSizeWatch();
   const overlay = new Overlay(
     startTooltips(document),
     () => windows.open,
@@ -163,8 +181,9 @@ export function started(
     layout,
     () => sessionStorage,
     overlay,
+    (target, callback) => sizeWatch.watch(target, callback),
   );
-  return { went, layout, marks, windows };
+  return { went, layout, marks, windows, switchResized: () => sizeWatch.resized() };
 }
 
 /** A key pressed where the focus is, or on the page where nothing holds it; the event, for what became of it. */

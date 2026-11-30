@@ -119,7 +119,8 @@ type manualWriter struct {
 // line, NAME, DESCRIPTION, the document's sections, NOTES, the numbered addresses its links lead to outside the site,
 // and a closing line where man(1) puts the date.
 func Manual(composed document.Document, site routes.Site, siteWords words.Words) string {
-	writer := manualWriter{site: site, siteWords: siteWords, addresses: &addressRegister{addresses: nil}}
+	notes := document.NotesOf(composed.Blocks)
+	writer := manualWriter{site: site, siteWords: siteWords, addresses: &addressRegister{first: len(notes) + 1, addresses: nil}}
 	title := strings.ToUpper(writer.pageName(composed.Head.Page)) + manualSection
 	loose, sections := document.SectionsOf(composed.Blocks)
 	others, details := detailsApart(loose)
@@ -140,7 +141,7 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	for _, section := range postLinkSections(composed.Head, siteWords) {
 		lines = append(lines, writer.linkSection(section)...)
 	}
-	lines = append(lines, writer.notes(document.NotesOf(composed.Blocks))...)
+	lines = append(lines, writer.notes(notes)...)
 	lines = append(lines, writer.references()...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
 	return strings.Join(lines, lineEnd) + lineEnd
@@ -649,18 +650,20 @@ func numberMark(number int) string {
 }
 
 // addressRegister numbers the addresses outside the site that a manual's links lead to, in the order the page first
-// leads to each, so a reader of the page, with no way to follow a link, finds where it goes at the page's end.
+// leads to each, so a reader of the page, with no way to follow a link, finds where it goes at the page's end. Its
+// numbers start at first, after the page's notes, so no number marks two things.
 type addressRegister struct {
+	first     int
 	addresses []string
 }
 
-// numberOf is the number of an address, counted from one; an address met before keeps its number.
+// numberOf is the number of an address; an address met before keeps its number.
 func (register *addressRegister) numberOf(address string) int {
 	if place := slices.Index(register.addresses, address); place >= 0 {
-		return place + 1
+		return register.first + place
 	}
 	register.addresses = append(register.addresses, address)
-	return len(register.addresses)
+	return register.first + len(register.addresses) - 1
 }
 
 // references writes the addresses the links of the page lead to, each after its number; none if no link leads outside.
@@ -670,7 +673,7 @@ func (writer manualWriter) references() []string {
 	}
 	lines := []string{""}
 	for place, address := range writer.addresses.addresses {
-		mark := numberMark(place + 1)
+		mark := numberMark(writer.addresses.first + place)
 		lines = append(lines, paragraph(0, textWidth(mark)+1, plainWords(mark, address))...)
 	}
 	return lines

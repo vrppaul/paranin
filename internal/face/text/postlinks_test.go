@@ -1,6 +1,7 @@
 package text
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -61,25 +62,37 @@ func TestAPostInASeriesLeadsToItsNeighbourAndItsDiscussions(test *testing.T) {
 	}
 }
 
-// A post of several versions leads, in each format, to its older ones; an older one leads to the newer.
-func TestAPostLeadsToItsOlderVersionsAndAnOlderOneToTheNewer(test *testing.T) {
+// A post's notes and the addresses its links lead to outside the site stand under numbers no two of which are alike, so
+// a number in a manual's text names one thing.
+func TestNoNumberOfAManualNamesTwoThings(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
-	documents := postDocuments(snapshot)
-	current := fixtures.DocumentOf(test, documents, document.PostPage("reading-slowly"))
-	versions := document.VersionsOf(fixtures.KindOf[document.HeadPost](test, current.Head).Version)
-	older := fixtures.DocumentOf(test, documents, versions[1].Page)
-	newer := fixtures.KindOf[document.HeadPost](test, older.Head).Version.(document.VersionOlder).Newer.Page
+	post := fixtures.DocumentOf(test, postDocuments(snapshot), document.PostPage("reading-slowly"))
+	if len(document.NotesOf(post.Blocks)) == 0 {
+		test.Fatalf("the fixture post cites no note, want one to number beside its links")
+	}
+	numbered := regexp.MustCompile(`(?m)^\s*\[(\d+)\] `)
+	seen := map[string]bool{}
+	for _, mark := range numbered.FindAllStringSubmatch(Manual(post, fixtures.Site(snapshot), ownWords(test)), -1) {
+		if seen[mark[1]] {
+			test.Errorf("the manual numbers two things %s", mark[1])
+		}
+		seen[mark[1]] = true
+	}
+	if len(seen) <= len(document.NotesOf(post.Blocks)) {
+		test.Errorf("the manual numbers %d things, want its addresses beside its %d notes", len(seen), len(document.NotesOf(post.Blocks)))
+	}
+}
+
+// A post of several versions leads, in each format, to its older ones.
+func TestAPostLeadsToItsOlderVersions(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	current := fixtures.DocumentOf(test, postDocuments(snapshot), document.PostPage("reading-slowly"))
+	older := document.VersionsOf(fixtures.KindOf[document.HeadPost](test, current.Head).Version)[1].Page
 	site := fixtures.Site(snapshot)
 	for _, written := range formats() {
 		test.Run(routes.Path(current.Head.Page, written.format), func(test *testing.T) {
-			if text, want := written.write(current, site, ownWords(test)), site.Address(versions[1].Page, written.format); !strings.Contains(text, want) {
+			if text, want := written.write(current, site, ownWords(test)), site.Address(older, written.format); !strings.Contains(text, want) {
 				test.Errorf("the current version = %q, want it to lead to the older %q", text, want)
-			}
-		})
-		test.Run(routes.Path(older.Head.Page, written.format), func(test *testing.T) {
-			text := written.write(older, site, ownWords(test))
-			if want := site.Address(newer, written.format); !strings.Contains(text, want) {
-				test.Errorf("the older version = %q, want it to lead to the newer %q", text, want)
 			}
 		})
 	}

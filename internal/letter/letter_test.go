@@ -160,6 +160,29 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 	}
 }
 
+// A value a face fills a field with reads back from that field alone, each other field kept.
+func TestAFieldFilledReadsBackAlone(test *testing.T) {
+	const filled = "filled"
+	cases := []struct {
+		field Field
+		want  Fields
+	}{
+		{field: FieldMail, want: Fields{Source: SourceWeb, Mail: filled, Name: fixtureName, About: roleChoice, Salary: secondBracket, Currency: fixtureMoney, Message: fixtureMessage}},
+		{field: FieldName, want: Fields{Source: SourceWeb, Mail: fixtureMail, Name: filled, About: roleChoice, Salary: secondBracket, Currency: fixtureMoney, Message: fixtureMessage}},
+		{field: FieldAbout, want: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: filled, Salary: secondBracket, Currency: fixtureMoney, Message: fixtureMessage}},
+		{field: FieldSalary, want: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: filled, Currency: fixtureMoney, Message: fixtureMessage}},
+		{field: FieldCurrency, want: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: secondBracket, Currency: filled, Message: fixtureMessage}},
+		{field: FieldMessage, want: Fields{Source: SourceWeb, Mail: fixtureMail, Name: fixtureName, About: roleChoice, Salary: secondBracket, Currency: fixtureMoney, Message: filled}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.field.Name(), func(test *testing.T) {
+			if got := fieldsOfARole().With(testCase.field, filled); got != testCase.want {
+				test.Errorf("With(%s, %q) = %+v, want %+v", testCase.field.Name(), filled, got, testCase.want)
+			}
+		})
+	}
+}
+
 // A letter holds each field as it was written but trimmed, its stray bytes read as no character and the lines of its
 // message a line feed's each, a tab kept.
 func TestALetterHoldsEachFieldCleaned(test *testing.T) {

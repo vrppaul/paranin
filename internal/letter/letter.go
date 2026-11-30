@@ -434,6 +434,25 @@ func (fields Fields) ValueOf(field Field) string {
 	return ""
 }
 
+// With is the fields with one of them holding a value, as a face's form fills them in one by one.
+func (fields Fields) With(field Field, value string) Fields {
+	switch field {
+	case FieldMail:
+		fields.Mail = value
+	case FieldName:
+		fields.Name = value
+	case FieldAbout:
+		fields.About = value
+	case FieldSalary:
+		fields.Salary = value
+	case FieldCurrency:
+		fields.Currency = value
+	case FieldMessage:
+		fields.Message = value
+	}
+	return fields
+}
+
 // cleanedFields are the fields as they are read: each cleaned, a message's lines a line feed's each.
 func cleanedFields(fields Fields) Fields {
 	return Fields{

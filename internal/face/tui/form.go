@@ -181,7 +181,7 @@ func (form letterForm) skipped() (letterForm, formOutcome) {
 		return form, formKept
 	}
 	for _, field := range fieldsAsked(question) {
-		form = form.withValue(field, "")
+		form.fields = form.fields.With(field, "")
 	}
 	return form.passedOn()
 }
@@ -295,28 +295,9 @@ func (form letterForm) changedTo(field letter.Field, value string, changed bool)
 	if !changed {
 		return form, formKept
 	}
-	form = form.withValue(field, value)
+	form.fields = form.fields.With(field, value)
 	form.problems = slices.DeleteFunc(slices.Clone(form.problems), func(problem letter.Problem) bool { return problem.Field == field })
 	return form, formChanged
-}
-
-// withValue is the form with a field of its letter holding a value.
-func (form letterForm) withValue(field letter.Field, value string) letterForm {
-	switch field {
-	case letter.FieldMail:
-		form.fields.Mail = value
-	case letter.FieldName:
-		form.fields.Name = value
-	case letter.FieldAbout:
-		form.fields.About = value
-	case letter.FieldSalary:
-		form.fields.Salary = value
-	case letter.FieldCurrency:
-		form.fields.Currency = value
-	case letter.FieldMessage:
-		form.fields.Message = value
-	}
-	return form
 }
 
 // answered is the form as what came of its letter leaves it (DESIGN.md, FormStates): sent, which it shows until it

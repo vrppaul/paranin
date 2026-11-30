@@ -1,8 +1,9 @@
 // Package card draws each page's card, the picture a link's preview shows of it (DESIGN.md, Social cards; ADR-0005).
 // It writes a card's facts from a composed page, its title, its line, a post's day and series, the way in, as a face
-// writes a document, and draws a card by running Typst on its template (card.typ) with those facts as data, so no
-// author's word is ever written into Typst's markup. The template holds the look and fits the words to it, since Typst
-// measures what it sets. Which pages have a card is decided where a page's preview is (document.Head's Previewed).
+// writes a document, and draws a card by having internal/typst compile its template (card.typ) with those facts as
+// data, so no author's word is ever written into Typst's markup. The template holds the look and fits the words to it,
+// since Typst measures what it sets. Which pages have a card is decided where a page's preview is (document.Head's
+// Previewed).
 package card
 
 import (

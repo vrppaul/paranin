@@ -241,6 +241,18 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: the write of a file whole stands on nothing of ours
+        # Typst's run, at its pinned version and in the repository's faces, is shared by the faces that draw with it,
+        # which may not build on each other, so it stands under them on nothing of ours: a face hands it a template and
+        # its facts
+        typst-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/typst/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/typst
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: Typst's run stands on nothing of ours; a face hands it a template and its facts
         outbox-on-nothing:
           list-mode: lax
           files:
@@ -609,6 +621,8 @@ linters:
             - pkg: text/template
               desc: *no-template
             - pkg: github.com/a-h/templ
+              desc: *no-template
+            - pkg: github.com/vrppaul/paranin/internal/typst
               desc: *no-template
             # goldmark's parser is content's, which reads a post once, and its tree (goldmark/ast, extension/ast) is
             # compose's to walk into a document, with no parser of its own; its renderer, and Convert, which renders,

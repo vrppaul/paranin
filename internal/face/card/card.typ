@@ -8,6 +8,7 @@
 // the blog's list, a title in the name's block letters over the line under it; and a post, a header across the top,
 // its title and lead under it. Every card ends in the way in, at one place on all of them.
 
+// The design's tokens, which internal/typst lays out beside every template it compiles
 #import "tokens.typ": face, colours as written-colours, rems
 
 #let facts = json(bytes(sys.inputs.facts))

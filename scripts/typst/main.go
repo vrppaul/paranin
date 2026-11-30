@@ -1,4 +1,4 @@
-// Command typst installs Typst at the version the cards are drawn with (internal/face/card's TypstVersion, ADR-0005),
+// Command typst installs Typst at the version the site's templates are drawn with (internal/typst's Version, ADR-0005),
 // in development and in CI alike. It downloads that version's release for this machine, refuses it unless its sha256
 // matches the one pinned here, and unpacks the program into the folder named, which must be on the path, as the tests
 // and the build look for typst there. It unpacks with tar, as the release is packed with xz, which Go's library lacks.
@@ -27,7 +27,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/vrppaul/paranin/internal/face/card"
+	"github.com/vrppaul/paranin/internal/typst"
 )
 
 // The exit codes.
@@ -58,14 +58,13 @@ const (
 	fileOption    = "--file"
 	standardInput = "-"
 	memberJoint   = "/"
-	programName   = "typst"
 	programMode   = 0o755
 )
 
 // errSum is the fault of a download whose sum is not the pinned one.
 var errSum = errors.New("the download's sha256 is not the one pinned")
 
-// release is Typst's release for one machine: its name and the sha256 of its archive at TypstVersion.
+// release is Typst's release for one machine: its name and the sha256 of its archive at typst.Version.
 type release struct {
 	name   string
 	sha256 string
@@ -107,7 +106,7 @@ func run(ctx context.Context, arguments []string, platform string, fetch func(co
 
 // install downloads a release, checks its sha256, unpacks its program into the folder and returns the program's path.
 func install(ctx context.Context, pinned release, folder string, fetch func(context.Context, string) ([]byte, error)) (string, error) {
-	address := fmt.Sprintf(releaseURL, card.TypstVersion, pinned.name)
+	address := fmt.Sprintf(releaseURL, typst.Version, pinned.name)
 	archive, err := fetch(ctx, address)
 	if err != nil {
 		return "", err
@@ -116,13 +115,13 @@ func install(ctx context.Context, pinned release, folder string, fetch func(cont
 		return "", fmt.Errorf("%w: %s is %x, want %s", errSum, address, sum, pinned.sha256)
 	}
 	var program, said bytes.Buffer
-	member := pinned.name + memberJoint + programName
+	member := pinned.name + memberJoint + typst.ProgramName
 	unpack := exec.CommandContext(ctx, unpacker, extractOption, unpackOption, toOutput, fileOption, standardInput, member) //nolint:gosec // a release's name of the table above
 	unpack.Stdin, unpack.Stdout, unpack.Stderr = bytes.NewReader(archive), &program, &said
 	if err := unpack.Run(); err != nil {
 		return "", fmt.Errorf("unpack %s: %w: %s", address, err, said.String())
 	}
-	installed := filepath.Join(folder, programName)
+	installed := filepath.Join(folder, typst.ProgramName)
 	if err := os.WriteFile(installed, program.Bytes(), programMode); err != nil { //nolint:gosec // a program, which must run
 		return "", fmt.Errorf("install %s: %w", installed, err)
 	}

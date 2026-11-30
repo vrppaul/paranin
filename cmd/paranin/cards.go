@@ -14,6 +14,7 @@ import (
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/typst"
 )
 
 // How cards is written after its command: the flag that draws again as the content changes (watchFlag), then the
@@ -23,9 +24,6 @@ const (
 	cardsPlace     = 1
 	cardsArguments = 2
 )
-
-// The program the cards are drawn with, found on the path
-const typstProgram = "typst"
 
 // The key of how many cards a drawing drew, which it logs
 const drawnKey = "drawn"
@@ -52,21 +50,22 @@ func cardsAskedOf(words []string) (cardsAsked, bool) {
 
 // cardDrawing draws the cards of a content folder's pages into the cards' folder, with Typst.
 type cardDrawing struct {
-	drawer  card.Drawer
+	program typst.Program
 	content string
 	cards   string
 }
 
-// drawCards draws the cards asked for once, or, watching, again each time the content changes, until stopped.
+// drawCards draws the cards asked for once, or, watching, again each time the content changes, until stopped, with
+// the Typst found on the path.
 func drawCards(asked cardsAsked) int {
 	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	drawer, err := card.NewDrawer(stopping, typstProgram, card.FacesFolder)
+	program, err := typst.NewProgram(stopping, typst.ProgramName, typst.FacesFolder)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return failed
 	}
-	drawing := cardDrawing{drawer: drawer, content: asked.content, cards: asked.cards}
+	drawing := cardDrawing{program: program, content: asked.content, cards: asked.cards}
 	if !asked.watch {
 		_, err := drawing.draw(stopping, time.Now())
 		return checked(err, asked.content, asked.cards)
@@ -105,7 +104,7 @@ func (drawing cardDrawing) draw(ctx context.Context, moment time.Time) (int, err
 	}
 	drawn := []assets.DrawnCard{}
 	for _, owned := range card.CardsOf(loaded.Sites.Settled) {
-		picture, err := drawing.drawer.Draw(ctx, owned.Facts)
+		picture, err := card.Draw(ctx, drawing.program, owned.Facts)
 		if err != nil {
 			return 0, fmt.Errorf("draw the card of %q: %w", owned.Path, err)
 		}

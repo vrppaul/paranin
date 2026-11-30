@@ -771,7 +771,9 @@ and web routes.
   each the first time a request asks for it, as it draws a filtered list.
 - **The layers**: `words`, the site's words as a typed value, and `atomicfile`,
   the write of a file whole that `content` and `assets` share, on nothing of
-  ours, under every other part; `content`, on `words`, `document`, `look`
+  ours, under every other part; `typst`, Typst run on a face's template and
+  its facts, on nothing of ours, under the faces that draw with it and kept
+  from every part that knows no face; `content`, on `words`, `document`, `look`
   and `assets` (the page's build) at the foot, side by side, a face reading
   `words` and never `content`; `letter`, what a hirer's letter holds and
   how it is checked, with no file or network, on `content`, so the form
@@ -954,7 +956,9 @@ description on request, and every page and post needs a card of its own.
   tailored CV is drawn on request by a bounded worker with a per-IP limit,
   and Typst, pinned in the runtime image, comes to the server with it.
 - Typst is pinned in CI and in development; the command refuses another
-  version.
+  version. `internal/typst` holds the pin and the faces Typst reads, and
+  compiles a face's template beside the design's tokens with its facts as
+  data, so the cards and the CV run one Typst.
 - The text of the PDF is checked by a test, as `pdftotext` checked it.
 
 ### Rationale
@@ -1000,7 +1004,7 @@ cmd/paranin
     face/html · face/text · face/feed · face/tui · face/card · release
       compose · routes
         document · content · look · assets
-          words
+          words · typst
 ```
 
 Each part builds only on those below it, as ADR-0003 draws them; what each
@@ -1124,7 +1128,7 @@ internal/face/tui/       # Bubble Tea model: a buffer per document, its tabs lai
 internal/face/html/      # templ pages: each document, its record as JSON-LD, the page of no page, the icon
 internal/face/text/      # markdown, the manual for curl, llms.txt, the page of no page as text
 internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the sitemap, robots.txt
-internal/face/card/      # a page's card: its facts from the document, drawn by a pinned Typst on the template beside them
+internal/face/card/      # a page's card: its facts from the document, drawn by internal/typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
 internal/inbox/          # a letter kept in its file, then handed to the outbox for each adapter; a refusal no retry mends waits for the next start
@@ -1137,10 +1141,11 @@ internal/atomicfile/     # a file of a folder written whole: beside it, then ren
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
 internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked; the cards' folder, the one writer of its format
+internal/typst/          # Typst at its pinned version, in the repository's faces: a template and its facts compiled to PNG or PDF, beside the design's tokens.typ
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 internal/fixturesite/    # where the fixture site stands, its folders and its day, read by the fixtures and by scripts/pages
-scripts/tokens/          # the generator of internal/look, the page's tokens.css and the cards' tokens.typ, and its check
-scripts/typst/           # Typst at the version face/card pins, its download held to its sha256
+scripts/tokens/          # the generator of internal/look, the page's tokens.css and Typst's tokens.typ, and its check
+scripts/typst/           # Typst at the version internal/typst pins, its download held to its sha256
 scripts/pages/           # the fixture site's pages as the server draws them, for the page's own tests
 scripts/templates/       # templ's format and generated Go, checked or written
 scripts/coderules/       # the code rules no linter here holds

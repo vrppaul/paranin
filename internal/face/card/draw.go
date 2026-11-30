@@ -1,59 +1,31 @@
 package card
 
 import (
-	"bytes"
 	"context"
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/look"
+	"github.com/vrppaul/paranin/internal/typst"
 )
 
-// TypstVersion is the version of Typst the cards are drawn with (ADR-0005): another can move what the template lays
-// out, so a card is drawn by this one alone, and a bump of it is looked at on every card.
-const TypstVersion = "0.15.1"
-
-// The template and the tokens it reads, embedded, which a drawing lays out in a folder of its own for Typst to read
+// The cards' template, embedded, which Typst compiles beside the design's tokens
 //
-//go:embed card.typ tokens.typ
+//go:embed card.typ
 var templateFiles embed.FS
 
-// How Typst is run: the template it reads, the folder a run lays it out in, the input the facts are handed in as,
-// which the template reads as sys.inputs.facts, and the words of its command: how it says its version, the word after
-// its name, and what every run of the template names, its root and the repository's faces alone
+// The file of the template, the values it reads its card's size from, in pixels, and the density it is drawn at, 72
+// ppi, so a point of the card is a pixel
 const (
-	templateFile     = "card.typ"
-	drawingFolder    = "paranin-card-*"
-	factsKey         = "facts"
-	widthKey         = "width"
-	heightKey        = "height"
-	inputJoint       = "="
-	versionCommand   = "--version"
-	versionWordIndex = 1
-	rootOption       = "--root"
-	fontsOption      = "--font-path"
-	inputOption      = "--input"
-	noSystemFonts    = "--ignore-system-fonts"
-	noEmbeddedFonts  = "--ignore-embedded-fonts"
-)
-
-// How Typst draws a card: at 72 ppi, so a point of the card is a pixel, into the PNG it writes to its standard output
-const (
-	compileCommand = "compile"
-	pixelsOption   = "--ppi"
-	pixelsPerInch  = "72"
-	formatOption   = "--format"
-	pictureFormat  = "png"
-	standardOutput = "-"
+	templateFile  = "card.typ"
+	widthKey      = "width"
+	heightKey     = "height"
+	pixelsPerInch = 72
 )
 
 // The kinds of card as the template tells them apart (card.typ)
@@ -67,94 +39,28 @@ const (
 // What a project's name breaks after where it does not fit on one line
 const nameBreak = "-"
 
-// FacesFolder is the folder of the faces the cards are set in, from the repository's root, where the build draws them
-const FacesFolder = "design/fonts/jetbrains-mono"
-
-// faceFiles are the faces of the folder the template sets its words and its titles in, as Typst reads them: it reads
-// no woff2.
-func faceFiles() []string {
-	return []string{"JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"}
-}
-
-// The faults of drawing a card
-var (
-	errTypstVersion = errors.New("typst is not the version the cards are drawn with")
-	errNoFaces      = errors.New("a face the cards are set in is missing")
-	errUndrawnMark  = errors.New("the block letters cannot draw the cards' mark")
-)
-
-// Drawer draws cards with Typst: the program, at TypstVersion, and the folder of the faces the cards are set in, which
-// alone Typst reads, so no face of the machine's reaches a card.
-type Drawer struct {
-	program string
-	faces   string
-}
-
-// NewDrawer draws cards with a Typst program, set in the faces of a folder; it refuses a program at another version
-// than TypstVersion, and a folder that lacks a face the template sets, where Typst would set another.
-func NewDrawer(ctx context.Context, program, faces string) (Drawer, error) {
-	noDrawer := Drawer{program: "", faces: ""}
-	said, err := run(ctx, program, versionCommand)
-	if err != nil {
-		return noDrawer, fmt.Errorf("ask %s its version: %w", program, err)
-	}
-	if words := strings.Fields(string(said)); len(words) <= versionWordIndex || words[versionWordIndex] != TypstVersion {
-		return noDrawer, fmt.Errorf("%w: %s says %q, want %s", errTypstVersion, program, strings.TrimSpace(string(said)), TypstVersion)
-	}
-	for _, face := range faceFiles() {
-		if info, err := os.Stat(filepath.Join(faces, face)); err != nil || !info.Mode().IsRegular() {
-			return noDrawer, fmt.Errorf("%w: %q holds no %s", errNoFaces, faces, face)
-		}
-	}
-	return Drawer{program: program, faces: faces}, nil
-}
+// errUndrawnMark is the fault of a card whose mark the block letters cannot draw.
+var errUndrawnMark = errors.New("the block letters cannot draw the cards' mark")
 
 // What a fault of drawing a card says: the facts of the card, and why
 const drawFault = "draw the card of %+v: %w"
 
-// Draw draws a card's facts as a PNG of the size assets names, which Typst writes to its standard output.
-func (drawer Drawer) Draw(ctx context.Context, facts Facts) ([]byte, error) {
+// Draw draws a card's facts with Typst, as a PNG of the size assets names.
+func Draw(ctx context.Context, program typst.Program, facts Facts) ([]byte, error) {
 	read, err := inputOf(facts)
 	if err != nil {
 		return nil, fmt.Errorf(drawFault, facts, err)
 	}
-	input, err := json.Marshal(read)
-	if err != nil {
-		return nil, fmt.Errorf("write the facts of the card of %+v: %w", facts, err)
-	}
-	folder, err := os.MkdirTemp("", drawingFolder)
-	if err != nil {
-		return nil, fmt.Errorf("make a folder to draw the card of %+v in: %w", facts, err)
-	}
-	defer func() { _ = os.RemoveAll(folder) }()
-	if err := os.CopyFS(folder, templateFiles); err != nil {
-		return nil, fmt.Errorf("lay the cards' template out in %s: %w", folder, err)
-	}
-	arguments := []string{
-		compileCommand, filepath.Join(folder, templateFile), standardOutput,
-		rootOption, folder, noSystemFonts, noEmbeddedFonts, fontsOption, drawer.faces,
-		inputOption, factsKey + inputJoint + string(input),
-		inputOption, widthKey + inputJoint + strconv.Itoa(assets.CardWidth),
-		inputOption, heightKey + inputJoint + strconv.Itoa(assets.CardHeight),
-		pixelsOption, pixelsPerInch, formatOption, pictureFormat,
-	}
-	drawn, err := run(ctx, drawer.program, arguments...)
+	template := typst.Template{Files: templateFiles, Main: templateFile}
+	inputs := typst.Inputs{Facts: read, Values: []typst.Value{
+		{Name: widthKey, Text: strconv.Itoa(assets.CardWidth)},
+		{Name: heightKey, Text: strconv.Itoa(assets.CardHeight)},
+	}}
+	drawn, err := program.Compile(ctx, template, inputs, typst.PNG{PixelsPerInch: pixelsPerInch})
 	if err != nil {
 		return nil, fmt.Errorf(drawFault, facts, err)
 	}
 	return drawn, nil
-}
-
-// run runs a program with arguments, and is what it writes to its standard output; a fault says what it wrote to its
-// standard error.
-func run(ctx context.Context, program string, arguments ...string) ([]byte, error) {
-	var written, said bytes.Buffer
-	command := exec.CommandContext(ctx, program, arguments...) //nolint:gosec // Typst, as its caller names it, run with no shell
-	command.Stdout, command.Stderr = &written, &said
-	if err := command.Run(); err != nil {
-		return nil, fmt.Errorf("%w: %s", err, strings.TrimSpace(said.String()))
-	}
-	return written.Bytes(), nil
 }
 
 // sideInput is a card of the résumé's side as the template reads it: its kind, its title, its line and the way in.

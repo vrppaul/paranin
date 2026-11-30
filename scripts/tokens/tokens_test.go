@@ -502,8 +502,8 @@ func TestThePagesFaceAndEachColourReachTheCards(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got := string(cardTokens(read)); !strings.Contains(got, testCase.want) {
-				test.Errorf("the cards' tokens = %q, want them to hold %q", got, testCase.want)
+			if got := string(typstTokens(read)); !strings.Contains(got, testCase.want) {
+				test.Errorf("Typst's tokens = %q, want them to hold %q", got, testCase.want)
 			}
 		})
 	}
@@ -882,7 +882,7 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 		{name: "the script's shares edited by hand", path: sharesScriptPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the script's times edited by hand", path: timesPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the script's colours edited by hand", path: coloursScriptPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
-		{name: "the cards' tokens edited by hand", path: cardTokensPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
+		{name: "Typst's tokens edited by hand", path: typstTokensPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -943,7 +943,7 @@ func fixtureRoot(test *testing.T) string {
 	root := test.TempDir()
 	writeFixture(test, filepath.Join(root, tokensPath), fixtureTokens)
 	writeFixture(test, filepath.Join(root, lettersPath), fixtureLetters)
-	for _, folder := range []string{filepath.Dir(palettePath), filepath.Dir(stylesheetPath), filepath.Dir(cardTokensPath)} {
+	for _, folder := range []string{filepath.Dir(palettePath), filepath.Dir(stylesheetPath), filepath.Dir(typstTokensPath)} {
 		if err := os.MkdirAll(filepath.Join(root, folder), 0o750); err != nil {
 			test.Fatalf("make the folder %s: %v", folder, err)
 		}

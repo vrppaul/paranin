@@ -14,6 +14,6 @@ The gates of our own, which no linter here can be told to keep, and the generato
 - `scripts/check_instruction_files.py` is claude-review's, taken whole and byte for byte, so it says nothing of this project: it is changed there and copied here, and its tests are there.
 - A gate never changes the working tree: what it would change, it changes in a copy.
 - A generator writes its output only when asked to, and checks it otherwise: `scripts/tokens` writes its files with `-write`, and its hook runs it bare.
-- `scripts/typst` installs Typst at the version `internal/face/card` pins, its download held to the sha256 written beside it: a bump changes the version and every sum together.
+- `scripts/typst` installs Typst at the version `internal/typst` pins, its download held to the sha256 written beside it: a bump changes the version and every sum together.
 - `scripts/pages` draws the fixture site's pages as the real server answers a browser, into a folder it is given, for the page's tests (`web/tests/global-setup.ts`), which read them by the manifest it writes beside them.
 - `scripts/cut_extrabold.sh` cuts the mail's ExtraBold, by pyftsubset through `uvx`, run by hand: it has no check mode and no hook yet (`TODO.md`).

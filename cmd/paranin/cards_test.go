@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/assets"
-	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/release"
@@ -48,12 +47,12 @@ func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 		{name: "the fixture, with a draft", change: fixtures.KeepFolder, want: len(fixtureCardPaths())},
 		{name: "a post dated later", change: writeLaterPost, want: len(fixtureCardPaths()) + 1},
 	}
-	drawer := typstDrawer(test)
+	program := fixtures.TypstProgram(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := release.Folders{Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
 			testCase.change(test, folders.Content)
-			drawing := cardDrawing{drawer: drawer, content: folders.Content, cards: folders.Cards}
+			drawing := cardDrawing{program: program, content: folders.Content, cards: folders.Cards}
 			drawn, err := drawing.draw(test.Context(), fixturesite.Day())
 			if err != nil {
 				test.Fatalf("draw = %v, want the cards drawn", err)
@@ -77,7 +76,7 @@ func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
 		{name: "content the site's check refuses", original: "experience: Experience", replacement: "experience: Blog"},
 		{name: "a card that cannot be drawn", original: "blog: blog", replacement: "blog: блог"},
 	}
-	drawer := typstDrawer(test)
+	program := fixtures.TypstProgram(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			contentFolder, cardsFolder := fixtures.Copy(test, fixtures.ContentFolder(test)), test.TempDir()
@@ -86,7 +85,7 @@ func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
 				test.Fatalf("WriteCards(%q) = %v, want no error", cardsFolder, err)
 			}
 			before := fixtures.FilesIn(test, cardsFolder)
-			drawing := cardDrawing{drawer: drawer, content: contentFolder, cards: cardsFolder}
+			drawing := cardDrawing{program: program, content: contentFolder, cards: cardsFolder}
 			if _, err := drawing.draw(test.Context(), fixturesite.Day()); err == nil || !slices.Equal(fixtures.FilesIn(test, cardsFolder), before) {
 				test.Errorf("draw = %v, the folder holding %q; want a fault, the folder holding %q", err, fixtures.FilesIn(test, cardsFolder), before)
 			}
@@ -96,12 +95,3 @@ func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
 
 // The site's words in its own language, in the content's folder
 const wordsFile = "i18n/en.yaml"
-
-// typstDrawer draws with the Typst found on the path, in the faces the cards are set in, or ends the test.
-func typstDrawer(test *testing.T) card.Drawer {
-	drawer, err := card.NewDrawer(test.Context(), typstProgram, fixtures.InModule(test, card.FacesFolder))
-	if err != nil {
-		test.Fatalf("NewDrawer(%s) = %v, want a drawer", typstProgram, err)
-	}
-	return drawer
-}

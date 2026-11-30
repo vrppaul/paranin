@@ -1,7 +1,7 @@
 # The design's tokens. First its colours, each named for what it does, in the light theme (Catppuccin Latte) and
 # the dark one (Catppuccin Macchiato), the palettes the first version kept (docs/FOUNDATION.md §3.4). scripts/tokens
 # writes them into internal/look, where the TUI reads them, into web/src/tokens/tokens.css, where the page does, and
-# into internal/face/card/tokens.typ, where the cards do, in the dark theme alone: `go generate ./internal/look`.
+# into internal/typst/tokens.typ, where Typst's templates do, in the dark theme alone: `go generate ./internal/look`.
 #
 # The hues are the palettes' own colours, each theme's by Catppuccin's names for them, written once; a colour or the
 # background writes a hue's name, in each theme the theme's own hue of that name, or a value #rrggbb where no hue serves.

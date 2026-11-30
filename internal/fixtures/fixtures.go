@@ -20,6 +20,7 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/typst"
 )
 
 // Where the fixtures live, from the module's root, the file the root is known by, and who may write a changed file of
@@ -80,11 +81,22 @@ func CardsWith(test *testing.T, paths ...string) string {
 }
 
 // InModule is a path from the module's root made whole, for a test that reads a folder of the repository itself, as the
-// faces the cards are set in, which a card's drawing is held to as a release draws it.
+// faces Typst sets the templates in, which a drawing is held to as the build draws it.
 //
 //wrapper:names a path of the repository a test reads, whatever folder go test runs it in
 func InModule(test *testing.T, fromRoot string) string {
 	return filepath.Join(moduleRoot(test), fromRoot)
+}
+
+// TypstProgram is the Typst found on the path, set in the repository's faces, as the build runs it; the test ends where
+// there is none, or one of another version.
+func TypstProgram(test *testing.T) typst.Program {
+	test.Helper()
+	program, err := typst.NewProgram(test.Context(), typst.ProgramName, InModule(test, typst.FacesFolder))
+	if err != nil {
+		test.Fatalf("NewProgram(%s) = %v, want a program; install it with go run ./scripts/typst", typst.ProgramName, err)
+	}
+	return program
 }
 
 // Site is the site of a snapshot, at the address its profile gives.

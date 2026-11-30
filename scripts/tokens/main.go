@@ -42,7 +42,7 @@ const (
 	timesPath         = "web/src/tokens/times.ts"
 	sharesScriptPath  = "web/src/tokens/shares.ts"
 	coloursScriptPath = "web/src/tokens/colours.ts"
-	cardTokensPath    = "internal/face/card/tokens.typ"
+	typstTokensPath   = "internal/typst/tokens.typ" //nolint:gosec // a path of the repository, not a credential
 )
 
 // outOfStep is the message for a generated file that does not match the tokens.
@@ -142,7 +142,7 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 		{path: timesPath, body: timesScript(read)},
 		{path: sharesScriptPath, body: sharesScript(read)},
 		{path: coloursScriptPath, body: coloursScript(read)},
-		{path: cardTokensPath, body: cardTokens(read)},
+		{path: typstTokensPath, body: typstTokens(read)},
 	}, nil
 }
 

@@ -42,9 +42,18 @@ func (model Model) formLine(window paintedForm) commandLine {
 	return model.screen.saidLine(model.said)
 }
 
-// keyInForm is the model after a key in the form, its message's lines broken as its window breaks them on the screen.
+// What the command line says of a paste the answer had no room for whole, which went in as far as it fit
+const pasteCut = "Pasted text cut to fit"
+
+// keyInForm is the model after a key in the form, its message's rows as its window broke them, what the command line
+// said before it cleared, as any key in normal mode clears it. A form the screen has no room to show takes no key but
+// Esc, which closes it: nothing reaches a letter the reader cannot see.
 func (model Model) keyInForm(typing formMode, key tea.KeyPressMsg) (Model, tea.Cmd) {
-	return model.formAfter(typing.form.key(key, messageInside(model.screen.formTextWidth())))
+	if !model.screen.shows(typing.window.window) && key.String() != escapeKey {
+		return model, nil
+	}
+	model.said = commandMessage{text: "", failed: false}
+	return model.formAfter(typing.form.key(key, typing.window.messageRows))
 }
 
 // formAfter is the model after a key or a paste in the form, as it left the form: nothing done, the form drawn again
@@ -57,6 +66,9 @@ func (model Model) formAfter(form letterForm, outcome formOutcome) (Model, tea.C
 		model.mode = backToNormal()
 	case formChanged:
 		return model.withForm(form), nil
+	case formPasteCut:
+		model.said = commandMessage{text: pasteCut, failed: true}
+		return model.withForm(form), nil
 	case formSend:
 		model.sendings++
 		form.sending = model.sendings
@@ -65,10 +77,10 @@ func (model Model) formAfter(form letterForm, outcome formOutcome) (Model, tea.C
 	return model, nil
 }
 
-// pasted is the model after a text pasted, which only the form takes.
+// pasted is the model after a text pasted, which only the form takes, where the screen shows it.
 func (model Model) pasted(text string) (Model, tea.Cmd) {
 	typing, writing := model.mode.(formMode)
-	if !writing {
+	if !writing || !model.screen.shows(typing.window.window) {
 		return model, nil
 	}
 	return model.formAfter(typing.form.pasted(text))

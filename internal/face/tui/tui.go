@@ -209,9 +209,9 @@ func (model Model) withScreen(changed screen) Model {
 
 // modeSettled is the model with its mode held to the screen as it is laid out now: the line a search began at held
 // within the chosen tab, as every scroll is; the menu over the command line keeping the item chosen in sight, full in
-// the rows the page has; an open window of keys closed where the screen cannot show the chosen tab's whole, so no
-// mode stays open unseen; and the form's window laid out and painted for the screen, closed as well where it cannot
-// show whole.
+// the rows the page has; an open window of keys closed where the screen cannot show the chosen tab's whole, as it
+// holds nothing to keep; and the form's window laid out and painted for the screen, the form kept open where the
+// screen cannot show it whole, unseen and taking no key but Esc, so its draft waits for the room.
 func (model Model) modeSettled() Model {
 	shown := model.screen
 	switch typing := model.mode.(type) {

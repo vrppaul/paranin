@@ -178,6 +178,30 @@ func shownLetter(letter rune) rune {
 // What strings.Map leaves a letter out for
 const leftOut = -1
 
+// A tab, which a message keeps, and the space a line of one takes it as
+const (
+	tabRune   = '\t'
+	spaceRune = ' '
+)
+
+// shownLetterOrTab is a letter of a text from outside as a message keeps it: a tab, and every letter shownLetter
+// keeps.
+func shownLetterOrTab(letter rune) rune {
+	if letter == tabRune {
+		return letter
+	}
+	return shownLetter(letter)
+}
+
+// shownLetterTabAsSpace is a letter of a text from outside as a line of one keeps it: a tab as a space, and every
+// letter shownLetter keeps.
+func shownLetterTabAsSpace(letter rune) rune {
+	if letter == tabRune {
+		return spaceRune
+	}
+	return shownLetter(letter)
+}
+
 // printable is whether typed text is letters a terminal shows as they are, with no control character among them.
 func printable(text string) bool {
 	for _, letter := range text {

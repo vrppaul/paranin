@@ -31,10 +31,12 @@ const itemGap = 2
 // higher Z over one of a lower
 const windowLayerOrder = 1
 
-// paintedWindow is a window painted: its rows, the border's first and last, and the columns it takes.
+// paintedWindow is a window painted: its rows, the border's first and last, the columns it takes, and the rows it
+// leaves clear between its bottom edge and the footer, as the form leaves the command line in sight.
 type paintedWindow struct {
 	rows  []string
 	width int
+	clear int
 }
 
 // withWindow lays a window over the rows of a screen where it shows, at its corner.
@@ -47,10 +49,10 @@ func (screen screen) withWindow(rows []string, window paintedWindow) []string {
 }
 
 // windowCorner is the row and the column of the screen a window's top left corner stands at: its bottom edge above
-// the footer, its right edge by the page's right crosses, held within the screen.
+// the footer and the rows it leaves clear over it, its right edge by the page's right crosses, held within the screen.
 func (screen screen) windowCorner(window paintedWindow) spot {
 	left := screen.frame.left + screen.frame.inner + crossRoom - window.width
-	return spot{line: screen.frame.height - footerRows - len(window.rows), column: min(max(left, 0), screen.frame.width-window.width)}
+	return spot{line: screen.frame.height - footerRows - window.clear - len(window.rows), column: min(max(left, 0), screen.frame.width-window.width)}
 }
 
 // windowHeading is a window's heading, as wide as its inside: its title at the left, and how it closes at the right.
@@ -61,9 +63,9 @@ func (paint paint) windowHeading(title string, inner int) string {
 }
 
 // shows is whether a window shows whole on the screen: no wider than it, and no taller than the rows the frame
-// leaves the page.
+// leaves the page, but those it leaves clear.
 func (screen screen) shows(window paintedWindow) bool {
-	return window.width <= screen.frame.width && len(window.rows) <= screen.frame.height-screen.frame.above-footerRows
+	return window.width <= screen.frame.width && len(window.rows) <= screen.frame.height-screen.frame.above-footerRows-window.clear
 }
 
 // framed is a window of a heading over rows, each painted as wide as its inside, with the border round them and a
@@ -79,7 +81,7 @@ func (paint paint) framed(heading string, body []string, inner int) paintedWindo
 		rows = append(rows, edge.Render(frameDown)+row+edge.Render(frameDown))
 	}
 	rows = append(rows, edge.Render(frameBottomLeft+strings.Repeat(frameAcross, inner)+frameBottomRight))
-	return paintedWindow{rows: rows, width: textWidth(frameDown) + inner + textWidth(frameDown)}
+	return paintedWindow{rows: rows, width: textWidth(frameDown) + inner + textWidth(frameDown), clear: 0}
 }
 
 // laidOver is rows with a window laid over them from a row and a column, as lipgloss composes layers: only the

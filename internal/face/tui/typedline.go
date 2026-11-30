@@ -42,8 +42,8 @@ func (typing typedLine) edited(key tea.KeyPressMsg, limit int) (typedLine, lineE
 	if !printable(key.Text) {
 		return typing, lineKept
 	}
-	inserted, fits := typing.inserted(key.Text, limit)
-	if !fits {
+	inserted, whole := typing.inserted(key.Text, limit)
+	if !whole {
 		return typing, lineKept
 	}
 	return inserted, lineChanged
@@ -57,13 +57,19 @@ func (typing typedLine) cut(start, end int) (typedLine, lineEdit) {
 	return typedLine{text: typing.text[:start] + typing.text[end:], caret: start}, lineChanged
 }
 
-// inserted is the line with a text in at the caret, the caret after it, and whether the line holds it within its
-// limit of code points.
+// inserted is the line with as much of a text in at the caret as its limit of code points leaves room for, whole
+// letters, as a browser's maxlength takes a paste, the caret after it; and whether the text went in whole.
 func (typing typedLine) inserted(text string, limit int) (typedLine, bool) {
-	if utf8.RuneCountInString(typing.text)+utf8.RuneCountInString(text) > limit {
-		return typing, false
+	room, fitting := limit-utf8.RuneCountInString(typing.text), 0
+	for fitting < len(text) {
+		next := letterAfter(text, fitting)
+		room -= utf8.RuneCountInString(text[fitting:next])
+		if room < 0 {
+			break
+		}
+		fitting = next
 	}
-	return typedLine{text: typing.text[:typing.caret] + text + typing.text[typing.caret:], caret: typing.caret + len(text)}, true
+	return typedLine{text: typing.text[:typing.caret] + text[:fitting] + typing.text[typing.caret:], caret: typing.caret + fitting}, fitting == len(text)
 }
 
 // moved is the line with its caret moved by a key, and whether the key moves it: ← and → a letter back and on, Home and

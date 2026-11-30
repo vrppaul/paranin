@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/netip"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -308,6 +310,30 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 		<-ended
 		if adapter.deliveries != 2 || logged.Count.Load() == 0 {
 			test.Errorf("the start delivered %d letters and logged %d errors; want two and some", adapter.deliveries, logged.Count.Load())
+		}
+	})
+}
+
+// A write of the file that stopped before its rename leaves a file beside the letters' file, which a start removes, the
+// letters' file standing whole.
+func TestAStartRemovesWhatAStoppedWriteLeftBesideTheLettersFile(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		path := lettersPath(test)
+		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
+		if got := before.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
+			test.Fatalf("Receive = %+v, want it sent", got)
+		}
+		leftover := atomicfile.Leftover(path)
+		fixtures.WriteIn(test, filepath.Dir(path), filepath.Base(leftover), "half of a rewrite")
+		ctx, stop := context.WithCancel(context.Background())
+		// no adapter runs, so no delivery rewrites the file and takes the leftover's place
+		ended := startRun(ctx, New(path, slog.New(slog.DiscardHandler)))
+		synctest.Wait()
+		stop()
+		<-ended
+		_, err := os.Stat(leftover)
+		if !errors.Is(err, fs.ErrNotExist) || len(keptLettersOf(test, path)) != 1 {
+			test.Errorf("after a start: stat of the leftover = %v, %d letters kept; want it gone and one letter", err, len(keptLettersOf(test, path)))
 		}
 	})
 }

@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/letter"
 )
 
@@ -34,12 +35,8 @@ const (
 // How long a letter is kept, in years
 const keptYears = 1
 
-// What ends each letter's line in the file, and what follows the file's name in the name of the file a rewrite writes
-// anew beside it, its star a random number
-const (
-	lineEnd            = '\n'
-	replacementPattern = ".*"
-)
+// What ends each letter's line in the file
+const lineEnd = '\n'
 
 // errFull is the fault of a letter the file has no room left for.
 var errFull = errors.New("the letters' file holds as many bytes as it may")
@@ -195,6 +192,9 @@ func (store *store) read() ([]byte, error) {
 func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	store.writing.Lock()
 	defer store.writing.Unlock()
+	if err := store.clearLeftover(); err != nil {
+		return nil, err
+	}
 	file, err := store.read()
 	if err != nil {
 		return nil, err
@@ -335,7 +335,7 @@ func (store *store) rewrite(ctx context.Context, rule lineRule) error {
 		staying = append(staying, ruled...)
 	}
 	if !bytes.Equal(staying, kept) {
-		if err := store.replace(staying); err != nil {
+		if err := store.writeAnew(staying); err != nil {
 			return err
 		}
 	}
@@ -379,23 +379,22 @@ func (store *store) settle(rule lineRule) {
 	}
 }
 
-// replace writes the letters' file anew whole, through a file beside it renamed over it, so a crash leaves the one or
-// the other.
-func (store *store) replace(staying []byte) error {
-	// os.CreateTemp makes the file the owner's alone, as fileMode is
-	replacement, err := os.CreateTemp(filepath.Dir(store.path), filepath.Base(store.path)+replacementPattern)
+// writeAnew writes the letters' file anew whole, so a crash leaves the file as it was or as written.
+func (store *store) writeAnew(staying []byte) error {
+	folder, err := os.OpenRoot(filepath.Dir(store.path))
 	if err != nil {
-		return fmt.Errorf("make the letters' file anew: %w", err)
+		return fmt.Errorf("open the letters' folder to write the file in: %w", err)
 	}
-	_, writeErr := replacement.Write(staying)
-	if writeErr == nil {
-		writeErr = syncFile(replacement)
+	replaceErr := atomicfile.Replace(folder, filepath.Base(store.path), staying, fileMode)
+	return errors.Join(replaceErr, folder.Close())
+}
+
+// clearLeftover removes the file a write of the letters' file left beside it by stopping before its rename: the
+// letters' file is whole, and a leftover held a rewrite that never took its place, which its next run makes again.
+func (store *store) clearLeftover() error {
+	err := os.Remove(atomicfile.Leftover(store.path))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove what a stopped write left beside the letters' file: %w", err)
 	}
-	if err := errors.Join(writeErr, replacement.Close()); err != nil {
-		return errors.Join(fmt.Errorf("write the letters' file anew: %w", err), os.Remove(replacement.Name()))
-	}
-	if err := os.Rename(replacement.Name(), store.path); err != nil {
-		return errors.Join(fmt.Errorf("put the letters' file anew in place: %w", err), os.Remove(replacement.Name()))
-	}
-	return syncFolder(filepath.Dir(store.path))
+	return nil
 }

@@ -28,8 +28,12 @@ const leftoverEnding = ".replacing"
 // was left.
 const beingWritten = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
 
-// Replace writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it. The one
-// beside it is taken away where it could not take the file's place.
+// rootFolder is the root's own folder, which a rename is made durable in.
+const rootFolder = "."
+
+// Replace writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it, and the
+// root's folder kept on the disk, so the rename survives a crash. The one beside it is taken away where it could not
+// take the file's place.
 func Replace(root *os.Root, name string, text []byte, mode os.FileMode) error {
 	beside := Leftover(name)
 	written, err := root.OpenFile(beside, beingWritten, mode)
@@ -43,6 +47,18 @@ func Replace(root *os.Root, name string, text []byte, mode os.FileMode) error {
 	}
 	if err != nil {
 		return fmt.Errorf("write %q in place of %q: %w", beside, name, errors.Join(err, root.Remove(beside)))
+	}
+	return syncFolder(root)
+}
+
+// syncFolder makes the entries of a root's folder durable: a file renamed over another.
+func syncFolder(root *os.Root) error {
+	folder, err := root.Open(rootFolder)
+	if err != nil {
+		return fmt.Errorf("open the folder of %q: %w", root.Name(), err)
+	}
+	if err := errors.Join(folder.Sync(), folder.Close()); err != nil {
+		return fmt.Errorf("sync the folder of %q: %w", root.Name(), err)
 	}
 	return nil
 }

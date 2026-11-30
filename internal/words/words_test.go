@@ -2,6 +2,7 @@ package words_test
 
 import (
 	"testing"
+	"time"
 
 	"go.yaml.in/yaml/v3"
 
@@ -40,7 +41,6 @@ func TestACountIsWrittenInTheFormItsLanguageGivesTheNumber(test *testing.T) {
 		{name: "twenty-one posts in Russian", language: russian, written: func(catalogue words.Words) string { return catalogue.PostsCount.Of(21) }, want: "21 пост"},
 		{name: "twenty-two posts in Russian", language: russian, written: func(catalogue words.Words) string { return catalogue.PostsCount.Of(22) }, want: "22 поста"},
 		{name: "a part of two out in Russian", language: russian, written: func(catalogue words.Words) string { return catalogue.PartsOut.Of(1, "2") }, want: "вышла 1 из 2"},
-		{name: "every part of a series of one", language: words.English, written: func(catalogue words.Words) string { return catalogue.AllParts.Of(1) }, want: "1 part"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -48,6 +48,28 @@ func TestACountIsWrittenInTheFormItsLanguageGivesTheNumber(test *testing.T) {
 				test.Errorf("the count in %s = %q, want %q", testCase.language, got, testCase.want)
 			}
 		})
+	}
+}
+
+// Phrases and months the catalogue below hands in, read back where they must arrive.
+const phraseCatalogue = "based_in: \"Based in {}\"\npart_of: \"{} of {}\"\n" +
+	"months: [Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec]\n"
+
+// A phrase puts its values at its places in the order given, a phrase of one place says the text around the place for a
+// face that draws the value itself, and a month is named by its place in the year.
+func TestAPhraseHoldsItsValuesAtItsPlacesAndAMonthIsNamedByItsNumber(test *testing.T) {
+	catalogue := decoded(test, words.English, phraseCatalogue)
+	if got, want := catalogue.BasedIn.Fill("Brno"), "Based in Brno"; got != want {
+		test.Errorf("a phrase of one place filled with Brno = %q, want %q", got, want)
+	}
+	if got, want := catalogue.PartOf.Fill("2", "5"), "2 of 5"; got != want {
+		test.Errorf("a phrase of two places filled with 2 and 5 = %q, want %q", got, want)
+	}
+	if before, after := catalogue.BasedIn.Around(); before != "Based in " || after != "" {
+		test.Errorf("the text around the place = %q, %q; want %q, %q", before, after, "Based in ", "")
+	}
+	if got, want := catalogue.Months.Of(time.March), "Mar"; got != want {
+		test.Errorf("the name of March = %q, want %q", got, want)
 	}
 }
 

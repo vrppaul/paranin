@@ -3,6 +3,7 @@
 // handed to the test, in place of the browser; and as jsdom lays nothing out, the page's layout and marks are the
 // test's own: a match stands as far down as the letters of the page's main part before it. jsdom opens no window over
 // the page either, so whether one stands open is the test's to say.
+import { afterEach, vi } from "vitest";
 import { startCommandLine } from "../../src/controllers/commandline";
 import { Overlay } from "../../src/controllers/overlay";
 import { hideOnEsc, startTooltips } from "../../src/controllers/tooltip";
@@ -15,6 +16,30 @@ const experiencePage = drawnPage("/experience");
 const SWITCH = '[data-part="vim-keys"]';
 const BOX = `${SWITCH} input`;
 const FIELD = '[data-part="command-field"]';
+
+// The frame that holds a test's window; jsdom gives each frame a window and a document of its own
+const PAGE_FRAME = "iframe";
+
+// Each started line gets a window of its own, which the globals the line and the tests read (the document, and the
+// classes the line checks elements by) name until the test ends: a line of an earlier test hears nothing here
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.querySelectorAll(PAGE_FRAME).forEach((frame) => frame.remove());
+});
+
+/** A window of its own, in a frame of the test's document, that holds the page the server drew. */
+function openedWindow(drawn: string): Window & typeof globalThis {
+  const frame = document.createElement(PAGE_FRAME);
+  document.body.append(frame);
+  const pageWindow = frame.contentWindow as (Window & typeof globalThis) | null;
+  if (pageWindow === null) {
+    throw new Error("jsdom opened no window for the page");
+  }
+  const parsed = new DOMParser().parseFromString(drawn, "text/html");
+  const { document: framed } = pageWindow;
+  framed.documentElement.innerHTML = parsed.documentElement.innerHTML;
+  return pageWindow;
+}
 
 // A part of the page the browser shows nothing of
 const HIDDEN = "[hidden]";
@@ -111,9 +136,13 @@ export function started(
   changed: (page: Document) => void = () => undefined,
   drawn: string = experiencePage,
 ): StartedLine {
-  const parsed = new DOMParser().parseFromString(drawn, "text/html");
-  changed(parsed);
-  document.body.replaceWith(document.adoptNode(parsed.body));
+  const pageWindow = openedWindow(drawn);
+  changed(pageWindow.document);
+  vi.stubGlobal("window", pageWindow);
+  vi.stubGlobal("document", pageWindow.document);
+  vi.stubGlobal("HTMLElement", pageWindow.HTMLElement);
+  vi.stubGlobal("Text", pageWindow.Text);
+  vi.stubGlobal("getComputedStyle", (element: Element) => pageWindow.getComputedStyle(element));
   // the switch's own script shows it on the page, ticked or not, before the line starts
   found(SWITCH).hidden = false;
   input(BOX).checked = ticked;

@@ -303,3 +303,9 @@ test("a press on a place goes there", () => {
   found(`${PLACE}[data-name="projects"]`).click();
   expect(went).toEqual(["/projects"]);
 });
+
+test("a page that draws no line leaves the colon to the browser, whatever line a test before it started", () => {
+  started();
+  started(true, (page) => page.querySelector(LINE)?.remove());
+  expect(press(":").defaultPrevented).toBe(false);
+});

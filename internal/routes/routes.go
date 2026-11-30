@@ -486,6 +486,10 @@ func PicturePath(picture Picture) string {
 	return ""
 }
 
+// CVPath is where the CV is served, as a PDF: at one address, whatever it shows, since a hirer keeps and passes it on
+// by its address (DESIGN.md, cv.pdf).
+const CVPath = "/cv.pdf"
+
 // The folder the cards stand in, from the site's root, which no page's path opens with: a tab of the résumé stands at
 // the root by its name alone, and a language's folder is named by two or three letters
 const cardsFolder = "/cards/"

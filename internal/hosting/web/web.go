@@ -341,6 +341,13 @@ func besideAPage(mediaType string, body []byte) answer {
 	return answer{contentType: mediaType, link: "", robots: "", cacheControl: askEveryTime, policy: pictureAlone, body: body, validator: validatorOf(body)}
 }
 
+// printedAs is the CV as it is served: a PDF a cache asks for again, since its address stays as it changes, naming the
+// résumé as the page it is known by (docs/SEO.md), so a search engine counts no second résumé.
+func printedAs(file assets.File, site routes.Site) answer {
+	known := linkOpening + site.Address(document.PageOf(document.PageResume), routes.FormatChosen) + canonicalRelation
+	return answer{contentType: file.ContentType, link: known, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+}
+
 // siteFilesOf are the site's own files, by the path each is served at: its pictures, and the file of the IndexNow key
 // where it has one, holding the key alone, as IndexNow reads it.
 func siteFilesOf(icons []html.Icon, indexNowKey string) map[string]answer {
@@ -654,8 +661,8 @@ func statusLine(status int) string {
 }
 
 // draw draws every page of a release's composition at the address it is served at, the résumé's career line running
-// to the moment it was composed at, beside every file of its build, every card, every picture of its posts served and
-// each feed.
+// to the moment it was composed at, beside every file of its build, every card, the CV, every picture of its posts
+// served and each feed.
 func draw(composition *release.Composition) *drawing {
 	snapshot, site, moment := composition.Snapshot, composition.Site, composition.Audience.At
 	build := snapshot.Build
@@ -671,6 +678,7 @@ func draw(composition *release.Composition) *drawing {
 	for name, card := range snapshot.Drawn.Cards() {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
+	served.fixed[routes.CVPath] = printedAs(snapshot.Drawn.PrintedCV(), addresses)
 	written := textWriter{site: addresses, words: frame.Words}
 	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the

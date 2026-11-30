@@ -550,6 +550,43 @@ func TestACardIsServedForCachesToKeepForGood(test *testing.T) {
 	}
 }
 
+// The CV is served at its address as a PDF, whatever the request asks for, naming the résumé as the page it is known
+// by, with a validator a cache asks again by, and answered unchanged where the cache holds what it names.
+func TestTheCVIsServedAsAPDFKnownByTheResume(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	response := serve(server, http.MethodGet, printedCVPath, "text/plain", curlAgent)
+	header := response.Header()
+	const (
+		wantType = "application/pdf"
+		wantLink = `<https://example.test/>; rel="canonical"`
+		wantBody = "%PDF-1.7 CV fixture\n"
+	)
+	if response.Code != http.StatusOK || header.Get("Content-Type") != wantType || header.Get("Link") != wantLink ||
+		response.Body.String() != wantBody || header.Get("ETag") == "" {
+		test.Errorf("GET %s = %d %q, Link %q, ETag %q, %q; want %d %q, %q, a validator, %q", printedCVPath, response.Code,
+			header.Get("Content-Type"), header.Get("Link"), header.Get("ETag"), response.Body.String(), http.StatusOK, wantType,
+			wantLink, wantBody)
+	}
+	request := httptest.NewRequest(http.MethodGet, printedCVPath, nil)
+	request.Header.Set("If-None-Match", header.Get("ETag"))
+	again := httptest.NewRecorder()
+	server.ServeHTTP(again, request)
+	if again.Code != http.StatusNotModified {
+		test.Errorf("GET %s asked again by its validator = %d, want %d", printedCVPath, again.Code, http.StatusNotModified)
+	}
+}
+
+// Where the CV is served
+const printedCVPath = "/cv.pdf"
+
+// The sitemap names no CV: a search engine reads the résumé it is known by.
+func TestTheSitemapNamesNoCV(test *testing.T) {
+	sitemap := serve(fixtureServer(test, fixtures.ContentFolder(test), false), http.MethodGet, "/sitemap.xml", "", "").Body.String()
+	if strings.Contains(sitemap, printedCVPath) {
+		test.Errorf("the sitemap = %q, want no %q in it", sitemap, printedCVPath)
+	}
+}
+
 // Nothing of the drawn folder is served but the cards and the CV, each at its own address: neither its manifest, nor a
 // file it names not, nor the CV among the cards.
 func TestNothingOfTheDrawnFolderIsServedButWhatTheManifestNames(test *testing.T) {

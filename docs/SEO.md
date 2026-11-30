@@ -99,6 +99,9 @@ show; an unlisted post keeps its preview, since it is read by whoever is sent it
 alone. Whether a page is indexed is worked out once, where its page is composed, as `document.Head`'s `Indexed`: from
 its own address (`document.Page`'s `OwnAddress`) and whether a post is listed. Every place that says it reads that.
 
+The CV, `/cv.pdf`, is no page: it names the résumé as its canonical address in a `Link` header, stands in no sitemap
+and has no card (owner, 2026-11-30).
+
 ## Crawling
 
 - **`robots.txt`** lets every crawler in, those that train AI models among them (owner, 2026-11-24): a model that read

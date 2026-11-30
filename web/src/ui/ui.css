@@ -3855,14 +3855,19 @@ legend.question-ask {
 }
 
 /* a line typed after ›, in the accent, as a terminal's prompt reads it, a finger's height, a quiet rule under it that
- * shows where it is, the error's where it is wrong; the keyboard's ring goes round the line, as the input has no
- * frame of its own */
+ * shows where it is, in the text's colour under the pointer as a field's border is (DESIGN.md, States), the error's
+ * where it is wrong; the keyboard's ring goes round the line, as the input has no frame of its own */
 .question-line {
   display: flex;
   gap: var(--cell);
   align-items: center;
   min-height: var(--control);
   border-bottom: var(--hairline) solid var(--quiet);
+  transition: border-color var(--quick);
+}
+
+.question-line:hover {
+  border-bottom-color: var(--text);
 }
 
 .question-line:has([aria-invalid="true"]) {
@@ -3892,8 +3897,8 @@ legend.question-ask {
   outline: none;
 }
 
-/* the message, lines of their own on the page's ground in a quiet hairline, as an editor's buffer, at least a few
- * lines tall and growing with what is typed */
+/* the message, lines of their own on the page's ground in a quiet hairline, the text's colour under the pointer, as an
+ * editor's buffer, at least a few lines tall and growing with what is typed */
 .question-box {
   box-sizing: border-box;
   width: 100%;
@@ -3906,6 +3911,11 @@ legend.question-ask {
   caret-color: var(--accent);
   resize: none;
   field-sizing: content;
+  transition: border-color var(--quick);
+}
+
+.question-box:hover {
+  border-color: var(--text);
 }
 
 .question-box[aria-invalid="true"] {
@@ -4080,7 +4090,9 @@ legend.question-ask {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .radio {
+  .radio,
+  .question-line,
+  .question-box {
     transition: none;
   }
 }

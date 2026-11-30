@@ -1,0 +1,40 @@
+/* the theme: one quiet square button, a drawn mark and no words, compact in size, no border and no ground (DESIGN.md,
+ * ThemeSwitch); the words that name it show as its tooltip under the pointer and on focus. A row tall, it stands at
+ * the top of its line, which a row tall holds; set by its middle, it would push the line past a row. The Dialog's
+ * close cross is such a button, set into the Dialog's edge (DESIGN.md, Dialog) */
+.theme-button,
+.write-close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-compact);
+  height: var(--control-compact);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  vertical-align: top;
+  cursor: pointer;
+  transition: color var(--quick);
+}
+
+.theme-button:hover,
+.write-close-button:hover {
+  color: var(--text);
+}
+
+/* a mark drawn in a box of sixteen units, in the colour of the words round it: its lines stroked, its halves filled */
+.mark {
+  width: var(--box);
+  height: var(--box);
+}
+
+.mark-line {
+  fill: none;
+  stroke: currentcolor;
+}
+
+.mark-fill {
+  fill: currentcolor;
+}

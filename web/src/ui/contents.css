@@ -1,0 +1,15 @@
+/* the places a page leads to (DESIGN.md, Contents), one a line, half a row apart, no bullets: each a link by its
+ * title, then a colon and its line muted */
+.contents {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents > * + * {
+  margin-top: var(--row-half);
+}
+
+.contents-line {
+  color: var(--muted);
+}

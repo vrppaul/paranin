@@ -1,0 +1,59 @@
+/* tiles as tmux splits a window into panes, the blog's posts and a project's other projects: as many in a row as hold
+ * a tile each, one across the whole width where none fits, with no gap; each laid a hairline over its neighbours to
+ * the right and below, so the two share the line between them */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--tile), 100%), 1fr));
+}
+
+.tile-grid > * {
+  margin: 0 calc(-1 * var(--hairline)) calc(-1 * var(--hairline)) 0;
+}
+
+/* a place of a list of tiles holds its tile as tall as its row */
+.tile-grid > li {
+  display: grid;
+}
+
+/* the blocks of a section and of a subsection stand a row apart (DESIGN.md, The grid); a subsection two rows below
+ * what stands before it, as space shows its heading's level */
+.blocks > * {
+  margin-block: 0;
+}
+
+.blocks > * + * {
+  margin-top: var(--row);
+}
+
+.blocks section > * {
+  margin-block: 0;
+}
+
+.blocks section > * + * {
+  margin-top: var(--row);
+}
+
+.blocks > * + section {
+  margin-top: var(--row-2);
+}
+
+/* on a phone a tab's title has a row of air above and below it, and a command stands under its label across the whole
+ * width, which beside the label would leave it room for a word or two */
+@media (width < 53.75rem) {
+  .section {
+    padding-block: var(--row);
+  }
+
+  .section > :is(h1, h2) {
+    margin-bottom: var(--row);
+  }
+
+  .facts dd:has(> .command) {
+    grid-column: 1 / -1;
+  }
+
+  /* a page's head with less air */
+  .page-head {
+    padding-block: var(--row-2) var(--row);
+  }
+}

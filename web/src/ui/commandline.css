@@ -1,0 +1,161 @@
+/* the command line the vim keys open (DESIGN.md, CommandLine), as Neovim's with no row of its own: a row of the foot
+ * line's panel over the line's own, the two one panel, in its small words; what is typed after the colon in the
+ * text's colour, the cursor in the accent, which is the field's focus, so no ring; what a refused command says in the
+ * error's colour; the keys it names at its right, each a key cap, what it does muted */
+.command-line {
+  display: flex;
+  align-items: center;
+  gap: 0 var(--cell-2);
+  min-height: var(--row);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--row);
+  white-space: nowrap;
+}
+
+.command-line[hidden],
+.command-entry[hidden],
+.command-keys[hidden],
+.places-menu[hidden] {
+  display: none;
+}
+
+.command-entry {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.command-field {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  caret-color: var(--accent);
+  caret-shape: underscore;
+}
+
+.command-field:focus-visible {
+  outline: none;
+}
+
+.command-said {
+  margin: 0;
+  color: var(--error);
+}
+
+/* what the line says of a search's match shown, which is no refusal */
+.command-said[data-state="found"] {
+  color: var(--text);
+}
+
+/* the count of a search's matches at the line's right, before its keys, as the TUI writes it */
+.command-count {
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+}
+
+/* a search's matches on the page (DESIGN.md, CommandLine): the one the count names on the accent, in the words that
+ * stand on it; the others underlined in the accent, as the letters typed on the menu are */
+::highlight(match) {
+  text-decoration: underline var(--accent) var(--underline-hover);
+  text-underline-offset: var(--nudge);
+}
+
+::highlight(match-current) {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
+/* in the primary button, which stands on the accent itself, the match the count names takes the text's colour and
+ * the others the button's words', so neither sinks into its fill */
+.button-primary::highlight(match-current) {
+  background-color: var(--text);
+  color: var(--background);
+}
+
+.button-primary::highlight(match) {
+  text-decoration-color: var(--on-accent);
+}
+
+.command-keys {
+  display: inline-flex;
+  gap: var(--cell-2);
+  margin-left: auto;
+  color: var(--muted);
+}
+
+.command-key {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(var(--row) - 2 * var(--nudge));
+  padding: 0 var(--nudge);
+  border: var(--hairline) solid var(--quiet);
+  border-radius: var(--radius);
+  background: var(--deep);
+  color: var(--text);
+  font-size: var(--type-caption-size);
+  line-height: var(--type-caption-line);
+}
+
+/* the menu of the places that fit what is typed: over the page, a nudge clear of the foot line's hairline, a hairline
+ * box on the panel's ground as a tooltip, its names standing under where the line writes them, past the colon and what
+ * comes before the name; its rows whole and as many as the screen holds over the foot line's two rows with a row of air
+ * above, the rest scrolled to in the browser's own thin bar; the names in one column and the kinds in another, four
+ * cells after the widest name, as the TUI's menu sets them */
+.places-menu {
+  display: grid;
+  position: absolute;
+  bottom: calc(100% + var(--hairline) + var(--nudge));
+  left: calc(var(--typed-cells, 0) * var(--cell));
+  max-height: round(down, 100dvh - var(--row-3), var(--row));
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  list-style: none;
+  scrollbar-color: var(--muted) var(--sunk);
+  scrollbar-width: thin;
+  grid-template-columns: max-content max-content;
+  column-gap: calc(2 * var(--cell-2));
+}
+
+/* a place, a row of the menu's columns, its name then its kind, a cell of air either side; the letters typed bold,
+ * underlined in the accent, which Latte allows a fill, never small text; the one chosen reversed whole, its kind with
+ * it */
+.places-item {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding: 0 var(--cell);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.places-item[hidden] {
+  display: none;
+}
+
+.places-typed {
+  font-weight: var(--type-strong-weight);
+  text-decoration: underline var(--accent) var(--underline-hover);
+  text-underline-offset: var(--nudge);
+}
+
+.places-kind {
+  color: var(--muted);
+}
+
+.places-item[aria-selected="true"] .places-kind {
+  color: var(--background);
+}
+
+.places-item[aria-selected="true"] .places-typed {
+  text-decoration: none;
+}

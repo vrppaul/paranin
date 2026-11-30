@@ -1,0 +1,16 @@
+/* the experience end's panes and tiles as many in a row as hold one, three at most, so a project's name stays whole */
+.experience-end > .end-panes {
+  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--tile), 100%), 100% / var(--featured-projects)), 1fr));
+}
+
+.end-posts .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(max(min(var(--tile), 100%), 100% / var(--latest-posts)), 1fr));
+}
+
+/* on a phone one under another, as every tile below the phone's width */
+@media (width < 53.75rem) {
+  .experience-end > .end-panes,
+  .end-posts .tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

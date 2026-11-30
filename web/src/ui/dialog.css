@@ -1,0 +1,50 @@
+/* the form's Dialog (DESIGN.md, Dialog), as tmux draws a popup: a window over the page on the panel's ground, an edge
+ * hairline round it as round all that lies over the page, as wide as a window over the page runs and never wider than
+ * the screen less a phone's gutters; the page behind it faded by the scrim. What it holds scrolls inside it, so the
+ * title and the cross set into its edge stay put */
+.write {
+  box-sizing: border-box;
+  width: min(var(--dialog), 100% - 2 * var(--gutter-phone));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--row-2));
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  color: var(--text);
+}
+
+.write::backdrop {
+  background: var(--scrim);
+}
+
+/* open, it lays what scrolls in it as a column inside its hairline, so what scrolls shrinks to the room inside the
+ * hairline, and the form's foot never stands over its edge */
+.write[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* it pads as a dialog does (DESIGN.md, Sizes): a row and a half clear at the top for what is set into its edge, a row
+ * at its foot, three cells either side. A field the keyboard reaches scrolls clear of the form's foot, which stands
+ * over what scrolls under it */
+.write-body {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(var(--row) + var(--row-half)) var(--cell-3) var(--row);
+  scroll-padding-bottom: calc(var(--control) + var(--row-2));
+}
+
+/* the command the window runs, as a Command writes it, the mail in the Mail's colours, which say where the letter
+ * goes */
+.write-command {
+  margin: 0 0 var(--row);
+  color: var(--muted);
+}
+
+.write-prompt {
+  color: var(--prompt);
+}

@@ -1,0 +1,51 @@
+/* a tab of the résumé (DESIGN.md, Frame and Section): its title in block letters, the page's h1, on a row of its own,
+ * over what the tab holds, which takes the page's width; two rows of air above the title and below it */
+.section {
+  padding-block: var(--row-2);
+}
+
+.section > :is(h1, h2) {
+  margin: 0 0 var(--row-2);
+}
+
+/* a title in block letters is a heading that holds a drawing and no words: it takes the body's size, so its cells
+ * are the blocks'. A title the font cannot draw keeps its words' size */
+.section > :has(> .letters) {
+  font-size: inherit;
+}
+
+/* a heading among a section's blocks names in the strong style, its level shown by the space before it, never by its
+ * size (DESIGN.md, Type): an h2 on a tab, under the page's h1, an h3 under a section's h2 on the résumé's opening.
+ * It weighs as a heading alone, so a part whose heading has a style of its own, a project's name, sets it by a class */
+:where(.section .blocks) :is(h2, h3, h4, h5, h6) {
+  font-size: var(--type-strong-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-strong-line);
+}
+
+/* running prose is held to the measure; the layout is not */
+.blocks > p,
+.blocks section > p,
+.points {
+  max-width: var(--measure);
+}
+
+/* each point after its faint dash, which hangs in the margin: two cells, then the space after it, so the point's lines
+ * after the first stand in under its words, and a point copied reads "- " and its words */
+.points {
+  margin-top: var(--row-half);
+  padding: 0;
+  list-style: none;
+}
+
+.points li {
+  padding-left: var(--cell-3);
+  text-indent: calc(-1 * var(--cell-3));
+}
+
+.point-mark {
+  display: inline-block;
+  width: var(--cell-2);
+  color: var(--faint);
+  text-indent: 0;
+}

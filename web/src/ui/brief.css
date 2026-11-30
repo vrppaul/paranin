@@ -1,0 +1,166 @@
+/* facts, each a label and its value, two cells apart (DESIGN.md, Facts): the label muted, in the profile's words; a
+ * value may narrow below its longest word, an address, which then breaks rather than push the page wider. The
+ * value's column takes what is left, so a value that spans both columns, as a phone's command does, leaves the
+ * labels' column as wide as its labels */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--cell-2);
+  align-items: baseline;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+/* the résumé's first screen (DESIGN.md, Pages): the introduction, then the career line across the whole width */
+.first-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-3);
+  padding-block: var(--row-4) var(--row-3);
+}
+
+/* a cross at each of its corners (DESIGN.md, Frame and Section): two hairlines in the edge's colour, a square of
+ * `cross`, centred half a gutter outside the content and two rows in from its top and its foot. Its lines stay a
+ * hairline thick, whatever the square's size */
+.cross {
+  position: absolute;
+  width: var(--cross);
+  height: var(--cross);
+  color: var(--edge);
+}
+
+.cross .mark-line {
+  stroke-width: var(--hairline);
+  vector-effect: non-scaling-stroke;
+}
+
+.cross-top {
+  top: calc(var(--row-2) - var(--cross) / 2);
+}
+
+.cross-bottom {
+  bottom: calc(var(--row-2) - var(--cross) / 2);
+}
+
+.cross-left {
+  left: calc(-1 * (var(--gutter) + var(--cross)) / 2);
+}
+
+.cross-right {
+  right: calc(-1 * (var(--gutter) + var(--cross)) / 2);
+}
+
+/* the name's column, taking the room the brief leaves beside it */
+.introduction {
+  display: flex;
+  column-gap: var(--row-3);
+  align-items: flex-start;
+}
+
+.name-column {
+  flex: 1;
+  min-width: 0;
+}
+
+.greeting {
+  margin: 0 0 var(--row);
+  color: var(--muted);
+}
+
+/* the lead's style: the headline under the name, and the line under another page's title or over the projects */
+.lead,
+.page-line {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-line);
+}
+
+.lead {
+  max-width: var(--lead);
+  margin: var(--row-2) 0 0;
+}
+
+/* the brief: the mail heading it, the role and the place under it, then the facts below a quiet rule */
+.brief {
+  display: grid;
+  flex: none;
+  gap: var(--row);
+  width: var(--brief);
+  padding-top: var(--row-2);
+}
+
+.role {
+  margin: var(--row) 0 0;
+  font-size: var(--type-strong-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-strong-line);
+}
+
+.place {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* facts under a quiet rule: the brief's, and what tells about a project in its side (DESIGN.md, ProjectHead) */
+.brief .facts,
+.project-side .facts {
+  padding-top: var(--row);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+/* the mail (DESIGN.md, Mail): the mailbox in the accent, the at faint, the host in the host's colour; it underlines
+ * under the pointer alone, two hairlines thick, the at left bare. It heads the brief in the mail's own size, and
+ * stands among the ways to reach the author in the text's */
+.mail {
+  text-decoration: none;
+}
+
+.mail-heading {
+  font-size: var(--type-mail-size);
+  font-weight: var(--type-mail-weight);
+  line-height: var(--type-mail-line);
+}
+
+.mail-box {
+  color: var(--accent);
+}
+
+.mail-at {
+  color: var(--faint);
+  font-weight: var(--type-body-weight);
+}
+
+.mail-host {
+  color: var(--host);
+}
+
+.mail:hover .mail-box,
+.mail:hover .mail-host {
+  text-decoration: underline;
+  text-decoration-thickness: var(--underline-hover);
+  text-underline-offset: var(--nudge);
+}
+
+/* what the brief offers to do, side by side, a row of them under another where they do not fit. As an item of the
+ * brief's grid it would be at least as wide as a chip's whole command; it narrows to the brief instead, and the chip's
+ * command goes on under itself, as at a large text size on a phone */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--row-half) var(--cell-2);
+  min-width: 0;
+}
+
+/* the ways to the author's profiles ending the brief, links in the text's colour, the dots between them faint */
+.profiles {
+  margin: 0;
+  color: var(--faint);
+}

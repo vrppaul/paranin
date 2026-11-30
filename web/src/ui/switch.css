@@ -1,0 +1,45 @@
+/* the Switch (DESIGN.md, Switch): a few addresses of one thing in one row of quiet hairlines, at a line's size in the
+ * small style, the links sharing the line between each two; the one shown reversed and bold as the window shown, the others a shade
+ * down under the pointer. Each link keeps its own corners, so a focus ring is never cut */
+.switch {
+  display: inline-flex;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.switch-way {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: calc(var(--row) - 2 * var(--nudge));
+  padding: 0 var(--cell);
+  border: var(--hairline) solid var(--quiet);
+  color: var(--text);
+  line-height: var(--type-caption-line);
+  text-decoration: none;
+  transition: background var(--quick);
+}
+
+.switch-way + .switch-way {
+  margin-left: calc(-1 * var(--hairline));
+}
+
+.switch-way:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.switch-way:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.switch-way:hover {
+  background: var(--deep);
+}
+
+.switch-way[aria-current] {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--background);
+  font-weight: var(--type-strong-weight);
+}

@@ -1,0 +1,222 @@
+/* the article's foot (DESIGN.md, Panes): under a quiet hairline across the post, in the text's and the sources'
+ * columns, its heading in the strong style with the way to the posts it names beside it, the panes, and where the
+ * post is discussed */
+.panes-foot {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: foot;
+  grid-template-columns: subgrid;
+  row-gap: var(--row);
+  margin-top: var(--row-2);
+  padding-top: var(--row-2);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.panes-foot > :is(.panes-heading, .panes, .discussions) {
+  grid-column: text-start / aside-end;
+}
+
+/* the panes' heading in the strong style with the way to all they name beside it: a post's foot's and a project's
+ * end's */
+.panes-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--row-half) var(--cell-2);
+}
+
+.panes-title {
+  margin: 0;
+  font-size: var(--type-strong-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-strong-line);
+}
+
+/* beside the blog's other posts, its list: a page, so a link in the small style, not a chip, which would promise a
+ * window */
+.panes-all {
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* two panes side by side, as tmux splits a window */
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+/* a pane, padded as a dialog (.hint), in a muted hairline; the whole of it the link, a shade down under the pointer, its
+ * title's underline turning the accent, twice as thick. A tile of the blog's list is one too, and adds what differs */
+.pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nudge);
+  border: var(--hairline) solid var(--muted);
+  color: var(--text);
+  text-decoration: none;
+  transition: background var(--quick);
+}
+
+/* the two share the line between them: the side after drawn over the one before, but where it leads nowhere, when the
+ * one before draws it, muted where that leads somewhere */
+.pane-after {
+  margin-left: calc(-1 * var(--hairline));
+}
+
+.pane-none.pane-after {
+  border-left-color: transparent;
+}
+
+/* a pane or a tile with nothing set into its edge stands its words a row from its top: the panes of projects, and the
+ * projects' tiles on their tab */
+.end-panes > .pane,
+.project-end > .tile-grid > .pane,
+.featured-project,
+.auxiliary-project {
+  padding-top: var(--row);
+}
+
+/* what a pane, a tile or a widget's window sets into its top edge: a row half over the edge, as far in from each
+ * corner, counted in its own small type; its name at the left and, in a widget's, the mark that it runs at the right
+ * (.widget-live), a gap between them */
+.edge {
+  display: flex;
+  gap: var(--cell);
+  justify-content: space-between;
+  align-items: flex-start;
+  font-size: var(--type-small-size);
+  line-height: var(--row);
+}
+
+/* a pane's and a tile's stands over the frame, whose words stand a row and a half below its top: a label, never a
+ * target, the pointer passing through it to the pane or the tile above, which it overlaps where they stack */
+.pane .edge {
+  position: absolute;
+  top: calc(-0.5 * var(--row));
+  right: var(--cell-2);
+  left: var(--cell-2);
+  pointer-events: none;
+}
+
+/* a widget's stands in the window's flow, pulled up over the room the window pads its top with, so what the window
+ * holds stands a row below it however many lines its name takes */
+.widget-window > .edge {
+  margin: calc(-1 * var(--row-2)) var(--cell-2) var(--row);
+}
+
+/* the name bold, on the page's ground; one too long for the row breaks between its words, where the page marks them,
+ * and inside a word only where a word alone is wider */
+.edge-name {
+  min-width: 0;
+  padding: 0 var(--cell);
+  background: var(--background);
+  font-weight: var(--type-strong-weight);
+  overflow-wrap: anywhere;
+}
+
+/* its title bold, underlined in the muted colour; the side after's, the next part's, in the heading's style */
+.pane-title {
+  font-weight: var(--type-strong-weight);
+  text-decoration: underline var(--muted);
+  text-underline-offset: var(--nudge);
+}
+
+.pane-after .pane-title {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+}
+
+/* a part to come: its title muted and no link, the word saying it comes after it */
+.pane-to-come {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.pane-soon,
+.pane-lead {
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* a post outside a series dated at the pane's foot, since the blog orders its posts by date, so the two dates stand on
+ * one line however long the titles above them run; another project's stack at its pane's foot, as its page says it */
+.pane-date,
+.pane-stack {
+  margin-top: auto;
+  padding-top: var(--row-half);
+  color: var(--faint);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line);
+}
+
+/* a side that leads nowhere is off: framed in the quiet rule at half its strength, no ground, since a shade down is the
+ * live panes' hover; its name and its words faint, its name no longer bold */
+.pane-none {
+  border-color: var(--quiet-half);
+}
+
+.pane-none .edge-name {
+  color: var(--faint);
+  font-weight: var(--type-small-weight);
+}
+
+.pane-words {
+  color: var(--faint);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* a pane that leads somewhere under the pointer, and a tile of the blog's list, whose title's link leads: its ground a
+ * shade down, its name on both grounds, the page's above the edge and the pane's below it */
+:is(a.pane:hover, .tile:has(a.tile-title:hover)) {
+  background: var(--sunk);
+}
+
+:is(a.pane:hover, .tile:has(a.tile-title:hover)) .edge-name {
+  background: linear-gradient(var(--background) calc(0.5 * var(--row)), var(--sunk) 0);
+}
+
+a.pane:hover .pane-title {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: var(--underline-hover);
+}
+
+/* pressed, one shade further, as a quiet control (DESIGN.md, States) */
+:is(a.pane:active, .tile:has(a.tile-title:active)) {
+  background: var(--deep);
+}
+
+:is(a.pane:active, .tile:has(a.tile-title:active)) .edge-name {
+  background: linear-gradient(var(--background) calc(0.5 * var(--row)), var(--deep) 0);
+}
+
+/* where the post is discussed, under the panes: the word muted, the places links, the dots between them faint */
+.discussions {
+  margin: 0;
+  color: var(--faint);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.discuss {
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-copy,
+  .outline a,
+  a.pick-row,
+  .version-pick time,
+  .version-note,
+  .pane,
+  .clip-word {
+    transition: none;
+  }
+}

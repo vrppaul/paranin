@@ -1,0 +1,97 @@
+/* the projects' tab (DESIGN.md, ProjectList): its parts two rows apart, a row more after the line and before the
+ * projects told in words, which a rule sets apart */
+.project-list {
+  display: grid;
+  row-gap: var(--row-2);
+}
+
+.project-list > .page-line {
+  margin: 0 0 var(--row);
+}
+
+.featured-projects,
+.auxiliary-projects,
+.told-projects {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the featured projects' tiles across the page, as many as the token says, and the auxiliary ones two in a featured
+ * one's width, so their edges meet */
+.featured-projects {
+  grid-template-columns: repeat(var(--featured-projects), minmax(0, 1fr));
+}
+
+.auxiliary-projects {
+  grid-template-columns: repeat(var(--featured-projects), minmax(0, 1fr) minmax(0, 1fr));
+}
+
+/* a project's name is a heading under the tab's title, its link inside it, which its list spaces */
+:is(.featured-project-name, .auxiliary-project-name, .told-project-name) {
+  margin: 0;
+}
+
+/* a featured project's tile is a tile (.tile), with nothing set into its edge (.pane): its name in the heading's style,
+ * underlined as a pane's title (.pane-title), its line bold, its description, then what it is made of, muted, at its
+ * foot, a row apart */
+.featured-project {
+  gap: var(--row);
+}
+
+.featured-project-name {
+  font-size: var(--type-heading-size);
+  line-height: var(--type-heading-line);
+}
+
+.featured-project-tagline {
+  font-weight: var(--type-strong-weight);
+}
+
+.featured-project-stack {
+  margin-top: auto;
+  color: var(--muted);
+}
+
+/* an auxiliary project's small tile: its name bold and its line, both small, half a row apart */
+.auxiliary-project {
+  gap: var(--row-half);
+}
+
+.auxiliary-project-name,
+.auxiliary-project-tagline {
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+}
+
+/* the projects told in words, under a quiet rule, no frame and no link, one under another, each held to the measure:
+ * its name bold, its line, its description muted */
+.told-projects {
+  display: grid;
+  row-gap: var(--row);
+  margin-top: var(--row);
+  padding-top: var(--row-2);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.told-project {
+  display: grid;
+  gap: var(--row-half);
+  align-content: start;
+  max-width: var(--measure);
+}
+
+.told-project-description {
+  color: var(--muted);
+}
+
+/* on a phone the featured tiles one under another, the auxiliary ones two across */
+@media (width < 53.75rem) {
+  .featured-projects {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auxiliary-projects {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

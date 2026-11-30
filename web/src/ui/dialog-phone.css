@@ -1,0 +1,49 @@
+/* on a phone the Dialog is a sheet across the screen's foot, under the thumb, the page in sight above it, four rows
+ * of it; it rises from the screen's foot as it opens and goes back down as it closes, motion that answers a press, at
+ * once with reduced motion. Its buttons stand at its foot across its width, clear of the phone's own bar */
+@media (width < 53.75rem) {
+  .write {
+    width: 100%;
+    max-height: calc(100dvh - var(--row-4));
+    margin: auto 0 0;
+    border-width: var(--hairline) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    translate: 0 100%;
+    transition:
+      translate var(--sheet),
+      overlay var(--sheet) allow-discrete,
+      display var(--sheet) allow-discrete;
+  }
+
+  .write[open] {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .write[open] {
+      translate: 0 100%;
+    }
+  }
+
+  .write-body {
+    padding-inline: var(--gutter-phone);
+    scroll-padding-bottom: calc(var(--control) + var(--row-4));
+  }
+
+  .write .write-foot {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: calc(var(--row) + env(safe-area-inset-bottom));
+  }
+
+  .write-foot .button {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+@media (width < 53.75rem) and (prefers-reduced-motion: reduce) {
+  .write {
+    transition: none;
+  }
+}

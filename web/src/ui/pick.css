@@ -1,0 +1,183 @@
+/* the series' pick (DESIGN.md, Pick): the foot line's chip at a line's size in the small style, the count muted and
+ * the mark that it opens a window faint; reversed and bold while its window is open, as a way's chip (above). No wider
+ * than its fact's value, it cuts its words, the series' name, with an ellipsis, never the count or the mark */
+.series-pick {
+  max-width: 100%;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-caption-line);
+}
+
+.pick-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.series-count {
+  color: var(--muted);
+}
+
+/* the mark that a pick opens a window, the series' and the versions', faint */
+.pick-mark {
+  color: var(--faint);
+}
+
+/* a version's note (DESIGN.md, PostHead), an older version's way to the newer and a translation older than its
+ * original's way to the original: under its day, the arrow in the accent, then the words bold in the text's colour on
+ * the tint, a line's size at the least, growing with words longer than a line, the tint stronger under the pointer */
+.version-note {
+  display: flex;
+  align-items: center;
+  gap: var(--cell);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 100%;
+  min-height: calc(var(--row) - 2 * var(--nudge));
+  margin-top: var(--nudge);
+  padding: 0 var(--cell);
+  border-radius: var(--radius);
+  background: var(--tint);
+  color: var(--text);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-caption-line);
+  text-decoration: none;
+  transition: background var(--quick);
+}
+
+.version-note:hover {
+  background: var(--tint-strong);
+}
+
+.version-note-mark {
+  color: var(--accent);
+}
+
+/* its window, the box a hint's is (above), in the small style, its title and its close set into its top edge; a part
+ * a row, its number and its state faint at either side of its title. It opens under its chip, from the chip's right
+ * edge in the head, from its left in the panes' heading; a browser that places nothing by an anchor leaves it where
+ * it puts a popover, mid-screen */
+.pick {
+  min-width: var(--pick);
+  padding: 0 0 var(--row-half);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* its title, a series' name of any length, stands in its flow, so the window widens to hold it and the close beside
+ * it, up to a dialog's width, and the title wraps past that, the close never over it; the two stand half above the
+ * edge and the parts a row under it, as a hint's */
+.pick:popover-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  column-gap: var(--cell-2);
+}
+
+.pick-title,
+.pick > .hint-close {
+  grid-row: 1;
+  align-self: start;
+  margin-block: calc(-0.5 * var(--row)) var(--row-half);
+}
+
+.pick-title {
+  grid-column: 1;
+  justify-self: start;
+  margin-left: var(--cell-2);
+}
+
+.pick > .hint-close {
+  grid-column: 2;
+  justify-self: end;
+  margin-right: var(--cell-2);
+}
+
+@supports (position-area: bottom span-left) {
+  .pick {
+    inset: auto;
+    margin: var(--row-half) 0 0;
+    position-area: bottom span-left;
+  }
+
+  .panes-heading .pick {
+    position-area: bottom span-right;
+  }
+
+  /* the versions' window opens under their whole fact, so it leaves the version's note in sight: an older version's way
+   * to the newer, or a translation's to its original */
+  .post-facts dd:has(> .version-pick) {
+    anchor-name: --version-fact;
+  }
+
+  .version-pick + .pick {
+    position-anchor: --version-fact;
+  }
+}
+
+.pick-parts {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pick-row {
+  display: grid;
+  grid-template-columns: var(--cell-3) minmax(0, 1fr) max-content;
+  gap: 0 var(--cell-2);
+  padding: 0 var(--cell-2);
+  color: inherit;
+  text-decoration: none;
+}
+
+/* a part out, a place to go, as the command line's menu lists them: a shade down under the pointer */
+a.pick-row {
+  transition: background var(--quick);
+}
+
+a.pick-row:hover {
+  background: var(--deep);
+}
+
+/* a version a row of its day and its state, with no number */
+.version-row {
+  grid-template-columns: minmax(0, 1fr) max-content;
+}
+
+.part-number,
+.part-state {
+  color: var(--faint);
+}
+
+/* a version's state, the word that says which is the current one, which a reader needs, so muted, never faint */
+.version-state {
+  color: var(--muted);
+}
+
+/* the part or the version read, reversed and bold as the window shown; the next part bold, its state in the text's
+ * colour; a part to come muted */
+.part-reading,
+.version-read {
+  background: var(--text);
+  color: var(--background);
+  font-weight: var(--type-strong-weight);
+}
+
+.part-reading :is(.part-number, .part-state),
+.version-read .version-state {
+  color: var(--background);
+}
+
+.part-next {
+  font-weight: var(--type-strong-weight);
+}
+
+.part-next .part-state {
+  color: var(--text);
+}
+
+.part-to-come {
+  color: var(--muted);
+}

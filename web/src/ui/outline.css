@@ -1,0 +1,43 @@
+/* the outline (DESIGN.md, Outline): the post's headings in the rail beside the article, in the small style, in sight
+ * from the head on as the article scrolls; each a muted link with no underline, the text's colour under the pointer;
+ * the heading read bold in the text's colour, a bar in the accent hanging before it */
+.outline {
+  position: sticky;
+  top: var(--row);
+  grid-column: rail;
+  grid-row: body;
+  align-self: start;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.outline-headings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outline a {
+  display: block;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color var(--quick);
+}
+
+.outline a:hover {
+  color: var(--text);
+}
+
+.outline a[aria-current] {
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+}
+
+.outline a[aria-current]::before {
+  content: "▌" / "";
+  display: inline-block;
+  width: var(--cell-2);
+  margin-left: calc(-1 * var(--cell-2));
+  color: var(--accent);
+}

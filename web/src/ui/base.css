@@ -1,0 +1,126 @@
+/* a theme the reader chose, over the system's: the site's script sets it on the page's root
+ * (src/controllers/theme.ts), and the colour scheme chooses each token's light or dark value */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+
+  /* the face once, here, with its ligatures off, for every element to inherit: a text style sets only its size,
+   * line and weight, never `font` or `font-variant` with values, nor `all`, which would set the ligatures again */
+  font-family: var(--face);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-line);
+  font-variant-ligatures: none;
+
+  /* a word longer than the line, as an address is, breaks rather than push the page wider than the screen */
+  overflow-wrap: break-word;
+
+  /* the main part, then the foot line, at least a screen tall, so a short page's line still stands at the screen's
+   * foot (DESIGN.md, FootLine) */
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+/* the main part takes the room the foot line leaves, as wide as a block of the page would be */
+main {
+  flex-grow: 1;
+  width: 100%;
+}
+
+/* the elements the browser gives a face of its own take the page's: code its monospace, a control its system font
+ * at its own size, and each its ligatures with it */
+code,
+kbd,
+samp,
+pre {
+  font-family: inherit;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* a word made strong takes the bold of what names wherever it stands (DESIGN.md, Type): the browser's own bolder would
+ * take it to 900 inside a part already bold, a heading or a table's header, a weight the design never draws in */
+strong {
+  font-weight: var(--type-strong-weight);
+}
+
+/* a link reads in the text's colour, its underline saying it is one (DESIGN.md, Link): muted, and under the pointer
+ * the accent, twice as thick; never an arrow. The words of the line that folds a role's description read as one */
+a,
+.fold-words {
+  color: var(--text);
+  text-decoration-color: var(--muted);
+  text-underline-offset: var(--nudge);
+  transition: text-decoration-color var(--quick);
+}
+
+/* the underline the browser gives a link alone */
+.fold-words {
+  text-decoration-line: underline;
+}
+
+/* the fold of a role a view filtered by a technology leaves out, its words and their underline in the edge's colour
+ * (DESIGN.md, Position) */
+.position-out .fold-words {
+  color: var(--edge);
+  text-decoration-color: var(--edge);
+}
+
+a:hover,
+.fold-line:hover .fold-words {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: var(--underline-hover);
+}
+
+/* code in a line, told by its ground a shade below the page, since the whole page is one face */
+code {
+  background: var(--sunk);
+}
+
+/* a result worth seeing first, marked in the tint */
+mark {
+  background: var(--tint);
+  color: inherit;
+}
+
+/* a gap still to fill among written words, faint, in its brackets as the profile writes it. Inside a result marked in
+ * the tint it takes the text's colour, since faint on the tint reads too pale (DESIGN.md, Colour): its brackets alone
+ * mark it there */
+.gap {
+  color: var(--faint);
+}
+
+mark .gap {
+  color: inherit;
+}
+
+/* the focus, by keyboard, ringed in the label's blue, which shows on every ground where the accent does not, and stands
+ * apart from the accent the eye goes to first (DESIGN.md, States) */
+:focus-visible {
+  outline: var(--focus-width) solid var(--label);
+  outline-offset: var(--focus-width);
+}
+
+/* a part of the page as wide as its content, a gutter either side, on a ground that runs the screen's width: the main
+ * part, the foot line's row */
+.content-width {
+  box-sizing: border-box;
+  max-width: calc(var(--content) + 2 * var(--gutter));
+  margin: 0 auto;
+  padding-inline: var(--gutter);
+}

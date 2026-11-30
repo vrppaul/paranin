@@ -1,0 +1,72 @@
+/* rows of a few cells (DESIGN.md, Table): the first names the row, bold; cells three cells apart, each row a row and
+ * half a row of air, a quiet hairline between two; numbers line up. A cell but the last keeps its words on one line,
+ * so a narrow screen scrolls the table inside its part rather than breaking a name */
+.table-scroll {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.table {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is(td, th) {
+  padding: calc(var(--row-half) / 2) var(--cell-3) calc(var(--row-half) / 2) 0;
+  vertical-align: top;
+}
+
+/* the hairline is the row's, which the collapsed borders draw across its cells, so it holds when a phone lays a row
+ * out as a grid (below) */
+.table tr + tr,
+.table thead + tbody > tr:first-child {
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.table :is(td, th):not(:last-child) {
+  white-space: nowrap;
+}
+
+.table :is(td, th):last-child {
+  padding-right: 0;
+}
+
+/* the row that names the columns, where a post's table has one, is the table's first row in the strong style, as the
+ * first cell names a row */
+.table td:first-child,
+.table th {
+  font-weight: var(--type-strong-weight);
+  text-align: start;
+}
+
+/* on a phone a table that names no columns folds (DESIGN.md, Table), so a long first cell never pushes the last off
+ * the screen. The last cell's track is flexible, so its words widen no column; the row carries the air, so the last
+ * cell hugs the others */
+@media (width < 53.75rem) {
+  .table-headerless {
+    display: grid;
+    grid-template-columns: auto max-content minmax(0, 1fr);
+  }
+
+  .table-headerless :is(tbody, tr) {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+
+  .table-headerless tr {
+    padding-block: calc(var(--row-half) / 2);
+  }
+
+  .table-headerless td {
+    padding-block: 0;
+  }
+
+  .table-headerless td:first-child {
+    white-space: normal;
+  }
+
+  .table-headerless td:last-child {
+    grid-column: 1 / -1;
+  }
+}

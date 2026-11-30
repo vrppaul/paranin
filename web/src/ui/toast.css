@@ -1,0 +1,45 @@
+/* the toast (DESIGN.md, Tooltip and Toast): a regular chip over the page, a row over the top of the foot line it
+ * stands with, however tall the line and the toast's own words are, the tick in the colour of a thing done, by the
+ * first line of words as a mark beside them stands. Its words stand half a row, hairline and all, from its top and
+ * its foot, so one line of them makes the regular size's two rows, and lines wrapped keep the same air */
+.toast {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--row));
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--cell);
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--gutter-phone));
+  margin: 0 auto;
+  padding: calc(var(--row-half) - var(--hairline)) var(--cell-2);
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  color: var(--text);
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast-mark {
+  color: var(--passed);
+  font-weight: var(--type-strong-weight);
+}
+
+/* a word of the toast's stands whole, so its lines break at the spaces alone, never at a command's hyphens; a word
+ * wider than the toast still breaks inside itself rather than run past it */
+.toast-word {
+  display: inline-block;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .command {
+    transition: none;
+  }
+}

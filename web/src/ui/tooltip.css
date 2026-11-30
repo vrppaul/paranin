@@ -1,0 +1,51 @@
+/* a word or two about a control, two nudges over the part the control stands in, clear of the foot line's padding and
+ * hairline, where every control with one stands; on the ground a shade below the page; never the only place something
+ * is said. Hidden, it still names its control, as aria-labelledby reads hidden words */
+:has(> .tooltip) {
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--control-compact) + 2 * var(--nudge));
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control-compact);
+  padding: 0 var(--cell);
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  color: var(--text);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line);
+  white-space: nowrap;
+  visibility: hidden;
+}
+
+/* it shows while its part is under the pointer, itself among it, or holds the keyboard's focus, until Esc puts it
+ * away (src/controllers/tooltip.ts): its class's display outranks the hidden attribute, so the attribute is read
+ * here. The nudges under it are its own, unseen, so the pointer crosses onto it without leaving the part
+ * (WCAG 1.4.13) */
+:hover > .tooltip:not([hidden]),
+:has(> :focus-visible) > .tooltip:not([hidden]) {
+  visibility: visible;
+}
+
+.tooltip::before {
+  position: absolute;
+  right: 0;
+  bottom: calc(-1 * (2 * var(--nudge) + var(--hairline)));
+  left: 0;
+  height: calc(2 * var(--nudge) + var(--hairline));
+  content: "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-button,
+  .write-close-button {
+    transition: none;
+  }
+}

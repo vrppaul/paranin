@@ -1,0 +1,207 @@
+/* a group (DESIGN.md, Group): its name in the names' column, staying in sight at the top while its own tiles scroll,
+ * four rows under the group before it; under the name a series' line, then what it holds, muted, in the small style */
+.group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  margin-top: var(--row-4);
+}
+
+.group-name {
+  position: sticky;
+  top: var(--row);
+  display: grid;
+  align-self: start;
+  gap: var(--row-half);
+}
+
+.group-line,
+.group-count {
+  margin: 0;
+}
+
+.group-count {
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* a group's tiles on the grid of tiles (.tile-grid), half a row clear at the top for the first row's days, set into
+ * its edge */
+.tiles {
+  margin: 0;
+  padding: var(--row-half) 0 0;
+  list-style: none;
+}
+
+/* a tile (DESIGN.md, Tile) is a pane, its day set into its top edge as a pane's name is (.pane, .edge), its title
+ * the link (a.tile-title, below): what differs is here. Its day muted and not bold; in a series' own group its part
+ * before it, bold in the text's colour */
+.tile-edge {
+  color: var(--muted);
+  font-weight: var(--type-small-weight);
+}
+
+.tile-part {
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+}
+
+.tile-title {
+  font-weight: var(--type-strong-weight);
+  text-wrap: balance;
+}
+
+/* a small tile, under the résumé's first screen (.latest), holds its title alone, on one line, cut where it runs
+ * longer, so every small tile stands one height; the pane's padding keeps a row clear above it and below */
+.latest .tile-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tile-lead {
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+  text-wrap: pretty;
+}
+
+/* at its foot, whatever its words above, where its post stands, apart from the post: its part and its series' title,
+ * a link to the series' group, where its group is no series' own, a long title wrapping, the dot faint; then its tags,
+ * words of the tile, faint and smaller */
+.tile-foot {
+  display: grid;
+  gap: var(--nudge);
+  margin-top: auto;
+  padding-top: var(--row);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.tile-series {
+  text-wrap: pretty;
+}
+
+.tile-dot {
+  color: var(--faint);
+}
+
+.tile-foot .tags {
+  gap: 0 var(--cell);
+  color: var(--faint);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-small-line);
+}
+
+/* a part still to come is off, as a pane that leads nowhere: framed in the quiet rule at half its strength, under the
+ * live tiles beside it, its edge and its title faint and not bold; what is set into its edge over a live tile's line */
+.tile-to-come {
+  border-color: var(--quiet-half);
+}
+
+.tile-to-come :is(.tile-edge, .tile-part, .tile-title) {
+  color: var(--faint);
+  font-weight: var(--type-body-weight);
+}
+
+.tile-to-come .edge {
+  z-index: var(--layer-tile-name);
+}
+
+/* a tile that leads somewhere stands over a tile to come beside it, so the line the two share is its own, and the one
+ * the keyboard is on over every tile, so no day set into a tile below cuts its ring. Its title is the link to its post,
+ * its edge inside it, stretched over the whole tile, since its series leads elsewhere and a link holds no other: the
+ * keyboard's ring and the pointer's states are the tile's, as a pane's (.pane, .command), and its title, which no
+ * underline marks at rest, takes the accent's under the pointer, twice as thick, its edge left out, set into the frame
+ * as it is. A project's tile holds the link inside its name's heading. A pane the keyboard is on stands over its
+ * neighbours too, so no line they share cuts its ring */
+.tile:has(a.tile-title:any-link) {
+  z-index: var(--layer-tile);
+}
+
+.tile:has(a.tile-title:focus-visible),
+a.pane:focus-visible {
+  z-index: var(--layer-tile-focus);
+}
+
+a.tile-title:any-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.tile-title::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.tile:has(a.tile-title:hover) .tile-title {
+  text-decoration: underline var(--accent) var(--underline-hover);
+  text-underline-offset: var(--nudge);
+}
+
+/* its series a link of its own, to the series' group on the list by series, standing over the title's */
+.tile-series-link {
+  position: relative;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch-way {
+    transition: none;
+  }
+}
+
+/* below the wide screen's width the names' column narrows, and a group's name with it */
+@media (width < 80rem) {
+  .blog {
+    grid-template-columns: var(--group-name-mid) minmax(0, 1fr);
+    column-gap: var(--row-2);
+  }
+
+  .group-title {
+    font-size: var(--type-title-text-mid-size);
+    font-weight: var(--type-title-text-mid-weight);
+    line-height: var(--type-title-text-mid-line);
+  }
+}
+
+/* on a phone one column: the head's line under the letters, the tags a row of their own under the Switch; a group's
+ * name over its tiles, scrolling with them, the tiles one under the other */
+@media (width < 53.75rem) {
+  .blog {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: var(--row-2);
+  }
+
+  .blog-about {
+    margin-top: var(--row);
+  }
+
+  .blog-ways .tags {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .group {
+    margin-top: var(--row-3);
+  }
+
+  .group-name {
+    position: static;
+  }
+
+  .group-title {
+    font-size: var(--type-title-text-phone-size);
+    font-weight: var(--type-title-text-phone-weight);
+    line-height: var(--type-title-text-phone-line);
+  }
+
+  .tiles {
+    margin-top: var(--row);
+  }
+}

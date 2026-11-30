@@ -1,0 +1,52 @@
+/* text on lines of its own (DESIGN.md, Code): on the ground a shade below the page, scrolling sideways inside itself,
+ * never wrapping, a tab's stops as an editor sets them */
+.code-block {
+  padding: var(--row-half) var(--cell-2);
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--sunk);
+  scrollbar-width: thin;
+  tab-size: var(--tab-stop);
+}
+
+/* each kind of word in code in its own colour (DESIGN.md, Article); a comment muted, words a reader reads, at the
+ * contrast small text asks; punctuation faint, what a reader may pass over */
+.code-keyword {
+  color: var(--code-keyword);
+}
+
+.code-string {
+  color: var(--code-string);
+}
+
+.code-number {
+  color: var(--code-number);
+}
+
+.code-function {
+  color: var(--code-function);
+}
+
+.code-type {
+  color: var(--code-type);
+}
+
+.code-builtin {
+  color: var(--code-builtin);
+}
+
+.code-operator {
+  color: var(--code-operator);
+}
+
+.code-variable {
+  color: var(--code-variable);
+}
+
+.code-comment {
+  color: var(--muted);
+}
+
+.code-punctuation {
+  color: var(--faint);
+}

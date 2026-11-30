@@ -1,0 +1,370 @@
+/* the experience tab (DESIGN.md, Layout): one grid from its head to its foot, the dates' column, three cells, the
+ * positions', three rows of air, then the technologies', in the shares a project's page has; neither narrower than
+ * its longest word, a length put forward among them, so neither column squeezes the other to nothing */
+.experience {
+  display: grid;
+  grid-template-columns:
+    [when-start] var(--when)
+    [when-end] var(--cell-3)
+    [positions-start] minmax(min-content, var(--project-text))
+    [positions-end] var(--row-3)
+    [technologies-start] minmax(min-content, var(--project-side))
+    [technologies-end];
+}
+
+/* its head (DESIGN.md, ExperienceHead): the line in the lead's style across the dates' and the positions' columns, held
+ * to the measure; level with it, in the technologies' column, each technology bold in the lead's style and how long it
+ * was used muted, the lengths in one column, a long name wrapping where the column is narrow; two rows of air under
+ * it, and no rule */
+.experience-head {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  padding-bottom: var(--row-2);
+}
+
+.experience-line {
+  grid-column: when-start / positions-end;
+  max-width: var(--measure);
+  margin: 0;
+}
+
+.experience-technologies {
+  display: grid;
+  grid-column: technologies;
+  grid-template-columns: minmax(min-content, max-content) max-content;
+  column-gap: var(--cell-3);
+  margin: 0;
+}
+
+.experience-line,
+.experience-technologies,
+.position-technologies {
+  font-size: var(--type-lead-size);
+  font-weight: var(--type-lead-weight);
+  line-height: var(--type-lead-line);
+}
+
+.experience-technologies dt {
+  font-weight: var(--type-strong-weight);
+}
+
+/* a length is one value, never broken between its parts: 1y 6m */
+.experience-technologies dd {
+  margin: 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* the way back to every role on a view filtered by a technology, a row under the technologies put forward */
+.experience-all {
+  grid-column: technologies;
+  margin: var(--row) 0 0;
+}
+
+/* a technology the experience names, a link that filters the roles by it (DESIGN.md, Position): its words alone at
+ * rest, the Link's underline under the pointer; in the accent text takes where the page is filtered by it, and
+ * wherever the page names it while the pointer is on one of its links (web/src/controllers/technologies.ts) */
+.technology {
+  color: inherit;
+  text-decoration-line: none;
+}
+
+.technology:hover {
+  text-decoration-line: underline;
+}
+
+.technology[aria-current],
+.technology[data-pointed] {
+  color: var(--accent-text);
+}
+
+/* a row of the experience's grid, a role or a row of its end, a quiet hairline over each that follows another */
+.experience-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+}
+
+.experience-row + .experience-row {
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+/* a row's name in the heading's style: a role's company, a row of the end's name */
+.experience-heading {
+  margin: 0;
+  font-size: var(--type-heading-size);
+  font-weight: var(--type-heading-weight);
+  line-height: var(--type-heading-line);
+}
+
+/* a role (DESIGN.md, Position): its dates muted, on the company's line; the title under the company muted, its points a
+ * row under them; what it worked with in the technologies' column, a technology a line in the lead's style, top level
+ * with the company */
+.position {
+  position: relative;
+  padding-block: var(--row) var(--row-2);
+}
+
+.position-when {
+  grid-column: when;
+  margin: 0;
+  color: var(--muted);
+  line-height: var(--type-heading-line);
+}
+
+/* the dates of what still goes on, bold in the text's colour */
+.position-now .position-when {
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+}
+
+.position-body {
+  grid-column: positions;
+  min-width: 0;
+}
+
+.position-body > * {
+  margin: 0;
+}
+
+.position-title {
+  color: var(--muted);
+}
+
+.position-body .points {
+  margin-top: var(--row);
+}
+
+.position-technologies {
+  grid-column: technologies;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* the dot that joins the technologies on a phone's one line */
+.position-joint {
+  display: none;
+}
+
+/* the career line down the gutter beside each role (DESIGN.md, Position), as tall as its row and over the hairline
+ * above it, so the bars meet as one: in the caption's size, as thick as the line's span, three of its cells out from
+ * the content, in the edge's colour, the role still held in the accent */
+.position::before {
+  position: absolute;
+  inset-block: calc(-1 * var(--hairline)) 0;
+  left: calc(-1 * var(--cell-3));
+  width: var(--career-span);
+  background: var(--edge);
+  font-size: var(--type-caption-size);
+  content: "";
+}
+
+.position-now::before {
+  background: var(--accent);
+}
+
+/* a role a view filtered by a technology leaves out (DESIGN.md, Position): each part that sets a colour of its own
+ * drawn in the edge's, the words of its points and of its description by the body's, and its results with no tint; its
+ * fold where the fold is drawn; a technology under the pointer keeps its mark, and the bar on the career line stays */
+.position-out .position-body,
+.position-out .position-when,
+.position-out .position-title,
+.position-out .point-mark,
+.position-out .gap,
+.position-out .position-technologies,
+.position-out .technology:not([data-pointed]) {
+  color: var(--edge);
+}
+
+.position-out mark {
+  background: none;
+}
+
+/* the line that folds a role's description away (DESIGN.md, Position), half a row under its points, in their grid: its
+ * mark bold in the accent where a point has its dash, its words bold, underlined as a link is, the underline the
+ * accent's under the pointer; each mark and words shown in the state they name */
+.fold {
+  margin-top: var(--row-half);
+}
+
+.fold-line {
+  display: block;
+  width: fit-content;
+  padding-left: var(--cell-3);
+  list-style: none;
+  cursor: pointer;
+  font-weight: var(--type-strong-weight);
+  text-indent: calc(-1 * var(--cell-3));
+}
+
+/* the marker an older Safari draws beside the summary whatever its display, which would stand beside the + */
+.fold-line::-webkit-details-marker {
+  display: none;
+}
+
+.fold-mark {
+  display: inline-block;
+  width: var(--cell-3);
+  color: var(--accent);
+  text-indent: 0;
+}
+
+.position-out .fold-mark {
+  color: var(--edge);
+}
+
+.fold:not([open]) .fold-open,
+.fold[open] .fold-shut {
+  display: none;
+}
+
+/* the description, open: a row under its line, from the points' text, its paragraphs a row apart in the reading face,
+ * held to the reading column */
+.fold-body {
+  display: grid;
+  row-gap: var(--row);
+  max-width: var(--column);
+  padding: var(--row) 0 0 var(--cell-3);
+  font-family: var(--reading-face);
+  font-size: var(--type-reading-size);
+  font-weight: var(--type-reading-weight);
+  line-height: var(--type-reading-line);
+}
+
+.fold-body > * {
+  margin: 0;
+}
+
+/* a row of where the experience's reader goes next (DESIGN.md, ExperienceEnd), two rows of air above and below */
+.experience-end {
+  padding-block: var(--row-2);
+}
+
+/* a row's name in the dates' column, the way to more half a row under it */
+.end-name {
+  display: grid;
+  grid-column: when;
+  justify-items: start;
+  row-gap: var(--row-half);
+}
+
+.end-more {
+  margin: 0;
+}
+
+/* the mail and the profiles a row under it in the positions' column; the button level with the mail */
+.end-contact {
+  display: grid;
+  grid-column: positions;
+  justify-items: start;
+  row-gap: var(--row);
+}
+
+.end-write {
+  grid-column: technologies;
+  justify-self: start;
+}
+
+/* the panes and the tiles across both columns, as many in a row as the grid of tiles below sets */
+.end-panes,
+.end-posts {
+  grid-column: positions-start / technologies-end;
+}
+
+/* the line over the latest posts, muted, a row over their tiles */
+.end-line {
+  max-width: var(--measure);
+  margin: 0 0 var(--row);
+  color: var(--muted);
+}
+
+/* on a phone the experience is one column, its three columns named on it: the line, then the technologies put forward;
+ * each role's dates, its company, its title, the technologies it worked with on one line, a dot between two, its
+ * points and the fold, half a row apart, the bar thinner in the narrow gutter */
+@media (width < 53.75rem) {
+  .experience {
+    grid-template-columns:
+      [when-start positions-start technologies-start] minmax(0, 1fr)
+      [when-end positions-end technologies-end];
+  }
+
+  .experience-head {
+    row-gap: var(--row);
+    padding-bottom: var(--row);
+  }
+
+  /* the head's row gap stands the way back a row under the technologies */
+  .experience-all {
+    margin-top: 0;
+  }
+
+  .experience-line {
+    font-size: var(--type-lead-phone-size);
+    font-weight: var(--type-lead-phone-weight);
+    line-height: var(--type-lead-phone-line);
+  }
+
+  .experience-technologies,
+  .position-technologies {
+    font-size: var(--type-body-size);
+    font-weight: var(--type-body-weight);
+    line-height: var(--type-body-line);
+  }
+
+  .position {
+    row-gap: var(--row-half);
+    padding-block: var(--row);
+  }
+
+  .position-when {
+    line-height: var(--type-body-line);
+  }
+
+  .position-body {
+    display: contents;
+  }
+
+  .position-company {
+    order: 1;
+  }
+
+  .position-title {
+    order: 2;
+  }
+
+  .position-technologies {
+    display: flex;
+    flex-wrap: wrap;
+    order: 3;
+    column-gap: var(--cell);
+  }
+
+  .position-joint {
+    display: inline;
+  }
+
+  .position-body .points {
+    order: 4;
+    margin-top: 0;
+  }
+
+  .fold {
+    order: 5;
+    margin-top: 0;
+  }
+
+  .position::before {
+    left: calc(-1 * var(--cell));
+    width: var(--span-thin);
+  }
+
+  /* each row of the end its name over its parts, a row apart */
+  .experience-end {
+    row-gap: var(--row);
+    padding-block: var(--row);
+  }
+}

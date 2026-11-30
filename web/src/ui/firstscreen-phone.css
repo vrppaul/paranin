@@ -1,0 +1,55 @@
+/* below the wide screen's width the brief narrows, so the name keeps its room */
+@media (width < 80rem) {
+  .brief {
+    width: var(--brief-mid);
+  }
+}
+
+/* on a phone the brief stands under the name's column, as wide as the page, the mail and the lead are smaller, and
+ * the career is a list */
+@media (width < 53.75rem) {
+  .first-screen {
+    gap: var(--row-2);
+    padding-block: var(--row-2);
+  }
+
+  .introduction {
+    flex-direction: column;
+    row-gap: var(--row-half);
+    align-items: stretch;
+  }
+
+  /* a phone's gutter leaves the crosses no room outside the content */
+  .career-line,
+  .career-ends,
+  .cross {
+    display: none;
+  }
+
+  .career-list {
+    display: grid;
+    gap: var(--row-half) var(--cell);
+  }
+
+  .lead,
+  .page-line {
+    font-size: var(--type-lead-phone-size);
+    font-weight: var(--type-lead-phone-weight);
+    line-height: var(--type-lead-phone-line);
+  }
+
+  .lead {
+    margin-top: var(--row);
+  }
+
+  .brief {
+    width: auto;
+    padding-top: var(--row);
+  }
+
+  .mail-heading {
+    font-size: var(--type-mail-phone-size);
+    font-weight: var(--type-mail-phone-weight);
+    line-height: var(--type-mail-phone-line);
+  }
+}

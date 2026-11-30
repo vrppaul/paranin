@@ -1,0 +1,39 @@
+/* a button (DESIGN.md, Button): a regular control, its words strong, in a hairline its kind colours, none of its own
+ * where the kind leaves it so */
+.button {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control);
+  padding: 0 var(--cell-2);
+  border: var(--hairline) solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--type-strong-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-strong-line);
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick);
+}
+
+.button[hidden] {
+  display: none;
+}
+
+/* the primary button: filled in the accent, under its hairline too; under the pointer it turns the host's colour,
+ * pressed the text's, its words then the page's ground */
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-primary:hover {
+  background: var(--host);
+  color: var(--background);
+}
+
+.button-primary:active {
+  background: var(--text);
+  color: var(--background);
+}

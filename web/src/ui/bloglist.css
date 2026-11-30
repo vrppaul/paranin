@@ -1,0 +1,49 @@
+/* the blog's list (DESIGN.md, Layout): one grid of two columns, the groups' names and the tiles; the head's letters
+ * stand in the first, what the blog is beside them, and each group takes both columns as its own (subgrid), so its
+ * name stays in sight only while its own tiles scroll, and the next group's name takes its place */
+.blog {
+  display: grid;
+  grid-template-columns: var(--group-name) minmax(0, 1fr);
+  column-gap: var(--row-3);
+  padding-block: var(--row-4);
+}
+
+/* its head (DESIGN.md, BlogHead): the blog's name in block letters in the names' column, its line in the lead's style
+ * beside them, and under it the word before the Switch, the Switch and the tags, on one line that wraps */
+.blog-head {
+  display: contents;
+}
+
+.blog-head h1 {
+  margin: 0;
+}
+
+.blog-about {
+  display: grid;
+  align-content: start;
+  gap: var(--row);
+}
+
+.blog-about .lead {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.blog-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--row-half) var(--cell-2);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.blog-by {
+  color: var(--muted);
+}
+
+.blog-ways .tags {
+  gap: var(--nudge) var(--cell-2);
+  margin-left: var(--cell-3);
+}

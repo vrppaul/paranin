@@ -1,0 +1,280 @@
+/* a project's page (DESIGN.md, Layout): one grid from its head to its foot, its text's column, the main thing, three
+ * rows of air, then its side's, what adds to the text; its blocks after the head across both */
+.project {
+  display: grid;
+  grid-template-columns: minmax(0, var(--project-text)) minmax(0, var(--project-side));
+  column-gap: var(--row-3);
+}
+
+/* a project's section (DESIGN.md, ProjectSection) on the project's grid: its title on a row of its own across it, a
+ * row over its words, which stand in the text's column a row apart, held to the reading column; beside them, in the
+ * side's column, what adds to the section, its top level with theirs, held in sight while they scroll past until the
+ * section ends. A section with nothing to add leaves the side's column empty */
+.project-sections {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-top: var(--row-2);
+}
+
+:is(.project-sections, .project-reference) > section {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* the details a user looks up, after the story: under a quiet rule across the project's grid, each a section as the
+ * story's, two rows apart, its title in the heading's style, the page's own */
+.project-reference {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  padding-top: var(--row-2);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.project-reference > * + * {
+  margin-top: var(--row-2);
+}
+
+.section-words {
+  display: grid;
+  grid-column: 1;
+  row-gap: var(--row);
+}
+
+.section-words > * {
+  max-width: var(--column);
+  margin: 0;
+}
+
+.section-side {
+  position: sticky;
+  top: var(--row);
+  display: grid;
+  grid-row: 2;
+  grid-column: 2;
+  row-gap: var(--row);
+  align-self: start;
+}
+
+/* a clip (DESIGN.md, Clip): the recording as wide as the side's column, framed in a quiet hairline; under it the way
+ * to play it, bold, its mark in the accent, and its length muted, then what it shows, small and muted */
+.clip {
+  display: grid;
+  gap: var(--row-half);
+  margin: 0;
+}
+
+.clip-recording {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--hairline) solid var(--quiet);
+}
+
+.clip-about {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--cell-2);
+  align-items: baseline;
+}
+
+.clip-play {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+  cursor: pointer;
+}
+
+.clip-mark {
+  color: var(--accent);
+}
+
+/* the word plays as a Link reads (DESIGN.md, States and Link): under the pointer its underline the accent, thicker;
+ * a link has no pressed look of its own, so neither has the word */
+.clip-word {
+  text-decoration: underline transparent;
+  text-underline-offset: var(--nudge);
+  transition: text-decoration-color var(--quick);
+}
+
+.clip-play:hover .clip-word {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: var(--underline-hover);
+}
+
+.clip-length {
+  color: var(--muted);
+}
+
+.clip-shows {
+  width: 100%;
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+:is(.project-sections, .project-reference) > section > h2 {
+  grid-column: 1 / -1;
+}
+
+.project-sections > section > h2 {
+  font-size: var(--type-section-title-size);
+  font-weight: var(--type-section-title-weight);
+  line-height: var(--type-section-title-line);
+}
+
+/* its head (DESIGN.md, ProjectHead): the name on a row of its own, no wider than the text's column; two rows under
+ * it, level with each other, the tagline and the description in the text's column and what gets the project and
+ * what tells about it in the side's; the crosses at its corners, as round the résumé's first screen, and four rows
+ * from its last line to the first section's title, the blocks' first two of them */
+.project-head {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--row-2);
+  align-items: start;
+  padding-block: var(--row-4) var(--row-2);
+}
+
+.project-head > h1 {
+  grid-column: 1;
+  margin: 0;
+}
+
+.project-intro {
+  display: grid;
+  grid-column: 1;
+  gap: var(--row);
+}
+
+.project-intro > *,
+.project-note {
+  margin: 0;
+}
+
+/* the description under the tagline, a page's line, says less, held to prose's measure as the line is */
+.project-lead {
+  max-width: var(--measure);
+  color: var(--muted);
+}
+
+/* the side: what gets the project, its repository and each way to install it a row apart, a command as wide as its
+ * words, then, under a quiet rule, the facts that tell about it */
+.project-side {
+  display: grid;
+  grid-column: 2;
+  gap: var(--row);
+}
+
+.project-gets {
+  display: grid;
+  gap: var(--row);
+  justify-items: start;
+}
+
+/* a part of what tells about a project, a name or a link, or of the author's title, stands whole, so its line breaks
+ * after a dot alone, never at a hyphen or a space; one wider than the line breaks inside itself rather than run past
+ * it, and holds no column wider */
+.whole-part {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* where a project's code lives (DESIGN.md, Repository), in the Mail's colours, bold at the text's size, underlined as
+ * any link: the host and the slashes faint at the body's weight, the owner in the accent small text takes, the name in
+ * the host's colour. Each part stands whole, so a line breaks after a slash alone, never at a hyphen */
+.repository {
+  font-weight: var(--type-strong-weight);
+}
+
+.repository > span {
+  white-space: nowrap;
+}
+
+.repository-host,
+.repository-mark {
+  color: var(--faint);
+  font-weight: var(--type-body-weight);
+}
+
+.repository-owner {
+  color: var(--accent-text);
+}
+
+.repository-name {
+  color: var(--host);
+}
+
+/* where a project's reader goes next (DESIGN.md, ProjectEnd): under a quiet rule across the grid, in the text's column
+ * the heading over the other projects, the way to them all beside it, then their panes; in the side's the mail level
+ * with the heading, a nudge down as the approved canvas sets it, and the button level with the panes' top */
+.project-end {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  row-gap: var(--row);
+  align-items: start;
+  padding-block: var(--row-2) var(--row-4);
+  border-top: var(--hairline) solid var(--quiet);
+}
+
+.project-end > :is(.panes-heading, .tile-grid) {
+  grid-column: 1;
+}
+
+.project-end > .mail {
+  grid-row: 1;
+  grid-column: 2;
+  margin-top: var(--nudge);
+}
+
+.project-end > .button-primary {
+  grid-row: 2;
+  grid-column: 2;
+  justify-self: start;
+}
+
+/* on a phone one column: the name, the tagline and the description, then the side's two groups; a section's title,
+ * its words, then its side; at the end the panes one under another, then the mail and the button */
+@media (width < 53.75rem) {
+  .project {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-head {
+    padding-block: var(--row-2) var(--row);
+  }
+
+  .project-head > h1,
+  .project-intro,
+  .project-side {
+    grid-column: 1;
+  }
+
+  .section-side {
+    position: static;
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .project-end {
+    padding-block: var(--row) var(--row-2);
+  }
+
+  .project-end > .mail,
+  .project-end > .button-primary {
+    grid-row: auto;
+    grid-column: 1;
+  }
+
+  .project-end > .mail {
+    margin-top: var(--row);
+  }
+}

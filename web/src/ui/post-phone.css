@@ -1,0 +1,113 @@
+/* on a phone the post is one column, the numbers in a narrow margin: the head's facts under its lead, a quiet hairline
+ * under the head, the title smaller; no note stands beside the text, and the sources stand at its end, under a quiet
+ * hairline, in the small style */
+@media (width < 53.75rem) {
+  .post {
+    grid-template-columns:
+      [rail-start rail-end number-start] var(--cell-3) [number-end] var(--cell) [text-start aside-start] minmax(0, 1fr)
+      [text-end aside-end];
+  }
+
+  .post-head {
+    row-gap: var(--row);
+    padding-block: var(--row-2);
+    margin-bottom: var(--row);
+    border-bottom: var(--hairline) solid var(--quiet);
+  }
+
+  .post-intro,
+  .post-facts {
+    grid-column: 1 / -1;
+  }
+
+  .post-facts {
+    padding-top: 0;
+  }
+
+  .post-title {
+    font-size: var(--type-title-text-phone-size);
+    font-weight: var(--type-title-text-phone-weight);
+    line-height: var(--type-title-text-phone-line);
+  }
+
+  .post-intro .lead {
+    margin-top: var(--row-half);
+  }
+
+  .article .notes {
+    display: none;
+  }
+
+  .article .sources-end {
+    display: block;
+    padding-top: var(--row-half);
+    border-top: var(--hairline) solid var(--quiet);
+  }
+
+  .sources-end .note {
+    padding-top: 0;
+    border-top: 0;
+    font-size: var(--type-small-size);
+    font-weight: var(--type-small-weight);
+    line-height: var(--type-small-line);
+  }
+
+  /* the foot across the whole width, its panes one under the other, sharing the line between them: the side after
+   * first where it leads somewhere, the side that leads nowhere always last, the line drawn by the pane that leads
+   * somewhere */
+  .panes-foot > :is(.panes-heading, .panes, .discussions) {
+    grid-column: 1 / -1;
+  }
+
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* the tiles one under another, the blog's and a project's others, as everything below the phone's width */
+  .tile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pane {
+    padding-inline: var(--cell-2);
+  }
+
+  .pane-after {
+    margin-left: 0;
+  }
+
+  .pane-after:not(.pane-none) {
+    order: -1;
+  }
+
+  .pane-none.pane-after,
+  .panes:has(> .pane-after:not(.pane-none)) > .pane:first-child {
+    margin-top: calc(-1 * var(--hairline));
+  }
+
+  .pane-none.pane-after,
+  .panes:has(> .pane-after:not(.pane-none)) > .pane-none:first-child {
+    border-top-color: transparent;
+  }
+
+  .pane-none.pane-after {
+    border-left-color: var(--quiet-half);
+  }
+
+  /* a pick's window across the screen, as wide as the gutters leave it, a nudge over the foot line, whichever pick
+   * opened it, as a hint stands over it */
+  @supports (anchor-name: --foot) {
+    .pick,
+    .panes-heading .pick,
+    .version-pick + .pick {
+      position-anchor: --foot;
+      position-area: none;
+      inset: auto var(--gutter-phone) auto var(--gutter-phone);
+      bottom: calc(anchor(top) + var(--nudge));
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      margin: 0;
+    }
+  }
+}

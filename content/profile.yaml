@@ -47,10 +47,9 @@ person:
       text: linkedin.com/in/pavel-paranin
 
 summary: >-
-  Backend engineer with 7+ years across Kiwi.com, Twisto, Seznam.cz and applied
-  machine learning. I work mostly in Python and build open-source tools for AI
-  coding agents: an MCP server for semantic code search and a code review tool
-  for Claude Code, Cursor and Codex.
+  Backend engineer, 7+ years in Python, now in payments at Kiwi.com. I lead large
+  projects end to end across teams, from architecture to production monitoring.
+  After work I build open-source tools for AI coding agents.
 
 facts:
   - {label: experience, value: 7+ years}
@@ -67,7 +66,7 @@ facts:
 # points; none, left out; with none written, whole. The site shows every role whole.
 experience:
   line: "[the one thing you want a reader to keep]"
-  put_forward: [Python, Kubernetes, LLM agents, MCP]
+  put_forward: [Python, FastAPI, PostgreSQL, GCP, AI agents]
   roles:
     - company: Kiwi.com
       title: Senior Software Engineer
@@ -100,19 +99,15 @@ experience:
       start: 2022-02
       end: 2023-12
       bullets:
-        - "[What you built in payments, and what it changed]"
-        - "[A second result, with a number]"
+        - Led projects for the risk department from the business's idea to production, delivered on time
+        - Mentored less experienced developers
     - company: Seznam.cz
       title: Backend Developer
       start: 2020-08
       end: 2022-01
       bullets:
-        - Built new services from scratch with business stakeholders, from first idea to production
-        - Migrated services from Python 2 to Python 3, added Kubernetes support, moved legacy databases to new infrastructure
-      description:
-        - "[the context: the team, the product, its scale]"
-        - "[what you built, and how]"
-        - "[what came of it, in numbers]"
+        - Built new services with business stakeholders, from idea to production
+        - Moved services to Python 3 and Kubernetes, and legacy databases to new infrastructure
     - company: Blindspot Solutions
       title: Machine Learning Developer
       cv: heading
@@ -121,10 +116,6 @@ experience:
       bullets:
         - NLP topic extraction with scikit-learn behind a C# / ASP.NET backend; context search in Python
         - "Logistics optimisation: data analysis in Python, solver in Kotlin"
-      description:
-        - "[the context: the team, the product, its scale]"
-        - "[what you built, and how]"
-        - "[what came of it, in numbers]"
     - company: Česká spořitelna
       title: UX Designer
       cv: none
@@ -158,6 +149,7 @@ projects:
         Add inline comments on code changes, text files or conversation
         transcripts, and send structured feedback back to the agent.
       language: Python
+      stack: [FastAPI, Svelte, tree-sitter]
       repo: https://github.com/vrppaul/claude-review
       install:
         command: npx skills add vrppaul/claude-review -g -y
@@ -176,18 +168,18 @@ projects:
     - slug: semantic-code-mcp
       name: semantic-code-mcp
       level: featured
-      tagline: Semantic code search for Claude Code.
+      tagline: Code search for Claude Code.
       description: >-
-        An MCP server that indexes a codebase with embeddings and returns ranked
-        results by meaning, instead of iterative grep and glob.
+        An MCP server that indexes a codebase's words in seconds and returns ranked
+        functions, classes and sections, instead of iterative grep and glob.
       language: Python
-      stack: [tree-sitter, sentence-transformers, LanceDB]
+      stack: [MCP, tree-sitter, SQLite]
       repo: https://github.com/vrppaul/semantic-code-mcp
       install:
         command: claude mcp add --scope user semantic-code -- uvx semantic-code-mcp
         alternatives:
-          - note: On Linux, the CPU-only torch build
-            command: uvx --index pytorch-cpu=https://download.pytorch.org/whl/cpu semantic-code-mcp
+          - note: In Claude Code, as a plugin with the skill that tells the agent how to search
+            command: /plugin install semantic-code --marketplace vrppaul/semantic-code-mcp
       release:
         latest: https://github.com/vrppaul/semantic-code-mcp/releases/latest
         changelog: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/CHANGELOG.md
@@ -196,10 +188,30 @@ projects:
         - title: How it works
           paragraphs:
             - "tree-sitter splits source files into functions, classes, methods, structs, traits and markdown sections."
-            - "sentence-transformers encodes each chunk with all-MiniLM-L6-v2, and LanceDB stores the vectors. LanceDB is embedded, like SQLite, so there is no server to run."
-            - "Search combines semantic and keyword matching and boosts recent code. The first search indexes the project on its own."
-            - "Indexing is incremental, by file modification time, and finds files with git ls-files. The embedding model loads on the first query."
+            - "SQLite keeps the chunks and a full-text index of their words. A search ranks them by BM25, a definition first when the query names it."
+            - "Indexing is incremental, by each file's modification time and size, and between searches the system's own file watcher says what changed. In a git repository, git lists the files."
+            - "A setting adds a search by meaning: onnxruntime embeds each chunk with all-MiniLM-L6-v2, and each search fuses meaning and words by rank. Agents measured with and without it found no gain."
             - "Three MCP tools: search_code, index_codebase and index_status."
+    - slug: livereel
+      name: livereel
+      level: featured
+      tagline: Film your live web app as a directed short.
+      description: >-
+        A camera, a light, a cursor and captions over the real page, shot frame by
+        frame on the film's own clock. An agent writes the film: livereel comes with
+        a skill that teaches Claude Code to direct one.
+      language: TypeScript
+      stack: [Playwright, three.js, ffmpeg]
+      repo: https://github.com/vrppaul/livereel
+      install:
+        command: npm i -D livereel
+        alternatives:
+          - note: The skill that teaches an agent to direct a film
+            command: npx skills add vrppaul/livereel
+      release:
+        latest: https://github.com/vrppaul/livereel/releases/latest
+        changelog: https://github.com/vrppaul/livereel/blob/HEAD/CHANGELOG.md
+      licence: MIT
     - slug: paranin
       name: paranin
       level: featured
@@ -209,6 +221,13 @@ projects:
       repo: https://github.com/vrppaul/paranin
       install:
         command: ssh paran.in
+    - slug: crypto-tools
+      name: crypto market maker and launchpad
+      level: told
+      tagline: Built for clients from the MVP, then led their team.
+      description: A market maker that trades crypto tokens on decentralised and centralised exchanges, and a launchpad where crypto projects find their first backers.
+      language: Python
+      stack: [Django, PostgreSQL, Celery, Web3.py]
     - slug: water-tracker
       name: water-tracker
       level: told
@@ -220,28 +239,35 @@ projects:
 skill_groups:
   - title: Languages
     skills:
-      - {name: Python, duration: 7y, sources: [Kiwi.com, Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
+      - {name: Python, duration: 7y, sources: [Kiwi.com, Twisto, crypto-tools, Blindspot Solutions, Seznam.cz, claude-review, semantic-code-mcp]}
       - {name: Kotlin, duration: 1y 7m, sources: [Blindspot Solutions]}
       - {name: Rust, duration: side, sources: [graph-rs]}
       - {name: SQL, duration: side, sources: [water-tracker]}
       - {name: Go, duration: learning, sources: [paranin, study lab], learning: true}
   - title: Backend
     skills:
-      - {name: Kubernetes, duration: 1y 6m, sources: [Seznam.cz]}
+      - {name: Kubernetes, duration: 1y 6m, sources: [Twisto, Seznam.cz]}
+      - {name: Django, duration: "[how long]", sources: [Twisto, crypto-tools]}
+      - {name: GraphQL, duration: "[how long]", sources: [Twisto]}
+      - {name: Kafka, duration: "[how long]", sources: [Twisto]}
+      - {name: Datadog, duration: "[how long]", sources: [Twisto]}
+      - {name: Elasticsearch, duration: "[how long]", sources: [Twisto, Seznam.cz]}
       - {name: FastAPI, duration: "[how long]", sources: [Kiwi.com]}
       - {name: asyncio, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: PostgreSQL, duration: "[how long]", sources: [Kiwi.com, water-tracker]}
+      - {name: PostgreSQL, duration: "[how long]", sources: [Kiwi.com, Twisto, crypto-tools, water-tracker]}
       - {name: Redis, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: GCP, duration: "[how long]", sources: [Kiwi.com]}
       - {name: BigQuery, duration: "[how long]", sources: [Kiwi.com]}
       - {name: Pub/Sub, duration: "[how long]", sources: [Kiwi.com]}
-      - {name: Celery, duration: "[how long]", sources: [Kiwi.com]}
+      - {name: Celery, duration: "[how long]", sources: [Kiwi.com, Twisto, crypto-tools]}
+      - {name: Web3.py, duration: "[how long]", sources: [crypto-tools]}
       - {name: Event sourcing, duration: "[how long]", sources: [Kiwi.com]}
       - {name: DDD, duration: "[how long]", sources: [Kiwi.com]}
       - {name: Docker, duration: side, sources: [padel-bot]}
   - title: AI and ML
     skills:
       - {name: MCP, duration: 1y, sources: [semantic-code-mcp]}
-      - {name: LLM agents, duration: 1y, sources: [claude-review, semantic-code-mcp]}
+      - {name: AI agents, duration: 1y, sources: [Kiwi.com, claude-review, semantic-code-mcp]}
       - {name: Embeddings and vector search, duration: 1y, sources: [semantic-code-mcp]}
       - {name: scikit-learn, duration: 1y 7m, sources: [Blindspot Solutions]}
   - title: Design

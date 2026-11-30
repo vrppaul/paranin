@@ -183,7 +183,7 @@ func experiencePhrases(phrases []string, experience Experience) []string {
 func entryPhrases(phrases []string, entry Entry) []string {
 	// a period's start is a known month, each face's to write
 	phrases = monthPhrase(phrases, entry.Period.End)
-	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.TechnologyNames().Spans())
+	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), TechnologyParts(entry.Technologies).Spans())
 	phrases = pointPhrases(phrases, entry.Points)
 	for _, paragraph := range entry.Description {
 		phrases = spanPhrases(phrases, paragraph.Spans)

@@ -719,7 +719,8 @@ A role on the experience tab as a row of its page's grid, each row set apart by 
   place: every role stands where the first screen says he lives.
 - In the technologies' column, its top level with the company, what the role worked with, in `lead`: one line of names
   joined by commas, `Python, FastAPI, asyncio`, breaking only between two names, each name whole and the comma outside
-  its link (owner, 2026-11-30); where the profile names none, the gap still to fill.
+  its link (owner, 2026-11-30). Where the profile names none the column stays empty, on every face (owner,
+  2026-11-30).
 - Where the author wrote the role's long description, a line under the points in the points' own grid: `+` bold in
   `accent` where a point has its dash, then `read more about my Kiwi.com experience`, bold, underlined as a Link, its
   underline `accent` under the pointer. Pressed, the `+` turns `−`, the words `hide`, and the description stands under

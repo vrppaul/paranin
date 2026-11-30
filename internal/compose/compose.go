@@ -280,7 +280,7 @@ func roleEntry(role content.Role, groups []content.SkillGroup, siteWords words.W
 		Period:       periodOf(role.Start, role.End, siteWords),
 		Title:        markedSpans(role.Company),
 		Subtitle:     markedSpans(role.Title),
-		Technologies: roleTechnologiesOf(technologiesOf(role.Company, groups, tab), siteWords),
+		Technologies: technologiesOf(role.Company, groups, tab),
 		Points:       points(role.Bullets),
 		Description:  paragraphs(role.Description),
 		FilteredOut:  false,
@@ -342,15 +342,6 @@ func technologiesOf(company string, groups []content.SkillGroup, tab document.Pa
 	return technologies
 }
 
-// roleTechnologiesOf are what a role worked with: the technologies named, or, where none is, the site's gap still to
-// fill, which naming one in a skill's sources fills.
-func roleTechnologiesOf(named []document.Technology, siteWords words.Words) document.RoleTechnologies {
-	if len(named) == 0 {
-		return document.TechnologiesToFill{Gap: document.Gap{Text: siteWords.TechnologiesToFill}}
-	}
-	return document.NamedTechnologies{List: named}
-}
-
 // technologyOf is a technology by its name, leading to the experience's tab filtered by it, by its name's slug.
 func technologyOf(name string, tab document.Page) document.Technology {
 	return document.Technology{Name: name, View: tab.FilteredBy(document.SlugOf(name)), Current: false}
@@ -361,7 +352,7 @@ func technologyOf(name string, tab document.Page) document.Technology {
 func putForward(names []string, roles []document.Entry) []document.Technology {
 	named := map[string]document.Technology{}
 	for _, role := range roles {
-		for _, technology := range role.Named() {
+		for _, technology := range role.Technologies {
 			named[technology.Name] = technology
 		}
 	}

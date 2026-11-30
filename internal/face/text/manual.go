@@ -467,7 +467,7 @@ func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, fieldWords(periodText(entry.Period)))
 	inner := indent + sectionIndent
-	lines = append(lines, paragraph(inner, 0, writer.partWords(entry.TechnologyNames()))...)
+	lines = append(lines, paragraph(inner, 0, writer.partWords(document.TechnologyParts(entry.Technologies)))...)
 	lines = append(lines, writer.bullets(inner, entry.Points)...)
 	for _, passage := range entry.Description {
 		lines = append(append(lines, ""), paragraph(inner, 0, writer.words(passage.Spans))...)

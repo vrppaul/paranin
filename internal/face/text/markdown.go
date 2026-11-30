@@ -438,7 +438,7 @@ func (writer markdownWriter) experience(chunks []string, experience document.Exp
 func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth int) []string {
 	chunks = appendChunk(chunks, heading(depth, joined(dash, writer.spans(entry.Title), writer.spans(entry.Subtitle))))
 	chunks = appendLine(chunks, writer.text(periodText(entry.Period)))
-	chunks = appendChunk(appendLine(chunks, writer.parts(entry.TechnologyNames())), writer.points(entry.Points))
+	chunks = appendChunk(appendLine(chunks, writer.parts(document.TechnologyParts(entry.Technologies))), writer.points(entry.Points))
 	for _, passage := range entry.Description {
 		chunks = appendLine(chunks, writer.spans(passage.Spans))
 	}

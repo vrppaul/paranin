@@ -860,8 +860,8 @@ templ technologyLink(technology document.Technology) {
 // position is a role as a row of the experience's grid (DESIGN.md, Position), marked where a view of the experience
 // filters it out: its dates, marked where it still goes on; its company as its heading, its title, its points and the
 // fold of its description; then what it worked with, one line of technologies, each a link to the experience filtered
-// by it with a comma outside the link after it but the last, or the gap still to fill. The bar on its side is the
-// stylesheet's.
+// by it with a comma outside the link after it but the last, its cell empty where the role names none. The bar on its
+// side is the stylesheet's.
 templ (writer PageWriter) position(role document.Entry, depth int) {
 	<article class={ "experience-row", "position", templ.KV("position-now", role.Period.GoesOn()), templ.KV("position-out", role.FilteredOut) }>
 		<p class="position-when">
@@ -883,25 +883,18 @@ templ (writer PageWriter) position(role document.Entry, depth int) {
 				@writer.fold(role)
 			}
 		</div>
-		switch technologies := role.Technologies.(type) {
-			case document.NamedTechnologies:
-				<ul class="position-technologies">
-					for index, technology := range technologies.List {
-						<li>
-							@technologyLink(technology)
-							if index < len(technologies.List)-1 {
-								<span aria-hidden="true">{ technologyEnd }</span>
-								@text(wordSpace)
-							}
-						</li>
-					}
-				</ul>
-			case document.TechnologiesToFill:
-				<ul class="position-technologies">
+		if len(role.Technologies) > 0 {
+			<ul class="position-technologies">
+				for index, technology := range role.Technologies {
 					<li>
-						@writer.span(technologies.Gap)
+						@technologyLink(technology)
+						if index < len(role.Technologies)-1 {
+							<span aria-hidden="true">{ technologyEnd }</span>
+							@text(wordSpace)
+						}
 					</li>
-				</ul>
+				}
+			</ul>
 		}
 	</article>
 }

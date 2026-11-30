@@ -175,20 +175,20 @@ func TestEachRoleKeepsItsPeriod(test *testing.T) {
 }
 
 // A role's technologies are the skills whose sources name its company, in the profile's order of groups and skills,
-// a skill still being learnt among them, each leading to the experience's tab filtered by its slug; where no skill's
-// sources name it, the site's gap still to fill.
+// a skill still being learnt among them, each leading to the experience's tab filtered by its slug; none where no
+// skill's sources name it.
 func TestARolesTechnologiesAreTheSkillsItsCompanyIsASourceOf(test *testing.T) {
 	_, sections := document.SectionsOf(Resume(fixtures.LoadedContent(test), nil, nil).Blocks)
-	got := map[string]document.RoleTechnologies{}
+	got := map[string][]document.Technology{}
 	for _, role := range document.BriefOf(sections).Roles {
 		got[document.PlainText(role.Title)] = role.Technologies
 	}
-	want := map[string]document.RoleTechnologies{
-		"Northwind": document.NamedTechnologies{List: []document.Technology{
+	want := map[string][]document.Technology{
+		"Northwind": {
 			experienceTechnology("Go", "go"), experienceTechnology("Shell scripts for the build machines", "shell-scripts-for-the-build-machines"),
 			experienceTechnology("Docker", "docker"),
-		}},
-		"Southwind": document.TechnologiesToFill{Gap: document.Gap{Text: "[technologies]"}},
+		},
+		"Southwind": {},
 	}
 	if !reflect.DeepEqual(got, want) {
 		test.Errorf("technologies by company = %+v, want %+v", got, want)

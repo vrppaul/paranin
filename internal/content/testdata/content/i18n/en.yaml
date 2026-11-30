@@ -20,7 +20,6 @@ end_projects: projects
 end_blog_line: "[what the writer learns, in the blog]"
 contact: contact
 present: present
-technologies_to_fill: "[technologies]"
 all_roles: show all roles
 resume: Résumé
 dark_theme: Dark theme

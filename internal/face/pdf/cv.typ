@@ -214,7 +214,7 @@
       list(..role.points.map(runs))
     }
   },
-  side({ v(under-title); comma-line(role.technologies.map(runs)) }),
+  side({ v(under-title); comma-line(role.technologies) }),
 ))
 
 // The hairline between two roles, held to the role after it so it never ends a page

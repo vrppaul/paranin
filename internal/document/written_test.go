@@ -8,7 +8,7 @@ import (
 
 // A document as a reader of the finished work sees it leaves out a fact or a point that holds nothing but gaps still
 // to fill, and a list of facts or of points left with none; a gap among written words stays, and so does every other
-// part only a gap, a line, a role's technologies, a paragraph of its description, which a face shows as a gap.
+// part only a gap, a line, a paragraph of a role's description, which a face shows as a gap.
 func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	later := Fact{Label: "looking for", Value: []Span{Gap{Text: "[later]"}}}
 	where := Fact{Label: "where", Value: []Span{Text{Text: "Prague · "}, Gap{Text: "[remote?]"}}}
@@ -49,11 +49,6 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 			name:  "a paragraph of a description only a gap, which stays",
 			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{gapParagraph, writtenParagraph}}),
 			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: nil, Points: nil, Description: []Paragraph{gapParagraph, writtenParagraph}})},
-		},
-		{
-			name:  "a role's technologies only a gap, which stay",
-			block: rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: TechnologiesToFill{Gap: Gap{Text: "[technologies]"}}, Points: nil, Description: nil}),
-			want:  []Block{rolesAlone(Entry{Period: Period{Start: KnownMonth{Start: time.Time{}}, End: nil}, Title: nil, Subtitle: nil, Technologies: TechnologiesToFill{Gap: Gap{Text: "[technologies]"}}, Points: nil, Description: nil})},
 		},
 		{
 			name:  "the projects' line only a gap, which stays",

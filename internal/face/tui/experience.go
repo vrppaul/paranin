@@ -260,19 +260,13 @@ func (layout layout) technologiesInColumn(role document.Entry) []line {
 }
 
 // roleTechnologies are what a role worked with, each technology its name's words, a link to the experience filtered by
-// it; the gap still to fill where the profile names none.
+// it; none where the profile names none.
 func (layout layout) roleTechnologies(role document.Entry) [][]word {
-	switch technologies := role.Technologies.(type) {
-	case document.NamedTechnologies:
-		named := make([][]word, 0, len(technologies.List))
-		for _, technology := range technologies.List {
-			named = append(named, layout.technologyWords(technology, kindText, kindFilter))
-		}
-		return named
-	case document.TechnologiesToFill:
-		return [][]word{{wordOf(technologies.Gap.Text, kindFaint)}}
+	named := make([][]word, 0, len(role.Technologies))
+	for _, technology := range role.Technologies {
+		named = append(named, layout.technologyWords(technology, kindText, kindFilter))
 	}
-	return nil
+	return named
 }
 
 // technologyWords are a technology's name as words of a kind, a link to the experience filtered by it, in the head and

@@ -1108,7 +1108,7 @@ func handModel(test *testing.T, width, height int, documents ...document.Documen
 func foldAloneResume(test *testing.T, line string) Model {
 	role := document.Entry{
 		Period: document.Period{Start: knownMonth(2023, time.April), End: document.CurrentMonth{Text: "present"}}, Title: textOf("Northwind"), Subtitle: textOf("Engineer"),
-		Technologies: document.NamedTechnologies{List: nil},
+		Technologies: nil,
 		Points:       []document.Point{{Spans: textOf("One")}, {Spans: textOf("Two")}, {Spans: textOf("Three")}},
 		Description:  []document.Paragraph{{Spans: textOf("What came of it")}}, FilteredOut: false,
 	}

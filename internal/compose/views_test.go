@@ -127,7 +127,7 @@ func filteringOf(test *testing.T, tab document.Document) filtering {
 	experience := as[document.Experience](test, tab.Blocks[0])
 	roles := []markedRole{}
 	for _, role := range experience.Roles {
-		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Named())})
+		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Technologies)})
 	}
 	return filtering{head: markedTechnologies(experience.Head.Technologies), roles: roles, allRoles: experience.Head.AllRoles != nil && experience.Head.AllRoles.Target == experienceTab()}
 }

@@ -59,13 +59,13 @@ type Side struct {
 }
 
 // Role is a role the CV holds: its company, its dates, its title, its points, none where it stands by its heading
-// alone, and what it worked with, as its parts.
+// alone, and what it worked with, by name, none where the profile names none.
 type Role struct {
-	Company      []Run   `json:"company"`
-	Dates        string  `json:"dates"`
-	Title        []Run   `json:"title"`
-	Points       [][]Run `json:"points"`
-	Technologies [][]Run `json:"technologies"`
+	Company      []Run    `json:"company"`
+	Dates        string   `json:"dates"`
+	Title        []Run    `json:"title"`
+	Points       [][]Run  `json:"points"`
+	Technologies []string `json:"technologies"`
 }
 
 // Project is a featured or a told project: its name, where its code lives, none where it leads nowhere, its line, and
@@ -228,14 +228,9 @@ func rolesOf(experience document.Experience) []Role {
 		for _, point := range entry.Points {
 			points = append(points, runsOf(point.Spans))
 		}
-		technologies := entry.TechnologyNames().List
-		parts := make([][]Run, 0, len(technologies))
-		for _, part := range technologies {
-			parts = append(parts, runsOf(part))
-		}
 		roles = append(roles, Role{
 			Company: runsOf(entry.Title), Dates: periodText(entry.Period), Title: runsOf(entry.Subtitle), Points: points,
-			Technologies: parts,
+			Technologies: document.TechnologyParts(entry.Technologies).Texts(),
 		})
 	}
 	return roles

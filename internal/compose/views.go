@@ -45,7 +45,7 @@ func technologiesNamed(blocks []document.Block) []document.Technology {
 func experienceTechnologies(experience document.Experience) []document.Technology {
 	technologies := slices.Clone(experience.Head.Technologies)
 	for _, role := range experience.Roles {
-		technologies = append(technologies, role.Named()...)
+		technologies = append(technologies, role.Technologies...)
 	}
 	return technologies
 }
@@ -70,29 +70,21 @@ func experienceView(tab document.Document, technology document.Technology, siteW
 // head.
 func filteredExperience(experience document.Experience, view document.Page, allRoles document.Link) document.Experience {
 	head := experience.Head
-	head.Technologies = slices.Clone(head.Technologies)
-	for index, technology := range head.Technologies {
-		head.Technologies[index].Current = technology.View == view
-	}
+	head.Technologies = currentAmong(head.Technologies, view)
 	head.AllRoles = &allRoles
 	roles := slices.Clone(experience.Roles)
 	for index, role := range roles {
 		roles[index].Technologies = currentAmong(role.Technologies, view)
-		roles[index].FilteredOut = !slices.ContainsFunc(role.Named(), func(technology document.Technology) bool { return technology.View == view })
+		roles[index].FilteredOut = !slices.ContainsFunc(role.Technologies, func(technology document.Technology) bool { return technology.View == view })
 	}
 	return document.Experience{Head: head, Roles: roles, End: experience.End}
 }
 
-// currentAmong are a role's technologies with the one a view is filtered by marked current; the gap still to fill as
-// it is.
-func currentAmong(technologies document.RoleTechnologies, view document.Page) document.RoleTechnologies {
-	named, isNamed := technologies.(document.NamedTechnologies)
-	if !isNamed {
-		return technologies
-	}
-	marked := slices.Clone(named.List)
+// currentAmong are technologies with the one a view is filtered by marked current.
+func currentAmong(technologies []document.Technology, view document.Page) []document.Technology {
+	marked := slices.Clone(technologies)
 	for index, technology := range marked {
 		marked[index].Current = technology.View == view
 	}
-	return document.NamedTechnologies{List: marked}
+	return marked
 }

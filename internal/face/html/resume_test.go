@@ -272,8 +272,7 @@ func TestAnExperienceEndsWithTheContactAloneWhereNothingElseIs(test *testing.T) 
 
 // The page shows a document as a reader of the finished work sees it (document.WrittenBlocks): a fact or a point that
 // is only a gap still to fill is left out, on the first screen, which briefs the reader with those of the first three
-// facts written, in a tab, and in another page's opening; a gap among written words stays, and so do a role's
-// technologies that are only one.
+// facts written, in a tab, and in another page's opening; a gap among written words stays.
 func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 	about := document.Section{
 		Title: textOf("About"),
@@ -290,7 +289,6 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 		{Spans: []document.Span{document.Gap{Text: "[What was built]"}}},
 		{Spans: []document.Span{document.Text{Text: "Owned "}, document.Gap{Text: "[service]"}}},
 	}
-	role.Technologies = document.TechnologiesToFill{Gap: document.Gap{Text: "[technologies]"}}
 	work := document.Section{Title: textOf("Work"), Name: "", Blocks: []document.Block{fixtures.RolesAlone(role)}}
 	firstScreen := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), "")
 	workTab := fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), document.SlugOf("Work"))
@@ -310,7 +308,6 @@ func TestAGapAloneIsLeftOutOfThePage(test *testing.T) {
 			name: "a point with a gap among its words, and none that is only one", page: workTab,
 			holds: []string{"Owned", "[service]"}, lacks: []string{"[What was built]"},
 		},
-		{name: "a role's technologies only a gap, shown as one", page: workTab, holds: []string{"[technologies]"}, lacks: []string{}},
 		{
 			name: "another page's opening, its facts written", page: projectOpening,
 			holds: []string{"first value", "fourth value"}, lacks: []string{"[later]"},

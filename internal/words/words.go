@@ -25,32 +25,31 @@ type Words struct {
 	tag string
 
 	// The résumé.
-	About              string `yaml:"about"`
-	Greeting           string `yaml:"greeting"`
-	Experience         string `yaml:"experience"`
-	Projects           string `yaml:"projects"`
-	Summary            string `yaml:"summary"`
-	Mail               string `yaml:"mail"`
-	SSH                string `yaml:"ssh"`
-	Repository         string `yaml:"repository"`
-	Install            string `yaml:"install"`
-	Stack              string `yaml:"stack"`
-	Release            string `yaml:"release"`
-	Latest             string `yaml:"latest"`
-	Changelog          string `yaml:"changelog"`
-	Licence            string `yaml:"licence"`
-	OtherProjects      string `yaml:"other_projects"`
-	AllProjects        string `yaml:"all_projects"`
-	EndProjects        string `yaml:"end_projects"`
-	EndBlogLine        string `yaml:"end_blog_line"`
-	Contact            string `yaml:"contact"`
-	Present            string `yaml:"present"`
-	TechnologiesToFill string `yaml:"technologies_to_fill"`
-	AllRoles           string `yaml:"all_roles"`
-	Resume             string `yaml:"resume"`
-	BasedIn            Phrase `yaml:"based_in"`
-	ReadMore           Phrase `yaml:"read_more"`
-	Hide               string `yaml:"hide"`
+	About         string `yaml:"about"`
+	Greeting      string `yaml:"greeting"`
+	Experience    string `yaml:"experience"`
+	Projects      string `yaml:"projects"`
+	Summary       string `yaml:"summary"`
+	Mail          string `yaml:"mail"`
+	SSH           string `yaml:"ssh"`
+	Repository    string `yaml:"repository"`
+	Install       string `yaml:"install"`
+	Stack         string `yaml:"stack"`
+	Release       string `yaml:"release"`
+	Latest        string `yaml:"latest"`
+	Changelog     string `yaml:"changelog"`
+	Licence       string `yaml:"licence"`
+	OtherProjects string `yaml:"other_projects"`
+	AllProjects   string `yaml:"all_projects"`
+	EndProjects   string `yaml:"end_projects"`
+	EndBlogLine   string `yaml:"end_blog_line"`
+	Contact       string `yaml:"contact"`
+	Present       string `yaml:"present"`
+	AllRoles      string `yaml:"all_roles"`
+	Resume        string `yaml:"resume"`
+	BasedIn       Phrase `yaml:"based_in"`
+	ReadMore      Phrase `yaml:"read_more"`
+	Hide          string `yaml:"hide"`
 
 	// The frame round every page.
 	DarkTheme     string `yaml:"dark_theme"`

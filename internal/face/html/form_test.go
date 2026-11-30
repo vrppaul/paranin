@@ -46,6 +46,7 @@ const (
 // The fields a letter is read from where a test hands some in, and the project whose page a letter sent leads back to
 const (
 	refusedMail = "nobody"
+	keptMail    = "mira@example.test"
 	keptMessage = "Hello, Pavel."
 	backProject = "tidy-tool"
 )
@@ -150,6 +151,31 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 		if hasAttribute(said, hiddenPartAttribute) {
 			test.Errorf("the words of the problem %+v stand hidden, want them shown", problem)
 		}
+	}
+}
+
+// A letter read but not kept comes back on the contact page with every answer as it was handed in, and the words that
+// say it was not sent shown, where the form asked holds them hidden.
+func TestALetterNotSentKeepsItsAnswersUnderItsWords(test *testing.T) {
+	fields := letter.Fields{Source: letter.SourceWeb, Mail: keptMail, Name: "", About: "", Salary: "", Currency: "", Message: keptMessage}
+	cases := []struct {
+		name   string
+		state  FormState
+		value  string
+		hidden bool
+	}{
+		{name: "not sent", state: FormNotSent{Fields: fields}, value: keptMail, hidden: false},
+		{name: "asked", state: FormAsked{}, value: "", hidden: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			form := soleElement(test, elementsNamed(parsedPage(test, contactPageOf(test).For(testCase.state)), formTag), formTag)
+			mail := soleElement(test, fieldsNamed(form, letter.FieldMail.Name()), letter.FieldMail.Name())
+			said := soleElement(test, partsNamed(form, notSentPart), notSentPart)
+			if value, hidden := attributeOf(mail, valueAttribute), hasAttribute(said, hiddenPartAttribute); value != testCase.value || hidden != testCase.hidden {
+				test.Errorf("the mail reads %q and the words of a letter not sent hidden %t, want %q and %t", value, hidden, testCase.value, testCase.hidden)
+			}
+		})
 	}
 }
 

@@ -30,11 +30,13 @@ const (
 	writeClosePart   = "write-close"
 )
 
-// How the form's parts are found by the site's script: the form, and the words of each problem, which the script shows
-// beside the question it is with, marked by the field and the kind of problem it says
+// How the form's parts are found by the site's script: the form; the words of each problem, which the script shows
+// beside the question it is with, marked by the field and the kind of problem it says; and the words of a letter not
+// sent
 const (
 	writeFormPart = "write-form"
 	problemPart   = "problem"
+	notSentPart   = "not-sent"
 )
 
 // The form as a terminal program asks (DESIGN.md, Form): the program the window runs to write the letter, the mark
@@ -144,16 +146,24 @@ type FormSent struct {
 	Back   document.Page
 }
 
+// FormNotSent is the form handed back where its letter read but was not kept: the fields as the reader handed them
+// in, under the words that say so and name the author's mail, which always works (DESIGN.md, FormStates).
+type FormNotSent struct {
+	Fields letter.Fields
+}
+
 func (FormAsked) formState()   {}
 func (FormRefused) formState() {}
 func (FormSent) formState()    {}
+func (FormNotSent) formState() {}
 
 // formFill is what the form shows in its fields: the answers handed in and what is wrong with them, none of either
-// where it is asked; and whether its first question takes the focus as it shows, as in the Dialog, which a browser
-// would otherwise focus by what scrolls in it rather than by what it asks.
+// where it is asked; whether it says its letter was not sent; and whether its first question takes the focus as it
+// shows, as in the Dialog, which a browser would otherwise focus by what scrolls in it rather than by what it asks.
 type formFill struct {
 	fields       letter.Fields
 	problems     letter.Problems
+	notSent      bool
 	focusesFirst bool
 }
 
@@ -174,7 +184,7 @@ type radioMarks struct {
 // or not.
 func askedFill(focusesFirst bool) formFill {
 	nothingHanded := letter.Fields{Source: "", Mail: "", Name: "", About: "", Salary: "", Currency: "", Message: ""}
-	return formFill{fields: nothingHanded, problems: nil, focusesFirst: focusesFirst}
+	return formFill{fields: nothingHanded, problems: nil, notSent: false, focusesFirst: focusesFirst}
 }
 
 // refuses is whether a field has a problem.
@@ -229,7 +239,8 @@ func (writer PageWriter) ContactPage(contact compose.Headed[document.HeadContact
 }
 
 // For is the contact page with its form in a state: asked, as a reader opens the page; refused, its answers kept and
-// what is wrong with them said; sent, the letter's lines and the way back.
+// what is wrong with them said; sent, the letter's lines and the way back; not sent, its answers kept under the words
+// that say so.
 func (contact ContactPage) For(state FormState) string {
 	return rendered(contact.page(contact.main(state)))
 }
@@ -241,9 +252,11 @@ func (contact ContactPage) main(state FormState) templ.Component {
 	case FormAsked:
 		return contact.mainOf(writer.askedForm(askedFill(false)))
 	case FormRefused:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: typed.Problems, focusesFirst: false}))
+		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: typed.Problems, notSent: false, focusesFirst: false}))
 	case FormSent:
 		return contact.mainOf(writer.sentLetter(typed))
+	case FormNotSent:
+		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: true, focusesFirst: false}))
 	}
 	return templ.NopComponent
 }

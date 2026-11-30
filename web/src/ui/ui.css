@@ -4039,6 +4039,13 @@ legend.question-ask {
   line-height: var(--type-small-line);
 }
 
+/* a letter not sent (DESIGN.md, FormStates): the error's words over the form's foot, saying why and what to do, the
+ * author's mail among them as the way that always works */
+.write-not-sent {
+  margin: 0;
+  color: var(--error);
+}
+
 /* the contact page's form, every question at once on the page's own ground, held to the measure, four rows of air
  * under it */
 .contact {

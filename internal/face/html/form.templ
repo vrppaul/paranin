@@ -46,8 +46,9 @@ templ (writer PageWriter) writeButton(classes ...string) {
 
 // askedForm is the form with every question at once over one Send, as a browser shows it without the script (DESIGN.md,
 // Form), the answers a fill hands in kept and the problems it has said; then the trap a bot fills, which no reader
-// sees nor reaches, the privacy line and the button that sends the letter to the contact page. The page says what is
-// wrong in its own words, so the browser checks nothing first.
+// sees nor reaches; the words of a letter not sent, hidden but where the fill says it was not; the privacy line and
+// the button that sends the letter to the contact page. The page says what is wrong in its own words, so the browser
+// checks nothing first.
 templ (writer PageWriter) askedForm(fill formFill) {
 	<form class="asked" method="post" action={ routes.Reference(document.PageOf(document.PageContact), routes.FormatChosen) } novalidate data-part={ writeFormPart }>
 		for index, question := range writer.frame.Form.Questions {
@@ -56,6 +57,9 @@ templ (writer PageWriter) askedForm(fill formFill) {
 		<div class="write-trap" aria-hidden="true">
 			<input type="text" name={ letter.TrapName } tabindex="-1" autocomplete={ noAutocomplete }/>
 		</div>
+		<p class="write-not-sent" data-part={ notSentPart } hidden?={ !fill.notSent }>
+			@writer.spans(writer.frame.Form.NotSent)
+		</p>
 		<div class="write-foot">
 			<p class="write-privacy">{ writer.frame.Words.FormPrivacy }</p>
 			<button type="submit" class="button-primary">{ writer.frame.Words.FormSend }</button>

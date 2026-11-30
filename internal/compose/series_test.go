@@ -174,8 +174,8 @@ func TestAPostShowsItsSeriesPartByPart(test *testing.T) {
 }
 
 // A post's places are its headings, then each other part of its series out, by its slug, at its page: never the part
-// read, which is the page shown, a part to come, which has no page, or a part the series leaves out. Its versions and
-// languages, which end the places, are held with the versions.
+// read, which is the page shown, a part to come, which has no page, or a part the series leaves out; then its other
+// versions and languages.
 func TestAPostsPlacesAreItsHeadingsThenItsOtherParts(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: content.StatusPublished, published: earlier},
@@ -190,12 +190,10 @@ func TestAPostsPlacesAreItsHeadingsThenItsOtherParts(test *testing.T) {
 		{Name: "afterwards", Kind: document.PlaceHeading, Page: read, Section: "afterwards"},
 		{Name: "first", Kind: document.PlacePart, Page: document.Page{Kind: document.PagePost, Slug: "first", Tab: ""}, Section: ""},
 		{Name: "third", Kind: document.PlacePart, Page: document.Page{Kind: document.PagePost, Slug: "third", Tab: ""}, Section: ""},
+		{Name: fixtureRevisionDay, Kind: document.PlaceVersion, Page: document.PostPage(fixturePostSlug).OlderVersion(fixtureRevisionDay), Section: ""},
+		{Name: russian, Kind: document.PlaceLanguage, Page: document.PostPage(fixturePostSlug).InLanguage(russian), Section: ""},
 	}
-	places := document.PlacesOf(postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, fixturePostSlug))
-	headingsAndParts := slices.DeleteFunc(slices.Clone(places), func(place document.Place) bool {
-		return place.Kind == document.PlaceVersion || place.Kind == document.PlaceLanguage
-	})
-	if got := headingsAndParts; !reflect.DeepEqual(got, want) {
+	if got := document.PlacesOf(postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, fixturePostSlug)); !reflect.DeepEqual(got, want) {
 		test.Errorf("the post's places = %+v, want %+v", got, want)
 	}
 }

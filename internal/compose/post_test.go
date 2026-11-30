@@ -440,7 +440,7 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 
 // In every language compose lexes, a post's code is read into more than one kind of word and its runs join to its
 // text whole, a letter past ASCII among it, no line end added or changed, since a reader copies the text and the text
-// faces write it; a case stands for each lexer.
+// faces write it; and a case stands for every language lexedLanguages names, so a language added is held too.
 func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 	cases := []struct {
 		language string
@@ -448,23 +448,34 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 	}{
 		{language: "go", code: `x := "é"`},
 		{language: "sh", code: `echo "$HOME" é`},
+		{language: "bash", code: `echo "$HOME" é`},
+		{language: "shell", code: `echo "$HOME" é`},
 		{language: "console", code: "$ echo \"$HOME\"\n/home/é"},
+		{language: "shell-session", code: "$ echo \"$HOME\"\n/home/é"},
 		{language: "yaml", code: "title: é # read"},
+		{language: "yml", code: "title: é # read"},
 		{language: "json", code: `{"title": "é"}`},
 		{language: "toml", code: `title = "é"`},
 		{language: "python", code: `def read(): return "é"`},
+		{language: "py", code: `def read(): return "é"`},
 		{language: "rust", code: `fn main() { let title = "é"; }`},
+		{language: "rs", code: `fn main() { let title = "é"; }`},
 		{language: "typescript", code: `const title: string = "é"`},
+		{language: "ts", code: `const title: string = "é"`},
 		{language: "javascript", code: `const title = "é"`},
+		{language: "js", code: `const title = "é"`},
 		{language: "sql", code: "SELECT 'é' FROM pages"},
 		{language: "dockerfile", code: "FROM golang:1.26 # é"},
 		{language: "makefile", code: "all:\n\tgo build é"},
+		{language: "make", code: "all:\n\tgo build é"},
 		{language: "html", code: `<p class="title">é</p>`},
 		{language: "css", code: "p { color: red } /* é */"},
 		{language: "c", code: `int main(void) { return 0; } // é`},
 		{language: "svelte", code: `<script>let title = "é"</script>`},
 	}
+	languages := []string{}
 	for _, testCase := range cases {
+		languages = append(languages, testCase.language)
 		test.Run(testCase.language, func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n```"+testCase.language+"\n"+testCase.code+"\n```\n")
 			code := codeOf(test, postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug))
@@ -474,6 +485,18 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 			}
 		})
 	}
+	if lexed := lexedNames(); !sameMembers(languages, lexed) {
+		test.Errorf("the languages a case holds = %q, want every language compose lexes, %q", languages, lexed)
+	}
+}
+
+// lexedNames are the names of every language compose lexes, as an author writes one.
+func lexedNames() []string {
+	names := []string{}
+	for _, lexed := range lexedLanguages() {
+		names = append(names, lexed.names...)
+	}
+	return names
 }
 
 // codeOf is the one block of a post whose body is a block of code.
@@ -566,9 +589,11 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 		kinds = append(kinds, testCase.kind)
 		test.Run(testCase.kind.String(), func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n"+testCase.body+"\n", testCase.pictures...)
+			post, _ := snapshot.Post("", samplePostSlug)
 			phrases := document.Phrases(postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug))
-			if !slices.Contains(phrases, testCase.phrase) {
-				test.Errorf("the body %q has the phrases %q, want %q among them", testCase.body, phrases, testCase.phrase)
+			if !slices.Contains(kindsOf(post.Body.Tree), testCase.kind) || !slices.Contains(phrases, testCase.phrase) {
+				test.Errorf("the body %q = kinds %v, phrases %q; want a %v among the kinds and %q among the phrases",
+					testCase.body, kindsOf(post.Body.Tree), phrases, testCase.kind, testCase.phrase)
 			}
 		})
 	}
@@ -580,6 +605,15 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 // sameMembers is whether two lists name the same members, whatever their order.
 func sameMembers[Member comparable](first, second []Member) bool {
 	return len(first) == len(second) && !slices.ContainsFunc(first, func(member Member) bool { return !slices.Contains(second, member) })
+}
+
+// kindsOf are the kinds of a tree's nodes, the root's first and then its children's, each in turn.
+func kindsOf(node ast.Node) []ast.NodeKind {
+	kinds := []ast.NodeKind{node.Kind()}
+	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
+		kinds = append(kinds, kindsOf(child)...)
+	}
+	return kinds
 }
 
 // A post is served while it is published, and while it is unlisted, at its address though no list names it, each once
@@ -659,13 +693,20 @@ func TestAPostsHeadHoldsItsFrontMatter(test *testing.T) {
 	kind := fixtures.KindOf[document.HeadPost](test, head)
 	description := textSpans("Why a page read twice is read once.")
 	discussions := []document.Target{document.Address{URL: "https://lobsters.example.test/s/slow"}}
+	page := document.PostPage(fixturePostSlug)
+	out, _ := kind.Version.(document.VersionOut)
 	got := seenPostHead{
 		page: head.Page, language: head.Language, lead: head.Lead, number: kind.Number, description: kind.Description,
-		listed: kind.Place.Listed, discussions: discussionTargets(kind.Place.Discussions),
+		listed: kind.Place.Listed, discussions: discussionTargets(kind.Place.Discussions), languages: kind.Languages,
+		versionDay: out.Day, published: out.Published, versions: out.Versions,
 	}
 	want := seenPostHead{
-		page: document.PostPage(fixturePostSlug), language: "en", lead: description, number: 1, description: description, listed: true,
-		discussions: discussions,
+		page: page, language: "en", lead: description, number: 1, description: description, listed: true, discussions: discussions,
+		languages: []document.Language{
+			{Tag: "en", Locale: "en_US", Page: page, Read: true},
+			{Tag: "ru", Locale: "ru_RU", Page: page.InLanguage("ru"), Read: false},
+		},
+		versionDay: dayOf(test, fixtureCurrentDay), published: fixtures.MomentOf(test, fixturePostMoment), versions: fixtureVersions(test, page),
 	}
 	if !reflect.DeepEqual(got, want) {
 		test.Errorf("the head = %+v, want %+v", got, want)
@@ -681,6 +722,11 @@ type seenPostHead struct {
 	description []document.Span
 	listed      bool
 	discussions []document.Target
+	languages   []document.Language
+	// the version out: the day its current text came out, the moment the post did, and every version it lists
+	versionDay time.Time
+	published  time.Time
+	versions   []document.PostVersion
 }
 
 // discussionTargets are where a post's discussions lead.
@@ -698,6 +744,20 @@ func TestADraftsHeadIsMarkedAsADraft(test *testing.T) {
 	head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
 	if version := fixtures.KindOf[document.HeadPost](test, head).Version; !reflect.DeepEqual(reflect.TypeOf(version), reflect.TypeFor[document.VersionDraft]()) {
 		test.Errorf("the version of a draft = %+v, want a draft's", version)
+	}
+}
+
+// A post out gives the day its version came out and the moment the post did, and lists itself alone where it has no
+// older version.
+func TestAPostOutGivesItsDayItsMomentAndItsOwnVersion(test *testing.T) {
+	snapshot := withSamplePost(test, samplePostFields+"status: published\n---\nIts text.\n")
+	head := postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug).Head
+	out, isOut := fixtures.KindOf[document.HeadPost](test, head).Version.(document.VersionOut)
+	want := document.VersionOut{Day: dayOf(test, "2026-11-10"), Published: fixtures.MomentOf(test, sampleMoment), Versions: []document.PostVersion{
+		{Page: document.PostPage(samplePostSlug), Day: dayOf(test, "2026-11-10"), Name: "2026-11-10", Current: true, Read: true},
+	}}
+	if !isOut || !reflect.DeepEqual(out, want) {
+		test.Errorf("the version of a post out = %+v, want %+v", out, want)
 	}
 }
 

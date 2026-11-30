@@ -139,35 +139,26 @@ func TestATranslationOlderThanItsOriginalLeadsToTheOriginal(test *testing.T) {
 	cases := []struct {
 		name     string
 		snapshot *content.Snapshot
-		want     *document.Outdated
+		// the original the note leads to and its language, where the translation is outdated
+		outdated bool
+		original document.Page
+		language string
 	}{
-		{
-			name: "made from an older version", snapshot: fixtures.LoadedContent(test),
-			want: &document.Outdated{Original: document.PostPage(fixturePostSlug), Language: "en", Words: ""},
-		},
-		{name: "made from the original as it stands", snapshot: translationWith(test, fixtureRevisionSource, fixtureCurrentSource), want: nil},
-		{name: "of an original no list names", snapshot: changedFixture(test, fixturePostUnlisted), want: nil},
+		{name: "made from an older version", snapshot: fixtures.LoadedContent(test), outdated: true, original: document.PostPage(fixturePostSlug), language: "en"},
+		{name: "made from the original as it stands", snapshot: translationWith(test, fixtureRevisionSource, fixtureCurrentSource), outdated: false},
+		{name: "of an original no list names", snapshot: changedFixture(test, fixturePostUnlisted), outdated: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			site := SiteOf(Prepare(testCase.snapshot), publicOnTheDay())
 			read := fixtures.DocumentOf(test, DocumentsOf(site.Translations[russianBlog].Posts), document.PostPage(fixturePostSlug).InLanguage(russian))
 			version, isOut := fixtures.KindOf[document.HeadPost](test, read.Head).Version.(document.VersionOut)
-			if !isOut || !reflect.DeepEqual(withoutWords(version.Outdated), testCase.want) {
-				test.Errorf("the translation's version, %s = %+v, want one out saying %+v", testCase.name, fixtures.KindOf[document.HeadPost](test, read.Head).Version, testCase.want)
+			note := version.Outdated
+			if !isOut || (note != nil) != testCase.outdated || (note != nil && (note.Original != testCase.original || note.Language != testCase.language)) {
+				test.Errorf("the translation's version, %s = %+v, want one out outdated: %t, leading to %+v in %q", testCase.name, version, testCase.outdated, testCase.original, testCase.language)
 			}
 		})
 	}
-}
-
-// withoutWords is a note that a translation is outdated with the sentence it says left empty, which is the catalog's.
-func withoutWords(outdated *document.Outdated) *document.Outdated {
-	if outdated == nil {
-		return nil
-	}
-	plain := *outdated
-	plain.Words = ""
-	return &plain
 }
 
 // fixturePostUnlisted makes the fixture's post unlisted, which its address serves and no list names.

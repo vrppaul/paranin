@@ -35,7 +35,7 @@ type namedView struct {
 // A view of the experience filtered by a technology marks each role that did not work with it filtered out, marks the
 // technology current wherever it stands, in the head or beside a role, and leads back to every role.
 func TestAViewOfTheExperienceMarksTheRolesFilteredOut(test *testing.T) {
-	allRoles := experienceTab()
+	const allRoles = true
 	cases := []struct {
 		name string
 		slug string
@@ -84,7 +84,7 @@ func TestTheWholeExperienceFiltersNothing(test *testing.T) {
 			{company: "Northwind", filteredOut: false, technologies: northwindMarked(false, false, false)},
 			{company: "Southwind", filteredOut: false, technologies: []markedTechnology{}},
 		},
-		allRoles: nil,
+		allRoles: false,
 	}
 	if got := filteringOf(test, whole); !reflect.DeepEqual(got, want) {
 		test.Errorf("the whole tab filters %+v, want %+v", got, want)
@@ -102,11 +102,11 @@ func TestAViewOfTheExperienceEndsAsTheWholeTab(test *testing.T) {
 }
 
 // filtering is what a view of the experience marks: each technology its head puts forward, each role, and its way
-// back to every role.
+// back to every role, whether it leads to the whole experience tab.
 type filtering struct {
 	head     []markedTechnology
 	roles    []markedRole
-	allRoles document.Target
+	allRoles bool
 }
 
 // markedRole is a role as a view marks it: by its company, whether the view filters it out, and its technologies.
@@ -133,15 +133,7 @@ func filteringOf(test *testing.T, tab document.Document) filtering {
 	for _, role := range experience.Roles {
 		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Named())})
 	}
-	return filtering{head: markedTechnologies(head), roles: roles, allRoles: wayBackOf(experience.Head.AllRoles)}
-}
-
-// wayBackOf is where a view's way back to every role leads, none where it has none.
-func wayBackOf(link *document.Link) document.Target {
-	if link == nil {
-		return nil
-	}
-	return link.Target
+	return filtering{head: markedTechnologies(head), roles: roles, allRoles: experience.Head.AllRoles != nil && experience.Head.AllRoles.Target == experienceTab()}
 }
 
 // markedTechnologies are technologies as a view marks them, in their order.

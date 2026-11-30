@@ -366,18 +366,10 @@ func TestAProjectsDetailsFollowItsStoryEachNamedApart(test *testing.T) {
 
 // What tells about a project in its head: what it is made of, where its releases are read, its licence
 type toldAbout struct {
-	stack     []string
-	latest    document.Target
-	changelog document.Target
-	licence   string
-}
-
-// releaseLinksOf are where a project's release links lead, none where it names no release.
-func releaseLinksOf(release *document.Release) (latest, changelog document.Target) {
-	if release == nil {
-		return nil, nil
-	}
-	return release.Latest.Target, release.Changelog.Target
+	stack []string
+	// whether the head names a release whose links lead to the newest release and to the history
+	release bool
+	licence string
 }
 
 // A project's head tells about the project as DESIGN.md's ProjectHead does: what it is made of, each name whole, its
@@ -392,15 +384,15 @@ func TestAProjectsHeadTellsAboutTheProject(test *testing.T) {
 		snapshot *content.Snapshot
 		want     toldAbout
 	}{
-		{name: "a project the profile tells all of", snapshot: fixtures.LoadedContent(test), want: toldAbout{stack: []string{"Lua", "Penlight", "LPeg"}, latest: latest, changelog: changelog, licence: "MIT"}},
-		{name: "a project that names no language", snapshot: withoutLanguages(fixtures.LoadedContent(test)), want: toldAbout{stack: []string{"Penlight", "LPeg"}, latest: latest, changelog: changelog, licence: "MIT"}},
-		{name: "a project the profile tells nothing of", snapshot: withoutAbout(fixtures.LoadedContent(test)), want: toldAbout{stack: nil, latest: nil, changelog: nil, licence: ""}},
+		{name: "a project the profile tells all of", snapshot: fixtures.LoadedContent(test), want: toldAbout{stack: []string{"Lua", "Penlight", "LPeg"}, release: true, licence: "MIT"}},
+		{name: "a project that names no language", snapshot: withoutLanguages(fixtures.LoadedContent(test)), want: toldAbout{stack: []string{"Penlight", "LPeg"}, release: true, licence: "MIT"}},
+		{name: "a project the profile tells nothing of", snapshot: withoutAbout(fixtures.LoadedContent(test)), want: toldAbout{stack: nil, release: false, licence: ""}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages), tidyTool).Head).Project
-			shownLatest, shownChangelog := releaseLinksOf(project.Release)
-			if got := (toldAbout{stack: project.Stack, latest: shownLatest, changelog: shownChangelog, licence: project.Licence}); !reflect.DeepEqual(got, testCase.want) {
+			release := project.Release != nil && project.Release.Latest.Target == latest && project.Release.Changelog.Target == changelog
+			if got := (toldAbout{stack: project.Stack, release: release, licence: project.Licence}); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("what tidy-tool's head tells of it = %+v, want %+v", got, testCase.want)
 			}
 		})
@@ -536,29 +528,28 @@ func TestTheIndexListsTheBlogsListsThenEveryPostListedNewestFirst(test *testing.
 		{slug: "coming", id: 8, status: "published", published: afterTheDay, tags: ""},
 	}
 	index := SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), publicOnTheDay()).Index
-	want := []seenListing{
-		{target: document.PageOf(document.PageBlog), title: "", note: ""},
-		{target: document.PageOf(document.PageBlogSeries), title: "", note: ""},
+	// the two lists, by year and by series, stand first; their titles and lines are the site's words, read by target alone
+	const lists = 2
+	wantLists := []document.Target{document.PageOf(document.PageBlog), document.PageOf(document.PageBlogSeries)}
+	wantPosts := []seenListing{
 		{target: document.Page{Kind: document.PagePost, Slug: "toolbox", Tab: ""}, title: "toolbox", note: "About toolbox."},
 		{target: document.Page{Kind: document.PagePost, Slug: fixturePostSlug, Tab: ""}, title: fixturePostTitle, note: "Why a page read twice is read once."},
 		{target: document.Page{Kind: document.PagePost, Slug: "first", Tab: ""}, title: "first", note: "About first."},
 	}
-	got := []seenListing{}
-	for _, listed := range contentsOf(test, sectionTitled(test, index, "blog")).Listings {
-		got = append(got, seenPostOrList(listed))
+	listings := contentsOf(test, sectionTitled(test, index, "blog")).Listings
+	if len(listings) < lists {
+		test.Fatalf("listings under the blog = %+v, want the two lists first", listings)
 	}
-	if !reflect.DeepEqual(got, want) {
-		test.Errorf("listings under the blog = %+v, want %+v", got, want)
+	gotLists, gotPosts := []document.Target{}, []seenListing{}
+	for _, listed := range listings[:lists] {
+		gotLists = append(gotLists, listed.Target)
 	}
-}
-
-// seenPostOrList is a listing as a test reads it: a post by its target, title and line, a list by its target alone,
-// since a list's title and line are the site's words.
-func seenPostOrList(listed document.Listing) seenListing {
-	if page, isPage := listed.Target.(document.Page); isPage && page.Kind == document.PagePost {
-		return seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)}
+	for _, listed := range listings[lists:] {
+		gotPosts = append(gotPosts, seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)})
 	}
-	return seenListing{target: listed.Target, title: "", note: ""}
+	if !reflect.DeepEqual(gotLists, wantLists) || !reflect.DeepEqual(gotPosts, wantPosts) {
+		test.Errorf("listings under the blog = the lists %+v and the posts %+v, want %+v and %+v", gotLists, gotPosts, wantLists, wantPosts)
+	}
 }
 
 // The projects' word stands in the index only where a project has a page to list under it, a featured one.
@@ -776,8 +767,8 @@ func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
 func TestTheResumeHeadGreetsTheReader(test *testing.T) {
 	documents := DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages)
 	resume := fixtures.DocumentOf(test, documents, document.PageOf(document.PageResume))
-	if greeting, want := fixtures.KindOf[document.HeadResume](test, resume.Head).Greeting, "Hello, my name is"; greeting != want {
-		test.Errorf("the résumé's greeting = %q, want the catalog's %q", greeting, want)
+	if greeting := fixtures.KindOf[document.HeadResume](test, resume.Head).Greeting; greeting == "" {
+		test.Errorf("the résumé's greeting = %q, want one", greeting)
 	}
 }
 

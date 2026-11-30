@@ -219,35 +219,44 @@ func TestAListsHeadOffersItsFilters(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	lists := slices.Concat(site.Own.Lists, site.Own.Filtered)
 	whole := document.PageOf(document.PageBlog)
-	reading := document.Filter{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""}
-	terminals := document.Filter{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""}
-	readingShown := document.Filter{Tag: "reading", Page: whole, Current: true, WayOut: ""}
+	reading := seenFilter{tag: "reading", page: document.PageOf(document.PageBlog).FilteredBy("reading"), current: false, hasWayOut: false}
+	terminals := seenFilter{tag: "terminals", page: document.PageOf(document.PageBlog).FilteredBy("terminals"), current: false, hasWayOut: false}
+	readingShown := seenFilter{tag: "reading", page: whole, current: true, hasWayOut: true}
 	cases := []struct {
 		name string
 		page document.Page
-		want []document.Filter
+		want []seenFilter
 	}{
-		{name: "the list", page: whole, want: []document.Filter{reading, terminals}},
-		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []document.Filter{reading, terminals}},
-		{name: "filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []document.Filter{readingShown, terminals}},
+		{name: "the list", page: whole, want: []seenFilter{reading, terminals}},
+		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []seenFilter{reading, terminals}},
+		{name: "filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []seenFilter{readingShown, terminals}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			filters := fixtures.KindOf[document.HeadList](test, fixtures.DocumentOf(test, DocumentsOf(lists), testCase.page).Head).Filters
-			if got := withoutWayOut(filters); !reflect.DeepEqual(got, testCase.want) {
+			if got := seenFilters(filters); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the filters of %+v = %+v, want %+v", testCase.page, got, testCase.want)
 			}
 		})
 	}
 }
 
-// withoutWayOut are filters with the sentence a screen reader is given left empty, which is the site's words.
-func withoutWayOut(filters []document.Filter) []document.Filter {
-	plain := slices.Clone(filters)
-	for index := range plain {
-		plain[index].WayOut = ""
+// seenFilter is a filter as a test reads it: its tag, the page it leads to, whether it is the one the list is filtered
+// by, and whether it has a way out for a screen reader, whose words are the site's.
+type seenFilter struct {
+	tag       string
+	page      document.Page
+	current   bool
+	hasWayOut bool
+}
+
+// seenFilters are filters as a test reads them.
+func seenFilters(filters []document.Filter) []seenFilter {
+	seen := make([]seenFilter, 0, len(filters))
+	for _, filter := range filters {
+		seen = append(seen, seenFilter{tag: filter.Tag, page: filter.Page, current: filter.Current, hasWayOut: filter.WayOut != ""})
 	}
-	return plain
+	return seen
 }
 
 // Each grouping of the blog's list, and each filter of it, has for places each post out it names, in its own order,

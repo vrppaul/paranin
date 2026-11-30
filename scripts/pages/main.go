@@ -6,8 +6,9 @@
 //
 // It writes the answer to each path (no query) into the existing folder, whatever the status, so a missing page is
 // drawn as the 404 page, and writes manifest.json mapping each path to its file. It prints nothing and exits 0 when
-// every page is written, 1 when the release does not open or a file is not written, and 2 when run with no folder or
-// no path.
+// every page is written, 1 when the release does not open or a file is not written, and 2 when run with no folder, no
+// path, or a path no request can name (one that does not start with a slash, or holds a query, a fragment, a space or
+// a control character); it checks every path before it draws.
 package main
 
 import (
@@ -19,9 +20,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"strings"
+	"unicode"
 
 	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/fixturesite"
@@ -46,6 +49,16 @@ const (
 	browserAccept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
 )
 
+// How a path argument is judged and refused.
+const (
+	// pathStart is what every request path begins with.
+	pathStart = "/"
+	// pathEndMarks are the marks that begin a query and a fragment, which a path argument does not hold.
+	pathEndMarks = "?#"
+	// badPathFormat is the line on standard error for a path no request can name, which it takes quoted.
+	badPathFormat = "not a path a request can name: %q\n"
+)
+
 // The file names in the folder: the file of the site's root, the ending of every file, and the manifest.
 const (
 	rootFile     = "index"
@@ -63,11 +76,36 @@ func run(arguments []string) int {
 		fmt.Fprintln(os.Stderr, usage)
 		return usageMistaken
 	}
-	if err := drawPages(arguments[0], arguments[folderCount:]); err != nil {
+	paths := arguments[folderCount:]
+	for _, requested := range paths {
+		if !isRequestPath(requested) {
+			fmt.Fprintf(os.Stderr, badPathFormat, requested)
+			return usageMistaken
+		}
+	}
+	if err := drawPages(arguments[0], paths); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return failed
 	}
 	return succeeded
+}
+
+// isRequestPath reports whether a request can name the path: it starts with a slash and is a URL path alone, with no
+// query, fragment, space or control character, which httptest.NewRequest would panic on.
+func isRequestPath(requested string) bool {
+	if !strings.HasPrefix(requested, pathStart) || strings.ContainsAny(requested, pathEndMarks) {
+		return false
+	}
+	if strings.IndexFunc(requested, isSpaceOrControl) >= 0 {
+		return false
+	}
+	_, err := url.ParseRequestURI(requested)
+	return err == nil
+}
+
+// isSpaceOrControl reports whether the letter is white space or a control character.
+func isSpaceOrControl(letter rune) bool {
+	return unicode.IsSpace(letter) || unicode.IsControl(letter)
 }
 
 // drawPages writes the page of each path into the existing folder, and the manifest of the files.

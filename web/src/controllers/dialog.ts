@@ -4,14 +4,15 @@
 // over the page and closes, as the commands would. Esc, the focus going to what the Dialog asks first and back to the
 // button once it closes are the dialog's own, in either browser.
 
-// The parts as the server draws them: the Dialog, the buttons that open it, and the one inside it that closes it
-const DIALOG = '[data-part="write"]';
+import { WRITE_DIALOG } from "./writedialog";
+
+// The parts as the server draws them: the buttons that open the Dialog, and those inside it that close it
 const OPENS = '[data-part="write-open"]';
 const CLOSES = '[data-part="write-close"]';
 
 /** Lets the page's buttons open and close its Dialog, as a browser with invoker commands does by their commands. */
 export function startDialogCommands(page: Document): void {
-  const dialog = page.querySelector<HTMLDialogElement>(DIALOG);
+  const dialog = page.querySelector<HTMLDialogElement>(WRITE_DIALOG);
   if (dialog === null) {
     return;
   }

@@ -3,12 +3,12 @@
 // and close be asked for.
 import { afterEach, expect, test, vi } from "vitest";
 import { startDialogCommands } from "../../src/controllers/dialog";
+import { WRITE_DIALOG } from "../../src/controllers/writedialog";
 import { drawnPage } from "../drawn";
 
 const resumePage = drawnPage("/");
 
-// The parts as the server draws them: the Dialog, and the buttons that open it and close it by their commands
-const DIALOG = '[data-part="write"]';
+// The parts as the server draws them: the buttons that open the Dialog and close it by their commands
 const OPENS = '[data-part="write-open"]';
 const CLOSES = '[data-part="write-close"]';
 
@@ -45,11 +45,11 @@ afterEach(() => {
 test("a press on the primary button opens the Dialog as a window over the page", () => {
   const { page, watched } = started();
   found(page, OPENS).click();
-  expect(watched.shown.mock.contexts).toEqual([found(page, DIALOG)]);
+  expect(watched.shown.mock.contexts).toEqual([found(page, WRITE_DIALOG)]);
 });
 
 test("a press on the cross closes the Dialog", () => {
   const { page, watched } = started();
   found(page, CLOSES).click();
-  expect(watched.closed.mock.contexts).toEqual([found(page, DIALOG)]);
+  expect(watched.closed.mock.contexts).toEqual([found(page, WRITE_DIALOG)]);
 });

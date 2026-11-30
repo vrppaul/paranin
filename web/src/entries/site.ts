@@ -3,13 +3,14 @@
 // first seen with; the controllers a page needs only once it is seen load after, by a dynamic import of their own,
 // each handed what it waits on from the design's times, and the outline the reading line it measures by; the one that
 // runs the buttons' commands on the form's Dialog only in a browser that runs none itself, and the one that asks its
-// form a question at a time only on a page that has it. A page that
-// shows a widget loads the islands, Svelte with them, and at once the code of each widget it shows, found by its name
-// among the widgets the build holds, each a chunk of its own.
+// form a question at a time only on a page that has it. A page that shows a widget loads the islands, Svelte with
+// them, and at once the code of each widget it shows, found by its name among the widgets the build holds, each a
+// chunk of its own.
 import type { Component } from "svelte";
 import "../ui/ui.css";
 import { startTheme } from "../controllers/theme";
 import { startVimSwitch } from "../controllers/vimswitch";
+import { WRITE_DIALOG } from "../controllers/writedialog";
 import { islandNames } from "../islands/markup";
 import type { WidgetProps } from "../islands/widgets";
 import { SCREEN_SHARES } from "../tokens/shares";
@@ -23,8 +24,6 @@ const MODAL_WINDOW = "dialog:modal";
 const OPEN_WINDOW = `:popover-open, ${MODAL_WINDOW}`;
 // What a browser that runs a button's command on a dialog itself has; one that has it not, older, needs the script
 const RUNS_COMMANDS = "command" in HTMLButtonElement.prototype;
-// The form's Dialog, on every page but the contact page, whose form is posted as the server draws it
-const FORM_DIALOG = '[data-part="write"]';
 // Every widget's code, by its component's path, each loaded only when called: the folder internal/assets finds a
 // widget's code in the manifest by
 const WIDGETS = import.meta.glob<Component<WidgetProps>>("../widgets/*.svelte", { import: "default" });
@@ -59,7 +58,8 @@ void Promise.all([import("../controllers/commandline"), import("../controllers/s
 if (!RUNS_COMMANDS) {
   void import("../controllers/dialog").then(({ startDialogCommands }) => startDialogCommands(document));
 }
-if (document.querySelector(FORM_DIALOG) !== null) {
+// the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it
+if (document.querySelector(WRITE_DIALOG) !== null) {
   void import("../controllers/form").then(({ startForm }) =>
     startForm(document, (address, init) => fetch(address, init)),
   );

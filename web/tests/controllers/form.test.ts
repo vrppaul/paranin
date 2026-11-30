@@ -178,6 +178,13 @@ test("Enter on a line does what Next does", () => {
   expect(asked()).toBe(NAME);
 });
 
+test("the Enter that ends a word an input method composes stays the method's", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  press(MAIL, { key: "Enter", isComposing: true });
+  expect(asked()).toBe(MAIL);
+});
+
 test("a press on a question's line asks it again, and Next goes back to where the reader had got to", () => {
   started(SENT_STATUS, {});
   answerToMessage();

@@ -290,13 +290,14 @@ class FormAsking {
     this.move(skipOf(this.parts.questions, this.asking, this.answers()));
   }
 
-  /** Enter does what Next does, Ctrl+Enter in the message, whose Enter starts a new line. */
+  /** Enter does what Next does, Ctrl+Enter in the message, whose Enter starts a new line; but not the Enter that ends
+   * a word an input method composes, which is the method's. */
   private pressed(event: KeyboardEvent): void {
     const question = this.parts.questions.find(
       (candidate) => event.target instanceof Node && candidate.element.contains(event.target),
     );
     const press = { enter: event.key === "Enter", control: event.ctrlKey || event.metaKey };
-    if (question === undefined || !pressesNext(question.kind, press)) {
+    if (event.isComposing || question === undefined || !pressesNext(question.kind, press)) {
       return;
     }
     event.preventDefault();

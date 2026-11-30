@@ -43,11 +43,11 @@ const (
 	dialogTag   = "dialog"
 )
 
-// The fields a letter is read from where a test hands some in, and the path a letter sent leads back to
+// The fields a letter is read from where a test hands some in, and the project whose page a letter sent leads back to
 const (
 	refusedMail = "nobody"
 	keptMessage = "Hello, Pavel."
-	backPath    = "/p/tidy-tool"
+	backProject = "tidy-tool"
 )
 
 // The primary button opens the Dialog on every page that shows it, the résumé's first screen, the experience and a
@@ -153,13 +153,15 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 	}
 }
 
-// A letter sent shows on the contact page with a way back to the path the host hands it.
-func TestASentLetterLeadsBackToThePathHanded(test *testing.T) {
+// A letter sent shows on the contact page with a way back to the page the host hands it.
+func TestASentLetterLeadsBackToThePageHanded(test *testing.T) {
 	offer := siteOnTheDay(fixtures.LoadedContent(test)).Own.Frame.Form.Offer
 	sent, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", Message: keptMessage}, offer)
-	main := mainOf(test, contactPageOf(test).For(FormSent{Letter: sent, Back: backPath}))
-	if links := addressesOf(main); !slices.Contains(links, backPath) {
-		test.Errorf("the page of a letter sent leads to %q, want %q among them", links, backPath)
+	back := projectPage(backProject)
+	main := mainOf(test, contactPageOf(test).For(FormSent{Letter: sent, Back: back}))
+	want := routes.Path(back, routes.FormatChosen)
+	if links := addressesOf(main); !slices.Contains(links, want) {
+		test.Errorf("the page of a letter sent leads to %q, want %q among them", links, want)
 	}
 }
 

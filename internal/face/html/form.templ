@@ -248,5 +248,5 @@ templ (writer PageWriter) sentLetter(sent FormSent) {
 		}
 	</ul>
 	<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { writer.frame.Words.FormSent.Fill(sent.Letter.Mail()) }</p>
-	<p class="sent-back"><a href={ sent.Back }>{ writer.backWords(sent.Back) }</a></p>
+	<p class="sent-back"><a href={ routes.Reference(sent.Back, routes.FormatChosen) }>{ writer.backWords(sent.Back) }</a></p>
 }

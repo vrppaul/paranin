@@ -9,6 +9,7 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // The Dialog the primary button opens (DESIGN.md, Dialog), as the site's script finds it, and the ids of the page's own
@@ -137,10 +138,10 @@ type FormRefused struct {
 	Problems letter.Problems
 }
 
-// FormSent is the letter sent, and the path from the root, one of a page the site serves, the reader goes back to.
+// FormSent is the letter sent, and the page the reader goes back to.
 type FormSent struct {
 	Letter letter.Letter
-	Back   string
+	Back   document.Page
 }
 
 func (FormAsked) formState()   {}
@@ -247,12 +248,7 @@ func (contact ContactPage) main(state FormState) templ.Component {
 	return templ.NopComponent
 }
 
-// backWords are the words of the way back from a letter sent to a path: the site's host and the path, the host alone
-// for the site's start.
-func (writer PageWriter) backWords(back string) string {
-	host := writer.frame.site.Host()
-	if back == writer.frame.start {
-		return writer.frame.Words.FormBack.Fill(host)
-	}
-	return writer.frame.Words.FormBack.Fill(host + back)
+// backWords are the words of the way back from a letter sent to a page: the page's address, whole.
+func (writer PageWriter) backWords(back document.Page) string {
+	return writer.frame.Words.FormBack.Fill(writer.frame.site.Address(back, routes.FormatChosen))
 }

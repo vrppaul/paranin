@@ -204,12 +204,8 @@ func TestABarInATablesCellStaysInItsCell(test *testing.T) {
 		Rows:   []document.Row{{Cells: []document.Cell{cellOf("a | b"), cellOf("both")}}},
 	}
 	tree := parsedMarkdown(markdownOf(test, table))
-	cells := []string{}
-	for cell := tree.root.LastChild().LastChild().FirstChild(); cell != nil; cell = cell.NextSibling() {
-		cells = append(cells, tree.plainText(cell))
-	}
-	if want := []string{"a | b", "both"}; !slices.Equal(cells, want) {
-		test.Errorf("the table's last row reads as the cells %q, want %q", cells, want)
+	if got, want := tree.words(), "Pipe\nReads\na | b\nboth\n"; !strings.HasSuffix(got, want) {
+		test.Errorf("the table reads as %q, want it to end with the cells %q", got, want)
 	}
 }
 

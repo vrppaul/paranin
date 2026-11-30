@@ -53,19 +53,21 @@ summary: >-
 
 facts:
   - {label: experience, value: 7+ years}
-  - {label: stack, value: Python · Kubernetes}
+  - {label: stack, value: Python · FastAPI · PostgreSQL · GCP}
   - {label: languages, value: "English, Czech, Russian"}
   - {label: now, value: "Kiwi.com, since 2024"}
   - {label: looking for, value: "[later]"}
   - {label: available, value: "[notice period]"}
-  - {label: open source, value: 2 tools for AI agents}
+  - {label: open source, value: 3 tools for AI coding agents}
 
 # The experience's line is the one thing a reader should keep; it puts forward skills by their names in skill_groups,
 # whose durations say how long. A role's technologies are the skills whose sources name its company, and it tells
 # itself at length in its description. Its cv: says how it stands in cv.pdf: heading, by its heading alone, with no
 # points; none, left out; with none written, whole. The site shows every role whole.
 experience:
-  line: "[the one thing you want a reader to keep]"
+  line: >-
+    I take large projects end to end, from the plan to monitoring in production, across team boundaries, and find what
+    to improve before anyone asks.
   put_forward: [Python, FastAPI, PostgreSQL, GCP, AI agents]
   roles:
     - company: Kiwi.com
@@ -139,7 +141,7 @@ experience:
 # still, files of projects/<slug>/, and what it shows, the length read from the file; and its links:. The details:
 # after its sections take the same.
 projects:
-  line: "[the line you give your projects]"
+  line: Tools I build after work, mostly for AI coding agents.
   list:
     - slug: claude-review
       name: claude-review

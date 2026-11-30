@@ -49,8 +49,7 @@ summary: >-
   Backend engineer with 7+ years across Kiwi.com, Twisto, Seznam.cz and applied
   machine learning. I work mostly in Python and build open-source tools for AI
   coding agents: an MCP server for semantic code search and a code review tool
-  for Claude Code, Cursor and Codex. I started as a UX designer, and it still
-  shows in how I build.
+  for Claude Code, Cursor and Codex.
 
 facts:
   - {label: experience, value: 7+ years}

@@ -192,6 +192,7 @@ projects:
       tagline: This résumé as an SSH app.
       description: The same profile, served over SSH as a terminal app. Go, Charm Wish and Bubble Tea.
       language: Go
+      repo: https://github.com/vrppaul/paranin
       install:
         command: ssh paran.in
     - slug: water-tracker

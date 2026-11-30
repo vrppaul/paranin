@@ -102,7 +102,7 @@ func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer
 	if chosenFormat(request, letterFormats(), letterAsPage) == letterAsJSON {
 		return jsonAnswer(posted.outcome)
 	}
-	return drawnAs(routes.PageType, drawn.contact.For(formStateOf(request, drawn, posted)))
+	return drawnPerRequestAs(routes.PageType, drawn.contact.For(formStateOf(request, drawn, posted)))
 }
 
 // formStateOf is the state a letter leaves the contact page's form in, by what came of it: sent, leading back to the

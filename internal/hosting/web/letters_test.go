@@ -210,6 +210,19 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 	}
 }
 
+// A letter's answer is drawn for that letter alone, as the page or as JSON, so it carries no validator.
+func TestALettersAnswerCarriesNoValidator(test *testing.T) {
+	for _, accept := range []string{browserAcceptForm, jsonType} {
+		test.Run(accept, func(test *testing.T) {
+			server := letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false)
+			response := post(server, letterRequest{fields: goodFields(), accept: accept})
+			if got := response.Header().Get("ETag"); got != "" {
+				test.Errorf("POST with Accept %q: ETag = %q, want none", accept, got)
+			}
+		})
+	}
+}
+
 // A letter refused names each refused field to the page's script, as the form names the field.
 func TestARefusedLetterNamesItsFieldsToTheScript(test *testing.T) {
 	server := letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false)

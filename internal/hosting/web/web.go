@@ -296,8 +296,9 @@ type missingFormat struct {
 // answer is a page or a file as it is sent: the header that says what it is; the Link header naming the address a page
 // is known by, empty where it is none a person reads; what it tells a search engine, empty where it leaves it free to
 // index it; how long a cache keeps it; the policy a browser holds it to, empty where it is the site's own; what it
-// holds; and, for a file, the validator its bytes are named by, which lets it answer a range of them, as a player asks
-// for a recording's, and a conditional request, where a page or a feed, with none, is always sent whole.
+// holds; and the validator its bytes are named by, which lets it answer a range of them, as a player asks for a
+// recording's, and a conditional request, as a feed reader asks again; empty for an answer drawn for one request, which
+// is always sent whole.
 type answer struct {
 	contentType  string
 	link         string
@@ -308,8 +309,16 @@ type answer struct {
 	validator    string
 }
 
-// drawnAs is a page's text, drawn, as a media type: text of UTF-8, as every page is, which a cache asks for again.
-func drawnAs(mediaType, text string) answer {
+// drawnOnceAs is a page's text, drawn once a snapshot, as a media type: text of UTF-8, as every page is, which a cache
+// asks for again by the validator of its bytes and is answered 304 where they stand.
+func drawnOnceAs(mediaType, text string) answer {
+	body := []byte(text)
+	return answer{contentType: mediaType + utf8Text, link: "", robots: "", cacheControl: askEveryTime, policy: "", body: body, validator: validatorOf(body)}
+}
+
+// drawnPerRequestAs is a page's text, drawn for one request alone, as a media type: with no validator, since no other
+// request is sent the same bytes.
+func drawnPerRequestAs(mediaType, text string) answer {
 	return answer{contentType: mediaType + utf8Text, link: "", robots: "", cacheControl: askEveryTime, policy: "", body: []byte(text), validator: ""}
 }
 
@@ -352,7 +361,7 @@ func siteFilesOf(icons []html.Icon, indexNowKey string) map[string]answer {
 		files[icon.Path] = picturedAs(icon)
 	}
 	if indexNowKey != "" {
-		files[routes.KeyPath(indexNowKey)] = drawnAs(routes.PlainType, indexNowKey)
+		files[routes.KeyPath(indexNowKey)] = drawnOnceAs(routes.PlainType, indexNowKey)
 	}
 	return files
 }
@@ -455,7 +464,7 @@ func (served answers) answerTo(header http.Header, request *http.Request, path s
 		return http.StatusOK, offered[format]()
 	}
 	missing := notFound[format]
-	return missingStatus, drawnAs(missing.mediaType, missing.draw(request.URL.Path))
+	return missingStatus, drawnPerRequestAs(missing.mediaType, missing.draw(request.URL.Path))
 }
 
 // laterPage is a page in each format a reader may choose, its manual, its markdown and its HTML, each drawn the first
@@ -477,7 +486,7 @@ func laterPageOf(shown document.Document, writer textWriter, browse func() strin
 		page:     page,
 		manual:   sync.OnceValue(func() answer { return writer.manualOf(shown) }),
 		markdown: sync.OnceValue(func() answer { return writer.markdownOf(shown) }),
-		browsed:  sync.OnceValue(func() answer { return drawnAs(routes.PageType, browse()).knownAs(shown.Head, writer.site) }),
+		browsed:  sync.OnceValue(func() answer { return drawnOnceAs(routes.PageType, browse()).knownAs(shown.Head, writer.site) }),
 	}
 }
 
@@ -625,8 +634,9 @@ func qualityOf(parameters map[string]string) float64 {
 	return value
 }
 
-// send writes an answer with its headers: a file found through http.ServeContent, which answers a range of its bytes
-// and a conditional request, as Go's own docs give it; anything else whole, at its status.
+// send writes an answer with its headers: one with a validator, a file, a page or a feed found, through
+// http.ServeContent, which answers a range of its bytes and a conditional request, as Go's own docs give it; anything
+// else whole, at its status.
 func send(writer http.ResponseWriter, request *http.Request, status int, sent answer) {
 	header := writer.Header()
 	header.Set(contentType, sent.contentType)
@@ -666,9 +676,9 @@ func draw(composition *release.Composition) *drawing {
 	addresses, frame := site.Addresses, site.Own.Frame
 	pageWriter := html.NewPageWriter(addresses, build, snapshot.Drawn, frame, moment)
 	served := answersOf()
-	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(site.Index, addresses, frame.Words))
-	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnAs(routes.PlainType, feed.Robots(addresses))
-	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
+	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnOnceAs(routes.PlainType, text.Markdown(site.Index, addresses, frame.Words))
+	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnOnceAs(routes.PlainType, feed.Robots(addresses))
+	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnOnceAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
 	for path, file := range build.Files() {
 		served.fixed[path] = builtAs(file)
 	}
@@ -758,7 +768,7 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	}
 	bodies := html.NewFeedWriter(writer.site)
 	for _, composedFeed := range blog.Feeds {
-		served.fixed[routes.FeedPath(composedFeed.Target)] = drawnAs(routes.FeedType, feed.Atom(composedFeed, writer.site, bodies))
+		served.fixed[routes.FeedPath(composedFeed.Target)] = drawnOnceAs(routes.FeedType, feed.Atom(composedFeed, writer.site, bodies))
 	}
 }
 
@@ -799,7 +809,7 @@ func (served answers) serveEveryFormat(shown document.Document, browsed string, 
 	served.fixed[routes.Path(page, routes.FormatMarkdown)] = markdown
 	served.fixed[routes.Path(page, routes.FormatManual)] = manual
 	served.chosen[routes.Path(page, routes.FormatChosen)] = byFormat[answer]{
-		routes.FormatMarkdown: markdown, routes.FormatManual: manual, routes.FormatChosen: drawnAs(routes.PageType, browsed).knownAs(shown.Head, writer.site),
+		routes.FormatMarkdown: markdown, routes.FormatManual: manual, routes.FormatChosen: drawnOnceAs(routes.PageType, browsed).knownAs(shown.Head, writer.site),
 	}
 }
 
@@ -812,10 +822,10 @@ type textWriter struct {
 
 // markdownOf is a page in markdown, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) markdownOf(shown document.Document) answer {
-	return drawnAs(routes.MarkdownType, text.Markdown(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
+	return drawnOnceAs(routes.MarkdownType, text.Markdown(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
 }
 
 // manualOf is a page as a manual, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) manualOf(shown document.Document) answer {
-	return drawnAs(routes.PlainType, text.Manual(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
+	return drawnOnceAs(routes.PlainType, text.Manual(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
 }

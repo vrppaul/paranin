@@ -516,6 +516,67 @@ func TestAPageTellsCachesToAskAgain(test *testing.T) {
 	}
 }
 
+// A page, a feed, robots.txt and the sitemap carry a validator of their bytes, drawn once a snapshot: a cache asking
+// again by it is answered 304, and by another it is sent the answer whole.
+func TestAPageAndAFeedAnswerAConditionalRequest(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	cases := []struct {
+		name   string
+		path   string
+		accept string
+	}{
+		{name: "a page in markdown", path: "/index.md", accept: ""},
+		{name: "a page in a browser", path: "/", accept: "text/html"},
+		{name: "a page chosen as a manual", path: "/", accept: "text/plain"},
+		{name: "a page drawn when first asked for", path: "/blog?tag=reading", accept: "text/html"},
+		{name: "the blog's feed", path: "/blog.atom", accept: ""},
+		{name: "robots.txt", path: "/robots.txt", accept: ""},
+		{name: "the sitemap", path: "/sitemap.xml", accept: ""},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			whole := serve(server, http.MethodGet, testCase.path, testCase.accept, "")
+			validator := whole.Header().Get("ETag")
+			matched := serveAgainBy(server, testCase.path, testCase.accept, validator)
+			unmatched := serveAgainBy(server, testCase.path, testCase.accept, `"another"`)
+			if validator == "" || matched.Code != http.StatusNotModified || unmatched.Code != http.StatusOK || unmatched.Body.String() != whole.Body.String() {
+				test.Errorf("GET %s, Accept %q: ETag %q, asked again by it = %d, by another = %d with %d bytes; want a validator, %d, %d with %d bytes",
+					testCase.path, testCase.accept, validator, matched.Code, unmatched.Code, unmatched.Body.Len(), http.StatusNotModified, http.StatusOK, whole.Body.Len())
+			}
+		})
+	}
+}
+
+// The formats served at one address differ in their bytes, so each has a validator of its own.
+func TestEachFormatAtOneAddressHasItsOwnValidator(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	validators := map[string]bool{}
+	for _, accept := range []string{"text/markdown", "text/plain", "text/html"} {
+		validators[serve(server, http.MethodGet, "/", accept, "").Header().Get("ETag")] = true
+	}
+	if len(validators) != 3 {
+		test.Errorf("GET / in three formats: %d distinct validators, want 3", len(validators))
+	}
+}
+
+// An address of no page is drawn for each request, quoting what was asked for, so it carries no validator.
+func TestAnAddressOfNoPageCarriesNoValidator(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	if got := serve(server, http.MethodGet, "/nothing", "text/plain", "").Header().Get("ETag"); got != "" {
+		test.Errorf("GET /nothing: ETag = %q, want none", got)
+	}
+}
+
+// serveAgainBy is the server's answer to a GET asking again by a validator.
+func serveAgainBy(server http.Handler, path, accept, validator string) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request.Header.Set("Accept", accept)
+	request.Header.Set("If-None-Match", validator)
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response
+}
+
 // A file of the build is served at its path as the type its name says, whatever the request asks for, and a cache
 // keeps it for good: a file changed is built under another name.
 func TestABuiltFileIsServedForCachesToKeepForGood(test *testing.T) {

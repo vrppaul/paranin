@@ -1,6 +1,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -15,13 +16,13 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // Where a letter is posted, what a browser posts it as, the header a browser says where a request comes from in, and
 // what it says of one from another site, and what a browser accepts
 const (
 	contactPath       = "/contact"
-	formType          = "application/x-www-form-urlencoded"
 	fetchSiteHeader   = "Sec-Fetch-Site"
 	crossSite         = "cross-site"
 	browserAcceptForm = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
@@ -42,8 +43,8 @@ const (
 	badMail     = "nobody"
 )
 
-// The most a test's body holds past the bound, and what fills it
-const pastTheBound = 70 << 10
+// How long a test's message is where the body runs past the bound the host reads
+const pastTheBound = 140 << 10
 
 // takenLetter is a letter the fake inbox was handed, and the client it came from.
 type takenLetter struct {
@@ -71,9 +72,11 @@ func letterServer(test *testing.T, letters *fakeInbox, trustProxy bool) *Server 
 	return server
 }
 
-// letterRequest is a letter as a test posts it: its fields, and the headers it is sent with, each left out where empty.
+// letterRequest is a letter as a test posts it: its fields, its content type, a form's where it names none, and the
+// headers it is sent with, each left out where empty.
 type letterRequest struct {
 	fields       url.Values
+	contentType  string
 	accept       string
 	referer      string
 	forwardedFor string
@@ -88,7 +91,7 @@ func goodFields() url.Values {
 // post is the server's answer to a letter posted to the contact page.
 func post(server http.Handler, posted letterRequest) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, contactPath, strings.NewReader(posted.fields.Encode()))
-	request.Header.Set("Content-Type", formType)
+	request.Header.Set("Content-Type", cmp.Or(posted.contentType, formType))
 	headers := map[string]string{
 		acceptHeader: posted.accept, refererHeader: posted.referer, forwardedHeader: posted.forwardedFor, fetchSiteHeader: posted.fetchSite,
 	}
@@ -215,18 +218,16 @@ func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
 	}
 }
 
-// A letter is refused before it is read where a browser says it comes from another site, or its body runs past the
-// bound; it reaches no inbox.
-func TestALetterFromElsewhereOrPastItsBoundIsRefused(test *testing.T) {
-	pastBound := goodFields()
-	pastBound.Set(letter.FieldMessage.Name(), strings.Repeat("a", pastTheBound))
+// A letter is refused before it is read where a browser says it comes from another site, or its body is no form a
+// browser posts; it reaches no inbox.
+func TestALetterFromElsewhereOrOfNoFormIsRefused(test *testing.T) {
 	cases := []struct {
 		name   string
 		posted letterRequest
 		want   int
 	}{
 		{name: "from another site", posted: letterRequest{fields: goodFields(), fetchSite: crossSite}, want: http.StatusForbidden},
-		{name: "past the bound", posted: letterRequest{fields: pastBound}, want: http.StatusRequestEntityTooLarge},
+		{name: "of no form", posted: letterRequest{fields: goodFields(), contentType: routes.PlainType}, want: http.StatusBadRequest},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -236,6 +237,41 @@ func TestALetterFromElsewhereOrPastItsBoundIsRefused(test *testing.T) {
 				test.Errorf("POST %s = %d, the inbox taking %d; want %d and none", contactPath, response.Code, len(letters.taken), testCase.want)
 			}
 		})
+	}
+}
+
+// pastTheBoundFields are a letter's fields that read but for a message longer than the body the host reads.
+func pastTheBoundFields() url.Values {
+	fields := goodFields()
+	fields.Set(letter.FieldMessage.Name(), strings.Repeat("a", pastTheBound))
+	return fields
+}
+
+// A letter whose body runs past the bound is refused, its message too long, and reaches no inbox; the script is told
+// so by the field's name and the kind's.
+func TestALetterPastTheBoundIsRefusedItsMessageTooLong(test *testing.T) {
+	letters := &fakeInbox{answer: nil, taken: nil}
+	response := post(letterServer(test, letters, false), letterRequest{fields: pastTheBoundFields(), accept: jsonType})
+	var seen problemsSeen
+	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
+		test.Fatalf("read the answer %q: %v", response.Body.String(), err)
+	}
+	tooLong := problemSeen{Field: letter.FieldMessage.Name(), Kind: letter.TooLong.Name()}
+	if response.Code != http.StatusUnprocessableEntity || !slices.Contains(seen.Problems, tooLong) || len(letters.taken) != 0 {
+		test.Errorf("a letter past the bound = %d %+v, the inbox taking %d; want %d naming %+v, and none taken", response.Code,
+			seen.Problems, len(letters.taken), http.StatusUnprocessableEntity, tooLong)
+	}
+}
+
+// A letter whose body runs past the bound comes back on the contact page with the answers read before it kept.
+func TestALetterPastTheBoundKeepsItsAnswers(test *testing.T) {
+	response := post(letterServer(test, &fakeInbox{answer: nil, taken: nil}, false), letterRequest{fields: pastTheBoundFields(), accept: browserAcceptForm})
+	kept := []string{}
+	for _, input := range elementsNamed(parsedPage(test, response.Body.String()), "input") {
+		kept = append(kept, attributeOf(input, "name")+"="+attributeOf(input, "value"))
+	}
+	if want := letter.FieldMail.Name() + "=" + goodMail; !slices.Contains(kept, want) {
+		test.Errorf("the page of a letter past the bound keeps %q, want %q among them", kept, want)
 	}
 }
 

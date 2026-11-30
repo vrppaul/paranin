@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/vrppaul/paranin/internal/compose"
@@ -23,9 +27,13 @@ type LetterTaker interface {
 	Take(ctx context.Context, written letter.Letter, client netip.Addr) error
 }
 
-// The most of a letter's body read: the longest message, five thousand characters of four bytes each, written as a
-// form writes them, three bytes a byte, and every other field beside it, with room to spare
-const longestLetter = 64 << 10
+// The most of a letter's body read, twice the most a letter that reads takes as a browser posts it, each byte of a
+// field past ASCII written %XX: its message, 5,000 characters of up to four bytes, 60,000 bytes; its name, 100 such,
+// 1,200; its mail, 254 bytes, 762; its choices and the fields' names a few hundred more
+const longestLetter = 128 << 10
+
+// The one kind of body a letter is read from, a form as a browser posts it
+const formType = "application/x-www-form-urlencoded"
 
 // The header a proxy names the clients in front of it in, the client last, and what parts two of them
 const (
@@ -92,17 +100,13 @@ type problemAnswer struct {
 // takeLetter reads a letter posted to the contact page, hands it to the inbox where it reads, and answers with what
 // came of it: as JSON where the request asks for it, the page's script's, else as the contact page.
 func (server *Server) takeLetter(writer http.ResponseWriter, request *http.Request) {
-	request.Body = http.MaxBytesReader(writer, request.Body, longestLetter)
-	if err := request.ParseForm(); err != nil {
-		status := http.StatusBadRequest
-		if _, isPastBound := errors.AsType[*http.MaxBytesError](err); isPastBound {
-			status = http.StatusRequestEntityTooLarge
-		}
-		http.Error(writer, http.StatusText(status), status)
+	form, err := formOf(request)
+	if err != nil {
+		http.Error(writer, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
 	}
 	drawn := server.drawn.Current()
-	posted := server.posted(request, drawn)
+	posted := server.posted(request, drawn, form)
 	writer.Header().Set(varyHeader, acceptHeader)
 	sent := answerOf(request, drawn, posted) //nolint:contextcheck // a page is drawn in memory, waiting on nothing a request's context ends
 	sent.cacheControl = keptNowhere
@@ -134,18 +138,55 @@ func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.Fo
 	return html.FormAsked{}
 }
 
-// posted reads a letter posted against the offer of the release served, and says what came of it.
-func (server *Server) posted(request *http.Request, drawn *drawing) postedLetter {
-	fields := fieldsOf(request.PostForm)
+// postedForm is a letter's body as the host reads it: its fields, and whether the body ran past the bound, the fields
+// then those read before it.
+type postedForm struct {
+	fields    url.Values
+	pastBound bool
+}
+
+// formOf reads a letter's fields from a request's body, no more of it than the bound; a fault where the body is no
+// form a browser posts, or a form that does not read within the bound.
+func formOf(request *http.Request) (postedForm, error) {
+	posted := postedForm{fields: url.Values{}, pastBound: false}
+	mediaType, _, err := mime.ParseMediaType(request.Header.Get(contentType))
+	if err != nil || mediaType != formType {
+		return posted, fmt.Errorf("read a letter's body of the type %q: %w", mediaType, errNoForm)
+	}
+	body, err := io.ReadAll(io.LimitReader(request.Body, longestLetter+1))
+	if err != nil {
+		return posted, fmt.Errorf("read a letter's body: %w", err)
+	}
+	posted.pastBound = len(body) > longestLetter
+	// a body cut at the bound may end in a field cut short; the fields before it read all the same
+	fields, err := url.ParseQuery(string(body[:min(len(body), longestLetter)]))
+	if err != nil && !posted.pastBound {
+		return posted, fmt.Errorf("read a letter's fields: %w", err)
+	}
+	posted.fields = fields
+	return posted, nil
+}
+
+// errNoForm is a letter's body of a kind no browser posts a form as.
+var errNoForm = errors.New("a letter's body is no form")
+
+// posted reads a letter posted against the offer of the release served, and says what came of it. A body past the
+// bound holds a message too long, whatever the rest of it says.
+func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
+	fields := fieldsOf(form.fields)
 	written, problems := letter.Read(fields, drawn.offer)
-	return postedLetter{outcome: server.outcome(request, written, problems), fields: fields, written: written, problems: problems}
+	tooLong := letter.Problem{Field: letter.FieldMessage, Kind: letter.TooLong}
+	if form.pastBound && !slices.Contains(problems, tooLong) {
+		problems = append(problems, tooLong)
+	}
+	return postedLetter{outcome: server.outcome(request, form.fields, written, problems), fields: fields, written: written, problems: problems}
 }
 
 // outcome is what came of a letter read: one filling the trap answered as sent and kept nowhere; one with problems
 // refused; any other handed to the inbox, and as the inbox answers.
-func (server *Server) outcome(request *http.Request, written letter.Letter, problems letter.Problems) letterOutcome {
+func (server *Server) outcome(request *http.Request, form url.Values, written letter.Letter, problems letter.Problems) letterOutcome {
 	switch {
-	case request.PostForm.Get(letter.TrapName) != "":
+	case form.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
 		return letterSent
 	case len(problems) > 0:

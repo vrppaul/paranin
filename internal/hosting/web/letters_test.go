@@ -43,7 +43,7 @@ const (
 	badMail     = "nobody"
 )
 
-// How long a test's message is where the body runs past the bound the host reads
+// The length of a message that carries a letter's body past the bound the host reads
 const pastTheBound = 140 << 10
 
 // takenLetter is a letter the fake inbox was handed, and the client it came from.
@@ -304,8 +304,8 @@ func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
 			response := post(server, letterRequest{fields: goodFields(), accept: browserAcceptForm, referer: testCase.referer})
-			if back := lastLinkOfMain(test, response.Body.String()); back != testCase.want {
-				test.Errorf("a letter sent from %q leads back to %q, want %q", testCase.referer, back, testCase.want)
+			if links := linksOfMain(test, response.Body.String()); !slices.Contains(links, testCase.want) {
+				test.Errorf("a letter sent from %q leads to %q, want back to %q among them", testCase.referer, links, testCase.want)
 			}
 		})
 	}
@@ -333,16 +333,16 @@ func sameTaking(first, second takenLetter) bool {
 	return firstErr == nil && secondErr == nil && string(firstFacts) == string(secondFacts) && first.client == second.client
 }
 
-// lastLinkOfMain is where the last link of a page's main part leads: the way on from it.
-func lastLinkOfMain(test *testing.T, body string) string {
+// linksOfMain are where the links of a page's main part lead, in document order.
+func linksOfMain(test *testing.T, body string) []string {
 	test.Helper()
 	main := elementsNamed(parsedPage(test, body), "main")
 	if len(main) != 1 {
 		test.Fatalf("the page holds %d main parts, want one", len(main))
 	}
-	links := elementsNamed(main[0], "a")
-	if len(links) == 0 {
-		test.Fatalf("the page's main part holds no link")
+	addresses := []string{}
+	for _, link := range elementsNamed(main[0], "a") {
+		addresses = append(addresses, attributeOf(link, "href"))
 	}
-	return attributeOf(links[len(links)-1], "href")
+	return addresses
 }

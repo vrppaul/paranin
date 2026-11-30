@@ -113,12 +113,12 @@ const (
 )
 
 // run is a piece of text of one kind: highlighted where it is a result worth seeing first, leading to an address
-// where it is a link, and carrying the value y copies from its line where it is part of a fact's value; and, for a
-// kind painted in several colours, its tone: which of them it takes, going along the name's gradient; and where it
-// is a note's number citing the note, the note's number, by which a post's source stands beside the line that cites
-// it; and what the link it is part of does on Enter, the spaces between the link's words
-// too, where the keys stand on it on a tab that walks its links, none on any other run; and whether it opens its line
-// going on the link the line before ends in, a line breaking that link's words.
+// where it is a link, and carrying the value y copies from its line where it is part of a fact's value or a link;
+// and, for a kind painted in several colours, its tone: which of them it takes, going along the name's gradient; and
+// where it is a note's number citing the note, the note's number, by which a post's source stands beside the line that
+// cites it; and what the link it is part of does on Enter, the spaces between the link's words too, where the keys
+// stand on it on a tab that walks its links, none on any other run; and whether it opens its line going on the link
+// the line before ends in, a line breaking that link's words.
 type run struct {
 	text        string
 	kind        kind
@@ -247,6 +247,10 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 		case document.Link:
 			linked := form
 			linked.address = reader.site.Address(typed.Target, routes.FormatChosen)
+			// a link in a fact's value copies the value, as its line shows it; any other its address
+			if linked.copied == "" {
+				linked.copied = linked.address
+			}
 			if page, isPage := typed.Target.(document.Page); isPage {
 				linked.action = pageAction(page)
 			}

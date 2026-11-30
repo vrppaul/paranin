@@ -29,16 +29,20 @@ func (model Model) copiedValue() (Model, tea.Cmd) {
 	return model, tea.SetClipboard(value)
 }
 
-// valueFound is the value of the fact on the line of the match standing on the chosen tab, and whether that line
-// holds one.
+// valueFound is the first value the line of the match standing on the chosen tab carries from where the match starts
+// on, a fact's or a link's, so a label found gives the value after it and a link found its own; and whether the line
+// carries one there.
 func (screen screen) valueFound() (string, bool) {
 	shown, standing := screen.standingMatch()
 	if !standing {
 		return "", false
 	}
-	found := screen.laid[screen.chosen].lines[screen.drawn.tabs[screen.chosen].matches[shown.place]]
-	for _, piece := range found {
-		if piece.copied != "" {
+	drawn := screen.drawn.tabs[screen.chosen]
+	at := drawn.spotOf(namedAt(drawn.matches, shown.place))
+	column := 0
+	for _, piece := range screen.laid[screen.chosen].lines[at.line] {
+		column += textWidth(piece.text)
+		if piece.copied != "" && column > at.column {
 			return piece.copied, true
 		}
 	}

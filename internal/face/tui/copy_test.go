@@ -10,8 +10,9 @@ import (
 // says whole
 const wideWidth = 160
 
-// y copies the value of the fact on the line the search found, whole, to the reader's clipboard over OSC 52; a link
-// gives its text, as its line shows it, and a value wrapped over lines is copied whole from any of them. On a project's
+// y copies the value of the fact on the line the search found, whole, to the reader's clipboard over OSC 52; a link in
+// a fact's value gives the value, as its line shows it, any other link found its address, and a value wrapped over
+// lines is copied whole from any of them. On a project's
 // page a command in its box is copied without the box's edges and the prompt's mark, and the repository's owner and
 // name give its address; a line of a post's code gives the block whole, without its frame.
 func TestYankCopiesTheValueOnTheLineFound(test *testing.T) {
@@ -24,7 +25,8 @@ func TestYankCopiesTheValueOnTheLineFound(test *testing.T) {
 		query string
 		value string
 	}{
-		{name: "the mail, a link", model: resume, query: "mira@", value: "mira@example.test"},
+		{name: "the mail, a fact's value", model: resume, query: "mira@", value: "mira@example.test"},
+		{name: "a profile's link, which gives its address", model: resume, query: "GitHub", value: "https://github.test/mira"},
 		{name: "the ssh command in its box", model: resume, query: "ssh ex", value: "ssh example.test"},
 		{
 			name: "a value from its second line", model: resume, query: "next",

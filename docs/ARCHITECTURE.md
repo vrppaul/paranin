@@ -1014,7 +1014,7 @@ description on request, and every page and post needs a card of its own.
 ```
 cmd/paranin
   hosting/web · hosting/ssh · hosting/indexnow
-    face/html · face/text · face/feed · face/tui · face/card · release
+    face/html · face/text · face/feed · face/tui · face/card · face/pdf · release
       compose · routes
         document · content · look · assets
           words · typst
@@ -1028,9 +1028,10 @@ stands beside the faces, on `compose` and `routes`, `compose` building on
 `routes` to find two pages at one address. It composes each snapshot once
 and runs over that composition every drawing a host registers on its store,
 each drawn by a face, so the hosts bring the faces and the release
-together. The parts
-still to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where
-§5.2 places them: `face/pdf` beside the faces, the brain beside the faces.
+together. `face/pdf` prints the CV, which no host serves until `/cv.pdf`
+lands with hosting. The parts still to come land with their steps of
+[FOUNDATION](FOUNDATION.md) §8, where §5.2 places them: the brain beside the
+faces.
 
 ## Phase 1 component design (SSH TUI)
 
@@ -1145,6 +1146,7 @@ internal/face/html/      # templ pages: each document, its record as JSON-LD, th
 internal/face/text/      # markdown, the manual for curl, llms.txt, the page of no page as text
 internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the sitemap, robots.txt
 internal/face/card/      # a page's card: its facts from the document, drawn by internal/typst on the template beside them
+internal/face/pdf/       # the CV as cv.pdf: its facts from the CV's document and the frame, printed by internal/typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
 internal/inbox/          # a letter kept in its file, then handed to the outbox for each adapter; a refusal no retry mends waits for the next start

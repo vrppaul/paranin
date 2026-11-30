@@ -120,27 +120,38 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 	cases := []struct {
 		name       string
 		fields     Fields
-		wantSalary *Salary
+		wantSalary Salary
+		wantAsked  bool
 	}{
 		{
 			name:       "a role with a salary",
 			fields:     fieldsOfARole(),
-			wantSalary: &Salary{Low: 3000, High: 5000, Currency: fixtureMoney, Period: fixturePeriod},
+			wantSalary: Salary{Low: 3000, High: 5000, Currency: fixtureMoney, Period: fixturePeriod}, wantAsked: true,
 		},
 		{
 			name:       "a role past the soft maximum",
 			fields:     Fields{Source: SourceTerminal, Mail: fixtureMail, Name: "", About: roleChoice, Salary: openBracket, Currency: fixtureMoney, Message: fixtureMessage},
-			wantSalary: &Salary{Low: 9000, High: 0, Currency: fixtureMoney, Period: fixturePeriod},
+			wantSalary: Salary{Low: 9000, High: 0, Currency: fixtureMoney, Period: fixturePeriod}, wantAsked: true,
 		},
 		{
 			name:       "a project, whose salary the form hides",
 			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: projectChoice, Salary: secondBracket, Currency: fixtureMoney, Message: fixtureMessage},
-			wantSalary: nil,
+			wantSalary: Salary{},
 		},
 		{
 			name:       "a mail and a message alone",
 			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: fixtureMessage},
-			wantSalary: nil,
+			wantSalary: Salary{},
+		},
+		{
+			name:       "a role with no salary chosen",
+			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: roleChoice, Salary: "", Currency: "", Message: fixtureMessage},
+			wantSalary: Salary{},
+		},
+		{
+			name:       "a currency sent with no salary",
+			fields:     Fields{Source: SourceWeb, Mail: fixtureMail, Name: "", About: roleChoice, Salary: "", Currency: fixtureMoney, Message: fixtureMessage},
+			wantSalary: Salary{},
 		},
 	}
 	offer := offerOf(test)
@@ -150,13 +161,34 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 			if len(problems) > 0 {
 				test.Fatalf("Read(%+v) has problems %+v, want none", testCase.fields, problems)
 			}
-			salary, hasSalary := letter.Salary()
-			if letter.Source() != testCase.fields.Source || letter.Mail() != testCase.fields.Mail || letter.Name() != testCase.fields.Name ||
-				letter.About() != testCase.fields.About || letter.Message() != testCase.fields.Message ||
-				hasSalary != (testCase.wantSalary != nil) || (hasSalary && salary != *testCase.wantSalary) {
-				test.Errorf("Read(%+v) holds %+v, want its fields and the salary %+v", testCase.fields, letter, testCase.wantSalary)
+			want := handedOver{
+				source: testCase.fields.Source, mail: testCase.fields.Mail, name: testCase.fields.Name,
+				about: testCase.fields.About, message: testCase.fields.Message, salary: testCase.wantSalary,
+				isAsked: testCase.wantAsked,
+			}
+			if got := handedOverBy(letter); got != want {
+				test.Errorf("Read(%+v) hands over %+v, want %+v", testCase.fields, got, want)
 			}
 		})
+	}
+}
+
+// handedOver is what a letter's getters give, its salary as a bracket chosen or none.
+type handedOver struct {
+	source  Source
+	mail    string
+	name    string
+	about   string
+	message string
+	salary  Salary
+	isAsked bool
+}
+
+func handedOverBy(letter Letter) handedOver {
+	salary, isAsked := letter.Salary()
+	return handedOver{
+		source: letter.Source(), mail: letter.Mail(), name: letter.Name(), about: letter.About(),
+		message: letter.Message(), salary: salary, isAsked: isAsked,
 	}
 }
 
@@ -229,6 +261,19 @@ func TestALetterReadsBackFromItsJSON(test *testing.T) {
 	var back Letter
 	if err := json.Unmarshal(encoded, &back); err != nil || !reflect.DeepEqual(back, written) {
 		test.Errorf("%q reads back as %+v, %v; want %+v", encoded, back, err, written)
+	}
+	openFields := fieldsOfARole().With(FieldSalary, openBracket)
+	open, problems := Read(openFields, offerOf(test))
+	if len(problems) > 0 {
+		test.Fatalf("Read(%+v) has problems %+v, want none", openFields, problems)
+	}
+	encodedOpen, err := json.Marshal(open)
+	if err != nil {
+		test.Fatalf("write %+v as JSON: %v", open, err)
+	}
+	var openBack Letter
+	if err := json.Unmarshal(encodedOpen, &openBack); err != nil || !reflect.DeepEqual(openBack, open) {
+		test.Errorf("%q reads back as %+v, %v; want %+v", encodedOpen, openBack, err, open)
 	}
 	var stricter Letter
 	if err := json.Unmarshal([]byte(`{"source":"web","mail":"jane","message":""}`), &stricter); err != nil || stricter.Mail() != "jane" {

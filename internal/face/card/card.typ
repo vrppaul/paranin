@@ -10,6 +10,9 @@
 
 // The design's tokens, which internal/typst lays out beside every template it compiles
 #import "tokens.typ": face, macchiato as written-colours, rems
+// How a line sets parts, which internal/typst lays out beside every template too: the mark between two, a post's day and
+// its series among them
+#import "parts.typ": part-mark, parts-line
 
 #let facts = json(bytes(sys.inputs.facts))
 
@@ -68,11 +71,6 @@
 // What ends words cut short, and the stop before it that is dropped
 #let ellipsis = "…"
 #let stop-before-ellipsis = regex("[,.:;]$")
-
-// The mark between two parts of a line, as the page writes it: a post's day and its series, the author's title's
-// parts; and a space no line breaks at
-#let part-mark = " · "
-#let unbroken-space = "\u{a0}"
 
 // The letters a balanced line may run past its share, so a word that just fits never drops to a line of its own
 #let balance-slack = 2
@@ -144,17 +142,8 @@
   balanced(style, ink, shown)
 }
 
-// Parts in a style as words a line breaks only between: a part's spaces unbroken where it fits the room whole, apart
-// where it is wider, and the mark held to its last word but the last part's, so a mark ends a line and never opens one.
-// Measures, so it needs a context
-#let parts-line(style, ink, parts) = {
-  let part-end = part-mark.trim(at: end).replace(" ", unbroken-space)
-  let marked = parts.enumerate().map(((index, part)) => if index < parts.len() - 1 { part + part-end } else { part })
-  marked.map(part => {
-    let whole = part.replace(" ", unbroken-space)
-    if measure(styled(style, ink, whole)).width <= room() { whole } else { part }
-  }).join(" ")
-}
+// Whether words in a style fit the room on one line. Measures, so it needs a context
+#let fits-room(style, ink, words) = measure(styled(style, ink, words)).width <= room()
 
 // Whether a title set in text stands whole on one line at its larger size. Measures, so it needs a context
 #let stands-on-one-line(title) = measure(styled(title-style-one-line, colours.text, title)).width <= room()
@@ -220,7 +209,8 @@
       text-title(title.words, stands-on-one-line(title.words))
     }
     v(title-gap)
-    fitted(words-style, colours.text, parts-line(words-style, colours.text, facts.line), line-lines)
+    let line = parts-line(facts.line, part => fits-room(words-style, colours.text, part))
+    fitted(words-style, colours.text, line, line-lines)
   }))
   way-in(facts.way_in)
 }

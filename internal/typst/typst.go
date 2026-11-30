@@ -36,10 +36,11 @@ func faceFiles() []string {
 	return []string{"JetBrainsMono-Regular.ttf", "JetBrainsMono-Bold.ttf"}
 }
 
-// The design's tokens, embedded, which every template is laid out beside and reads as tokens.typ
+// What every template is laid out beside, embedded: the design's tokens, read as tokens.typ, and how a line sets parts,
+// read as parts.typ
 //
-//go:embed tokens.typ
-var tokenFiles embed.FS
+//go:embed tokens.typ parts.typ
+var sharedFiles embed.FS
 
 // How Typst is run: the folder a template is laid out in, the input that carries its facts, and the words of its
 // command, from how it says its version to what every compilation names
@@ -171,10 +172,10 @@ func (program Program) Compile(ctx context.Context, template Template, inputs In
 	return compiled, nil
 }
 
-// layOut lays a template's files out in a folder, beside the design's tokens.
+// layOut lays a template's files out in a folder, beside the files every template shares.
 func layOut(folder string, template fs.FS) error {
-	if err := os.CopyFS(folder, tokenFiles); err != nil {
-		return fmt.Errorf("lay the design's tokens out in %s: %w", folder, err)
+	if err := os.CopyFS(folder, sharedFiles); err != nil {
+		return fmt.Errorf("lay the templates' shared files out in %s: %w", folder, err)
 	}
 	if err := os.CopyFS(folder, template); err != nil {
 		return fmt.Errorf("lay the template out in %s: %w", folder, err)

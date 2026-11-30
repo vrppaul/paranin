@@ -78,8 +78,8 @@ type Project struct {
 	Stack   []string `json:"stack"`
 }
 
-// Foot is the foot line: each session that holds something to read, then the command that reads the site in a
-// terminal, leading to the page it reads.
+// Foot is the foot line: each session, then the command that reads the site in a terminal, leading to the page it
+// reads.
 type Foot struct {
 	Sessions []Session `json:"sessions"`
 	Read     Link      `json:"read"`
@@ -293,15 +293,12 @@ func runsOf(spans []document.Span) []Run {
 	return runs
 }
 
-// footOf is the CV's foot line: each session but one that holds nothing to read yet (compose.Session's Empty), the
-// one holding the CV's page its own, each leading to where it starts; then the command that reads the site in a
-// terminal by its host, to be typed off the sheet, leading to the résumé.
+// footOf is the CV's foot line: each session of the frame, the one holding the CV's page its own, each leading to where
+// it starts; then the command that reads the site in a terminal by its host, to be typed off the sheet, leading to the
+// résumé.
 func footOf(page document.Page, frame compose.Frame, site routes.Site) Foot {
 	sessions := make([]Session, 0, len(frame.Sessions))
 	for _, held := range frame.Sessions {
-		if held.Empty {
-			continue
-		}
 		sessions = append(sessions, Session{
 			Name: held.Name, Address: site.Address(held.Start, routes.FormatChosen),
 			Command: frame.SSHWayToSession(held).Command.Text, Own: held.Holds(page),

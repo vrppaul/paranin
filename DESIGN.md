@@ -850,8 +850,8 @@ name 22pt, 17mm margins. One page where the facts fit, a second where they do no
 - The featured projects, each name a link to its repository, as the frame has it.
 - A point that is only a gap is left out, and a gap among words shows `faint`, as on the page (Content).
 - The foot is the FootLine across the whole sheet at its very bottom, 6.5mm tall, `sunk` under a `quiet` hairline, in
-  `small`: `[paran.in] ❯ ssh paran.in` in `host`, `[blog] ❯ ssh blog@paran.in` in `muted` once a post is out, then
-  `❯ curl paran.in` at its end; each session a link to where it starts.
+  `small`: `[paran.in] ❯ ssh paran.in` in `host`, `[blog] ❯ ssh blog@paran.in` in `muted`, then `❯ curl paran.in`
+  at its end; each session a link to where it starts.
 - Corner crosses `+` 7mm in, of two `edge` hairlines, at the sheet's corners above the foot. The foot
   and the crosses stand on every page where the résumé runs to two.
 - A screening tool reads the text in order: each row's main part, then its side, the foot last. No address wraps, the

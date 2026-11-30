@@ -97,16 +97,15 @@ func TestARoleByItsHeadingHasNoPoints(test *testing.T) {
 	}
 }
 
-// The foot line names each session that holds something to read, with the command that opens it: the blog's only
-// once a post is out.
-func TestTheFootNamesEachSessionWithSomethingToRead(test *testing.T) {
+// The foot line names every session with the command that opens it, the blog's before a post is out too.
+func TestTheFootNamesEverySession(test *testing.T) {
 	cases := []struct {
 		name     string
 		audience compose.Audience
 		want     []string
 	}{
 		{name: "a post out", audience: compose.Audience{At: fixturesite.Day(), Drafts: false}, want: []string{fixtureSSH, fixtureBlogSSH}},
-		{name: "no post out", audience: compose.Audience{At: fixtures.MomentOf(test, "2026-01-01T00:00+00:00"), Drafts: false}, want: []string{fixtureSSH}},
+		{name: "no post out", audience: compose.Audience{At: fixtures.MomentOf(test, "2026-01-01T00:00+00:00"), Drafts: false}, want: []string{fixtureSSH, fixtureBlogSSH}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

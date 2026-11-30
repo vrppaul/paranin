@@ -1,7 +1,6 @@
 package compose
 
 import (
-	"maps"
 	"slices"
 	"testing"
 
@@ -75,33 +74,5 @@ func TestTheSiteIsNamedAfterItsPerson(test *testing.T) {
 		if got, want := composed.Frame.SiteName, "Mira Example"; got != want {
 			test.Errorf("the site's name in the frame of %q = %q, want %q", composed.Frame.Words.Tag(), got, want)
 		}
-	}
-}
-
-// A moment before the fixture's post comes out, when no post is out yet
-const beforeThePost = "2026-01-01T00:00+00:00"
-
-// The blog's session holds nothing until a post is out, and the site's always holds the résumé: each session by where
-// it starts.
-func TestTheBlogsSessionHoldsNothingUntilAPostIsOut(test *testing.T) {
-	resume, blog := document.PageOf(document.PageResume), document.PageOf(document.PageBlog)
-	cases := []struct {
-		name   string
-		reader Audience
-		want   map[document.Page]bool
-	}{
-		{name: "a post out", reader: publicOnTheDay(), want: map[document.Page]bool{resume: false, blog: false}},
-		{name: "no post out", reader: Audience{At: fixtures.MomentOf(test, beforeThePost), Drafts: false}, want: map[document.Page]bool{resume: false, blog: true}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			got := map[document.Page]bool{}
-			for _, session := range SiteOf(Prepare(fixtures.LoadedContent(test)), testCase.reader).Own.Frame.Sessions {
-				got[session.Start] = session.Empty
-			}
-			if !maps.Equal(got, testCase.want) {
-				test.Errorf("the sessions, empty by where they start = %+v, want %+v", got, testCase.want)
-			}
-		})
 	}
 }

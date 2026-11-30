@@ -78,15 +78,34 @@ type Experience struct {
 	Roles      []Role   `yaml:"roles"`
 }
 
-// Role is one place of work: its points, and its description, paragraphs that tell it at length. A role still held
-// ends "current".
+// Role is one place of work: its points, its description, paragraphs that tell it at length, and how it stands in the
+// CV. A role still held ends "current".
 type Role struct {
-	Company     string   `yaml:"company"`
-	Title       string   `yaml:"title"`
-	Start       Month    `yaml:"start"`
-	End         Month    `yaml:"end"`
-	Bullets     []string `yaml:"bullets"`
-	Description []string `yaml:"description"`
+	Company     string     `yaml:"company"`
+	Title       string     `yaml:"title"`
+	Start       Month      `yaml:"start"`
+	End         Month      `yaml:"end"`
+	Bullets     []string   `yaml:"bullets"`
+	Description []string   `yaml:"description"`
+	InCV        CVStanding `yaml:"cv"`
+}
+
+// CVStanding is how a role stands in the CV (DESIGN.md, cv.pdf); the site shows every role whole whatever it says.
+type CVStanding string
+
+const (
+	// CVWhole is a role standing whole, its heading and its points: the standing of a role that names none
+	CVWhole CVStanding = ""
+	// CVHeading is a role standing by its heading alone: its company, its dates, its title and its technologies
+	CVHeading CVStanding = "heading"
+	// CVLeftOut is a role the CV leaves out
+	CVLeftOut CVStanding = "none"
+)
+
+// cvStandings are the standings a role may take in the CV, each named once. exhaustive holds the literal to every
+// CVStanding, so a standing added to the constants is added here too.
+func cvStandings() map[CVStanding]bool {
+	return map[CVStanding]bool{CVWhole: true, CVHeading: true, CVLeftOut: true}
 }
 
 // Projects are the author's projects: their line, the one thing a reader should keep of them, as the experience has

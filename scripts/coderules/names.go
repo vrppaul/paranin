@@ -109,7 +109,7 @@ func goInitialisms() []string {
 // unicode/utf16), SHA standing for each length (SHA256); and the names of things as their owners spell them (D14).
 func projectInitialisms() []string {
 	return []string{
-		"CLI", "CSP", "IO", "MD5", "OS", "OSC", "PDF", "PNG", "PTY", "SHA", "SVG", "TUI", "UTF16", "X509",
+		"CLI", "CSP", "CV", "IO", "MD5", "OS", "OSC", "PDF", "PNG", "PTY", "SHA", "SVG", "TUI", "UTF16", "X509",
 		"Ed25519", "ETag", "IPv4", "IPv6", "OAuth",
 	}
 }

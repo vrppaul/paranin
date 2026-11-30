@@ -365,10 +365,17 @@ func listsSkill(groups []SkillGroup, name string) bool {
 	return false
 }
 
-// inspectRole holds a role to its company, its title, and its months to known ones in order.
+// inspectRole holds a role to its company, its title, its months to known ones in order, and its standing in the CV to
+// a known one.
 func inspectRole(inspection *inspection, role *Role) {
 	inspection.require(&role.Company)
 	inspection.require(&role.Title)
+	if !cvStandings()[role.InCV] {
+		// the standings an author writes: whole is written as nothing
+		written := cvStandings()
+		delete(written, CVWhole)
+		inspection.add(at(inspection, &role.InCV), FaultNoneOfTheChoices, noneOfProblem, role.InCV, kindList(written))
+	}
 	if role.Start.Kind() != MonthKnown {
 		inspection.add(at(inspection, &role.Start), FaultNotAMonth, unknownMonth, role.Start.Written())
 	}

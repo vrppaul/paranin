@@ -63,7 +63,8 @@ facts:
 
 # The experience's line is the one thing a reader should keep; it puts forward skills by their names in skill_groups,
 # whose durations say how long. A role's technologies are the skills whose sources name its company, and it tells
-# itself at length in its description.
+# itself at length in its description. Its cv: says how it stands in cv.pdf: heading, by its heading alone, with no
+# points; none, left out; with none written, whole. The site shows every role whole.
 experience:
   line: "[the one thing you want a reader to keep]"
   put_forward: [Python, Kubernetes, LLM agents, MCP]
@@ -100,6 +101,7 @@ experience:
         - "[what came of it, in numbers]"
     - company: Blindspot Solutions
       title: Machine Learning Developer
+      cv: heading
       start: 2019-01
       end: 2020-07
       bullets:
@@ -111,12 +113,14 @@ experience:
         - "[what came of it, in numbers]"
     - company: Česká spořitelna
       title: UX Designer
+      cv: none
       start: 2017-11
       end: 2018-09
       bullets:
         - Personas, prototypes and usability testing for a major web app in an agile team
     - company: Freelance
       title: Web Graphic Designer
+      cv: none
       start: 2016-01
       end: 2017-10
       bullets:

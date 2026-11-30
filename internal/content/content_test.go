@@ -57,6 +57,7 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		{name: "a role ended by the old word", original: "end: 2023-03", replacement: "end: present", field: "experience.roles[1].end", kind: FaultNotAMonth},
 		{name: "a role whose end is left empty", original: "end: 2023-03", replacement: "end:", field: "experience.roles[1].end", kind: FaultNotAMonth},
 		{name: "a role that ends before it starts", original: "end: 2023-03", replacement: "end: 2019-01", field: "experience.roles[1].end", kind: FaultTooEarly},
+		{name: "a role's mark in the CV of no kind", original: "title: Engineer\n", replacement: "title: Engineer\n      cv: half\n", field: "experience.roles[1].cv", kind: FaultNoneOfTheChoices},
 		{name: "a slug with capitals", original: "slug: tidy-tool", replacement: "slug: Tidy-Tool", field: tidyProject + ".slug", kind: FaultNotASlug},
 		{name: "a slug two projects share", original: "slug: other-tool", replacement: "slug: tidy-tool", field: tidyProject + ".slug", kind: FaultNamedTwice},
 		{name: "a project with no level", original: "\n      level: told", replacement: "", field: "projects.list[0].level", kind: FaultNoneOfTheChoices},

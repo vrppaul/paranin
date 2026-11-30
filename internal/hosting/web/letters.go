@@ -230,8 +230,9 @@ func fieldsOf(form url.Values) letter.Fields {
 // clientOf is the client a letter came from: the connection's address, or, where the server trusts the proxy in front
 // of it, the last address the proxy names, which the proxy wrote itself; the unspecified address where neither reads.
 func (server *Server) clientOf(request *http.Request) netip.Addr {
-	if forwarded := request.Header.Get(forwardedHeader); server.trustProxy && forwarded != "" {
-		named := strings.Split(forwarded, forwardedEnd)
+	// the lines of the header read as one list, as a proxy reads them that adds a line of its own
+	if forwarded := request.Header.Values(forwardedHeader); server.trustProxy && len(forwarded) > 0 {
+		named := strings.Split(strings.Join(forwarded, forwardedEnd), forwardedEnd)
 		if client, err := netip.ParseAddr(strings.TrimSpace(named[len(named)-1])); err == nil {
 			return client.Unmap()
 		}

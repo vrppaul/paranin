@@ -73,14 +73,14 @@ func letterServer(test *testing.T, letters *fakeInbox, trustProxy bool) *Server 
 }
 
 // letterRequest is a letter as a test posts it: its fields, its content type, a form's where it names none, and the
-// headers it is sent with, each left out where empty.
+// headers it is sent with, each left out where empty, X-Forwarded-For a line for each of its entries.
 type letterRequest struct {
-	fields       url.Values
-	contentType  string
-	accept       string
-	referer      string
-	forwardedFor string
-	fetchSite    string
+	fields      url.Values
+	contentType string
+	accept      string
+	referer     string
+	forwarded   []string
+	fetchSite   string
 }
 
 // goodFields are a letter's fields that read.
@@ -93,12 +93,15 @@ func post(server http.Handler, posted letterRequest) *httptest.ResponseRecorder 
 	request := httptest.NewRequest(http.MethodPost, contactPath, strings.NewReader(posted.fields.Encode()))
 	request.Header.Set("Content-Type", cmp.Or(posted.contentType, formType))
 	headers := map[string]string{
-		acceptHeader: posted.accept, refererHeader: posted.referer, forwardedHeader: posted.forwardedFor, fetchSiteHeader: posted.fetchSite,
+		acceptHeader: posted.accept, refererHeader: posted.referer, fetchSiteHeader: posted.fetchSite,
 	}
 	for name, value := range headers {
 		if value != "" {
 			request.Header.Set(name, value)
 		}
+	}
+	for _, line := range posted.forwarded {
+		request.Header.Add(forwardedHeader, line)
 	}
 	response := httptest.NewRecorder()
 	server.ServeHTTP(response, request)
@@ -182,23 +185,24 @@ func TestARefusedLetterNamesItsFieldsToTheScript(test *testing.T) {
 }
 
 // A letter that reads reaches the inbox with the client it came from: the connection's address, or, where the server
-// trusts the proxy in front of it, the last address the proxy names.
+// trusts the proxy in front of it, the last address the proxy names, across every line of the header.
 func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
-	forwarded := forwardedFirst + ", " + forwardedClient
+	oneLine := []string{forwardedFirst + ", " + forwardedClient}
 	cases := []struct {
 		name       string
 		trustProxy bool
-		forwarded  string
+		forwarded  []string
 		want       string
 	}{
-		{name: "no proxy trusted", trustProxy: false, forwarded: forwarded, want: remoteClient},
-		{name: "the proxy trusted", trustProxy: true, forwarded: forwarded, want: forwardedClient},
-		{name: "the proxy trusted, naming none", trustProxy: true, forwarded: "", want: remoteClient},
+		{name: "no proxy trusted", trustProxy: false, forwarded: oneLine, want: remoteClient},
+		{name: "the proxy trusted", trustProxy: true, forwarded: oneLine, want: forwardedClient},
+		{name: "the proxy trusted, naming each on a line", trustProxy: true, forwarded: []string{forwardedFirst, forwardedClient}, want: forwardedClient},
+		{name: "the proxy trusted, naming none", trustProxy: true, forwarded: nil, want: remoteClient},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			letters := &fakeInbox{answer: nil, taken: nil}
-			post(letterServer(test, letters, testCase.trustProxy), letterRequest{fields: goodFields(), forwardedFor: testCase.forwarded})
+			post(letterServer(test, letters, testCase.trustProxy), letterRequest{fields: goodFields(), forwarded: testCase.forwarded})
 			want := []takenLetter{{written: readLetter(test), client: netip.MustParseAddr(testCase.want)}}
 			if !slices.EqualFunc(letters.taken, want, sameTaking) {
 				test.Errorf("the inbox took %+v, want %+v", letters.taken, want)

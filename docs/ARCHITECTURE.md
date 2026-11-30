@@ -1068,6 +1068,9 @@ sessions on a stop.
                                   │    HTML | markdown | manual          │
                                   │  its .md, .txt; llms.txt, each built │
                                   │    file, the icon: one format each   │
+                                  │  POST /contact: a letter read, to    │
+                                  │    internal/inbox, answered as the   │
+                                  │    contact page | JSON               │
                                   └──────────────────┬───────────────────┘
                                                      │ for each snapshot of
                                                      ▼   internal/release's store

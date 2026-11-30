@@ -166,11 +166,17 @@ type closedConnections struct {
 	clients map[string]bool
 }
 
-// mark records a client's connection as closed by the limit.
-func (closed *closedConnections) mark(client string) {
+// markLive records a client's connection as closed by the limit, and reports whether it did: a connection whose context
+// has ended is already closing, and no forget would follow a mark made now. The check sits under the lock, so a mark
+// made before forget is dropped by it, and one tried after sees the ended context.
+func (closed *closedConnections) markLive(ctx context.Context, client string) bool {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
+	if ctx.Err() != nil {
+		return false
+	}
 	closed.clients[client] = true
+	return true
 }
 
 // has reports whether the limit closed a connection from the client.
@@ -221,8 +227,7 @@ func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.C
 func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn) {
 	ctx.Lock()
 	defer ctx.Unlock()
-	if ctx.Value(sessionStarted{}) == nil {
-		limit.closed.mark(connection.RemoteAddr().String())
+	if ctx.Value(sessionStarted{}) == nil && limit.closed.markLive(ctx, connection.RemoteAddr().String()) {
 		_ = connection.Close()
 		logRefusal(limit.logger, connection.RemoteAddr(), openingTimedOut)
 	}

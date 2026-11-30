@@ -68,6 +68,8 @@ export default {
       "/^max-height$/": ["dvh"],
       // the toast stands over the foot line it hangs from, however tall the line is
       "/^bottom$/": ["%"],
+      // the Dialog on a phone rises from under the screen's foot by its own height, however tall it is
+      "/^translate$/": ["%"],
       // a grid's column takes the room the others leave: a fact's value beside its label, an entry's words beside its
       // dates; and a tile is never wider than its grid, however narrow the screen
       "/^grid-template-columns$/": ["fr", "%"],

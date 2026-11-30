@@ -13,9 +13,10 @@ import (
 )
 
 // page is a page of a document in its language, in the frame of every page: titled by its title, what it says of
-// itself in its head (metadataHead), its main part and its foot line.
-templ (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine) {
-	@framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot) {
+// itself in its head (metadataHead), its main part, its foot line and the Dialog its main part opens, where it opens
+// one.
+templ (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine, dialog templ.Component) {
+	@framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot, dialog) {
 		@main
 	}
 }
@@ -55,9 +56,9 @@ templ (writer PageWriter) metadataHead(metadata pageMetadata) {
 
 // framedPage is a page of the site in the frame every page lays round what is its own (DESIGN.md, Pages): the page in
 // its language, its head opening as every head does, under its title in the title's language, pageLanguage where that
-// is the page's, then the head's parts of the page's own; its main part, the children handed in, and its foot line,
-// whose frame says what the head includes.
-templ framedPage(language, title, titleLanguage string, head templ.Component, foot footLine) {
+// is the page's, then the head's parts of the page's own; its main part, the children handed in, its foot line, whose
+// frame says what the head includes, and a dialog the main part opens, which stands over the page while it is open.
+templ framedPage(language, title, titleLanguage string, head templ.Component, foot footLine, dialog templ.Component) {
 	<!DOCTYPE html>
 	<html lang={ language }>
 		<head>
@@ -69,11 +70,13 @@ templ framedPage(language, title, titleLanguage string, head templ.Component, fo
 				{ children... }
 			</main>
 			@footLineMarkup(foot)
+			@dialog
 		</body>
 	</html>
 }
 
-// headOpening is what the head of every page opens with: its text's encoding, its width a phone's own, its title, in
+// headOpening is what the head of every page opens with: its text's encoding, its width a phone's own, its height
+// what a phone's keyboard leaves, so the Dialog stands over the keyboard (DESIGN.md, Dialog), its title, in
 // the language a title of another language than the page's names, none where it is the page's, the pictures of the
 // site a browser shows beside it, and what it includes to run the site's script, in the order Vite's guide lays it:
 // the stylesheets it is drawn in, the script, then the scripts it imports, to preload. The script holds the first
@@ -81,7 +84,7 @@ templ framedPage(language, title, titleLanguage string, head templ.Component, fo
 // such hold shows the page first in the system's theme.
 templ headOpening(title, titleLanguage string, included assets.Included) {
 	<meta charset="utf-8"/>
-	<meta name="viewport" content="width=device-width, initial-scale=1"/>
+	<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content"/>
 	<title
 		if titleLanguage != pageLanguage {
 			lang={ titleLanguage }
@@ -352,8 +355,7 @@ templ (writer PageWriter) latestPosts(latest document.LatestPosts) {
 // firstScreen is the résumé's first screen (DESIGN.md, Pages): the greeting, the author's name in block letters and
 // the lead in one column; beside it the brief, its parts a row apart: the address heading it, the subtitle and the
 // place; the facts, where any is written; and what the brief offers to do, side by side: the primary button that
-// writes to the author, which opens the form once there is one (TODO, Hosting) and does nothing until then, and the
-// command that reaches the site over ssh, to copy.
+// opens the form that writes to the author, and the command that reaches the site over ssh, to copy.
 templ (writer PageWriter) firstScreen(head document.Head, resume document.HeadResume, parts resumeParts) {
 	<div class="first-screen">
 		<div class="introduction">
@@ -414,7 +416,7 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 			@writer.facts(parts.brief)
 		}
 		<div class="actions">
-			<button type="button" class="button-primary">{ writer.frame.Words.WriteTo }</button>
+			@writer.writeButton()
 			@command(writer.frame.SSH().Command)
 		</div>
 		if len(parts.profiles) > 0 {
@@ -498,17 +500,22 @@ templ (writer PageWriter) mail(address []document.Span) {
 	}
 }
 
-// mailLink is a mail address (DESIGN.md, Mail): a link that writes to it, its mailbox, its at and its host each a part
-// the stylesheet colours, or the address whole where it holds no at; in the size of the heading it is, or of the text
-// it stands among.
+// mailLink is a mail address (DESIGN.md, Mail): a link that writes to it, in its parts' colours, in the size of the
+// heading it is, or of the text it stands among.
 templ (writer PageWriter) mailLink(mail document.Mail, heading bool) {
 	<a class={ "mail", templ.KV("mail-heading", heading) } href={ routes.Reference(mail, routes.FormatChosen) }>
-		if box, host, parted := mail.Parts(); parted {
-			<span class="mail-box">{ box }</span><span class="mail-at">{ document.MailAt }</span><span class="mail-host">{ host }</span>
-		} else {
-			{ mail.Address }
-		}
+		@mailParts(mail)
 	</a>
+}
+
+// mailParts are a mail address in the Mail's colours: its mailbox, its at and its host each a part the stylesheet
+// colours, or the address whole where it holds no at.
+templ mailParts(mail document.Mail) {
+	if box, host, parted := mail.Parts(); parted {
+		<span class="mail-box">{ box }</span><span class="mail-at">{ document.MailAt }</span><span class="mail-host">{ host }</span>
+	} else {
+		{ mail.Address }
+	}
 }
 
 // projectMain is a project's page (DESIGN.md, Layout): one grid of its text's column and its side's, its head on it,
@@ -523,8 +530,8 @@ templ (writer PageWriter) projectMain(head document.Head, kind document.HeadProj
 
 // projectEnd is where a project's reader goes next (DESIGN.md, ProjectEnd), under a quiet rule on the project's grid:
 // where the project has others, in the text's column the heading over them and the way to them all, then each a pane;
-// in the side's the author's mail, heading as the brief's does, with no word over it, and the primary button, which
-// does nothing until the form is there, as the first screen's.
+// in the side's the author's mail, heading as the brief's does, with no word over it, and the primary button that
+// opens the form, as the first screen's.
 templ (writer PageWriter) projectEnd(project document.Project) {
 	<footer class="project-end">
 		if others := project.Others; others != nil {
@@ -543,7 +550,7 @@ templ (writer PageWriter) projectEnd(project document.Project) {
 			</div>
 		}
 		@writer.mailLink(project.Contact.Mail, true)
-		<button type="button" class="button-primary">{ writer.frame.Words.WriteTo }</button>
+		@writer.writeButton()
 	</footer>
 }
 
@@ -779,8 +786,8 @@ templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
 				</p>
 			}
 		</div>
-		// the first screen's button, which does nothing until the form is there
-		<button type="button" class="button-primary end-write">{ writer.frame.Words.WriteTo }</button>
+		// the first screen's button, which opens the form
+		@writer.writeButton("end-write")
 	</div>
 	if projects := end.Projects; projects != nil {
 		<div class="experience-row experience-end">

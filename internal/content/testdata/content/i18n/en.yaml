@@ -110,6 +110,9 @@ form_skip: Skip
 form_send: Send
 form_optional: optional
 form_skipped: skipped
+form_close: Close
+form_close_key: Esc does the same
+form_back: "Back to {}"
 form_mail_label: mail
 form_mail_question: Where can I answer?
 form_mail_hint: I use it to answer you, nothing else.

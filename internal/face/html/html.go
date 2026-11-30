@@ -31,6 +31,8 @@
 // foot leading to the posts beside it, in the blog's session of the foot line. The blog's list (list.go) opens with
 // the blog's name in block letters, its line, the Switch of its groupings and its tags, then each group under its name,
 // its posts as tiles, each a link to its post.
+// The form that writes to the author (form.go) stands in a Dialog on each page that shows the primary button, which
+// opens it by its own command, and on the contact page, drawn in each state a host hands it: asked, refused, sent.
 // Every page links the pictures of the site (icon.go), which it draws for its host to serve: a square of the name's
 // gradient, as SVG and as pixels. A page of the blog names in its head the feeds that follow it, and a post's body is
 // drawn once more for a feed reader (feed.go), as plain HTML, every address whole.
@@ -408,7 +410,8 @@ func (writer PageWriter) Page(composed document.Document, record compose.Record,
 		return writer.tabPage(composed, tabs, document.Document{Head: head.InTab(tab), Blocks: tab.Blocks}, record)
 	}
 	main := writer.openingPart(composed, tabs.Opening)
-	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), main, writer.footOf(head, head.Page, tabs, document.PlacesOf(composed))))
+	foot := writer.footOf(head, head.Page, tabs, document.PlacesOf(composed))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), main.shown, foot, writer.dialogFor(main.opensForm)))
 }
 
 // View writes a document as a page of HTML showing a view of one of its tabs filtered by a word (compose.Composed's
@@ -425,7 +428,8 @@ func (writer PageWriter) tabPage(composed document.Document, tabs document.Tabs,
 	head := shown.Head
 	title := joinedTitle(head.Title, dash, composed.Head.Title)
 	main := writer.tabPart(head.Page.Kind, head.Title, document.WrittenBlocks(shown.Blocks))
-	return rendered(writer.page(head.Language, writer.metadataOf(head, title, record), main, writer.footOf(composed.Head, head.Page, tabs, document.PlacesOf(composed))))
+	foot := writer.footOf(composed.Head, head.Page, tabs, document.PlacesOf(composed))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, title, record), main.shown, foot, writer.dialogFor(main.opensForm)))
 }
 
 // joinedTitle is a title a page says of itself made of two, a mark between them.

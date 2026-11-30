@@ -1,0 +1,175 @@
+package html
+
+import (
+	"slices"
+	"testing"
+
+	xhtml "golang.org/x/net/html"
+
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/routes"
+)
+
+// The attributes a test reads the form by: the way a form sends, where it sends to, a field's name and value, the
+// button's command and what it runs it on, whether a field is refused, the field a problem's words are about and the
+// kind of problem they say, and whether a choice is chosen or a part hidden
+const (
+	methodAttribute     = "method"
+	actionAttribute     = "action"
+	fieldNameAttribute  = "name"
+	valueAttribute      = "value"
+	commandAttribute    = "command"
+	commandForAttribute = "commandfor"
+	invalidAttribute    = "aria-invalid"
+	problemFieldKey     = "data-field"
+	problemKindKey      = "data-problem"
+	checkedAttribute    = "checked"
+	hiddenPartAttribute = "hidden"
+)
+
+// What a form sends a letter by, and what aria-invalid says of a field refused
+const (
+	postMethod = "post"
+	refused    = "true"
+)
+
+// The tags of a form's parts: the form, a field, a message's box and the window it stands in
+const (
+	formTag     = "form"
+	inputTag    = "input"
+	textareaTag = "textarea"
+	dialogTag   = "dialog"
+)
+
+// The fields a letter is read from where a test hands some in, and the path a letter sent leads back to
+const (
+	refusedMail = "nobody"
+	keptMessage = "Hello, Pavel."
+	backPath    = "/p/tidy-tool"
+)
+
+// The primary button opens the Dialog on every page that shows it, the résumé's first screen, the experience and a
+// project's page, and the Dialog's form posts to the contact page; a page with no such button holds no Dialog.
+func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) {
+	pages := framedPagesOf(test)
+	contactPath := routes.Path(document.PageOf(document.PageContact), routes.FormatChosen)
+	cases := []struct {
+		name    string
+		page    string
+		dialogs int
+	}{
+		{name: "the résumé's first screen", page: pages.resumeOpening, dialogs: 1},
+		{name: "the experience", page: pages.resumeTab, dialogs: 1},
+		{name: "a project's page", page: pages.project, dialogs: 1},
+		{name: "a post's page", page: pages.post, dialogs: 0},
+		{name: "the page of no page", page: pages.missing, dialogs: 0},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			root := parsedPage(test, testCase.page)
+			dialogs := elementsNamed(root, dialogTag)
+			if len(dialogs) != testCase.dialogs {
+				test.Fatalf("the page holds %d dialogs, want %d", len(dialogs), testCase.dialogs)
+			}
+			openers := elementsWhere(root, func(node *xhtml.Node) bool { return attributeOf(node, commandAttribute) == showModalCommand })
+			opened := attributesOf(openers, commandForAttribute)
+			wantOpened := attributesOf(dialogs, idAttribute)
+			if !slices.Equal(opened, wantOpened) {
+				test.Errorf("the page's buttons open %q, want %q", opened, wantOpened)
+			}
+			for _, dialog := range dialogs {
+				form := soleElement(test, elementsNamed(dialog, formTag), formTag)
+				if method, action := attributeOf(form, methodAttribute), attributeOf(form, actionAttribute); method != postMethod || action != contactPath {
+					test.Errorf("the dialog's form sends by %q to %q, want by %q to %q", method, action, postMethod, contactPath)
+				}
+			}
+		})
+	}
+}
+
+// The form names each field as a letter names it, by which a host reads the letter from what a browser sends, and the
+// trap a bot fills by the name a host knows it by; the contact page's form as the Dialog's.
+func TestTheFormNamesEachFieldAsTheLetterDoes(test *testing.T) {
+	want := []string{letter.TrapName}
+	for _, field := range letter.All() {
+		want = append(want, field.Name())
+	}
+	slices.Sort(want)
+	cases := []struct {
+		name string
+		page string
+	}{
+		{name: "the dialog", page: framedPagesOf(test).resumeOpening},
+		{name: "the contact page", page: contactPageOf(test).For(FormAsked{})},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			form := soleElement(test, elementsNamed(parsedPage(test, testCase.page), formTag), formTag)
+			names := slices.Compact(slices.Sorted(slices.Values(attributesOf(fieldsOf(form), fieldNameAttribute))))
+			if !slices.Equal(names, want) {
+				test.Errorf("the form names its fields %q, want %q", names, want)
+			}
+		})
+	}
+}
+
+// A letter refused comes back on the contact page with each field refused marked and its problem's words shown, and
+// every answer as it was handed in.
+func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
+	contact := contactPageOf(test)
+	offer := siteOnTheDay(fixtures.LoadedContent(test)).Own.Frame.Form.Offer
+	fields := letter.Fields{
+		Source: letter.SourceWeb, Mail: refusedMail, Name: "", About: offer.About[0], Salary: "", Currency: "", Message: keptMessage,
+	}
+	_, problems := letter.Read(fields, offer)
+	form := soleElement(test, elementsNamed(parsedPage(test, contact.For(FormRefused{Fields: fields, Problems: problems})), formTag), formTag)
+	mail := soleElement(test, fieldsNamed(form, letter.FieldMail.Name()), letter.FieldMail.Name())
+	if value, invalid := attributeOf(mail, valueAttribute), attributeOf(mail, invalidAttribute); value != refusedMail || invalid != refused {
+		test.Errorf("the mail refused reads %q, refused %q, want %q, refused %q", value, invalid, refusedMail, refused)
+	}
+	message := soleElement(test, fieldsNamed(form, letter.FieldMessage.Name()), letter.FieldMessage.Name())
+	if text, invalid := textContent(message), attributeOf(message, invalidAttribute); text != keptMessage || invalid == refused {
+		test.Errorf("the message reads %q, refused %q, want %q, not refused", text, invalid, keptMessage)
+	}
+	chosen := attributesOf(elementsWhere(form, func(node *xhtml.Node) bool {
+		return attributeOf(node, fieldNameAttribute) == letter.FieldAbout.Name() && hasAttribute(node, checkedAttribute)
+	}), valueAttribute)
+	if !slices.Equal(chosen, []string{fields.About}) {
+		test.Errorf("the form keeps %q chosen of what it is about, want %q", chosen, []string{fields.About})
+	}
+	for _, problem := range problems {
+		said := soleElement(test, elementsWhere(form, func(node *xhtml.Node) bool {
+			return attributeOf(node, problemFieldKey) == problem.Field.Name() && attributeOf(node, problemKindKey) == problem.Kind.Name()
+		}), "the words of "+problem.Field.Name()+" "+problem.Kind.Name())
+		if hasAttribute(said, hiddenPartAttribute) {
+			test.Errorf("the words of the problem %+v stand hidden, want them shown", problem)
+		}
+	}
+}
+
+// A letter sent shows on the contact page with a way back to the path the host hands it.
+func TestASentLetterLeadsBackToThePathHanded(test *testing.T) {
+	offer := siteOnTheDay(fixtures.LoadedContent(test)).Own.Frame.Form.Offer
+	sent, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", Message: keptMessage}, offer)
+	main := mainOf(test, contactPageOf(test).For(FormSent{Letter: sent, Back: backPath}))
+	if links := addressesOf(main); !slices.Contains(links, backPath) {
+		test.Errorf("the page of a letter sent leads to %q, want %q among them", links, backPath)
+	}
+}
+
+// contactPageOf is the fixture site's contact page, as the HTML face writes it.
+func contactPageOf(test *testing.T) ContactPage {
+	return fixtureWriter(test).ContactPage(siteOnTheDay(fixtures.LoadedContent(test)).Contact)
+}
+
+// fieldsOf are the fields of a form a browser sends, in document order.
+func fieldsOf(form *xhtml.Node) []*xhtml.Node {
+	return elementsWhere(form, func(node *xhtml.Node) bool { return node.Data == inputTag || node.Data == textareaTag })
+}
+
+// fieldsNamed are the fields of a form by a name, in document order.
+func fieldsNamed(form *xhtml.Node, name string) []*xhtml.Node {
+	return slices.DeleteFunc(fieldsOf(form), func(node *xhtml.Node) bool { return attributeOf(node, fieldNameAttribute) != name })
+}

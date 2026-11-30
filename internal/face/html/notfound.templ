@@ -8,7 +8,7 @@ import "github.com/vrppaul/paranin/internal/look"
 // in a part of their own inside the main part, which is the frame's on every page; the status and Neovim's words are
 // English, as HTTP's and Neovim's are, whatever language the frame round them is in.
 templ (notFound NotFound) page(escapedPath string) {
-	@framedPage(notFound.language, notFound.status, frameLanguage, templ.NopComponent, notFound.foot) {
+	@framedPage(notFound.language, notFound.status, frameLanguage, templ.NopComponent, notFound.foot, templ.NopComponent) {
 		<div class="page-head not-found" lang={ frameLanguage }>
 			@notFound.heading
 			<p class="page-line" lang={ notFound.language }>{ notFound.checkAddress.Before }<a href={ notFound.foot.frame.start }>{ notFound.foot.frame.site.Host() }</a>{ notFound.checkAddress.After }</p>

@@ -31,7 +31,8 @@
 # newer version's day, the author's name, the series' title and the blog's feed's title, the city the author is based
 # in, the role's company, the site's host, which the line of an address of no page links to the start, the author's
 # mail, which the contact page's leads and the form's line for a letter not sent name, the writer's mail, which the
-# line for a letter sent answers at, the salary's period, and an amount in thousands. A count, how many posts, all the
+# line for a letter sent answers at, the address a letter sent leads back to, the salary's period, and an amount in
+# thousands. A count, how many posts, all the
 # parts of a series and those out, is written in each form the language gives a whole number, as CLDR names them,
 # English one and other, Russian one, few and many, its number in its first place. The contact page's words and the
 # contact form's, each question's and each problem's among them, are all required too.
@@ -147,6 +148,9 @@ form_skip: Skip
 form_send: Send
 form_optional: optional
 form_skipped: skipped
+form_close: Close
+form_close_key: Esc does the same
+form_back: "Back to {}"
 form_mail_label: mail
 form_mail_question: Where can I answer?
 form_mail_hint: I use it to answer you, nothing else.

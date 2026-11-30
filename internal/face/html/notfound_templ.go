@@ -176,7 +176,7 @@ func (notFound NotFound) page(escapedPath string) templ.Component {
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = framedPage(notFound.language, notFound.status, frameLanguage, templ.NopComponent, notFound.foot).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = framedPage(notFound.language, notFound.status, frameLanguage, templ.NopComponent, notFound.foot, templ.NopComponent).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

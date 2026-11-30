@@ -393,9 +393,11 @@ a.tag[aria-current] .tag-mark {
 }
 
 /* its title, the program, and the button that closes it, set into its top edge, half above it, on its ground; a
- * pick's window titles itself and closes so too (DESIGN.md, Pick) */
+ * pick's window and the form's Dialog title themselves and close so too (DESIGN.md, Pick and Dialog) */
 .hint-title,
 .pick-title,
+.write-title,
+.write-close,
 .hint-close {
   margin: 0;
   padding: 0 var(--cell);
@@ -406,7 +408,8 @@ a.tag[aria-current] .tag-mark {
 }
 
 .hint-title,
-.pick-title {
+.pick-title,
+.write-title {
   font-weight: var(--type-strong-weight);
 }
 
@@ -426,18 +429,23 @@ a.tag[aria-current] .tag-mark {
   color: var(--text);
 }
 
-/* a hint's title, a program's name, is short: both stand over the hint's own words, at either end of its edge */
+/* a hint's title, a program's name, is short, as the Dialog's is: both stand over the window's own words, at either
+ * end of its edge */
 .hint-title,
-.hint > .hint-close {
+.hint > .hint-close,
+.write > .write-title,
+.write > .write-close {
   position: absolute;
   top: calc(-0.5 * var(--row));
 }
 
-.hint-title {
+.hint-title,
+.write > .write-title {
   left: var(--cell-2);
 }
 
-.hint > .hint-close {
+.hint > .hint-close,
+.write > .write-close {
   right: var(--cell-2);
 }
 
@@ -713,8 +721,10 @@ a.tag[aria-current] .tag-mark {
 
 /* the theme: one quiet square button, a drawn mark and no words, compact in size, no border and no ground (DESIGN.md,
  * ThemeSwitch); the words that name it show as its tooltip under the pointer and on focus. A row tall, it stands at
- * the top of its line, which a row tall holds; set by its middle, it would push the line past a row */
-.theme-button {
+ * the top of its line, which a row tall holds; set by its middle, it would push the line past a row. The Dialog's
+ * close cross is such a button, set into the Dialog's edge (DESIGN.md, Dialog) */
+.theme-button,
+.write-close-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -730,7 +740,8 @@ a.tag[aria-current] .tag-mark {
   transition: color var(--quick);
 }
 
-.theme-button:hover {
+.theme-button:hover,
+.write-close-button:hover {
   color: var(--text);
 }
 
@@ -795,7 +806,8 @@ a.tag[aria-current] .tag-mark {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .theme-button {
+  .theme-button,
+  .write-close-button {
     transition: none;
   }
 }
@@ -3736,5 +3748,388 @@ a.tile-title::after {
 
   .auxiliary-projects {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* the form's Dialog (DESIGN.md, Dialog), as tmux draws a popup: a window over the page on the panel's ground, an edge
+ * hairline round it as round all that lies over the page, as wide as a window over the page runs and never wider than
+ * the screen less a phone's gutters; the page behind it faded by the scrim. What it holds scrolls inside it, so the
+ * title and the cross set into its edge stay put */
+.write {
+  box-sizing: border-box;
+  width: min(var(--dialog), 100% - 2 * var(--gutter-phone));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--row-2));
+  margin: auto;
+  padding: 0;
+  overflow: visible;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  color: var(--text);
+}
+
+.write::backdrop {
+  background: var(--scrim);
+}
+
+/* it pads as a dialog does (DESIGN.md, Sizes): a row and a half clear at the top for what is set into its edge, a row
+ * at its foot, three cells either side. A field the keyboard reaches scrolls clear of the form's foot, which stands
+ * over what scrolls under it */
+.write-body {
+  box-sizing: border-box;
+  max-height: inherit;
+  overflow-y: auto;
+  padding: calc(var(--row) + var(--row-half)) var(--cell-3) var(--row);
+  scroll-padding-bottom: calc(var(--control) + var(--row-2));
+}
+
+/* the command the window runs, as a Command writes it, the mail in the Mail's colours, which say where the letter
+ * goes */
+.write-command {
+  margin: 0 0 var(--row);
+  color: var(--muted);
+}
+
+.write-prompt {
+  color: var(--prompt);
+}
+
+/* the form (DESIGN.md, Form): its questions a row apart, every one at once, as without the script */
+.asked {
+  display: grid;
+  gap: var(--row);
+}
+
+/* a question, its parts half a row apart: what it asks, then its hint, its answer and what is wrong with it, each in
+ * from the mark before the question, which hangs in the room they leave, so a question that wraps goes on under its
+ * own words */
+.question {
+  display: grid;
+  gap: var(--row-half);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 var(--cell-3);
+  border: 0;
+}
+
+/* the question asked bold, its ? in the accent; `optional` after it faint, in the body's weight */
+.question-ask {
+  padding: 0;
+  font-weight: var(--type-strong-weight);
+}
+
+/* a group's question is its legend, which stands outside the grid's gaps and takes its half row of its own */
+legend.question-ask {
+  margin-bottom: var(--row-half);
+}
+
+.question-mark {
+  display: inline-block;
+  width: var(--cell-3);
+  margin-left: calc(-1 * var(--cell-3));
+  color: var(--accent);
+}
+
+.question-optional {
+  color: var(--faint);
+  font-weight: var(--type-body-weight);
+}
+
+/* a hint, quieter than the question it is about */
+.question-hint,
+.question-problem {
+  margin: 0;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+.question-hint {
+  color: var(--muted);
+}
+
+/* what is wrong with an answer, under it, in the error's colour */
+.question-problem {
+  color: var(--error);
+}
+
+/* a line typed after ›, in the accent, as a terminal's prompt reads it, a finger's height, a quiet rule under it that
+ * shows where it is, the error's where it is wrong; the keyboard's ring goes round the line, as the input has no
+ * frame of its own */
+.question-line {
+  display: flex;
+  gap: var(--cell);
+  align-items: center;
+  min-height: var(--control);
+  border-bottom: var(--hairline) solid var(--quiet);
+}
+
+.question-line:has([aria-invalid="true"]) {
+  border-bottom-color: var(--error);
+}
+
+.question-line:has(:focus-visible) {
+  outline: var(--focus-width) solid var(--label);
+  outline-offset: var(--focus-width);
+}
+
+.question-line-mark {
+  color: var(--accent);
+}
+
+.question-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  caret-color: var(--accent);
+}
+
+.question-input:focus-visible {
+  outline: none;
+}
+
+/* the message, lines of their own on the page's ground in a quiet hairline, as an editor's buffer, at least a few
+ * lines tall and growing with what is typed */
+.question-box {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--textarea);
+  padding: var(--row-half) var(--cell);
+  border: var(--hairline) solid var(--quiet);
+  border-radius: var(--radius);
+  background: var(--background);
+  color: var(--text);
+  caret-color: var(--accent);
+  resize: none;
+  field-sizing: content;
+}
+
+.question-box[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+/* a choice among a few, one a row */
+.radios {
+  display: grid;
+}
+
+/* Radio (DESIGN.md, Field, Choice, Checkbox and Radio): ( ) before each choice, (*) before the one chosen, as
+ * dialog(1)'s radiolist writes it, the brackets muted, the star in the text's colour and bold; a row of the regular
+ * size, the whole row the target, a shade down under the pointer. The input is drawn as nothing laid over the whole
+ * row, so a press lands on it and it stays the control; its focus rings the brackets */
+.radio {
+  position: relative;
+  display: flex;
+  gap: var(--cell);
+  align-items: center;
+  min-height: var(--control);
+  padding: 0 var(--cell);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+
+.radio:hover {
+  background: var(--deep);
+}
+
+.radio-input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+.radio-input:focus-visible {
+  outline: none;
+}
+
+.radio-mark {
+  position: relative;
+  border-radius: var(--radius);
+  white-space: pre;
+}
+
+.radio-mark::before {
+  color: var(--muted);
+  content: "( )" / "";
+}
+
+.radio:has(:checked) .radio-mark::after {
+  position: absolute;
+  left: var(--cell);
+  color: var(--text);
+  font-weight: var(--type-strong-weight);
+  content: "*" / "";
+}
+
+.radio:has(:focus-visible) .radio-mark {
+  outline: var(--focus-width) solid var(--label);
+  outline-offset: var(--nudge);
+}
+
+/* the salary is asked of one choice alone, which the form marks: until it is chosen, the salary stands out of sight */
+.asked:not(:has([data-asks-salary]:checked)) .question-salary {
+  display: none;
+}
+
+/* the currency the brackets are in, a row of radios under them after its word, muted */
+.salary-currency {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.salary-currency-label {
+  float: left;
+  padding: 0 var(--cell);
+  color: var(--muted);
+}
+
+/* the trap a bot fills, out of every reader's sight and reach, though in the form a bot reads */
+.write-trap {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* the form's foot: the privacy line, then the button that sends; in the Dialog in sight as what is asked scrolls,
+ * over the room the Dialog pads its foot with */
+.write-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--row-half) var(--cell-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.write .write-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--row));
+  margin-bottom: calc(-1 * var(--row));
+  padding-block: var(--row-half) var(--row);
+  background: var(--sunk);
+}
+
+.write-privacy {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* the contact page's form, every question at once on the page's own ground, held to the measure, four rows of air
+ * under it */
+.contact {
+  max-width: var(--measure);
+  padding-bottom: var(--row-4);
+}
+
+/* a letter sent, each question it was asked a line of its header: the tick in the colour of a thing done, the
+ * question's one word muted in a column, the answer cut to one line; a question skipped its dash and its word faint */
+.sent-lines {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  column-gap: var(--cell-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sent-line {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.sent-mark,
+.sent-said-mark {
+  color: var(--passed);
+}
+
+.sent-label {
+  color: var(--muted);
+}
+
+.sent-answer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sent-mark.sent-skipped,
+.sent-answer.sent-skipped {
+  color: var(--faint);
+}
+
+/* what happened and where the answer goes, then where the reader goes next */
+.sent-said,
+.sent-back {
+  margin: var(--row) 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .radio {
+    transition: none;
+  }
+}
+
+/* on a phone the Dialog is a sheet across the screen's foot, under the thumb, the page in sight above it, four rows
+ * of it; it rises from the screen's foot as it opens and goes back down as it closes, motion that answers a press, at
+ * once with reduced motion. Its buttons stand at its foot across its width, clear of the phone's own bar */
+@media (width < 53.75rem) {
+  .write {
+    width: 100%;
+    max-height: calc(100dvh - var(--row-4));
+    margin: auto 0 0;
+    border-width: var(--hairline) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+    translate: 0 100%;
+    transition:
+      translate var(--sheet),
+      overlay var(--sheet) allow-discrete,
+      display var(--sheet) allow-discrete;
+  }
+
+  .write[open] {
+    translate: 0 0;
+  }
+
+  @starting-style {
+    .write[open] {
+      translate: 0 100%;
+    }
+  }
+
+  .write-body {
+    padding-inline: var(--gutter-phone);
+    scroll-padding-bottom: calc(var(--control) + var(--row-4));
+  }
+
+  .write .write-foot {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: calc(var(--row) + env(safe-area-inset-bottom));
+  }
+
+  .write-foot .button-primary {
+    justify-content: center;
+  }
+}
+
+@media (width < 53.75rem) and (prefers-reduced-motion: reduce) {
+  .write {
+    transition: none;
   }
 }

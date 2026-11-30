@@ -64,7 +64,7 @@ func (writer PageWriter) Post(composed document.Document, kind document.HeadPost
 		notes:   document.NotesOf(composed.Blocks),
 		panes:   writer.panesOf(kind.Place),
 	}
-	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), writer.postMain(parts), foot))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), writer.postMain(parts), foot, templ.NopComponent))
 }
 
 // postParts are the parts of a post's main part, drawn from its document: its head, the headings its outline lists,

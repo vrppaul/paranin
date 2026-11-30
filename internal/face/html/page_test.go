@@ -229,8 +229,8 @@ type writtenPage struct {
 }
 
 // everyWrittenPage is every page the HTML face writes for the fixture's site: the résumé's and each project's opening
-// and tabs, and in each language the blog's posts, their older versions, its lists, filtered or not, and the page of an
-// address the site has none at.
+// and tabs, the contact page with its form asked, and in each language the blog's posts, their older versions, its
+// lists, filtered or not, and the page of an address the site has none at.
 func everyWrittenPage(test *testing.T) []writtenPage {
 	snapshot := fixtures.LoadedContent(test)
 	site := siteOnTheDay(snapshot)
@@ -245,6 +245,8 @@ func everyWrittenPage(test *testing.T) []writtenPage {
 			pages = append(pages, writtenPage{name: routes.Path(shown, routes.FormatChosen), markup: writer.Page(composed.Document, composed.Record, tab.Slug)})
 		}
 	}
+	contact := site.Contact.Document.Head.Page
+	pages = append(pages, writtenPage{name: routes.Path(contact, routes.FormatChosen), markup: writer.ContactPage(site.Contact).For(FormAsked{})})
 	for _, blog := range slices.Concat([]compose.Blog{site.Own}, site.Translations) {
 		pages = append(pages, blogPages(test, snapshot, blog)...)
 	}
@@ -400,6 +402,7 @@ type framedPages struct {
 	resumeOpening string
 	resumeTab     string
 	project       string
+	contact       string
 	missing       string
 	post          string
 	blogByYear    string
@@ -419,6 +422,7 @@ func framedPagesOf(test *testing.T) framedPages {
 		resumeOpening: writer.Page(resume.Document, resume.Record, ""),
 		resumeTab:     writer.Page(resume.Document, resume.Record, experienceSlug),
 		project:       writer.Page(project.Document, project.Record, ""),
+		contact:       writer.ContactPage(site.Contact).For(FormAsked{}),
 		missing:       NewNotFound(fixtures.Site(snapshot), missingStatus, fixtures.LoadedBuild(test), site.Own.Frame).For(missingPath),
 		post:          writer.Post(post.Document, post.Post, post.Record),
 		blogByYear:    listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog))),
@@ -459,6 +463,11 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 			name: "a project's page", page: pages.project,
 			links: []string{"/", "/blog", "/p/tidy-tool", "/p/tidy-tool.md"}, current: []string{"/p/tidy-tool"},
 			commands: []string{resumeSSH, "curl https://example.test/p/tidy-tool"},
+		},
+		{
+			name: "the contact page", page: pages.contact,
+			links: []string{"/", "/blog", "/contact", "/contact.md"}, current: []string{"/contact"},
+			commands: []string{resumeSSH, "curl https://example.test/contact"},
 		},
 		{
 			name: "the page of no page", page: pages.missing,

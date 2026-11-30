@@ -141,6 +141,11 @@ type Words struct {
 	FormSend     string `yaml:"form_send"`
 	FormOptional string `yaml:"form_optional"`
 	FormSkipped  string `yaml:"form_skipped"`
+	// FormClose names the button that closes the form's window, and FormCloseKey, its tooltip, the key that does too.
+	FormClose    string `yaml:"form_close"`
+	FormCloseKey string `yaml:"form_close_key"`
+	// FormBack leads from a letter sent back to the address the writer wrote from.
+	FormBack Phrase `yaml:"form_back"`
 
 	// The form's questions: each one's label, the question asked and its hint, which the salary's names its period in.
 	FormMailLabel       string `yaml:"form_mail_label"`

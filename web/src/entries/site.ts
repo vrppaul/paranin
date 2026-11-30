@@ -1,7 +1,8 @@
 // The script every page runs (internal/assets, Site), before the page is first painted: the stylesheet every page
 // is drawn in, then the theme, which the page is first seen in, and the switch of the vim keys, which the foot line is
 // first seen with; the controllers a page needs only once it is seen load after, by a dynamic import of their own,
-// each handed what it waits on from the design's times, and the outline the reading line it measures by. A page that
+// each handed what it waits on from the design's times, and the outline the reading line it measures by; the one that
+// runs the buttons' commands on the form's Dialog only in a browser that runs none itself. A page that
 // shows a widget loads the islands, Svelte with them, and at once the code of each widget it shows, found by its name
 // among the widgets the build holds, each a chunk of its own.
 import type { Component } from "svelte";
@@ -15,9 +16,11 @@ import { TIMES } from "../tokens/times";
 
 // The system's own theme, which a page follows until its reader chooses one
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
-// A window the browser opens over the page, a way's hint or a series' pick, which it closes on Esc after the page's
-// listeners have heard the key
-const OPEN_WINDOW = ":popover-open";
+// A window the browser opens over the page, a way's hint, a series' pick or the form's Dialog, which it closes on Esc
+// after the page's listeners have heard the key
+const OPEN_WINDOW = ":popover-open, dialog:modal";
+// What a browser that runs a button's command on a dialog itself has; one that has it not, older, needs the script
+const RUNS_COMMANDS = "command" in HTMLButtonElement.prototype;
 // Every widget's code, by its component's path, each loaded only when called: the folder internal/assets finds a
 // widget's code in the manifest by
 const WIDGETS = import.meta.glob<Component<WidgetProps>>("../widgets/*.svelte", { import: "default" });
@@ -45,6 +48,9 @@ void Promise.all([import("../controllers/commandline"), import("../controllers/s
       overlay,
     ),
 );
+if (!RUNS_COMMANDS) {
+  void import("../controllers/dialog").then(({ startDialogCommands }) => startDialogCommands(document));
+}
 void import("../controllers/copy").then(({ startCopying }) => startCopying(document, navigator.clipboard, TIMES.toast));
 void import("../controllers/clip").then(({ startClips }) => startClips(document));
 void import("../controllers/technologies").then(({ startTechnologies }) => startTechnologies(document));

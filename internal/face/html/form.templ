@@ -1,0 +1,245 @@
+package html
+
+import (
+	"slices"
+
+	"github.com/vrppaul/paranin/internal/compose"
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/look"
+	"github.com/vrppaul/paranin/internal/routes"
+)
+
+// writeDialog is the window the primary button opens (DESIGN.md, Dialog and Form), as tmux draws a popup: its title set
+// into its top edge, the command it runs, which says where the letter goes, then the form asked; and the cross that
+// closes it, set into its edge too, last, so the focus goes first to what the form asks. The cross's tooltip names the
+// key that closes it as well.
+templ (writer PageWriter) writeDialog() {
+	<dialog id={ ownID(writeDialogID) } class="write" aria-labelledby={ ownID(writeTitleID) } data-part={ writePart }>
+		<h2 id={ ownID(writeTitleID) } class="write-title">{ writer.frame.Words.ContactTitle }</h2>
+		<div class="write-body">
+			<p class="write-command"><span class="write-prompt" aria-hidden="true">{ look.PromptMark }</span> { mailProgram } @mailParts(writer.frame.Form.To)</p>
+			@writer.askedForm(askedFill(true))
+		</div>
+		<span class="write-close">
+			<button type="button" class="write-close-button" commandfor={ ownID(writeDialogID) } command={ closeCommand } aria-label={ writer.frame.Words.FormClose } aria-describedby={ ownID(closeKeyID) } data-part={ writeClosePart }>
+				@closeMark()
+			</button>
+			<span id={ ownID(closeKeyID) } class="tooltip" data-part={ tooltipPart }>{ writer.frame.Words.FormCloseKey }</span>
+		</span>
+	</dialog>
+}
+
+// closeMark is the dialog's close cross, drawn as the design draws its marks (DESIGN.md, Iconography): in a box of
+// sixteen units, two strokes across it, in the colour of its words.
+templ closeMark() {
+	<svg class="mark" viewBox={ markViewBox } aria-hidden="true">
+		<path class="mark-line" d="M3 3L13 13M13 3L3 13" stroke-width="1.5"></path>
+	</svg>
+}
+
+// writeButton is the primary button (DESIGN.md, Button), which opens the Dialog by its own command; where the browser
+// runs no command, the site's script opens it.
+templ (writer PageWriter) writeButton(classes ...string) {
+	<button type="button" class={ "button-primary", classes } commandfor={ ownID(writeDialogID) } command={ showModalCommand } data-part={ writeOpenPart }>{ writer.frame.Words.WriteTo }</button>
+}
+
+// askedForm is the form with every question at once over one Send, as a browser shows it without the script (DESIGN.md,
+// Form), the answers a fill hands in kept and the problems it has said; then the trap a bot fills, which no reader
+// sees nor reaches, the privacy line and the button that sends the letter to the contact page. The page says what is
+// wrong in its own words, so the browser checks nothing first.
+templ (writer PageWriter) askedForm(fill formFill) {
+	<form class="asked" method="post" action={ routes.Reference(document.PageOf(document.PageContact), routes.FormatChosen) } novalidate data-part={ writeFormPart }>
+		for index, question := range writer.frame.Form.Questions {
+			@writer.answerOf(question, fill, fill.focusesFirst && index == firstQuestion)
+		}
+		<div class="write-trap" aria-hidden="true">
+			<input type="text" name={ letter.TrapName } tabindex="-1" autocomplete={ noAutocomplete }/>
+		</div>
+		<div class="write-foot">
+			<p class="write-privacy">{ writer.frame.Words.FormPrivacy }</p>
+			<button type="submit" class="button-primary">{ writer.frame.Words.FormSend }</button>
+		</div>
+	</form>
+}
+
+// lineQuestion is a question answered on a line: its question, which labels the line, its hint, then the line typed
+// after the line's mark, which takes the focus as the form shows where it is focused.
+templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill, focused bool) {
+	{{ input := lineInputOf(question.Field) }}
+	<div class="question">
+		<label class="question-ask" for={ fieldID(question.Field) }>
+			@writer.asked(question)
+		</label>
+		@questionHint(question)
+		<div class="question-line">
+			<span class="question-line-mark" aria-hidden="true">{ lineMark }</span>
+			<input
+				class="question-input"
+				id={ fieldID(question.Field) }
+				type={ input.kind }
+				name={ question.Field.Name() }
+				value={ fill.fields.ValueOf(question.Field) }
+				autocomplete={ input.autocomplete }
+				required?={ letter.IsRequired(question.Field) }
+				autofocus?={ focused }
+				if fill.refuses(question.Field) {
+					aria-invalid="true"
+				}
+				aria-describedby={ fill.describedBy(question, question.Field) }
+			/>
+		</div>
+		@problemWords(question, fill)
+	</div>
+}
+
+// messageQuestion is a question answered in lines of their own: its question, which labels the box, its hint, then
+// the box, which grows with what is typed in it.
+templ (writer PageWriter) messageQuestion(question compose.Question, fill formFill, focused bool) {
+	<div class="question">
+		<label class="question-ask" for={ fieldID(question.Field) }>
+			@writer.asked(question)
+		</label>
+		@questionHint(question)
+		<textarea
+			class="question-box"
+			id={ fieldID(question.Field) }
+			name={ question.Field.Name() }
+			required?={ letter.IsRequired(question.Field) }
+			autofocus?={ focused }
+			if fill.refuses(question.Field) {
+				aria-invalid="true"
+			}
+			aria-describedby={ fill.describedBy(question, question.Field) }
+		>{ fill.fields.ValueOf(question.Field) }</textarea>
+		@problemWords(question, fill)
+	</div>
+}
+
+// choiceQuestion is a question answered by one of a few choices, as Radio: its question names the group, its hint
+// under it, then each choice a row. The choice the salary is asked of is marked, so the stylesheet shows the salary
+// while it is chosen. Its first choice takes the focus as the form shows where it is focused.
+templ (writer PageWriter) choiceQuestion(question compose.Question, choices []compose.Choice, fill formFill, focused bool) {
+	<fieldset class="question">
+		<legend class="question-ask">
+			@writer.asked(question)
+		</legend>
+		@questionHint(question)
+		<div class="radios">
+			for index, choice := range choices {
+				@radio(question, question.Field, choice, fill, radioMarks{asksSalary: choice.Value == writer.frame.Form.Offer.SalaryAbout, focused: focused && index == firstChoice})
+			}
+		</div>
+		@problemWords(question, fill)
+	</fieldset>
+}
+
+// salaryQuestion is the salary's question, asked only while the choice it is asked of is chosen: its brackets as
+// Radio, then in a row under them the currency they are in, none chosen until the reader chooses one. Its first bracket
+// takes the focus as the form shows where it is focused.
+templ (writer PageWriter) salaryQuestion(question compose.Question, salary compose.SalaryAnswer, fill formFill, focused bool) {
+	<fieldset class="question question-salary">
+		<legend class="question-ask">
+			@writer.asked(question)
+		</legend>
+		@questionHint(question)
+		<div class="radios">
+			for index, bracket := range salary.Brackets {
+				@radio(question, question.Field, bracket, fill, radioMarks{asksSalary: false, focused: focused && index == firstChoice})
+			}
+		</div>
+		<fieldset class="salary-currency">
+			<legend class="salary-currency-label">{ salary.Currency.Label }</legend>
+			for _, currency := range salary.Currency.Choices {
+				@radio(question, letter.FieldCurrency, currency, fill, radioMarks{asksSalary: false, focused: false})
+			}
+		</fieldset>
+		@problemWords(question, fill)
+	</fieldset>
+}
+
+// radio is one choice of a field as Radio (DESIGN.md, Field, Choice, Checkbox and Radio): its brackets, which the
+// stylesheet stars while it is chosen, then its label, the whole row the target; the input hidden and still the
+// control. A choice the salary is asked of says so, and one that takes the focus as the form shows.
+templ radio(question compose.Question, field letter.Field, choice compose.Choice, fill formFill, marks radioMarks) {
+	<label class="radio">
+		<input
+			class="radio-input"
+			type="radio"
+			name={ field.Name() }
+			value={ choice.Value }
+			checked?={ fill.chose(field, choice) }
+			if fill.refuses(field) {
+				aria-invalid="true"
+			}
+			aria-describedby={ fill.describedBy(question, field) }
+			autofocus?={ marks.focused }
+			data-asks-salary?={ marks.asksSalary }
+		/>
+		<span class="radio-mark" aria-hidden="true"></span>{ choice.Label }
+	</label>
+}
+
+// asked is a question as the form asks it: ? in the accent, the question bold, and `optional` after it where a letter
+// may lack its field.
+templ (writer PageWriter) asked(question compose.Question) {
+	<span class="question-mark" aria-hidden="true">{ askedMark }</span>
+	@text(question.Ask)
+	if !letter.IsRequired(question.Field) {
+		@text(optionalSpace)
+		<span class="question-optional">{ writer.frame.Words.FormOptional }</span>
+	}
+}
+
+// questionHint is what a question says of its answer, which describes each of its inputs.
+templ questionHint(question compose.Question) {
+	<p id={ hintID(question.Field) } class="question-hint">{ question.Hint }</p>
+}
+
+// problemWords are the words of each problem a question's answer may have, hidden but those the fill says, each marked
+// by its field and its kind, so the site's script shows them without words of its own.
+templ problemWords(question compose.Question, fill formFill) {
+	for _, worded := range question.Problems {
+		<p
+			id={ problemID(worded.Problem) }
+			class="question-problem"
+			data-part={ problemPart }
+			data-field={ worded.Problem.Field.Name() }
+			data-problem={ worded.Problem.Kind.Name() }
+			hidden?={ !slices.Contains(fill.problems, worded.Problem) }
+		>{ worded.Words }</p>
+	}
+}
+
+// mainOf is the contact page's main part (DESIGN.md, Pages): its title in block letters and the lead of a face that
+// draws the form, which names the mail as the command line of the Dialog does, then the form, or the letter sent.
+templ (contact ContactPage) mainOf(form templ.Component) {
+	<div class="page-head">
+		@contact.heading
+		<p class="page-line">
+			@contact.writer.spans(contact.lead)
+		</p>
+	</div>
+	<div class="contact">
+		@form
+	</div>
+}
+
+// sentLetter is the letter sent (DESIGN.md, Form and FormStates): each question it was asked as a line of its header,
+// the tick, its label and the answer, or a dash and `skipped` where it skipped one; then what happened and where the
+// answer goes, and the way back to where the reader wrote from.
+templ (writer PageWriter) sentLetter(sent FormSent) {
+	<ul class="sent-lines">
+		for _, line := range writer.frame.Form.Lines(sent.Letter) {
+			<li class="sent-line">
+				if line.Answer != "" {
+					<span class="sent-mark" aria-hidden="true">{ look.DoneMark }</span><span class="sent-label">{ line.Label }</span><span class="sent-answer">{ line.Answer }</span>
+				} else {
+					<span class="sent-mark sent-skipped" aria-hidden="true">{ skippedMark }</span><span class="sent-label">{ line.Label }</span><span class="sent-answer sent-skipped">{ writer.frame.Words.FormSkipped }</span>
+				}
+			</li>
+		}
+	</ul>
+	<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { writer.frame.Words.FormSent.Fill(sent.Letter.Mail()) }</p>
+	<p class="sent-back"><a href={ sent.Back }>{ writer.backWords(sent.Back) }</a></p>
+}

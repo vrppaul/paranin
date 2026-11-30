@@ -119,6 +119,7 @@ type manualWriter struct {
 // line, NAME, DESCRIPTION, the document's sections, NOTES, the numbered addresses its links lead to outside the site,
 // and a closing line where man(1) puts the date.
 func Manual(composed document.Document, site routes.Site, siteWords words.Words) string {
+	// A manual is written once, in order, so its notes take the first numbers and the links' addresses the rest.
 	notes := document.NotesOf(composed.Blocks)
 	writer := manualWriter{site: site, siteWords: siteWords, addresses: &addressRegister{first: len(notes) + 1, addresses: nil}}
 	title := strings.ToUpper(writer.pageName(composed.Head.Page)) + manualSection

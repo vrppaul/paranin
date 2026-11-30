@@ -77,10 +77,11 @@ type Window struct {
 	Page document.Page
 }
 
-// PaneWords are the site's words of the panes at a post's foot: each side's in a series and outside one.
-type PaneWords struct {
-	Parts PaneSides
-	Posts PaneSides
+// PostFoot is the words of the panes at a post's foot, by where the post stands: the heading over them and each
+// side's.
+type PostFoot struct {
+	Heading string
+	Sides   PaneSides
 }
 
 // PaneSides are the words of the two sides of a post's foot, the posts before it and after it.
@@ -166,15 +167,22 @@ func VersionState(siteWords words.Words, version document.PostVersion) string {
 	return ""
 }
 
-// Panes are the words of the panes at a post's foot in the site's words of a language: each side's in a series and
-// outside one.
-func Panes(siteWords words.Words) PaneWords {
-	return PaneWords{
-		Parts: PaneSides{
-			Before: SideWords{Name: siteWords.Previous, None: siteWords.FirstPart},
-			After:  SideWords{Name: siteWords.Next, None: siteWords.LastPart},
-		},
-		Posts: PaneSides{
+// FootOf are the words of the panes at a post's foot, in the site's words of a language: in a series, under the
+// heading of the series' other parts, each side the part before or after; outside one, under the heading of the blog's
+// other posts, each side the post older or newer.
+func FootOf(siteWords words.Words, place document.PostPlace) PostFoot {
+	if series := place.Series; series != nil {
+		return PostFoot{
+			Heading: siteWords.OtherParts.Fill(document.PlainText(series.Title)),
+			Sides: PaneSides{
+				Before: SideWords{Name: siteWords.Previous, None: siteWords.FirstPart},
+				After:  SideWords{Name: siteWords.Next, None: siteWords.LastPart},
+			},
+		}
+	}
+	return PostFoot{
+		Heading: siteWords.OtherPosts,
+		Sides: PaneSides{
 			Before: SideWords{Name: siteWords.Older, None: siteWords.FirstPost},
 			After:  SideWords{Name: siteWords.Newer, None: siteWords.NewestPost},
 		},

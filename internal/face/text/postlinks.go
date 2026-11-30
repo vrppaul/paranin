@@ -26,7 +26,7 @@ func postLinkSections(head document.Head, siteWords words.Words) []linkSection {
 		return nil
 	}
 	sections := []linkSection{
-		{heading: besideHeading(post.Place, siteWords), entries: neighbourEntries(post.Place, siteWords)},
+		{heading: compose.FootOf(siteWords, post.Place).Heading, entries: neighbourEntries(post.Place, siteWords)},
 		{heading: siteWords.Discuss, entries: discussionEntries(post.Place.Discussions)},
 		{heading: siteWords.Versions, entries: versionEntries(post.Version, siteWords)},
 	}
@@ -44,29 +44,17 @@ func sectionsWithEntries(sections []linkSection) []linkSection {
 	return kept
 }
 
-// besideHeading is the heading over the posts beside a post: in a series the series' other parts, else the blog's other
-// posts.
-func besideHeading(place document.PostPlace, siteWords words.Words) string {
-	if series := place.Series; series != nil {
-		return siteWords.OtherParts.Fill(document.PlainText(series.Title))
-	}
-	return siteWords.OtherPosts
-}
-
 // neighbourEntries are the posts before and after a post, each by the name of its side, or its part's number in a
 // series, then a link to it; a part to come by its title and the site's word saying it comes. A side with no post is
 // left out.
 func neighbourEntries(place document.PostPlace, siteWords words.Words) [][]document.Span {
-	panes := compose.Panes(siteWords).Posts
-	if place.Series != nil {
-		panes = compose.Panes(siteWords).Parts
-	}
+	sides := compose.FootOf(siteWords, place).Sides
 	entries := [][]document.Span{}
 	if before := place.Neighbours.Before; before != nil {
-		entries = append(entries, neighbourEntry(siteWords, panes.Before, *before))
+		entries = append(entries, neighbourEntry(siteWords, sides.Before, *before))
 	}
 	if after := place.Neighbours.After; after != nil {
-		entries = append(entries, neighbourEntry(siteWords, panes.After, *after))
+		entries = append(entries, neighbourEntry(siteWords, sides.After, *after))
 	}
 	return entries
 }

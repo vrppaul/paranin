@@ -642,14 +642,15 @@ type paneSide struct {
 // panes lays out a post's foot (DESIGN.md, Panes) from the text's column: a heading saying where its panes lead and
 // the way to all of them, then the two panes, side by side or one under the other; then where the post is discussed.
 func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
-	frame, panes := layout.siteFrame, compose.Panes(layout.siteFrame.Words)
-	sides, heading, all := panes.Posts, frame.Words.OtherPosts, frame.Words.AllPosts
+	frame := layout.siteFrame
+	foot, all := compose.FootOf(frame.Words, place), frame.Words.AllPosts
 	if series := place.Series; series != nil {
-		sides, heading, all = panes.Parts, frame.Words.OtherParts.Fill(document.PlainText(series.Title)), frame.Words.AllParts.Of(len(series.Parts))
+		all = frame.Words.AllParts.Of(len(series.Parts))
 	}
+	sides := foot.Sides
 	after := paneSide{name: compose.PaneName(frame.Words, sides.After, place.Neighbours.After), neighbour: place.Neighbours.After, none: sides.After.None}
 	before := paneSide{name: compose.PaneName(frame.Words, sides.Before, place.Neighbours.Before), neighbour: place.Neighbours.Before, none: sides.Before.None}
-	title := line{gapRun(textColumn), plainRun(heading, kindStrong), gapRun(headingGap), plainRun(all, kindMuted)}
+	title := line{gapRun(textColumn), plainRun(foot.Heading, kindStrong), gapRun(headingGap), plainRun(all, kindMuted)}
 	lines := slices.Concat([]line{title}, blankLines(), shiftedLines(layout.paneGrid(after, before, sideBySide), textColumn))
 	if len(place.Discussions) == 0 {
 		return lines

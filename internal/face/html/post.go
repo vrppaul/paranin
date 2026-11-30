@@ -131,25 +131,25 @@ func (writer PageWriter) headPick(series document.Series) pick {
 // to the blog's list beside it, each side named older or newer.
 func (writer PageWriter) panesOf(place document.PostPlace) panesFoot {
 	siteWords := writer.frame.Words
-	panes := compose.Panes(siteWords)
-	sides, heading, allPosts := panes.Posts, siteWords.OtherPosts, routes.Reference(writer.frame.blogList, routes.FormatChosen)
+	foot := compose.FootOf(siteWords, place)
+	allPosts := routes.Reference(writer.frame.blogList, routes.FormatChosen)
 	var allParts *pick
 	if series := place.Series; series != nil {
-		sides, heading, allPosts = panes.Parts, siteWords.OtherParts.Fill(document.PlainText(series.Title)), ""
+		allPosts = ""
 		footPick := pickOf(footPickID, siteWords.AllParts.Of(len(series.Parts)), "", *series)
 		allParts = &footPick
 	}
 	return panesFoot{
-		heading:     heading,
+		heading:     foot.Heading,
 		pick:        allParts,
 		allPosts:    allPosts,
-		before:      writer.paneSideOf(sides.Before, place.Neighbours.Before, false),
-		after:       writer.paneSideOf(sides.After, place.Neighbours.After, true),
+		before:      writer.paneSideOf(foot.Sides.Before, place.Neighbours.Before, false),
+		after:       writer.paneSideOf(foot.Sides.After, place.Neighbours.After, true),
 		discussions: place.Discussions,
 	}
 }
 
-// paneSideOf is a side of a post's foot holding a neighbour, named as compose.Frame.PaneName names it.
+// paneSideOf is a side of a post's foot holding a neighbour, named as compose.PaneName names it.
 func (writer PageWriter) paneSideOf(side compose.SideWords, neighbour *document.Neighbour, after bool) paneSide {
 	return paneSide{name: compose.PaneName(writer.frame.Words, side, neighbour), neighbour: neighbour, none: side.None, after: after}
 }

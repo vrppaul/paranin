@@ -155,17 +155,18 @@ const (
 // byFormat is a value for each format a reader may choose a page in.
 type byFormat[Value any] map[pageFormat]Value
 
-// negotiable is a format a reader may choose a page in, and the media type an Accept header names it by.
-type negotiable struct {
-	format    pageFormat
+// negotiable is a format a reader may choose, of a page or of another answer, and the media type an Accept header
+// names it by.
+type negotiable[Format comparable] struct {
+	format    Format
 	mediaType string
 }
 
 // negotiated are the formats a reader may choose a page in, in the order two a request ranks and names alike go:
 // markdown, the manual, then HTML, since a browser names neither of the first two, so a reader who names one asks for
 // it.
-func negotiated() []negotiable {
-	return []negotiable{
+func negotiated() []negotiable[pageFormat] {
+	return []negotiable[pageFormat]{
 		{format: formatMarkdown, mediaType: routes.MarkdownType},
 		{format: formatManual, mediaType: routes.PlainType},
 		{format: formatBrowsed, mediaType: routes.PageType},
@@ -443,7 +444,7 @@ func (served answers) answerTo(header http.Header, request *http.Request, path s
 		return http.StatusOK, waiting()
 	}
 	header.Set(varyHeader, chosenBy)
-	format := chosenFormat(request)
+	format := chosenFormat(request, negotiated(), ownFormatOf(request.UserAgent()))
 	if offered, isChosen := served.chosen[path]; isChosen {
 		return http.StatusOK, offered[format]
 	}
@@ -487,25 +488,24 @@ func (served answers) serveLater(later laterPage) {
 	}
 }
 
-// chosenFormat is the format a request chooses a page in (docs/WEB.md, "Negotiation"): where its Accept header names
-// no format it does not refuse by its exact type, its agent's own, unless it refuses that; where it refuses every
-// format, its agent's own all the same; otherwise the format the header ranks highest, one it names before one a
-// wildcard reaches, the agent's own first among those a wildcard reaches, and otherwise the first negotiated.
-func chosenFormat(request *http.Request) pageFormat {
+// chosenFormat is the format a request chooses among those offered (docs/WEB.md, "Negotiation"), its agent's own
+// named: where its Accept header names no format it does not refuse by its exact type, its agent's own, unless it
+// refuses that; where it refuses every format, its agent's own all the same; otherwise the format the header ranks
+// highest, one it names before one a wildcard reaches, the agent's own first among those a wildcard reaches, and
+// otherwise the first offered.
+func chosenFormat[Format comparable](request *http.Request, offered []negotiable[Format], agentsOwn Format) Format {
 	ranges := mediaRangesOf(request.Header.Get(acceptHeader))
-	agentsOwn := ownFormatOf(request.UserAgent())
-	offered := negotiated()
-	ranked := make([]rankedFormat, 0, len(offered))
+	ranked := make([]rankedFormat[Format], 0, len(offered))
 	for _, format := range offered {
 		ranked = append(ranked, rankOf(ranges, format, agentsOwn))
 	}
-	accepted := slices.DeleteFunc(ranked, rankedFormat.isRefused)
-	ownAccepted := slices.ContainsFunc(accepted, func(candidate rankedFormat) bool { return candidate.format == agentsOwn })
-	if len(accepted) == 0 || ownAccepted && !slices.ContainsFunc(accepted, rankedFormat.isNamed) {
+	accepted := slices.DeleteFunc(ranked, rankedFormat[Format].isRefused)
+	ownAccepted := slices.ContainsFunc(accepted, func(candidate rankedFormat[Format]) bool { return candidate.format == agentsOwn })
+	if len(accepted) == 0 || ownAccepted && !slices.ContainsFunc(accepted, rankedFormat[Format].isNamed) {
 		return agentsOwn
 	}
-	// MaxFunc keeps the first of formats ranked alike, which negotiated orders
-	return slices.MaxFunc(accepted, compareRanks).format
+	// MaxFunc keeps the first of formats ranked alike, in the order offered
+	return slices.MaxFunc(accepted, compareRanks[Format]).format
 }
 
 // ownFormatOf is the format an agent gets where its request names none, by the product its User-Agent opens with: the
@@ -538,10 +538,10 @@ func mediaRangesOf(accept string) []mediaRange {
 	return ranges
 }
 
-// rankedFormat is a format a reader may choose a page in as a request ranks it: the quality of the closest range of
-// its Accept header naming it, and how it stands against another of that quality.
-type rankedFormat struct {
-	format   pageFormat
+// rankedFormat is a format a reader may choose as a request ranks it: the quality of the closest range of its Accept
+// header naming it, and how it stands against another of that quality.
+type rankedFormat[Format comparable] struct {
+	format   Format
 	quality  float64
 	standing standing
 }
@@ -560,14 +560,14 @@ const (
 
 // rankOf is a format as a header's ranges rank it for an agent whose own format is agentsOwn, refused where no range
 // names it.
-func rankOf(ranges []mediaRange, offered negotiable, agentsOwn pageFormat) rankedFormat {
+func rankOf[Format comparable](ranges []mediaRange, offered negotiable[Format], agentsOwn Format) rankedFormat[Format] {
 	quality, closest := float64(refusedQuality), namedByNone
 	for _, headerRange := range ranges {
 		if named := namingOf(headerRange.name, offered.mediaType); named > closest {
 			quality, closest = headerRange.quality, named
 		}
 	}
-	return rankedFormat{format: offered.format, quality: quality, standing: standingOf(closest, offered.format == agentsOwn)}
+	return rankedFormat[Format]{format: offered.format, quality: quality, standing: standingOf(closest, offered.format == agentsOwn)}
 }
 
 // standingOf is how a format stands, named as closely as a header names it, and whether it is the agent's own.
@@ -583,17 +583,17 @@ func standingOf(closest naming, isAgentsOwn bool) standing {
 }
 
 // isRefused is whether the header refuses a format, by q=0 or by naming it nowhere.
-func (ranked rankedFormat) isRefused() bool {
+func (ranked rankedFormat[Format]) isRefused() bool {
 	return ranked.quality <= refusedQuality
 }
 
 // isNamed is whether the header names a format by its exact type: a wildcard, as text/* or */*, names none.
-func (ranked rankedFormat) isNamed() bool {
+func (ranked rankedFormat[Format]) isNamed() bool {
 	return ranked.standing == standsNamed
 }
 
 // compareRanks orders two formats by their quality, then by how each stands.
-func compareRanks(first, second rankedFormat) int {
+func compareRanks[Format comparable](first, second rankedFormat[Format]) int {
 	return cmp.Or(cmp.Compare(first.quality, second.quality), cmp.Compare(first.standing, second.standing))
 }
 

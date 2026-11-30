@@ -116,7 +116,7 @@ func (server *Server) takeLetter(writer http.ResponseWriter, request *http.Reque
 // answerOf is the answer to a letter in the format its request asks: JSON for the page's script, the contact page in
 // the state the letter leaves it for anyone else.
 func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer {
-	if acceptsJSON(request) {
+	if chosenFormat(request, letterFormats(), letterAsPage) == letterAsJSON {
 		return jsonAnswer(posted.problems)
 	}
 	return drawnAs(routes.PageType, drawn.contact.For(stateOf(request, drawn, posted)))
@@ -244,15 +244,19 @@ func (server *Server) clientOf(request *http.Request) netip.Addr {
 	return connected.Addr().Unmap()
 }
 
-// acceptsJSON is whether a request names JSON among what it accepts, as the page's script does; a browser's wildcard
-// names it not.
-func acceptsJSON(request *http.Request) bool {
-	for _, accepted := range mediaRangesOf(request.Header.Get(acceptHeader)) {
-		if accepted.name == jsonType && accepted.quality > refusedQuality {
-			return true
-		}
-	}
-	return false
+// letterFormat is a format a letter is answered in: the contact page, every agent's own, or JSON, which the page's
+// script reads.
+type letterFormat int
+
+const (
+	letterAsPage letterFormat = iota
+	letterAsJSON
+)
+
+// letterFormats are the formats a letter is answered in, the page first, so a request that ranks the two alike gets the
+// page: a browser's wildcard reaches JSON as it reaches the page.
+func letterFormats() []negotiable[letterFormat] {
+	return []negotiable[letterFormat]{{format: letterAsPage, mediaType: routes.PageType}, {format: letterAsJSON, mediaType: jsonType}}
 }
 
 // jsonAnswer is the answer to a letter the page's script reads: each of its problems by its field and its kind.

@@ -145,7 +145,11 @@ type problemSeen struct {
 	Kind  string `json:"kind"`
 }
 
-// A letter's answer is JSON where the request asks for JSON, and the contact page where it asks for a page.
+// The media type of the contact page as a letter is answered with it
+const pageType = "text/html; charset=utf-8"
+
+// A letter's answer is JSON where the request ranks JSON above a page, as the page's script asks, and the contact page
+// otherwise, as a page is chosen.
 func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -153,7 +157,11 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 		want   string
 	}{
 		{name: "the page's script", accept: jsonType, want: jsonType},
-		{name: "a browser", accept: browserAcceptForm, want: "text/html; charset=utf-8"},
+		{name: "JSON ranked above the page", accept: "text/html;q=0.5, application/json", want: jsonType},
+		{name: "a browser", accept: browserAcceptForm, want: pageType},
+		{name: "the page ranked above JSON", accept: "text/html, application/json;q=0.5", want: pageType},
+		{name: "both ranked alike", accept: "application/json, text/html", want: pageType},
+		{name: "anything", accept: "*/*", want: pageType},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

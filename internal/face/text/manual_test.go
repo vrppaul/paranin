@@ -45,7 +45,7 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
 	picture := document.Figure{Picture: document.File{Page: post, Name: "shelf.png"}, Alt: "A shelf", Caption: "", Width: 1, Height: 1}
 	code := document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "main()"}}}
-	list := document.List{Ordered: false, Start: 0, Items: []document.Item{{Blocks: []document.Block{picture}}, {Blocks: []document.Block{code}}}}
+	list := document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{{Blocks: []document.Block{picture}}, {Blocks: []document.Block{code}}}}
 	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{list}}
 	site := fixtures.Site(fixtures.LoadedContent(test))
 	cases := []struct {

@@ -106,18 +106,26 @@ func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 		{
 			name: "a list nested in an item",
 			body: "- one\n- two\n  - inner",
-			want: []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{
+			want: []document.Block{document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{
 				{Blocks: []document.Block{paragraphOf(document.Text{Text: "one"})}},
 				{Blocks: []document.Block{
 					paragraphOf(document.Text{Text: "two"}),
-					document.List{Ordered: false, Start: 0, Items: []document.Item{{Blocks: []document.Block{paragraphOf(document.Text{Text: "inner"})}}}},
+					document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{{Blocks: []document.Block{paragraphOf(document.Text{Text: "inner"})}}}},
 				}},
+			}}},
+		},
+		{
+			name: "a list with a blank line between its items is loose",
+			body: "- one\n\n- two",
+			want: []document.Block{document.List{Ordered: false, Start: 0, Tight: false, Items: []document.Item{
+				{Blocks: []document.Block{paragraphOf(document.Text{Text: "one"})}},
+				{Blocks: []document.Block{paragraphOf(document.Text{Text: "two"})}},
 			}}},
 		},
 		{
 			name: "a list in order from its first number",
 			body: "3. three\n4. four",
-			want: []document.Block{document.List{Ordered: true, Start: 3, Items: []document.Item{
+			want: []document.Block{document.List{Ordered: true, Start: 3, Tight: true, Items: []document.Item{
 				{Blocks: []document.Block{paragraphOf(document.Text{Text: "three"})}},
 				{Blocks: []document.Block{paragraphOf(document.Text{Text: "four"})}},
 			}}},
@@ -185,7 +193,7 @@ func TestAPictureStandingAloneIsAFigure(test *testing.T) {
 		},
 		{
 			name: "a picture in a list's item, after its words", body: "- One:\n\n  ![A page](margin.svg)",
-			want: []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{
+			want: []document.Block{document.List{Ordered: false, Start: 0, Tight: false, Items: []document.Item{
 				{Blocks: []document.Block{
 					paragraphOf(document.Text{Text: "One:"}), document.Figure{Picture: file, Alt: "A page", Caption: "", Width: 4, Height: 2},
 				}},

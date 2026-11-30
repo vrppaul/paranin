@@ -104,6 +104,9 @@ type List struct {
 	Ordered bool
 	// Start is the first item's number in a list in order; 0 in one that is not
 	Start int
+	// Tight is whether the list is written with no blank line between its items, which a face that keeps the
+	// source's paragraphs writes as the source did
+	Tight bool
 	Items []Item
 }
 

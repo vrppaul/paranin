@@ -319,12 +319,15 @@ func barred(cells []string) string {
 	return cellBar + space + strings.Join(cells, space+cellBar+space) + space + cellBar
 }
 
-// list writes a list's items, later lines standing in under the mark's text. A nested list follows the block before it
-// on the next line and keeps the list tight; any other block after another is set off by a blank line, which makes
-// the list loose, as CommonMark reads it.
+// list writes a list's items, later lines standing in under the mark's text. A loose list sets its items apart by a
+// blank line. A nested list follows the block before it on the next line and keeps the list tight; any other block
+// after another is set off by a blank line, which makes the list loose, as CommonMark reads it.
 func (writer markdownWriter) list(list document.List, depth int) string {
 	items := make([]string, 0, len(list.Items))
 	separator := lineEnd
+	if !list.Tight {
+		separator = blankLine
+	}
 	for index, item := range list.Items {
 		written := ""
 		for place, block := range item.Blocks {

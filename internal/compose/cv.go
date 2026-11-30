@@ -48,7 +48,7 @@ func cvWays(profile content.Profile, siteWords words.Words) document.List {
 	for _, address := range addresses {
 		items = append(items, document.Item{Blocks: []document.Block{document.Paragraph{Spans: address}}})
 	}
-	return document.List{Ordered: false, Start: 0, Items: items}
+	return document.List{Ordered: false, Start: 0, Tight: true, Items: items}
 }
 
 // cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward, each
@@ -76,7 +76,7 @@ func languageList(languages []content.Language) document.List {
 	for _, language := range languages {
 		items = append(items, document.Item{Blocks: []document.Block{document.Paragraph{Spans: textSpans(language.Name)}}})
 	}
-	return document.List{Ordered: false, Start: 0, Items: items}
+	return document.List{Ordered: false, Start: 0, Tight: true, Items: items}
 }
 
 // cvExperience is the roles under the site's word for the experience, each as the experience holds it but its

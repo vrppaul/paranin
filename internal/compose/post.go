@@ -209,13 +209,14 @@ func (reader bodyReader) widget(widget content.Widget) document.Widget {
 	return document.Widget{Name: widget.Name, Alt: widget.Alt, Caption: widget.Caption, Props: widget.Props, Live: live}
 }
 
-// list is a list of the body, its items each holding blocks, numbered from its start where it is in order.
+// list is a list of the body, its items each holding blocks, numbered from its start where it is in order, tight as the
+// source wrote it.
 func (reader bodyReader) list(list *ast.List) document.List {
 	items := []document.Item{}
 	for item := list.FirstChild(); item != nil; item = item.NextSibling() {
 		items = append(items, document.Item{Blocks: reader.containedBlocks(item)})
 	}
-	return document.List{Ordered: list.IsOrdered(), Start: list.Start, Items: items}
+	return document.List{Ordered: list.IsOrdered(), Start: list.Start, Tight: list.IsTight, Items: items}
 }
 
 // table is a table of the body: its header, then its rows.

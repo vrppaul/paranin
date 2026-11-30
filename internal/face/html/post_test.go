@@ -643,7 +643,7 @@ func TestAPostsListReadsItsNumbersAndSkipsItsDashes(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			list := document.List{Ordered: testCase.ordered, Start: 1, Items: items}
+			list := document.List{Ordered: testCase.ordered, Start: 1, Tight: true, Items: items}
 			main := mainOf(test, postOf(test, fixtureWriter(test), document.Document{Head: fixtures.HeadOf(document.PostPage("listed"), nil), Blocks: []document.Block{list}}, nil))
 			shown := soleElement(test, elementsNamed(main, testCase.tag), testCase.tag)
 			if role := attributeOf(shown, roleAttribute); role != postListRole {

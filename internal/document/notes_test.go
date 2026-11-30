@@ -15,7 +15,7 @@ func TestTheNotesGatherEachNoteOnceInTheOrderFirstCited(test *testing.T) {
 	blocks := []Block{
 		Paragraph{Spans: []Span{Text{Text: "Cited"}, first}},
 		Section{Title: []Span{Text{Text: "Part"}}, Blocks: []Block{
-			List{Ordered: false, Start: 0, Items: []Item{{Blocks: []Block{Paragraph{Spans: []Span{Strong{Spans: []Span{second}}}}}}}},
+			List{Ordered: false, Start: 0, Tight: true, Items: []Item{{Blocks: []Block{Paragraph{Spans: []Span{Strong{Spans: []Span{second}}}}}}}},
 			Quote{Blocks: []Block{Paragraph{Spans: []Span{first}}}},
 			Table{
 				Header: Row{Cells: []Cell{{Spans: []Span{third}}}},

@@ -111,7 +111,7 @@ func TestAWayWithNoLinkIsRefused(test *testing.T) {
 	site := siteOf(snapshot)
 	printedCV := compose.PrintedCV(snapshot)
 	unlinked := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "mira@example.test"}}}}}
-	printedCV.Document.Blocks = []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{unlinked}}}
+	printedCV.Document.Blocks = []document.Block{document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{unlinked}}}
 	if _, err := FactsOf(printedCV, site.Own.Frame, site.Addresses); !errors.Is(err, errWayWithNoLink) {
 		test.Errorf("FactsOf a CV with a way of no link = %v, want %v", err, errWayWithNoLink)
 	}

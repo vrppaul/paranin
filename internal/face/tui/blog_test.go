@@ -897,9 +897,9 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	table := document.Table{Header: document.Row{Cells: nil}, Rows: []document.Row{{Cells: []document.Cell{
 		{Spans: textOf("Reading")}, {Spans: textOf("Kept")},
 	}}}}
-	inner := document.List{Ordered: false, Start: 0, Items: []document.Item{{Blocks: []document.Block{document.Paragraph{Spans: textOf("inside")}}}}}
+	inner := document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{{Blocks: []document.Block{document.Paragraph{Spans: textOf("inside")}}}}}
 	items := []document.Item{{Blocks: []document.Block{picture}}, {Blocks: []document.Block{code}}, {Blocks: []document.Block{quote}}, {Blocks: []document.Block{table}}, {Blocks: []document.Block{inner}}}
-	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, document.List{Ordered: false, Start: 0, Items: items}))))
+	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, document.List{Ordered: false, Start: 0, Tight: true, Items: items}))))
 	for _, want := range []string{"A shelf", "main()", "A quote", "Reading", "Kept", "inside"} {
 		if !strings.Contains(read, want) {
 			test.Errorf("the post =\n%s\nwant %q on it", read, want)

@@ -227,11 +227,32 @@ func TestCodeHoldingAFenceStaysOneBlock(test *testing.T) {
 func TestAListInOrderIsNumberedFromItsStart(test *testing.T) {
 	const start = 3
 	item := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "x"}}}}}
-	list := document.List{Ordered: true, Start: start, Items: []document.Item{item, item}}
+	list := document.List{Ordered: true, Start: start, Tight: true, Items: []document.Item{item, item}}
 	tree := parsedMarkdown(markdownOf(test, list))
 	parsed, isList := tree.root.LastChild().(*ast.List)
 	if !isList || !parsed.IsOrdered() || parsed.Start != start || parsed.ChildCount() != len(list.Items) {
 		test.Errorf("the list in order reads as %v, want an ordered list of %d items from %d", tree.root.LastChild().Kind(), len(list.Items), start)
+	}
+}
+
+// A list is as tight or as loose in markdown as the document holds it, whatever its items hold.
+func TestAListKeepsItsTightnessInMarkdown(test *testing.T) {
+	item := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "x"}}}}}
+	cases := []struct {
+		name  string
+		tight bool
+	}{
+		{name: "a tight list", tight: true},
+		{name: "a loose list of one paragraph an item", tight: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			list := document.List{Ordered: false, Start: 0, Tight: testCase.tight, Items: []document.Item{item, item}}
+			parsed, isList := parsedMarkdown(markdownOf(test, list)).root.LastChild().(*ast.List)
+			if !isList || parsed.IsTight != testCase.tight {
+				test.Errorf("the list reads as tight = %v, want %v", isList && parsed.IsTight, testCase.tight)
+			}
+		})
 	}
 }
 

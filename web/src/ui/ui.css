@@ -3783,12 +3783,19 @@ a.tile-title::after {
   background: var(--scrim);
 }
 
+/* open, it lays what scrolls in it as a column inside its hairline, so what scrolls shrinks to the room inside the
+ * hairline, and the form's foot never stands over its edge */
+.write[open] {
+  display: flex;
+  flex-direction: column;
+}
+
 /* it pads as a dialog does (DESIGN.md, Sizes): a row and a half clear at the top for what is set into its edge, a row
  * at its foot, three cells either side. A field the keyboard reaches scrolls clear of the form's foot, which stands
  * over what scrolls under it */
 .write-body {
   box-sizing: border-box;
-  max-height: inherit;
+  min-height: 0;
   overflow-y: auto;
   padding: calc(var(--row) + var(--row-half)) var(--cell-3) var(--row);
   scroll-padding-bottom: calc(var(--control) + var(--row-2));

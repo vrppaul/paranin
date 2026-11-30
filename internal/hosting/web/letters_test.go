@@ -54,15 +54,23 @@ type takenLetter struct {
 	client  netip.Addr
 }
 
-// fakeInbox takes every letter handed it and answers each with the same answer, nil where the letter is kept.
+// fakeInbox reads each letter handed it as the inbox does, refusing one with problems, and takes every other, answering
+// each as not taken for the same reason where it has one, and as sent where it has none.
 type fakeInbox struct {
-	answer error
-	taken  []takenLetter
+	refusal *letter.NotTaken
+	taken   []takenLetter
 }
 
-func (fake *fakeInbox) Take(_ context.Context, written letter.Letter, client netip.Addr) error {
+func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) inbox.Outcome {
+	written, problems := letter.Read(fields, offer)
+	if len(problems) > 0 {
+		return inbox.Refused{Problems: problems}
+	}
 	fake.taken = append(fake.taken, takenLetter{written: written, client: client})
-	return fake.answer
+	if fake.refusal != nil {
+		return inbox.NotTaken{Reason: *fake.refusal}
+	}
+	return inbox.Sent{Letter: written}
 }
 
 // letterServer is a server of the fixture content that hands its letters to an inbox, trusting a proxy's word for the
@@ -114,20 +122,20 @@ func post(server http.Handler, posted letterRequest) *httptest.ResponseRecorder 
 // the page's script for JSON: kept, sent; problems, refused; too many lately or not kept, not sent, by its own status.
 func TestAPostedLetterIsAnsweredByItsOutcome(test *testing.T) {
 	cases := []struct {
-		name   string
-		fields url.Values
-		answer error
-		want   int
+		name    string
+		fields  url.Values
+		refusal *letter.NotTaken
+		want    int
 	}{
-		{name: "a letter kept", fields: goodFields(), answer: nil, want: http.StatusOK},
-		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, answer: nil, want: http.StatusUnprocessableEntity},
-		{name: "too many lately", fields: goodFields(), answer: &inbox.Failure{Kind: letter.TooMany, Err: nil}, want: http.StatusTooManyRequests},
-		{name: "a letter not kept", fields: goodFields(), answer: &inbox.Failure{Kind: letter.NotKept, Err: nil}, want: http.StatusServiceUnavailable},
+		{name: "a letter kept", fields: goodFields(), refusal: nil, want: http.StatusOK},
+		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, refusal: nil, want: http.StatusUnprocessableEntity},
+		{name: "too many lately", fields: goodFields(), refusal: new(letter.TooMany), want: http.StatusTooManyRequests},
+		{name: "a letter not kept", fields: goodFields(), refusal: new(letter.NotKept), want: http.StatusServiceUnavailable},
 	}
 	for _, testCase := range cases {
 		for _, accept := range []string{browserAcceptForm, jsonType} {
 			test.Run(testCase.name+", "+accept, func(test *testing.T) {
-				server := letterServer(test, &fakeInbox{answer: testCase.answer, taken: nil}, false)
+				server := letterServer(test, &fakeInbox{refusal: testCase.refusal, taken: nil}, false)
 				if response := post(server, letterRequest{fields: testCase.fields, accept: accept}); response.Code != testCase.want {
 					test.Errorf("POST %s, Accept %q = %d, want %d", contactPath, accept, response.Code, testCase.want)
 				}
@@ -154,7 +162,7 @@ func TestALetterNotTakenSaysWhy(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := letterServer(test, &fakeInbox{answer: &inbox.Failure{Kind: testCase.reason, Err: nil}, taken: nil}, false)
+			server := letterServer(test, &fakeInbox{refusal: &testCase.reason, taken: nil}, false)
 			shown := shownReasons(test, post(server, letterRequest{fields: goodFields(), accept: browserAcceptForm}).Body.String())
 			var seen problemsSeen
 			if err := json.Unmarshal(post(server, letterRequest{fields: goodFields(), accept: jsonType}).Body.Bytes(), &seen); err != nil {
@@ -194,7 +202,7 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+			server := letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false)
 			response := post(server, letterRequest{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: testCase.accept})
 			if got := response.Header().Get("Content-Type"); got != testCase.want {
 				test.Errorf("POST with Accept %q = %q, want %q", testCase.accept, got, testCase.want)
@@ -205,7 +213,7 @@ func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
 
 // A letter refused names each refused field to the page's script, as the form names the field.
 func TestARefusedLetterNamesItsFieldsToTheScript(test *testing.T) {
-	server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+	server := letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false)
 	response := post(server, letterRequest{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: jsonType})
 	var seen problemsSeen
 	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
@@ -238,7 +246,7 @@ func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			letters := &fakeInbox{answer: nil, taken: nil}
+			letters := &fakeInbox{refusal: nil, taken: nil}
 			post(letterServer(test, letters, testCase.trustProxy), letterRequest{fields: goodFields(), forwarded: testCase.forwarded})
 			want := []takenLetter{{written: readLetter(test), client: netip.MustParseAddr(testCase.want)}}
 			if !slices.EqualFunc(letters.taken, want, sameTaking) {
@@ -250,7 +258,7 @@ func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
 
 // A letter that fills the trap a bot fills is answered as sent, and reaches no inbox.
 func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
-	letters := &fakeInbox{answer: nil, taken: nil}
+	letters := &fakeInbox{refusal: nil, taken: nil}
 	fields := goodFields()
 	fields.Set(letter.TrapName, "https://spam.example")
 	response := post(letterServer(test, letters, false), letterRequest{fields: fields, accept: jsonType})
@@ -272,7 +280,7 @@ func TestALetterFromElsewhereOrOfNoFormIsRefused(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			letters := &fakeInbox{answer: nil, taken: nil}
+			letters := &fakeInbox{refusal: nil, taken: nil}
 			response := post(letterServer(test, letters, false), testCase.posted)
 			if response.Code != testCase.want || len(letters.taken) != 0 {
 				test.Errorf("POST %s = %d, the inbox taking %d; want %d and none", contactPath, response.Code, len(letters.taken), testCase.want)
@@ -291,7 +299,7 @@ func pastTheBoundFields() url.Values {
 // A letter whose body runs past the bound is refused, its message too long, and reaches no inbox; the script is told
 // so by the field's name and the kind's.
 func TestALetterPastTheBoundIsRefusedItsMessageTooLong(test *testing.T) {
-	letters := &fakeInbox{answer: nil, taken: nil}
+	letters := &fakeInbox{refusal: nil, taken: nil}
 	response := post(letterServer(test, letters, false), letterRequest{fields: pastTheBoundFields(), accept: jsonType})
 	var seen problemsSeen
 	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
@@ -306,7 +314,7 @@ func TestALetterPastTheBoundIsRefusedItsMessageTooLong(test *testing.T) {
 
 // A letter whose body runs past the bound comes back on the contact page with the answers read before it kept.
 func TestALetterPastTheBoundKeepsItsAnswers(test *testing.T) {
-	response := post(letterServer(test, &fakeInbox{answer: nil, taken: nil}, false), letterRequest{fields: pastTheBoundFields(), accept: browserAcceptForm})
+	response := post(letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false), letterRequest{fields: pastTheBoundFields(), accept: browserAcceptForm})
 	kept := []string{}
 	for _, input := range elementsNamed(parsedPage(test, response.Body.String()), "input") {
 		kept = append(kept, attributeOf(input, "name")+"="+attributeOf(input, "value"))
@@ -331,7 +339,7 @@ func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+			server := letterServer(test, &fakeInbox{refusal: nil, taken: nil}, false)
 			response := post(server, letterRequest{fields: goodFields(), accept: browserAcceptForm, referer: testCase.referer})
 			if links := linksOfMain(test, response.Body.String()); !slices.Contains(links, testCase.want) {
 				test.Errorf("a letter sent from %q leads to %q, want back to %q among them", testCase.referer, links, testCase.want)

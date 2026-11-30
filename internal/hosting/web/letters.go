@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"slices"
 	"strings"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -21,10 +20,10 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// LetterTaker keeps a letter written on the page, from the client it came from: nil where it is kept, an
-// *inbox.Failure where it is not. The inbox is one.
+// LetterTaker reads a letter written on the page against the offer and takes it from the client it came from, saying
+// what came of it. The inbox is one.
 type LetterTaker interface {
-	Take(ctx context.Context, written letter.Letter, client netip.Addr) error
+	Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) inbox.Outcome
 }
 
 // The most of a letter's body read, twice the most a letter that reads takes as a browser posts it, each byte past
@@ -54,43 +53,31 @@ const refererHeader = "Referer"
 // What the log says of a letter a bot sent
 const trapLog = "a letter filled the trap and was kept nowhere"
 
-// letterOutcome is what came of a letter posted, which the contact page's state is drawn by.
-type letterOutcome int
-
-const (
-	// letterSent is a letter kept, or one a bot sent, answered as kept
-	letterSent letterOutcome = iota
-	// letterRefused is a letter with problems, its reader asked to mend them
-	letterRefused
-	// letterNotTaken is a letter that reads and the inbox did not take, for the reason it says
-	letterNotTaken
-)
-
-// takenStatuses are the status a letter that reads is answered with, by why it was not taken, none where it was.
-func takenStatuses() map[letter.NotTaken]int {
+// notTakenStatuses are the status a letter that reads and was not taken is answered with, by why.
+func notTakenStatuses() map[letter.NotTaken]int {
 	return map[letter.NotTaken]int{
-		letter.Taken:   http.StatusOK,
 		letter.TooMany: http.StatusTooManyRequests,
 		letter.NotKept: http.StatusServiceUnavailable,
 	}
 }
 
-// statusOf is the status a letter posted is answered with: refused, as its problems ask; else as it was taken or not.
-func statusOf(posted postedLetter) int {
-	if posted.outcome == letterRefused {
+// statusOf is the status a letter posted is answered with, by what came of it.
+func statusOf(outcome inbox.Outcome) int {
+	switch typed := outcome.(type) {
+	case inbox.Sent:
+		return http.StatusOK
+	case inbox.Refused:
 		return http.StatusUnprocessableEntity
+	case inbox.NotTaken:
+		return notTakenStatuses()[typed.Reason]
 	}
-	return takenStatuses()[posted.notTaken]
+	return http.StatusInternalServerError
 }
 
-// postedLetter is a letter posted and what came of it: its outcome, why it was not taken, none where it was or was
-// refused, its fields as the reader posted them, the letter they read as, and its problems.
+// postedLetter is a letter posted: its fields as the reader posted them, and what came of it.
 type postedLetter struct {
-	outcome  letterOutcome
-	notTaken letter.NotTaken
-	fields   letter.Fields
-	written  letter.Letter
-	problems letter.Problems
+	fields  letter.Fields
+	outcome inbox.Outcome
 }
 
 // takeLetter reads a letter posted to the contact page, hands it to the inbox where it reads, and answers with what
@@ -106,28 +93,28 @@ func (server *Server) takeLetter(writer http.ResponseWriter, request *http.Reque
 	writer.Header().Set(varyHeader, acceptHeader)
 	sent := answerOf(request, drawn, posted) //nolint:contextcheck // a page is drawn in memory, waiting on nothing a request's context ends
 	sent.cacheControl = keptNowhere
-	send(writer, request, statusOf(posted), sent)
+	send(writer, request, statusOf(posted.outcome), sent)
 }
 
 // answerOf is the answer to a letter in the format its request asks: JSON for the page's script, the contact page in
 // the state the letter leaves it for anyone else.
 func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer {
 	if chosenFormat(request, letterFormats(), letterAsPage) == letterAsJSON {
-		return jsonAnswer(posted)
+		return jsonAnswer(posted.outcome)
 	}
 	return drawnAs(routes.PageType, drawn.contact.For(stateOf(request, drawn, posted)))
 }
 
-// stateOf is the state a letter leaves the contact page's form in, by its outcome: sent, leading back to the page it
-// was written on; refused, its problems said; not sent, its answers kept.
+// stateOf is the state a letter leaves the contact page's form in, by what came of it: sent, leading back to the page
+// it was written on; refused, its problems said; not sent, its answers kept.
 func stateOf(request *http.Request, drawn *drawing, posted postedLetter) html.FormState {
-	switch posted.outcome {
-	case letterSent:
-		return html.FormSent{Letter: posted.written, Back: drawn.wayBack(request)}
-	case letterRefused:
-		return html.FormRefused{Fields: posted.fields, Problems: posted.problems}
-	case letterNotTaken:
-		return html.FormNotSent{Fields: posted.fields, Reason: posted.notTaken}
+	switch typed := posted.outcome.(type) {
+	case inbox.Sent:
+		return html.FormSent{Letter: typed.Letter, Back: drawn.wayBack(request)}
+	case inbox.Refused:
+		return html.FormRefused{Fields: posted.fields, Problems: typed.Problems}
+	case inbox.NotTaken:
+		return html.FormNotSent{Fields: posted.fields, Reason: typed.Reason}
 	}
 	return html.FormAsked{}
 }
@@ -164,42 +151,21 @@ func formOf(request *http.Request) (postedForm, error) {
 // errNoForm is a letter's body of a kind no browser posts a form as.
 var errNoForm = errors.New("a letter's body is no form")
 
-// posted reads a letter posted against the offer of the release served, and says what came of it. A body past the
-// bound holds a message too long, whatever the rest of it says.
+// posted is a letter posted and what came of it: one filling the trap answered as sent, with nothing of it read, and
+// kept nowhere; one whose body ran past the bound refused, as it holds a message too long whatever the rest of it says;
+// any other handed to the inbox against the offer of the release served, and as the inbox answers.
 func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
 	fields := fieldsOf(form.fields)
-	written, problems := letter.Read(fields, drawn.offer)
-	tooLong := letter.Problem{Field: letter.FieldMessage, Kind: letter.TooLong}
-	if form.pastBound && !slices.Contains(problems, tooLong) {
-		problems = append(problems, tooLong)
-	}
-	outcome, notTaken := server.outcome(request, form.fields, written, problems)
-	return postedLetter{outcome: outcome, notTaken: notTaken, fields: fields, written: written, problems: problems}
-}
-
-// outcome is what came of a letter read, and why it was not taken where it was not: one filling the trap answered as
-// sent and kept nowhere; one with problems refused; any other handed to the inbox, and as the inbox answers.
-func (server *Server) outcome(request *http.Request, form url.Values, written letter.Letter, problems letter.Problems) (letterOutcome, letter.NotTaken) {
 	switch {
-	case form.Get(letter.TrapName) != "":
+	case form.fields.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
-		return letterSent, letter.Taken
-	case len(problems) > 0:
-		return letterRefused, letter.Taken
+		return postedLetter{fields: fields, outcome: inbox.Sent{Letter: letter.Letter{}}}
+	case form.pastBound:
+		tooLong := letter.Problems{{Field: letter.FieldMessage, Kind: letter.TooLong}}
+		return postedLetter{fields: fields, outcome: inbox.Refused{Problems: tooLong}}
 	}
-	return outcomeOf(server.letters.Take(request.Context(), written, server.clientOf(request)))
-}
-
-// outcomeOf is what came of a letter by the inbox's answer: sent where it is kept, else not taken for the reason the
-// inbox says, or as not kept for a fault it names no reason of.
-func outcomeOf(err error) (letterOutcome, letter.NotTaken) {
-	if err == nil {
-		return letterSent, letter.Taken
-	}
-	if failure, isFailure := errors.AsType[*inbox.Failure](err); isFailure {
-		return letterNotTaken, failure.Kind
-	}
-	return letterNotTaken, letter.NotKept
+	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
+	return postedLetter{fields: fields, outcome: outcome}
 }
 
 // fieldsOf are a letter's fields as a browser posts them, each by the name the form names it by.
@@ -247,11 +213,18 @@ func letterFormats() []negotiable[letterFormat] {
 	return []negotiable[letterFormat]{{format: letterAsPage, mediaType: routes.PageType}, {format: letterAsJSON, mediaType: jsonType}}
 }
 
-// jsonAnswer is the answer to a letter the page's script reads: each of its problems by its field and its kind.
-func jsonAnswer(posted postedLetter) answer {
-	answered := clientdata.LetterAnswer{Problems: make([]clientdata.Problem, 0, len(posted.problems)), Reason: posted.notTaken.Name()}
-	for _, problem := range posted.problems {
-		answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
+// jsonAnswer is the answer to a letter the page's script reads: nothing of one sent, each problem of one refused by its
+// field and its kind, and why one was not taken.
+func jsonAnswer(outcome inbox.Outcome) answer {
+	answered := clientdata.LetterAnswer{Problems: nil, Reason: ""}
+	switch typed := outcome.(type) {
+	case inbox.Sent:
+	case inbox.Refused:
+		for _, problem := range typed.Problems {
+			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
+		}
+	case inbox.NotTaken:
+		answered.Reason = typed.Reason.Name()
 	}
 	// strings and a slice of them, which JSON always encodes
 	body, _ := json.Marshal(answered)

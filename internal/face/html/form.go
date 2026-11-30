@@ -196,13 +196,13 @@ func (FormSent) formState()    {}
 func (FormNotSent) formState() {}
 
 // formFill is what the form shows in its fields: the answers handed in and what is wrong with them, none of either
-// where it is asked; why it says its letter was not taken, none where it was or is yet to be; and whether its first
-// question takes the focus as it shows, as in the Dialog, which a browser would otherwise focus by what scrolls in it
-// rather than by what it asks.
+// where it is asked; why it says its letter was not taken, no reason where it was or is yet to be; and whether its
+// first question takes the focus as it shows, as in the Dialog, which a browser would otherwise focus by what scrolls
+// in it rather than by what it asks.
 type formFill struct {
 	fields       letter.Fields
 	problems     letter.Problems
-	notSent      letter.NotTaken
+	notSent      []letter.NotTaken
 	focusesFirst bool
 }
 
@@ -223,7 +223,7 @@ type radioMarks struct {
 // or not.
 func askedFill(focusesFirst bool) formFill {
 	nothingHanded := letter.Fields{Source: "", Mail: "", Name: "", About: "", Salary: "", Currency: "", Message: ""}
-	return formFill{fields: nothingHanded, problems: nil, notSent: letter.Taken, focusesFirst: focusesFirst}
+	return formFill{fields: nothingHanded, problems: nil, notSent: nil, focusesFirst: focusesFirst}
 }
 
 // refuses is whether a field has a problem.
@@ -291,11 +291,11 @@ func (contact ContactPage) main(state FormState) templ.Component {
 	case FormAsked:
 		return contact.mainOf(writer.askedForm(askedFill(false)))
 	case FormRefused:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: typed.Problems, notSent: letter.Taken, focusesFirst: false}))
+		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: typed.Problems, notSent: nil, focusesFirst: false}))
 	case FormSent:
 		return contact.mainOf(writer.sentLetter(typed))
 	case FormNotSent:
-		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: typed.Reason, focusesFirst: false}))
+		return contact.mainOf(writer.askedForm(formFill{fields: typed.Fields, problems: nil, notSent: []letter.NotTaken{typed.Reason}, focusesFirst: false}))
 	}
 	return templ.NopComponent
 }

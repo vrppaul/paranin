@@ -110,6 +110,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/face/html\.pageAddress$
         # the web host's stateOf, a letter's state on the contact page
         - ^github\.com/vrppaul/paranin/internal/face/html\.FormState$
+        # the inbox's Receive, what came of a letter
+        - ^github\.com/vrppaul/paranin/internal/inbox\.Outcome$
         # the cards' FactsOf and postFacts
         - ^github\.com/vrppaul/paranin/internal/face/card\.Facts$
         # Bubble Tea's own interface, which its Update and wish's session handler are typed to return

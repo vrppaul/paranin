@@ -156,15 +156,23 @@ func labelOf(choices []Choice, value string) string {
 func formOf(profile content.Profile, siteWords words.Words) Form {
 	offer := letter.OfferOf(profile.Contact)
 	mail := profile.Person.Email
-	return Form{
-		To:        document.Mail{Address: mail},
-		Questions: questionsOf(offer, siteWords),
-		NotSent: []NotSentWords{
-			{Reason: letter.TooMany, Words: spansAround(siteWords.FormTooMany, document.Mail{Address: mail}, mail)},
-			{Reason: letter.NotKept, Words: spansAround(siteWords.FormNotKept, document.Mail{Address: mail}, mail)},
-		},
-		Offer: offer,
+	notSent := make([]NotSentWords, 0, len(letter.Reasons()))
+	for _, reason := range letter.Reasons() {
+		said := notSentPhrase(siteWords, reason)
+		notSent = append(notSent, NotSentWords{Reason: reason, Words: spansAround(said, document.Mail{Address: mail}, mail)})
 	}
+	return Form{To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer}
+}
+
+// notSentPhrase is what a letter not taken for a reason says, in a language's words.
+func notSentPhrase(siteWords words.Words, reason letter.NotTaken) words.Phrase {
+	switch reason {
+	case letter.TooMany:
+		return siteWords.FormTooMany
+	case letter.NotKept:
+		return siteWords.FormNotKept
+	}
+	return siteWords.FormNotKept
 }
 
 // questionsOf are the questions of a form, one for each field of a letter in the order the letter reads them, but

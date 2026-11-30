@@ -83,7 +83,7 @@ templ (writer PageWriter) askedForm(fill formFill) {
 			<input type="text" name={ letter.TrapName } tabindex="-1" autocomplete={ noAutocomplete }/>
 		</div>
 		for _, said := range writer.frame.Form.NotSent {
-			<p class="write-not-sent" role="alert" data-part={ notSentPart } data-reason={ said.Reason.Name() } data-otherwise?={ said.Reason == letter.NotKept } hidden?={ fill.notSent != said.Reason }>
+			<p class="write-not-sent" role="alert" data-part={ notSentPart } data-reason={ said.Reason.Name() } data-otherwise?={ said.Reason == letter.NotKept } hidden?={ !slices.Contains(fill.notSent, said.Reason) }>
 				@writer.spans(said.Words)
 			</p>
 		}

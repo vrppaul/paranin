@@ -180,8 +180,8 @@ func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds))
 		taken := letterOf(test, fieldsOfARole())
-		if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := inbox.take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		kept := keptLettersOf(test, path)
 		status, err := os.Stat(path)
@@ -205,8 +205,8 @@ func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler), first, second)
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -229,14 +229,14 @@ func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
-			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("Take of the letter %d = %v, want nil", number, err)
+			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("take of the letter %d = %v, want nil", number, err)
 			}
 		}
-		err := inbox.Take(context.Background(), letterNumbered(test, clientLetters), client)
-		failure, isFailure := errors.AsType[*Failure](err)
-		if kept := keptLettersOf(test, path); !isFailure || failure.Kind != letter.TooMany || len(kept) != clientLetters {
-			test.Errorf("Take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), letter.TooMany, clientLetters)
+		err := inbox.take(context.Background(), letterNumbered(test, clientLetters), client)
+		failed, isFailure := errors.AsType[*failure](err)
+		if kept := keptLettersOf(test, path); !isFailure || failed.kind != letter.TooMany || len(kept) != clientLetters {
+			test.Errorf("take over the rate = %v, the file holding %d letters; want a failure %d and %d letters", err, len(kept), letter.TooMany, clientLetters)
 		}
 	})
 }
@@ -261,8 +261,8 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 		path := lettersPath(test)
 		quiet := slog.New(slog.DiscardHandler)
 		before := New(path, quiet, adapterOf(firstAdapter, succeeds))
-		if err := before.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := before.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		ctx, stop := context.WithCancel(context.Background())
@@ -287,12 +287,12 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
-		if err := before.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := before.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		appendTo(test, path, []byte("a line a crash cut short"))
-		if err := before.Take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := before.take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		adapter, logged := adapterOf(firstAdapter, succeeds), fixtures.ErrorCounter{Count: &atomic.Int32{}}
 		ctx, stop := context.WithCancel(context.Background())
@@ -311,8 +311,8 @@ func TestADroppedLetterIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -335,8 +335,8 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		quiet := slog.New(slog.DiscardHandler)
 		refusing := adapterOf(firstAdapter, func(int) error { return &outbox.Refusal{Err: errors.New("the adapter is set up wrong")} })
 		inbox := New(path, quiet, refusing)
-		if err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -361,6 +361,40 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 	})
 }
 
+// A letter received comes out as what came of it: one that reads sent, as read; one with problems refused, by them; one
+// the file cannot keep not taken, as not kept.
+func TestALetterReceivedComesOutSentRefusedOrNotTaken(test *testing.T) {
+	badMail := fieldsOfARole()
+	badMail.Mail = "nobody"
+	_, mailProblems := letter.Read(badMail, offerOf(test))
+	cases := []struct {
+		name    string
+		prepare func(test *testing.T, path string)
+		fields  letter.Fields
+		want    Outcome
+	}{
+		{name: "a letter that reads", prepare: leaveFolder, fields: fieldsOfARole(), want: Sent{Letter: letterOf(test, fieldsOfARole())}},
+		{name: "a letter with problems", prepare: leaveFolder, fields: badMail, want: Refused{Problems: mailProblems}},
+		{name: "a letter the file cannot keep", prepare: blockFolder, fields: fieldsOfARole(), want: NotTaken{Reason: letter.NotKept}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				path := lettersPath(test)
+				testCase.prepare(test, path)
+				inbox := New(path, slog.New(slog.DiscardHandler))
+				got := inbox.Receive(context.Background(), testCase.fields, offerOf(test), netip.MustParseAddr(firstClient))
+				if !reflect.DeepEqual(got, testCase.want) {
+					test.Errorf("Receive(%+v) = %+v, want %+v", testCase.fields, got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// leaveFolder leaves the folder of the letters' file as the test made it.
+func leaveFolder(*testing.T, string) {}
+
 // A letter the file cannot keep is told as not kept, with the fault under it, and no adapter is handed it.
 func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 	cases := []struct {
@@ -378,15 +412,15 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 				testCase.prepare(test, path)
 				adapter := adapterOf(firstAdapter, succeeds)
 				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
-				err := inbox.Take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient))
+				err := inbox.take(context.Background(), letterOf(test, fieldsOfARole()), netip.MustParseAddr(firstClient))
 				ctx, stop := context.WithCancel(context.Background())
 				ended := startRun(ctx, inbox)
 				synctest.Wait()
 				stop()
 				<-ended
-				failure, isFailure := errors.AsType[*Failure](err)
-				if !isFailure || failure.Kind != letter.NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
-					test.Errorf("Take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), letter.NotKept, testCase.wantFull)
+				failed, isFailure := errors.AsType[*failure](err)
+				if !isFailure || failed.kind != letter.NotKept || errors.Is(err, errFull) != testCase.wantFull || len(adapter.attemptTimes()) != 0 {
+					test.Errorf("take = %v after %d attempts; want a failure %d, full: %t, and no attempt", err, len(adapter.attemptTimes()), letter.NotKept, testCase.wantFull)
 				}
 			})
 		})
@@ -420,19 +454,19 @@ func TestAStartDropsTheLettersOfMoreThanAYear(test *testing.T) {
 		path := lettersPath(test)
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		start := time.Now()
-		if err := inbox.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take of the older letter = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take of the older letter = %v, want nil", err)
 		}
 		time.Sleep(2 * 24 * time.Hour)
 		newer := time.Now()
-		if err := inbox.Take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take of the newer letter = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterNumbered(test, 1), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take of the newer letter = %v, want nil", err)
 		}
 		cutShort := []byte(`{"at":"2000-01-01T10:00:00Z","mail":"ja`)
 		appendTo(test, path, cutShort)
 		newest := time.Now()
-		if err := inbox.Take(context.Background(), letterNumbered(test, 2), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take of the newest letter = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterNumbered(test, 2), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take of the newest letter = %v, want nil", err)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 1)))
 		ctx, stop := context.WithCancel(context.Background())
@@ -474,12 +508,12 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 				path := lettersPath(test)
 				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
 				taken := letterNumbered(test, 0)
-				if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
-					test.Fatalf("Take = %v, want nil", err)
+				if err := inbox.take(context.Background(), taken, netip.MustParseAddr(firstClient)); err != nil {
+					test.Fatalf("take = %v, want nil", err)
 				}
 				time.Sleep(testCase.wait)
-				if err := inbox.Take(context.Background(), taken, netip.MustParseAddr(testCase.resentFrom)); err != nil {
-					test.Fatalf("Take of the letter again = %v, want nil", err)
+				if err := inbox.take(context.Background(), taken, netip.MustParseAddr(testCase.resentFrom)); err != nil {
+					test.Fatalf("take of the letter again = %v, want nil", err)
 				}
 				ctx, stop := context.WithCancel(context.Background())
 				ended := startRun(ctx, inbox)
@@ -500,13 +534,13 @@ func TestAResentLetterCostsNoRate(test *testing.T) {
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for range clientLetters + 1 {
-			if err := inbox.Take(context.Background(), letterNumbered(test, 0), client); err != nil {
-				test.Fatalf("Take of the letter again = %v, want nil", err)
+			if err := inbox.take(context.Background(), letterNumbered(test, 0), client); err != nil {
+				test.Fatalf("take of the letter again = %v, want nil", err)
 			}
 		}
 		for number := 1; number < clientLetters; number++ {
-			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("Take of the letter %d after the resent one = %v, want nil", number, err)
+			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("take of the letter %d after the resent one = %v, want nil", number, err)
 			}
 		}
 	})
@@ -518,12 +552,12 @@ func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
 		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
-			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("Take of the letter %d = %v, want nil", number, err)
+			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("take of the letter %d = %v, want nil", number, err)
 			}
 		}
-		if err := inbox.Take(context.Background(), letterNumbered(test, clientLetters-1), client); err != nil {
-			test.Errorf("Take of the last letter again at the rate = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterNumbered(test, clientLetters-1), client); err != nil {
+			test.Errorf("take of the last letter again at the rate = %v, want nil", err)
 		}
 	})
 }
@@ -547,8 +581,8 @@ func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 
 // expectTaken fails the test, without ending it, where a letter is not taken.
 func expectTaken(test *testing.T, inbox *Inbox, taken letter.Letter, client netip.Addr) {
-	if err := inbox.Take(context.Background(), taken, client); err != nil {
-		test.Errorf("Take = %v, want nil", err)
+	if err := inbox.take(context.Background(), taken, client); err != nil {
+		test.Errorf("take = %v, want nil", err)
 	}
 }
 
@@ -560,8 +594,8 @@ func TestARunDropsALetterAYearOldAfterADay(test *testing.T) {
 		start := time.Now()
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
-		if err := inbox.Take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
-			test.Fatalf("Take = %v, want nil", err)
+		if err := inbox.take(context.Background(), letterNumbered(test, 0), netip.MustParseAddr(firstClient)); err != nil {
+			test.Fatalf("take = %v, want nil", err)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(-tieMargin)))
 		if kept := keptLettersOf(test, path); len(kept) != 1 {
@@ -585,17 +619,17 @@ func TestALetterNotKeptCostsNoRate(test *testing.T) {
 		inbox := New(path, slog.New(slog.DiscardHandler))
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters + 1 {
-			err := inbox.Take(context.Background(), letterNumbered(test, number), client)
-			if failure, isFailure := errors.AsType[*Failure](err); !isFailure || failure.Kind != letter.NotKept {
-				test.Fatalf("Take of the letter %d = %v, want a failure %d", number, err, letter.NotKept)
+			err := inbox.take(context.Background(), letterNumbered(test, number), client)
+			if failed, isFailure := errors.AsType[*failure](err); !isFailure || failed.kind != letter.NotKept {
+				test.Fatalf("take of the letter %d = %v, want a failure %d", number, err, letter.NotKept)
 			}
 		}
 		if err := os.Remove(filepath.Dir(path)); err != nil {
 			test.Fatalf("clear the letters' folder's place: %v", err)
 		}
 		for number := range clientLetters {
-			if err := inbox.Take(context.Background(), letterNumbered(test, number), client); err != nil {
-				test.Fatalf("Take of the letter %d once the file keeps = %v, want nil", number, err)
+			if err := inbox.take(context.Background(), letterNumbered(test, number), client); err != nil {
+				test.Fatalf("take of the letter %d once the file keeps = %v, want nil", number, err)
 			}
 		}
 	})
@@ -649,15 +683,15 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
 				for number, client := range testCase.earlier {
-					if err := inbox.Take(context.Background(), letterNumbered(test, number), netip.MustParseAddr(client)); err != nil {
-						test.Fatalf("Take from %s = %v, want nil", client, err)
+					if err := inbox.take(context.Background(), letterNumbered(test, number), netip.MustParseAddr(client)); err != nil {
+						test.Fatalf("take from %s = %v, want nil", client, err)
 					}
 				}
 				time.Sleep(testCase.wait)
-				err := inbox.Take(context.Background(), letterNumbered(test, len(testCase.earlier)), netip.MustParseAddr(testCase.last))
-				failure, isFailure := errors.AsType[*Failure](err)
-				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failure.Kind != letter.TooMany)) {
-					test.Errorf("Take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)
+				err := inbox.take(context.Background(), letterNumbered(test, len(testCase.earlier)), netip.MustParseAddr(testCase.last))
+				failed, isFailure := errors.AsType[*failure](err)
+				if isTaken := err == nil; isTaken != testCase.want || (!isTaken && (!isFailure || failed.kind != letter.TooMany)) {
+					test.Errorf("take from %s after %v = %v; want it taken: %t", testCase.last, testCase.earlier, err, testCase.want)
 				}
 			})
 		})

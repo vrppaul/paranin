@@ -109,7 +109,7 @@ func TestALetterNotSentLeadsToTheAuthorsMail(test *testing.T) {
 			test.Errorf("the words of a letter not sent for %v = %+v, want a link to %+v", said.Reason, said.Words, wantMail)
 		}
 	}
-	if want := []letter.NotTaken{letter.TooMany, letter.NotKept}; !slices.Equal(reasons, want) {
+	if want := letter.Reasons(); !slices.Equal(reasons, want) {
 		test.Errorf("the form says why a letter was not sent for %v, want %v", reasons, want)
 	}
 }

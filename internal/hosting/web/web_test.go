@@ -919,7 +919,7 @@ func fixtureServer(test *testing.T, folder string, drafts bool) *Server {
 // later in at its moment until the test ends.
 func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string) (*Server, *release.Store) {
 	return servedWith(test, folder, drafts, Settings{
-		IndexNowKey: indexNowKey, Letters: &fakeInbox{answer: nil, taken: nil}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler),
+		IndexNowKey: indexNowKey, Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler),
 	})
 }
 

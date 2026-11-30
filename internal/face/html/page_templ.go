@@ -22,9 +22,9 @@ import (
 )
 
 // page is a page of a document in its language, in the frame of every page: titled by its title, what it says of
-// itself in its head (metadataHead), its main part, its foot line and the Dialog its main part opens, where it opens
-// one.
-func (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine, dialog templ.Component) templ.Component {
+// itself in its head (metadataHead), its main part, its foot line and the form's Dialog, which the primary button
+// opens where the page shows it.
+func (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -59,7 +59,7 @@ func (writer PageWriter) page(language string, metadata pageMetadata, main templ
 			}
 			return nil
 		})
-		templ_7745c5c3_Err = framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot, dialog).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot, writer.writeDialog()).Render(templ.WithChildren(ctx, templ_7745c5c3_Var2), templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

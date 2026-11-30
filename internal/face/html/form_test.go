@@ -51,7 +51,9 @@ const (
 )
 
 // The primary button opens the Dialog on every page that shows it, the résumé's first screen, the experience and a
-// project's page, and the Dialog's form posts to the contact page; a page with no such button holds no Dialog.
+// project's page, and the Dialog's form posts to the contact page. Every page of a document holds the Dialog in its
+// frame, one with no such button too; the page of no page, and the contact page, which draws the form itself, hold
+// none.
 func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) {
 	pages := framedPagesOf(test)
 	contactPath := routes.Path(document.PageOf(document.PageContact), routes.FormatChosen)
@@ -59,12 +61,14 @@ func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) 
 		name    string
 		page    string
 		dialogs int
+		buttons int
 	}{
-		{name: "the résumé's first screen", page: pages.resumeOpening, dialogs: 1},
-		{name: "the experience", page: pages.resumeTab, dialogs: 1},
-		{name: "a project's page", page: pages.project, dialogs: 1},
-		{name: "a post's page", page: pages.post, dialogs: 0},
-		{name: "the page of no page", page: pages.missing, dialogs: 0},
+		{name: "the résumé's first screen", page: pages.resumeOpening, dialogs: 1, buttons: 1},
+		{name: "the experience", page: pages.resumeTab, dialogs: 1, buttons: 1},
+		{name: "a project's page", page: pages.project, dialogs: 1, buttons: 1},
+		{name: "a post's page", page: pages.post, dialogs: 1, buttons: 0},
+		{name: "the contact page", page: pages.contact, dialogs: 0, buttons: 0},
+		{name: "the page of no page", page: pages.missing, dialogs: 0, buttons: 0},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -75,7 +79,7 @@ func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) 
 			}
 			openers := elementsWhere(root, func(node *xhtml.Node) bool { return attributeOf(node, commandAttribute) == showModalCommand })
 			opened := attributesOf(openers, commandForAttribute)
-			wantOpened := attributesOf(dialogs, idAttribute)
+			wantOpened := slices.Repeat(attributesOf(dialogs, idAttribute), testCase.buttons)
 			if !slices.Equal(opened, wantOpened) {
 				test.Errorf("the page's buttons open %q, want %q", opened, wantOpened)
 			}

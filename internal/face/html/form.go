@@ -198,28 +198,6 @@ func (fill formFill) describedBy(question compose.Question, field letter.Field) 
 	return strings.Join(ids, describedByJoint)
 }
 
-// writesFrom is whether blocks hold the experience, whose end holds the primary button that opens the form.
-//
-//wrapper:names a page's blocks holding the primary button, which the experience's end draws
-func writesFrom(blocks []document.Block) bool {
-	return slices.ContainsFunc(blocks, isExperience)
-}
-
-// isExperience is whether a block is the experience.
-func isExperience(block document.Block) bool {
-	_, isExperience := block.(document.Experience)
-	return isExperience
-}
-
-// dialogFor is the Dialog a page holds: the form's, once, where it shows the primary button that opens it, however many
-// times; none elsewhere.
-func (writer PageWriter) dialogFor(opensForm bool) templ.Component {
-	if opensForm {
-		return writer.writeDialog()
-	}
-	return templ.NopComponent
-}
-
 // ContactPage is the contact page for a browser (DESIGN.md, Pages), drawn in each state of its form from the parts the
 // same in every state, worked out once: what the page says of itself, its foot line with one window, its title in block
 // letters and the lead of a face that draws the form.
@@ -252,7 +230,7 @@ func (writer PageWriter) ContactPage(contact compose.Headed[document.HeadContact
 // For is the contact page with its form in a state: asked, as a reader opens the page; refused, its answers kept and
 // what is wrong with them said; sent, the letter's lines and the way back.
 func (contact ContactPage) For(state FormState) string {
-	return rendered(contact.writer.page(contact.language, contact.metadata, contact.main(state), contact.foot, templ.NopComponent))
+	return rendered(contact.page(contact.main(state)))
 }
 
 // main is the contact page's main part with its form in a state.

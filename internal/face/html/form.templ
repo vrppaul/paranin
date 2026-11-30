@@ -211,6 +211,13 @@ templ problemWords(question compose.Question, fill formFill) {
 	}
 }
 
+// page is the contact page in the frame every page lays round its own, with no Dialog, since it draws the form itself.
+templ (contact ContactPage) page(main templ.Component) {
+	@framedPage(contact.language, contact.metadata.title, pageLanguage, contact.writer.metadataHead(contact.metadata), contact.foot, templ.NopComponent) {
+		@main
+	}
+}
+
 // mainOf is the contact page's main part (DESIGN.md, Pages): its title in block letters and the lead of a face that
 // draws the form, which names the mail as the command line of the Dialog does, then the form, or the letter sent.
 templ (contact ContactPage) mainOf(form templ.Component) {

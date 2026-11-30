@@ -13,10 +13,10 @@ import (
 )
 
 // page is a page of a document in its language, in the frame of every page: titled by its title, what it says of
-// itself in its head (metadataHead), its main part, its foot line and the Dialog its main part opens, where it opens
-// one.
-templ (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine, dialog templ.Component) {
-	@framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot, dialog) {
+// itself in its head (metadataHead), its main part, its foot line and the form's Dialog, which the primary button
+// opens where the page shows it.
+templ (writer PageWriter) page(language string, metadata pageMetadata, main templ.Component, foot footLine) {
+	@framedPage(language, metadata.title, pageLanguage, writer.metadataHead(metadata), foot, writer.writeDialog()) {
 		@main
 	}
 }

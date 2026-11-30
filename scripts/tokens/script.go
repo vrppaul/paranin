@@ -24,14 +24,17 @@ const coloursClosing = `} as const;
 export type Theme = keyof typeof COLOURS;
 `
 
-// The theme names as the page's root has them, each an object of the colours module, and how an object and a colour
-// in it are written.
+// The themes' names, as the file writes a value in each, which the page's root has and the Typst templates draw by
 const (
-	lightScriptTheme = "light"
-	darkScriptTheme  = "dark"
-	themeOpening     = "  %s: {\n"
-	themeClosing     = "  },\n"
-	themeColour      = "    /** %s */\n    %s: %q,\n"
+	lightThemeName = "light"
+	darkThemeName  = "dark"
+)
+
+// How an object of the colours module, one for each theme, and a colour in it are written
+const (
+	themeOpening = "  %s: {\n"
+	themeClosing = "  },\n"
+	themeColour  = "    /** %s */\n    %s: %q,\n"
 )
 
 // timesOpening opens the times module, marked generated, with one object of the times.
@@ -57,8 +60,8 @@ func timesScript(read tokens) []byte {
 func coloursScript(read tokens) []byte {
 	var builder strings.Builder
 	builder.WriteString(coloursOpening)
-	writeThemeColours(&builder, lightScriptTheme, read, func(values themedValue[color.RGBA]) color.RGBA { return values.Light })
-	writeThemeColours(&builder, darkScriptTheme, read, func(values themedValue[color.RGBA]) color.RGBA { return values.Dark })
+	writeThemeColours(&builder, lightThemeName, read, func(values themedValue[color.RGBA]) color.RGBA { return values.Light })
+	writeThemeColours(&builder, darkThemeName, read, func(values themedValue[color.RGBA]) color.RGBA { return values.Dark })
 	builder.WriteString(coloursClosing)
 	return []byte(builder.String())
 }

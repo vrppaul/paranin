@@ -68,6 +68,8 @@
   --tint-strong: light-dark(#fe640b47, #f5a97f5c);
   /* the page behind a dialog, faded toward its own ground, so the dialog stands out and the page shows where it came from */
   --scrim: light-dark(#eff1f5d9, #24273ad9);
+  /* the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page */
+  --role-rule: light-dark(#ccd0da59, #363a4f59);
   /* the face the page is written in, monospace as a terminal's, then what stands in for it where it is missing */
   --face: "JetBrains Mono", ui-monospace, "SFMono-Regular", "menlo", monospace;
   /* the face an article's words are read in, proportional where it may be, then the page's own face */

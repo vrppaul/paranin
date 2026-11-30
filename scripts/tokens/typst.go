@@ -31,8 +31,8 @@ const (
 	typstLength         = "  // %s\n  %s: %s,\n"
 )
 
-// typstPalette is a theme's palette as a Typst dictionary: its name there, the theme it holds, as its comment says it,
-// and how a themed colour reads in it.
+// typstPalette is a theme's palette as a Typst dictionary: its name there, the theme's as the file writes it, what it
+// is drawn in, as its comment says it, and how a themed colour reads in it.
 type typstPalette struct {
 	name  string
 	theme string
@@ -43,14 +43,15 @@ type typstPalette struct {
 // which the cards are drawn in.
 func typstPalettes() []typstPalette {
 	return []typstPalette{
-		{name: "latte", theme: "the light theme, Catppuccin Latte, which the CV prints in", shade: func(themed themedValue[color.RGBA]) color.RGBA { return themed.Light }},
-		{name: "macchiato", theme: "the dark theme, Catppuccin Macchiato, which the cards are drawn in", shade: func(themed themedValue[color.RGBA]) color.RGBA { return themed.Dark }},
+		{name: lightThemeName, theme: "the light theme, Catppuccin Latte, which the CV prints in", shade: func(themed themedValue[color.RGBA]) color.RGBA { return themed.Light }},
+		{name: darkThemeName, theme: "the dark theme, Catppuccin Macchiato, which the cards are drawn in", shade: func(themed themedValue[color.RGBA]) color.RGBA { return themed.Dark }},
 	}
 }
 
 // typstTokens returns the tokens for Typst's templates: the page's face by its first family; each palette, the page's
-// own colour, each colour and each mix as #rrggbb; and each length in rem. A blend stays in the stylesheet until a
-// template lays one, and a length in cells or em stays the page's, as a template measures its cell off its face.
+// own colour, each colour, each blend worked out over the page's colour, as a sheet of paper lays nothing at a
+// strength, and each mix, as #rrggbb; and each length in rem. A length in cells or em stays the page's, as a template
+// measures its cell off its face.
 func typstTokens(read tokens) []byte {
 	var builder strings.Builder
 	builder.WriteString(typstFileOpening)
@@ -69,15 +70,31 @@ func typstTokens(read tokens) []byte {
 	return []byte(builder.String())
 }
 
-// writePalette writes a palette's dictionary: the page's own colour, each colour, then each mix, in its theme.
+// writePalette writes a palette's dictionary: the page's own colour, each colour, each blend, the terminal's and then
+// the page's own, then each mix, in its theme.
 func writePalette(builder *strings.Builder, read tokens, palette typstPalette) {
 	fmt.Fprintf(builder, typstPaletteOpening, palette.theme, palette.name)
 	fmt.Fprintf(builder, typstColour, read.backgroundAbout, backgroundName, hexColour(palette.shade(read.background)))
 	for _, colour := range read.colours {
 		fmt.Fprintf(builder, typstColour, colour.about, colour.name, hexColour(palette.shade(colour.values)))
 	}
+	blends := make([]readPageBlend, 0, len(read.blends)+len(read.page.blends))
+	for _, blend := range read.blends {
+		blends = append(blends, blend.readPageBlend)
+	}
+	for _, blend := range append(blends, read.page.blends...) {
+		fmt.Fprintf(builder, typstColour, blend.about, blend.name, hexColour(palette.shade(laidOverPage(read.background, blend))))
+	}
 	for _, mix := range read.page.mixes {
 		fmt.Fprintf(builder, typstColour, mix.about, mix.name, hexColour(palette.shade(mix.values)))
 	}
 	builder.WriteString(typstPaletteClosing)
+}
+
+// laidOverPage is a blend's colour laid at its strength over the page's colour, in each theme.
+func laidOverPage(background themedValue[color.RGBA], blend readPageBlend) themedValue[color.RGBA] {
+	return themedValue[color.RGBA]{
+		Light: mixed(background.Light, blend.over.Light, blend.strengths.Light),
+		Dark:  mixed(background.Dark, blend.over.Dark, blend.strengths.Dark),
+	}
 }

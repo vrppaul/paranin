@@ -9,7 +9,7 @@
 // its title and lead under it. Every card ends in the way in, at one place on all of them.
 
 // The design's tokens, which internal/typst lays out beside every template it compiles
-#import "tokens.typ": face, macchiato as written-colours, rems
+#import "tokens.typ": face, dark as written-colours, rems
 // How a line sets parts, which internal/typst lays out beside every template too: the mark between two, a post's day and
 // its series among them
 #import "parts.typ": part-mark, parts-line

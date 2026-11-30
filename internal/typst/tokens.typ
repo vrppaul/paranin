@@ -7,7 +7,7 @@
 
 // The design's colours in the light theme, Catppuccin Latte, which the CV prints in, each #rrggbb:
 // the page's own colour, each colour, then each mix, by its token's name
-#let latte = (
+#let light = (
   // the page itself, which every blend is laid over
   background: "#eff1f5",
   // the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page
@@ -56,6 +56,16 @@
   code_operator: "#006eab",
   // a variable a language marks as one, as a shell's $HOME
   code_variable: "#c9253c",
+  // a result worth seeing first, the accent laid over the page
+  tint: "#f1dad0",
+  // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
+  quiet_half: "#dee1e8",
+  // the tint under the pointer, where it is a link, as a version's note, an older version's way to the newer and a translation's to its original
+  tint_strong: "#f3cab3",
+  // the page behind a dialog, faded toward its own ground, so the dialog stands out and the page shows where it came from
+  scrim: "#eff1f5",
+  // the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page
+  role_rule: "#e3e5ec",
   // the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
   title_soft_start: "#da601e",
   // the end of a title set in text, the host's colour a fifth toward the text
@@ -64,7 +74,7 @@
 
 // The design's colours in the dark theme, Catppuccin Macchiato, which the cards are drawn in, each #rrggbb:
 // the page's own colour, each colour, then each mix, by its token's name
-#let macchiato = (
+#let dark = (
   // the page itself, which every blend is laid over
   background: "#24273a",
   // the panel under the page, the footer's and the command line's, and a window over the page; a shade below the page
@@ -113,6 +123,16 @@
   code_operator: "#91d7e3",
   // a variable a language marks as one, as a shell's $HOME
   code_variable: "#ee99a0",
+  // a result worth seeing first, the accent laid over the page
+  tint: "#524449",
+  // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
+  quiet_half: "#2d3145",
+  // the tint under the pointer, where it is a link, as a version's note, an older version's way to the newer and a translation's to its original
+  tint_strong: "#6f5653",
+  // the page behind a dialog, faded toward its own ground, so the dialog stands out and the page shows where it came from
+  scrim: "#24273a",
+  // the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page
+  role_rule: "#2a2e41",
   // the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
   title_soft_start: "#ecb197",
   // the end of a title set in text, the host's colour a fifth toward the text

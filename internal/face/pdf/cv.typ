@@ -5,7 +5,7 @@
 // the foot last; the cursor and the crosses are drawn, never typed.
 
 // The design's tokens, and how a line sets parts, which internal/typst lays out beside every template it compiles
-#import "tokens.typ": face, latte as written-colours
+#import "tokens.typ": face, light as written-colours
 #import "parts.typ": part-mark, parts-line
 
 #let facts = json(bytes(sys.inputs.facts))

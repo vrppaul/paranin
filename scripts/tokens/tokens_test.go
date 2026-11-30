@@ -489,20 +489,22 @@ func themeObjectOf(script, theme string) string {
 }
 
 // The page's face reaches the Typst templates by its first family; each colour in each theme, the dark one the cards
-// are drawn in and the light one the CV prints in, each a palette named for its theme, the page's own colour first and
-// each mix after the colours: its value #rrggbb, under what it is for, named as the token is; and each length in rem,
-// which a template scales by its own rem.
+// are drawn in and the light one the CV prints in, each a palette named for its theme, the page's own colour first,
+// each blend after the colours laid at its strength over the page's colour, and each mix after them: its value
+// #rrggbb, under what it is for, named as the token is; and each length in rem, which a template scales by its own rem.
 func TestThePagesFaceAndEachColourReachTheCards(test *testing.T) {
 	cases := []struct {
 		name string
 		want string
 	}{
 		{name: "the page's face, by its first family", want: "#let face = \"Mono Face\""},
-		{name: "the light theme's palette", want: "#let latte = ("},
-		{name: "the dark theme's palette", want: "#let macchiato = ("},
+		{name: "the light theme's palette", want: "#let light = ("},
+		{name: "the dark theme's palette", want: "#let dark = ("},
 		{name: "the page's own colour", want: "background: \"#000000\","},
 		{name: "a colour in the light theme", want: "accent: \"#ffffff\","},
 		{name: "a colour in the dark theme", want: "accent: \"#ff8700\","},
+		{name: "a blend, laid over the page's colour", want: "tint: \"#808080\","},
+		{name: "the page's own blend, laid over the page's colour", want: "glow: \"#402200\","},
 		{name: "a mix in the dark theme", want: "soft: \"#cc6c00\","},
 		{name: "a length in rem, a number of rems", want: "row: 1.5,"},
 	}

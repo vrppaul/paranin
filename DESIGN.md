@@ -845,7 +845,7 @@ name 22pt, 17mm margins. One page where the facts fit, a second where they do no
   the name alone. Under it the title, bold, as everywhere; then the place, `muted`. No phone.
 - A section's name, lower case and in `edge`, as faint as the `quiet` hairline it runs into, to the sheet's margin:
   `summary`, `experience`, `projects`, names a screening tool knows.
-- Roles newest first, a `quiet` hairline between two. A role stands whole, by its heading alone (company, dates, title,
+- Roles newest first, a `role_rule` hairline between two, lighter than `quiet` as the frame draws it. A role stands whole, by its heading alone (company, dates, title,
   technologies), or not at all, as the profile marks each.
 - The featured projects, each name a link to its repository, as the frame has it.
 - A point that is only a gap is left out, and a gap among words shows `faint`, as on the page (Content).

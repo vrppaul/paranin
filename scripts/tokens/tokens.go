@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"image/color"
+	"maps"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -212,8 +212,9 @@ func readTokens(data []byte) (tokens, error) {
 	if err != nil {
 		return tokens{}, err
 	}
+	coloursByName := valuesOf(colours)
 	mixes, err := readEach(written.Mixes, named, func(token mixToken, named map[string]bool) (readMix, error) {
-		return readMixToken(token, colours, named)
+		return readMixToken(token, coloursByName, named)
 	})
 	if err != nil {
 		return tokens{}, err
@@ -222,15 +223,14 @@ func readTokens(data []byte) (tokens, error) {
 		return tokens{}, err
 	}
 	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
-		return readBlendToken(token, colours, named)
+		return readBlendToken(token, coloursByName, named)
 	})
 	if err != nil {
 		return tokens{}, err
 	}
 	// the page lays a blend of its own ground too, a scrim, which no terminal draws
-	laidByThePage := append(slices.Clone(colours), readColour{
-		name: backgroundName, about: written.Background.About, values: background, basic: ownBasic, leastContrast: nil,
-	})
+	laidByThePage := maps.Clone(coloursByName)
+	laidByThePage[backgroundName] = background
 	pageBlends, err := readEach(written.PageBlends, named, func(token pageBlendToken, named map[string]bool) (readPageBlend, error) {
 		return readPageBlendToken(token, laidByThePage, named)
 	})
@@ -291,7 +291,7 @@ func readColourToken(token colourToken, known hues, named map[string]bool) (read
 
 // readBlendToken reads a blend a terminal draws too: as a page-only one, then the basic colour and lean a terminal
 // needs.
-func readBlendToken(token blendToken, colours []readColour, named map[string]bool) (readBlend, error) {
+func readBlendToken(token blendToken, colours colourValues, named map[string]bool) (readBlend, error) {
 	laid, laidErr := readPageBlendToken(token.pageBlendToken, colours, named)
 	lean, leanErr := strength(token.IndexedLean, token.Name, leanKey)
 	basic, basicErr := required(token.Basic, token.Name, basicKey)
@@ -302,11 +302,11 @@ func readBlendToken(token blendToken, colours []readColour, named map[string]boo
 }
 
 // readPageBlendToken reads a page-only blend: its colour and its strength per theme.
-func readPageBlendToken(token pageBlendToken, colours []readColour, named map[string]bool) (readPageBlend, error) {
+func readPageBlendToken(token pageBlendToken, colours colourValues, named map[string]bool) (readPageBlend, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readPageBlend{}, err
 	}
-	over, overErr := namedColour(colours, token.Over, token.Name)
+	over, overErr := colours.named(token.Over, token.Name)
 	light, lightErr := strength(token.Light, token.Name, lightKey)
 	dark, darkErr := strength(token.Dark, token.Name, darkKey)
 	if err := errors.Join(overErr, lightErr, darkErr); err != nil {
@@ -315,14 +315,25 @@ func readPageBlendToken(token pageBlendToken, colours []readColour, named map[st
 	return readPageBlend{name: token.Name, about: token.About, over: over, strengths: themedValue[float64]{Light: light, Dark: dark}}, nil
 }
 
-// namedColour returns the values of the colour a blend lays or a mix takes, or a fault if the file has none by that
-// name.
-func namedColour(colours []readColour, name, taker string) (themedValue[color.RGBA], error) {
-	found := slices.IndexFunc(colours, func(known readColour) bool { return known.name == name })
-	if found < 0 {
+// colourValues are the values of the colours a blend may lay or a mix take, by their names.
+type colourValues map[string]themedValue[color.RGBA]
+
+// valuesOf are colours' values by their names.
+func valuesOf(colours []readColour) colourValues {
+	values := make(colourValues, len(colours))
+	for _, colour := range colours {
+		values[colour.name] = colour.values
+	}
+	return values
+}
+
+// named returns the values of the colour a blend lays or a mix takes, or a fault if none has that name.
+func (values colourValues) named(name, taker string) (themedValue[color.RGBA], error) {
+	found, isNamed := values[name]
+	if !isNamed {
 		return themedValue[color.RGBA]{}, fmt.Errorf("%w: %w: %q takes %q, which is no colour of the file", errTokens, errUnknownColour, taker, name)
 	}
-	return colours[found].values, nil
+	return found, nil
 }
 
 // checkToken refuses a token whose name is not words joined by underscores, repeats a property, or says nothing of what

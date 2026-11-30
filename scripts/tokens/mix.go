@@ -26,15 +26,15 @@ type readMix struct {
 
 // readMixToken refuses a mix of a colour the file does not name, mixed beyond the whole, or with a least contrast
 // written wrong. Each theme's colour is the starting colour with the share of the other laid over it.
-func readMixToken(token mixToken, colours []readColour, named map[string]bool) (readMix, error) {
+func readMixToken(token mixToken, colours colourValues, named map[string]bool) (readMix, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readMix{}, err
 	}
-	of, err := namedColour(colours, token.Of, token.Name)
+	of, err := colours.named(token.Of, token.Name)
 	if err != nil {
 		return readMix{}, err
 	}
-	toward, err := namedColour(colours, token.Toward, token.Name)
+	toward, err := colours.named(token.Toward, token.Name)
 	if err != nil {
 		return readMix{}, err
 	}

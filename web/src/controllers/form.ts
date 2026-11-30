@@ -64,6 +64,10 @@ const KINDS: Readonly<Record<QuestionKind, "typed" | "chosen">> = {
   [QuestionKindSalary]: "chosen",
 };
 
+// The key code a browser gives a key an input method holds (UI Events, keyCode), which WebKit gives the Enter that ends
+// a composed word without saying it composes
+const IME_KEY = 229;
+
 // The mark the form carries while the script asks it, which the stylesheet lays it out by
 const ASKING_MARK = "data-asking";
 // What stands between the words of a question's choices, as the server joins a salary's
@@ -291,13 +295,15 @@ class FormAsking {
   }
 
   /** Enter does what Next does, Ctrl+Enter in the message, whose Enter starts a new line; but not the Enter that ends
-   * a word an input method composes, which is the method's. */
+   * a word an input method composes, which is the method's, as the browser says, or WebKit by its key code. */
   private pressed(event: KeyboardEvent): void {
     const question = this.parts.questions.find(
       (candidate) => event.target instanceof Node && candidate.element.contains(event.target),
     );
     const press = { enter: event.key === "Enter", control: event.ctrlKey || event.metaKey };
-    if (event.isComposing || question === undefined || !pressesNext(question.kind, press)) {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- WebKit says a composed Enter by this alone (MDN, keydown)
+    const composing = event.isComposing || event.keyCode === IME_KEY;
+    if (composing || question === undefined || !pressesNext(question.kind, press)) {
       return;
     }
     event.preventDefault();

@@ -32,6 +32,9 @@ const MESSAGE = "message";
 const WRITTEN_MAIL = "jane@example.com";
 const WRITTEN_MESSAGE = "Hello";
 
+// The key code a browser gives a key an input method holds (UI Events, keyCode)
+const IME_KEY = 229;
+
 // The host's statuses: a letter sent, refused, and not taken as too many came at once
 const SENT_STATUS = 200;
 const REFUSED_STATUS = 422;
@@ -178,10 +181,13 @@ test("Enter on a line does what Next does", () => {
   expect(asked()).toBe(NAME);
 });
 
-test("the Enter that ends a word an input method composes stays the method's", () => {
+test.each([
+  { name: "as the browser says", init: { key: "Enter", isComposing: true } },
+  { name: "as WebKit says, by the key code of a key an input method holds", init: { key: "Enter", keyCode: IME_KEY } },
+])("the Enter that ends a word an input method composes stays the method's, $name", ({ init }) => {
   started(SENT_STATUS, {});
   type(MAIL, WRITTEN_MAIL);
-  press(MAIL, { key: "Enter", isComposing: true });
+  press(MAIL, init);
   expect(asked()).toBe(MAIL);
 });
 

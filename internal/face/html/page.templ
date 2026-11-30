@@ -401,9 +401,9 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 	<div class="brief">
 		<div>
 			@writer.mail(parts.address)
-			if len(resume.Subtitle) > 0 {
+			if len(resume.Role.List) > 0 {
 				<p class="role">
-					@writer.spans(resume.Subtitle)
+					@writer.wholeParts(resume.Role)
 				</p>
 			}
 			if len(resume.Location.Parts()) > 0 {
@@ -566,7 +566,7 @@ templ (writer PageWriter) otherPane(other document.OtherProject) {
 		</span>
 		if len(other.Stack) > 0 {
 			<span class="pane-stack">
-				@writer.wholeParts(document.EachWhole(document.NameParts(other.Stack)))
+				@writer.wholeParts(document.NameParts(other.Stack))
 			</span>
 		}
 	</a>
@@ -625,7 +625,7 @@ templ (writer PageWriter) projectGets(project document.Project) {
 templ (writer PageWriter) projectFacts(about []document.Told) {
 	<dl class="facts">
 		for _, told := range about {
-			@factRow(told.Label, writer.wholeParts(document.EachWhole(told.Parts)))
+			@factRow(told.Label, writer.wholeParts(told.Parts))
 		}
 	</dl>
 }
@@ -1082,7 +1082,7 @@ templ (writer PageWriter) featuredProject(project document.FeaturedProject, dept
 		</span>
 		if len(project.Stack) > 0 {
 			<span class="featured-project-stack">
-				@writer.wholeParts(document.EachWhole(document.NameParts(project.Stack)))
+				@writer.wholeParts(document.NameParts(project.Stack))
 			</span>
 		}
 	</div>

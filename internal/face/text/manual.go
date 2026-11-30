@@ -220,7 +220,7 @@ func (writer manualWriter) project(project document.Project) []string {
 		lines = append(append(lines, ""), paragraph(sectionIndent, 0, writer.words(alternative.Note))...)
 		lines = append(lines, codeLines(sectionIndent+bulletHang, alternative.Command)...)
 	}
-	if about := project.AboutFacts(dot); len(about) > 0 {
+	if about := project.AboutFacts(); len(about) > 0 {
 		lines = append(append(lines, ""), writer.pairs(sectionIndent, about)...)
 	}
 	return lines
@@ -294,7 +294,7 @@ func (writer manualWriter) projectList(indent int, list document.ProjectList) []
 	for _, project := range list.Featured {
 		lines = append(lines, writer.projectTitle(indent, project.Name, project.Tagline)...)
 		lines = append(lines, paragraph(inner, 0, writer.words(project.Description))...)
-		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack)))...)
+		lines = append(lines, paragraph(inner, 0, writer.partWords(document.NameParts(project.Stack), pageWidth-inner))...)
 		lines = append(lines, paragraph(inner, 0, strings.Fields(writer.site.Address(project.Page, routes.FormatManual)))...)
 	}
 	for _, project := range list.Auxiliary {
@@ -316,13 +316,22 @@ func (writer manualWriter) projectTitle(indent int, name, tagline []document.Spa
 	return append([]string{""}, paragraph(indent, 0, joinedWords(dashWord, writer.words(name), writer.words(tagline)))...)
 }
 
-// partWords joins parts in one line with dots: a role's technologies, a project's stack.
-func (writer manualWriter) partWords(parts []document.Span) []string {
-	words := make([][]string, 0, len(parts))
-	for _, part := range parts {
-		words = append(words, writer.words([]document.Span{part}))
+// partWords are parts as words for a line of a room's width: each part one word, its words apart only where it is
+// wider than the room, and a dot on the last word of each but the last, so a line breaks only after a dot and a dot
+// never opens one.
+func (writer manualWriter) partWords(parts document.Parts, room int) []string {
+	words := []string{}
+	for index, part := range parts.List {
+		inPart := writer.words(part)
+		if last := len(inPart) - 1; last >= 0 && index < len(parts.List)-1 {
+			inPart[last] += space + dotWord
+		}
+		if whole := strings.Join(inPart, space); textWidth(whole) <= room {
+			inPart = []string{whole}
+		}
+		words = append(words, inPart...)
 	}
-	return joinedWords(dotWord, words...)
+	return words
 }
 
 // posts writes a group of the blog's list: its line and count, then each post after a blank line.
@@ -401,10 +410,11 @@ func (writer manualWriter) experience(indent int, experience document.Experience
 func (writer manualWriter) entry(indent int, entry document.Entry) []string {
 	left := joinedWords(dashWord, writer.words(entry.Title), writer.words(entry.Subtitle))
 	lines := titleLine(indent, left, strings.Fields(periodText(entry.Period)))
-	lines = append(lines, paragraph(indent+sectionIndent, 0, writer.partWords(entry.TechnologyNames()))...)
-	lines = append(lines, writer.bullets(indent+sectionIndent, entry.Points)...)
+	inner := indent + sectionIndent
+	lines = append(lines, paragraph(inner, 0, writer.partWords(entry.TechnologyNames(), pageWidth-inner))...)
+	lines = append(lines, writer.bullets(inner, entry.Points)...)
 	for _, passage := range entry.Description {
-		lines = append(append(lines, ""), paragraph(indent+sectionIndent, 0, writer.words(passage.Spans))...)
+		lines = append(append(lines, ""), paragraph(inner, 0, writer.words(passage.Spans))...)
 	}
 	return lines
 }
@@ -719,16 +729,6 @@ func (writer manualWriter) siteAddress(target document.Target) string {
 	return ""
 }
 
-// readParts reads parts as words, the dot a word of its own between two.
-func (writer manualWriter) readParts(reader *wordReader, parts document.Parts) {
-	for index, part := range parts.List {
-		if index > 0 {
-			reader.read(space + dotWord + space)
-		}
-		writer.readSpans(reader, part)
-	}
-}
-
 func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) {
 	for _, span := range spans {
 		switch typed := span.(type) {
@@ -739,7 +739,9 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 		case document.Gap:
 			reader.read(typed.Text)
 		case document.Parts:
-			writer.readParts(reader, typed)
+			// parts stand in a line at a section's indent, the manual's text: the room a part has whole
+			reader.end()
+			reader.words = append(reader.words, writer.partWords(typed, pageWidth-sectionIndent)...)
 		case document.Highlight:
 			writer.readSpans(reader, typed.Spans)
 		case document.Emphasis:

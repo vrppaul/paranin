@@ -144,10 +144,16 @@
   balanced(style, ink, shown)
 }
 
-// Parts as words a line breaks only between: the spaces inside a part unbroken, and the mark held to the part before
-// it, so the mark ends a line and never opens one
-#let parts-line(parts) = {
-  parts.map(part => part.replace(" ", unbroken-space)).join(part-mark.replace(" ", unbroken-space, count: 1))
+// Parts in a style as words a line breaks only between: a part's spaces unbroken where it fits the room whole, apart
+// where it is wider, and the mark held to its last word but the last part's, so a mark ends a line and never opens one.
+// Measures, so it needs a context
+#let parts-line(style, ink, parts) = {
+  let part-end = part-mark.trim(at: end).replace(" ", unbroken-space)
+  let marked = parts.enumerate().map(((index, part)) => if index < parts.len() - 1 { part + part-end } else { part })
+  marked.map(part => {
+    let whole = part.replace(" ", unbroken-space)
+    if measure(styled(style, ink, whole)).width <= room() { whole } else { part }
+  }).join(" ")
 }
 
 // Whether a title set in text stands whole on one line at its larger size. Measures, so it needs a context
@@ -214,8 +220,7 @@
       text-title(title.words, stands-on-one-line(title.words))
     }
     v(title-gap)
-    let line = if facts.kind == "resume" { parts-line(facts.line_parts) } else { facts.line }
-    fitted(words-style, colours.text, line, line-lines)
+    fitted(words-style, colours.text, parts-line(words-style, colours.text, facts.line), line-lines)
   }))
   way-in(facts.way_in)
 }

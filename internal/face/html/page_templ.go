@@ -2904,12 +2904,12 @@ func (writer PageWriter) introduction(head document.Head, resume document.HeadRe
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		if len(resume.Subtitle) > 0 {
+		if len(resume.Role.List) > 0 {
 			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 208, "<p class=\"role\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = writer.spans(resume.Subtitle).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = writer.wholeParts(resume.Role).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -3989,7 +3989,7 @@ func (writer PageWriter) otherPane(other document.OtherProject) templ.Component 
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = writer.wholeParts(document.EachWhole(document.NameParts(other.Stack))).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = writer.wholeParts(document.NameParts(other.Stack)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -4185,7 +4185,7 @@ func (writer PageWriter) projectFacts(about []document.Told) templ.Component {
 			return templ_7745c5c3_Err
 		}
 		for _, told := range about {
-			templ_7745c5c3_Err = factRow(told.Label, writer.wholeParts(document.EachWhole(told.Parts))).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = factRow(told.Label, writer.wholeParts(told.Parts)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
@@ -6120,7 +6120,7 @@ func (writer PageWriter) featuredProject(project document.FeaturedProject, depth
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = writer.wholeParts(document.EachWhole(document.NameParts(project.Stack))).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = writer.wholeParts(document.NameParts(project.Stack)).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

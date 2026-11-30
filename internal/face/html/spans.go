@@ -24,7 +24,7 @@ func (writer spanWriter) span(span document.Span) templ.Component {
 	case document.Gap:
 		return gap(typed.Text)
 	case document.Parts:
-		return writer.wholeParts(typed.List)
+		return writer.wholeParts(typed)
 	case document.Highlight:
 		return writer.highlight(typed.Spans)
 	case document.Link:

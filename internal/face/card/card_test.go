@@ -52,7 +52,7 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	}{
 		{
 			name: "the résumé", site: site, page: document.PageOf(document.PageResume),
-			want: Resume{Name: "Mira Example", Title: []string{"Software Engineer", "Go"}, WayIn: fixtureWayIn},
+			want: Resume{Name: "Mira Example", Role: []string{"Software Engineer", "Go"}, WayIn: fixtureWayIn},
 		},
 		{
 			name: "a project", site: site, page: projectPage("tidy-tool"),

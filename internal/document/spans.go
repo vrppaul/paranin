@@ -54,8 +54,9 @@ type Note struct {
 	Spans  []Span
 }
 
-// Parts are words that stand as wholes one after another, each part its spans, as the author's title does: a face
-// writes its own mark between two and breaks a line only after a mark, never inside a part.
+// Parts are words that stand as wholes one after another, each part its spans: the author's title, what a project is
+// made of, the technologies of a role. A face writes its own mark between two and breaks a line only after a mark,
+// inside a part only where the part is wider than the line, its mark kept on its last word.
 type Parts struct {
 	List [][]Span
 }
@@ -110,22 +111,10 @@ func (parts Parts) Texts() []string {
 	return texts
 }
 
-// EachWhole are spans as parts a face joins, each span a part of its own: names, or links.
-func EachWhole(spans []Span) [][]Span {
-	parts := make([][]Span, 0, len(spans))
-	for _, span := range spans {
-		parts = append(parts, []Span{span})
+// Spans are the parts as the one span they make, for a value or a line of spans; none where there is no part.
+func (parts Parts) Spans() []Span {
+	if len(parts.List) == 0 {
+		return nil
 	}
-	return parts
-}
-
-// PartTexts are spans that are parts as their parts' plain texts, for a face that sets each part whole: the parts of
-// the one span parts are, or the spans as one part where they are anything else.
-func PartTexts(spans []Span) []string {
-	if len(spans) == 1 {
-		if parts, isParts := spans[0].(Parts); isParts {
-			return parts.Texts()
-		}
-	}
-	return []string{PlainText(spans)}
+	return []Span{parts}
 }

@@ -198,20 +198,19 @@ func resumeHead(profile content.Profile, siteWords words.Words, tabs workTabs, f
 	return document.Head{
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
-			Greeting: siteWords.Greeting, Subtitle: titleSpans(person.Title), Location: placeOf(person),
+			Greeting: siteWords.Greeting, Role: roleOf(person.Title), Location: placeOf(person),
 			Description: headline, Feeds: feeds, Latest: latest,
 		},
 	}
 }
 
-// titleSpans are the author's title as its parts, each read for its marks, which a face writes whole with its mark
-// between two.
-func titleSpans(title []string) []document.Span {
+// roleOf is the author's title as its parts, each read for its marks.
+func roleOf(title []string) document.Parts {
 	parts := make([][]document.Span, 0, len(title))
 	for _, part := range title {
 		parts = append(parts, markedSpans(part))
 	}
-	return []document.Span{document.Parts{List: parts}}
+	return document.Parts{List: parts}
 }
 
 // placeOf is where the author is (DESIGN.md, Pages): the city they are based in, then where they work from, none where

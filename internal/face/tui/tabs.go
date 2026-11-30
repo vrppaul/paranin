@@ -267,7 +267,7 @@ func (layout layout) head(head document.Head) []line {
 	lines := []line{}
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
-		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Subtitle, kind.Location))
+		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Role.Spans(), kind.Location))
 	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadCV,
 		document.HeadTab, document.HeadView:
 		lines = slices.Concat(layout.fill(title, 0), layout.subtitleLines(head.Subtitle(), nil))

@@ -218,7 +218,7 @@ func (writer spanWriter) link(address string, spans []document.Span) templ.Compo
 
 // wholeParts are parts a face joins, names, links or the author's title's parts, each a whole with the dot after it,
 // but the last, a line breaking only at the space after a dot.
-func (writer spanWriter) wholeParts(parts [][]document.Span) templ.Component {
+func (writer spanWriter) wholeParts(parts document.Parts) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -235,8 +235,8 @@ func (writer spanWriter) wholeParts(parts [][]document.Span) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		for index, part := range parts {
-			if index < len(parts)-1 {
+		for index, part := range parts.List {
+			if index < len(parts.List)-1 {
 				templ_7745c5c3_Err = writer.wholePart(part, partEnd).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

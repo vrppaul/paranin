@@ -92,11 +92,10 @@ func (project Project) InstallFact() (Fact, bool) {
 	return CommandFact(project.Labels.Install, project.Install), true
 }
 
-// Told is a thing that tells about a project: its label, the site's word, and its parts, each whole, a name or a
-// link, which a face joins with its own mark and never breaks inside.
+// Told is a thing that tells about a project: its label, the site's word, and its parts, names or links.
 type Told struct {
 	Label string
-	Parts []Span
+	Parts Parts
 }
 
 // About is what tells about the project, in the order DESIGN.md's ProjectHead gives, as far as the project gives
@@ -107,38 +106,31 @@ func (project Project) About() []Told {
 		told = append(told, Told{Label: project.Labels.Stack, Parts: NameParts(project.Stack)})
 	}
 	if release := project.Release; release != nil {
-		told = append(told, Told{Label: project.Labels.Release, Parts: []Span{release.Latest, release.Changelog}})
+		told = append(told, Told{Label: project.Labels.Release, Parts: Parts{List: [][]Span{{release.Latest}, {release.Changelog}}}})
 	}
 	if project.Licence != "" {
-		told = append(told, Told{Label: project.Labels.Licence, Parts: []Span{Text{Text: project.Licence}}})
+		told = append(told, Told{Label: project.Labels.Licence, Parts: NameParts([]string{project.Licence})})
 	}
 	return told
 }
 
 // AboutFacts are what tells about the project as a face that writes it as text lists it among facts: each under its
-// label, its parts joined by the face's own joint.
-func (project Project) AboutFacts(joint string) []Fact {
+// label, its parts its value.
+func (project Project) AboutFacts() []Fact {
 	about := project.About()
 	facts := make([]Fact, 0, len(about))
 	for _, told := range about {
-		value := []Span{}
-		for index, part := range told.Parts {
-			if index > 0 {
-				value = append(value, Text{Text: joint})
-			}
-			value = append(value, part)
-		}
-		facts = append(facts, Fact{Label: told.Label, Value: value})
+		facts = append(facts, Fact{Label: told.Label, Value: told.Parts.Spans()})
 	}
 	return facts
 }
 
 // NameParts are names as parts a face joins, each name a text alone: what a project is made of, or the technologies
 // a role was done with.
-func NameParts(names []string) []Span {
-	parts := make([]Span, 0, len(names))
+func NameParts(names []string) Parts {
+	parts := make([][]Span, 0, len(names))
 	for _, name := range names {
-		parts = append(parts, Text{Text: name})
+		parts = append(parts, []Span{Text{Text: name}})
 	}
-	return parts
+	return Parts{List: parts}
 }

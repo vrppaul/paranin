@@ -16,7 +16,7 @@ type roleStanding func(role content.Role) content.CVStanding
 func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.HeadCV] {
 	profile, siteWords := snapshot.Profile, snapshot.Own.Words
 	person := profile.Person
-	kind := document.HeadCV{Subtitle: titleSpans(person.Title), Location: placeOf(person)}
+	kind := document.HeadCV{Role: roleOf(person.Title), Location: placeOf(person)}
 	head := document.Head{Page: document.PageOf(document.PageNone), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: nil, Kind: kind}
 	blocks := []document.Block{
 		document.Facts{Kind: document.FactsWays, List: cvWays(profile, siteWords)},

@@ -40,22 +40,14 @@ func (layout layout) projectAbout(project document.Project) []line {
 	}
 	column, lines := labelColumn(labels), []line{}
 	for _, told := range about {
-		parts := make([][]word, 0, len(told.Parts))
-		for _, part := range told.Parts {
-			parts = append(parts, []word{wholeWord(layout.valueWords([]document.Span{part}))})
+		parts := make([][]word, 0, len(told.Parts.List))
+		for _, part := range told.Parts.List {
+			parts = append(parts, layout.valueWords(part))
 		}
-		lines = append(lines, layout.labelled(labelledWords{label: told.Label, words: faintlyMarked(parts)}, 0, column, kindMuted)...)
+		words := wholeParts(parts, layout.width-column)
+		lines = append(lines, layout.labelled(labelledWords{label: told.Label, words: words}, 0, column, kindMuted)...)
 	}
 	return lines
-}
-
-// wholeWord is words laid as one word, a space between each two, which no line breaks inside: a part of what tells
-// about a project, a name of more than one word among them.
-func wholeWord(words []word) word {
-	if len(words) == 0 {
-		return word{runs: nil, spaceBefore: textSpace()}
-	}
-	return word{runs: wordRuns(words), spaceBefore: words[0].spaceBefore}
 }
 
 // projectEnd lays out where a project's reader goes next, after its sections, in one column (DESIGN.md, ProjectEnd),
@@ -104,30 +96,21 @@ func (layout layout) stackFoot(stack []string) []line {
 	if len(stack) == 0 {
 		return nil
 	}
-	return append(blankLines(), layout.fill(faintParts(document.NameParts(stack)), 0)...)
+	return append(blankLines(), layout.fill(layout.faintParts(document.NameParts(stack)), 0)...)
 }
 
-// faintParts are parts in a row, faint, each whole, the place mark between two: what a project is made of, or the
-// technologies a role was done with, which a gap still to fill may stand for, faint as every gap is.
-func faintParts(parts []document.Span) []word {
-	groups := make([][]word, 0, len(parts))
-	for _, part := range parts {
-		groups = append(groups, []word{wordOf(document.PlainText([]document.Span{part}), kindFaint)})
-	}
-	return faintlyMarked(groups)
-}
-
-// faintlyMarked are groups of words in a row, the place mark in faint between each two, as the page parts a project's
-// names and links.
-func faintlyMarked(groups [][]word) []word {
-	words := []word{}
-	for index, group := range groups {
-		if index > 0 {
-			words = append(words, wordOf(placeMark, kindFaint))
+// faintParts are parts laid out whole, faint: what a project is made of, or the gap still to fill that stands for a
+// role's technologies, faint as every gap is.
+func (layout layout) faintParts(parts document.Parts) []word {
+	groups := make([][]word, 0, len(parts.List))
+	for _, part := range parts.List {
+		words := textWords(document.PlainText(part), kindFaint)
+		for index := range words {
+			words[index].spaceBefore.kind = kindFaint
 		}
-		words = append(words, group...)
+		groups = append(groups, words)
 	}
-	return words
+	return wholeParts(groups, layout.width)
 }
 
 // repositoryWords are a repository's owner and name, as its address names them, the path's mark between the two, each

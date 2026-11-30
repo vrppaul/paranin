@@ -186,7 +186,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	reader := wordReader{site: layout.site, width: layout.width, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -205,9 +205,11 @@ func wordOf(text string, shown kind) word {
 	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
-// wordReader gathers words from spans read one by one: a word goes on until a space ends it.
+// wordReader gathers words from spans read one by one: a word goes on until a space ends it; parts are laid whole for
+// the width of the lines the words fill.
 type wordReader struct {
 	site    routes.Site
+	width   int
 	words   []word
 	current word
 }
@@ -290,33 +292,34 @@ func (reader *wordReader) keep(text string, form run) {
 	reader.current.runs = append(runs, form)
 }
 
-// parts takes parts as words a line breaks only between: each part one word, its spaces kept inside it, the place
-// mark at its end but the last's, so a mark ends a line and never opens one.
+// parts takes parts, each read in the form a run gives them, laid out whole for the reader's width.
 func (reader *wordReader) parts(parts document.Parts, form run) {
-	mark := form
-	mark.kind = kindMuted
-	for index, part := range parts.List {
-		reader.end()
-		inside := wordReader{site: reader.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	groups := make([][]word, 0, len(parts.List))
+	for _, part := range parts.List {
+		inside := wordReader{site: reader.site, width: reader.width, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 		inside.read(part, form)
-		reader.whole(inside.done(), form)
-		if index < len(parts.List)-1 {
-			reader.keep(space+placeMark, mark)
-		}
+		groups = append(groups, inside.done())
 	}
 	reader.end()
+	reader.words = append(reader.words, wholeParts(groups, reader.width)...)
 }
 
-// whole takes words into the word in hand as one, a space of a form between two, so no line breaks inside them.
-func (reader *wordReader) whole(words []word, form run) {
-	for index, written := range words {
-		if index > 0 {
-			reader.keep(space, form)
+// wholeParts are parts in a row, each laid as one word no line breaks inside, its words apart only where it is wider
+// than the width, and the faint place mark on its last word but the last part's, so a line breaks only after a mark
+// and a mark never opens one: the author's title, what tells about a project, a role's technologies, the profiles.
+func wholeParts(parts [][]word, width int) []word {
+	words := []word{}
+	for index, part := range parts {
+		inPart := slices.Clone(part)
+		if last := len(inPart) - 1; last >= 0 && index < len(parts)-1 {
+			inPart[last].runs = append(slices.Clone(inPart[last].runs), textSpace().run(), plainRun(placeMark, kindFaint))
 		}
-		for _, laid := range written.runs {
-			reader.keep(laid.text, laid)
+		if len(inPart) > 0 && runsWidth(wordRuns(inPart)) <= width {
+			inPart = []word{{runs: wordRuns(inPart), spaceBefore: inPart[0].spaceBefore}}
 		}
+		words = append(words, inPart...)
 	}
+	return words
 }
 
 func (reader *wordReader) end() {

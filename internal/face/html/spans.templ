@@ -40,9 +40,9 @@ templ (writer spanWriter) link(address string, spans []document.Span) {
 
 // wholeParts are parts a face joins, names, links or the author's title's parts, each a whole with the dot after it,
 // but the last, a line breaking only at the space after a dot.
-templ (writer spanWriter) wholeParts(parts [][]document.Span) {
-	for index, part := range parts {
-		if index < len(parts)-1 {
+templ (writer spanWriter) wholeParts(parts document.Parts) {
+	for index, part := range parts.List {
+		if index < len(parts.List)-1 {
 			@writer.wholePart(part, partEnd)
 			@text(wordSpace)
 		} else {

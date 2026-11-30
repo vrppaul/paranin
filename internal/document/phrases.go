@@ -20,10 +20,10 @@ func headPhrases(head Head) []string {
 	phrases := spanPhrases(nil, head.Title)
 	switch kind := head.Kind.(type) {
 	case HeadResume:
-		phrases = locationPhrases(spanPhrases(phrases, kind.Subtitle), kind.Location)
+		phrases = locationPhrases(spanPhrases(phrases, kind.Role.Spans()), kind.Location)
 		phrases = spanPhrases(phrases, head.Lead)
 	case HeadCV:
-		phrases = locationPhrases(spanPhrases(phrases, kind.Subtitle), kind.Location)
+		phrases = locationPhrases(spanPhrases(phrases, kind.Role.Spans()), kind.Location)
 	case HeadProject:
 		phrases = spanPhrases(phrases, kind.Subtitle)
 		phrases = spanPhrases(phrases, head.Lead)
@@ -140,7 +140,7 @@ func projectPhrases(phrases []string, project Project) []string {
 		phrases = textPhrase(spanPhrases(phrases, alternative.Note), alternative.Command)
 	}
 	for _, told := range project.About() {
-		phrases = spanPhrases(textPhrase(phrases, told.Label), told.Parts)
+		phrases = spanPhrases(textPhrase(phrases, told.Label), told.Parts.Spans())
 	}
 	return endPhrases(phrases, project)
 }
@@ -183,7 +183,7 @@ func experiencePhrases(phrases []string, experience Experience) []string {
 func entryPhrases(phrases []string, entry Entry) []string {
 	// a period's start is a known month, each face's to write
 	phrases = monthPhrase(phrases, entry.Period.End)
-	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.TechnologyNames())
+	phrases = spanPhrases(spanPhrases(spanPhrases(phrases, entry.Title), entry.Subtitle), entry.TechnologyNames().Spans())
 	phrases = pointPhrases(phrases, entry.Points)
 	for _, paragraph := range entry.Description {
 		phrases = spanPhrases(phrases, paragraph.Spans)

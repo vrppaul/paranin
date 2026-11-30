@@ -296,20 +296,20 @@ func (entry Entry) Named() []Technology {
 	return nil
 }
 
-// TechnologyNames are what the role worked with as a face that writes them as words joins them, never breaking one:
-// each technology's name, or the gap still to fill where the profile names none.
-func (entry Entry) TechnologyNames() []Span {
+// TechnologyNames are what the role worked with as parts, for a face that writes them as words: each technology's
+// name, or the gap still to fill where the profile names none.
+func (entry Entry) TechnologyNames() Parts {
 	switch typed := entry.Technologies.(type) {
 	case NamedTechnologies:
-		names := make([]Span, 0, len(typed.List))
+		names := make([]string, 0, len(typed.List))
 		for _, technology := range typed.List {
-			names = append(names, Text{Text: technology.Name})
+			names = append(names, technology.Name)
 		}
-		return names
+		return NameParts(names)
 	case TechnologiesToFill:
-		return []Span{typed.Gap}
+		return Parts{List: [][]Span{{typed.Gap}}}
 	}
-	return nil
+	return Parts{List: nil}
 }
 
 // Point is one thing an entry or a project's section holds up.

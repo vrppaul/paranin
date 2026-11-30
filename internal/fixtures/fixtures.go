@@ -157,7 +157,7 @@ func EmptyContact() document.HeadContact {
 
 // EmptyResume is what the résumé's head holds, all of it empty, for a test to fill the part it reads.
 func EmptyResume() document.HeadResume {
-	return document.HeadResume{Greeting: "", Subtitle: nil, Location: nil, Description: nil, Feeds: nil, Latest: nil}
+	return document.HeadResume{Greeting: "", Role: document.Parts{List: nil}, Location: nil, Description: nil, Feeds: nil, Latest: nil}
 }
 
 // EmptyProject is what a project's head holds, all of it empty, for a test to fill the part it reads.

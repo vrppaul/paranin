@@ -21,12 +21,12 @@ type HeadKind interface {
 }
 
 // HeadResume is the résumé's head: a greeting before the author's name, in the site's words, which a face may leave
-// out; the author's title and where they are, none where the profile says nowhere; the page's description and the
-// feeds a reader handed the site's address finds, which are none where no feed holds a post; and the blog's latest
-// posts the first screen ends with, none where no post is out.
+// out; the author's title as its parts, their role, and where they are, none where the profile says nowhere; the
+// page's description and the feeds a reader handed the site's address finds, which are none where no feed holds a
+// post; and the blog's latest posts the first screen ends with, none where no post is out.
 type HeadResume struct {
 	Greeting    string
-	Subtitle    []Span
+	Role        Parts
 	Location    *Location
 	Description []Span
 	Feeds       []Link
@@ -76,10 +76,11 @@ type HeadContact struct {
 // HeadIndex is the head of the site's index, which no browser reads: it holds nothing of its own.
 type HeadIndex struct{}
 
-// HeadCV is the head of the CV, the résumé as cv.pdf prints it (DESIGN.md, cv.pdf): the author's title under their
-// name, which the head's title holds, and where they are, none where the profile says nowhere.
+// HeadCV is the head of the CV, the résumé as cv.pdf prints it (DESIGN.md, cv.pdf): the author's title as its parts,
+// their role, under their name, which the head's title holds, and where they are, none where the profile says
+// nowhere.
 type HeadCV struct {
-	Subtitle []Span
+	Role     Parts
 	Location *Location
 }
 
@@ -113,9 +114,9 @@ func (HeadView) headKind()    {}
 func (head Head) Subtitle() []Span {
 	switch kind := head.Kind.(type) {
 	case HeadResume:
-		return kind.Subtitle
+		return kind.Role.Spans()
 	case HeadCV:
-		return kind.Subtitle
+		return kind.Role.Spans()
 	case HeadProject:
 		return kind.Subtitle
 	case HeadList:

@@ -24,7 +24,7 @@ type Facts interface {
 // into with the cursor after it, the author's title under it as its parts, and the way in.
 type Resume struct {
 	Name  string
-	Title []string
+	Role  []string
 	WayIn string
 }
 
@@ -102,7 +102,7 @@ func (writer Writer) FactsOf(composed document.Document) (Facts, bool) {
 	wayIn := frame.SSHWayTo(head).Command.Text
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
-		return Resume{Name: document.PlainText(head.Title), Title: document.PartTexts(kind.Subtitle), WayIn: wayIn}, true
+		return Resume{Name: document.PlainText(head.Title), Role: kind.Role.Texts(), WayIn: wayIn}, true
 	case document.HeadProject:
 		return Project{Name: document.PlainText(head.Title), Line: document.PlainText(kind.Subtitle), WayIn: wayIn}, true
 	case document.HeadList:

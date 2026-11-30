@@ -13,6 +13,7 @@ const (
 	newText    = "new"
 	insideName = "inside.txt"
 	insideText = "inside"
+	belowName  = "below"
 	// askedMode is a mode no umask of a usual kind changes: the owner alone reads and writes
 	askedMode os.FileMode = 0o600
 )
@@ -46,6 +47,22 @@ func TestAFileIsReplacedWholeWithNoLeftover(test *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(folder, Leftover(fileName))); !os.IsNotExist(err) {
 		test.Errorf("a leftover stands beside the file after the replace: %v, want none", err)
+	}
+}
+
+// A file in a folder below the root is replaced whole, as one at the root is.
+func TestAFileInAFolderBelowTheRootIsReplacedWhole(test *testing.T) {
+	root, folder := openedRoot(test)
+	nested := filepath.Join(belowName, fileName)
+	if err := root.MkdirAll(filepath.Dir(nested), FolderMode); err != nil {
+		test.Fatalf("make the folder of %q: %v", nested, err)
+	}
+	if err := Replace(root, nested, []byte(newText), FileMode); err != nil {
+		test.Fatalf("Replace(%q) = %v, want the file written", nested, err)
+	}
+	got, err := os.ReadFile(filepath.Join(folder, nested))
+	if err != nil || string(got) != newText {
+		test.Errorf("the file holds %q, %v; want %q", got, err, newText)
 	}
 }
 

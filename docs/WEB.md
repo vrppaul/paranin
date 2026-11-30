@@ -68,7 +68,7 @@ How long a cache keeps an answer:
 
 | Answer | `Cache-Control` |
 | --- | --- |
-| A page in any format, a feed, robots.txt and the sitemap, the IndexNow key, a post's picture, the icon, the page of no page, a post's number sent on | `no-cache`: a reload, or a post coming out, can change any of them but the icon, which keeps its path when a new build of the server draws it anew, and a post's number its own when the post's slug does |
+| A page in any format, a feed, robots.txt and the sitemap, the IndexNow key, a post's picture, the icon, the page of no page, a post's number sent on | `no-cache`: a reload, or a post coming out, can change any of them but the icon, which keeps its path when a new build of the server draws it anew, and a post's number its own when the post's slug does. Each but the page of no page and the number sent on is asked for again by its `ETag`, worked out once as it is drawn, and answered `304` where the bytes stand: a feed reader polls a feed again and again |
 | A built file, a card | `public, max-age=31536000, immutable`: a changed file is built, and a changed card drawn, under another name |
 
 ### Negotiation for `/`, `/p/{slug}`, their tabs, `/blog/{slug}` and the blog's list, filtered or not

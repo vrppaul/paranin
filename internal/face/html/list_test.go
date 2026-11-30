@@ -262,10 +262,10 @@ type listCardFact struct {
 	value    string
 }
 
-// A page a preview shows names its card, the cards' manifest's for its page, a tab's its page's: the card's whole
-// address, its type, its size and the page's title as its alt, and X's large card where the card is named, the small
-// one where it is not. An indexed page lets a search engine show the card large, a page not indexed does not, a post's
-// record names the card as its image, and a page no preview shows names no card.
+// A page a preview shows names its card, the drawn folder's manifest's for its page, a tab's its page's: the card's
+// whole address, its type, its size and the page's title as its alt, and X's large card where the card is named, the
+// small one where it is not. An indexed page lets a search engine show the card large, a page not indexed does not, a
+// post's record names the card as its image, and a page no preview shows names no card.
 func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 	site := siteOnTheDay(fixtures.LoadedContent(test))
 	lists := slices.Concat(site.Own.Lists, site.Own.Filtered)

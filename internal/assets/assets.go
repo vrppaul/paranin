@@ -1,8 +1,8 @@
 // Package assets reads what the build makes for the site (docs/ARCHITECTURE.md, ADR-0004, ADR-0005, D22), each from a
 // folder on disk, whole: the page's front-end build, so a release holds every file its pages name and every widget's
-// code and props' schema its posts need, and the pages' cards, by the manifest their drawing writes (cards.go). It
-// knows no face: a face asks it what an entry includes in a page. It writes the cards' folder too (WriteCards), so
-// that folder's format has one owner.
+// code and props' schema its posts need, and what Typst draws of the site, each page's card and the CV, by the manifest
+// their drawing writes (drawn.go). It knows no face: a face asks it what an entry includes in a page. It writes the
+// drawn folder too (WriteDrawn), so that folder's format has one owner.
 package assets
 
 import (

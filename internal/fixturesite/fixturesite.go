@@ -5,11 +5,11 @@ package fixturesite
 
 import "time"
 
-// Where the fixture folders stand, from the module's root: the content's, the page's build's and the cards'
+// Where the fixture folders stand, from the module's root: the content's, the page's build's and the drawn folder's
 const (
 	ContentFolder = "internal/content/testdata/content"
 	BuildFolder   = "internal/assets/testdata/build"
-	CardsFolder   = "internal/assets/testdata/cards"
+	DrawnFolder   = "internal/assets/testdata/drawn"
 )
 
 // The year and the day of the month the fixtures are drawn on, in November

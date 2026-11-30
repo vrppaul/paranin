@@ -127,11 +127,11 @@ func renameWords(test *testing.T, folders Folders) {
 	}
 }
 
-// writeCard writes a card in the cards' folder, as their drawing does.
+// writeCard writes a card in the drawn folder, as a drawing does.
 //
 //wrapper:a case of the table names the change it writes
 func writeCard(test *testing.T, folders Folders) {
-	fixtures.WriteIn(test, folders.Cards, drawnCard, authorName)
+	fixtures.WriteIn(test, folders.Drawn, drawnCard, authorName)
 }
 
 // writeSwap writes a swap file beside the profile, as an editor keeps one.

@@ -293,7 +293,7 @@ const technologyPart = "technology"
 // cards the pages name, and the day they are drawn on, which the résumé's career line runs to.
 type PageWriter struct {
 	spanWriter
-	cards *assets.Cards
+	cards *assets.Drawn
 	frame frame
 	today time.Time
 }
@@ -309,7 +309,7 @@ type pageMetadata struct {
 	markdown      string
 	openGraphType string
 	record        templ.Component
-	// card is the card the page shows; none where the page shows none or the cards' manifest names none for it
+	// card is the card the page shows; none where the page shows none or the drawn folder's manifest names none for it
 	card *socialCard
 	// post is a post's record as its Open Graph and its linked data both write it; none where the page's record is no
 	// post's
@@ -392,8 +392,8 @@ func otherLocalesOf(languages []document.Language) []string {
 }
 
 // NewPageWriter writes the pages of a site, drawn in a build's stylesheet and running its script, naming each page's
-// card as the cards' manifest has it, with the frame round each, on a day the host reads off its clock.
-func NewPageWriter(site routes.Site, build *assets.Build, cards *assets.Cards, composed compose.Frame, today time.Time) PageWriter {
+// card as the drawn folder's manifest has it, with the frame round each, on a day the host reads off its clock.
+func NewPageWriter(site routes.Site, build *assets.Build, cards *assets.Drawn, composed compose.Frame, today time.Time) PageWriter {
 	return PageWriter{
 		spanWriter: spanWriter{addressOf: routes.Reference}, cards: cards, frame: frameOf(site, build, composed), today: today,
 	}
@@ -481,8 +481,8 @@ func (writer PageWriter) metadataOf(head document.Head, title []document.Span, r
 	return metadata
 }
 
-// cardOf is the card a page of a head shows, by the name the cards' manifest gives its page's, with the page's title as
-// its alt; none where the page shows no card or the manifest names none.
+// cardOf is the card a page of a head shows, by the name the drawn folder's manifest gives its page's, with the page's
+// title as its alt; none where the page shows no card or the manifest names none.
 func (writer PageWriter) cardOf(head document.Head, alt string) *socialCard {
 	name, named := writer.cards.NameOf(routes.Path(head.CardPage(), routes.FormatChosen))
 	if !named {

@@ -157,7 +157,7 @@ there, and the previews looked at in LinkedIn's Post Inspector.
 
 Stands: the formats of D21; each page's title, a tab's and the list by series' among them, its description and
 canonical address; Open Graph, a post as an `article`, with the site's name; each page a preview shows naming its card,
-a tab's its page's, by the cards' manifest (`og:image` and its type, size and alt, `twitter:card`
+a tab's its page's, by the drawn folder's manifest (`og:image` and its type, size and alt, `twitter:card`
 `summary_large_image`, `max-image-preview:large` on an indexed page, a post's record `image`); a post's
 languages; every record naming the one `Person`, the résumé's `ProfilePage` beside `WebSite`, a tab's `WebPage`, a
 project's `SoftwareSourceCode` and a post's `BlogPosting`; `noindex` on a filtered list, an older version and an

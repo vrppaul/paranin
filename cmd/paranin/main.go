@@ -35,20 +35,20 @@ const (
 	usageMistaken = 2
 )
 
-// How the command is written: the program, the command, the content folder, and the build folder and the cards' folder
+// How the command is written: the program, the command, the content folder, and the build folder and the drawn folder
 // a site is served with
 const (
 	checkCommand  = "check"
 	serveCommand  = "serve"
-	cardsCommand  = "cards"
+	drawCommand   = "draw"
 	reviseCommand = "revise"
-	usage         = "usage: paranin check <content folder> [<build folder> <cards folder>] | " +
-		"paranin serve [--drafts] [--watch] <content folder> <build folder> <cards folder> | paranin cards [--watch] <content folder> <cards folder> | " +
+	usage         = "usage: paranin check <content folder> [<build folder> <drawn folder>] | " +
+		"paranin serve [--drafts] [--watch] <content folder> <build folder> <drawn folder> | paranin draw [--watch] <content folder> <drawn folder> | " +
 		"paranin revise [--language ru] <content folder> <slug>"
 	commandArgument      = 1
 	contentArgument      = 2
 	buildArgument        = 3
-	releaseCardsArgument = 4
+	releaseDrawnArgument = 4
 	contentArguments     = 3
 	releaseArguments     = 5
 )
@@ -68,18 +68,18 @@ const (
 	postArguments = 2
 )
 
-// The flag serve and cards share to follow a change in their folders, until stopped; each command words its own usage
+// The flag serve and draw share to follow a change in their folders, until stopped; each command words its own usage
 const watchFlag = "watch"
 
 // How serve is written after its command: the flag that serves the drafts too, then the content folder, the build
-// folder and the cards' folder, by their places among the words past the flags
+// folder and the drawn folder, by their places among the words past the flags
 const (
 	draftsFlag       = "drafts"
 	draftsUsage      = "serve the drafts too, marked as drafts, for their author to read"
 	serveWatchUsage  = "load the release again each time a folder changes, as in development; SIGHUP reloads it always"
 	contentPlace     = 0
 	buildPlace       = 1
-	servedCardsPlace = 2
+	servedDrawnPlace = 2
 	servedArguments  = 3
 )
 
@@ -131,7 +131,7 @@ const (
 	sshKey      = "ssh"
 	contentKey  = "content"
 	buildKey    = "build"
-	cardsKey    = "cards"
+	drawnKey    = "drawn"
 	draftsKey   = "drafts"
 	errorKey    = "error"
 	faultsKey   = "faults"
@@ -179,7 +179,7 @@ func run(arguments []string) int {
 	case command == checkCommand && len(arguments) == contentArguments:
 		return check(arguments[contentArgument], os.Stderr)
 	case command == checkCommand && len(arguments) == releaseArguments:
-		folders := release.Folders{Content: arguments[contentArgument], Build: arguments[buildArgument], Cards: arguments[releaseCardsArgument]}
+		folders := release.Folders{Content: arguments[contentArgument], Build: arguments[buildArgument], Drawn: arguments[releaseDrawnArgument]}
 		return checkRelease(folders, os.Stderr)
 	case command == serveCommand:
 		asked, isWritten := servingOf(arguments[contentArgument:])
@@ -187,12 +187,12 @@ func run(arguments []string) int {
 			return usageWrong()
 		}
 		return serve(asked)
-	case command == cardsCommand:
-		asked, isWritten := cardsAskedOf(arguments[contentArgument:])
+	case command == drawCommand:
+		asked, isWritten := drawingAskedOf(arguments[contentArgument:])
 		if !isWritten {
 			return usageWrong()
 		}
-		return drawCards(asked)
+		return draw(asked)
 	case command == reviseCommand:
 		asked, isWritten := postAskedOf(arguments[contentArgument:])
 		if !isWritten {
@@ -226,9 +226,9 @@ func servingOf(words []string) (servingAsked, bool) {
 	drafts := flags.Bool(draftsFlag, false, draftsUsage)
 	watch := flags.Bool(watchFlag, false, serveWatchUsage)
 	if err := flags.Parse(words); err != nil || flags.NArg() != servedArguments {
-		return servingAsked{folders: release.Folders{Content: "", Build: "", Cards: ""}, drafts: false, watch: false}, false
+		return servingAsked{folders: release.Folders{Content: "", Build: "", Drawn: ""}, drafts: false, watch: false}, false
 	}
-	folders := release.Folders{Content: flags.Arg(contentPlace), Build: flags.Arg(buildPlace), Cards: flags.Arg(servedCardsPlace)}
+	folders := release.Folders{Content: flags.Arg(contentPlace), Build: flags.Arg(buildPlace), Drawn: flags.Arg(servedDrawnPlace)}
 	return servingAsked{folders: folders, drafts: *drafts, watch: *watch}, true
 }
 
@@ -416,7 +416,7 @@ func serve(asked servingAsked) int {
 	if notifier != nil {
 		go notifier.Run(stopping)
 	}
-	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, cardsKey, folders.Cards,
+	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, drawnKey, folders.Drawn,
 		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", adaptersKey, letters.Adapters())
 	return running.answer(stopping)
 }

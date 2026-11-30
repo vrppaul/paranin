@@ -171,7 +171,7 @@ func (site notifiedSite) reload(test *testing.T) {
 func notify(test *testing.T, toldAt endpoint, logged slog.Handler, start func(test *testing.T, folder string)) notifiedSite {
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
-	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsWith(test, addedPostPaths()...)}
+	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Drawn: fixtures.DrawnWith(test, addedPostPaths()...)}
 	store := release.NewStore(folders, false)
 	notifier := New(store, slog.New(logged),
 		Settings{Key: testKey, Endpoint: endpointAddress, Client: &http.Client{Transport: toldAt}})

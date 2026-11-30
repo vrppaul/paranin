@@ -29,7 +29,7 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 	// content that loads, but whose draft links to a page the site does not serve
 	drafting := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.ReplaceIn(test, drafting, "posts/notes-on-tools/post.en.md", "A draft,", "A [draft](/blog/no-such-post),")
-	contentFolder, buildFolder, cardsFolder := fixtures.ContentFolder(test), fixtures.BuildFolder(test), fixtures.CardsFolder(test)
+	contentFolder, buildFolder, drawnFolder := fixtures.ContentFolder(test), fixtures.BuildFolder(test), fixtures.DrawnFolder(test)
 	cases := []struct {
 		name      string
 		arguments []string
@@ -39,25 +39,25 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 		{name: "content that loads, a translation older than its original", arguments: []string{"paranin", "check", contentFolder}, want: succeeded},
 		{name: "content with faults", arguments: []string{"paranin", "check", faulty}, want: failed},
 		{name: "content whose pages share an address", arguments: []string{"paranin", "check", sharing}, want: failed},
-		{name: "a release whose pages share an address", arguments: []string{"paranin", "check", sharing, buildFolder, cardsFolder}, want: failed},
+		{name: "a release whose pages share an address", arguments: []string{"paranin", "check", sharing, buildFolder, drawnFolder}, want: failed},
 		{name: "content whose post links to no page", arguments: []string{"paranin", "check", leading}, want: failed},
-		{name: "a release whose post links to no page", arguments: []string{"paranin", "check", leading, buildFolder, cardsFolder}, want: failed},
+		{name: "a release whose post links to no page", arguments: []string{"paranin", "check", leading, buildFolder, drawnFolder}, want: failed},
 		{name: "content whose draft links to no page", arguments: []string{"paranin", "check", drafting}, want: failed},
 		{name: "no folder named", arguments: []string{"paranin", "check"}, want: usageMistaken},
-		{name: "a release that loads, a translation older than its original", arguments: []string{"paranin", "check", contentFolder, buildFolder, cardsFolder}, want: succeeded},
-		{name: "a release whose build has faults", arguments: []string{"paranin", "check", contentFolder, faulty, cardsFolder}, want: failed},
-		{name: "a release whose cards have faults", arguments: []string{"paranin", "check", contentFolder, buildFolder, faulty}, want: failed},
+		{name: "a release that loads, a translation older than its original", arguments: []string{"paranin", "check", contentFolder, buildFolder, drawnFolder}, want: succeeded},
+		{name: "a release whose build has faults", arguments: []string{"paranin", "check", contentFolder, faulty, drawnFolder}, want: failed},
+		{name: "a release whose drawn folder has faults", arguments: []string{"paranin", "check", contentFolder, buildFolder, faulty}, want: failed},
 		{name: "a check of the content and a build alone", arguments: []string{"paranin", "check", contentFolder, buildFolder}, want: usageMistaken},
-		{name: "a check of four folders", arguments: []string{"paranin", "check", contentFolder, buildFolder, cardsFolder, faulty}, want: usageMistaken},
-		{name: "a site on content with faults", arguments: []string{"paranin", "serve", faulty, buildFolder, cardsFolder}, want: failed},
-		{name: "a site on a build with faults", arguments: []string{"paranin", "serve", contentFolder, faulty, cardsFolder}, want: failed},
-		{name: "a site on cards with faults", arguments: []string{"paranin", "serve", contentFolder, buildFolder, faulty}, want: failed},
-		{name: "a site with no cards named", arguments: []string{"paranin", "serve", contentFolder, buildFolder}, want: usageMistaken},
-		{name: "a site with its drafts on content with faults", arguments: []string{"paranin", "serve", "--drafts", faulty, buildFolder, cardsFolder}, want: failed},
-		{name: "a site with a flag it has not", arguments: []string{"paranin", "serve", "--everything", contentFolder, buildFolder, cardsFolder}, want: usageMistaken},
-		{name: "a site with four folders", arguments: []string{"paranin", "serve", contentFolder, buildFolder, cardsFolder, faulty}, want: usageMistaken},
-		{name: "cards with no folder to draw them into", arguments: []string{"paranin", "cards", contentFolder}, want: usageMistaken},
-		{name: "cards with a flag they have not", arguments: []string{"paranin", "cards", "--drafts", contentFolder, test.TempDir()}, want: usageMistaken},
+		{name: "a check of four folders", arguments: []string{"paranin", "check", contentFolder, buildFolder, drawnFolder, faulty}, want: usageMistaken},
+		{name: "a site on content with faults", arguments: []string{"paranin", "serve", faulty, buildFolder, drawnFolder}, want: failed},
+		{name: "a site on a build with faults", arguments: []string{"paranin", "serve", contentFolder, faulty, drawnFolder}, want: failed},
+		{name: "a site on a drawn folder with faults", arguments: []string{"paranin", "serve", contentFolder, buildFolder, faulty}, want: failed},
+		{name: "a site with no drawn folder named", arguments: []string{"paranin", "serve", contentFolder, buildFolder}, want: usageMistaken},
+		{name: "a site with its drafts on content with faults", arguments: []string{"paranin", "serve", "--drafts", faulty, buildFolder, drawnFolder}, want: failed},
+		{name: "a site with a flag it has not", arguments: []string{"paranin", "serve", "--everything", contentFolder, buildFolder, drawnFolder}, want: usageMistaken},
+		{name: "a site with four folders", arguments: []string{"paranin", "serve", contentFolder, buildFolder, drawnFolder, faulty}, want: usageMistaken},
+		{name: "a drawing with no folder to draw into", arguments: []string{"paranin", "draw", contentFolder}, want: usageMistaken},
+		{name: "a drawing with a flag it has not", arguments: []string{"paranin", "draw", "--drafts", contentFolder, test.TempDir()}, want: usageMistaken},
 		{name: "no command", arguments: []string{"paranin"}, want: usageMistaken},
 		{name: "a command it has not", arguments: []string{"paranin", "render", faulty}, want: usageMistaken},
 	}
@@ -70,9 +70,9 @@ func TestTheExitCodeSaysWhatTheCommandDid(test *testing.T) {
 	}
 }
 
-// fixtureRelease are the folders of a release of the content in a folder, the build's fixture and the cards'.
+// fixtureRelease are the folders of a release of the content in a folder, the build's fixture and the drawn one.
 func fixtureRelease(test *testing.T, contentFolder string) release.Folders {
-	return release.Folders{Content: contentFolder, Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
+	return release.Folders{Content: contentFolder, Build: fixtures.BuildFolder(test), Drawn: fixtures.DrawnFolder(test)}
 }
 
 // environmentVariable is a variable of the environment a test sets for the command it runs.
@@ -246,40 +246,40 @@ func TestReviseTakesAFolderAndASlugAlone(test *testing.T) {
 	}
 }
 
-// cards is written with the content folder and the cards' folder, in that order, and draws again as the content changes
+// draw is written with the content folder and the drawn folder, in that order, and draws again as the content changes
 // only where --watch asks, before the folders; three folders are a mistake.
-func TestCardsTakesTwoFoldersAndWatchesWhereAsked(test *testing.T) {
+func TestDrawTakesTwoFoldersAndWatchesWhereAsked(test *testing.T) {
 	cases := []struct {
 		name      string
 		words     []string
-		want      cardsAsked
+		want      drawingAsked
 		isWritten bool
 	}{
-		{name: "the folders alone", words: []string{"content", "cards"}, want: cardsAsked{content: "content", cards: "cards", watch: false}, isWritten: true},
-		{name: "the watch asked first", words: []string{"--watch", "content", "cards"}, want: cardsAsked{content: "content", cards: "cards", watch: true}, isWritten: true},
-		{name: "three folders", words: []string{"content", "cards", "more"}, want: cardsAsked{content: "", cards: "", watch: false}, isWritten: false},
+		{name: "the folders alone", words: []string{"content", "drawn"}, want: drawingAsked{content: "content", drawn: "drawn", watch: false}, isWritten: true},
+		{name: "the watch asked first", words: []string{"--watch", "content", "drawn"}, want: drawingAsked{content: "content", drawn: "drawn", watch: true}, isWritten: true},
+		{name: "three folders", words: []string{"content", "drawn", "more"}, want: drawingAsked{content: "", drawn: "", watch: false}, isWritten: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if got, isWritten := cardsAskedOf(testCase.words); got != testCase.want || isWritten != testCase.isWritten {
-				test.Errorf("cardsAskedOf(%q) = %+v, written right: %t; want %+v, %t", testCase.words, got, isWritten, testCase.want, testCase.isWritten)
+			if got, isWritten := drawingAskedOf(testCase.words); got != testCase.want || isWritten != testCase.isWritten {
+				test.Errorf("drawingAskedOf(%q) = %+v, written right: %t; want %+v, %t", testCase.words, got, isWritten, testCase.want, testCase.isWritten)
 			}
 		})
 	}
 }
 
 // serve serves the drafts too and watches the folders only where its flags ask, before the content folder, the build
-// folder and the cards'.
+// folder and the drawn one.
 func TestServeServesTheDraftsAndWatchesWhereAsked(test *testing.T) {
-	folders := release.Folders{Content: "content", Build: "build/web", Cards: "build/cards"}
+	folders := release.Folders{Content: "content", Build: "build/web", Drawn: "build/drawn"}
 	cases := []struct {
 		name  string
 		words []string
 		want  servingAsked
 	}{
-		{name: "the folders alone", words: []string{"content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: false, watch: false}},
-		{name: "the drafts asked", words: []string{"--drafts", "content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: true, watch: false}},
-		{name: "the watch asked", words: []string{"--watch", "content", "build/web", "build/cards"}, want: servingAsked{folders: folders, drafts: false, watch: true}},
+		{name: "the folders alone", words: []string{"content", "build/web", "build/drawn"}, want: servingAsked{folders: folders, drafts: false, watch: false}},
+		{name: "the drafts asked", words: []string{"--drafts", "content", "build/web", "build/drawn"}, want: servingAsked{folders: folders, drafts: true, watch: false}},
+		{name: "the watch asked", words: []string{"--watch", "content", "build/web", "build/drawn"}, want: servingAsked{folders: folders, drafts: false, watch: true}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

@@ -215,7 +215,7 @@ func TestAnAuthorsStoreHoldsTheDraftsAndThePublicsDoesNot(test *testing.T) {
 func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDrawing, *Drawing[drawnName]) {
 	folders := Folders{
 		Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test),
-		Cards: fixtures.CardsWith(test, comingPostPath),
+		Drawn: fixtures.DrawnWith(test, comingPostPath),
 	}
 	fixtures.WriteIn(test, folders.Content, comingPostFile, comingPostText)
 	store := NewStore(folders, false)

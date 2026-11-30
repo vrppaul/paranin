@@ -22,6 +22,10 @@ const (
 	// the line of the fixture profile that writes it
 	authorNameLine = 9
 	cardFile       = "page-fixture.png"
+	printedCVFile  = "cv-fixture.pdf"
+	// the line of the drawn fixture's manifest that names the CV, its card before it ending the list
+	printedCVLine = `,
+  "cv": "cv-fixture.pdf"`
 )
 
 // The fixture post's picture, by its name and its file in the content's folder, and who may read the copy a case
@@ -41,9 +45,11 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 		want   string
 	}{
 		{name: "content the site's check refuses", change: linkLeadingNowhere, want: nowhere},
-		{name: "content the site's check refuses, with no cards' folder", change: linkLeadingNowhereWithoutCards, want: nowhere},
+		{name: "content the site's check refuses, with no drawn folder", change: linkLeadingNowhereWithoutDrawn, want: nowhere},
 		{name: "a faulty build", change: faultyBuild, want: manifestFile},
 		{name: "a card missing", change: cardLeftOut, want: cardFile},
+		{name: "no CV drawn", change: printedCVUnnamed, want: manifestFile},
+		{name: "a CV that is no PDF", change: printedCVNoPDF, want: printedCVFile},
 		{name: "a picture linking out of the content's folder", change: pictureLinkedOut, want: pictureName},
 	}
 	for _, testCase := range cases {
@@ -64,7 +70,7 @@ const (
 	laterPostText   = "---\nid: 3\ntitle: Coming soon\ndescription: A post to come.\nstatus: published\npublished: 2026-12-01T09:00+00:00\n---\nIts text.\n"
 	laterPostPath   = "/blog/coming-soon"
 	fixturePostPath = "/blog/reading-slowly"
-	fixturePostCard = `  "/blog/reading-slowly": "page-fixture.png",` + "\n"
+	fixturePostCard = `    "/blog/reading-slowly": "page-fixture.png",` + "\n"
 )
 
 // A release is refused where a page a preview shows from the moment it loads on lacks its card, each such page named:
@@ -95,11 +101,11 @@ func TestAReleaseLackingACardIsRefused(test *testing.T) {
 // keepFolders leaves the fixtures as they are.
 func keepFolders(*testing.T, Folders) {}
 
-// postCardLeftOut takes the fixture post's card out of the cards' manifest.
+// postCardLeftOut takes the fixture post's card out of the drawn folder's manifest.
 //
 //wrapper:a case of the table names the change it writes
 func postCardLeftOut(test *testing.T, folders Folders) {
-	fixtures.ReplaceIn(test, folders.Cards, manifestFile, fixturePostCard, "")
+	fixtures.ReplaceIn(test, folders.Drawn, manifestFile, fixturePostCard, "")
 }
 
 // laterPostWritten writes the post published after the tests' day into the content.
@@ -171,7 +177,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 func fixtureCopies(test *testing.T) Folders {
 	return Folders{
 		Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.Copy(test, fixtures.BuildFolder(test)),
-		Cards: fixtures.Copy(test, fixtures.CardsFolder(test)),
+		Drawn: fixtures.Copy(test, fixtures.DrawnFolder(test)),
 	}
 }
 
@@ -189,10 +195,10 @@ func linkLeadingNowhere(test *testing.T, folders Folders) {
 	fixtures.ReplaceIn(test, folders.Content, postFile, linkedWords, "[A page]("+nowhere+") kept")
 }
 
-// linkLeadingNowhereWithoutCards writes a link to no page into the fixture post and takes the cards' folder away.
-func linkLeadingNowhereWithoutCards(test *testing.T, folders Folders) {
+// linkLeadingNowhereWithoutDrawn writes a link to no page into the fixture post and takes the drawn folder away.
+func linkLeadingNowhereWithoutDrawn(test *testing.T, folders Folders) {
 	linkLeadingNowhere(test, folders)
-	cardsLeftOut(test, folders)
+	drawnLeftOut(test, folders)
 }
 
 // faultyContent leaves the author with no name.
@@ -306,16 +312,30 @@ func faultyBuild(test *testing.T, folders Folders) {
 	fixtures.ReplaceIn(test, folders.Build, manifestFile, "{", "[")
 }
 
-// cardsLeftOut takes the cards' folder away.
-func cardsLeftOut(test *testing.T, folders Folders) {
-	if err := os.RemoveAll(folders.Cards); err != nil {
-		test.Fatalf("remove %s: %v", folders.Cards, err)
+// drawnLeftOut takes the drawn folder away.
+func drawnLeftOut(test *testing.T, folders Folders) {
+	if err := os.RemoveAll(folders.Drawn); err != nil {
+		test.Fatalf("remove %s: %v", folders.Drawn, err)
 	}
 }
 
-// cardLeftOut takes a card the cards' manifest names away.
+// cardLeftOut takes a card the drawn folder's manifest names away.
 //
 //wrapper:a case of the table names the fault it writes
 func cardLeftOut(test *testing.T, folders Folders) {
-	fixtures.RemoveIn(test, folders.Cards, cardFile)
+	fixtures.RemoveIn(test, folders.Drawn, cardFile)
+}
+
+// printedCVUnnamed leaves the drawn folder's manifest naming no CV.
+//
+//wrapper:a case of the table names the fault it writes
+func printedCVUnnamed(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Drawn, manifestFile, printedCVLine, "")
+}
+
+// printedCVNoPDF leaves the CV the drawn folder names holding what no PDF opens with.
+//
+//wrapper:a case of the table names the fault it writes
+func printedCVNoPDF(test *testing.T, folders Folders) {
+	fixtures.ReplaceIn(test, folders.Drawn, printedCVFile, "%PDF-", "%PNG-")
 }

@@ -27,9 +27,10 @@ type sight [][]stamp
 
 // Watch sends on the channel it returns each time folders change and then hold still for one look, looking at them at
 // every interval until the context ends (ADR-0003): a release's, for a site that loads it again, or the content alone,
-// for the cards drawn from it. It takes its first look before it returns, so a change made after that is seen. A change
-// still going on at a look waits for the next: an editor's save or a build that writes many files makes one change,
-// taken at most two looks after its last write. Changes that pile up before the receiver takes one are sent as one.
+// for what Typst draws from it. It takes its first look before it returns, so a change made after that is seen. A
+// change still going on at a look waits for the next: an editor's save or a build that writes many files makes one
+// change, taken at most two looks after its last write. Changes that pile up before the receiver takes one are sent as
+// one.
 func Watch(ctx context.Context, folderPaths []string, interval time.Duration) <-chan struct{} {
 	changes := make(chan struct{}, 1)
 	go watch(ctx, folderPaths, interval, look(folderPaths), changes)

@@ -550,10 +550,11 @@ func TestACardIsServedForCachesToKeepForGood(test *testing.T) {
 	}
 }
 
-// Nothing of the cards' folder is served but the cards: neither its manifest nor a file it names not.
-func TestNothingOfTheCardsFolderIsServedButTheCards(test *testing.T) {
+// Nothing of the drawn folder is served but the cards and the CV, each at its own address: neither its manifest, nor a
+// file it names not, nor the CV among the cards.
+func TestNothingOfTheDrawnFolderIsServedButWhatTheManifestNames(test *testing.T) {
 	server := fixtureServer(test, fixtures.ContentFolder(test), false)
-	for _, path := range []string{"/cards/manifest.json", "/cards/stray-fixture.png"} {
+	for _, path := range []string{"/cards/manifest.json", "/cards/stray-fixture.png", "/cards/cv-fixture.pdf"} {
 		test.Run(path, func(test *testing.T) {
 			if got := serve(server, http.MethodGet, path, "", "").Code; got != http.StatusNotFound {
 				test.Errorf("GET %s = %d, want %d", path, got, http.StatusNotFound)
@@ -888,8 +889,8 @@ func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string
 // servedWith is a server and its store of a release of the content in a folder, as fixtureSite opens it, made with
 // settings.
 func servedWith(test *testing.T, folder string, drafts bool, settings Settings) (*Server, *release.Store) {
-	cards := fixtures.CardsWith(test, comingPostPath, unlistedPostPath)
-	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: cards}, drafts)
+	drawn := fixtures.DrawnWith(test, comingPostPath, unlistedPostPath)
+	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Drawn: drawn}, drafts)
 	server := New(store, settings)
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)

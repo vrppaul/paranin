@@ -1,4 +1,5 @@
-// Package release holds what the site serves: a release's content, its front-end build and its pages' cards, loaded
+// Package release holds what the site serves: a release's content, its front-end build, and what Typst drew of it, its
+// pages' cards and the CV, loaded
 // together and held as one snapshot that nothing changes after (docs/ARCHITECTURE.md, ADR-0003, ADR-0004, ADR-0005).
 // A page names the files of the build it was drawn with, so the parts are never swapped apart: a load that fails in any
 // keeps all as they were. Beside each part's own load, a release holds its content to the site's own check and its
@@ -21,17 +22,17 @@ import (
 	"github.com/vrppaul/paranin/internal/content"
 )
 
-// Folders are where a release is read from on disk, by their paths: its content, its front-end build, and the cards the
-// build drew of its pages.
+// Folders are where a release is read from on disk, by their paths: its content, its front-end build, and what the
+// build drew with Typst, the pages' cards and the CV.
 type Folders struct {
 	Content string
 	Build   string
-	Cards   string
+	Drawn   string
 }
 
 // Paths are the paths of every folder of a release, which a watch looks at.
 func (folders Folders) Paths() []string {
-	return []string{folders.Content, folders.Build, folders.Cards}
+	return []string{folders.Content, folders.Build, folders.Drawn}
 }
 
 // ReadFolder reads a folder on disk through one root (os.Root), opened for the read and closed after it: no read
@@ -51,27 +52,28 @@ func ReadFolder[Value any](folderPath string, read func(fs.FS) (Value, error)) (
 type Snapshot struct {
 	Content  *content.Snapshot
 	Build    *assets.Build
-	Cards    *assets.Cards
+	Drawn    *assets.Drawn
 	Prepared *compose.Prepared
 }
 
 // Load reads the three parts of a release and checks each whole, the content by the site's own check too
-// (compose.Check), from a moment on: a snapshot, or every fault of any part. Once all load, it holds them together: a
-// snapshot, or the faults of every page a preview shows from the moment on whose card the cards lack, and of every
+// (compose.Check), and what was drawn holding the CV as a PDF (assets.LoadDrawn), from a moment on: a snapshot, or
+// every fault of any part. Once all load, it holds them together: a snapshot, or the faults of every page a preview
+// shows from the moment on whose card the drawn folder lacks, and of every
 // widget a post shows whose code the build lacks or whose props its schema refuses. Beside the snapshot it hands back
 // the site the public reads at the moment, which the check composed, so a store serving the public composes it no more.
 func Load(folders Folders, moment time.Time) (*Snapshot, compose.Site, error) {
 	loaded, contentErr := LoadContent(folders.Content, moment)
 	build, buildErr := ReadFolder(folders.Build, assets.Load)
-	cards, cardsErr := ReadFolder(folders.Cards, assets.LoadCards)
+	drawn, drawnErr := ReadFolder(folders.Drawn, assets.LoadDrawn)
 	var none compose.Site
-	if err := errors.Join(contentErr, buildErr, cardsErr); err != nil {
+	if err := errors.Join(contentErr, buildErr, drawnErr); err != nil {
 		return nil, none, err
 	}
-	if err := errors.Join(missingCardsOf(loaded.Sites.Settled, cards), widgetFaults(loaded.Content, build)); err != nil {
+	if err := errors.Join(missingCardsOf(loaded.Sites.Settled, drawn), widgetFaults(loaded.Content, build)); err != nil {
 		return nil, none, err
 	}
-	return &Snapshot{Content: loaded.Content, Build: build, Cards: cards, Prepared: loaded.Prepared}, loaded.Sites.At, nil
+	return &Snapshot{Content: loaded.Content, Build: build, Drawn: drawn, Prepared: loaded.Prepared}, loaded.Sites.At, nil
 }
 
 // LoadedContent is a content folder loaded as the site loads it: its snapshot, the snapshot prepared for composing, and

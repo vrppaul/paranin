@@ -83,7 +83,7 @@ func postTranslatedBlog(test *testing.T) postTranslated {
 	snapshot := fixtures.LoadedContent(test)
 	// the fixture is translated into Russian alone
 	blog := siteOnTheDay(snapshot).Translations[0]
-	writer := NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), blog.Frame, fixturesite.Day())
+	writer := NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedDrawn(test), blog.Frame, fixturesite.Day())
 	return postTranslated{blog: blog, writer: writer}
 }
 

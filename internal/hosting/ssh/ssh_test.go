@@ -672,7 +672,7 @@ func TestAnUnwritableHostKeyRefusesTheServer(test *testing.T) {
 		test.Fatalf("write %q: %v", notFolder, err)
 	}
 	settings.HostKeyPath = filepath.Join(notFolder, "host_key")
-	store := release.NewStore(release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}, false)
+	store := release.NewStore(release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Drawn: fixtures.DrawnFolder(test)}, false)
 	if server, err := New(store, slog.New(slog.DiscardHandler), settings); !errors.Is(err, syscall.ENOTDIR) {
 		test.Errorf("New with a host key path under a file = %v, %v; want the fault %v", server, err, syscall.ENOTDIR)
 	}
@@ -802,7 +802,7 @@ func fixtureSettings(test *testing.T) Settings {
 // opens before any test's bubble: the load prepares the posts' code with chroma (compose.Prepare), whose regexps start
 // a clock goroutine (regexp2's fastclock) that no bubble outlives.
 func newServer(test *testing.T, logger *slog.Logger, settings Settings, drafts bool) *Server {
-	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Cards: fixtures.CardsFolder(test)}
+	folders := release.Folders{Content: fixtures.ContentFolder(test), Build: fixtures.BuildFolder(test), Drawn: fixtures.DrawnFolder(test)}
 	store := release.NewStore(folders, drafts)
 	server, err := New(store, logger, settings)
 	if err != nil {

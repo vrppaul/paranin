@@ -17,8 +17,8 @@ go generate ./internal/face/html  # format the templ templates, write their Go
 pre-commit run --all-files        # every gate a commit runs, over every tracked file
 pre-commit run --files $(git ls-files -co --exclude-standard)   # the same over files not yet tracked
 
-go run ./cmd/paranin cards content build/cards           # each page's card; `--watch` draws on each change
-go run ./cmd/paranin serve --watch content build/web build/cards # the site: curl localhost:8080, ssh -p 23234 localhost
+go run ./cmd/paranin draw content build/drawn            # the cards and the CV; `--watch` draws on a change
+go run ./cmd/paranin serve --watch content build/web build/drawn # the site: curl localhost:8080, ssh -p 23234 localhost
 ```
 
 - The gates are one list, `.pre-commit-config.yaml`, each with its command. A hook that cannot run fails: leave one out only on purpose, by naming it in `SKIP`.

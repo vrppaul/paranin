@@ -73,7 +73,8 @@ func NewWriter(site compose.Site) Writer {
 	return Writer{frames: site.Frames(), mark: site.Own.Frame.Words.Blog}
 }
 
-// Card is a page's card to draw: the path its page is served at, which the cards' manifest names it by, and its facts.
+// Card is a page's card to draw: the path its page is served at, which the drawn folder's manifest names it by, and its
+// facts.
 type Card struct {
 	Path  string
 	Facts Facts

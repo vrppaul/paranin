@@ -660,7 +660,7 @@ func draw(composition *release.Composition) *drawing {
 	snapshot, site, moment := composition.Snapshot, composition.Site, composition.Audience.At
 	build := snapshot.Build
 	addresses, frame := site.Addresses, site.Own.Frame
-	pageWriter := html.NewPageWriter(addresses, build, snapshot.Cards, frame, moment)
+	pageWriter := html.NewPageWriter(addresses, build, snapshot.Drawn, frame, moment)
 	served := answersOf()
 	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnAs(routes.PlainType, text.Markdown(site.Index, addresses, frame.Words))
 	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnAs(routes.PlainType, feed.Robots(addresses))
@@ -668,7 +668,7 @@ func draw(composition *release.Composition) *drawing {
 	for path, file := range build.Files() {
 		served.fixed[path] = builtAs(file)
 	}
-	for name, card := range snapshot.Cards.Files() {
+	for name, card := range snapshot.Drawn.Cards() {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
 	written := textWriter{site: addresses, words: frame.Words}
@@ -689,7 +689,7 @@ func draw(composition *release.Composition) *drawing {
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}
 	for _, blog := range site.Blogs() {
-		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, moment), textWriter{site: addresses, words: blog.Frame.Words})
+		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Drawn, blog.Frame, moment), textWriter{site: addresses, words: blog.Frame.Words})
 		notFound[blog.Frame.Words.Translation()] = missing.choice(blog.Frame)
 	}
 	return &drawing{

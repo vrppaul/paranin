@@ -1120,13 +1120,14 @@ sessions on a stop.
   site's script, `src/entries/site.ts`, is the build's one entry so far, the
   stylesheet among what it imports; `assets` works out once what a page
   includes for it, as Vite's guide to backend integration walks a manifest.
-  The islands come with the blog's first widget. The cards, which
-  `paranin cards` draws with Typst (ADR-0005), stand in a folder of their
-  own, `build/cards`, with a manifest naming each page's; `assets` writes
-  that folder, taking away what no card names and refusing a folder that
-  holds anything else, and reads every card the manifest names, and
-  `hosting/web` serves each at `/cards/`, kept for good as a built file
-  is. The CV comes with hosting.
+  The islands come with the blog's first widget. What `paranin draw`
+  draws with Typst (ADR-0005), each page's card and the CV, stands in a
+  folder of its own, `build/drawn`, with one manifest naming each page's
+  card and the CV; `assets` writes that folder, taking away what the
+  manifest names no more and refusing a folder that holds anything else,
+  and reads every file the manifest names, refusing a folder with no CV or
+  one that is no PDF; `hosting/web` serves each card at `/cards/`, kept for
+  good as a built file is, and the CV at `/cv.pdf`, asked for again.
 - Every answer tells a browser what it may do: a strict
   `Content-Security-Policy` and `nosniff`, set where every request passes.
 - The contract between the server and its readers is [WEB](WEB.md): each
@@ -1136,8 +1137,8 @@ sessions on a stop.
 ## Project layout
 
 ```
-cmd/paranin/main.go      # check the content, serve it with the build and the cards (both servers, IndexNow, the signals, the stop), or revise a post
-cmd/paranin/cards.go     # draw the cards of the content with Typst, again as it changes under --watch, and hand them to assets to write
+cmd/paranin/main.go      # check the content, serve it with the build and what was drawn (both servers, IndexNow, the signals, the stop), or revise a post
+cmd/paranin/draw.go      # draw the cards and the CV of the content with Typst, again as it changes under --watch, and hand them to assets to write
 internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out, each submission retried by the outbox
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
@@ -1152,13 +1153,13 @@ internal/routes/         # every address of the site
 internal/inbox/          # a letter kept in its file, then handed to the outbox for each adapter; a refusal no retry mends waits for the next start
 internal/outbox/         # delivery over a store the caller owns: a worker and a queue for each adapter, waits that grow, a refusal that stops
 internal/letter/         # what a hirer's letter holds and how each field is checked
-internal/release/        # the content, the build and the cards as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
+internal/release/        # the content, the build and what was drawn as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once; take a post's revision, the one writer of the format
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
-internal/assets/         # the page's build and the cards: each folder's manifest and files, read and checked; the cards' folder, the one writer of its format
+internal/assets/         # the page's build and what Typst drew, the cards and the CV: each folder's manifest and files, read and checked; the drawn folder, the one writer of its format
 internal/typst/          # Typst at its pinned version, in the repository's faces: a template and its facts compiled to PNG or PDF, beside the design's tokens.typ
 internal/fixtures/       # the shared fixtures, the content's and the build's, for tests alone
 internal/fixturesite/    # where the fixture site stands, its folders and its day, read by the fixtures and by scripts/pages

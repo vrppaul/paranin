@@ -263,7 +263,7 @@ const (
 // versions, its lists, filtered or not, and the page of an address the site has none at.
 func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) []writtenPage {
 	build := fixtures.LoadedBuild(test)
-	writer := NewPageWriter(fixtures.Site(snapshot), build, fixtures.LoadedCards(test), blog.Frame, fixturesite.Day())
+	writer := NewPageWriter(fixtures.Site(snapshot), build, fixtures.LoadedDrawn(test), blog.Frame, fixturesite.Day())
 	pages := []writtenPage{}
 	for _, post := range blog.Posts {
 		pages = append(pages, writtenPage{name: routes.Path(post.Document.Head.Page, routes.FormatChosen), markup: writer.Post(post.Document, post.Post, post.Record)})

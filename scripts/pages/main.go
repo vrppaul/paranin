@@ -102,7 +102,7 @@ func drawPages(folder string, paths []string) (err error) {
 // fixtureServer returns the site's server over a release of the fixture folders, as the public sees it; it draws
 // pages alone, and no letter is posted to it.
 func fixtureServer() (*web.Server, error) {
-	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
+	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Drawn: fixturesite.DrawnFolder}
 	store := release.NewStore(folders, false)
 	server := web.New(store, web.Settings{IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler)})
 	if err := store.Open(); err != nil {

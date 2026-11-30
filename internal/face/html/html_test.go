@@ -62,7 +62,7 @@ func siteOnTheDay(snapshot *content.Snapshot) compose.Site {
 // fixtureWriter writes the pages of the fixture's site, with the build's fixture and the fixture's words.
 func fixtureWriter(test *testing.T) PageWriter {
 	snapshot := fixtures.LoadedContent(test)
-	return NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedCards(test), siteOnTheDay(snapshot).Own.Frame, fixturesite.Day())
+	return NewPageWriter(fixtures.Site(snapshot), fixtures.LoadedBuild(test), fixtures.LoadedDrawn(test), siteOnTheDay(snapshot).Own.Frame, fixturesite.Day())
 }
 
 // composedOf is a page of the fixture among those compose made, its document and its record.

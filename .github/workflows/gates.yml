@@ -57,10 +57,11 @@ jobs:
       - run: go test ./...
       - run: go test -race ./internal/compose/... ./internal/hosting/web/...
       - run: pnpm --dir web test
-      # The page builds and the cards are drawn, as a release would build them, and the site loads the release they make
+      # The page builds and the cards and the CV are drawn, as a release would build them, and the site loads the release
+      # they make
       - run: pnpm --dir web build
-      - run: go run ./cmd/paranin cards content build/cards
-      - run: go run ./cmd/paranin check content build/web build/cards
+      - run: go run ./cmd/paranin draw content build/drawn
+      - run: go run ./cmd/paranin check content build/web build/drawn
 
   vulnerabilities:
     runs-on: ubuntu-latest

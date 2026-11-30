@@ -32,13 +32,16 @@ func writeLaterPost(test *testing.T, folder string) {
 	fixtures.WriteIn(test, folder, laterPostFile, laterPostText)
 }
 
-// The picture a test writes into the cards' folder by hand
-const resumePicture = "the résumé's card"
+// What a test writes into the drawn folder by hand: a card's picture, and a CV
+const (
+	resumePicture = "the résumé's card"
+	printedCV     = "%PDF-1.7 the CV"
+)
 
-// The cards drawn over the content, by the Typst found on the path, are the cards a release of it takes: one for every
-// page a preview shows from the moment they are drawn on, a post dated later among them, which comes out with no build;
-// a draft, which no preview shows, has none.
-func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
+// What is drawn over the content, by the Typst found on the path, is what a release of it takes: a card for every page
+// a preview shows from the moment they are drawn on, a post dated later among them, which comes out with no build, and
+// the CV; a draft, which no preview shows, has no card.
+func TestWhatIsDrawnIsWhatAReleaseTakes(test *testing.T) {
 	cases := []struct {
 		name   string
 		change func(test *testing.T, folder string)
@@ -50,9 +53,9 @@ func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	program := fixtures.TypstProgram(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			folders := release.Folders{Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test), Cards: test.TempDir()}
+			folders := release.Folders{Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test), Drawn: test.TempDir()}
 			testCase.change(test, folders.Content)
-			drawing := cardDrawing{program: program, content: folders.Content, cards: folders.Cards}
+			drawing := typstDrawing{program: program, content: folders.Content, drawn: folders.Drawn}
 			drawn, err := drawing.draw(test.Context(), fixturesite.Day())
 			if err != nil {
 				test.Fatalf("draw = %v, want the cards drawn", err)
@@ -64,10 +67,10 @@ func TestTheCardsDrawnAreTheCardsAReleaseTakes(test *testing.T) {
 	}
 }
 
-// A drawing refused leaves the cards' folder as it was: of content the site's own check refuses, its résumé's tab
+// A drawing refused leaves the drawn folder as it was: of content the site's own check refuses, its résumé's tab
 // titled as the blog takes the blog's address, and of a card that cannot be drawn, its mark in letters the block
 // letters do not draw.
-func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
+func TestARefusedDrawingLeavesTheDrawnFolderUnchanged(test *testing.T) {
 	cases := []struct {
 		name        string
 		original    string
@@ -79,15 +82,16 @@ func TestARefusedDrawingLeavesTheCardsAsTheyWere(test *testing.T) {
 	program := fixtures.TypstProgram(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			contentFolder, cardsFolder := fixtures.Copy(test, fixtures.ContentFolder(test)), test.TempDir()
+			contentFolder, drawnFolder := fixtures.Copy(test, fixtures.ContentFolder(test)), test.TempDir()
 			fixtures.ReplaceIn(test, contentFolder, wordsFile, testCase.original, testCase.replacement)
-			if err := assets.WriteCards(cardsFolder, []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}}); err != nil {
-				test.Fatalf("WriteCards(%q) = %v, want no error", cardsFolder, err)
+			drawn := assets.Drawing{Cards: []assets.DrawnCard{{Path: "/", Picture: []byte(resumePicture)}}, PrintedCV: []byte(printedCV)}
+			if err := assets.WriteDrawn(drawnFolder, drawn); err != nil {
+				test.Fatalf("WriteDrawn(%q) = %v, want no error", drawnFolder, err)
 			}
-			before := fixtures.FilesIn(test, cardsFolder)
-			drawing := cardDrawing{program: program, content: contentFolder, cards: cardsFolder}
-			if _, err := drawing.draw(test.Context(), fixturesite.Day()); err == nil || !slices.Equal(fixtures.FilesIn(test, cardsFolder), before) {
-				test.Errorf("draw = %v, the folder holding %q; want a fault, the folder holding %q", err, fixtures.FilesIn(test, cardsFolder), before)
+			before := fixtures.FilesIn(test, drawnFolder)
+			drawing := typstDrawing{program: program, content: contentFolder, drawn: drawnFolder}
+			if _, err := drawing.draw(test.Context(), fixturesite.Day()); err == nil || !slices.Equal(fixtures.FilesIn(test, drawnFolder), before) {
+				test.Errorf("draw = %v, the folder holding %q; want a fault, the folder holding %q", err, fixtures.FilesIn(test, drawnFolder), before)
 			}
 		})
 	}

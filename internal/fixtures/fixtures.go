@@ -45,38 +45,38 @@ func BuildFolder(test *testing.T) string {
 	return filepath.Join(moduleRoot(test), fixturesite.BuildFolder)
 }
 
-// CardsFolder is the folder of the cards' fixture: a manifest naming a card of each page of the fixture content that a
+// DrawnFolder is the folder of the drawn fixture: a manifest naming a card of each page of the fixture content that a
 // preview shows, at the fixture's day and after, the résumé's a file of its own and every other page's one file they
-// share; and a file the manifest names not.
-func CardsFolder(test *testing.T) string {
-	return filepath.Join(moduleRoot(test), fixturesite.CardsFolder)
+// share, and the CV, a file that opens as a PDF does; and a file the manifest names not.
+func DrawnFolder(test *testing.T) string {
+	return filepath.Join(moduleRoot(test), fixturesite.DrawnFolder)
 }
 
-// The page whose card in the cards' fixture CardsWith names for every page it adds
+// The page whose card in the drawn fixture DrawnWith names for every page it adds
 const sharedCardPage = "/blog"
 
-// CardsWith is a copy of the cards' fixture whose manifest names a card for each page too, by the path it is served at:
+// DrawnWith is a copy of the drawn fixture whose manifest names a card for each page too, by the path it is served at:
 // the pages of the posts a test adds, which a release holds to their cards.
-func CardsWith(test *testing.T, paths ...string) string {
+func DrawnWith(test *testing.T, paths ...string) string {
 	test.Helper()
-	folder := Copy(test, CardsFolder(test))
+	folder := Copy(test, DrawnFolder(test))
 	root := openFolder(test, folder)
-	written, err := root.ReadFile(assets.CardsManifest)
+	written, err := root.ReadFile(assets.DrawnManifest)
 	if err != nil {
-		test.Fatalf("read the cards' manifest: %v", err)
+		test.Fatalf("read the drawn folder's manifest: %v", err)
 	}
-	names := assets.CardNames{}
-	if err := json.Unmarshal(written, &names); err != nil {
-		test.Fatalf("decode the cards' manifest: %v", err)
+	var manifest assets.Manifest
+	if err := json.Unmarshal(written, &manifest); err != nil {
+		test.Fatalf("decode the drawn folder's manifest: %v", err)
 	}
 	for _, path := range paths {
-		names[path] = names[sharedCardPage]
+		manifest.Cards[path] = manifest.Cards[sharedCardPage]
 	}
-	manifest, err := json.Marshal(names)
+	rewritten, err := json.Marshal(manifest)
 	if err != nil {
-		test.Fatalf("write the cards' manifest: %v", err)
+		test.Fatalf("write the drawn folder's manifest: %v", err)
 	}
-	writeAt(test, root, assets.CardsManifest, string(manifest))
+	writeAt(test, root, assets.DrawnManifest, string(rewritten))
 	return folder
 }
 
@@ -272,14 +272,14 @@ func LoadedBuild(test *testing.T) *assets.Build {
 	return build
 }
 
-// LoadedCards is the cards' fixture, loaded.
-func LoadedCards(test *testing.T) *assets.Cards {
+// LoadedDrawn is the drawn fixture, loaded.
+func LoadedDrawn(test *testing.T) *assets.Drawn {
 	test.Helper()
-	cards, err := assets.LoadCards(os.DirFS(CardsFolder(test)))
+	drawn, err := assets.LoadDrawn(os.DirFS(DrawnFolder(test)))
 	if err != nil {
-		test.Fatalf("load the cards' fixture: %v", err)
+		test.Fatalf("load the drawn fixture: %v", err)
 	}
-	return cards
+	return drawn
 }
 
 // moduleRoot is the folder of the module: the nearest above the test's own folder, where go test runs it, that

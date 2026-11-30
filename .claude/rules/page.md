@@ -17,5 +17,5 @@ How the page is built is read in `web/vite.config.ts`; how the server reads the 
 - A value read by key or position may be missing (`noUncheckedIndexedAccess`): the code says what then.
 - The site's entry holds a page's first paint (`blocking="render"`): it runs only what a page must have done before it is seen, and anything else loads by a dynamic import.
 - A controller runs over the markup the server draws and finds it by `data-part`, never by an id; its tests run it over the pages the HTML face draws of the fixture site as the run starts, never a copy in git.
-- A choice of theme is an attribute on the page's root that `web/src/ui/ui.css` turns into `color-scheme`, never a style a script sets.
+- A choice of theme is an attribute on the page's root that `web/src/ui/base.css` turns into `color-scheme`, never a style a script sets.
 - The page is looked at in a browser, in both themes and at a phone's width, before a change to what it shows is called done: in the report, never in a test.

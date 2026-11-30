@@ -232,7 +232,7 @@ What the script keeps in the browser; where the browser keeps nothing, a choice 
 
 A page follows the system's theme, light or dark, as `color-scheme: light dark` on its root lets it. The site's
 script is a module with `blocking="render"`, so a browser paints nothing until it has run; where the reader chose a
-theme, it sets `<html data-theme="light">` or `"dark"`, which `ui.css` turns into the colour scheme. A browser that
+theme, it sets `<html data-theme="light">` or `"dark"`, which `base.css` turns into the colour scheme. A browser that
 knows no such hold (Firefox) may show the system's theme for a moment first.
 
 ### Keys

@@ -95,7 +95,7 @@ const NO_PAGE_WIDE_ID_LOOKUPS = [
   { selector: `TemplateElement[value.raw=${NAMES_AN_ID}]`, message: BY_PAGE_WIDE_ID },
 ];
 
-// A page's colour scheme is chosen by an attribute on its root, which ui.css turns into color-scheme: the build
+// A page's colour scheme is chosen by an attribute on its root, which base.css turns into color-scheme: the build
 // writes each token's light-dark() pair as variables the stylesheet's rules switch, and a scheme set as a style
 // passes them by, so a script never names one, as a property, a key or in a style's text
 const SCHEME_BY_ATTRIBUTE =

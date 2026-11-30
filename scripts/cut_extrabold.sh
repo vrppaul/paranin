@@ -4,7 +4,7 @@
 # U+0020 to U+007E, all RFC 5321 lets an address hold, a quoted local part and an address literal among them; a letter
 # past that range, as RFC 6531 allows, draws in the face's stand-in. Each glyph keeps its metrics and hints, and the
 # font its names and licence; its contextual alternates, the code ligatures, go, since the page draws with ligatures
-# off (web/src/ui/ui.css, body).
+# off (web/src/ui/base.css, body).
 #
 # Run in the repository's root: scripts/cut_extrabold.sh. It writes design/fonts/jetbrains-mono/
 # JetBrainsMono-ExtraBold-ASCII.woff2 from the released JetBrainsMono-ExtraBold.woff2 beside it. It prints only what uvx

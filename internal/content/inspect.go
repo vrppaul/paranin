@@ -2,6 +2,7 @@ package content
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -38,6 +39,7 @@ const (
 	sharedSkillProblem         = "%q names another skill too"
 	stackLanguageProblem       = "%q is the project's language already"
 	auxiliaryRepositoryProblem = "is empty, where an auxiliary project's tile leads to its repository"
+	auxiliaryStandingProblem   = "marks an auxiliary project, which the CV never holds: leave cv: out"
 	emptyGroupProblem          = "holds no skill"
 	wordlessSectionProblem     = "holds no paragraph and no point"
 	unknownSkillProblem        = "%q is no skill of a group"
@@ -373,12 +375,7 @@ func listsSkill(groups []SkillGroup, name string) bool {
 func inspectRole(inspection *inspection, role *Role) {
 	inspection.require(&role.Company)
 	inspection.require(&role.Title)
-	if !cvStandings()[role.InCV] {
-		// the standings an author writes: whole is written as nothing
-		written := cvStandings()
-		delete(written, CVWhole)
-		inspection.add(at(inspection, &role.InCV), FaultNoneOfTheChoices, noneOfProblem, role.InCV, kindList(written))
-	}
+	inspectStanding(inspection, &role.InCV, roleStandings())
 	if role.Start.Kind() != MonthKnown {
 		inspection.add(at(inspection, &role.Start), FaultNotAMonth, unknownMonth, role.Start.Written())
 	}
@@ -392,9 +389,30 @@ func inspectRole(inspection *inspection, role *Role) {
 	}
 }
 
+// inspectStanding holds a standing in the CV to one of those a role or a project may take, naming those an author
+// writes where it is none of them: whole is written as nothing.
+func inspectStanding(inspection *inspection, standing *CVStanding, taken map[CVStanding]bool) {
+	if taken[*standing] {
+		return
+	}
+	written := maps.Clone(taken)
+	maps.DeleteFunc(written, func(choice CVStanding, isTaken bool) bool { return !isTaken || choice == CVWhole })
+	inspection.add(at(inspection, standing), FaultNoneOfTheChoices, noneOfProblem, *standing, kindList(written))
+}
+
+// inspectProjectStanding holds a project's standing in the CV to one a project may take, and an auxiliary one's to
+// none written, since the CV holds no auxiliary project for a mark to keep or leave out.
+func inspectProjectStanding(inspection *inspection, project *Project) {
+	if project.Level == ProjectAuxiliary && project.InCV != CVWhole {
+		inspection.add(at(inspection, &project.InCV), FaultIdleMark, auxiliaryStandingProblem)
+		return
+	}
+	inspectStanding(inspection, &project.InCV, projectStandings())
+}
+
 // inspectProjects holds each project to a slug no project has before it, a name, its level as inspectLevel holds it,
-// and a web address where it names a repository; then its stack, its install, its page's sections and its release as
-// their own checks do.
+// its standing in the CV as inspectProjectStanding holds it, and a web address where it names a repository; then its
+// stack, its install, its page's sections and its release as their own checks do.
 func inspectProjects(inspection *inspection, projects []Project) {
 	slug := regexp.MustCompile(slugPattern)
 	seen := map[string]bool{}
@@ -409,6 +427,7 @@ func inspectProjects(inspection *inspection, projects []Project) {
 		seen[project.Slug] = true
 		inspection.require(&project.Name)
 		inspectLevel(inspection, project)
+		inspectProjectStanding(inspection, project)
 		if project.Repo != "" {
 			inspection.requireWebAddress(at(inspection, &project.Repo), readWebAddress(project.Repo))
 		}

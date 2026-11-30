@@ -57,6 +57,8 @@ projects:
       level: told
       tagline: Sorted mail by its sender.
       description: A tool that ran for a year, until no mail came for it to sort.
+      language: Perl
+      stack: [Procmail]
     - slug: tidy-tool
       name: tidy-tool
       level: featured

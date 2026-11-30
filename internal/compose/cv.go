@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"slices"
+
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/words"
@@ -17,9 +19,9 @@ func PrintedCV(snapshot *content.Snapshot) Headed[document.HeadCV] {
 }
 
 // cvOf is the résumé as cv.pdf prints it (DESIGN.md, cv.pdf), in the site's own words. Its head is the author's name,
-// title and place, on the CV's page. Its blocks are the ways to reach the author, then
-// three sections, each under the site's word: the summary, with the skills put forward and the languages beside it;
-// the roles the standing keeps, newest first; and the featured projects. Its foot is the frame's, as every face's is.
+// title and place, on the CV's page. Its blocks are the ways to reach the author, then three sections, each under the
+// site's word: the summary, with the skills put forward and the languages beside it; the roles the standing keeps,
+// newest first; and the projects the profile keeps in the CV. Its foot is the frame's, as every face's is.
 func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.HeadCV] {
 	profile, siteWords := snapshot.Profile, snapshot.Own.Words
 	person := profile.Person
@@ -29,7 +31,7 @@ func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.Hea
 		cvWays(profile, siteWords),
 		cvSummary(profile, siteWords),
 		cvExperience(profile, siteWords, standing),
-		section(siteWords.Projects, document.ProjectList{Line: nil, Featured: cvProjects(profile.Projects), Auxiliary: nil, Told: nil}),
+		section(siteWords.Projects, cvProjects(profile.Projects)),
 	}
 	return Headed[document.HeadCV]{Document: document.Document{Head: head, Blocks: blocks}, Kind: kind}
 }
@@ -51,20 +53,20 @@ func cvWays(profile content.Profile, siteWords words.Words) document.List {
 	return document.List{Ordered: false, Start: 0, Tight: true, Items: items}
 }
 
-// cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward and the
-// languages the author speaks, each by its name, under the site's word for them and left out where the profile names
-// none; no side where it names neither.
+// cvSummary is the summary under the site's word for it, and beside it, under no name, the skills the experience puts
+// forward, a list of their names, then the languages the author speaks, the parts of one line; each left out where the
+// profile names none, and no side where it names neither.
 func cvSummary(profile content.Profile, siteWords words.Words) document.Section {
 	side := []document.Block{}
 	if skills := profile.Experience.PutForward; len(skills) > 0 {
-		side = append(side, section(siteWords.Skills, nameList(skills)))
+		side = append(side, nameList(skills))
 	}
 	if len(profile.Languages) > 0 {
 		languages := make([]string, 0, len(profile.Languages))
 		for _, language := range profile.Languages {
 			languages = append(languages, language.Name)
 		}
-		side = append(side, section(siteWords.Languages, nameList(languages)))
+		side = append(side, document.Paragraph{Spans: []document.Span{document.NameParts(languages)}})
 	}
 	blocks := []document.Block{document.Paragraph{Spans: markedSpans(profile.Summary)}}
 	if len(side) > 0 {
@@ -104,12 +106,17 @@ func cvExperience(profile content.Profile, siteWords words.Words, standing roleS
 	return section(siteWords.Experience, experience)
 }
 
-// cvProjects are the featured projects as the projects' list holds them but their descriptions: each by its name, over
-// its line, with what it is made of, and where its code lives, which the CV leads to.
-func cvProjects(projects content.Projects) []document.FeaturedProject {
-	featured := projectList(projects).Featured
-	for index := range featured {
-		featured[index].Description = nil
+// cvProjects are the projects as the projects' list holds them but their line, their descriptions, the auxiliary ones
+// and those the profile leaves out of the CV: each featured one by its name, over its line, with what it is made of
+// and where its code lives, which the CV leads to; then each told one so, leading nowhere.
+func cvProjects(projects content.Projects) document.ProjectList {
+	kept := slices.DeleteFunc(slices.Clone(projects.List), func(project content.Project) bool { return project.InCV == content.CVLeftOut })
+	list := projectList(content.Projects{Line: "", List: kept})
+	for index := range list.Featured {
+		list.Featured[index].Description = nil
 	}
-	return featured
+	for index := range list.Told {
+		list.Told[index].Description = nil
+	}
+	return document.ProjectList{Line: nil, Featured: list.Featured, Auxiliary: nil, Told: list.Told}
 }

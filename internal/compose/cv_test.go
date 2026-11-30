@@ -60,6 +60,87 @@ func markRole(mark string) func(test *testing.T, folder string) {
 	}
 }
 
+// The fixture's projects the cases mark, by their names, the line of each that its mark follows, and the mark that
+// leaves a project out of the CV
+const (
+	featuredProject     = "tidy-tool"
+	featuredProjectLine = "level: featured\n"
+	toldProject         = "other-tool"
+	toldProjectLine     = "level: told\n"
+	leftOutMark         = "      cv: none\n"
+)
+
+// seenProject is how a project stands as a test reads it: whether the CV holds it, and whether the résumé's projects
+// do.
+type seenProject struct {
+	inCV      bool
+	onTheSite bool
+}
+
+// A project stands in the CV as the profile marks it, a featured one and a told one alike, and on the site whatever
+// the mark: with no mark, in the CV; marked none, left out of it.
+func TestAProjectStandsInTheCVAsItsMarkSays(test *testing.T) {
+	cases := []struct {
+		name    string
+		project string
+		change  func(test *testing.T, folder string)
+		want    seenProject
+	}{
+		{name: "a featured one with no mark", project: featuredProject, change: fixtures.KeepFolder, want: seenProject{inCV: true, onTheSite: true}},
+		{name: "a told one with no mark", project: toldProject, change: fixtures.KeepFolder, want: seenProject{inCV: true, onTheSite: true}},
+		{name: "a featured one left out", project: featuredProject, change: leaveOut(featuredProjectLine), want: seenProject{inCV: false, onTheSite: true}},
+		{name: "a told one left out", project: toldProject, change: leaveOut(toldProjectLine), want: seenProject{inCV: false, onTheSite: true}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+			testCase.change(test, folder)
+			snapshot := fixtures.LoadedFrom(test, folder)
+			inCV := slices.Contains(projectNames(test, PrintedCV(snapshot).Document), testCase.project)
+			onTheSite := slices.Contains(projectNames(test, Resume(snapshot, nil, nil)), testCase.project)
+			if got := (seenProject{inCV: inCV, onTheSite: onTheSite}); got != testCase.want {
+				test.Errorf("the project %s stands %+v, want %+v", testCase.project, got, testCase.want)
+			}
+		})
+	}
+}
+
+// leaveOut is the change that marks the project of a line left out of the CV, under that line.
+func leaveOut(line string) func(test *testing.T, folder string) {
+	return func(test *testing.T, folder string) {
+		fixtures.ReplaceIn(test, folder, profileFile, line, line+leftOutMark)
+	}
+}
+
+// projectNames are the names of the projects a document lists, at every level.
+func projectNames(test *testing.T, composed document.Document) []string {
+	list := as[document.ProjectList](test, sectionTitled(test, composed, "Projects").Blocks[0])
+	names := []string{}
+	for _, project := range list.Featured {
+		names = append(names, document.PlainText(project.Name))
+	}
+	for _, project := range list.Auxiliary {
+		names = append(names, document.PlainText(project.Name))
+	}
+	for _, project := range list.Told {
+		names = append(names, document.PlainText(project.Name))
+	}
+	return names
+}
+
+// A told project stands in the CV with what it is made of, the language it is written in first, as a featured one
+// does.
+func TestAToldProjectStandsInTheCVWithItsStack(test *testing.T) {
+	printed := PrintedCV(fixtures.LoadedContent(test)).Document
+	got := [][]string{}
+	for _, project := range as[document.ProjectList](test, sectionTitled(test, printed, "Projects").Blocks[0]).Told {
+		got = append(got, project.Stack)
+	}
+	if want := [][]string{{"Perl", "Procmail"}}; !reflect.DeepEqual(got, want) {
+		test.Errorf("the CV's told projects are made of %q, want %q", got, want)
+	}
+}
+
 // pointsByCompany are how many points each role holds, by its company.
 func pointsByCompany(roles []document.Entry) map[string]int {
 	points := map[string]int{}
@@ -130,22 +211,31 @@ type seenSide struct {
 	languages []string
 }
 
-// Beside the CV's summary stand the skills the experience puts forward, each by its name, then the languages the
-// author speaks.
+// Beside the CV's summary stand, under no name, the skills the experience puts forward, a list of their names, then
+// the languages the author speaks, the parts of one line.
 func TestTheCVsSummaryStandsBesideTheSkillsAndTheLanguages(test *testing.T) {
 	printed := PrintedCV(puttingForward(fixtures.LoadedContent(test), "Go", "Rust")).Document
 	side := as[document.Side](test, summaryOf(test, printed).Blocks[sidePlace])
-	got := seenSide{skills: sideNames(test, side.Blocks[skillsPlace]), languages: sideNames(test, side.Blocks[languagesPlace])}
+	got := seenSide{skills: listedNames(test, side.Blocks[skillsPlace]), languages: lineParts(test, side.Blocks[languagesPlace])}
 	if want := (seenSide{skills: []string{"Go", "Rust"}, languages: []string{"English"}}); !reflect.DeepEqual(got, want) {
 		test.Errorf("beside the summary stand %+v, want %+v", got, want)
 	}
 }
 
-// sideNames are the names a section of the CV's side lists, in their order.
-func sideNames(test *testing.T, block document.Block) []string {
+// listedNames are the names a list of the CV's side holds, an item each, in their order.
+func listedNames(test *testing.T, block document.Block) []string {
 	names := []string{}
-	for _, item := range as[document.List](test, as[document.Section](test, block).Blocks[0]).Items {
+	for _, item := range as[document.List](test, block).Items {
 		names = append(names, document.PlainText(as[document.Paragraph](test, item.Blocks[0]).Spans))
+	}
+	return names
+}
+
+// lineParts are the parts of a line of the CV's side, a paragraph of parts alone, in their order.
+func lineParts(test *testing.T, block document.Block) []string {
+	names := []string{}
+	for _, part := range as[document.Parts](test, as[document.Paragraph](test, block).Spans[0]).List {
+		names = append(names, document.PlainText(part))
 	}
 	return names
 }
@@ -215,15 +305,19 @@ func speakingNone(snapshot *content.Snapshot) *content.Snapshot {
 	return &changed
 }
 
-// The CV leaves to the site what tells at length: a role's description and a featured project's, of which the
-// fixture's each have one.
+// The CV leaves to the site what tells at length: a role's description, a featured project's and a told one's, of
+// which the fixture's each have one.
 func TestTheCVLeavesTheDescriptionsToTheSite(test *testing.T) {
 	printed := PrintedCV(fixtures.LoadedContent(test)).Document
 	described := 0
 	for _, role := range experienceOf(test, printed).Roles {
 		described += len(role.Description)
 	}
-	for _, project := range as[document.ProjectList](test, sectionTitled(test, printed, "Projects").Blocks[0]).Featured {
+	projects := as[document.ProjectList](test, sectionTitled(test, printed, "Projects").Blocks[0])
+	for _, project := range projects.Featured {
+		described += len(project.Description)
+	}
+	for _, project := range projects.Told {
 		described += len(project.Description)
 	}
 	if described > 0 {

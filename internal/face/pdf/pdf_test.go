@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -25,12 +26,18 @@ const (
 	lineSeparator = "\n"
 )
 
-// The fixture's profile address a test lengthens, and what it lengthens it into: one longer than the side's column
-// holds, which the margin has room for, and one that runs past the corner crosses
+// The fixture's profile address a test lengthens, and what it lengthens it into: one nearly as wide as the ways'
+// column, which a narrower line would break at a slash or a hyphen, and one wider than the column
 const (
 	fixtureProfile = "text: github.test/mira"
-	intoTheMargin  = "github.test/mira-example/profile"
-	pastTheCrosses = "github.test/mira-example/a-profile-of-length"
+	fillingItsRoom = "github.test/mira-example/pro"
+	pastItsRoom    = "github.test/mira-example/profile"
+)
+
+// The fixture's first company, whose role a test hands more technologies, and the group of skills it adds them as
+const (
+	fixtureCompany = "Northwind"
+	practicesGroup = "Practices"
 )
 
 // The fixture's commands that reach the site in a terminal, as its foot line names them
@@ -67,16 +74,17 @@ func readings() popplerReadings {
 }
 
 // A screening tool reads the CV's text in order: the head's main part, then the ways beside it; the summary, then the
-// skills and the languages beside it; each role, its heading and points, then its technologies; each project, then
-// its stack; the foot line last.
+// skills and the languages beside it; each role, its heading and points, then its technologies; each project, the
+// featured ones and then the told ones, then its stack; the foot line last.
 func TestTheCVReadsInOrder(test *testing.T) {
 	read := strings.ToLower(popplerOutput(test, readings().inOrder, printedOf(test, fixtures.LoadedContent(test))))
 	inOrder := []string{
 		"mira example", "software engineer", "brno", "mira@example.test", "github.test/mira",
-		"writes software for people who read it.", "rust", "english",
+		"writes software for people who read it.", "go", "rust", "english",
 		"northwind", "kept the queue moving", "docker",
 		"southwind", "wrote the first parser",
 		"tidy-tool", "tidies files.", "penlight",
+		"other-tool", "sorted mail by its sender.", "perl", "procmail",
 		fixtureSSH, fixtureBlogSSH, fixtureCurl,
 	}
 	position := 0
@@ -89,19 +97,29 @@ func TestTheCVReadsInOrder(test *testing.T) {
 	}
 }
 
-// An address longer than the side's column holds reads whole on one line, running into the margin.
-func TestAnAddressReadsWholeOnOneLine(test *testing.T) {
-	lines := strings.Split(popplerOutput(test, readings().asLaidOut, printedOf(test, withProfileAddress(test, intoTheMargin))), lineSeparator)
-	if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, intoTheMargin) }) {
-		test.Errorf("the CV as laid out = %q, want a line with %q whole", lines, intoTheMargin)
+// Beside the summary stand the skills put forward, by their names, and under them the languages, the parts of one
+// line.
+func TestTheSummarysSideGivesTheSkillsThenTheLanguages(test *testing.T) {
+	summary := factsOf(test, fixtures.LoadedContent(test)).Sections[0]
+	want := Side{Names: []string{"Go", "Rust"}, Lines: [][]string{{"English"}}}
+	if !reflect.DeepEqual(summary.Side, want) {
+		test.Errorf("beside the summary stand %q, want %q", summary.Side, want)
 	}
 }
 
-// An address that would run past the corner crosses is refused, as the CV wraps none.
-func TestAnAddressPastTheCrossesIsRefused(test *testing.T) {
-	facts := factsOf(test, withProfileAddress(test, pastTheCrosses))
+// An address nearly as wide as the ways' column reads whole on one line.
+func TestAnAddressReadsWholeOnOneLine(test *testing.T) {
+	lines := strings.Split(popplerOutput(test, readings().asLaidOut, printedOf(test, withProfileAddress(test, fillingItsRoom))), lineSeparator)
+	if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, fillingItsRoom) }) {
+		test.Errorf("the CV as laid out = %q, want a line with %q whole", lines, fillingItsRoom)
+	}
+}
+
+// An address wider than the ways' column is refused, as the CV wraps none.
+func TestAnAddressWiderThanItsColumnIsRefused(test *testing.T) {
+	facts := factsOf(test, withProfileAddress(test, pastItsRoom))
 	if _, err := Draw(test.Context(), fixtures.TypstProgram(test), facts); err == nil {
-		test.Errorf("Draw with the address %q = a PDF, want it refused", pastTheCrosses)
+		test.Errorf("Draw with the address %q = a PDF, want it refused", pastItsRoom)
 	}
 }
 
@@ -140,6 +158,38 @@ func TestTheFootNamesEverySession(test *testing.T) {
 	if want := []string{fixtureSSH, fixtureBlogSSH}; !slices.Equal(got, want) {
 		test.Errorf("the foot's sessions' commands = %q, want %q", got, want)
 	}
+}
+
+// What a role worked with stands in lines that break only between two names: each name reads whole on one line, one
+// of more words than one and one with a hyphen too, however many lines the names run to.
+func TestARolesTechnologiesBreakOnlyBetweenNames(test *testing.T) {
+	names := []string{
+		"Event sourcing", "Domain-driven design", "Message queues", "Load balancing", "Feature flags", "Blue-green deploys",
+		"Rate limiting",
+	}
+	printed := printedOf(test, withRoleTechnologies(fixtures.LoadedContent(test), names))
+	lines := strings.Split(popplerOutput(test, readings().asLaidOut, printed), lineSeparator)
+	broken := []string{}
+	for _, name := range names {
+		if !slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, name) }) {
+			broken = append(broken, name)
+		}
+	}
+	if len(broken) > 0 {
+		test.Errorf("the CV as laid out = %q, which breaks %q across lines, want each of %q whole", lines, broken, names)
+	}
+}
+
+// withRoleTechnologies is a snapshot whose role at the fixture's first company works with technologies of names too,
+// skills of a group of their own.
+func withRoleTechnologies(snapshot *content.Snapshot, names []string) *content.Snapshot {
+	changed := *snapshot
+	skills := make([]content.Skill, 0, len(names))
+	for _, name := range names {
+		skills = append(skills, content.Skill{Name: name, Sources: []string{fixtureCompany}, Learning: false})
+	}
+	changed.Profile.SkillGroups = append(slices.Clone(snapshot.Profile.SkillGroups), content.SkillGroup{Title: practicesGroup, Skills: skills})
+	return &changed
 }
 
 // withProfileAddress is the fixture content with its profile's address written as another.

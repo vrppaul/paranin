@@ -834,25 +834,33 @@ page's 16px grown by 1.75.
 ## cv.pdf
 
 The résumé as a PDF a hirer downloads, prints and gives to a screening tool, as the owner picked it from a frame,
-https://claude.ai/artifact/J7GpnYn5bafcGTfYWtM31j (owner, 2026-11-29): A4, Latte alone, drawn by Typst (ADR-0005), in `face` at 9pt, `small` 8pt, a heading 10.5pt, the
-name 22pt, 17mm margins. One page where the facts fit, a second where they do not.
+https://claude.ai/artifact/J7GpnYn5bafcGTfYWtM31j (owner, 2026-11-29), its layout as he picked it again (owner,
+2026-11-30): A4, Latte alone, drawn by Typst (ADR-0005), in `face` at 9pt, `small` 8pt, a heading 10.5pt, the name
+22pt, 12mm margins at the top and the sides, the foot's height more at the bottom. One page where the facts fit, a
+second where they do not.
 
-- Every row holds the main thing at the left and, in a column 58mm wide and 7mm from it, what adds to it: the name, the
-  title and the place | the ways to reach him; the summary | the skills put forward, each by its name alone
-  (owner, 2026-11-30), and the languages; a role, its company and dates over its title and points | its technologies; a project, its name over its
-  line | what it is made of.
+- Every row holds the main thing at the left and, 7mm from it, what adds to it in a column 48mm wide, standing at its
+  right edge: the summary | the skills put forward, then the languages; a role, its company and dates over its title
+  and points | its technologies; a project, its name over its line | what it is made of. The head's column for the
+  ways to reach him is 58mm, its words at the right too: the name, the title and the place | the ways.
+- A role's technologies and a project's stack are one line of names joined by commas, `Python, FastAPI, asyncio`,
+  breaking only between two names, each name whole.
+- Beside the summary no list is named. The skills put forward, by their names alone, in a line joined by commas in
+  `text`; under them the languages, joined by the site's mark, `muted`.
 - The name in bold capitals, its cursor an underscore a letter wide in `accent`, drawn, so a reader of the text meets
   the name alone. Under it the title, bold, as everywhere; then the place, `muted`. No phone.
 - A section's name, lower case and in `edge`, as faint as the `quiet` hairline it runs into, to the sheet's margin:
   `summary`, `experience`, `projects`, names a screening tool knows.
-- Roles newest first, a `role_rule` hairline between two, lighter than `quiet` as the frame draws it. A role stands whole, by its heading alone (company, dates, title,
-  technologies), or not at all, as the profile marks each.
-- The featured projects, each name a link to its repository, as the frame has it.
+- Roles newest first, a `role_rule` hairline between two, lighter than `quiet` as the frame draws it. A role stands
+  whole, by its heading alone (company, dates, title, technologies), or not at all, as the profile marks each.
+- The featured projects, then the told ones, drawn alike: the name bold over its line, a link to its repository where
+  it has one. A project stands whole or not at all, as the profile marks each; the auxiliary ones are left to the
+  site.
 - A point that is only a gap is left out, and a gap among words shows `faint`, as on the page (Content).
 - The foot is the FootLine across the whole sheet at its very bottom, 6.5mm tall, `sunk` under a `quiet` hairline, in
   `small`: `[paran.in] ❯ ssh paran.in` in `host`, `[blog] ❯ ssh blog@paran.in` in `muted`, then `❯ curl paran.in`
   at its end; each session a link to where it starts.
-- Corner crosses `+` 7mm in, of two `edge` hairlines, at the sheet's corners above the foot. The foot
+- Corner crosses `+` 4mm in, of two `edge` hairlines, at the sheet's corners above the foot. The foot
   and the crosses stand on every page where the résumé runs to two.
 - A screening tool reads the text in order: each row's main part, then its side, the foot last. No address wraps, the
   cursor and the crosses are drawn and never typed, and the PDF is tagged and titled with the name.

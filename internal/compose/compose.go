@@ -405,7 +405,7 @@ func projectList(projects content.Projects) document.ProjectList {
 		case content.ProjectAuxiliary:
 			list.Auxiliary = append(list.Auxiliary, document.AuxiliaryProject{Name: name, Tagline: tagline, Repository: document.Address{URL: project.Repo}})
 		case content.ProjectTold:
-			list.Told = append(list.Told, document.ToldProject{Name: name, Tagline: tagline, Description: description})
+			list.Told = append(list.Told, document.ToldProject{Name: name, Tagline: tagline, Description: description, Stack: projectMadeOf(project)})
 		}
 	}
 	return list

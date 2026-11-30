@@ -133,7 +133,9 @@ experience:
 
 # The projects' line is the one thing a reader should keep of them. A project's level says how the projects' tab shows
 # it: featured, a tile leading to its own page; auxiliary, a small tile leading to its repo:, which it names; told, in
-# words alone. Its install is its command, and its alternatives, each a note on when to take it instead and a command.
+# words alone. Its cv: says whether cv.pdf holds a featured or a told one: none, left out; with none written, whole.
+# An auxiliary one leaves cv: out, as cv.pdf never holds it. Its install is its command, and its alternatives, each a
+# note on when to take it instead and a command.
 # Its release names its newest release and its changelog, both or none; its licence is a word. A section of its page
 # takes its title, then its paragraphs: and its points:, one of them at least; its clip:, a recording (an MP4) and its
 # still, files of projects/<slug>/, and what it shows, the length read from the file; and its links:. The details:
@@ -231,6 +233,7 @@ projects:
     - slug: water-tracker
       name: water-tracker
       level: told
+      cv: none
       tagline: A coaster that weighs your mug.
       description: ESP32 firmware reads a load cell; a Raspberry Pi server with PostgreSQL answers how much water you drank today.
       language: C++ and Python

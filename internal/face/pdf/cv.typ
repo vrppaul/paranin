@@ -20,19 +20,18 @@
 #let heading-size = 10.5pt
 #let name-size = 22pt
 
-// The sheet: its margins, the side's column and the gutter before it, the foot line's height
-#let margin = 17mm
-#let side-width = 58mm
+// The sheet: its margins, the side's column, the head's wider column for the ways, the gutter before either, the foot
+// line's height
+#let margin = 12mm
+#let side-width = 48mm
+#let ways-width = 58mm
 #let gutter = 7mm
 #let foot-height = 6.5mm
 
 // The corner crosses: how far in from the sheet's edges, how long each arm, and the hairline they are drawn in
-#let cross-inset = 7mm
+#let cross-inset = 4mm
 #let cross-arm = 3.2mm
 #let cross-stroke = 0.4pt
-
-// How far an address may run, whole on one line: across the side's column and into the margin up to the crosses
-#let way-room = side-width + margin - cross-inset - cross-arm
 
 // The hairlines: a section's, from its name to the margin; the one between two roles; the foot line's top
 #let section-rule = 0.5pt
@@ -40,8 +39,8 @@
 #let foot-rule = 0.5pt
 
 // The spaces: over a section's name and under it, beside it; round the hairline between two roles; under the name and
-// under the title; over a role's points; under a project; over the side's second list; over the ways, so they stand
-// level with the name's letters
+// under the title; over a role's points; under a project; over the languages beside the summary; over the ways, so
+// they stand level with the name's letters
 #let section-gap = 1.9em
 #let section-after = 0.7em
 #let section-name-gap = 0.8em
@@ -92,18 +91,20 @@
 // they stand unbroken
 #let unbroken(words) = context box(width: measure(words).width, words)
 
-// The room of a row's main part: the page between its margins, but the side and its gutter. Reads the page, so it
-// needs a context
-#let main-room() = page.width - 2 * margin - side-width - gutter
+// Names in one line, a comma after each but the last, the line breaking only between two names. Each name boxed
+// whole; joined by a comma and its space as one piece of content, since a space joined apart is dropped before the
+// last box where the line stands at the right
+#let comma-line(names) = names.map(box).join([, ])
 
-// A row: the main part at the left, what adds to it in the side's column at the right
-#let row(main, side) = grid(columns: (1fr, side-width), column-gutter: gutter, main, side)
+// The room of the head's main part: the page between its margins, but the ways' column and its gutter. Reads the
+// page, so it needs a context
+#let head-room() = page.width - 2 * margin - ways-width - gutter
 
-// What adds to a row, muted
-#let side(body) = text(fill: colours.muted, body)
+// A row: the main part at the left, what adds to it in a column at the right, the side's unless it says another
+#let row(main, side, side-room: side-width) = grid(columns: (1fr, side-room), column-gutter: gutter, main, side)
 
-// A list's name inside the side, as faint as a section's
-#let label(name) = text(fill: colours.edge, lower(name))
+// What adds to a row, muted and standing at the right
+#let side(body) = align(right, text(fill: colours.muted, body))
 
 // A section's name, lower case, with a hairline running from it to the sheet's margin, held to what follows it so it
 // never ends a page
@@ -159,47 +160,46 @@
 // ---------------------------------------------------------------------------------------------------------------------
 // The rows
 
-// A way to reach the author: its address, a link, whole on one line; refused where it would run past the crosses, as
-// no address on the sheet wraps
+// A way to reach the author: its address, a link, whole on one line of the ways' column; refused where the column
+// cannot hold it, since standing at the right it would run out into the gutter, and no address on the sheet wraps
 #let way-line(way) = context {
   let address = link(way.address, way.text)
-  assert(measure(address).width <= way-room,
-    message: "the address " + way.text + " runs past the corner crosses, and the CV wraps no address")
-  unbroken(address)
+  assert(measure(address).width <= ways-width,
+    message: "the address " + way.text + " is wider than the ways' column, and the CV wraps no address")
+  address
 }
 
 // The head: the name in bold capitals with the cursor after it, the title under it, bold, and the place, muted | the
-// ways to reach the author
+// ways to reach the author, in the ways' column
 #let head-row(facts) = row(
   {
     text(size: name-size, weight: "bold", tracking: name-tracking, upper(facts.name))
     h(cursor-gap)
     text(size: name-size, box(width: cursor-width, height: cursor-height, fill: colours.accent))
     v(under-name)
-    context parts-in(facts.title, (size: heading-size, weight: "bold"), main-room())
+    context parts-in(facts.title, (size: heading-size, weight: "bold"), head-room())
     v(under-title)
-    context parts-in(facts.place, (fill: colours.muted), main-room())
+    context parts-in(facts.place, (fill: colours.muted), head-room())
   },
   side({
     v(ways-top)
     facts.ways.map(way-line).join(linebreak())
   }),
+  side-room: ways-width,
 )
 
-// A list of the side under its name, its parts on lines as wide as the side
-#let side-list(listed) = {
-  label(listed.title)
-  linebreak()
-  context parts-in(listed.parts, (:), side-width)
+// What stands beside a section's paragraphs, under no name: its names in a line, in the text's colour, then each
+// line of parts under them, muted as the side is
+#let beside(held) = {
+  if held.names.len() > 0 { text(fill: colours.text, comma-line(held.names)) }
+  if held.names.len() > 0 and held.lines.len() > 0 { v(side-list-gap) }
+  held.lines.map(line => context parts-in(line, (:), side-width)).join(linebreak())
 }
 
-// A section's paragraphs | its side's lists: the summary, with the skills put forward and the languages
-#let words-row(held) = row(
-  held.paragraphs.map(runs).join(parbreak()),
-  side(held.side.map(side-list).join(v(side-list-gap))),
-)
+// A section's paragraphs | what stands beside them: the summary | the skills put forward, then the languages
+#let words-row(held) = row(held.paragraphs.map(runs).join(parbreak()), side(beside(held.side)))
 
-// A role: its company, bold, and its dates over its title and its points | its technologies, one a line; never split
+// A role: its company, bold, and its dates over its title and its points | its technologies in a line; never split
 // across two pages
 #let role-row(role) = block(breakable: false, row(
   {
@@ -214,7 +214,7 @@
       list(..role.points.map(runs))
     }
   },
-  side({ v(under-title); role.technologies.map(runs).join(linebreak()) }),
+  side({ v(under-title); comma-line(role.technologies.map(runs)) }),
 ))
 
 // The hairline between two roles, held to the role after it so it never ends a page
@@ -227,19 +227,19 @@
 // The roles, newest first, a hairline between two
 #let roles(listed) = listed.map(role-row).join(role-rule-line)
 
-// A project: its name, a link to its repository where it has one, over its line | what it is made of, one a line;
+// A project: its name, a link to its repository where it has one, over its line | what it is made of, in a line;
 // never split across two pages
 #let project-row(project) = {
   let name = text(weight: "bold", project.name)
   let named = if project.address == "" { name } else { link(project.address, name) }
-  block(breakable: false, row([#named \ #text(fill: colours.muted, runs(project.line))], side(project.stack.join(linebreak()))))
+  block(breakable: false, row([#named \ #text(fill: colours.muted, runs(project.line))], side(comma-line(project.stack))))
   v(project-gap)
 }
 
 // A section: its name, then its paragraphs, its roles and its projects, whichever it holds
 #let section(held) = {
   section-name(held.title)
-  if held.paragraphs.len() > 0 or held.side.len() > 0 { words-row(held) }
+  if held.paragraphs.len() > 0 or held.side.names.len() > 0 or held.side.lines.len() > 0 { words-row(held) }
   roles(held.roles)
   held.projects.map(project-row).join()
 }

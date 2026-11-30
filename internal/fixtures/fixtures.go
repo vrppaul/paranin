@@ -245,7 +245,7 @@ func WithTwoProjectPages(test *testing.T) *content.Snapshot {
 	// the second project's slug, which is its name too
 	const tameTool = "tame-tool"
 	tame := content.Project{
-		Slug: tameTool, Name: tameTool, Level: content.ProjectFeatured, Tagline: "Tames files.", Description: "", Language: "Go",
+		Slug: tameTool, Name: tameTool, Level: content.ProjectFeatured, InCV: content.CVWhole, Tagline: "Tames files.", Description: "", Language: "Go",
 		Stack: nil, Repo: "", Install: nil, Release: nil, Licence: "", Sections: nil, Details: nil,
 	}
 	snapshot := *LoadedContent(test)

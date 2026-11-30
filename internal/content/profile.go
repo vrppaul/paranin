@@ -89,22 +89,29 @@ type Role struct {
 	InCV        CVStanding `yaml:"cv"`
 }
 
-// CVStanding is how a role stands in the CV (DESIGN.md, cv.pdf); the site shows every role whole whatever it says.
+// CVStanding is how a role or a project stands in the CV (DESIGN.md, cv.pdf); the site shows each whole whatever it
+// says.
 type CVStanding string
 
 const (
-	// CVWhole is a role standing whole, its heading and its points: the standing of a role that names none
+	// CVWhole is a role or a project standing whole: the standing of one that names none
 	CVWhole CVStanding = ""
 	// CVHeading is a role standing by its heading alone: its company, its dates, its title and its technologies
 	CVHeading CVStanding = "heading"
-	// CVLeftOut is a role the CV leaves out
+	// CVLeftOut is a role or a project the CV leaves out
 	CVLeftOut CVStanding = "none"
 )
 
-// cvStandings are the standings a role may take in the CV, each named once. exhaustive holds the literal to every
-// CVStanding, so a standing added to the constants is added here too.
-func cvStandings() map[CVStanding]bool {
+// roleStandings are whether a role may take each standing in the CV: every one. exhaustive holds the literal to every
+// CVStanding, so a standing added to the constants is weighed here too.
+func roleStandings() map[CVStanding]bool {
 	return map[CVStanding]bool{CVWhole: true, CVHeading: true, CVLeftOut: true}
+}
+
+// projectStandings are whether a project may take each standing in the CV: whole or left out, a project having no
+// heading to stand by. exhaustive holds the literal to every CVStanding, as roleStandings'.
+func projectStandings() map[CVStanding]bool {
+	return map[CVStanding]bool{CVWhole: true, CVHeading: false, CVLeftOut: true}
 }
 
 // Projects are the author's projects: their line, the one thing a reader should keep of them, as the experience has
@@ -115,13 +122,14 @@ type Projects struct {
 }
 
 // Project is a piece of work that can be checked. Its slug names it in every address; its level says how the
-// projects' tab shows it. Its stack is what it is built on, by name, after the language it is written in; its licence
-// a word, as SPDX names one. A featured project's page tells its story in its sections, then the details a user looks
-// up.
+// projects' tab shows it, and its standing whether the CV holds it, whole or not at all. Its stack is what it is built
+// on, by name, after the language it is written in; its licence a word, as SPDX names one. A featured project's page
+// tells its story in its sections, then the details a user looks up.
 type Project struct {
 	Slug        string       `yaml:"slug"`
 	Name        string       `yaml:"name"`
 	Level       ProjectLevel `yaml:"level"`
+	InCV        CVStanding   `yaml:"cv"`
 	Tagline     string       `yaml:"tagline"`
 	Description string       `yaml:"description"`
 	Language    string       `yaml:"language"`

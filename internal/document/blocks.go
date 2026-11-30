@@ -378,11 +378,13 @@ type AuxiliaryProject struct {
 	Repository Address
 }
 
-// ToldProject is a project told in words alone, leading nowhere: its name, its line and its description.
+// ToldProject is a project told in words alone, leading nowhere: its name, its line, its description, and what it is
+// made of, its language first, which only the CV prints.
 type ToldProject struct {
 	Name        []Span
 	Tagline     []Span
 	Description []Span
+	Stack       []string
 }
 
 // Contents are places a document leads to, each by its title and a line on what it is: the site's index lists its

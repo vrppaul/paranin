@@ -269,6 +269,7 @@ func TestTheProjectsStandAtTheirLevels(test *testing.T) {
 			Name:        []document.Span{document.Text{Text: "other-tool"}},
 			Tagline:     []document.Span{document.Text{Text: "Sorted mail by its sender."}},
 			Description: []document.Span{document.Text{Text: "A tool that ran for a year, until no mail came for it to sort."}},
+			Stack:       []string{"Perl", "Procmail"},
 		}},
 	}}
 	if !reflect.DeepEqual(got, want) {

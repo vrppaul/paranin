@@ -41,21 +41,21 @@ type Run struct {
 	Gap  bool   `json:"gap"`
 }
 
-// Section is a part of the CV under its name, holding whichever of these it has: paragraphs with lists beside them,
-// as the summary is; roles; projects.
+// Section is a part of the CV under its name, holding whichever of these it has: paragraphs with what stands beside
+// them, as the summary is; roles; projects.
 type Section struct {
-	Title      string     `json:"title"`
-	Paragraphs [][]Run    `json:"paragraphs"`
-	Side       []SideList `json:"side"`
-	Roles      []Role     `json:"roles"`
-	Projects   []Project  `json:"projects"`
+	Title      string    `json:"title"`
+	Paragraphs [][]Run   `json:"paragraphs"`
+	Side       Side      `json:"side"`
+	Roles      []Role    `json:"roles"`
+	Projects   []Project `json:"projects"`
 }
 
-// SideList is a list beside a section's paragraphs under its name, its parts each a name: the skills put forward, the
-// languages.
-type SideList struct {
-	Title string   `json:"title"`
-	Parts []string `json:"parts"`
+// Side is what stands beside a section's paragraphs: names a list holds, as the skills put forward, then lines of
+// parts, as the languages.
+type Side struct {
+	Names []string   `json:"names"`
+	Lines [][]string `json:"lines"`
 }
 
 // Role is a role the CV holds: its company, its dates, its title, its points, none where it stands by its heading
@@ -68,8 +68,8 @@ type Role struct {
 	Technologies [][]Run `json:"technologies"`
 }
 
-// Project is a featured project: its name, where its code lives, none where the profile names no place, its line,
-// and what it is made of.
+// Project is a featured or a told project: its name, where its code lives, none where it leads nowhere, its line, and
+// what it is made of.
 type Project struct {
 	Name    string   `json:"name"`
 	Address string   `json:"address"`
@@ -169,14 +169,15 @@ func linkAmong(spans []document.Span) (document.Link, bool) {
 // sectionOf is a section of the CV under its title, with each block it holds.
 func sectionOf(section document.Section, site routes.Site) Section {
 	shown := Section{
-		Title: document.PlainText(section.Title), Paragraphs: [][]Run{}, Side: []SideList{}, Roles: []Role{}, Projects: []Project{},
+		Title: document.PlainText(section.Title), Paragraphs: [][]Run{}, Side: Side{Names: []string{}, Lines: [][]string{}},
+		Roles: []Role{}, Projects: []Project{},
 	}
 	for _, block := range section.Blocks {
 		switch typed := block.(type) {
 		case document.Paragraph:
 			shown.Paragraphs = append(shown.Paragraphs, runsOf(typed.Spans))
 		case document.Side:
-			shown.Side = append(shown.Side, sideListsOf(typed)...)
+			shown.Side = sideOf(shown.Side, typed)
 		case document.Experience:
 			shown.Roles = append(shown.Roles, rolesOf(typed)...)
 		case document.ProjectList:
@@ -189,28 +190,34 @@ func sectionOf(section document.Section, site routes.Site) Section {
 	return shown
 }
 
-// sideListsOf are the lists beside a section's paragraphs, each section of the side a list under its title.
-func sideListsOf(side document.Side) []SideList {
-	lists := []SideList{}
+// sideOf is what stands beside a section's paragraphs with a side's blocks added: each item of a list as a name, and
+// each span of parts a paragraph holds as a line.
+func sideOf(beside Side, side document.Side) Side {
 	for _, block := range side.Blocks {
-		if section, isSection := block.(document.Section); isSection {
-			lists = append(lists, sideListOf(section))
+		switch typed := block.(type) {
+		case document.List:
+			for _, item := range typed.Items {
+				beside.Names = append(beside.Names, document.PlainText(itemSpans(item)))
+			}
+		case document.Paragraph:
+			beside.Lines = append(beside.Lines, partLines(typed.Spans)...)
+		case document.Section, document.Table, document.CodeBlock, document.Quote, document.Pause, document.Figure,
+			document.Widget, document.Side, document.Clip, document.Facts, document.Experience, document.Points,
+			document.ProjectList, document.Reference, document.Contents, document.Posts:
 		}
 	}
-	return lists
+	return beside
 }
 
-// sideListOf is a section of a side as a list under its title, its list's items each a part.
-func sideListOf(section document.Section) SideList {
-	listed := SideList{Title: document.PlainText(section.Title), Parts: []string{}}
-	for _, block := range section.Blocks {
-		if list, isList := block.(document.List); isList {
-			for _, item := range list.Items {
-				listed.Parts = append(listed.Parts, document.PlainText(itemSpans(item)))
-			}
+// partLines are the spans of parts among spans, each a line of its parts' words.
+func partLines(spans []document.Span) [][]string {
+	lines := [][]string{}
+	for _, span := range spans {
+		if parts, isParts := span.(document.Parts); isParts {
+			lines = append(lines, parts.Texts())
 		}
 	}
-	return listed
+	return lines
 }
 
 // rolesOf are an experience's roles, newest first, as the CV holds them.
@@ -251,9 +258,9 @@ func monthText(month document.Month) string {
 }
 
 // projectsOf are a project list's featured projects, each leading to its repository, the one place of a project's
-// the CV leads to.
+// the CV leads to; then its told ones, leading nowhere.
 func projectsOf(list document.ProjectList, site routes.Site) []Project {
-	projects := make([]Project, 0, len(list.Featured))
+	projects := make([]Project, 0, len(list.Featured)+len(list.Told))
 	for _, featured := range list.Featured {
 		address := ""
 		if featured.Repository != nil {
@@ -262,6 +269,9 @@ func projectsOf(list document.ProjectList, site routes.Site) []Project {
 		projects = append(projects, Project{
 			Name: document.PlainText(featured.Name), Address: address, Line: runsOf(featured.Tagline), Stack: featured.Stack,
 		})
+	}
+	for _, told := range list.Told {
+		projects = append(projects, Project{Name: document.PlainText(told.Name), Address: "", Line: runsOf(told.Tagline), Stack: told.Stack})
 	}
 	return projects
 }

@@ -24,7 +24,7 @@ func TestWrittenLeavesOutWhatIsOnlyAGap(test *testing.T) {
 	stressedWords := Point{Spans: []Span{Emphasis{Spans: []Span{Text{Text: "Twice"}}}}}
 	gapLine := []Span{Gap{Text: "[the one thing]"}}
 	technology := Technology{Name: "Go"}
-	toldProject := ToldProject{Name: []Span{Text{Text: "other-tool"}}, Tagline: nil, Description: nil}
+	toldProject := ToldProject{Name: []Span{Text{Text: "other-tool"}}, Tagline: nil, Description: nil, Stack: nil}
 	cases := []struct {
 		name  string
 		block Block

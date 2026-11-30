@@ -16,33 +16,35 @@ const (
 	staleTypes        = "export interface LetterAnswer {}\n"
 )
 
-// Types just written pass the check; changed after, they fail it.
-func TestTheCheckHoldsTheTypesToWhatTygoWrites(test *testing.T) {
-	cases := []struct {
-		name    string
-		changed bool
-		want    int
-	}{
-		{name: "as written", changed: false, want: succeeded},
-		{name: "changed after", changed: true, want: failed},
+// Types just as tygo wrote them pass the check.
+func TestTheCheckPassesTheTypesAsTygoWroteThem(test *testing.T) {
+	config, _ := writtenTypes(test)
+	if got := run(nil, config); got != succeeded {
+		test.Errorf("run() over the types as written = %d, want %d", got, succeeded)
 	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			folder := test.TempDir()
-			types := filepath.Join(folder, typesFile)
-			config := filepath.Join(folder, configFile)
-			writeFile(test, config, []byte(fmt.Sprintf(configTemplate, types)))
-			if code := run([]string{writeFlag}, config); code != succeeded {
-				test.Fatalf("run(%q) = %d, want %d", writeFlag, code, succeeded)
-			}
-			if testCase.changed {
-				writeFile(test, types, []byte(staleTypes))
-			}
-			if got := run(nil, config); got != testCase.want {
-				test.Errorf("run() over the types %s = %d, want %d", testCase.name, got, testCase.want)
-			}
-		})
+}
+
+// Types changed after tygo wrote them fail the check.
+func TestTheCheckFailsTheTypesChangedAfter(test *testing.T) {
+	config, types := writtenTypes(test)
+	writeFile(test, types, []byte(staleTypes))
+	if got := run(nil, config); got != failed {
+		test.Errorf("run() over the types changed after = %d, want %d", got, failed)
 	}
+}
+
+// writtenTypes has tygo write the client data's types into a folder of the test's own, by a set-up written there;
+// the paths of the set-up and of the types.
+func writtenTypes(test *testing.T) (config, types string) {
+	test.Helper()
+	folder := test.TempDir()
+	types = filepath.Join(folder, typesFile)
+	config = filepath.Join(folder, configFile)
+	writeFile(test, config, []byte(fmt.Sprintf(configTemplate, types)))
+	if code := run([]string{writeFlag}, config); code != succeeded {
+		test.Fatalf("run(%q) = %d, want %d", writeFlag, code, succeeded)
+	}
+	return config, types
 }
 
 // writeFile writes bytes to a path, the test's end where it cannot.

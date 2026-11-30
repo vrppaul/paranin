@@ -12,7 +12,6 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -93,9 +92,9 @@ func configOf(path string) (*tygo.Config, error) {
 // How a fault names the file it could not read
 const readFault = "read %s: %w"
 
-// readFile reads a file by its folder and its name, so no path reaches outside the folder it names.
+// readFile reads a file of the repository or of the check's own folder.
 func readFile(path string) ([]byte, error) {
-	read, err := fs.ReadFile(os.DirFS(filepath.Dir(path)), filepath.Base(path))
+	read, err := os.ReadFile(path) //nolint:gosec // tygo's set-up and the files of types it names, or the check's own
 	if err != nil {
 		return nil, fmt.Errorf(readFault, path, err)
 	}

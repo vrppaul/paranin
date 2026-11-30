@@ -44,7 +44,9 @@ func (model Model) commandLine() commandLine {
 		return shown.typedLine(searchMark, typing.typed, shown.searchHints())
 	case commandMode:
 		return shown.typedLine(commandKey, typing.typed, typing.completion.hints())
-	case normalMode, keysMode, formMode:
+	case formMode:
+		return model.formLine(typing.window)
+	case normalMode, keysMode:
 	}
 	return shown.saidLine(model.said)
 }
@@ -83,7 +85,7 @@ func (screen screen) typedLine(mark, typed string, hints []piece) commandLine {
 	margin := screen.drawn.footer.place.margin
 	opening := []piece{{text: mark, part: partCommandMark}}
 	room := screen.frame.width - sides*margin - piecesWidth(opening) - cursorWidth
-	shown, shownWidth := shownTyping(typed, room)
+	shown, shownWidth := shownAround(typed, len(typed), room)
 	if shownWidth+hintGap+piecesWidth(hints) > room {
 		hints = nil
 	}
@@ -101,16 +103,6 @@ func (screen screen) typedLine(mark, typed string, hints []piece) commandLine {
 // in the accent where the terminal shows many colours.
 func (paint paint) cursorAt(position tea.Position) *tea.Cursor {
 	return &tea.Cursor{Position: position, Color: paint.cursorColour, Shape: tea.CursorBar, Blink: true}
-}
-
-// shownTyping is the end of what is typed that fits in the room, from a whole letter, and how wide it is.
-func shownTyping(typed string, room int) (shown string, shownWidth int) {
-	shown, shownWidth = typed, textWidth(typed)
-	for shown != "" && shownWidth > room {
-		letter, _ := ansi.FirstGraphemeCluster(shown, ansi.GraphemeWidth)
-		shown, shownWidth = shown[len(letter):], shownWidth-textWidth(letter)
-	}
-	return shown, shownWidth
 }
 
 // hintPieces are keys and what each does, a gap between each two.

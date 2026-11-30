@@ -4,10 +4,12 @@ import (
 	"context"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
@@ -83,20 +85,37 @@ func wordsOf(test *testing.T, problem letter.Problem) string {
 	return words
 }
 
-// toMessage is the keys that answer the mail, skip the name and what the letter is about, and write the message's
-// first line, so the message is asked and holds it.
+// messageAsked is the keys that answer the mail and skip the name and what the letter is about, so the message is
+// asked, empty.
+func messageAsked(test *testing.T, model Model) Model {
+	return pressed(test, typed(test, model, writtenMail), "enter", "tab", "enter", "tab", "enter")
+}
+
+// toMessage is the message asked, its first line written.
 func toMessage(test *testing.T, model Model) Model {
-	return typed(test, pressed(test, typed(test, model, writtenMail), "enter", "tab", "enter", "tab", "enter"), messageOpens)
+	return typed(test, messageAsked(test, model), messageOpens)
 }
 
 // sentBy is a model after a key that sends the form's letter, and the message what came of it brings back, which the
 // key's command answers with.
 func sentBy(test *testing.T, model Model, key string) (Model, tea.Msg) {
+	sending, command := sendingBy(test, model, key)
+	return sending, command()
+}
+
+// sendingBy is a model after a key that sends the form's letter, and the command that answers with what came of it,
+// not yet run.
+func sendingBy(test *testing.T, model Model, key string) (Model, tea.Cmd) {
 	next, command := model.Update(keyPress(test, key))
 	if command == nil {
 		test.Fatalf("%s in the form sent nothing", key)
 	}
-	return as[Model](test, next), command()
+	return as[Model](test, next), command
+}
+
+// resized is a model after its terminal took a size.
+func resized(test *testing.T, model Model, width, height int) Model {
+	return updated(test, model, tea.WindowSizeMsg{Width: width, Height: height})
 }
 
 // The form opens by :hire, by Tab completing it, and by a click or Enter on the primary button (DESIGN.md, The TUI),
@@ -222,40 +241,48 @@ func TestWhatCameOfTheLetterShowsInTheForm(test *testing.T) {
 	}{
 		{name: "sent", outcome: letter.Sent{Letter: sent}, holds: []string{frame.Words.FormSent.Fill(writtenMail)}},
 		{name: "refused", outcome: letter.Refused{Problems: letter.Problems{malformed}}, holds: []string{wordsOf(test, malformed), askOf(test, letter.FieldMail)}},
-		{name: "not sent, too many", outcome: letter.NotSent{Reason: letter.TooMany}, holds: []string{firstWordsOf(notSentWords(frame.Form, letter.TooMany))}},
-		{name: "not sent, not kept", outcome: letter.NotSent{Reason: letter.NotKept}, holds: []string{firstWordsOf(notSentWords(frame.Form, letter.NotKept))}},
+		{name: "not sent, too many", outcome: letter.NotSent{Reason: letter.TooMany}, holds: []string{document.PlainText(notSentWords(frame.Form, letter.TooMany))}},
+		{name: "not sent, not kept", outcome: letter.NotSent{Reason: letter.NotKept}, holds: []string{document.PlainText(notSentWords(frame.Form, letter.NotKept))}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			sending, answer := sentBy(test, toMessage(test, writer(test, &fakeLetters{outcome: testCase.outcome, received: nil})), sendKey)
-			screen := screenOf(test, updated(test, sending, answer))
+			shown := windowText(test, screenOf(test, updated(test, sending, answer)))
 			for _, want := range testCase.holds {
-				if !strings.Contains(screen, want) {
-					test.Errorf("a letter %s shows\n%s\nwant %q", testCase.name, screen, want)
+				if !strings.Contains(shown, spaced(want)) {
+					test.Errorf("a letter %s shows %q in the form, want %q", testCase.name, shown, want)
 				}
 			}
 		})
 	}
 }
 
-// On a common terminal of 80 columns and 24 rows the form keeps its tallest state in sight, the letter not sent after
-// every question was asked: the message's box gives up rows for the words of why, and the form stays open.
-func TestTheFormStaysOpenInItsTallestStateOnACommonTerminal(test *testing.T) {
-	const commonTerminalWidth, commonTerminalHeight = 80, 24
-	letters := &fakeLetters{outcome: letter.NotSent{Reason: letter.TooMany}, received: nil}
-	opened := New(HoldingsOf(sessionDrawing(fixtures.LoadedContent(test), false)), sessionWith("", commonTerminalWidth, commonTerminalHeight, letters))
-	writing := pressed(test, typed(test, commanded(test, opened, hireCommand), writtenMail), "enter", "tab", "enter", "j", "enter", "j", "tab", "j", "enter")
-	sending, answer := sentBy(test, typed(test, writing, messageOpens), sendKey)
-	screen := screenOf(test, updated(test, sending, answer))
-	if ask := askOf(test, letter.FieldMessage); !strings.Contains(screen, ask) {
-		test.Errorf("a letter not sent after every question on a terminal of %d×%d shows\n%s\nwant the form still asking %q",
-			commonTerminalWidth, commonTerminalHeight, screen, ask)
+// windowText is the words the form's window shows on a screen, read inside its frame, under its heading, row by row,
+// and joined as spaced joins them.
+func windowText(test *testing.T, screen string) string {
+	test.Helper()
+	rows := strings.Split(screen, lineEnd)
+	title := fixtureFrame(test).Words.ContactTitle
+	heading := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, title) })
+	if heading < 0 {
+		test.Fatalf("the screen =\n%s\nshows no form's window", screen)
 	}
+	before, after, _ := strings.Cut(rows[heading], title)
+	left := ansi.StringWidth(before) - formPadding - textWidth(frameDown)
+	right := ansi.StringWidth(before) + ansi.StringWidth(title) + ansi.StringWidth(strings.Split(after, frameDown)[0])
+	words := []string{}
+	for _, row := range rows[heading+windowHeadRows-1:] {
+		if ansi.Cut(row, left, left+textWidth(frameDown)) == frameBottomLeft {
+			break
+		}
+		words = append(words, ansi.Cut(row, left+textWidth(frameDown), right))
+	}
+	return spaced(strings.Join(words, space))
 }
 
-// firstWordsOf are the words of spans before the first that is no text, which stand on one line of the form.
-func firstWordsOf(spans []document.Span) string {
-	return strings.TrimSpace(document.PlainText(spans[:1]))
+// spaced is a text with each run of spaces and breaks in it one space, as words read across rows.
+func spaced(text string) string {
+	return strings.Join(strings.Fields(text), space)
 }
 
 // What came of a letter the reader closed the form on reaches the command line.
@@ -276,5 +303,201 @@ func TestTheCursorStandsWhereTheFormIsTyped(test *testing.T) {
 	after := typed(test, model, writtenMail[:1]).View().Cursor
 	if before == nil || after == nil || after.X != before.X+1 || after.Y != before.Y {
 		test.Errorf("the cursor after a letter typed in the form = %+v, before it %+v; want it a column on", after, before)
+	}
+}
+
+// A common terminal, and one too short for the form's window
+const (
+	commonTerminalWidth  = 80
+	commonTerminalHeight = 24
+	shortTerminalHeight  = 12
+)
+
+// commonWriter is a session on the fixture's résumé in a common terminal, whose letters go to a fake, with the form
+// open and the mail written.
+func commonWriter(test *testing.T, letters *fakeLetters) Model {
+	opened := New(HoldingsOf(sessionDrawing(fixtures.LoadedContent(test), false)), sessionWith("", commonTerminalWidth, commonTerminalHeight, letters))
+	return typed(test, commanded(test, opened, hireCommand), writtenMail)
+}
+
+// roleChosenOnAShortScreen is the form on a screen too short for it, A role chosen as what the letter is about, and the
+// screen of a common terminal's again.
+func roleChosenOnAShortScreen(test *testing.T, model Model) Model {
+	short := pressed(test, resized(test, model, commonTerminalWidth, shortTerminalHeight), "enter", "tab", "enter", "j", "enter")
+	return resized(test, short, commonTerminalWidth, commonTerminalHeight)
+}
+
+// salaryAskedAgainAfterNotSent is the letter not sent after every question, the salary asked again by its line, and
+// Next back at the message.
+func salaryAskedAgainAfterNotSent(test *testing.T, model Model) Model {
+	writing := typed(test, pressed(test, model, "enter", "tab", "enter", "j", "enter", "j", "tab", "j", "enter"), messageOpens)
+	sending, answer := sentBy(test, writing, sendKey)
+	return pressed(test, updated(test, sending, answer), "shift+tab", "enter", "enter")
+}
+
+// The draft outlives a screen with no room for the form's window: the form stays open, its keys still writing, and
+// shows what was written as the room comes back, whatever the window held when it lost it.
+func TestTheDraftOutlivesAScreenWithNoRoomForTheForm(test *testing.T) {
+	cases := []struct {
+		name  string
+		write func(*testing.T, Model) Model
+		holds []string
+	}{
+		{name: "a resize too short and back", write: func(test *testing.T, model Model) Model {
+			return resized(test, resized(test, model, commonTerminalWidth, shortTerminalHeight), commonTerminalWidth, commonTerminalHeight)
+		}, holds: []string{writtenMail, askOf(test, letter.FieldMail)}},
+		{name: "a role chosen on a short screen", write: roleChosenOnAShortScreen, holds: []string{writtenMail, askOf(test, letter.FieldSalary)}},
+		{name: "the salary asked again after a letter not sent", write: salaryAskedAgainAfterNotSent, holds: []string{messageOpens, askOf(test, letter.FieldMessage)}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := testCase.write(test, commonWriter(test, &fakeLetters{outcome: letter.NotSent{Reason: letter.TooMany}, received: nil}))
+			shown := windowText(test, screenOf(test, model))
+			for _, want := range testCase.holds {
+				if !strings.Contains(shown, want) {
+					test.Errorf("after %s the form shows %q, want %q", testCase.name, shown, want)
+				}
+			}
+		})
+	}
+}
+
+// A screen too short for the form's window says so on the command line, as Neovim says it of a window.
+func TestAScreenTooShortForTheFormSaysThereIsNoRoom(test *testing.T) {
+	model := resized(test, commonWriter(test, &fakeLetters{outcome: nil, received: nil}), commonTerminalWidth, shortTerminalHeight)
+	if line := commandLineOf(screenOf(test, model)); line != notEnoughRoom {
+		test.Errorf("the command line on a screen too short for the form = %q, want %q", line, notEnoughRoom)
+	}
+}
+
+// A paste goes into the answer the keys stand on as it reads: each letter a terminal shows as it is, a control
+// character dropped; in the message each break, a carriage return and a line feed, a carriage return alone or a line
+// feed, one line break; on a line one space.
+func TestAPasteGoesInAsTheReaderReadsThePaste(test *testing.T) {
+	letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}
+	model := pressed(test, updated(test, writer(test, letters), tea.PasteMsg{Content: "reader\x07@example.test"}), "enter")
+	model = pressed(test, updated(test, model, tea.PasteMsg{Content: "Ann\r\nLee"}), "enter", "tab", "enter")
+	sentBy(test, updated(test, model, tea.PasteMsg{Content: "one\r\ntwo\rthree\nfour"}), sendKey)
+	want := []receivedLetter{{
+		fields: letter.Fields{
+			Source: letter.SourceTerminal, Mail: writtenMail, Name: "Ann Lee", About: "", Salary: "", Currency: "",
+			Message: "one" + lineEnd + "two" + lineEnd + "three" + lineEnd + "four",
+		},
+		client: netip.MustParseAddr(testClient),
+	}}
+	if !slices.Equal(letters.received, want) {
+		test.Errorf("the pasted letter handed over %+v, want %+v", letters.received, want)
+	}
+}
+
+// A click does nothing while the form is open, so none drops what the reader wrote: the footer's tab stays, the form
+// asks on.
+func TestAClickDoesNothingWhileTheFormIsOpen(test *testing.T) {
+	model := writer(test, &fakeLetters{outcome: nil, received: nil})
+	screen := screenOf(test, updated(test, model, clickOn(cellOf(test, screenOf(test, model), experienceTab), tea.MouseLeft)))
+	if footer, ask := footerOf(screen), askOf(test, letter.FieldMail); !strings.Contains(footer, resumeOpened) || !strings.Contains(screen, ask) {
+		test.Errorf("a click on the footer with the form open shows\n%s\nwant %q still shown and the form asking %q", screen, resumeOpened, ask)
+	}
+}
+
+// The window the experience tab stands in, on the footer
+const experienceTab = "2:experience"
+
+// The salary is chosen through its currency, Tab going from the brackets to the currencies, or skipped whole: Skip
+// forgets the bracket and the currency chosen.
+func TestTheSalaryIsChosenThroughItsCurrencyOrSkippedWhole(test *testing.T) {
+	offer := fixtureFrame(test).Form.Offer
+	cases := []struct {
+		name     string
+		keys     []string
+		salary   string
+		currency string
+	}{
+		{name: "a bracket, Tab, a currency, Next", keys: []string{"j", "tab", "j", "enter"}, salary: strconv.Itoa(offer.Brackets[0].Low), currency: offer.Currencies[0]},
+		{name: "a bracket and a currency, then Skip", keys: []string{"j", "tab", "j", "tab", "enter"}, salary: "", currency: ""},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}
+			salaryAsked := pressed(test, typed(test, writer(test, letters), writtenMail), "enter", "tab", "enter", "j", "enter")
+			sentBy(test, typed(test, pressed(test, salaryAsked, testCase.keys...), messageOpens), sendKey)
+			if got := letters.received; len(got) != 1 || got[0].fields.Salary != testCase.salary || got[0].fields.Currency != testCase.currency {
+				test.Errorf("after %v on the salary the letter handed over %+v, want the salary %q in %q", testCase.keys, got, testCase.salary, testCase.currency)
+			}
+		})
+	}
+}
+
+// A line asked again by Shift+Tab and Enter, Next goes back to where the reader had got to.
+func TestALineAskedAgainGoesBackToWhereTheReaderHadGotTo(test *testing.T) {
+	aboutAsked := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), writtenMail), "enter", "tab", "enter")
+	screen := screenOf(test, pressed(test, aboutAsked, "shift+tab", "shift+tab", "enter", "enter"))
+	if ask := askOf(test, letter.FieldAbout); !strings.Contains(screen, ask) {
+		test.Errorf("Next on the mail asked again shows\n%s\nwant the form asking %q", screen, ask)
+	}
+}
+
+// What came of an older sending never lands on the form that sends again: it waits for its own, and the older answer
+// reaches the command line once the form closes.
+func TestAnAnswerToAnOlderSendingReachesTheCommandLine(test *testing.T) {
+	frame := fixtureFrame(test)
+	letters := &fakeLetters{outcome: nil, received: nil}
+	model, olderSending := sendingBy(test, toMessage(test, writer(test, letters)), sendKey)
+	model, newerSending := sendingBy(test, toMessage(test, commanded(test, pressed(test, model, "esc"), hireCommand)), sendKey)
+	sent, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
+	letters.outcome = letter.Sent{Letter: sent}
+	newer := newerSending()
+	letters.outcome = letter.NotSent{Reason: letter.TooMany}
+	model = updated(test, model, olderSending(), newer)
+	if shown, want := windowText(test, screenOf(test, model)), frame.Words.FormSent.Fill(writtenMail); !strings.Contains(shown, want) {
+		test.Errorf("the form after an older answer and its own shows %q, want %q", shown, want)
+	}
+	if line, want := commandLineOf(screenOf(test, pressed(test, model, "esc"))), document.PlainText(notSentWords(frame.Form, letter.TooMany)); line != want {
+		test.Errorf("the command line once the form closed = %q, want the older answer, %q", line, want)
+	}
+}
+
+// The caret reaches a typo anywhere in what is typed: ← and → a letter, Home and End the line's ends, ↑ and ↓ the
+// message's rows; a letter goes in at the caret, Delete takes the one after it.
+func TestTheCaretReachesATypoAnywhere(test *testing.T) {
+	cases := []struct {
+		name    string
+		edit    func(*testing.T, Model) Model
+		message string
+	}{
+		{name: "← and a letter", edit: func(test *testing.T, model Model) Model {
+			return typed(test, pressed(test, typed(test, model, "Hllo"), "left", "left", "left"), "e")
+		}, message: "Hello"},
+		{name: "Home and Delete", edit: func(test *testing.T, model Model) Model {
+			return pressed(test, typed(test, model, "xHello"), "home", "delete")
+		}, message: "Hello"},
+		{name: "End after ←", edit: func(test *testing.T, model Model) Model {
+			return typed(test, pressed(test, typed(test, model, "Hell"), "left", "left", "end"), "o")
+		}, message: "Hello"},
+		{name: "↑ to the line above", edit: func(test *testing.T, model Model) Model {
+			return typed(test, pressed(test, typed(test, pressed(test, typed(test, model, "one"), "enter"), "two"), "up"), "!")
+		}, message: "one!" + lineEnd + "two"},
+		{name: "↓ back", edit: func(test *testing.T, model Model) Model {
+			return typed(test, pressed(test, typed(test, pressed(test, typed(test, model, "one"), "enter"), "two"), "up", "down"), "!")
+		}, message: "one" + lineEnd + "two!"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}
+			sentBy(test, testCase.edit(test, messageAsked(test, writer(test, letters))), sendKey)
+			if got := letters.received; len(got) != 1 || got[0].fields.Message != testCase.message {
+				test.Errorf("after %s the letter handed over %+v, want the message %q", testCase.name, got, testCase.message)
+			}
+		})
+	}
+}
+
+// The caret reaches a typo in a line: Home, → and a letter mend the mail.
+func TestTheCaretReachesATypoInALine(test *testing.T) {
+	letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}
+	mended := pressed(test, typed(test, pressed(test, typed(test, writer(test, letters), "rader@example.test"), "home", "right"), "e"), "enter", "tab", "enter", "tab", "enter")
+	sentBy(test, typed(test, mended, messageOpens), sendKey)
+	if got := letters.received; len(got) != 1 || got[0].fields.Mail != writtenMail {
+		test.Errorf("the mail mended handed over %+v, want %q", got, writtenMail)
 	}
 }

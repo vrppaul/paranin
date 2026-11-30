@@ -1,10 +1,7 @@
 package tui
 
 import (
-	"unicode/utf8"
-
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // The most code points the line typed after a slash or a colon holds: far past any place, command or search here,
@@ -72,8 +69,8 @@ const (
 
 // key is the search line after a key, and what the key did to it.
 func (typing searchMode) key(key tea.KeyPressMsg) (searchMode, lineEdit) {
-	typed, edit := edited(typing.typed, key)
-	typing.typed = typed
+	typed, edit := typedAtEnd(typing.typed).edited(key, typedLimit)
+	typing.typed = typed.text
 	return typing, edit
 }
 
@@ -86,11 +83,11 @@ func (typing commandMode) key(key tea.KeyPressMsg, offered offers) (commandMode,
 	case backwardTabKey:
 		return typing.completed(backwardStep, offered.menuRows), lineChanged
 	}
-	typed, edit := edited(typing.typed, key)
+	typed, edit := typedAtEnd(typing.typed).edited(key, typedLimit)
 	if edit != lineChanged {
 		return typing, edit
 	}
-	return commandMode{typed: typed, completion: completionsOf(typed, offered)}, edit
+	return commandMode{typed: typed.text, completion: completionsOf(typed.text, offered)}, edit
 }
 
 // openedCommandLine is the command line as a colon opens it, empty; Tab goes round the places offered before anything
@@ -116,36 +113,4 @@ func (typing commandMode) completed(step, menuRows int) commandMode {
 		typing.typed = listed[next].written
 	}
 	return typing
-}
-
-// edited is the line the reader types after a key, and what the key did to it: Enter enters it; a letter a terminal
-// shows as it is adds itself, up to the line's limit, a backspace takes the last letter back, whole as the terminal
-// shows it, and Esc, Ctrl+C, as in Neovim, or a backspace on nothing leaves the line. Anything else, a control
-// character among it, is passed over, so it never reaches the screen.
-func edited(typing string, key tea.KeyPressMsg) (string, lineEdit) {
-	switch key.String() {
-	case enterKey:
-		return typing, lineEntered
-	case escapeKey, interruptKey:
-		return typing, lineLeft
-	case backspaceKey:
-		if typing == "" {
-			return typing, lineLeft
-		}
-		return withoutLastLetter(typing), lineChanged
-	}
-	if !printable(key.Text) || utf8.RuneCountInString(typing)+utf8.RuneCountInString(key.Text) > typedLimit {
-		return typing, lineKept
-	}
-	return typing + key.Text, lineChanged
-}
-
-// withoutLastLetter is a text with its last letter, a grapheme cluster of one code point or more, taken off.
-func withoutLastLetter(text string) string {
-	lastStart := 0
-	for rest := text; rest != ""; {
-		letter, _ := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
-		lastStart, rest = len(text)-len(rest), rest[len(letter):]
-	}
-	return text[:lastStart]
 }

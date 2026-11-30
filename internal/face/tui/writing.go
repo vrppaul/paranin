@@ -13,8 +13,9 @@ import (
 // The command that opens the form, as the page's primary button does (DESIGN.md, The TUI)
 const hireCommand = "hire"
 
-// letterAnswered is what came of a letter the form sent.
+// letterAnswered is what came of a letter the form sent, by the number of its sending.
 type letterAnswered struct {
+	sending int
 	outcome letter.Outcome
 }
 
@@ -25,21 +26,30 @@ func (model Model) formOpened() Model {
 	return model.withForm(openedForm(&frame))
 }
 
-// withForm is the model showing the form as it stands, its window laid out and painted for the screen, where the
-// screen shows it whole; where it does not, the form closed and the command line saying there is no room, as Neovim
-// says it of a window, so no mode stays open unseen.
+// withForm is the model writing in the form as it stands, its window laid out and painted for the screen. Where the
+// screen does not show the window whole the form stays open all the same, its draft kept (formLine).
 func (model Model) withForm(form letterForm) Model {
-	window := model.screen.formWindow(form, model.held.site)
-	if !model.screen.shows(window.window) {
-		model.mode, model.said = backToNormal(), commandMessage{text: notEnoughRoom, failed: true}
-		return model
-	}
-	model.mode = formMode{form: form, window: window}
+	model.mode = formMode{form: form, window: model.screen.formWindow(form, model.held.site)}
 	return model
 }
 
+// formLine is the command line while the form is open: what the last key said, under the form's window; where the
+// screen has no room for the window, that there is none, as Neovim says it of a window, until a screen has the room.
+func (model Model) formLine(window paintedForm) commandLine {
+	if !model.screen.shows(window.window) {
+		return model.screen.saidLine(commandMessage{text: notEnoughRoom, failed: true})
+	}
+	return model.screen.saidLine(model.said)
+}
+
+// keyInForm is the model after a key in the form, its message's lines broken as its window breaks them on the screen.
+func (model Model) keyInForm(typing formMode, key tea.KeyPressMsg) (Model, tea.Cmd) {
+	return model.formAfter(typing.form.key(key, messageInside(model.screen.formTextWidth())))
+}
+
 // formAfter is the model after a key or a paste in the form, as it left the form: nothing done, the form drawn again
-// as it changed, closed with what was written in it, or drawn busy while its letter goes.
+// as it changed, closed with what was written in it, or drawn busy while its letter goes, numbered as the session's
+// latest sending.
 func (model Model) formAfter(form letterForm, outcome formOutcome) (Model, tea.Cmd) {
 	switch outcome {
 	case formKept:
@@ -48,7 +58,9 @@ func (model Model) formAfter(form letterForm, outcome formOutcome) (Model, tea.C
 	case formChanged:
 		return model.withForm(form), nil
 	case formSend:
-		return model.withForm(form), model.sending(form.fields, form.frame.Form.Offer)
+		model.sendings++
+		form.sending = model.sendings
+		return model.withForm(form), model.sent(form)
 	}
 	return model, nil
 }
@@ -62,23 +74,23 @@ func (model Model) pasted(text string) (Model, tea.Cmd) {
 	return model.formAfter(typing.form.pasted(text))
 }
 
-// sending sends a letter to where the session's letters go, from its client, and answers with what came of it. It
-// runs to its end whatever becomes of the session, as a letter posted from the page does once it has gone: a reader
-// who closes the form or the terminal after Send has still sent it.
-func (model Model) sending(fields letter.Fields, offer letter.Offer) tea.Cmd {
-	letters, client := model.letters, model.client
+// sent sends the form's letter to where the session's letters go, from its client, and answers with what came of it,
+// by the sending's number. It runs to its end whatever becomes of the session, as a letter posted from the page does
+// once it has gone: a reader who closes the form or the terminal after Send has still sent it.
+func (model Model) sent(form letterForm) tea.Cmd {
+	letters, client, fields, offer, sending := model.letters, model.client, form.fields, form.frame.Form.Offer, form.sending
 	return func() tea.Msg {
-		return letterAnswered{outcome: letters.Receive(context.Background(), fields, offer, client)}
+		return letterAnswered{sending: sending, outcome: letters.Receive(context.Background(), fields, offer, client)}
 	}
 }
 
-// answered is the model as what came of a letter leaves it: the form that sent it shows it, where it is still open
-// and waiting; where it was closed, the command line says it.
-func (model Model) answered(outcome letter.Outcome) Model {
-	if typing, writing := model.mode.(formMode); writing && typing.form.stage == formSending {
-		return model.withForm(typing.form.answered(outcome))
+// answered is the model as what came of a letter leaves it: the form that sent it shows it, where it is open and waits
+// for that sending; anywhere else, a form closed or one sending again, the command line says it.
+func (model Model) answered(answer letterAnswered) Model {
+	if typing, writing := model.mode.(formMode); writing && typing.form.stage == formSending && typing.form.sending == answer.sending {
+		return model.withForm(typing.form.answered(answer.outcome))
 	}
-	model.said = saidOf(outcome, model.sessionFrame())
+	model.said = saidOf(answer.outcome, model.sessionFrame())
 	return model
 }
 
@@ -102,9 +114,9 @@ func saidOf(outcome letter.Outcome, frame compose.Frame) commandMessage {
 }
 
 // formCursor is the terminal's cursor where the reader types in the form's window, as the window stands on the
-// screen; none where they type nowhere.
+// screen; none where they type nowhere, or the screen does not show the window.
 func (screen screen) formCursor(window paintedForm) *tea.Cursor {
-	if !window.typing {
+	if !window.typing || !screen.shows(window.window) {
 		return nil
 	}
 	corner := screen.windowCorner(window.window)

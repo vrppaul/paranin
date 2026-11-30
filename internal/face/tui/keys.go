@@ -35,6 +35,7 @@ const (
 	escapeKey        = "esc"
 	enterKey         = "enter"
 	backspaceKey     = "backspace"
+	deleteKey        = "delete"
 	// sendKey sends the letter from the form's message, as Ctrl+D ends a letter in mail(1), since a terminal tells no
 	// Ctrl+Enter from Enter
 	sendKey = "ctrl+d"
@@ -96,7 +97,7 @@ func (model Model) pressed(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case keysMode:
 		return model.keyInWindow(key.String())
 	case formMode:
-		return model.formAfter(typing.form.key(key))
+		return model.keyInForm(typing, key)
 	case normalMode:
 		return model.normalKey(typing, key.String())
 	}

@@ -440,7 +440,7 @@ func (paint paint) style(piece matchedRun, faded color.Color, named, pointed boo
 		style = style.Foreground(faded)
 	}
 	if pointed && piece.isLink() {
-		style = paint.underlined(style)
+		style = paint.underlined(style, piece.kind)
 	}
 	if pointed {
 		style = paint.onPanel(style)

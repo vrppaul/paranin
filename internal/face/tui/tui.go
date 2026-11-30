@@ -84,9 +84,11 @@ type Model struct {
 	screen  screen
 	mode    mode
 	said    commandMessage
-	// letters is where a letter written in the form goes, and client the address it comes from
-	letters LetterTaker
-	client  netip.Addr
+	// letters is where a letter written in the form goes, client the address it comes from, and sendings how many
+	// letters the session has sent, which numbers each sending
+	letters  LetterTaker
+	client   netip.Addr
+	sendings int
 }
 
 // LetterTaker reads a letter written in the form against the offer and takes it from the client it came from, saying
@@ -117,13 +119,14 @@ func New(held *Holdings, session Session) Model {
 		width, height = assumedWidth, assumedHeight
 	}
 	model := Model{
-		held:    held,
-		reading: openingReading(session.Today),
-		screen:  openingScreen(width, height),
-		mode:    backToNormal(),
-		said:    commandMessage{text: "", failed: false},
-		letters: session.Letters,
-		client:  session.Client,
+		held:     held,
+		reading:  openingReading(session.Today),
+		screen:   openingScreen(width, height),
+		mode:     backToNormal(),
+		said:     commandMessage{text: "", failed: false},
+		letters:  session.Letters,
+		client:   session.Client,
+		sendings: 0,
 	}
 	return model.reached(session.ReachedBy)
 }
@@ -154,7 +157,7 @@ func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		return model.wheeled(tea.Mouse(typed))
 	case letterAnswered:
-		return model.answered(typed.outcome), nil
+		return model.answered(typed), nil
 	}
 	return model, nil
 }

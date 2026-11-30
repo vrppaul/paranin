@@ -1123,6 +1123,9 @@ func keyPress(test *testing.T, name string) tea.KeyPressMsg {
 		"down":      {Code: tea.KeyDown},
 		"ctrl+c":    {Code: 'c', Mod: tea.ModCtrl},
 		"ctrl+d":    {Code: 'd', Mod: tea.ModCtrl},
+		"delete":    {Code: tea.KeyDelete},
+		"home":      {Code: tea.KeyHome},
+		"end":       {Code: tea.KeyEnd},
 	}
 	key, known := keys[name]
 	if !known || key.String() != name {

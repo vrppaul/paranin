@@ -29,11 +29,21 @@ const (
 	windowFrameRows = windowHeadRows + 1
 )
 
-// The rows of lines the message's box shows inside its frame: a few in sight before it grows (DESIGN.md, Form), where
-// the screen has the room; one at least, where it has not
+// The rows of a list an answer shows, its choices or the lines of its message's box: a few of the message's at least
+// before the box grows (DESIGN.md, Form), where the screen has the room; one, the keys' or the caret's, where it has
+// not, the rest of the list scrolling past it
 const (
-	messageRowsAsked   = 3
-	messageRowsAtLeast = 1
+	messageRowsAsked = 3
+	listRowsAtLeast  = 1
+)
+
+// The rows an answer takes beside its list: a line typed; the currencies' row under the salary's brackets; the message
+// box's top edge, over its lines, and with its bottom edge both its edges
+const (
+	lineAnswerRows  = 1
+	currencyRows    = 1
+	messageBoxTop   = 1
+	messageBoxEdges = messageBoxTop + 1
 )
 
 // A Radio as dialog(1)'s radiolist writes it (DESIGN.md, Field, Choice, Checkbox and Radio): its brackets, and between
@@ -99,38 +109,70 @@ type paintedForm struct {
 	typing bool
 }
 
-// formWindow lays out and paints the form's window for the screen as it is: as wide as the measure where the screen
-// has room, its rows no more than the screen leaves it over the footer.
+// formTextWidth is how wide the form's words run in its window on the screen: the measure, where the screen is as wide.
+func (screen screen) formTextWidth() int {
+	return min(formMeasure, screen.frame.width-sides*(textWidth(frameDown)+formPadding))
+}
+
+// formWindow lays out and paints the form's window for the screen as it is, once: its words as wide as formTextWidth,
+// its rows no more than the screen leaves it over the footer, where it can.
 func (screen screen) formWindow(form letterForm, site routes.Site) paintedForm {
-	inner := min(formMeasure+sides*formPadding, screen.frame.width-sides*textWidth(frameDown))
-	laying := layout{site: site, siteFrame: *form.frame, width: inner - sides*formPadding, pageRows: screen.frame.rows, today: time.Time{}, unfolded: nil}
+	width := screen.formTextWidth()
+	laying := layout{site: site, siteFrame: *form.frame, width: width, pageRows: screen.frame.rows, today: time.Time{}, unfolded: nil}
 	room := screen.frame.height - screen.frame.above - footerRows - windowFrameRows
-	return screen.paint.formWindow(form.laidOut(laying, room), form.frame.Words.ContactTitle, inner)
+	return screen.paint.formWindow(form.laidOut(laying, room), form.frame.Words.ContactTitle, width+sides*formPadding)
 }
 
-// laidOut is the form laid out within a number of rows, its message's box showing as many rows of what is typed in it
-// as they leave it room for, a few at least where they have the room, one where they have not.
+// laidOut is the form laid out as a program in a terminal asks (DESIGN.md, Form), within a number of rows where it
+// can: the command it runs; once sent, every question as its line and what happened; while it asks, the lines of the
+// questions passed, the question asked, why the letter was not sent where it was not, and its foot, the answer's list
+// showing as many of its rows as the others leave it, one at least.
 func (form letterForm) laidOut(laying layout, room int) laidForm {
-	least := form.laidWith(laying, messageRowsAtLeast)
-	wanted := max(len(wrappedRows(form.fields.Message, messageInside(laying.width))), messageRowsAsked)
-	return form.laidWith(laying, min(wanted, messageRowsAtLeast+max(room-len(least.lines), 0)))
+	command := line{gapRun(0), plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth), plainRun(form.frame.Form.Program, kindText), gapRun(spaceWidth)}
+	opened := unmarked([]line{append(command, laying.mailLine(form.frame.Form.To)...)})
+	if form.stage == formSent {
+		return opened.followedBy(form.letterLines(laying, form.frame.Form.Lines(form.sent))).followedBy(form.sentSaid(laying))
+	}
+	question := form.question(form.asked)
+	lines, head, problems := form.letterLines(laying, form.lines()), form.askedHead(laying, question), form.problemLines(laying, question)
+	notSent := unmarked(nil)
+	if form.notSent.shown {
+		notSent = unmarked(laying.fill(laying.words(notSentWords(form.frame.Form, form.notSent.reason), kindError), 0))
+	}
+	foot := form.foot(laying)
+	answerRows, listRows := answerExtent(question, form.fields.Message, messageInside(laying.width))
+	others := stackedRows(len(opened.lines), len(lines.lines), len(head)+answerRows+len(problems), len(notSent.lines), len(foot.lines))
+	answer := form.answerLines(laying, question, max(min(listRows, room-others), listRowsAtLeast)).under(head)
+	answer.lines = append(answer.lines, problems...)
+	return opened.followedBy(lines).followedBy(answer).followedBy(notSent).followedBy(foot)
 }
 
-// laidWith is the form laid out as a program in a terminal asks (DESIGN.md, Form), its message's box showing so many
-// rows: the command it runs, then, while it asks, the lines of the questions passed, the question asked, why the letter
-// was not sent where it was not, and its foot; once sent, every question as its line and what happened.
-func (form letterForm) laidWith(laying layout, boxRows int) laidForm {
-	command := line{gapRun(0), plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth), plainRun(form.frame.Form.Program, kindText), gapRun(spaceWidth)}
-	command = append(command, laying.mailLine(form.frame.Form.To)...)
-	laid := unmarked([]line{command})
-	if form.stage == formSent {
-		return laid.followedBy(form.letterLines(laying, form.frame.Form.Lines(form.sent))).followedBy(form.sentSaid(laying))
+// stackedRows is how many rows parts of so many rows take stacked, a blank row between each two that hold any.
+func stackedRows(parts ...int) int {
+	rows, holding := 0, 0
+	for _, part := range parts {
+		if part > 0 {
+			rows, holding = rows+part, holding+1
+		}
 	}
-	laid = laid.followedBy(form.letterLines(laying, form.lines())).followedBy(form.askedPart(laying, boxRows))
-	if form.notSent.shown {
-		laid = laid.followedBy(unmarked(laying.fill(laying.words(notSentWords(form.frame.Form, form.notSent.reason), kindError), 0)))
+	return rows + max(holding-1, 0)*blockGap
+}
+
+// answerExtent is how many rows an answer takes beside its list, and how many rows its list would show whole: a line
+// typed, none; the choices; the salary's brackets, its currencies' row beside; the message's lines as its box breaks
+// them at a width, a few at least.
+func answerExtent(question compose.Question, message string, messageWidth int) (answerRows, listRows int) {
+	switch answer := question.Answer.(type) {
+	case compose.LineAnswer:
+		return lineAnswerRows, 0
+	case compose.ChoiceAnswer:
+		return 0, len(answer.Choices)
+	case compose.SalaryAnswer:
+		return currencyRows, len(answer.Brackets)
+	case compose.MessageAnswer:
+		return messageBoxEdges, max(len(wrappedRows(message, messageWidth)), messageRowsAsked)
 	}
-	return laid.followedBy(form.foot(laying))
+	return 0, 0
 }
 
 // letterLines are questions answered as a letter's header writes them (DESIGN.md, Form): ✓, its label in a column
@@ -158,65 +200,77 @@ func (form letterForm) letterLines(laying layout, lines []compose.Line) laidForm
 	return laid
 }
 
-// askedPart is the question asked (DESIGN.md, Form): ? and the question bold, `optional` after it where a letter may
-// lack its field, its hint under it, then its answer as it is answered, and the words of each problem said of it.
-func (form letterForm) askedPart(laying layout, boxRows int) laidForm {
-	question := form.question(form.asked)
+// askedHead is the question asked (DESIGN.md, Form): ? and the question bold, `optional` after it where a letter may
+// lack its field, and its hint under it.
+func (form letterForm) askedHead(laying layout, question compose.Question) []line {
 	asked := textWords(question.Ask, kindStrong)
 	if !letter.IsRequired(question.Field) {
 		asked = append(asked, textWords(form.frame.Words.FormOptional, kindFaint)...)
 	}
-	head := slices.Concat(laying.continued(line{gapRun(0), plainRun(look.AskedMark+space, kindAskedMark)}, asked, 0), laying.fill(textWords(question.Hint, kindMuted), 0))
+	return slices.Concat(laying.continued(line{gapRun(0), plainRun(look.AskedMark+space, kindAskedMark)}, asked, 0), laying.fill(textWords(question.Hint, kindMuted), 0))
+}
+
+// problemLines are the words of each problem said of the question asked.
+func (form letterForm) problemLines(laying layout, question compose.Question) []line {
 	problems := []line{}
 	for _, worded := range question.Problems {
 		if slices.Contains(form.problems, worded.Problem) {
 			problems = append(problems, laying.fill(textWords(worded.Words, kindError), 0)...)
 		}
 	}
-	answer := form.answerLines(laying, question, boxRows).under(head)
-	answer.lines = append(answer.lines, problems...)
-	return answer
+	return problems
 }
 
-// answerLines are the answer to a question as it is answered: a line typed after its mark, the end of it in sight;
-// Radio; the salary's brackets as Radio and its currencies in a row under them; or the message in a box.
-func (form letterForm) answerLines(laying layout, question compose.Question, boxRows int) laidForm {
+// answerLines are the answer to a question as it is answered, its list showing so many rows: a line typed after its
+// mark, the caret in sight; Radio; the salary's brackets as Radio and its currencies in a row under them; or the
+// message in a box.
+func (form letterForm) answerLines(laying layout, question compose.Question, listRows int) laidForm {
 	focused := form.focus == formStop(answerStop{})
 	switch answer := question.Answer.(type) {
 	case compose.LineAnswer:
 		mark := plainRun(look.TypedMark+space, kindAskedMark)
-		shown, shownWidth := shownTyping(form.fields.ValueOf(question.Field), laying.width-textWidth(mark.text)-cursorWidth)
+		shown, caretColumn := shownAround(form.fields.ValueOf(question.Field), form.caret, laying.width-textWidth(mark.text)-cursorWidth)
 		laid := unmarked([]line{{gapRun(0), mark, plainRun(shown, kindText)}})
-		laid.caret, laid.typing = spot{line: 0, column: textWidth(mark.text) + shownWidth}, focused
+		laid.caret, laid.typing = spot{line: 0, column: textWidth(mark.text) + caretColumn}, focused
 		return laid
 	case compose.ChoiceAnswer:
-		return form.radios(answer.Choices, question.Field, focused)
+		return form.radios(answer.Choices, question.Field, focused, listRows)
 	case compose.SalaryAnswer:
-		brackets := form.radios(answer.Brackets, question.Field, focused)
-		currencies := form.currencyRow(answer.Currency, form.focus == formStop(currencyStop{}))
-		return brackets.joinedWith(currencies)
+		brackets := form.radios(answer.Brackets, question.Field, focused, listRows)
+		return brackets.joinedWith(form.currencyRow(answer.Currency, form.focus == formStop(currencyStop{})))
 	case compose.MessageAnswer:
-		return messageBox(form.fields.Message, laying.width, boxRows, focused)
+		return messageBox(form.typing(), laying.width, listRows, focused)
 	}
 	return unmarked(nil)
 }
 
-// radios are choices as Radio, a row each, the one chosen starred; its label marked where the keys stand on it.
-func (form letterForm) radios(choices []compose.Choice, field letter.Field, focused bool) laidForm {
+// radios are choices as Radio, a row each, the one chosen starred, as many rows as a list shows: those round the row
+// the keys stand on, the one chosen or, where none is, the first. Its label is marked where the keys are on the
+// answer.
+func (form letterForm) radios(choices []compose.Choice, field letter.Field, focused bool, listRows int) laidForm {
+	standing := max(slices.IndexFunc(choices, func(choice compose.Choice) bool { return choice.Value == form.fields.ValueOf(field) }), 0)
+	first := firstShown(standing, listRows, len(choices))
 	laid := unmarked(nil)
-	for index, choice := range choices {
-		chosen := choice.Value == form.fields.ValueOf(field)
-		laid.lines = append(laid.lines, append(line{gapRun(0)}, radioRuns(choice.Label, chosen)...))
-		if chosen && focused {
+	for index, choice := range choices[first:min(first+listRows, len(choices))] {
+		laid.lines = append(laid.lines, append(line{gapRun(0)}, radioRuns(choice.Label, choice.Value == form.fields.ValueOf(field))...))
+		if focused && first+index == standing {
 			laid.focus = groundRow{line: index, columns: columnSpan{start: radioWidth(), end: radioWidth() + textWidth(choice.Label)}}
 		}
 	}
 	return laid
 }
 
+// firstShown is the first row a list of some rows shows when it shows so many, the row it must keep in sight at the
+// last it shows, or nearer its top.
+func firstShown(kept, shown, rows int) int {
+	return min(max(kept-shown+1, 0), max(rows-shown, 0))
+}
+
 // currencyRow is the salary's currencies as Radio in a row (DESIGN.md, Form), after the word before them, each a
-// control's gap from the one before; the one chosen marked where the keys stand on the currency.
+// control's gap from the one before; where the keys stand on the currency, the one chosen marked, or the first where
+// none is.
 func (form letterForm) currencyRow(currency compose.SalaryCurrency, focused bool) laidForm {
+	standing := max(slices.IndexFunc(currency.Choices, func(choice compose.Choice) bool { return choice.Value == form.fields.Currency }), 0)
 	row := line{gapRun(0), plainRun(currency.Label, kindMuted)}
 	laid := unmarked(nil)
 	for index, choice := range currency.Choices {
@@ -225,12 +279,11 @@ func (form letterForm) currencyRow(currency compose.SalaryCurrency, focused bool
 			gap = spaceWidth
 		}
 		row = append(row, gapRun(gap))
-		chosen := choice.Value == form.fields.Currency
-		if chosen && focused {
+		if focused && index == standing {
 			start := runsWidth(row) + radioWidth()
 			laid.focus = groundRow{line: 0, columns: columnSpan{start: start, end: start + textWidth(choice.Label)}}
 		}
-		row = append(row, radioRuns(choice.Label, chosen)...)
+		row = append(row, radioRuns(choice.Label, choice.Value == form.fields.Currency)...)
 	}
 	laid.lines = []line{row}
 	return laid
@@ -250,18 +303,19 @@ func radioWidth() int {
 	return textWidth(radioOpening+radioBlank+radioClosing) + spaceWidth
 }
 
-// messageBox is the message in a quiet frame as wide as the form's words (DESIGN.md, The TUI): the last rows of its
-// lines a box of so many rows shows, as a terminal breaks them, the reader typing after them.
-func messageBox(message string, width, boxRows int, focused bool) laidForm {
+// messageBox is the message in a quiet frame as wide as the form's words (DESIGN.md, The TUI): so many rows of its
+// lines as the box breaks them, those round the caret's, the caret in its row where the reader types.
+func messageBox(typing typedLine, width, boxRows int, focused bool) laidForm {
 	inside := messageInside(width)
-	rows := wrappedRows(message, inside)
-	shown := rows[max(len(rows)-boxRows, 0):]
+	rows := wrappedRows(typing.text, inside)
+	caretRow := rowOf(rows, typing.caret)
+	first := firstShown(caretRow, boxRows, len(rows))
 	edge := strings.Repeat(frameAcross, max(width-sides*textWidth(frameDown), 0))
 	laid := unmarked([]line{{gapRun(0), plainRun(frameTopLeft+edge+frameTopRight, kindQuietLine)}})
-	for row := range boxRows {
+	for row := first; row < first+boxRows; row++ {
 		text := ""
-		if row < len(shown) {
-			text = shown[row]
+		if row < len(rows) {
+			text = typing.text[rows[row].start:rows[row].end]
 		}
 		laid.lines = append(laid.lines, line{
 			gapRun(0), plainRun(frameDown, kindQuietLine), gapRun(formPadding), plainRun(padded(text, inside), kindText), gapRun(formPadding),
@@ -269,8 +323,8 @@ func messageBox(message string, width, boxRows int, focused bool) laidForm {
 		})
 	}
 	laid.lines = append(laid.lines, line{gapRun(0), plainRun(frameBottomLeft+edge+frameBottomRight, kindQuietLine)})
-	laid.caret = spot{line: len(shown), column: textWidth(frameDown) + formPadding + textWidth(shown[len(shown)-1])}
-	laid.typing = focused
+	column := textWidth(frameDown) + formPadding + textWidth(typing.text[rows[caretRow].start:typing.caret])
+	laid.caret, laid.typing = spot{line: messageBoxTop + caretRow - first, column: column}, focused
 	return laid
 }
 
@@ -279,37 +333,86 @@ func messageInside(width int) int {
 	return max(width-sides*(textWidth(frameDown)+formPadding), cursorWidth)
 }
 
+// textRow is a row a box shows of a text's line: the bytes of the text from its start to its end, and whether the line
+// goes on in the next row, the box having broken it there.
+type textRow struct {
+	start  int
+	end    int
+	broken bool
+}
+
 // wrappedRows are a text's lines as a box of a width shows them, each broken where it reaches the box's edge, after its
 // last space there, as an editor wraps a line, its spaces kept; the last has room after it for the cursor, on a row of
 // its own where the last line fills its row.
-func wrappedRows(text string, width int) []string {
-	rows := []string{}
+func wrappedRows(text string, width int) []textRow {
+	rows, start := []textRow{}, 0
 	for paragraph := range strings.SplitSeq(text, lineEnd) {
-		rows = append(rows, brokenRows(paragraph, width)...)
+		rows = append(rows, brokenRows(text, start, start+len(paragraph), width)...)
+		start += len(paragraph) + len(lineEnd)
 	}
-	if textWidth(rows[len(rows)-1]) >= width {
-		rows = append(rows, "")
+	if last := rows[len(rows)-1]; textWidth(text[last.start:last.end]) >= width {
+		rows[len(rows)-1].broken = true
+		rows = append(rows, textRow{start: last.end, end: last.end, broken: false})
 	}
 	return rows
 }
 
-// brokenRows are a line broken into rows of a width: after the last space of a row that runs past it, or where it ends
-// in a word as wide as the row; a letter whole on the row it starts on; one empty row for an empty line.
-func brokenRows(paragraph string, width int) []string {
-	rows, row, used := []string{}, "", 0
-	for rest := paragraph; rest != ""; {
-		cluster, clusterWidth := ansi.FirstGraphemeCluster(rest, ansi.GraphemeWidth)
-		rest = rest[len(cluster):]
+// brokenRows are a line of a text, from a start to an end, broken into rows of a width: after the last space of a row
+// that runs past it, or where it ends in a word as wide as the row; a letter whole on the row it starts on; one empty
+// row for an empty line.
+func brokenRows(text string, start, end, width int) []textRow {
+	rows, rowStart, used := []textRow{}, start, 0
+	for at := start; at < end; {
+		cluster, clusterWidth := ansi.FirstGraphemeCluster(text[at:end], ansi.GraphemeWidth)
 		if used > 0 && used+clusterWidth > width {
-			kept, carried := row, ""
-			if cut := strings.LastIndex(row, space); cut >= 0 {
-				kept, carried = row[:cut+len(space)], row[cut+len(space):]
+			breakAt := at
+			if lastSpace := strings.LastIndex(text[rowStart:at], space); lastSpace >= 0 {
+				breakAt = rowStart + lastSpace + len(space)
 			}
-			rows, row, used = append(rows, kept), carried, textWidth(carried)
+			rows = append(rows, textRow{start: rowStart, end: breakAt, broken: true})
+			rowStart, used = breakAt, textWidth(text[breakAt:at])
 		}
-		row, used = row+cluster, used+clusterWidth
+		at, used = at+len(cluster), used+clusterWidth
 	}
-	return append(rows, row)
+	return append(rows, textRow{start: rowStart, end: end, broken: false})
+}
+
+// rowOf is the row a caret stands in: the last that starts at it or before, so a caret where a broken row ends stands
+// at the start of the next.
+func rowOf(rows []textRow, caret int) int {
+	found := 0
+	for index, row := range rows {
+		if row.start <= caret {
+			found = index
+		}
+	}
+	return found
+}
+
+// messageRowSteps are the keys that move the message's caret a row up or down, and the step each takes.
+func messageRowSteps() map[string]int {
+	return map[string]int{upArrow: backwardStep, downArrow: forwardStep}
+}
+
+// rowMoved is a message's caret moved a row up or down by a key, as its box breaks its lines at a width, to the
+// column it stood at, or the end of the row where it is shorter; and whether the key moves it.
+func rowMoved(typing typedLine, key string, width int) (typedLine, bool) {
+	step, isStep := messageRowSteps()[key]
+	rows := wrappedRows(typing.text, width)
+	at := rowOf(rows, typing.caret)
+	if !isStep || at+step < 0 || at+step >= len(rows) {
+		return typing, false
+	}
+	column, target := textWidth(typing.text[rows[at].start:typing.caret]), rows[at+step]
+	caret := target.start
+	for caret < target.end {
+		next := letterAfter(typing.text, caret)
+		if (target.broken && next >= target.end) || textWidth(typing.text[target.start:next]) > column {
+			break
+		}
+		caret = next
+	}
+	return typedLine{text: typing.text, caret: caret}, true
 }
 
 // foot is the form's foot, in one place on every question (DESIGN.md, Form): the privacy line, then the buttons at
@@ -385,7 +488,7 @@ func notSentWords(form compose.Form, reason letter.NotTaken) []document.Span {
 }
 
 // formWindow paints the form's window: its title, and how it closes, at the right; a rule; then its lines on the
-// panel's ground, a cell of air either side, the stop the keys stand on underlined in the accent.
+// panel's ground, a cell of air either side, the stop the keys stand on underlined.
 func (paint paint) formWindow(laid laidForm, title string, inner int) paintedForm {
 	rows := make([]string, 0, len(laid.lines))
 	for index, shown := range laid.lines {
@@ -414,7 +517,7 @@ func (paint paint) windowRow(shown line, inner int, focus columnSpan) string {
 		}
 		style := paint.kinds[piece.kind]
 		if focus.holds(used) {
-			style = paint.underlined(style)
+			style = paint.underlined(style, piece.kind)
 		}
 		style = paint.onPanel(style)
 		if piece.address != "" {
@@ -435,10 +538,10 @@ func (paint paint) onPanel(style lipgloss.Style) lipgloss.Style {
 	return style
 }
 
-// underlined is a look underlined as the keys mark what they stand on: in the accent, or in its words' own colour
-// where it stands on the accent, as the primary button does, which would hide an underline of its colour.
-func (paint paint) underlined(style lipgloss.Style) lipgloss.Style {
-	if style.GetBackground() == paint.pointedUnderline {
+// underlined is a kind's look underlined as the keys mark what they stand on: in the accent, or in its words' own
+// colour on the primary button, whose ground the accent is.
+func (paint paint) underlined(style lipgloss.Style, shown kind) lipgloss.Style {
+	if shown == kindButton {
 		return style.Underline(true)
 	}
 	return style.Underline(true).UnderlineColor(paint.pointedUnderline)

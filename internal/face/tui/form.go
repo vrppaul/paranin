@@ -3,7 +3,6 @@ package tui
 import (
 	"slices"
 	"strings"
-	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -67,39 +66,51 @@ type shownReason struct {
 // letterForm is the form a reader writes to the author in, asked one question at a time as the page's script asks it
 // (DESIGN.md, Form): the frame whose words and form it asks in, held by pointer as the session copies its model on
 // each key; the question asked and those the reader passed, each of which stands as its line; what the reader has
-// written; where the keys stand; the problems said and why a letter was not sent, where it was not; where the letter
-// stands; and the letter sent, once it is.
+// written, and where they type in the answer asked, where it is typed; where the keys stand; the problems said and why
+// a letter was not sent, where it was not; where the letter stands, the number of its sending while it goes, so an
+// answer to an older one is told apart; and the letter sent, once it is.
 type letterForm struct {
 	frame    *compose.Frame
 	asked    letter.Field
 	passed   []letter.Field
 	fields   letter.Fields
+	caret    int
 	focus    formStop
 	problems letter.Problems
 	notSent  shownReason
 	stage    formStage
+	sending  int
 	sent     letter.Letter
 }
 
 // openedForm is the form as it opens, in a frame's words: its first question asked, nothing written.
 func openedForm(frame *compose.Frame) letterForm {
-	return letterForm{
+	form := letterForm{
 		frame:    frame,
 		asked:    frame.Form.Questions[0].Field,
 		passed:   nil,
 		fields:   letter.Fields{Source: letter.SourceTerminal, Mail: "", Name: "", About: "", Salary: "", Currency: "", Message: ""},
+		caret:    0,
 		focus:    answerStop{},
 		problems: nil,
 		notSent:  shownReason{reason: letter.NotKept, shown: false},
 		stage:    formAsking,
+		sending:  0,
 		sent:     letter.Letter{},
 	}
+	return form.asking(form.asked)
+}
+
+// asking is the form asking a question, the keys on its answer and, where it is typed, the caret after what it holds.
+func (form letterForm) asking(field letter.Field) letterForm {
+	form.asked, form.focus, form.caret = field, answerStop{}, len(form.fields.ValueOf(field))
+	return form
 }
 
 // key is the form after a key, and what the key did (DESIGN.md, The TUI): Esc or Ctrl+C closes it, the draft with
 // it; while its letter goes nothing else does anything; once sent Enter closes it too; while it asks, the key does
-// what it does where the keys stand.
-func (form letterForm) key(key tea.KeyPressMsg) (letterForm, formOutcome) {
+// what it does where the keys stand. The message's lines break at a width, which ↑ and ↓ move across.
+func (form letterForm) key(key tea.KeyPressMsg, messageWidth int) (letterForm, formOutcome) {
 	pressed := key.String()
 	if pressed == escapeKey || pressed == interruptKey {
 		return form, formClosed
@@ -111,14 +122,14 @@ func (form letterForm) key(key tea.KeyPressMsg) (letterForm, formOutcome) {
 			return form, formClosed
 		}
 	case formAsking:
-		return form.askingKey(key)
+		return form.askingKey(key, messageWidth)
 	}
 	return form, formKept
 }
 
 // askingKey is the form after a key while it asks: Tab and Shift+Tab go round its stops; Enter presses the stop the
 // keys stand on; Ctrl+D in the message does what Next does, as mail(1) ends a letter; any other key answers.
-func (form letterForm) askingKey(key tea.KeyPressMsg) (letterForm, formOutcome) {
+func (form letterForm) askingKey(key tea.KeyPressMsg, messageWidth int) (letterForm, formOutcome) {
 	switch key.String() {
 	case tabKey:
 		return form.focusStepped(forwardStep), formChanged
@@ -134,7 +145,7 @@ func (form letterForm) askingKey(key tea.KeyPressMsg) (letterForm, formOutcome) 
 	}
 	switch form.focus.(type) {
 	case answerStop:
-		return form.answerKey(key)
+		return form.answerKey(key, messageWidth)
 	case currencyStop:
 		return form.chosenBy(key, letter.FieldCurrency, form.currencies())
 	case lineStop, skipStop, nextStop:
@@ -142,17 +153,17 @@ func (form letterForm) askingKey(key tea.KeyPressMsg) (letterForm, formOutcome) 
 	return form, formKept
 }
 
-// entered is the form after Enter: on a line its question asked again; in the message a new line; on Skip what Skip
-// does; anywhere else what Next does.
+// entered is the form after Enter: on a line its question asked again; in the message a new line at the caret; on
+// Skip what Skip does; anywhere else what Next does.
 func (form letterForm) entered() (letterForm, formOutcome) {
 	switch stop := form.focus.(type) {
 	case lineStop:
-		return form.askedAgain(stop.field), formChanged
+		return form.asking(stop.field), formChanged
 	case skipStop:
 		return form.skipped()
 	case answerStop:
 		if form.typesMessage() {
-			return form.typed(lineEnd)
+			return form.inserted(lineEnd)
 		}
 	case currencyStop, nextStop:
 	}
@@ -198,15 +209,7 @@ func (form letterForm) passedOn() (letterForm, formOutcome) {
 	if !slices.Contains(form.passed, form.asked) {
 		form.passed = append(slices.Clone(form.passed), form.asked)
 	}
-	form.asked, form.focus = onward, answerStop{}
-	return form, formChanged
-}
-
-// askedAgain is the form with a question it passed asked again, the keys on its answer; the next press goes back to
-// where the reader had got to.
-func (form letterForm) askedAgain(field letter.Field) letterForm {
-	form.asked, form.focus = field, answerStop{}
-	return form
+	return form.asking(onward), formChanged
 }
 
 // onward is the first question after the one asked that is asked and that the reader has not passed: the next, or,
@@ -222,13 +225,18 @@ func (form letterForm) onward() (letter.Field, bool) {
 	return form.asked, false
 }
 
-// answerKey is the form after a key on the answer to the question asked: a line typed or chosen, as it is answered.
-func (form letterForm) answerKey(key tea.KeyPressMsg) (letterForm, formOutcome) {
+// answerKey is the form after a key on the answer to the question asked: typed, as edited or its caret moved, or
+// chosen, as it is answered.
+func (form letterForm) answerKey(key tea.KeyPressMsg, messageWidth int) (letterForm, formOutcome) {
 	question := form.question(form.asked)
 	switch answer := question.Answer.(type) {
-	case compose.LineAnswer, compose.MessageAnswer:
-		typed, changed := typedInto(form.fields.ValueOf(question.Field), key, longestOf(question.Field))
-		return form.changedTo(question.Field, typed, changed)
+	case compose.LineAnswer:
+		return form.typedBy(key)
+	case compose.MessageAnswer:
+		if moved, isMove := rowMoved(form.typing(), key.String(), messageWidth); isMove {
+			return form.typedTo(moved, false), formChanged
+		}
+		return form.typedBy(key)
 	case compose.ChoiceAnswer:
 		return form.chosenBy(key, question.Field, answer.Choices)
 	case compose.SalaryAnswer:
@@ -237,23 +245,64 @@ func (form letterForm) answerKey(key tea.KeyPressMsg) (letterForm, formOutcome) 
 	return form, formKept
 }
 
-// typed is the form with a text added to the answer the keys stand on, as far as the field holds it.
-func (form letterForm) typed(text string) (letterForm, formOutcome) {
-	field := form.asked
-	written := form.fields.ValueOf(field)
-	if utf8.RuneCountInString(written)+utf8.RuneCountInString(text) > longestOf(field) {
-		return form, formKept
-	}
-	return form.changedTo(field, written+text, true)
+// typing is the answer asked as the reader types it: what it holds, and the caret.
+func (form letterForm) typing() typedLine {
+	return typedLine{text: form.fields.ValueOf(form.asked), caret: form.caret}
 }
 
-// pasted is the form with a text pasted into the line or the message the keys stand on, each letter a terminal shows as
-// it is kept, and the breaks between its lines in the message alone; nothing anywhere else.
+// typedBy is the form after a key in an answer typed: its caret moved, or the answer edited as far as its field holds
+// it.
+func (form letterForm) typedBy(key tea.KeyPressMsg) (letterForm, formOutcome) {
+	if moved, isMove := form.typing().moved(key); isMove {
+		return form.typedTo(moved, false), formChanged
+	}
+	longest, bounded := letter.Longest(form.asked)
+	if !bounded {
+		return form, formKept
+	}
+	edited, edit := form.typing().edited(key, longest)
+	if edit != lineChanged {
+		return form, formKept
+	}
+	return form.typedTo(edited, true), formChanged
+}
+
+// inserted is the form with a text in at the caret of the answer typed, as far as its field holds it.
+func (form letterForm) inserted(text string) (letterForm, formOutcome) {
+	longest, bounded := letter.Longest(form.asked)
+	if !bounded {
+		return form, formKept
+	}
+	typed, fits := form.typing().inserted(text, longest)
+	if !fits {
+		return form, formKept
+	}
+	return form.typedTo(typed, true), formChanged
+}
+
+// typedTo is the form with the answer typed as a line holds it, caret and all; where its text changed, what was wrong
+// with the field said no more.
+func (form letterForm) typedTo(typed typedLine, changed bool) letterForm {
+	form.caret = typed.caret
+	if changed {
+		form = form.changedTo(form.asked, typed.text)
+	}
+	return form
+}
+
+// The breaks a pasted text may end its lines with, as terminals paste them: a carriage return and a line feed, a
+// carriage return alone, and a line feed
+const carriageReturn = "\r"
+
+// pasted is the form with a text pasted in at the caret of the line or the message the keys stand on, each of its
+// breaks one: the message keeps them as its lines; a line takes each as a space, as a name wrapped where it was copied
+// from reads; each other letter kept where a terminal shows it as it is; nothing anywhere else.
 func (form letterForm) pasted(text string) (letterForm, formOutcome) {
 	if form.stage != formAsking || form.focus != formStop(answerStop{}) || !typedAnswer(form.question(form.asked).Answer) {
 		return form, formKept
 	}
-	lines := strings.Split(strings.ReplaceAll(text, carriageReturn+lineEnd, lineEnd), lineEnd)
+	broken := strings.NewReplacer(carriageReturn+lineEnd, lineEnd, carriageReturn, lineEnd).Replace(text)
+	lines := strings.Split(broken, lineEnd)
 	for index, line := range lines {
 		lines[index] = strings.Map(shownLetter, line)
 	}
@@ -261,11 +310,12 @@ func (form letterForm) pasted(text string) (letterForm, formOutcome) {
 	if form.typesMessage() {
 		joint = lineEnd
 	}
-	return form.typed(strings.Join(lines, joint))
+	return form.inserted(strings.Join(lines, joint))
 }
 
 // chosenBy is the form after a key on a choice: j and k, or the arrows, choose the choice after the one chosen, or
-// before it, round from the last to the first, the first or the last where none is chosen.
+// before it, round from the last to the first; where none is chosen, the keys standing on the first, j chooses it and
+// k the last.
 func (form letterForm) chosenBy(key tea.KeyPressMsg, field letter.Field, choices []compose.Choice) (letterForm, formOutcome) {
 	step, isStep := choiceSteps()[key.String()]
 	if !isStep || len(choices) == 0 {
@@ -275,7 +325,7 @@ func (form letterForm) chosenBy(key tea.KeyPressMsg, field letter.Field, choices
 	if chosen == noChoice && step == backwardStep {
 		chosen = 0
 	}
-	return form.changedTo(field, choices[wrapped(chosen+step, len(choices))].Value, true)
+	return form.changedTo(field, choices[wrapped(chosen+step, len(choices))].Value), formChanged
 }
 
 // The place among a question's choices of the one chosen, where none is
@@ -289,20 +339,17 @@ func choiceSteps() map[string]int {
 	}
 }
 
-// changedTo is the form with a field holding a value, where a key changed it, what was wrong with the field said no
-// more.
-func (form letterForm) changedTo(field letter.Field, value string, changed bool) (letterForm, formOutcome) {
-	if !changed {
-		return form, formKept
-	}
+// changedTo is the form with a field holding a value, what was wrong with the field said no more.
+func (form letterForm) changedTo(field letter.Field, value string) letterForm {
 	form.fields = form.fields.With(field, value)
 	form.problems = slices.DeleteFunc(slices.Clone(form.problems), func(problem letter.Problem) bool { return problem.Field == field })
-	return form, formChanged
+	return form
 }
 
 // answered is the form as what came of its letter leaves it (DESIGN.md, FormStates): sent, which it shows until it
 // closes; refused, the words of each problem shown and the first question refused asked again; or not sent, the words
-// for why shown, and Next sending again.
+// for why shown, and Next sending again. Every problem Read finds has a question's words, as compose words each; a
+// refusal none has words for says it was not kept, as the page's script does, since the reader can mend nothing.
 func (form letterForm) answered(outcome letter.Outcome) letterForm {
 	form.stage = formAsking
 	switch typed := outcome.(type) {
@@ -315,7 +362,7 @@ func (form letterForm) answered(outcome letter.Outcome) letterForm {
 			form.notSent = shownReason{reason: letter.NotKept, shown: true}
 			return form
 		}
-		return form.askedAgain(form.frame.Form.Questions[first].Field)
+		return form.asking(form.frame.Form.Questions[first].Field)
 	case letter.NotSent:
 		form.notSent = shownReason{reason: typed.Reason, shown: true}
 	}
@@ -427,26 +474,4 @@ func typedAnswer(answer compose.Answer) bool {
 	case compose.ChoiceAnswer, compose.SalaryAnswer:
 	}
 	return false
-}
-
-// longestOf is the most letters a field takes typed: the letter's bound, where it holds the field to one.
-func longestOf(field letter.Field) int {
-	longest, _ := letter.Longest(field)
-	return longest
-}
-
-// What a pasted text may break its lines with beside a line feed, as a terminal pastes them
-const carriageReturn = "\r"
-
-// typedInto is a text after a key typed into it, and whether the key changed it: a backspace takes the last letter
-// back, whole as the terminal shows it; a letter a terminal shows as it is adds itself, up to the most letters the text
-// takes. Anything else, a control character among it, is passed over, so it never reaches the screen.
-func typedInto(text string, key tea.KeyPressMsg, longest int) (string, bool) {
-	if key.String() == backspaceKey {
-		return withoutLastLetter(text), text != ""
-	}
-	if !printable(key.Text) || utf8.RuneCountInString(text)+utf8.RuneCountInString(key.Text) > longest {
-		return text, false
-	}
-	return text + key.Text, true
 }

@@ -8,7 +8,7 @@
 // build writes each token's light-dark() pair as variables the stylesheet's rules switch, and a style set by script
 // would pass them by. Which theme a page is shown in is decided here alone: a post's widgets follow it too.
 import type { Theme } from "../tokens/colours";
-import { forgetChoice, keepChoice, storedChoice, type ChoiceStore } from "./choice";
+import { forgetChoice, keepChoice, readableChoice, storedChoice, type ChoiceStore } from "./choice";
 
 /** The theme a press turns each theme to: every theme a page is shown in, each once. */
 const OTHER_THEME: Record<Theme, Theme> = { light: "dark", dark: "light" };
@@ -36,7 +36,7 @@ export type SystemScheme = Pick<MediaQueryList, "matches" | "addEventListener" |
  */
 export function startTheme(page: Document, storage: () => ChoiceStore, system: SystemScheme): void {
   const root = page.documentElement;
-  setChosen(root, storage);
+  setChosen(root, storedChoice(storage, STORAGE_KEY));
   const themeSwitch = page.querySelector<HTMLElement>(SWITCH);
   if (themeSwitch === null) {
     return;
@@ -61,15 +61,16 @@ function shownAgain(
   storage: () => ChoiceStore,
   system: SystemScheme,
 ): void {
-  if (event.persisted) {
-    setChosen(root, storage);
+  const kept = readableChoice(storage, STORAGE_KEY);
+  // a browser that keeps nothing leaves the page the theme it has
+  if (event.persisted && kept !== undefined) {
+    setChosen(root, kept);
     pressShown(root, button, system);
   }
 }
 
 /** Sets the page in the theme the reader chose, or takes the choice off the page where they chose none. */
-function setChosen(root: HTMLElement, storage: () => ChoiceStore): void {
-  const chosen = storedChoice(storage, STORAGE_KEY);
+function setChosen(root: HTMLElement, chosen: string | null): void {
   if (isTheme(chosen)) {
     root.setAttribute(THEME_ATTRIBUTE, chosen);
   } else {

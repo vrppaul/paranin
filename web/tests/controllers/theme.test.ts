@@ -131,6 +131,17 @@ test("a page the browser shows again from its cache takes the theme a page opene
   });
 });
 
+test("a page the browser shows again from its cache keeps the theme it chose where storage cannot be read", () => {
+  const pageWindow = openedWindow(resumePage);
+  startTheme(pageWindow.document, refusedStorage, new FakeSystem(false));
+  buttonOf(pageWindow.document).click();
+  pageWindow.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+  expect({ theme: themeOf(pageWindow.document), pressed: pressed(pageWindow.document) }).toEqual({
+    theme: "dark",
+    pressed: "true",
+  });
+});
+
 test("a word kept that names no theme is no choice: the page follows the system's", () => {
   localStorage.setItem(STORAGE_KEY, "blue");
   const page = parsed(resumePage);

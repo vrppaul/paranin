@@ -51,6 +51,14 @@ function shownAgain(page: Window, persisted: boolean): void {
   page.dispatchEvent(new PageTransitionEvent("pageshow", { persisted }));
 }
 
+test("a page the browser shows again from its cache keeps the tick it has where storage cannot be read", () => {
+  const pageWindow = openedWindow(resumePage);
+  startVimSwitch(pageWindow.document, refusedStorage);
+  pageWindow.document.querySelector<HTMLInputElement>(BOX)?.click();
+  shownAgain(pageWindow, true);
+  expect(seen(pageWindow.document).ticked).toBe(true);
+});
+
 test("a page the browser shows again from its cache takes the tick a page opened since left or took back", () => {
   const pageWindow = openedWindow(resumePage);
   startVimSwitch(pageWindow.document, () => localStorage);

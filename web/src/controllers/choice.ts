@@ -7,11 +7,16 @@ export type ChoiceStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 /** The choice kept under a key, or nothing where none is or the browser will not read it. */
 export function storedChoice(storage: () => ChoiceStore, key: string): string | null {
+  return readableChoice(storage, key) ?? null;
+}
+
+/** The choice kept under a key, null where none is, and undefined where the browser will not read it. */
+export function readableChoice(storage: () => ChoiceStore, key: string): string | null | undefined {
   try {
     return storage().getItem(key);
   } catch {
     // The browser hands over no storage, or will not read it: the reader has chosen nothing it can tell
-    return null;
+    return undefined;
   }
 }
 

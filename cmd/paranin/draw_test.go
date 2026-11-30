@@ -1,8 +1,12 @@
 package main
 
 import (
+	"bytes"
+	"os"
 	"slices"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/fixtures"
@@ -94,6 +98,32 @@ func TestARefusedDrawingLeavesTheDrawnFolderUnchanged(test *testing.T) {
 				test.Errorf("draw = %v, the folder holding %q; want a fault, the folder holding %q", err, fixtures.FilesIn(test, drawnFolder), before)
 			}
 		})
+	}
+}
+
+// The variable Typst reads the moment it compiles at from, where it is set (reproducible-builds.org), which a test
+// sets to tell two drawings' moments apart without waiting a second between them
+const sourceDateVariable = "SOURCE_DATE_EPOCH"
+
+// The same content draws the same CV, byte for byte, whenever it is drawn: no moment of the drawing reaches the PDF.
+func TestTheSameContentPrintsTheSameCV(test *testing.T) {
+	program, content := fixtures.TypstProgram(test), fixtures.ContentFolder(test)
+	printed := [][]byte{}
+	for _, moment := range []time.Time{fixturesite.Day(), fixturesite.Day().Add(time.Hour)} {
+		test.Setenv(sourceDateVariable, strconv.FormatInt(moment.Unix(), 10))
+		folder := test.TempDir()
+		drawing := typstDrawing{program: program, content: content, drawn: folder}
+		if _, err := drawing.draw(test.Context(), moment); err != nil {
+			test.Fatalf("draw at %v = %v, want it drawn", moment, err)
+		}
+		drawn, err := assets.LoadDrawn(os.DirFS(folder))
+		if err != nil {
+			test.Fatalf("LoadDrawn(%q) = %v, want what was drawn", folder, err)
+		}
+		printed = append(printed, drawn.PrintedCV().Body)
+	}
+	if !bytes.Equal(printed[0], printed[1]) {
+		test.Errorf("the CV drawn twice differs: %d bytes, then %d, want the same bytes", len(printed[0]), len(printed[1]))
 	}
 }
 

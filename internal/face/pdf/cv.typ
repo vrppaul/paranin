@@ -257,7 +257,8 @@
 // ---------------------------------------------------------------------------------------------------------------------
 // The sheet
 
-#set document(title: facts.name, author: facts.name)
+// No date: the same facts print the same bytes, and no build's moment reaches the PDF
+#set document(title: facts.name, author: facts.name, date: none)
 #set page(
   paper: "a4",
   margin: (x: margin, top: margin, bottom: margin + foot-height),

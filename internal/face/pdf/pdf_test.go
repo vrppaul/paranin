@@ -107,8 +107,9 @@ func TestAnAddressPastTheCrossesIsRefused(test *testing.T) {
 
 // A way to reach the author that holds no link is refused: the CV prints each way as a link.
 func TestAWayWithNoLinkIsRefused(test *testing.T) {
-	site := siteOf(fixtures.LoadedContent(test))
-	printedCV := site.PrintedCV
+	snapshot := fixtures.LoadedContent(test)
+	site := siteOf(snapshot)
+	printedCV := compose.PrintedCV(snapshot)
 	unlinked := document.Item{Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "mira@example.test"}}}}}
 	printedCV.Document.Blocks = []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{unlinked}}}
 	if _, err := FactsOf(printedCV, site.Own.Frame, site.Addresses); !errors.Is(err, errWayWithNoLink) {
@@ -158,7 +159,7 @@ func siteOf(snapshot *content.Snapshot) compose.Site {
 func factsOf(test *testing.T, snapshot *content.Snapshot) Facts {
 	test.Helper()
 	site := siteOf(snapshot)
-	facts, err := FactsOf(site.PrintedCV, site.Own.Frame, site.Addresses)
+	facts, err := FactsOf(compose.PrintedCV(snapshot), site.Own.Frame, site.Addresses)
 	if err != nil {
 		test.Fatalf("FactsOf = %v, want the CV's facts", err)
 	}

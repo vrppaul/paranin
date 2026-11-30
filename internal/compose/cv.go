@@ -9,6 +9,13 @@ import (
 // roleStanding is how each role stands in a CV: the profile's own marks, or the choice a CV tailored to a job makes.
 type roleStanding func(role content.Role) content.CVStanding
 
+// PrintedCV is the résumé as cv.pdf prints it, its roles standing as the profile marks them.
+//
+//wrapper:names the CV the site serves, beside one whose roles stand as a job asks
+func PrintedCV(snapshot *content.Snapshot) Headed[document.HeadCV] {
+	return cvOf(snapshot, func(role content.Role) content.CVStanding { return role.InCV })
+}
+
 // cvOf is the résumé as cv.pdf prints it (DESIGN.md, cv.pdf), in the site's own words. Its head is the author's name,
 // title and place, on the CV's page. Its blocks are the ways to reach the author, then
 // three sections, each under the site's word: the summary, with the skills put forward and the languages beside it;

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/face/card"
 	"github.com/vrppaul/paranin/internal/face/pdf"
 	"github.com/vrppaul/paranin/internal/release"
@@ -115,7 +116,7 @@ func (drawing typstDrawing) draw(ctx context.Context, moment time.Time) (int, er
 		cards = append(cards, assets.DrawnCard{Path: owned.Path, Picture: picture})
 	}
 	settled := loaded.Sites.Settled
-	facts, err := pdf.FactsOf(settled.PrintedCV, settled.Own.Frame, settled.Addresses)
+	facts, err := pdf.FactsOf(compose.PrintedCV(loaded.Content), settled.Own.Frame, settled.Addresses)
 	if err != nil {
 		return 0, fmt.Errorf(printFault, err)
 	}

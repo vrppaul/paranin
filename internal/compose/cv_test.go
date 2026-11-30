@@ -41,9 +41,10 @@ func TestARoleStandsInTheCVAsItsMarkSays(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 			testCase.change(test, folder)
-			site := SiteOf(Prepare(fixtures.LoadedFrom(test, folder)), publicOnTheDay())
+			snapshot := fixtures.LoadedFrom(test, folder)
+			site := SiteOf(Prepare(snapshot), publicOnTheDay())
 			resume := fixtures.DocumentOf(test, DocumentsOf(site.Pages), document.PageOf(document.PageResume))
-			points, inCV := pointsByCompany(experienceOf(test, site.PrintedCV.Document).Roles)[standingRole]
+			points, inCV := pointsByCompany(experienceOf(test, PrintedCV(snapshot).Document).Roles)[standingRole]
 			_, onExperience := pointsByCompany(experienceOf(test, resume).Roles)[standingRole]
 			if got := (seenRole{inCV: inCV, pointsInCV: points, onExperience: onExperience}); got != testCase.want {
 				test.Errorf("the role %s stands %+v, want %+v", testCase.name, got, testCase.want)
@@ -84,7 +85,7 @@ func TestTheCVLeadsWhereTheProfileSays(test *testing.T) {
 		},
 		{name: "each featured project's code", leads: cvRepositories, want: []document.Target{document.Address{URL: "https://github.test/mira/tidy"}}},
 	}
-	printed := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).PrintedCV.Document
+	printed := PrintedCV(fixtures.LoadedContent(test)).Document
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			if got := testCase.leads(test, printed); !slices.Equal(got, testCase.want) {
@@ -133,7 +134,7 @@ type seenSide struct {
 // Beside the CV's summary stand the skills the experience puts forward, each with how long it was used, then the
 // languages the author speaks.
 func TestTheCVsSummaryStandsBesideTheSkillsAndTheLanguages(test *testing.T) {
-	printed := SiteOf(Prepare(puttingForward(fixtures.LoadedContent(test), "Go")), publicOnTheDay()).PrintedCV.Document
+	printed := PrintedCV(puttingForward(fixtures.LoadedContent(test), "Go")).Document
 	side := as[document.Side](test, summaryOf(test, printed).Blocks[sidePlace])
 	got := seenSide{skills: map[string]string{}, languages: []string{}}
 	for _, fact := range as[document.Facts](test, as[document.Section](test, side.Blocks[skillsPlace]).Blocks[0]).List {
@@ -181,7 +182,7 @@ func TestTheCVsSideLeavesOutWhatTheProfileNamesNone(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			summary := summaryOf(test, SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).PrintedCV.Document)
+			summary := summaryOf(test, PrintedCV(testCase.snapshot).Document)
 			got := seenSummary{blocks: len(summary.Blocks), sideParts: 0}
 			for _, side := range summary.Blocks[sidePlace:] {
 				got.sideParts += len(as[document.Side](test, side).Blocks)
@@ -215,7 +216,7 @@ func speakingNone(snapshot *content.Snapshot) *content.Snapshot {
 // The CV leaves to the site what tells at length: a role's description and a featured project's, of which the
 // fixture's each have one.
 func TestTheCVLeavesTheDescriptionsToTheSite(test *testing.T) {
-	printed := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).PrintedCV.Document
+	printed := PrintedCV(fixtures.LoadedContent(test)).Document
 	described := 0
 	for _, role := range experienceOf(test, printed).Roles {
 		described += len(role.Description)

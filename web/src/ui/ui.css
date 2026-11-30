@@ -4002,10 +4002,31 @@ legend.question-ask {
 
 /* asked a question at a time by the site's script: the questions passed stand over the one asked as the lines of a
  * letter's header, half a row apart, their marks, their one words and their answers each in a column of its own, as a
- * letter sent lists them; all else the form holds goes across the columns. A question not asked stands out of sight */
+ * letter sent lists them; all else the form holds goes across the columns. A question not asked stands out of sight.
+ * Each part stands half a row below the one above by a margin of its own, not the grid's gap, which a line out of
+ * sight would take too; the first one's is taken back */
 .asked[data-asking] {
   grid-template-columns: max-content max-content minmax(0, 1fr);
-  gap: var(--row-half) var(--cell-2);
+  gap: 0 var(--cell-2);
+  margin-top: calc(-1 * var(--row-half));
+}
+
+.asked[data-asking] > :is(.question, .answered-line, .write-not-sent, .write-foot) {
+  margin-top: var(--row-half);
+}
+
+.answered-line[hidden] {
+  display: none;
+}
+
+/* a line out of sight while the script asks lies flat, no height and no margin, and still sizes the columns by its
+ * one word, so the label column is as wide as the longest of every question's and no answer moves as a line shows */
+.asked[data-asking] > .answered-line[hidden] {
+  display: grid;
+  height: 0;
+  margin: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .question,
@@ -4036,10 +4057,6 @@ legend.question-ask {
 
 .answered-line:hover {
   background: var(--deep);
-}
-
-.answered-line[hidden] {
-  display: none;
 }
 
 /* the keys that send from the message, under it, as the command line names its keys, quieter than the message */

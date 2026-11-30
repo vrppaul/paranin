@@ -41,9 +41,8 @@ func faceFiles() []string {
 //go:embed tokens.typ
 var tokenFiles embed.FS
 
-// How Typst is run: the folder a template is laid out in, the input its facts are handed in as, which it reads as
-// sys.inputs.facts, and the words of its command: how it says its version, the word after its name, and what every
-// compilation names, its root, the repository's faces alone and its output, written to the standard output
+// How Typst is run: the folder a template is laid out in, the input that carries its facts, and the words of its
+// command, from how it says its version to what every compilation names
 const (
 	compileFolder    = "paranin-typst-*"
 	factsKey         = "facts"
@@ -57,10 +56,14 @@ const (
 	inputOption      = "--input"
 	noSystemFonts    = "--ignore-system-fonts"
 	noEmbeddedFonts  = "--ignore-embedded-fonts"
-	formatOption     = "--format"
-	pixelsOption     = "--ppi"
-	pictureFormat    = "png"
-	documentFormat   = "pdf"
+)
+
+// The words that choose the format Typst writes, and a picture's density
+const (
+	formatOption   = "--format"
+	pixelsOption   = "--ppi"
+	pictureFormat  = "png"
+	documentFormat = "pdf"
 )
 
 // The faults of a program refused
@@ -72,27 +75,28 @@ var (
 // Program is Typst at Version, set in the faces of a folder, which alone it reads, so no face of the machine's reaches
 // a drawing.
 type Program struct {
-	path  string
+	name  string
 	faces string
 }
 
-// NewProgram runs the Typst at a path, set in the faces of a folder; it refuses a program at another version than
-// Version, and a folder that lacks a face the templates set, where Typst would set another.
-func NewProgram(ctx context.Context, path, faces string) (Program, error) {
-	noProgram := Program{path: "", faces: ""}
-	said, err := run(ctx, path, versionCommand)
+// NewProgram is the Typst a name calls, a program the path finds or a path to one, set in the faces of a folder. It
+// asks the program its version and refuses another than Version, and checks the folder holds each face the templates
+// set, where Typst would set another.
+func NewProgram(ctx context.Context, name, faces string) (Program, error) {
+	noProgram := Program{name: "", faces: ""}
+	said, err := run(ctx, name, versionCommand)
 	if err != nil {
-		return noProgram, fmt.Errorf("ask %s its version: %w", path, err)
+		return noProgram, fmt.Errorf("ask %s its version: %w", name, err)
 	}
 	if words := strings.Fields(string(said)); len(words) <= versionWordIndex || words[versionWordIndex] != Version {
-		return noProgram, fmt.Errorf("%w: %s says %q, want %s", ErrVersion, path, strings.TrimSpace(string(said)), Version)
+		return noProgram, fmt.Errorf("%w: %s says %q, want %s", ErrVersion, name, strings.TrimSpace(string(said)), Version)
 	}
 	for _, face := range faceFiles() {
 		if info, err := os.Stat(filepath.Join(faces, face)); err != nil || !info.Mode().IsRegular() {
 			return noProgram, fmt.Errorf("%w: %q holds no %s", ErrNoFaces, faces, face)
 		}
 	}
-	return Program{path: path, faces: faces}, nil
+	return Program{name: name, faces: faces}, nil
 }
 
 // Template is a template to compile: its files, laid out at the root of the folder it is compiled in, and the one of
@@ -160,7 +164,7 @@ func (program Program) Compile(ctx context.Context, template Template, inputs In
 		inputArguments(facts, inputs.Values),
 		output.formatArguments(),
 	)
-	compiled, err := run(ctx, program.path, arguments...)
+	compiled, err := run(ctx, program.name, arguments...)
 	if err != nil {
 		return nil, fmt.Errorf("compile %s: %w", template.Main, err)
 	}

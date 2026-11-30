@@ -197,6 +197,8 @@ linters:
               desc: *letter-on-content
             - pkg: github.com/vrppaul/paranin/internal/release
               desc: *letter-on-content
+            - pkg: github.com/vrppaul/paranin/internal/typst
+              desc: *letter-on-content
             - pkg: os
               desc: &letter-alone a letter's model reads no file and reaches no network (ADR-0003)
             - pkg: net
@@ -343,6 +345,8 @@ linters:
               desc: &inbox-beside the inbox stands beside compose and routes, on the foundation alone
             - pkg: github.com/vrppaul/paranin/internal/routes
               desc: *inbox-beside
+            - pkg: github.com/vrppaul/paranin/internal/typst
+              desc: the inbox knows no face, so it runs no Typst
         beside-the-inbox:
           files:
             - "**/internal/compose/**"

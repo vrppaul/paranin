@@ -37,8 +37,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm --dir web install --frozen-lockfile
-      # Typst at the version the cards are drawn with, its download checked against the sha256 pinned with it
-      # (scripts/typst), on the path, where the cards' tests find it
+      # Typst at the version internal/typst pins, its download checked against the sha256 pinned with it
+      # (scripts/typst), on the path, where the tests that run Typst find it
       - run: |
           mkdir -p "$RUNNER_TEMP/typst"
           go run ./scripts/typst "$RUNNER_TEMP/typst"

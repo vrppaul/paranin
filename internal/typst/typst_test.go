@@ -3,6 +3,7 @@ package typst_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -14,11 +15,20 @@ import (
 // A Typst of another version than the one pinned, as it says its version
 const otherTypst = "testdata/typst-0.14.0"
 
-// A template of one blank page, the file it is written in, and how every PDF opens
+// A template of one page, the file it is written in, which compiles only where the design's tokens stand beside it and
+// its facts and its value arrive as handed in; the facts and the value; and how every PDF opens
 const (
-	blankPageFile = "page.typ"
-	blankPage     = ""
-	pdfOpening    = "%PDF-"
+	pageFile     = "page.typ"
+	pageTemplate = `#import "tokens.typ": face
+#set text(font: face)
+#if json(bytes(sys.inputs.facts)) != %q { panic("the facts did not arrive") }
+#if sys.inputs.at(%q, default: none) != %q { panic("the value did not arrive") }
+A page.
+`
+	pageFacts  = "the facts handed in"
+	valueName  = "value"
+	valueText  = "the value handed in"
+	pdfOpening = "%PDF-"
 )
 
 // A Typst of another version than the one pinned is refused before it compiles a template.
@@ -49,14 +59,16 @@ func TestAFolderLackingTheFacesIsRefused(test *testing.T) {
 	}
 }
 
-// A template compiled to a PDF comes back as one.
-func TestATemplateCompiledToAPDFComesBackAsOne(test *testing.T) {
-	template := typst.Template{Files: fstest.MapFS{blankPageFile: {Data: []byte(blankPage)}}, Main: blankPageFile}
-	compiled, err := fixtures.TypstProgram(test).Compile(test.Context(), template, typst.Inputs{Facts: nil, Values: nil}, typst.PDF{})
+// A template is compiled beside the design's tokens, reading its facts and its plain values, into a PDF.
+func TestATemplateCompilesWithItsTokensFactsAndValuesToAPDF(test *testing.T) {
+	text := fmt.Sprintf(pageTemplate, pageFacts, valueName, valueText)
+	template := typst.Template{Files: fstest.MapFS{pageFile: {Data: []byte(text)}}, Main: pageFile}
+	inputs := typst.Inputs{Facts: pageFacts, Values: []typst.Value{{Name: valueName, Text: valueText}}}
+	compiled, err := fixtures.TypstProgram(test).Compile(test.Context(), template, inputs, typst.PDF{})
 	if err != nil {
-		test.Fatalf("Compile(%s) = %v, want a PDF", blankPageFile, err)
+		test.Fatalf("Compile(%s, %+v) = %v, want a PDF", pageFile, inputs, err)
 	}
 	if !bytes.HasPrefix(compiled, []byte(pdfOpening)) {
-		test.Errorf("Compile(%s) opens with %q, want a PDF's %q", blankPageFile, compiled[:min(len(compiled), len(pdfOpening))], pdfOpening)
+		test.Errorf("Compile(%s) opens with %q, want a PDF's %q", pageFile, compiled[:min(len(compiled), len(pdfOpening))], pdfOpening)
 	}
 }

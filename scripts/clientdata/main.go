@@ -1,4 +1,4 @@
-// Command clientdata writes the page's script's types of what the web host sends it from the Go structs, by tygo as
+// Command clientdata writes the page's script's types of what the server hands it from the Go types, by tygo as
 // tygo.yaml sets it up, or checks that they are what tygo writes (docs/FOUNDATION.md, the client data's types). A
 // gate never changes the working tree, so the check has tygo write each into a folder of its own and compares.
 //

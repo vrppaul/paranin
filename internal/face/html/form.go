@@ -160,8 +160,8 @@ func problemID(problem letter.Problem) string {
 	return fieldID(problem.Field) + problemIDJoint + problem.Kind.Name()
 }
 
-// FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, refused, or
-// sent; a host hands the page the state its answer to a reader is in.
+// FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, refused, sent,
+// or not sent; a host hands the page the state its answer to a reader is in.
 //
 //sumtype:decl
 type FormState interface {

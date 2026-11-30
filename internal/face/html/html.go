@@ -33,7 +33,7 @@
 // its posts as tiles, each a link to its post.
 // The form that writes to the author (form.go) stands in a Dialog in the frame of every page of a document, which the
 // primary button opens by its own command, and on the contact page, drawn in each state a host hands it: asked,
-// refused, sent.
+// refused, sent, not sent.
 // Every page links the pictures of the site (icon.go), which it draws for its host to serve: a square of the name's
 // gradient, as SVG and as pixels. A page of the blog names in its head the feeds that follow it, and a post's body is
 // drawn once more for a feed reader (feed.go), as plain HTML, every address whole.

@@ -1008,16 +1008,12 @@ description on request, and every page and post needs a card of its own.
 
 ## System overview — one source, many faces
 
-> Of the sections from here to the deployment, the configuration's last two rows still
-> describe the first version, kept on the owner's machine while their replacements land;
-> the rest holds today.
-
 ```
 cmd/paranin
   hosting/web · hosting/ssh · hosting/indexnow
-    face/html · face/text · face/feed · face/tui · face/card · face/pdf · release
-      compose · routes
-        document · content · look · assets
+    face/html · face/text · face/feed · face/tui · face/card · face/pdf · release · inbox
+      compose · routes · outbox
+        document · content · look · assets · letter
           words · typst
 ```
 
@@ -1030,9 +1026,11 @@ stands beside the faces, on `compose` and `routes`, `compose` building on
 and runs over that composition every drawing a host registers on its store,
 each drawn by a face, so the hosts bring the faces and the release
 together. `face/pdf` prints the CV, which `hosting/web` serves at
-`/cv.pdf`. The parts still to come land with their steps of
-[FOUNDATION](FOUNDATION.md) §8, where §5.2 places them: the brain beside the
-faces.
+`/cv.pdf`. `inbox` stands beside the faces as well, on `letter`, which reads
+a letter against the content's offer, and `outbox`, which delivers it; a
+host hands it each letter written and draws what came of it. The parts still
+to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where §5.2
+places them: the brain beside the faces.
 
 ## Phase 1 component design (SSH TUI)
 
@@ -1145,6 +1143,7 @@ internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
 internal/face/tui/       # Bubble Tea model: a buffer per document, its tabs laid out and painted
 internal/face/html/      # templ pages: each document, its record as JSON-LD, the page of no page, the icon
+internal/face/html/clientdata/ # what the server hands the page's script beside the markup; tygo writes its TypeScript
 internal/face/text/      # markdown, the manual for curl, llms.txt, the page of no page as text
 internal/face/feed/      # what a machine polls: the blog's feeds in Atom, the sitemap, robots.txt
 internal/face/card/      # a page's card: its facts from the document, drawn by internal/typst on the template beside them
@@ -1168,6 +1167,7 @@ scripts/tokens/          # the generator of internal/look, the page's tokens.css
 scripts/typst/           # Typst at the version internal/typst pins, its download held to its sha256
 scripts/pages/           # the fixture site's pages as the server draws them, for the page's own tests
 scripts/templates/       # templ's format and generated Go, checked or written
+scripts/clientdata/      # the page's script's types of the client data, as tygo writes them, checked or written
 scripts/coderules/       # the code rules no linter here holds
 scripts/check_instruction_files.py  # claude-review's gate of the instruction files
 scripts/cut_extrabold.sh # the mail's ExtraBold, cut to a mail's characters from the face as released

@@ -25,10 +25,10 @@
 // browser not to guess its type and to load nothing but the site's own files, so markup slipped into a page runs no
 // script but the site's own; a post's picture, to load and run nothing at all. Where the site has an IndexNow key, it
 // serves the key's file at the site's root, as plain text whatever the request asks: a search engine reads it to trust
-// what IndexNow is told of the site. A letter posted to the contact page from the site's own pages alone is read, no
-// more of it than its bound, against the form of the release served and handed to the inbox (letters.go); it is
-// answered with the contact page in the state it leaves, or as JSON where the page's script asks, by one table of
-// statuses.
+// what IndexNow is told of the site. A letter posted to the contact page, but one a browser says another site sent,
+// is read, no more of it than its bound, and handed to the inbox against the offer of the release served
+// (letters.go); it is answered with the contact page in the state it leaves, or as JSON where the page's script asks,
+// each outcome by its own status.
 package web
 
 import (
@@ -380,7 +380,8 @@ func (sent answer) knownAs(head document.Head, site routes.Site) answer {
 
 // New is a server of the site the store serves, registering its drawing on the store, which has yet to open, and
 // serving the file of the IndexNow key the site is known by, where it has one. It takes a letter posted to the contact
-// page from the site's own pages alone, as a browser says where a request comes from.
+// page from anywhere but a page of another site, as a browser says where a request comes from: a client that says
+// nothing, as curl, is taken too.
 func New(store *release.Store, settings Settings) *Server {
 	mux := http.NewServeMux()
 	server := &Server{

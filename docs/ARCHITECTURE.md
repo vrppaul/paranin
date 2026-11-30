@@ -267,7 +267,7 @@ and web routes.
 - **One document, every face.** `compose` turns content into documents: the
   résumé, a page for each project that has one, each post, the blog's list
   in its two groupings, by year and by series, the index of the
-  site that `llms.txt` lists.
+  site that `llms.txt` lists, and the CV as `cv.pdf` prints it.
   Every face draws them, the HTML page included, each part in a layout of its
   own; no face picks the facts or their order again. `compose` is a function
   of a snapshot and of its audience (amended 2026-11-23): the moment they

@@ -215,12 +215,22 @@ func placeOf(person content.Person) *document.Location {
 
 // ways are the ways to reach the author, in the order a reader tries them: mail, the public profiles, ssh.
 func ways(person content.Person, site content.Site, siteWords words.Words) []document.Fact {
-	mail := document.Mail{Address: person.Email}
-	list := []document.Fact{{Label: siteWords.Mail, Value: linkSpans(mail, person.Email)}}
+	ssh := document.Fact{Label: siteWords.SSH, Value: []document.Span{document.Code{Text: sshCommand(site.SSHHost, anyUser)}}}
+	return slices.Concat([]document.Fact{mailWay(person, siteWords)}, profileWays(person), []document.Fact{ssh})
+}
+
+// mailWay is the author's mail as a way to reach them, under the site's word for it.
+func mailWay(person content.Person, siteWords words.Words) document.Fact {
+	return document.Fact{Label: siteWords.Mail, Value: linkSpans(document.Mail{Address: person.Email}, person.Email)}
+}
+
+// profileWays are the author's public profiles as ways to reach them, each by its label, its address as written.
+func profileWays(person content.Person) []document.Fact {
+	list := make([]document.Fact, 0, len(person.Links))
 	for _, link := range person.Links {
 		list = append(list, document.Fact{Label: link.Label, Value: linkSpans(document.Address{URL: link.URL}, link.Text)})
 	}
-	return append(list, document.Fact{Label: siteWords.SSH, Value: []document.Span{document.Code{Text: sshCommand(site.SSHHost, anyUser)}}})
+	return list
 }
 
 // experienceSection is the author's work under its title, as one experience: its head, its line and the skills it
@@ -231,18 +241,24 @@ func experienceSection(
 ) document.Section {
 	roles := make([]document.Entry, 0, len(experience.Roles))
 	for _, role := range experience.Roles {
-		roles = append(roles, document.Entry{
-			Period:       periodOf(role.Start, role.End, siteWords),
-			Title:        markedSpans(role.Company),
-			Subtitle:     markedSpans(role.Title),
-			Technologies: roleTechnologiesOf(technologiesOf(role.Company, groups, tab), siteWords),
-			Points:       points(role.Bullets),
-			Description:  paragraphs(role.Description),
-			FilteredOut:  false,
-		})
+		roles = append(roles, roleEntry(role, groups, siteWords, tab))
 	}
 	head := document.ExperienceHead{Line: markedSpans(experience.Line), Technologies: putForward(experience.PutForward, groups, siteWords, roles), AllRoles: nil}
 	return document.Section{Title: title, Name: "", Blocks: []document.Block{document.Experience{Head: head, Roles: roles, End: &end}}}
+}
+
+// roleEntry is a role whole: its period, its company over its title, the technologies it worked with, each leading to
+// the experience's tab filtered by it, its points and its description.
+func roleEntry(role content.Role, groups []content.SkillGroup, siteWords words.Words, tab document.Page) document.Entry {
+	return document.Entry{
+		Period:       periodOf(role.Start, role.End, siteWords),
+		Title:        markedSpans(role.Company),
+		Subtitle:     markedSpans(role.Title),
+		Technologies: roleTechnologiesOf(technologiesOf(role.Company, groups, tab), siteWords),
+		Points:       points(role.Bullets),
+		Description:  paragraphs(role.Description),
+		FilteredOut:  false,
+	}
 }
 
 // experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd).

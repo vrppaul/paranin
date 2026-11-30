@@ -52,10 +52,13 @@ func (frame Frame) Day(day time.Time) string {
 }
 
 // Session is one of the site's sessions, as a face's foot line names them after tmux's (DESIGN.md, FootLine): its
-// name, and the page it begins at, which its name leads to.
+// name, the page it begins at, which its name leads to, and whether it holds nothing yet.
 type Session struct {
 	Name  string
 	Start document.Page
+	// Empty is whether the session holds nothing to read yet, the blog's before a post is out, which the CV's foot
+	// leaves out (DESIGN.md, cv.pdf); a page's foot line names it all the same
+	Empty bool
 }
 
 // Holds is whether a page belongs to the session: a page of the blog to the blog's, any other to the site's.
@@ -131,8 +134,8 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 		Pages:    edited,
 		Form:     formOf(snapshot.Profile, siteWords),
 		Sessions: []Session{
-			{Name: snapshot.Profile.Site.BaseURL.Host(), Start: document.PageOf(document.PageResume)},
-			{Name: siteWords.Blog, Start: document.PageOf(document.PageBlog).InLanguage(siteWords.Translation())},
+			{Name: snapshot.Profile.Site.BaseURL.Host(), Start: document.PageOf(document.PageResume), Empty: false},
+			{Name: siteWords.Blog, Start: document.PageOf(document.PageBlog).InLanguage(siteWords.Translation()), Empty: len(read.newest) == 0},
 		},
 	}
 }

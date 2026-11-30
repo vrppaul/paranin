@@ -30,6 +30,8 @@ type Words struct {
 	Experience    string `yaml:"experience"`
 	Projects      string `yaml:"projects"`
 	Skills        string `yaml:"skills"`
+	Summary       string `yaml:"summary"`
+	Languages     string `yaml:"languages"`
 	Mail          string `yaml:"mail"`
 	SSH           string `yaml:"ssh"`
 	Repository    string `yaml:"repository"`

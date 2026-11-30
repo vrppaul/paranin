@@ -393,7 +393,7 @@ func TestEveryWordOfTheSiteIsRequired(test *testing.T) {
 		{name: "a word left empty", file: wordsFile(words.English), original: "experience: Experience", replacement: `experience: ""`, field: "experience", kind: FaultEmpty},
 		{name: "a word left out", file: wordsFile(words.English), original: "experience: Experience\n", replacement: "", field: "experience", kind: FaultEmpty},
 		{name: "a word left out of a translation's words", file: wordsFile("ru"), original: "experience: Опыт\n", replacement: "", field: "experience", kind: FaultEmpty},
-		{name: "a word the site has not", file: wordsFile(words.English), original: "about: About", replacement: "about: About\nsummary: Summary", field: "summary", kind: FaultUnknownWord},
+		{name: "a word the site has not", file: wordsFile(words.English), original: "about: About", replacement: "about: About\nhobbies: Hobbies", field: "hobbies", kind: FaultUnknownWord},
 		{name: "a word written twice", file: wordsFile(words.English), original: "about: About", replacement: "about: About\nabout: About", field: "about", kind: FaultNamedTwice},
 		{
 			name: "a count's form written twice", file: wordsFile(words.English), original: `  one: "{} post"`, replacement: "  one: \"{} post\"\n  one: \"{} post\"",

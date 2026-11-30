@@ -223,7 +223,7 @@ func TestTheSendKeyInTheMessageSendsTheLetter(test *testing.T) {
 // its problem and its question asked again; not sent, the words for why.
 func TestWhatCameOfTheLetterShowsInTheForm(test *testing.T) {
 	frame := fixtureFrame(test)
-	sent, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
+	sent, _, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
 	cases := []struct {
 		name    string
 		outcome letter.Outcome
@@ -231,7 +231,7 @@ func TestWhatCameOfTheLetterShowsInTheForm(test *testing.T) {
 	}{
 		{name: "sent", outcome: letter.Sent{Letter: sent}, holds: []string{frame.Words.FormSent.Fill(writtenMail)}},
 		{
-			name: "refused", outcome: letter.Refused{First: letter.MailMalformed, Others: nil},
+			name: "refused", outcome: letter.Refused{First: letter.MailMalformed, Others: letter.Problems{}},
 			holds: []string{frame.Form.Says(letter.MailMalformed), askOf(test, letter.FieldMail)},
 		},
 		{name: "not sent, too many", outcome: letter.NotSent{Reason: letter.TooMany}, holds: []string{document.PlainText(notSentWords(frame.Form, letter.TooMany))}},
@@ -274,7 +274,7 @@ func spaced(text string) string {
 // What came of a letter the reader closed the form on reaches the command line.
 func TestAnAnswerAfterTheFormClosedReachesTheCommandLine(test *testing.T) {
 	frame := fixtureFrame(test)
-	sent, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
+	sent, _, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
 	sending, answer := sentBy(test, toMessage(test, writer(test, &fakeLetters{outcome: letter.Sent{Letter: sent}, received: nil})), sendKey)
 	screen := screenOf(test, updated(test, pressed(test, sending, "esc"), answer))
 	if line, want := commandLineOf(screen), frame.Words.FormSent.Fill(writtenMail); line != want {
@@ -461,7 +461,7 @@ func TestAnAnswerToAnOlderSendingReachesTheCommandLine(test *testing.T) {
 	letters := &fakeLetters{outcome: nil, received: nil}
 	model, olderSending := sendingBy(test, toMessage(test, writer(test, letters)), sendKey)
 	model, newerSending := sendingBy(test, toMessage(test, commanded(test, pressed(test, model, "esc"), hireCommand)), sendKey)
-	sent, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
+	sent, _, _ := letter.Read(letter.Fields{Source: letter.SourceTerminal, Mail: writtenMail, Name: "", About: "", Salary: "", Currency: "", Message: messageOpens}, frame.Form.Offer)
 	letters.outcome = letter.Sent{Letter: sent}
 	newer := newerSending()
 	letters.outcome = letter.NotSent{Reason: letter.TooMany}

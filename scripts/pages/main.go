@@ -115,7 +115,7 @@ func fixtureServer() (*web.Server, error) {
 type noLetters struct{}
 
 func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, _ netip.Addr) letter.Outcome {
-	written, _ := letter.Read(fields, offer)
+	written, _, _ := letter.Read(fields, offer)
 	return letter.Sent{Letter: written}
 }
 

@@ -366,17 +366,11 @@ func (form letterForm) answered(outcome letter.Outcome) letterForm {
 		form.stage, form.sent = formSent, typed.Letter
 	case letter.Refused:
 		form.problems = typed.Problems()
-		return form.asking(form.questionOf(typed.First).Field)
+		return form.asking(compose.AskedIn(typed.First))
 	case letter.NotSent:
 		form.notSent = shownReason{reason: typed.Reason, shown: true}
 	}
 	return form
-}
-
-// questionOf is the question that shows a problem, as compose stands every problem a letter may have under one.
-func (form letterForm) questionOf(problem letter.Problem) compose.Question {
-	questions := form.frame.Form.Questions
-	return questions[slices.IndexFunc(questions, func(question compose.Question) bool { return slices.Contains(question.Problems, problem) })]
 }
 
 // focusStepped is the form with the keys a stop on or back, round its stops.
@@ -417,7 +411,7 @@ func (form letterForm) lines() []compose.Line {
 
 // written is the letter as the reader has written it so far, read against the offer, whatever is wrong with it.
 func (form letterForm) written() letter.Letter {
-	written, _ := letter.Read(form.fields, form.frame.Form.Offer)
+	written, _, _ := letter.Read(form.fields, form.frame.Form.Offer)
 	return written
 }
 

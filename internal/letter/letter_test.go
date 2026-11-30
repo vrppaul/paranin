@@ -107,8 +107,8 @@ func TestReadingNamesEachFieldThatDoesNotRead(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			fields := fieldsOfARole()
 			testCase.change(&fields)
-			if _, got := Read(fields, offer); !reflect.DeepEqual(got, testCase.want) {
-				test.Errorf("Read(%+v) has problems %+v, want %+v", fields, got, testCase.want)
+			if _, refusal, refused := Read(fields, offer); refused != (len(testCase.want) > 0) || (refused && !reflect.DeepEqual(refusal.Problems(), testCase.want)) {
+				test.Errorf("Read(%+v) refuses it %t for %+v, want for %+v", fields, refused, refusal, testCase.want)
 			}
 		})
 	}
@@ -157,9 +157,9 @@ func TestALetterHandsOverEachFieldHeld(test *testing.T) {
 	offer := offerOf(test)
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			letter, problems := Read(testCase.fields, offer)
-			if len(problems) > 0 {
-				test.Fatalf("Read(%+v) has problems %+v, want none", testCase.fields, problems)
+			letter, refusal, refused := Read(testCase.fields, offer)
+			if refused {
+				test.Fatalf("Read(%+v) refuses it for %+v, want it read", testCase.fields, refusal)
 			}
 			want := handedOver{
 				source: testCase.fields.Source, mail: testCase.fields.Mail, name: testCase.fields.Name,
@@ -235,9 +235,9 @@ func TestALetterHoldsEachFieldCleaned(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			fields := Fields{Source: SourceWeb, Mail: testCase.mail, Name: testCase.author, About: "", Salary: "", Currency: "", Message: testCase.message}
-			letter, problems := Read(fields, offer)
-			if len(problems) > 0 {
-				test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
+			letter, refusal, refused := Read(fields, offer)
+			if refused {
+				test.Fatalf("Read(%+v) refuses it for %+v, want it read", fields, refusal)
 			}
 			if letter.Mail() != fixtureMail || letter.Name() != testCase.wantAuthor || letter.Message() != testCase.wantMessage {
 				test.Errorf("Read(%+v) holds %q, %q, %q; want %q, %q, %q", fields, letter.Mail(), letter.Name(), letter.Message(),
@@ -250,9 +250,9 @@ func TestALetterHoldsEachFieldCleaned(test *testing.T) {
 // A letter written as JSON reads back as the same letter, and a record a check would refuse reads back as written,
 // since a check made stricter later must never strand a letter kept.
 func TestALetterReadsBackFromItsJSON(test *testing.T) {
-	written, problems := Read(fieldsOfARole(), offerOf(test))
-	if len(problems) > 0 {
-		test.Fatalf("Read has problems %+v, want none", problems)
+	written, refusal, refused := Read(fieldsOfARole(), offerOf(test))
+	if refused {
+		test.Fatalf("Read refuses it for %+v, want it read", refusal)
 	}
 	encoded, err := json.Marshal(written)
 	if err != nil {
@@ -263,9 +263,9 @@ func TestALetterReadsBackFromItsJSON(test *testing.T) {
 		test.Errorf("%q reads back as %+v, %v; want %+v", encoded, back, err, written)
 	}
 	openFields := fieldsOfARole().With(FieldSalary, openBracket)
-	open, problems := Read(openFields, offerOf(test))
-	if len(problems) > 0 {
-		test.Fatalf("Read(%+v) has problems %+v, want none", openFields, problems)
+	open, openRefusal, openRefused := Read(openFields, offerOf(test))
+	if openRefused {
+		test.Fatalf("Read(%+v) refuses it for %+v, want it read", openFields, openRefusal)
 	}
 	encodedOpen, err := json.Marshal(open)
 	if err != nil {

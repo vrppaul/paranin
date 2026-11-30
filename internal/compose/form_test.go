@@ -61,14 +61,14 @@ func TestTheSalaryIsAskedByTheOffersSteps(test *testing.T) {
 	}
 }
 
-// Every problem a letter may have stands under one question of the form, which asks the field it is with, the
-// currency's under the salary's.
-func TestEveryProblemStandsUnderOneQuestion(test *testing.T) {
+// Every problem a letter may have stands under the question AskedIn names, the one the form asks again, and under no
+// other: the currency's under the salary's.
+func TestEveryProblemStandsUnderItsQuestion(test *testing.T) {
 	questions := formOfTheFixtures(test).Questions
 	for _, problem := range letter.AllProblems() {
 		under := slices.DeleteFunc(slices.Clone(questions), func(question Question) bool { return !slices.Contains(question.Problems, problem) })
-		if len(under) != 1 {
-			test.Errorf("the problem %v of %s stands under %d questions, want one", problem, problem.Field().Name(), len(under))
+		if len(under) != 1 || under[0].Field != AskedIn(problem) {
+			test.Errorf("the problem %v of %s stands under %+v, want the question of %s alone", problem, problem.Field().Name(), under, AskedIn(problem).Name())
 		}
 	}
 }
@@ -107,9 +107,9 @@ func TestALettersLinesAnswerEachQuestion(test *testing.T) {
 		Source: letter.SourceWeb, Mail: "mira@example.test", Name: "", About: form.Offer.SalaryAbout,
 		Salary: strconv.Itoa(form.Offer.Brackets[0].Low), Currency: form.Offer.Currencies[0], Message: "Hello there.",
 	}
-	read, problems := letter.Read(fields, form.Offer)
-	if len(problems) > 0 {
-		test.Fatalf("the letter %+v has the problems %+v, want none", fields, problems)
+	read, refusal, refused := letter.Read(fields, form.Offer)
+	if refused {
+		test.Fatalf("the letter %+v is refused for %+v, want it read", fields, refusal)
 	}
 	answers := map[letter.Field]string{}
 	for _, line := range form.Lines(read) {
@@ -140,7 +140,7 @@ func TestALettersLinesAnswerEachQuestion(test *testing.T) {
 func TestALetterNotAskedTheSalaryHasNoSalaryLine(test *testing.T) {
 	form := formOfTheFixtures(test)
 	other := slices.DeleteFunc(slices.Clone(form.Offer.About), func(about string) bool { return about == form.Offer.SalaryAbout })
-	read, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", About: other[0], Message: "Hello."}, form.Offer)
+	read, _, _ := letter.Read(letter.Fields{Source: letter.SourceWeb, Mail: "mira@example.test", About: other[0], Message: "Hello."}, form.Offer)
 	for _, line := range form.Lines(read) {
 		if line.Field == letter.FieldSalary {
 			test.Errorf("a letter about %q has the salary's line %+v, want none", other[0], line)

@@ -130,9 +130,9 @@ func fieldsOfARole() letter.Fields {
 }
 
 func letterOf(test *testing.T, fields letter.Fields) letter.Letter {
-	read, problems := letter.Read(fields, offerOf(test))
-	if len(problems) > 0 {
-		test.Fatalf("Read(%+v) has problems %+v, want none", fields, problems)
+	read, refusal, refused := letter.Read(fields, offerOf(test))
+	if refused {
+		test.Fatalf("Read(%+v) refuses it for %+v, want it read", fields, refusal)
 	}
 	return read
 }

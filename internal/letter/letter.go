@@ -197,14 +197,15 @@ const (
 	CurrencyNotAChoice
 	MessageMissing
 	MessageMalformed
-	// MessageTooLong is the last problem, which AllProblems counts to
 	MessageTooLong
+	// problemCount ends the list, no problem itself: a problem added before it is one AllProblems counts
+	problemCount
 )
 
 // AllProblems are every problem a letter may have, in the order of its fields.
 func AllProblems() []Problem {
-	problems := make([]Problem, 0, MessageTooLong+1)
-	for problem := range MessageTooLong + 1 {
+	problems := make([]Problem, 0, problemCount)
+	for problem := range problemCount {
 		problems = append(problems, problem)
 	}
 	return problems
@@ -224,8 +225,11 @@ func (problem Problem) Field() Field {
 	case CurrencyMissing, CurrencyNotAChoice:
 		return FieldCurrency
 	case MessageMissing, MessageMalformed, MessageTooLong:
+		return FieldMessage
+	case problemCount:
 	}
-	return FieldMessage
+	// only the list's end, which is no problem, comes here, Go asking a return after the switch
+	return FieldMail
 }
 
 // Kind is what is wrong with the problem's field.
@@ -238,8 +242,11 @@ func (problem Problem) Kind() ProblemKind {
 	case MailTooLong, NameTooLong, MessageTooLong:
 		return TooLong
 	case AboutNotAChoice, SalaryNotAChoice, CurrencyNotAChoice:
+		return NotAChoice
+	case problemCount:
 	}
-	return NotAChoice
+	// only the list's end, which is no problem, comes here, Go asking a return after the switch
+	return Missing
 }
 
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
@@ -263,15 +270,6 @@ type Sent struct {
 type Refused struct {
 	First  Problem
 	Others Problems
-}
-
-// RefusedFor is a letter refused for its problems, and whether it has any.
-func RefusedFor(problems Problems) (Refused, bool) {
-	if len(problems) == 0 {
-		var reads Refused
-		return reads, false
-	}
-	return Refused{First: problems[0], Others: problems[1:]}, true
 }
 
 // Problems are every problem of a letter refused, the first first.
@@ -466,9 +464,9 @@ func (letter *Letter) UnmarshalJSON(encoded []byte) error {
 	return nil
 }
 
-// Read is the letter of the fields a face hands over, each trimmed, and what is wrong with it, held to what the
-// offer holds it to. A host hands an inbox a letter only where nothing is.
-func Read(fields Fields, offer Offer) (Letter, Problems) {
+// Read is the letter of the fields a face hands over, each trimmed, held to what the offer holds it to: its refusal
+// for what is wrong with it, and whether anything is. A host hands an inbox a letter only where nothing is.
+func Read(fields Fields, offer Offer) (Letter, Refused, bool) {
 	problems := Problems{}
 	fields = cleanedFields(fields)
 	var salary *Salary
@@ -496,7 +494,12 @@ func Read(fields Fields, offer Offer) (Letter, Problems) {
 		Source: fields.Source, Mail: fields.Mail, Name: fields.Name, About: fields.About, Salary: salary,
 		Message: fields.Message,
 	}}
-	return letter, problems
+	if len(problems) == 0 {
+		// a letter that reads is refused for nothing, so its refusal is never read
+		var nothingRefused Refused
+		return letter, nothingRefused, false
+	}
+	return letter, Refused{First: problems[0], Others: problems[1:]}, true
 }
 
 // ValueOf is what a face handed over for a field, which a face's form shows again where the letter is refused.

@@ -634,7 +634,7 @@ type clientLetters struct {
 
 func (letters clientLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
 	letters.clients <- client
-	written, _ := letter.Read(fields, offer)
+	written, _, _ := letter.Read(fields, offer)
 	return letter.Sent{Letter: written}
 }
 

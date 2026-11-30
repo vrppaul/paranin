@@ -212,24 +212,24 @@ func questionOf(field letter.Field, offer letter.Offer, siteWords words.Words) (
 	case letter.FieldMail:
 		return Question{
 			Field: field, Label: siteWords.FormMailLabel, Ask: siteWords.FormMailQuestion, Hint: siteWords.FormMailHint,
-			Answer: LineAnswer{}, Problems: problemsWith(field),
+			Answer: LineAnswer{}, Problems: problemsAskedIn(field),
 		}, true
 	case letter.FieldName:
 		return Question{
 			Field: field, Label: siteWords.FormNameLabel, Ask: siteWords.FormNameQuestion, Hint: siteWords.FormNameHint,
-			Answer: LineAnswer{}, Problems: problemsWith(field),
+			Answer: LineAnswer{}, Problems: problemsAskedIn(field),
 		}, true
 	case letter.FieldAbout:
 		return Question{
 			Field: field, Label: siteWords.FormAboutLabel, Ask: siteWords.FormAboutQuestion, Hint: siteWords.FormAboutHint,
-			Answer: ChoiceAnswer{Choices: choicesOf(offer.About)}, Problems: problemsWith(field),
+			Answer: ChoiceAnswer{Choices: choicesOf(offer.About)}, Problems: problemsAskedIn(field),
 		}, true
 	case letter.FieldSalary:
 		return salaryQuestion(offer, siteWords), true
 	case letter.FieldMessage:
 		return Question{
 			Field: field, Label: siteWords.FormMessageLabel, Ask: siteWords.FormMessageQuestion, Hint: siteWords.FormMessageHint,
-			Answer: MessageAnswer{}, Problems: problemsWith(field),
+			Answer: MessageAnswer{}, Problems: problemsAskedIn(field),
 		}, true
 	case letter.FieldCurrency:
 	}
@@ -245,13 +245,26 @@ func salaryQuestion(offer letter.Offer, siteWords words.Words) Question {
 		Field: letter.FieldSalary, Label: siteWords.FormSalaryLabel, Ask: siteWords.FormSalaryQuestion,
 		Hint:     siteWords.FormSalaryHint.Fill(offer.Period),
 		Answer:   SalaryAnswer{Brackets: bracketChoices(offer.Brackets, siteWords), Currency: currency, AskedOf: offer.SalaryAbout},
-		Problems: problemsWith(letter.FieldSalary, letter.FieldCurrency),
+		Problems: problemsAskedIn(letter.FieldSalary),
 	}
 }
 
-// problemsWith are the problems a letter may have with any of fields, in the letter's order of them.
-func problemsWith(fields ...letter.Field) []letter.Problem {
-	return slices.DeleteFunc(letter.AllProblems(), func(problem letter.Problem) bool { return !slices.Contains(fields, problem.Field()) })
+// problemsAskedIn are the problems that stand under the question of a field, in the letter's order of them.
+func problemsAskedIn(field letter.Field) []letter.Problem {
+	return slices.DeleteFunc(letter.AllProblems(), func(problem letter.Problem) bool { return AskedIn(problem) != field })
+}
+
+// AskedIn is the field of the question a problem stands under, which the form asks again where a letter has it: its
+// own field's, the currency's the salary's, which asks the currency.
+func AskedIn(problem letter.Problem) letter.Field {
+	switch field := problem.Field(); field {
+	case letter.FieldCurrency:
+		return letter.FieldSalary
+	case letter.FieldMail, letter.FieldName, letter.FieldAbout, letter.FieldSalary, letter.FieldMessage:
+		return field
+	}
+	// no field but those above comes here, Go asking a return after the switch
+	return problem.Field()
 }
 
 // choicesOf are values the profile writes as the choices that name themselves.

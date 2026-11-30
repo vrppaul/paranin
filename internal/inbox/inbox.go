@@ -66,9 +66,9 @@ func (inbox *Inbox) Adapters() []string {
 // Receive reads a letter a client wrote against the offer and takes it: refused where it has problems, else sent or
 // not sent as the inbox takes it.
 func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
-	written, problems := letter.Read(fields, offer)
-	if refused, isRefused := letter.RefusedFor(problems); isRefused {
-		return refused
+	written, refusal, refused := letter.Read(fields, offer)
+	if refused {
+		return refusal
 	}
 	return inbox.take(ctx, written, client)
 }

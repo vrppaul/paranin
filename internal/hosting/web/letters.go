@@ -102,8 +102,22 @@ func answerOf(request *http.Request, drawn *drawing, posted postedLetter) answer
 	if chosenFormat(request, letterFormats(), letterAsPage) == letterAsJSON {
 		return jsonAnswer(posted.outcome)
 	}
-	answered := html.FormAnswered{Fields: posted.fields, Outcome: posted.outcome, Back: drawn.wayBack(request)}
-	return drawnAs(routes.PageType, drawn.contact.For(answered))
+	return drawnAs(routes.PageType, drawn.contact.For(formStateOf(request, drawn, posted)))
+}
+
+// formStateOf is the state a letter leaves the contact page's form in, by what came of it: sent, leading back to the
+// page it was written on; refused, its problems said; not sent, its answers kept.
+func formStateOf(request *http.Request, drawn *drawing, posted postedLetter) html.FormState {
+	switch typed := posted.outcome.(type) {
+	case letter.Sent:
+		return html.FormSent{Letter: typed.Letter, Back: drawn.wayBack(request)}
+	case letter.Refused:
+		return html.FormRefused{Fields: posted.fields, Refusal: typed}
+	case letter.NotSent:
+		return html.FormNotSent{Fields: posted.fields, Reason: typed.Reason}
+	}
+	// no outcome but those above comes here, Go asking a return after the switch
+	return html.FormAsked{}
 }
 
 // postedForm is a letter's body as the host reads it: its fields, and whether the body ran past the bound, the fields
@@ -146,10 +160,10 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 	switch {
 	case form.fields.Get(letter.TrapName) != "":
 		server.logger.InfoContext(request.Context(), trapLog)
-		written, _ := letter.Read(fields, drawn.offer)
+		written, _, _ := letter.Read(fields, drawn.offer)
 		return postedLetter{fields: fields, outcome: letter.Sent{Letter: written}}
 	case form.pastBound:
-		return postedLetter{fields: fields, outcome: letter.Refused{First: letter.MessageTooLong, Others: nil}}
+		return postedLetter{fields: fields, outcome: letter.Refused{First: letter.MessageTooLong, Others: letter.Problems{}}}
 	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
 	return postedLetter{fields: fields, outcome: outcome}

@@ -61,9 +61,9 @@ type fakeInbox struct {
 }
 
 func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
-	written, problems := letter.Read(fields, offer)
-	if refused, isRefused := letter.RefusedFor(problems); isRefused {
-		return refused
+	written, refusal, refused := letter.Read(fields, offer)
+	if refused {
+		return refusal
 	}
 	fake.taken = append(fake.taken, takenLetter{written: written, client: client})
 	if fake.refusal != nil {
@@ -384,12 +384,12 @@ func readLetter(test *testing.T) letter.Letter {
 	test.Helper()
 	offer := letter.OfferOf(fixtures.LoadedContent(test).Profile.Contact)
 	fields := goodFields()
-	written, problems := letter.Read(letter.Fields{
+	written, refusal, refused := letter.Read(letter.Fields{
 		Source: letter.SourceWeb, Mail: fields.Get(letter.FieldMail.Name()), Name: "", About: "", Salary: "", Currency: "",
 		Message: fields.Get(letter.FieldMessage.Name()),
 	}, offer)
-	if len(problems) > 0 {
-		test.Fatalf("the good fields have the problems %+v", problems)
+	if refused {
+		test.Fatalf("the good fields are refused for %+v", refusal)
 	}
 	return written
 }

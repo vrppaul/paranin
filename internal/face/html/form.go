@@ -12,8 +12,8 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// The Dialog the primary button opens (DESIGN.md, Dialog), as the site's script finds it, and the ids of the page's own
-// its parts are named by (ownID): the window, its title, and the words of the tooltip of the cross that closes it
+// The Dialog the primary button opens (DESIGN.md, Dialog): the part the site's script finds it by, then the ids of
+// the window, its title, and its close cross's tooltip, each an id of the page's own (ownID)
 const (
 	writePart     = "write"
 	writeDialogID = "write"
@@ -47,8 +47,8 @@ const (
 	skippedMark = "–"
 )
 
-// What the ids of a question's parts are written of (ownID): what opens them, the field's name after it, then the
-// ending of its hint, or the joint before the kind of a problem's words
+// How a question's parts are named, each an id of the page's own (ownID): its input `write-mail`, its hint
+// `write-mail-hint`, and the words of a problem `write-mail-missing`
 const (
 	fieldIDOpening = "write-"
 	hintIDEnding   = "-hint"

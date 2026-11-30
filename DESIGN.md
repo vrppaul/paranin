@@ -717,8 +717,9 @@ A role on the experience tab as a row of its page's grid, each row set apart by 
 - In the dates' column, `when` wide, its dates as an Entry's, the current role's bold in `text`.
 - In the positions' column the company in `heading`, the title under it in `muted`, then its points as an Entry's. No
   place: every role stands where the first screen says he lives.
-- In the technologies' column, its top level with the company, what the role worked with, one a line in `lead`; where
-  the profile names none, the gap still to fill.
+- In the technologies' column, its top level with the company, what the role worked with, in `lead`: one line of names
+  joined by commas, `Python, FastAPI, asyncio`, breaking only between two names, each name whole and the comma outside
+  its link (owner, 2026-11-30); where the profile names none, the gap still to fill.
 - Where the author wrote the role's long description, a line under the points in the points' own grid: `+` bold in
   `accent` where a point has its dash, then `read more about my Kiwi.com experience`, bold, underlined as a Link, its
   underline `accent` under the pointer. Pressed, the `+` turns `−`, the words `hide`, and the description stands under
@@ -730,8 +731,8 @@ A role on the experience tab as a row of its page's grid, each row set apart by 
   `accent` wherever the page names it.
 - The CareerLine on its side: down the page's gutter, beside each role's row and as tall as it, a bar as thick as the
   line's, `edge`, the current role's `accent`, the bars of the roles meeting as one.
-- On a phone one column: the dates, the company, the title, the technologies on one line joined by ` · `, the points,
-  the description's line; the bar thinner.
+- On a phone one column: the dates, the company, the title, the technologies joined by commas as on a wide page, the
+  points, the description's line; the bar thinner.
 
 ### ExperienceEnd
 

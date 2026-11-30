@@ -112,6 +112,9 @@ const (
 	// what ends a whole part, a name or a link, but the last: the dot stands inside it, so the part and its dot break
 	// as one, the space after them the line's only break
 	partEnd = noBreakSpace + "·"
+	// what ends a technology a role worked with but the last, outside its link, the space after it the line's only
+	// break
+	technologyEnd = ","
 	// a title and its subtitle; in the title a page says of itself, a tab's title and its page's, the blog's name and
 	// the list's filter
 	dash = " — "

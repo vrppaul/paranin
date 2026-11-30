@@ -92,8 +92,8 @@
 }
 
 /* a role (DESIGN.md, Position): its dates muted, on the company's line; the title under the company muted, its points a
- * row under them; what it worked with in the technologies' column, a technology a line in the lead's style, top level
- * with the company */
+ * row under them; what it worked with in the technologies' column, a line joined by commas in the lead's style, top
+ * level with the company */
 .position {
   position: relative;
   padding-block: var(--row) var(--row-2);
@@ -136,9 +136,13 @@
   list-style: none;
 }
 
-/* the dot that joins the technologies on a phone's one line */
-.position-joint {
-  display: none;
+/* the technologies in one line, joined by commas, which breaks only between two: each name whole */
+.position-technologies li {
+  display: inline;
+}
+
+.position-technologies .technology {
+  white-space: nowrap;
 }
 
 /* the career line down the gutter beside each role (DESIGN.md, Position), as tall as its row and over the hairline
@@ -274,8 +278,8 @@
 }
 
 /* on a phone the experience is one column, its three columns named on it: the line, then the technologies put forward;
- * each role's dates, its company, its title, the technologies it worked with on one line, a dot between two, its
- * points and the fold, half a row apart, the bar thinner in the narrow gutter */
+ * each role's dates, its company, its title, the technologies it worked with, its points and the fold, half a row
+ * apart, the bar thinner in the narrow gutter */
 @media (width < 53.75rem) {
   .experience {
     grid-template-columns:
@@ -328,14 +332,7 @@
   }
 
   .position-technologies {
-    display: flex;
-    flex-wrap: wrap;
     order: 3;
-    column-gap: var(--cell);
-  }
-
-  .position-joint {
-    display: inline;
   }
 
   .position-body .points {

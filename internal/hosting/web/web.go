@@ -25,7 +25,9 @@
 // browser not to guess its type and to load nothing but the site's own files, so markup slipped into a page runs no
 // script but the site's own; a post's picture, to load and run nothing at all. Where the site has an IndexNow key, it
 // serves the key's file at the site's root, as plain text whatever the request asks: a search engine reads it to trust
-// what IndexNow is told of the site.
+// what IndexNow is told of the site. A letter posted to the contact page, from the site's own pages alone and within
+// its bound, is read against the form of the release served and handed to the inbox (letters.go); it is answered with
+// the contact page in the state it leaves, or as JSON where the page's script asks, by one table of statuses.
 package web
 
 import (
@@ -33,6 +35,7 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/base64"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -48,6 +51,7 @@ import (
 	"github.com/vrppaul/paranin/internal/face/feed"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/face/text"
+	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
 	"github.com/vrppaul/paranin/internal/words"
@@ -185,8 +189,11 @@ const (
 	namedExactly
 )
 
-// The pattern every path a reader reads falls under
-const pagePattern = "GET /"
+// The pattern every path a reader reads falls under, and what parts a pattern's method from its path
+const (
+	pagePattern  = "GET /"
+	patternSpace = " "
+)
 
 // The slash a path may end in, as a folder's, which names the page of the path without it (docs/SEO.md, Addresses)
 const folderEnd = "/"
@@ -198,7 +205,8 @@ const (
 	statusSeparator = " "
 )
 
-// Server serves the pages and the built files of the store's current snapshot, and the site's own files.
+// Server serves the pages and the built files of the store's current snapshot, and the site's own files, and takes the
+// letters written on the contact page.
 type Server struct {
 	// drawn is every page of the release the store serves
 	drawn *release.Drawing[*drawing]
@@ -206,12 +214,27 @@ type Server struct {
 	// once, and the file of the IndexNow key, where the site has one
 	siteFiles map[string]answer
 	handler   http.Handler
+	// letters keeps each letter that reads; trustProxy is whether the client a letter counts by is the one the proxy
+	// in front names
+	letters    LetterTaker
+	trustProxy bool
+	logger     *slog.Logger
+}
+
+// Settings are what a server is handed beside its store: the IndexNow key the site is known by, none where it has
+// none; what keeps its letters; whether a proxy in front of it names each client, last in X-Forwarded-For, which only
+// a proxy the server sits behind may be trusted to write; and the log it writes to.
+type Settings struct {
+	IndexNowKey string
+	Letters     LetterTaker
+	TrustProxy  bool
+	Logger      *slog.Logger
 }
 
 // drawing is every page of one snapshot, drawn, by the path it is served at, every file of its build and every picture
 // of its posts served; where a path sends the reader on to, by the path: a post's number, and its current version's
-// day; the page of an address of no page in each language; the site's addresses, which read a request's path; and the
-// pages a reader filters, which read a request's query.
+// day; the page of an address of no page in each language; the site's addresses, which read a request's path; the
+// pages a reader filters, which read a request's query; and what a letter posted is read against and answered with.
 type drawing struct {
 	served answers
 	moved  map[string]move
@@ -220,6 +243,11 @@ type drawing struct {
 	notFound map[string]byFormat[missingFormat]
 	site     routes.Site
 	filtered routes.Filtered
+	// offer is what a letter is read against; contact draws the contact page in each state a letter leaves its form in
+	offer   letter.Offer
+	contact html.ContactPage
+	// pages are the pages served, by the path a reader reaches each at, where a letter sent leads back to
+	pages map[string]document.Page
 }
 
 // notFoundAt is the page of no page for a path asked for: in the language whose folder opens it, the site's own where
@@ -338,11 +366,17 @@ func (sent answer) knownAs(head document.Head, site routes.Site) answer {
 }
 
 // New is a server of the site the store serves, registering its drawing on the store, which has yet to open, and
-// serving the file of the IndexNow key the site is known by, where it has one.
-func New(store *release.Store, indexNowKey string) *Server {
+// serving the file of the IndexNow key the site is known by, where it has one. It takes a letter posted to the contact
+// page from the site's own pages alone, as a browser says where a request comes from, and no body past its bound.
+func New(store *release.Store, settings Settings) *Server {
 	mux := http.NewServeMux()
-	server := &Server{drawn: release.Register(store, draw), siteFiles: siteFilesOf(html.Icons(), indexNowKey), handler: mux}
+	server := &Server{
+		drawn: release.Register(store, draw), siteFiles: siteFilesOf(html.Icons(), settings.IndexNowKey), handler: mux,
+		letters: settings.Letters, trustProxy: settings.TrustProxy, logger: settings.Logger,
+	}
 	mux.HandleFunc(pagePattern, server.servePage)
+	letterPattern := http.MethodPost + patternSpace + routes.Path(document.PageOf(document.PageContact), routes.FormatChosen)
+	mux.Handle(letterPattern, http.NewCrossOriginProtection().Handler(http.HandlerFunc(server.takeLetter)))
 	return server
 }
 
@@ -648,8 +682,9 @@ func draw(composition *release.Composition) *drawing {
 			served.serveLater(laterPageOf(view, written, func() string { return pageWriter.View(composed.Document, view) }))
 		}
 	}
-	// the contact page with its form asked, as a reader opens it; the host draws it refused or sent for each letter
-	served.serveEveryFormat(site.Contact.Document, pageWriter.ContactPage(site.Contact).For(html.FormAsked{}), written)
+	// the contact page with its form asked, as a reader opens it; a letter posted draws it in the state it leaves
+	contact := pageWriter.ContactPage(site.Contact)
+	served.serveEveryFormat(site.Contact.Document, contact.For(html.FormAsked{}), written)
 	served.serveProjectFiles(site.ProjectFiles)
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}
@@ -657,7 +692,19 @@ func draw(composition *release.Composition) *drawing {
 		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Cards, blog.Frame, moment), textWriter{site: addresses, words: blog.Frame.Words})
 		notFound[blog.Frame.Words.Translation()] = missing.choice(blog.Frame)
 	}
-	return &drawing{served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(site.Filterable())}
+	return &drawing{
+		served: served, moved: drawn.moved, notFound: notFound, site: addresses, filtered: routes.FilteredOf(site.Filterable()),
+		offer: frame.Form.Offer, contact: contact, pages: pagesByPath(site.Served()),
+	}
+}
+
+// pagesByPath are the pages of documents served, each by the path a reader reaches it at.
+func pagesByPath(served []document.Document) map[string]document.Page {
+	pages := make(map[string]document.Page, len(served))
+	for _, shown := range served {
+		pages[routes.Path(shown.Head.Page, routes.FormatChosen)] = shown.Head.Page
+	}
+	return pages
 }
 
 // missingDrawing is what the page of no page is drawn from in any language: the site, the status the host answers

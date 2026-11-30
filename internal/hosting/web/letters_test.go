@@ -1,0 +1,300 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/inbox"
+	"github.com/vrppaul/paranin/internal/letter"
+)
+
+// Where a letter is posted, what a browser posts it as, the header a browser says where a request comes from in, and
+// what it says of one from another site, and what a browser accepts
+const (
+	contactPath       = "/contact"
+	formType          = "application/x-www-form-urlencoded"
+	fetchSiteHeader   = "Sec-Fetch-Site"
+	crossSite         = "cross-site"
+	browserAcceptForm = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
+)
+
+// The client a test's request comes from, as httptest writes its RemoteAddr, and the addresses a proxy names in front
+// of it, the client last
+const (
+	remoteClient    = "192.0.2.1"
+	forwardedFirst  = "203.0.113.5"
+	forwardedClient = "198.51.100.7"
+)
+
+// What a test writes in a letter: a mail and a message that read, and a mail that does not
+const (
+	goodMail    = "mira@example.test"
+	goodMessage = "Hello, Pavel."
+	badMail     = "nobody"
+)
+
+// The most a test's body holds past the bound, and what fills it
+const pastTheBound = 70 << 10
+
+// takenLetter is a letter the fake inbox was handed, and the client it came from.
+type takenLetter struct {
+	written letter.Letter
+	client  netip.Addr
+}
+
+// fakeInbox takes every letter handed it and answers each with the same answer, nil where the letter is kept.
+type fakeInbox struct {
+	answer error
+	taken  []takenLetter
+}
+
+func (fake *fakeInbox) Take(_ context.Context, written letter.Letter, client netip.Addr) error {
+	fake.taken = append(fake.taken, takenLetter{written: written, client: client})
+	return fake.answer
+}
+
+// letterServer is a server of the fixture content that hands its letters to an inbox, trusting a proxy's word for the
+// client where it is told to.
+func letterServer(test *testing.T, letters *fakeInbox, trustProxy bool) *Server {
+	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: letters, TrustProxy: trustProxy, Logger: slog.New(slog.DiscardHandler),
+	})
+	return server
+}
+
+// postedLetter is a letter as a test posts it: its fields, and the headers it is sent with, each left out where empty.
+type postedLetter struct {
+	fields       url.Values
+	accept       string
+	referer      string
+	forwardedFor string
+	fetchSite    string
+}
+
+// goodFields are a letter's fields that read.
+func goodFields() url.Values {
+	return url.Values{letter.FieldMail.Name(): {goodMail}, letter.FieldMessage.Name(): {goodMessage}}
+}
+
+// post is the server's answer to a letter posted to the contact page.
+func post(server http.Handler, posted postedLetter) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodPost, contactPath, strings.NewReader(posted.fields.Encode()))
+	request.Header.Set("Content-Type", formType)
+	headers := map[string]string{
+		acceptHeader: posted.accept, refererHeader: posted.referer, forwardedHeader: posted.forwardedFor, fetchSiteHeader: posted.fetchSite,
+	}
+	for name, value := range headers {
+		if value != "" {
+			request.Header.Set(name, value)
+		}
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response
+}
+
+// A letter posted is answered by what came of it, the same status whether the reader's browser asks for the page or
+// the page's script for JSON: kept, sent; problems, refused; too many lately or not kept, not sent, by its own status.
+func TestAPostedLetterIsAnsweredByItsOutcome(test *testing.T) {
+	cases := []struct {
+		name   string
+		fields url.Values
+		answer error
+		want   int
+	}{
+		{name: "a letter kept", fields: goodFields(), answer: nil, want: http.StatusOK},
+		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, answer: nil, want: http.StatusUnprocessableEntity},
+		{name: "too many lately", fields: goodFields(), answer: &inbox.Failure{Kind: inbox.TooMany, Err: nil}, want: http.StatusTooManyRequests},
+		{name: "a letter not kept", fields: goodFields(), answer: &inbox.Failure{Kind: inbox.NotKept, Err: nil}, want: http.StatusServiceUnavailable},
+	}
+	for _, testCase := range cases {
+		for _, accept := range []string{browserAcceptForm, jsonType} {
+			test.Run(testCase.name+", "+accept, func(test *testing.T) {
+				server := letterServer(test, &fakeInbox{answer: testCase.answer, taken: nil}, false)
+				if response := post(server, postedLetter{fields: testCase.fields, accept: accept}); response.Code != testCase.want {
+					test.Errorf("POST %s, Accept %q = %d, want %d", contactPath, accept, response.Code, testCase.want)
+				}
+			})
+		}
+	}
+}
+
+// problemsSeen are the problems of a letter as the page's script reads them from the answer.
+type problemsSeen struct {
+	Problems []problemSeen `json:"problems"`
+}
+
+// problemSeen is one problem as the script reads it: the field's name and the kind's.
+type problemSeen struct {
+	Field string `json:"field"`
+	Kind  string `json:"kind"`
+}
+
+// A letter's answer is JSON where the request asks for JSON, and the contact page where it asks for a page.
+func TestALetterIsAnsweredInTheFormatItsRequestAsks(test *testing.T) {
+	cases := []struct {
+		name   string
+		accept string
+		want   string
+	}{
+		{name: "the page's script", accept: jsonType, want: jsonType},
+		{name: "a browser", accept: browserAcceptForm, want: "text/html; charset=utf-8"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+			response := post(server, postedLetter{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: testCase.accept})
+			if got := response.Header().Get("Content-Type"); got != testCase.want {
+				test.Errorf("POST with Accept %q = %q, want %q", testCase.accept, got, testCase.want)
+			}
+		})
+	}
+}
+
+// A letter refused names each refused field to the page's script, as the form names the field.
+func TestARefusedLetterNamesItsFieldsToTheScript(test *testing.T) {
+	server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+	response := post(server, postedLetter{fields: url.Values{letter.FieldMail.Name(): {badMail}}, accept: jsonType})
+	var seen problemsSeen
+	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
+		test.Fatalf("read the answer %q: %v", response.Body.String(), err)
+	}
+	refusedFields := []string{}
+	for _, problem := range seen.Problems {
+		refusedFields = append(refusedFields, problem.Field)
+	}
+	want := []string{letter.FieldMail.Name(), letter.FieldMessage.Name()}
+	if !slices.Equal(refusedFields, want) {
+		test.Errorf("the answer refuses the fields %q, want %q", refusedFields, want)
+	}
+}
+
+// A letter that reads reaches the inbox with the client it came from: the connection's address, or, where the server
+// trusts the proxy in front of it, the last address the proxy names.
+func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
+	forwarded := forwardedFirst + ", " + forwardedClient
+	cases := []struct {
+		name       string
+		trustProxy bool
+		forwarded  string
+		want       string
+	}{
+		{name: "no proxy trusted", trustProxy: false, forwarded: forwarded, want: remoteClient},
+		{name: "the proxy trusted", trustProxy: true, forwarded: forwarded, want: forwardedClient},
+		{name: "the proxy trusted, naming none", trustProxy: true, forwarded: "", want: remoteClient},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			letters := &fakeInbox{answer: nil, taken: nil}
+			post(letterServer(test, letters, testCase.trustProxy), postedLetter{fields: goodFields(), forwardedFor: testCase.forwarded})
+			want := []takenLetter{{written: readLetter(test), client: netip.MustParseAddr(testCase.want)}}
+			if !slices.EqualFunc(letters.taken, want, sameTaking) {
+				test.Errorf("the inbox took %+v, want %+v", letters.taken, want)
+			}
+		})
+	}
+}
+
+// A letter that fills the trap a bot fills is answered as sent, and reaches no inbox.
+func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
+	letters := &fakeInbox{answer: nil, taken: nil}
+	fields := goodFields()
+	fields.Set(letter.TrapName, "https://spam.example")
+	response := post(letterServer(test, letters, false), postedLetter{fields: fields, accept: jsonType})
+	if response.Code != http.StatusOK || len(letters.taken) != 0 {
+		test.Errorf("a letter in the trap = %d, the inbox taking %d; want %d and none", response.Code, len(letters.taken), http.StatusOK)
+	}
+}
+
+// A letter is refused before it is read where a browser says it comes from another site, or its body runs past the
+// bound; it reaches no inbox.
+func TestALetterFromElsewhereOrPastItsBoundIsRefused(test *testing.T) {
+	pastBound := goodFields()
+	pastBound.Set(letter.FieldMessage.Name(), strings.Repeat("a", pastTheBound))
+	cases := []struct {
+		name   string
+		posted postedLetter
+		want   int
+	}{
+		{name: "from another site", posted: postedLetter{fields: goodFields(), fetchSite: crossSite}, want: http.StatusForbidden},
+		{name: "past the bound", posted: postedLetter{fields: pastBound}, want: http.StatusRequestEntityTooLarge},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			letters := &fakeInbox{answer: nil, taken: nil}
+			response := post(letterServer(test, letters, false), testCase.posted)
+			if response.Code != testCase.want || len(letters.taken) != 0 {
+				test.Errorf("POST %s = %d, the inbox taking %d; want %d and none", contactPath, response.Code, len(letters.taken), testCase.want)
+			}
+		})
+	}
+}
+
+// A letter sent leads back to the page of the site its Referer names; to where the site begins from a page elsewhere,
+// from the contact page itself, or from a path the site serves no page at.
+func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
+	cases := []struct {
+		name    string
+		referer string
+		want    string
+	}{
+		{name: "a page of the site", referer: "http://example.com/p/tidy-tool", want: "/p/tidy-tool"},
+		{name: "a page elsewhere", referer: "https://elsewhere.example/p/tidy-tool", want: "/"},
+		{name: "the contact page", referer: "http://example.com/contact", want: "/"},
+		{name: "no page", referer: "http://example.com/nothing", want: "/"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server := letterServer(test, &fakeInbox{answer: nil, taken: nil}, false)
+			response := post(server, postedLetter{fields: goodFields(), accept: browserAcceptForm, referer: testCase.referer})
+			if back := lastLinkOfMain(test, response.Body.String()); back != testCase.want {
+				test.Errorf("a letter sent from %q leads back to %q, want %q", testCase.referer, back, testCase.want)
+			}
+		})
+	}
+}
+
+// readLetter is the letter of the good fields, as the web page writes it.
+func readLetter(test *testing.T) letter.Letter {
+	test.Helper()
+	offer := letter.OfferOf(fixtures.LoadedContent(test).Profile.Contact)
+	fields := goodFields()
+	written, problems := letter.Read(letter.Fields{
+		Source: letter.SourceWeb, Mail: fields.Get(letter.FieldMail.Name()), Name: "", About: "", Salary: "", Currency: "",
+		Message: fields.Get(letter.FieldMessage.Name()),
+	}, offer)
+	if len(problems) > 0 {
+		test.Fatalf("the good fields have the problems %+v", problems)
+	}
+	return written
+}
+
+// sameTaking is whether two letters taken hold the same facts from the same client.
+func sameTaking(first, second takenLetter) bool {
+	firstFacts, firstErr := json.Marshal(first.written)
+	secondFacts, secondErr := json.Marshal(second.written)
+	return firstErr == nil && secondErr == nil && string(firstFacts) == string(secondFacts) && first.client == second.client
+}
+
+// lastLinkOfMain is where the last link of a page's main part leads: the way on from it.
+func lastLinkOfMain(test *testing.T, body string) string {
+	test.Helper()
+	main := elementsNamed(parsedPage(test, body), "main")
+	if len(main) != 1 {
+		test.Fatalf("the page holds %d main parts, want one", len(main))
+	}
+	links := elementsNamed(main[0], "a")
+	if len(links) == 0 {
+		test.Fatalf("the page's main part holds no link")
+	}
+	return attributeOf(links[len(links)-1], "href")
+}

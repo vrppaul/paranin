@@ -11,11 +11,14 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path"
 	"strings"
@@ -23,6 +26,7 @@ import (
 	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
+	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -95,15 +99,23 @@ func drawPages(folder string, paths []string) (err error) {
 	return nil
 }
 
-// fixtureServer returns the site's server over a release of the fixture folders, as the public sees it.
+// fixtureServer returns the site's server over a release of the fixture folders, as the public sees it; it draws
+// pages alone, and no letter is posted to it.
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Cards: fixturesite.CardsFolder}
 	store := release.NewStore(folders, false)
-	server := web.New(store, "")
+	server := web.New(store, web.Settings{IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler)})
 	if err := store.Open(); err != nil {
 		return nil, fmt.Errorf("open the release: %w", err)
 	}
 	return server, nil
+}
+
+// noLetters keeps no letter, where the pages drawn are only read.
+type noLetters struct{}
+
+func (noLetters) Take(context.Context, letter.Letter, netip.Addr) error {
+	return nil
 }
 
 // writePage writes the body of the answer for the path to the file, in the folder opened as a root.

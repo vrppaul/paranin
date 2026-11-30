@@ -24,6 +24,7 @@ import (
 	"github.com/vrppaul/paranin/internal/hosting/indexnow"
 	"github.com/vrppaul/paranin/internal/hosting/ssh"
 	"github.com/vrppaul/paranin/internal/hosting/web"
+	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -95,6 +96,20 @@ const (
 	network            = "tcp"
 )
 
+// Where the letters written to the owner are kept, unless the environment says otherwise; the bot's token and the chat
+// Telegram delivers them by, both or neither; and whether the web trusts a proxy in front of it to name each client,
+// as the one word that says so
+const (
+	messagesPathVariable  = "PARANIN_MESSAGES_PATH"
+	defaultMessagesPath   = "data/messages.jsonl"
+	telegramTokenVariable = "PARANIN_TELEGRAM_TOKEN"
+	telegramChatVariable  = "PARANIN_TELEGRAM_CHAT"
+	trustProxyVariable    = "PARANIN_TRUST_PROXY"
+	proxyTrusted          = "1"
+	// how the refusal names the one of Telegram's two variables set without the other
+	halfSetFormat = "%s is set without %s"
+)
+
 // The IndexNow key the site is known by, none where the environment sets none, and where IndexNow is told what
 // changed: the endpoint every search engine that reads it shares (indexnow.org)
 const (
@@ -121,8 +136,9 @@ const (
 	errorKey    = "error"
 	faultsKey   = "faults"
 	warningsKey = "warnings"
-	// whether IndexNow is told what changed
+	// whether IndexNow is told what changed, and whether Telegram delivers the letters
 	indexNowToldKey = "indexnow"
+	telegramKey     = "telegram"
 )
 
 // How long the server waits on a slow reader, and on the requests in hand when it stops
@@ -346,6 +362,11 @@ func serve(asked servingAsked) int {
 		logger.Error("the IndexNow key is refused", errorKey, err)
 		return failed
 	}
+	letters, delivered, err := inboxOf(logger)
+	if err != nil {
+		logger.Error("the inbox cannot be made", errorKey, err)
+		return failed
+	}
 	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
 	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
@@ -357,7 +378,7 @@ func serve(asked servingAsked) int {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
 	}
-	webServer := newServer(web.New(store, indexNowKey), logger)
+	webServer := newServer(webServerOf(store, indexNowKey, letters, logger), logger)
 	var notifier *indexnow.Notifier
 	if indexNowKey != "" {
 		notifier = indexnow.New(store, logger, indexnow.Settings{Key: indexNowKey, Endpoint: indexNowEndpoint, Client: &http.Client{}})
@@ -383,14 +404,48 @@ func serve(asked servingAsked) int {
 	}
 	signal.Notify(running.reloads, syscall.SIGHUP)
 	go store.Run(stopping, logger)
+	go deliverLetters(stopping, letters, logger)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
 	if notifier != nil {
 		go notifier.Run(stopping)
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, cardsKey, folders.Cards,
-		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "")
+		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", telegramKey, delivered)
 	return running.answer(stopping)
+}
+
+// inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,
+// where the environment names both a bot's token and a chat, with whether it does; a fault where it names one alone. A
+// letter is kept all the same where it names neither, and the log warns that nothing delivers it.
+func inboxOf(logger *slog.Logger) (*inbox.Inbox, bool, error) {
+	token, chat := os.Getenv(telegramTokenVariable), os.Getenv(telegramChatVariable)
+	path := fromEnvironment(messagesPathVariable, defaultMessagesPath)
+	switch {
+	case token == "" && chat == "":
+		logger.Warn("no Telegram is set: the letters are kept and delivered nowhere")
+		return inbox.New(path, logger), false, nil
+	case token == "":
+		return nil, false, fmt.Errorf(halfSetFormat, telegramChatVariable, telegramTokenVariable)
+	case chat == "":
+		return nil, false, fmt.Errorf(halfSetFormat, telegramTokenVariable, telegramChatVariable)
+	}
+	telegram := inbox.Telegram{Client: &http.Client{}, Address: inbox.BotAPI, Token: inbox.Token(token), Chat: chat}
+	return inbox.New(path, logger, telegram), true, nil
+}
+
+// webServerOf is the web's server of a store, which keeps the letters written on it in an inbox and trusts the proxy in
+// front of it to name each client where the environment says so.
+func webServerOf(store *release.Store, indexNowKey string, letters web.LetterTaker, logger *slog.Logger) *web.Server {
+	trusted := os.Getenv(trustProxyVariable) == proxyTrusted
+	return web.New(store, web.Settings{IndexNowKey: indexNowKey, Letters: letters, TrustProxy: trusted, Logger: logger})
+}
+
+// deliverLetters has an inbox deliver its letters until the context ends, logging a file it cannot read.
+func deliverLetters(ctx context.Context, letters *inbox.Inbox, logger *slog.Logger) {
+	if err := letters.Run(ctx); err != nil {
+		logger.Error("the letters are not delivered", errorKey, err)
+	}
 }
 
 // indexNowKeyOf is the IndexNow key the site is known by: the environment's, held to IndexNow's form; none where it

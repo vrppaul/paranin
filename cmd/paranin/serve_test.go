@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -162,6 +163,67 @@ func TestTheServerRefusesAHeadOverItsBound(test *testing.T) {
 			defer response.Body.Close()
 			if response.StatusCode != testCase.want {
 				test.Errorf("GET with an Accept of %d bytes = %d, want %d", testCase.acceptLength, response.StatusCode, testCase.want)
+			}
+		})
+	}
+}
+
+// The fields of a letter that reads, as the page posts them, and the mail it holds, which the file keeps
+const (
+	postedLetter = "mail=mira%40example.test&message=Hello%2C+Pavel."
+	postedMail   = "mira@example.test"
+)
+
+// A letter posted to the site is kept in the file at the path the environment names, with no Telegram set.
+func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
+	path := filepath.Join(test.TempDir(), "letters", "messages.jsonl")
+	test.Setenv(messagesPathVariable, path)
+	test.Setenv(telegramTokenVariable, "")
+	test.Setenv(telegramChatVariable, "")
+	logger := slog.New(slog.DiscardHandler)
+	letters, _, err := inboxOf(logger)
+	if err != nil {
+		test.Fatalf("inboxOf() = %v, want no error", err)
+	}
+	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
+	server := webServerOf(store, "", letters, logger)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	request := httptest.NewRequest(http.MethodPost, "/contact", strings.NewReader(postedLetter))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	kept, err := os.ReadFile(path)
+	if response.Code != http.StatusOK || err != nil || !strings.Contains(string(kept), postedMail) {
+		test.Errorf("a letter posted = %d, the file at %q holding %q (%v); want %d and the letter of %q", response.Code, path,
+			kept, err, http.StatusOK, postedMail)
+	}
+}
+
+// Telegram delivers the letters where the environment names its bot's token and its chat both, nothing does where it
+// names neither, and the site refuses to start where it names one alone.
+func TestTelegramIsSetWholeOrNotAtAll(test *testing.T) {
+	cases := []struct {
+		name      string
+		token     string
+		chat      string
+		delivered bool
+		isRefused bool
+	}{
+		{name: "both", token: "123:secret", chat: "42", delivered: true, isRefused: false},
+		{name: "neither", token: "", chat: "", delivered: false, isRefused: false},
+		{name: "the token alone", token: "123:secret", chat: "", delivered: false, isRefused: true},
+		{name: "the chat alone", token: "", chat: "42", delivered: false, isRefused: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			test.Setenv(messagesPathVariable, filepath.Join(test.TempDir(), "messages.jsonl"))
+			test.Setenv(telegramTokenVariable, testCase.token)
+			test.Setenv(telegramChatVariable, testCase.chat)
+			_, delivered, err := inboxOf(slog.New(slog.DiscardHandler))
+			if delivered != testCase.delivered || (err != nil) != testCase.isRefused {
+				test.Errorf("inboxOf() = delivered %t, %v; want delivered %t, refused: %t", delivered, err, testCase.delivered, testCase.isRefused)
 			}
 		})
 	}

@@ -877,11 +877,20 @@ func fixtureServer(test *testing.T, folder string, drafts bool) *Server {
 
 // fixtureSite is a server and its store of a release of the content in a folder, the build's fixture and the cards',
 // with a card for each post a test here adds, its drafts read where drafts says, serving the file of an IndexNow key
-// where one is given; the store is open, and swaps a post dated later in at its moment until the test ends.
+// where one is given, handing its letters to an inbox that keeps every one; the store is open, and swaps a post dated
+// later in at its moment until the test ends.
 func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string) (*Server, *release.Store) {
+	return servedWith(test, folder, drafts, Settings{
+		IndexNowKey: indexNowKey, Letters: &fakeInbox{answer: nil, taken: nil}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler),
+	})
+}
+
+// servedWith is a server and its store of a release of the content in a folder, as fixtureSite opens it, made with
+// settings.
+func servedWith(test *testing.T, folder string, drafts bool, settings Settings) (*Server, *release.Store) {
 	cards := fixtures.CardsWith(test, comingPostPath, unlistedPostPath)
 	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Cards: cards}, drafts)
-	server := New(store, indexNowKey)
+	server := New(store, settings)
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}

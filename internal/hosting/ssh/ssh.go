@@ -90,7 +90,7 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server,
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
-		openingLimit{timeout: settings.OpeningTimeout, logger: logger, closed: &closedConnections{lock: sync.Mutex{}, clients: map[string]bool{}}}.apply,
+		openingLimit{timeout: settings.OpeningTimeout, logger: logger, closed: &closedConnections{lock: sync.Mutex{}, records: map[string]*openingRecord{}}}.apply,
 		sessionLimits{logger: logger}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),

@@ -158,39 +158,57 @@ type openingLimit struct {
 	closed  *closedConnections
 }
 
-// closedConnections holds the client addresses of connections the limit closed, until charm.land/ssh reports them
-// closed, so the handshake the limit cut short is not logged as a second refusal. The context of a closed connection
-// ends before the handshake's failure is reported, so only the close report is late enough to forget a client.
-type closedConnections struct {
-	lock    sync.Mutex
-	clients map[string]bool
+// openingRecord is what the limit knows of one connection: whether charm.land/ssh has reported it closed, and whether
+// the limit closed it. Both change only under the lock of the closedConnections that holds it.
+type openingRecord struct {
+	ended         bool
+	closedByLimit bool
 }
 
-// markLive records a client's connection as closed by the limit, and reports whether it did: a connection whose context
-// has ended is already closing, and no forget would follow a mark made now. The check sits under the lock, so a mark
-// made before forget is dropped by it, and one tried after sees the ended context.
-func (closed *closedConnections) markLive(ctx context.Context, client string) bool {
+// closedConnections holds a record of each open connection by its client address, so the handshake the limit cut short
+// is not logged as a second refusal. A record lives until charm.land/ssh reports the connection closed, which comes
+// after the handshake's failure; the connection's context ends earlier or later, by how it closed.
+type closedConnections struct {
+	lock    sync.Mutex
+	records map[string]*openingRecord
+}
+
+// register opens the record of a client's connection.
+func (closed *closedConnections) register(client string) *openingRecord {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
-	if ctx.Err() != nil {
+	record := &openingRecord{ended: false, closedByLimit: false}
+	closed.records[client] = record
+	return record
+}
+
+// closeByLimit marks a connection as closed by the limit and reports whether it did: one that has ended needs no close.
+func (closed *closedConnections) closeByLimit(record *openingRecord) bool {
+	closed.lock.Lock()
+	defer closed.lock.Unlock()
+	if record.ended {
 		return false
 	}
-	closed.clients[client] = true
+	record.closedByLimit = true
 	return true
 }
 
-// has reports whether the limit closed a connection from the client.
-func (closed *closedConnections) has(client string) bool {
+// wasClosedByLimit reports whether the limit closed the client's connection.
+func (closed *closedConnections) wasClosedByLimit(client string) bool {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
-	return closed.clients[client]
+	record, found := closed.records[client]
+	return found && record.closedByLimit
 }
 
-// forget drops a client's connection once it has ended.
-func (closed *closedConnections) forget(client string) {
+// end closes a client's record. A timer that fires later holds the record and sees it ended.
+func (closed *closedConnections) end(client string) {
 	closed.lock.Lock()
 	defer closed.lock.Unlock()
-	delete(closed.clients, client)
+	if record, found := closed.records[client]; found {
+		record.ended = true
+		delete(closed.records, client)
+	}
 }
 
 // apply hooks the limit into the server from before the handshake, so it bounds the handshake too.
@@ -198,36 +216,36 @@ func (limit openingLimit) apply(server *charmssh.Server) error {
 	server.ConnCallback = limit.watch
 	server.SessionRequestCallback = limit.markStarted
 	server.ConnectionFailedCallback = limit.failed
-	server.ConnectionCloseCallback = limit.forget
+	server.ConnectionCloseCallback = limit.end
 	return nil
 }
 
-// forget drops a connection's client from the closed ones; charm.land/ssh reports a connection closed after its
-// failure, if any.
-func (limit openingLimit) forget(connection net.Conn) {
-	limit.closed.forget(connection.RemoteAddr().String())
+// end closes a connection's record; charm.land/ssh reports a connection closed after its failure, if any.
+func (limit openingLimit) end(connection net.Conn) {
+	limit.closed.end(connection.RemoteAddr().String())
 }
 
 // failed logs a handshake that did not finish, unless the limit closed the connection and logged it.
 func (limit openingLimit) failed(connection net.Conn, _ error) {
-	if !limit.closed.has(connection.RemoteAddr().String()) {
+	if !limit.closed.wasClosedByLimit(connection.RemoteAddr().String()) {
 		logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
 	}
 }
 
 // watch closes a connection that has started no session within the limit.
 func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.Conn {
-	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection) })
+	record := limit.closed.register(connection.RemoteAddr().String())
+	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection, record) })
 	// A timer left running would hold the connection for the whole limit, and a flood of short connections would add up.
 	context.AfterFunc(ctx, func() { timer.Stop() })
 	return connection
 }
 
 // closeUnstarted closes and logs a connection that has not started its session.
-func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn) {
+func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn, record *openingRecord) {
 	ctx.Lock()
 	defer ctx.Unlock()
-	if ctx.Value(sessionStarted{}) == nil && limit.closed.markLive(ctx, connection.RemoteAddr().String()) {
+	if ctx.Value(sessionStarted{}) == nil && limit.closed.closeByLimit(record) {
 		_ = connection.Close()
 		logRefusal(limit.logger, connection.RemoteAddr(), openingTimedOut)
 	}

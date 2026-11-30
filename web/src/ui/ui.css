@@ -3984,6 +3984,62 @@ legend.question-ask {
   outline-offset: var(--nudge);
 }
 
+/* asked a question at a time by the site's script: the questions passed stand over the one asked as the lines of a
+ * letter's header, half a row apart, their marks, their one words and their answers each in a column of its own, as a
+ * letter sent lists them; all else the form holds goes across the columns. A question not asked stands out of sight */
+.asked[data-asking] {
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  gap: var(--row-half) var(--cell-2);
+}
+
+.question,
+.answered-line,
+.write-not-sent,
+.write-foot {
+  grid-column: 1 / -1;
+}
+
+.question[hidden] {
+  display: none;
+}
+
+/* a question passed, a line of the letter's header that a press asks again: the whole line the target, a shade down
+ * under the pointer as the choices are */
+.answered-line {
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+
+.answered-line:hover {
+  background: var(--deep);
+}
+
+.answered-line[hidden] {
+  display: none;
+}
+
+/* the keys that send from the message, under it, as the command line names its keys, quieter than the message */
+.send-keys {
+  display: flex;
+  gap: var(--cell);
+  align-items: center;
+  color: var(--muted);
+  font-size: var(--type-small-size);
+  line-height: var(--type-small-line);
+}
+
+.send-keys[hidden] {
+  display: none;
+}
+
 /* the salary is asked of one choice alone, which the form marks: until it is chosen, the salary stands out of sight */
 .asked:not(:has([data-asks-salary]:checked)) .question-salary {
   display: none;
@@ -4030,6 +4086,69 @@ legend.question-ask {
   margin-bottom: calc(-1 * var(--row));
   padding-block: var(--row-half) var(--row);
   background: var(--sunk);
+}
+
+.write-foot[hidden] {
+  display: none;
+}
+
+/* Skip, quiet, before Next, the primary, which stands at the right where it never moves */
+.write-buttons {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--cell-2);
+}
+
+/* a quiet button (DESIGN.md, Button): no fill, a muted hairline, the text's words; on the Dialog's ground a shade
+ * down under the pointer */
+.button-quiet {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: var(--control);
+  padding: 0 var(--cell-2);
+  border: var(--hairline) solid var(--muted);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font-size: var(--type-strong-size);
+  font-weight: var(--type-strong-weight);
+  line-height: var(--type-strong-line);
+  cursor: pointer;
+  transition: background-color var(--quick);
+}
+
+.button-quiet:hover,
+.button-quiet:active {
+  background: var(--deep);
+}
+
+.button-quiet[hidden] {
+  display: none;
+}
+
+/* Next waiting for an optional question's answer (DESIGN.md, States, disabled): no fill, faint words in a quiet
+ * hairline, the same under the pointer; Skip beside it says why. Busy, it waits as its words say */
+.write-buttons .button-primary[aria-disabled="true"] {
+  box-shadow: inset 0 0 0 var(--hairline) var(--quiet);
+  background: none;
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.write-buttons .button-primary[aria-busy="true"] {
+  cursor: progress;
+}
+
+/* a letter sent in the Dialog: what happened, then the button that closes it */
+.write-sent {
+  display: grid;
+  gap: var(--row);
+  justify-items: start;
+}
+
+.write-sent[hidden] {
+  display: none;
 }
 
 .write-privacy {
@@ -4100,7 +4219,9 @@ legend.question-ask {
 @media (prefers-reduced-motion: reduce) {
   .radio,
   .question-line,
-  .question-box {
+  .question-box,
+  .answered-line,
+  .button-quiet {
     transition: none;
   }
 }
@@ -4143,8 +4264,14 @@ legend.question-ask {
     padding-bottom: calc(var(--row) + env(safe-area-inset-bottom));
   }
 
-  .write-foot .button-primary {
+  .write-foot .button-primary,
+  .write-foot .button-quiet {
+    flex: 1 1 0;
     justify-content: center;
+  }
+
+  .send-keys {
+    display: none;
   }
 }
 

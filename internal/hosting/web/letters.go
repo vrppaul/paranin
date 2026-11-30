@@ -15,6 +15,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/face/html"
+	"github.com/vrppaul/paranin/internal/hosting/web/clientdata"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"
@@ -90,19 +91,6 @@ type postedLetter struct {
 	fields   letter.Fields
 	written  letter.Letter
 	problems letter.Problems
-}
-
-// scriptAnswer is the answer to a letter the page's script reads: the problems of a letter refused, and why a letter
-// was not taken, by the name the page marks its words by; neither where the letter was sent.
-type scriptAnswer struct {
-	Problems []problemAnswer `json:"problems,omitempty"`
-	Reason   string          `json:"reason,omitempty"`
-}
-
-// problemAnswer is a problem as the script reads it: its field's name and its kind's, as the form marks its words.
-type problemAnswer struct {
-	Field string `json:"field"`
-	Kind  string `json:"kind"`
 }
 
 // takeLetter reads a letter posted to the contact page, hands it to the inbox where it reads, and answers with what
@@ -261,9 +249,9 @@ func letterFormats() []negotiable[letterFormat] {
 
 // jsonAnswer is the answer to a letter the page's script reads: each of its problems by its field and its kind.
 func jsonAnswer(posted postedLetter) answer {
-	answered := scriptAnswer{Problems: make([]problemAnswer, 0, len(posted.problems)), Reason: posted.notTaken.Name()}
+	answered := clientdata.LetterAnswer{Problems: make([]clientdata.Problem, 0, len(posted.problems)), Reason: posted.notTaken.Name()}
 	for _, problem := range posted.problems {
-		answered.Problems = append(answered.Problems, problemAnswer{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
+		answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field.Name(), Kind: problem.Kind.Name()})
 	}
 	// strings and a slice of them, which JSON always encodes
 	body, _ := json.Marshal(answered)

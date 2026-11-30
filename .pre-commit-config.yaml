@@ -73,6 +73,14 @@ repos:
         language: system
         files: (\.templ$|_templ\.go$|^scripts/templates/|^go\.mod$)
         pass_filenames: false
+      # The page's script's types of what the web host sends it, as tygo writes them from the Go structs
+      # (scripts/clientdata/main.go)
+      - id: client-data
+        name: the client data's types (web/src/domain/clientdata.ts as tygo writes it)
+        entry: go run ./scripts/clientdata
+        language: system
+        files: (^internal/hosting/web/clientdata/|^web/src/domain/clientdata\.ts$|^scripts/clientdata/|^tygo\.yaml$|^go\.mod$)
+        pass_filenames: false
       # The content loads as the site would load it; what it warns of, a translation older than its original, refuses
       # nothing, so the hook prints its output when it passes too
       - id: content-check

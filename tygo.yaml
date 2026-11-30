@@ -1,0 +1,7 @@
+# The page's script's types of what the web host sends it, which tygo writes from the Go structs, so the two never
+# drift: `go run ./scripts/clientdata -write` writes them, and the hook of the same script, run bare, fails where they
+# are stale.
+packages:
+  - path: github.com/vrppaul/paranin/internal/hosting/web/clientdata
+    output_path: web/src/domain/clientdata.ts
+    preserve_comments: types

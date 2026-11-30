@@ -1,0 +1,237 @@
+// The form in the Dialog asked one question at a time, run over the résumé's first screen the server draws
+// (tests/drawn.ts), its letter posted to a stub in place of the host, which answers as the host would.
+import { expect, test, vi } from "vitest";
+import type { LetterAnswer } from "../../src/domain/clientdata";
+import { startForm, type Post } from "../../src/controllers/form";
+import { drawnPage } from "../drawn";
+
+const resumePage = drawnPage("/");
+
+// The parts as the server draws them: the form, each question by its field and the line it leaves, its Next and its
+// Skip, the words of a problem and of a letter not sent, and what a letter sent shows
+const DIALOG = '[data-part="write"]';
+const FORM = '[data-part="write-form"]';
+const QUESTION = '[data-part="question"]';
+const LINE = '[data-part="answered"]';
+const NEXT = '[data-part="next"]';
+const SKIP = '[data-part="skip"]';
+const PROBLEM = '[data-part="problem"]';
+const NOT_SENT = '[data-part="not-sent"]';
+const SENT = '[data-part="sent"]';
+const SENT_MAIL = '[data-part="sent-mail"]';
+
+// The fields of the letter as the host names them, and what the test writes in them
+const MAIL = "mail";
+const NAME = "name";
+const ABOUT = "about";
+const MESSAGE = "message";
+const WRITTEN_MAIL = "jane@example.com";
+const WRITTEN_MESSAGE = "Hello";
+
+// The host's statuses: a letter sent, refused, and not taken as too many came at once
+const SENT_STATUS = 200;
+const REFUSED_STATUS = 422;
+const TOO_MANY_STATUS = 429;
+
+// A status a host answers with where something went wrong it does not say
+const FAILED_STATUS = 500;
+
+/** A stub of the host, posted to as fetch is. */
+type StubbedPost = ReturnType<typeof vi.fn<Post>>;
+
+/** The résumé's first screen, its form started, posting to a stub that answers with a status and an answer. */
+function started(status: number, answer: LetterAnswer): StubbedPost {
+  return startedWith(answering(status, answer));
+}
+
+/** The résumé's first screen, its form started, posting to a stub. */
+function startedWith(post: StubbedPost): StubbedPost {
+  const parsed = new DOMParser().parseFromString(resumePage, "text/html");
+  document.documentElement.innerHTML = parsed.documentElement.innerHTML;
+  found(DIALOG).toggleAttribute("open", true);
+  startForm(document, post);
+  return post;
+}
+
+/** A stub of the host that never answers, as where the network fails. */
+function unreached(): StubbedPost {
+  return vi.fn<Post>(() => Promise.reject(new TypeError("the network failed")));
+}
+
+/** A stub of the host answering with a status and an answer. */
+function answering(status: number, answer: LetterAnswer): StubbedPost {
+  return vi.fn<Post>(() => Promise.resolve(new Response(JSON.stringify(answer), { status })));
+}
+
+/** The element of the page a selector finds, which the page draws. */
+function found(selector: string): HTMLElement {
+  const element = document.querySelector<HTMLElement>(selector);
+  if (element === null) {
+    throw new Error(`the page has no ${selector}`);
+  }
+  return element;
+}
+
+/** The input of a field of the form, its first where it has several. */
+function inputOf(field: string): HTMLInputElement | HTMLTextAreaElement {
+  return found(`${FORM} [name="${field}"]`) as HTMLInputElement | HTMLTextAreaElement;
+}
+
+/** The field of the question the form asks now, the one in sight. */
+function asked(): string | undefined {
+  return document.querySelector<HTMLElement>(`${QUESTION}:not([hidden])`)?.dataset["field"];
+}
+
+/** The fields whose lines stand where they were asked. */
+function lines(): (string | undefined)[] {
+  return [...document.querySelectorAll<HTMLElement>(`${LINE}:not([hidden])`)].map((line) => line.dataset["field"]);
+}
+
+/** Types into a field as a reader does. */
+function type(field: string, written: string): void {
+  const input = inputOf(field);
+  input.value = written;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+/** Presses a key in a field. */
+function press(field: string, init: KeyboardEventInit): void {
+  inputOf(field).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+}
+
+/** Answers the mail and skips the optional questions, up to the message. */
+function answerToMessage(): void {
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  found(SKIP).click();
+  found(SKIP).click();
+}
+
+/** Holds while the letter posted waits on its answer, Next busy, and passes once the answer has come. */
+function answered(): void {
+  expect(found(NEXT).getAttribute("aria-busy")).toBeNull();
+}
+
+/** The fields a letter posted held, as the stub was handed them. */
+function postedFields(post: ReturnType<typeof vi.fn<Post>>): URLSearchParams | undefined {
+  const body = post.mock.calls[0]?.[1].body;
+  return body instanceof URLSearchParams ? body : undefined;
+}
+
+test("the form asks its first question alone", () => {
+  started(SENT_STATUS, {});
+  expect({ asked: asked(), lines: lines() }).toEqual({ asked: MAIL, lines: [] });
+});
+
+test("Next on a question answered asks the next, the answered one standing as its line", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  expect({ asked: asked(), lines: lines() }).toEqual({ asked: NAME, lines: [MAIL] });
+});
+
+test("Next on a required question unanswered says it is missing and asks it still", () => {
+  started(SENT_STATUS, {});
+  found(NEXT).click();
+  const missing = found(`${PROBLEM}[data-field="${MAIL}"][data-missing]`);
+  expect({ asked: asked(), said: !missing.hidden }).toEqual({ asked: MAIL, said: true });
+});
+
+test("Skip stands on an optional question alone", () => {
+  started(SENT_STATUS, {});
+  const onMail = !found(SKIP).hidden;
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  expect({ onMail, onName: !found(SKIP).hidden }).toEqual({ onMail: false, onName: true });
+});
+
+test("Skip passes an optional question and forgets its answer", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  type(NAME, "Jane");
+  found(SKIP).click();
+  expect({ asked: asked(), name: inputOf(NAME).value }).toEqual({ asked: ABOUT, name: "" });
+});
+
+test("Enter on a line does what Next does", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  press(MAIL, { key: "Enter" });
+  expect(asked()).toBe(NAME);
+});
+
+test("a press on a question's line asks it again", () => {
+  started(SENT_STATUS, {});
+  answerToMessage();
+  found(`${LINE}[data-field="${MAIL}"]`).click();
+  expect(asked()).toBe(MAIL);
+});
+
+test("Enter in the message starts a new line, Ctrl+Enter sends the letter", () => {
+  const post = started(SENT_STATUS, {});
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  press(MESSAGE, { key: "Enter" });
+  const postedOnEnter = post.mock.calls.length;
+  press(MESSAGE, { key: "Enter", ctrlKey: true });
+  const posted = postedFields(post);
+  expect({ postedOnEnter, mail: posted?.get(MAIL), message: posted?.get(MESSAGE) }).toEqual({
+    postedOnEnter: 0,
+    mail: WRITTEN_MAIL,
+    message: WRITTEN_MESSAGE,
+  });
+});
+
+test("a letter sent shows every question asked as its line and where the answer goes", async () => {
+  started(SENT_STATUS, {});
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  found(NEXT).click();
+  await vi.waitFor(answered);
+  // the message the reader leaves tells its change as it loses the focus, after the letter is sent
+  inputOf(MESSAGE).dispatchEvent(new Event("change", { bubbles: true }));
+  expect({
+    said: !found(SENT).hidden,
+    asked: asked(),
+    lines: lines(),
+    mail: found(SENT_MAIL).textContent,
+  }).toEqual({
+    said: true,
+    asked: undefined,
+    lines: [MAIL, NAME, ABOUT, MESSAGE],
+    mail: WRITTEN_MAIL,
+  });
+});
+
+test("a letter refused shows each problem's words and asks the first question refused again", async () => {
+  started(REFUSED_STATUS, { problems: [{ field: MAIL, kind: "malformed" }] });
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  found(NEXT).click();
+  await vi.waitFor(answered);
+  const words = found(`${PROBLEM}[data-field="${MAIL}"][data-problem="malformed"]`);
+  expect({ said: !words.hidden, asked: asked(), focused: document.activeElement === inputOf(MAIL) }).toEqual({
+    said: true,
+    asked: MAIL,
+    focused: true,
+  });
+});
+
+test.each([
+  { name: "too many letters", post: () => answering(TOO_MANY_STATUS, { reason: "too-many" }), want: "too-many" },
+  { name: "an answer that says not why", post: () => answering(FAILED_STATUS, {}), want: "not-kept" },
+  { name: "no answer at all", post: unreached, want: "not-kept" },
+])("a letter not sent for $name shows the words for why", async ({ post, want }) => {
+  startedWith(post());
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  found(NEXT).click();
+  await vi.waitFor(answered);
+  expect(shownReasons()).toEqual([want]);
+});
+
+/** The reasons whose words of a letter not sent stand in sight. */
+function shownReasons(): (string | undefined)[] {
+  return [...document.querySelectorAll<HTMLElement>(`${NOT_SENT}:not([hidden])`)].map((said) => said.dataset["reason"]);
+}

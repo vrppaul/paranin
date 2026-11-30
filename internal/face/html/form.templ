@@ -34,14 +34,20 @@ templ (writer PageWriter) writeDialog() {
 }
 
 // sentInDialog is what the Dialog shows once the site's script has sent its letter (DESIGN.md, Form and FormStates),
-// hidden until then: the tick, what happened and where the answer goes, the script setting in the writer's mail from
-// the field it names, and the button that closes the window.
+// hidden until then: what happened and where the answer goes, the script setting in the writer's mail, and the button
+// that closes the window.
 templ (writer PageWriter) sentInDialog() {
-	{{ beforeMail, afterMail := writer.frame.Words.FormSent.Around() }}
 	<div class="write-sent" data-part={ sentPart } hidden>
-		<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { beforeMail }<span data-part={ sentMailPart } data-field={ letter.FieldMail.Name() }></span>{ afterMail }</p>
+		@writer.sentSaid("")
 		<button type="button" class="button-quiet" commandfor={ ownID(writeDialogID) } command={ closeCommand } data-part={ writeClosePart }>{ writer.frame.Words.FormClose }</button>
 	</div>
+}
+
+// sentSaid is what a letter sent says (DESIGN.md, FormStates): the tick, what happened and where the answer goes, the
+// mail the letter gave, which the site's script sets in from the field it names where the page does not know it.
+templ (writer PageWriter) sentSaid(mail string) {
+	{{ beforeMail, afterMail := writer.frame.Words.FormSent.Around() }}
+	<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { beforeMail }<span data-part={ sentMailPart } data-field={ letter.FieldMail.Name() }>{ mail }</span>{ afterMail }</p>
 }
 
 // closeMark is the dialog's close cross, drawn as the design draws its marks (DESIGN.md, Iconography): in a box of
@@ -89,13 +95,23 @@ templ (writer PageWriter) askedForm(fill formFill) {
 	</form>
 }
 
-// answeredLine is the line a question the site's script asked leaves where it was asked, as a letter's header
-// (DESIGN.md, Form), hidden until the script shows it: ✓ and its answer, which the script sets in, or – and skipped;
-// its label in a column; a press on it asks the question again.
+// answeredLine is the line a question the site's script asked leaves where it was asked, hidden until the script shows
+// it, with the answer it sets in; a press on it asks the question again.
 templ (writer PageWriter) answeredLine(question compose.Question) {
 	<button type="button" class="answered-line" data-part={ answeredPart } data-field={ question.Field.Name() } hidden>
-		<span class="sent-mark" aria-hidden="true" data-part={ answeredMarkPart }>{ look.DoneMark }</span><span class="sent-mark sent-skipped" aria-hidden="true" data-part={ skippedMarkPart }>{ skippedMark }</span><span class="sent-label">{ question.Label }</span><span class="sent-answer" data-part={ answerPart }></span><span class="sent-answer sent-skipped" data-part={ skippedWordPart }>{ writer.frame.Words.FormSkipped }</span>
+		@writer.letterLine(question.Label, "")
 	</button>
+}
+
+// letterLine is a question of a letter as a line of its header (DESIGN.md, Form): ✓ and the answer, or – and skipped
+// where there is none, its label in a column between. Each part is marked, so the site's script shows the one or the
+// other as the answer it sets in.
+templ (writer PageWriter) letterLine(label, answer string) {
+	<span class="sent-mark" aria-hidden="true" data-part={ answeredMarkPart } hidden?={ answer == "" }>{ look.DoneMark }</span>
+	<span class="sent-mark sent-skipped" aria-hidden="true" data-part={ skippedMarkPart } hidden?={ answer != "" }>{ skippedMark }</span>
+	<span class="sent-label">{ label }</span>
+	<span class="sent-answer" data-part={ answerPart } hidden?={ answer == "" }>{ answer }</span>
+	<span class="sent-answer sent-skipped" data-part={ skippedWordPart } hidden?={ answer != "" }>{ writer.frame.Words.FormSkipped }</span>
 }
 
 // lineQuestion is a question answered on a line: its question, which labels the line, its hint, then the line typed
@@ -156,7 +172,9 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 			}
 			aria-describedby={ fill.describedBy(question, question.Field) }
 		>{ fill.fields.ValueOf(question.Field) }</textarea>
-		<span class="send-keys" data-part={ sendKeysPart } lang={ frameLanguage } hidden><kbd class="command-key">{ controlKey }</kbd> <kbd class="command-key">{ enterMark }</kbd> { sendHint }</span>
+		<span class="send-keys" data-part={ sendKeysPart } lang={ frameLanguage } hidden>
+			@keyHint(sendHint, "", controlKey, enterMark)
+		</span>
 		@problemWords(question, fill)
 	</div>
 }
@@ -286,14 +304,10 @@ templ (writer PageWriter) sentLetter(sent FormSent) {
 	<ul class="sent-lines">
 		for _, line := range writer.frame.Form.Lines(sent.Letter) {
 			<li class="sent-line">
-				if line.Answer != "" {
-					<span class="sent-mark" aria-hidden="true">{ look.DoneMark }</span><span class="sent-label">{ line.Label }</span><span class="sent-answer">{ line.Answer }</span>
-				} else {
-					<span class="sent-mark sent-skipped" aria-hidden="true">{ skippedMark }</span><span class="sent-label">{ line.Label }</span><span class="sent-answer sent-skipped">{ writer.frame.Words.FormSkipped }</span>
-				}
+				@writer.letterLine(line.Label, line.Answer)
 			</li>
 		}
 	</ul>
-	<p class="sent-said"><span class="sent-said-mark" aria-hidden="true">{ look.DoneMark }</span> { writer.frame.Words.FormSent.Fill(sent.Letter.Mail()) }</p>
+	@writer.sentSaid(sent.Letter.Mail())
 	<p class="sent-back"><a href={ routes.Reference(sent.Back, routes.FormatChosen) }>{ writer.backWords(sent.Back) }</a></p>
 }

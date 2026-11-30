@@ -175,27 +175,32 @@ templ commandLineMarkup(foot footLine) {
 		</div>
 		<p class="command-said" role="alert" data-part={ commandSaidPart } hidden></p>
 		<span id={ ownID(commandKeysPart) } class="command-keys" lang={ frameLanguage } data-part={ commandKeysPart }>
-			@keyHint(tabKey, nextHint, nextKeyPart)
-			@keyHint(enterMark, goHint, "")
-			@keyHint(escapeKey, cancelHint, "")
+			@keyHint(nextHint, nextKeyPart, tabKey)
+			@keyHint(goHint, "", enterMark)
+			@keyHint(cancelHint, "", escapeKey)
 		</span>
 		<span id={ ownID(searchKeysPart) } class="command-keys" lang={ frameLanguage } data-part={ searchKeysPart } hidden>
 			<span class="command-count" data-part={ searchCountPart }></span>
-			@keyHint(enterMark, findHint, "")
-			@keyHint(escapeKey, cancelHint, "")
+			@keyHint(findHint, "", enterMark)
+			@keyHint(cancelHint, "", escapeKey)
 		</span>
 	</div>
 }
 
-// keyHint is a key the command line names and what it does, the key a cap; a part names it where the site's script
-// shows and hides it.
-templ keyHint(key, does, part string) {
+// keyHint is what keys pressed together do, as the command line names them, each key a cap; a part names it where the
+// site's script shows and hides it.
+templ keyHint(does, part string, keys ...string) {
 	<span
 		class="command-hint"
 		if part != "" {
 			data-part={ part }
 		}
-	><kbd class="command-key">{ key }</kbd> { does }</span>
+	>
+		for _, key := range keys {
+			<kbd class="command-key">{ key }</kbd>
+		}
+		{ does }
+	</span>
 }
 
 // placeItem is a place on the command line's menu, hidden until what is typed fits it: its name, the letters typed of

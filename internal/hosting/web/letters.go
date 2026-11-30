@@ -15,7 +15,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/face/html"
-	"github.com/vrppaul/paranin/internal/hosting/web/clientdata"
+	"github.com/vrppaul/paranin/internal/face/html/clientdata"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"

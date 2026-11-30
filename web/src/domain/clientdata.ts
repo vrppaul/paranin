@@ -3,18 +3,15 @@
 //////////
 // source: clientdata.go
 
-/**
- * LetterAnswer is the answer to a letter the page's script reads: the problems of a letter refused, and why a letter
- * that reads was not taken, by the name the page marks its words by; neither where the letter was sent.
- */
+export const QuestionKindLine = "line";
+export const QuestionKindChoice = "choice";
+export const QuestionKindSalary = "salary";
+export const QuestionKindMessage = "message";
+export type QuestionKind = typeof QuestionKindLine | typeof QuestionKindChoice | typeof QuestionKindSalary | typeof QuestionKindMessage;
 export interface LetterAnswer {
   problems?: Problem[];
   reason?: string;
 }
-/**
- * Problem is a problem of a letter as the script reads it: its field's name and its kind's, as the form marks its
- * words.
- */
 export interface Problem {
   field: string;
   kind: string;

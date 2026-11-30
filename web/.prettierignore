@@ -1,3 +1,5 @@
 # Written by scripts/tokens, whose hook holds it to its source
 src/tokens/tokens.css
+# Written by tygo through scripts/clientdata, whose hook holds it to its Go
+src/domain/clientdata.ts
 pnpm-lock.yaml

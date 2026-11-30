@@ -2,9 +2,7 @@
 // stand as the lines of what was answered or skipped, what Next and Skip do on each, and which keys do what Next does.
 // A question is whatever the caller holds of it, so a move names the question itself, never its place.
 
-/** How a question is answered, as the server marks it: a line typed, a choice, the salary's bracket and currency, or
- * the message's box. */
-export type QuestionKind = "line" | "choice" | "salary" | "message";
+import { QuestionKindMessage, QuestionKindSalary, type QuestionKind } from "./clientdata";
 
 /** A question of the form: how it is answered, and whether a letter must answer it. */
 export interface Question {
@@ -45,13 +43,9 @@ export interface Press {
   control: boolean;
 }
 
-// The one kind of question asked of one subject alone, and the one whose box takes Enter as a new line
-const SALARY_KIND: QuestionKind = "salary";
-const MESSAGE_KIND: QuestionKind = "message";
-
 /** Whether a question is asked at all: the salary only while its subject is chosen. */
 export function isAsked<Asked extends Question>(question: Asked, answers: Answers<Asked>): boolean {
-  return question.kind !== SALARY_KIND || answers.salaryAsked;
+  return question.kind !== QuestionKindSalary || answers.salaryAsked;
 }
 
 /** The questions a reader has passed, each standing as a line where it was asked: every one asked up to the furthest,
@@ -106,7 +100,7 @@ export function skipOf<Asked extends Question>(
 /** Whether a key pressed in a question does what Next does: Enter, but in the message, whose Enter starts a new line,
  * Ctrl+Enter. */
 export function pressesNext(kind: QuestionKind, press: Press): boolean {
-  return press.enter && (kind !== MESSAGE_KIND || press.control);
+  return press.enter && (kind !== QuestionKindMessage || press.control);
 }
 
 /** Past a question answered or skipped: the letter sent from the last; back to where the reader had got to from one

@@ -10,7 +10,7 @@ import (
 // The package of the host's client data, which the test has tygo write the types of into a folder of its own, and how
 // its set-up names it and the file
 const (
-	clientDataPackage = "github.com/vrppaul/paranin/internal/hosting/web/clientdata"
+	clientDataPackage = "github.com/vrppaul/paranin/internal/face/html/clientdata"
 	configTemplate    = "packages:\n  - path: " + clientDataPackage + "\n    output_path: %s\n"
 	typesFile         = "clientdata.ts"
 	staleTypes        = "export interface LetterAnswer {}\n"

@@ -3,7 +3,7 @@
 // gate never changes the working tree, so the check has tygo write each into a folder of its own and compares.
 //
 //	go run ./scripts/clientdata           checks every file of types: the pre-commit hook
-//	go run ./scripts/clientdata -write    writes each, as `go generate ./internal/hosting/web/clientdata` does
+//	go run ./scripts/clientdata -write    writes each, as `go generate ./internal/face/html/clientdata` does
 //
 // Run it in the repository's root. It prints each file of types that is not as tygo writes it, and exits 0 when all
 // are or have just been written, 1 when one is not or tygo fails, and 2 when the command is written wrong.
@@ -40,7 +40,7 @@ const (
 )
 
 // stale is the message for a file of types that is not as tygo writes it.
-const stale = "%s is not as tygo writes it: run go generate ./internal/hosting/web/clientdata\n"
+const stale = "%s is not as tygo writes it: run go generate ./internal/face/html/clientdata\n"
 
 func main() {
 	os.Exit(run(os.Args[1:], configFile))

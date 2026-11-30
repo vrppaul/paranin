@@ -1,7 +1,9 @@
-# The page's script's types of what the web host sends it, which tygo writes from the Go structs, so the two never
+# The page's script's types of what the server hands it, which tygo writes from the Go structs, so the two never
 # drift: `go run ./scripts/clientdata -write` writes them, and the hook of the same script, run bare, fails where they
-# are stale.
+# are stale. A kind of the Go writes as a union of its values, so a value the page leaves out fails its build.
 packages:
-  - path: github.com/vrppaul/paranin/internal/hosting/web/clientdata
+  - path: github.com/vrppaul/paranin/internal/face/html/clientdata
     output_path: web/src/domain/clientdata.ts
-    preserve_comments: types
+    # what each type is for is read in its Go: tygo hangs a union's comment on its values, the values' on the union
+    preserve_comments: none
+    enum_style: union

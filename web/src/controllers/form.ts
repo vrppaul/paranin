@@ -5,7 +5,15 @@
 // (domain/clientdata.ts): sent, refused by its problems, or not sent and why. Every word shown is the server's, drawn
 // hidden until it is wanted.
 
-import type { LetterAnswer, Problem } from "../domain/clientdata";
+import {
+  QuestionKindChoice,
+  QuestionKindLine,
+  QuestionKindMessage,
+  QuestionKindSalary,
+  type LetterAnswer,
+  type Problem,
+  type QuestionKind,
+} from "../domain/clientdata";
 import {
   buttonsOf,
   isAsked,
@@ -17,7 +25,6 @@ import {
   type Asking,
   type Move,
   type Question,
-  type QuestionKind,
 } from "../domain/form";
 
 // The parts as the server draws them: the Dialog and its form; each question and the line it leaves, that line's marks
@@ -51,10 +58,10 @@ const SALARY_ASKED = "[data-asks-salary]:checked";
 
 // How each kind of question is answered, as the server marks it: typed, or chosen
 const KINDS: Readonly<Record<QuestionKind, "typed" | "chosen">> = {
-  line: "typed",
-  message: "typed",
-  choice: "chosen",
-  salary: "chosen",
+  [QuestionKindLine]: "typed",
+  [QuestionKindMessage]: "typed",
+  [QuestionKindChoice]: "chosen",
+  [QuestionKindSalary]: "chosen",
 };
 
 // The mark the form carries while the script asks it, which the stylesheet lays it out by
@@ -155,12 +162,12 @@ function questionOf(form: HTMLFormElement, element: HTMLElement): DrawnQuestion 
     return undefined;
   }
   const fields = [...element.querySelectorAll<HTMLInputElement>(ANSWERING)].map((input) => input.name);
-  return { kind, required: "required" in element.dataset, element, line, fields: [...new Set(fields)] };
+  return { kind, required: Object.hasOwn(element.dataset, "required"), element, line, fields: [...new Set(fields)] };
 }
 
 /** Whether a kind the page marks a question with is one the form knows. */
 function isQuestionKind(kind: string | undefined): kind is QuestionKind {
-  return kind !== undefined && kind in KINDS;
+  return kind !== undefined && Object.hasOwn(KINDS, kind);
 }
 
 /** The words Next shows, as the server writes them on it, none where one is missing. */

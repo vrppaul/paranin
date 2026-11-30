@@ -6,6 +6,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/face/html/clientdata"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
@@ -104,7 +105,7 @@ templ (writer PageWriter) answeredLine(question compose.Question) {
 // is refused as too long.
 templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill, focused bool) {
 	{{ input := lineInputOf(question.Field) }}
-	<div class="question" { questionMarks(question, lineKind)... }>
+	<div class="question" { questionMarks(question, clientdata.QuestionKindLine)... }>
 		<label class="question-ask" for={ fieldID(question.Field) }>
 			@writer.asked(question)
 		</label>
@@ -136,7 +137,7 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 // messageQuestion is a question answered in lines of their own: its question, which labels the box, its hint, then
 // the box, which grows with what is typed in it, and under it the keys that send from it, which the script shows.
 templ (writer PageWriter) messageQuestion(question compose.Question, fill formFill, focused bool) {
-	<div class="question" { questionMarks(question, messageKind)... }>
+	<div class="question" { questionMarks(question, clientdata.QuestionKindMessage)... }>
 		<label class="question-ask" for={ fieldID(question.Field) }>
 			@writer.asked(question)
 		</label>
@@ -164,7 +165,7 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 // under it, then each choice a row. The choice the salary is asked of is marked, so the stylesheet shows the salary
 // while it is chosen. Its first choice takes the focus as the form shows where it is focused.
 templ (writer PageWriter) choiceQuestion(question compose.Question, choices []compose.Choice, fill formFill, focused bool) {
-	<fieldset class="question" { questionMarks(question, choiceKind)... }>
+	<fieldset class="question" { questionMarks(question, clientdata.QuestionKindChoice)... }>
 		<legend class="question-ask">
 			@writer.asked(question)
 		</legend>
@@ -182,7 +183,7 @@ templ (writer PageWriter) choiceQuestion(question compose.Question, choices []co
 // Radio, then in a row under them the currency they are in, none chosen until the reader chooses one. Its first bracket
 // takes the focus as the form shows where it is focused.
 templ (writer PageWriter) salaryQuestion(question compose.Question, salary compose.SalaryAnswer, fill formFill, focused bool) {
-	<fieldset class="question question-salary" { questionMarks(question, salaryKind)... }>
+	<fieldset class="question question-salary" { questionMarks(question, clientdata.QuestionKindSalary)... }>
 		<legend class="question-ask">
 			@writer.asked(question)
 		</legend>

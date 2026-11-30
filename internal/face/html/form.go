@@ -8,6 +8,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/face/html/clientdata"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -58,22 +59,13 @@ const (
 	sentMailPart     = "sent-mail"
 )
 
-// How each kind of question is answered, as the site's script reads it: on a line, by a choice, by the salary's
-// bracket and currency, or in the message's box
-const (
-	lineKind    = "line"
-	choiceKind  = "choice"
-	salaryKind  = "salary"
-	messageKind = "message"
-)
-
 // questionMarks are what the site's script finds a question by and reads of it: its part, its field, how it is
 // answered, and whether a letter must answer it.
-func questionMarks(question compose.Question, kind string) templ.Attributes {
+func questionMarks(question compose.Question, kind clientdata.QuestionKind) templ.Attributes {
 	return templ.Attributes{
 		"data-part":     questionPart,
 		"data-field":    question.Field.Name(),
-		"data-kind":     kind,
+		"data-kind":     string(kind),
 		"data-required": letter.IsRequired(question.Field),
 	}
 }

@@ -200,6 +200,21 @@ func All() []Field {
 	return []Field{FieldMail, FieldName, FieldAbout, FieldSalary, FieldCurrency, FieldMessage}
 }
 
+// Longest is the most a field may hold before Read finds it too long, a mail in bytes, a name and a message in
+// characters; and whether the field is held so, where the others are held to the choices offered.
+func Longest(field Field) (int, bool) {
+	switch field {
+	case FieldMail:
+		return longestMail, true
+	case FieldName:
+		return longestName, true
+	case FieldMessage:
+		return longestMessage, true
+	case FieldAbout, FieldSalary, FieldCurrency:
+	}
+	return 0, false
+}
+
 // IsRequired is whether a letter must hold the field: Read finds it missing where it is empty. A salary's currency is
 // asked only once a salary is chosen, so no letter requires it of itself.
 func IsRequired(field Field) bool {

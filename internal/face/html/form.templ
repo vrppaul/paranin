@@ -2,6 +2,7 @@ package html
 
 import (
 	"slices"
+	"strconv"
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
@@ -70,7 +71,9 @@ templ (writer PageWriter) askedForm(fill formFill) {
 }
 
 // lineQuestion is a question answered on a line: its question, which labels the line, its hint, then the line typed
-// after the line's mark, which takes the focus as the form shows where it is focused.
+// after the line's mark, which takes the focus as the form shows where it is focused. A line and a box take no more
+// than the letter holds of their field, counted in a browser's units, each a character or less, so no reader writes
+// what the letter would refuse as too long.
 templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill, focused bool) {
 	{{ input := lineInputOf(question.Field) }}
 	<div class="question">
@@ -87,6 +90,9 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 				name={ question.Field.Name() }
 				value={ fill.fields.ValueOf(question.Field) }
 				autocomplete={ input.autocomplete }
+				if longest, isBounded := letter.Longest(question.Field); isBounded {
+					maxlength={ strconv.Itoa(longest) }
+				}
 				required?={ letter.IsRequired(question.Field) }
 				autofocus?={ focused }
 				if fill.refuses(question.Field) {
@@ -111,6 +117,9 @@ templ (writer PageWriter) messageQuestion(question compose.Question, fill formFi
 			class="question-box"
 			id={ fieldID(question.Field) }
 			name={ question.Field.Name() }
+			if longest, isBounded := letter.Longest(question.Field); isBounded {
+				maxlength={ strconv.Itoa(longest) }
+			}
 			required?={ letter.IsRequired(question.Field) }
 			autofocus?={ focused }
 			if fill.refuses(question.Field) {

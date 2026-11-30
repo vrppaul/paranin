@@ -2,6 +2,7 @@ package html
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	xhtml "golang.org/x/net/html"
@@ -29,6 +30,7 @@ const (
 	checkedAttribute    = "checked"
 	hiddenPartAttribute = "hidden"
 	reasonAttribute     = "data-reason"
+	maxLengthAttribute  = "maxlength"
 )
 
 // What a form sends a letter by, and what aria-invalid says of a field refused
@@ -117,6 +119,23 @@ func TestTheFormNamesEachFieldAsTheLetterDoes(test *testing.T) {
 			names := slices.Compact(slices.Sorted(slices.Values(attributesOf(fieldsOf(form), fieldNameAttribute))))
 			if !slices.Equal(names, want) {
 				test.Errorf("the form names its fields %q, want %q", names, want)
+			}
+		})
+	}
+}
+
+// The form bounds each field the letter holds to a length as the letter does, so a browser stops a reader before the
+// letter would be refused for it; a field held to the choices offered has no bound of length.
+func TestTheFormBoundsEachFieldAsTheLetterDoes(test *testing.T) {
+	form := soleElement(test, elementsNamed(parsedPage(test, contactPageOf(test).For(FormAsked{})), formTag), formTag)
+	for _, field := range letter.All() {
+		test.Run(field.Name(), func(test *testing.T) {
+			longest, isBounded := letter.Longest(field)
+			want := slices.Repeat([]string{strconv.Itoa(longest)}, len(fieldsNamed(form, field.Name())))
+			bounds := attributesOf(fieldsNamed(form, field.Name()), maxLengthAttribute)
+			wantBounds := map[bool][]string{true: want, false: slices.Repeat([]string{""}, len(want))}[isBounded]
+			if !slices.Equal(bounds, wantBounds) {
+				test.Errorf("the form bounds %q to %q, want %q", field.Name(), bounds, wantBounds)
 			}
 		})
 	}

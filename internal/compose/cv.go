@@ -19,7 +19,7 @@ func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.Hea
 	kind := document.HeadCV{Role: roleOf(person.Title), Location: placeOf(person)}
 	head := document.Head{Page: document.PageOf(document.PageNone), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: nil, Kind: kind}
 	blocks := []document.Block{
-		document.Facts{Kind: document.FactsWays, List: cvWays(profile, siteWords)},
+		cvWays(profile, siteWords),
 		cvSummary(profile, siteWords),
 		cvExperience(profile, siteWords, standing),
 		section(siteWords.Projects, document.ProjectList{Line: nil, Featured: cvProjects(profile.Projects), Auxiliary: nil, Told: nil}),
@@ -27,12 +27,21 @@ func cvOf(snapshot *content.Snapshot, standing roleStanding) Headed[document.Hea
 	return Headed[document.HeadCV]{Document: document.Document{Head: head, Blocks: blocks}, Kind: kind}
 }
 
-// cvWays are the ways to reach the author a CV gives: mail, the site under the site's word for the web, written as its
-// host, then the public profiles.
-func cvWays(profile content.Profile, siteWords words.Words) []document.Fact {
-	host := profile.Site.BaseURL.Host()
-	site := document.Fact{Label: siteWords.Web, Value: linkSpans(document.PageOf(document.PageResume), host)}
-	return append([]document.Fact{mailWay(profile.Person, siteWords), site}, profileWays(profile.Person)...)
+// cvWays are the ways to reach the author a CV gives, each a link that reads as its address under no label, as the
+// sheet lists them: mail, the site by its host, then the public profiles.
+func cvWays(profile content.Profile, siteWords words.Words) document.List {
+	addresses := [][]document.Span{
+		mailWay(profile.Person, siteWords).Value,
+		linkSpans(document.PageOf(document.PageResume), profile.Site.BaseURL.Host()),
+	}
+	for _, way := range profileWays(profile.Person) {
+		addresses = append(addresses, way.Value)
+	}
+	items := make([]document.Item, 0, len(addresses))
+	for _, address := range addresses {
+		items = append(items, document.Item{Blocks: []document.Block{document.Paragraph{Spans: address}}})
+	}
+	return document.List{Ordered: false, Start: 0, Items: items}
 }
 
 // cvSummary is the summary under the site's word for it, and beside it the skills the experience puts forward, each

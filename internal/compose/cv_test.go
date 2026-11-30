@@ -94,15 +94,12 @@ func TestTheCVLeadsWhereTheProfileSays(test *testing.T) {
 	}
 }
 
-// cvWayTargets are where the CV's ways to reach the author lead, in their order: the facts of the ways' kind its own
-// blocks hold, outside its sections.
+// cvWayTargets are where the CV's ways to reach the author lead, in their order: the links of the list at their place
+// among the CV's blocks, each an item's one paragraph.
 func cvWayTargets(test *testing.T, printed document.Document) []document.Target {
 	targets := []document.Target{}
-	others, _ := document.SectionsOf(printed.Blocks)
-	for _, block := range others {
-		for _, way := range as[document.Facts](test, block).List {
-			targets = append(targets, linkTarget(test, way.Value))
-		}
+	for _, item := range as[document.List](test, printed.Blocks[waysPlace]).Items {
+		targets = append(targets, linkTarget(test, as[document.Paragraph](test, item.Blocks[0]).Spans))
 	}
 	return targets
 }
@@ -116,9 +113,10 @@ func cvRepositories(test *testing.T, printed document.Document) []document.Targe
 	return targets
 }
 
-// Where the CV holds its summary among its blocks, the ways to reach the author before it; where the summary holds
-// its side, after its paragraph; and where the side holds the skills and the languages
+// Where the CV holds the ways to reach the author and its summary among its blocks; where the summary holds its side,
+// after its paragraph; and where the side holds the skills and the languages.
 const (
+	waysPlace      = 0
 	summaryPlace   = 1
 	sidePlace      = 1
 	skillsPlace    = 0
@@ -164,10 +162,22 @@ func TestTheCVsSideLeavesOutWhatTheProfileNamesNone(test *testing.T) {
 		snapshot *content.Snapshot
 		want     seenSummary
 	}{
-		{name: "both", snapshot: puttingForward(fixtures.LoadedContent(test), "Go"), want: seenSummary{blocks: 2, sideParts: 2}},
-		{name: "no skill put forward", snapshot: puttingForward(fixtures.LoadedContent(test)), want: seenSummary{blocks: 2, sideParts: 1}},
-		{name: "no language", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test), "Go")), want: seenSummary{blocks: 2, sideParts: 1}},
-		{name: "neither", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test))), want: seenSummary{blocks: 1, sideParts: 0}},
+		{
+			name: "the skills and the languages, both named", snapshot: puttingForward(fixtures.LoadedContent(test), "Go"),
+			want: seenSummary{blocks: 2, sideParts: 2},
+		},
+		{
+			name: "the languages alone, no skill put forward", snapshot: puttingForward(fixtures.LoadedContent(test)),
+			want: seenSummary{blocks: 2, sideParts: 1},
+		},
+		{
+			name: "the skills alone, no language named", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test), "Go")),
+			want: seenSummary{blocks: 2, sideParts: 1},
+		},
+		{
+			name: "no side, neither named", snapshot: speakingNone(puttingForward(fixtures.LoadedContent(test))),
+			want: seenSummary{blocks: 1, sideParts: 0},
+		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

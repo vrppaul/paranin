@@ -1,6 +1,6 @@
 // The tooltips (DESIGN.md, Tooltip and Toast), over the markup internal/face/html draws: a word or two about a
 // control, which the page's stylesheet shows while the control's part is under the pointer or holds the keyboard's
-// focus (src/ui/ui.css). Esc hides the tooltip showing until the pointer and the focus have both left its control's
+// focus (src/ui/tooltip.css). Esc hides the tooltip showing until the pointer and the focus have both left its control's
 // part, as WCAG 1.4.13 asks of what shows on hover and on focus, so a reader can put it away without moving. A tooltip
 // shown stands over all but a field typed in (./overlay.ts): the Esc that hides it goes no further.
 import type { Overlay } from "./overlay";

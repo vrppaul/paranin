@@ -1,7 +1,7 @@
 // The reader's theme (docs/WEB.md, "Theme"), over the markup internal/face/html draws: one button, hidden until this
 // script shows it, which turns the page to the theme it is not in. A page follows the system's theme until the
 // reader turns it; the theme turned to is set on the page's root as an attribute, which the page's stylesheet turns
-// into its colour scheme (src/ui/ui.css), and kept in the browser's storage for every page after. A press that lands
+// into its colour scheme (src/ui/base.css), and kept in the browser's storage for every page after. A press that lands
 // back on the system's theme forgets the choice, so the page follows the system again. The script holds the page's
 // first paint until it has run, so a page is first seen in the theme chosen; a browser that knows no such hold
 // (Firefox) may show it in the system's theme for a moment first. The colour scheme is never set as a style: the

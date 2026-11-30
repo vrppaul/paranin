@@ -570,12 +570,12 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/face/
               desc: *face-alone
-        face-print-alone:
+        face-pdf-alone:
           list-mode: lax
           files:
-            - "**/internal/face/print/**"
+            - "**/internal/face/pdf/**"
           allow:
-            - github.com/vrppaul/paranin/internal/face/print
+            - github.com/vrppaul/paranin/internal/face/pdf
           deny:
             - pkg: github.com/vrppaul/paranin/internal/face/
               desc: *face-alone

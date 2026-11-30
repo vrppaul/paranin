@@ -260,7 +260,7 @@ cmd/paranin            composition root: config, wiring; commands serve | check 
     face/feed          Atom, sitemap, robots.txt
     face/tui           Bubble Tea
     face/card          a social card's facts, which the build's Typst draws as PNG
-    face/print         Typst: cv.pdf, the tailored CV
+    face/pdf           Typst: cv.pdf, the tailored CV
       compose          content → documents, and the records no person reads (ADR-0003)
       routes           every address, written from a document's link target in each format
       inbox            contact messages: delivery to Telegram
@@ -1129,7 +1129,7 @@ moves it out first.
 9. The content, changed together with Pavel, the profile's placeholders
    filled among it: they block any promotion.
 10. Hosting, last: SEC-6 and SEC-15; `inbox` with delivery to Telegram;
-    `face/print` on Typst; the `Dockerfile` with both ports and
+    `face/pdf` on Typst; the `Dockerfile` with both ports and
     `PARANIN_HTTP_ADDR`; CI; deploy.
 11. Phase 3: the brain's threat model, SQLite, `brain`, the chat island,
     then the chat in the TUI.

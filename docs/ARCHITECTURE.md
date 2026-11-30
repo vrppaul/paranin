@@ -747,7 +747,7 @@ and web routes.
   site's word catalogue with them, since `compose` writes the first word of
   the site. The head's page lands with `routes`, its language (the tag of
   the words' catalogue, which a page's `lang` names) and its description
-  with `face/html`, the CV among the ways with `face/print`; a link's
+  with `face/html`, the CV among the ways with `face/pdf`; a link's
   format with the first link that names one, and a section of a page as a
   link's target with a post's links inside the site (2026-11-23); project
   pages and the index with `face/text`, the first face to serve them; the
@@ -1030,7 +1030,7 @@ and runs over that composition every drawing a host registers on its store,
 each drawn by a face, so the hosts bring the faces and the release
 together. The parts
 still to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where
-§5.2 places them: `face/print` beside the faces, the brain beside the faces.
+§5.2 places them: `face/pdf` beside the faces, the brain beside the faces.
 
 ## Phase 1 component design (SSH TUI)
 

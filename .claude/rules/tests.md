@@ -45,6 +45,7 @@ paths:
 - No commit runs a test; CI runs every test, Go's and the page's, on what a commit carries.
 - A test that compiles a template runs Typst, at the version `internal/typst` pins, which `go run ./scripts/typst`
   puts in the folder it is given, ~/.local/bin.
+- A test that reads a PDF reads it with poppler's `pdftotext` and `pdfinfo`, from the system's `poppler-utils`.
 - At a chunk's end the author runs the tests of every package it touched once; the reviewer reads that run and never
   redoes it.
 - CI runs every gate again on what the commit carries.

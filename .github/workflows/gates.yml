@@ -43,6 +43,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/typst"
           go run ./scripts/typst "$RUNNER_TEMP/typst"
           echo "$RUNNER_TEMP/typst" >> "$GITHUB_PATH"
+      # poppler's pdftotext and pdfinfo, which the CV's tests read its PDF with: at the version the runner's Ubuntu
+      # release carries, since its archive keeps no older one to pin
+      - run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends poppler-utils
       # pre-commit and everything it needs, each file checked against its hash
       - run: pip install --require-hashes -r .github/pre-commit-requirements.txt
       - run: pre-commit run --all-files --show-diff-on-failure

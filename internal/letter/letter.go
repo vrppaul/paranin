@@ -77,6 +77,39 @@ const (
 	FieldMessage
 )
 
+// The names of a letter's fields as a face's form and a host read them, each the field in lower case
+const (
+	mailName     = "mail"
+	nameName     = "name"
+	aboutName    = "about"
+	salaryName   = "salary"
+	currencyName = "currency"
+	messageName  = "message"
+)
+
+// Name is the field's name, which a face's form names the field's input by and a host reads the field by.
+func (field Field) Name() string {
+	switch field {
+	case FieldMail:
+		return mailName
+	case FieldName:
+		return nameName
+	case FieldAbout:
+		return aboutName
+	case FieldSalary:
+		return salaryName
+	case FieldCurrency:
+		return currencyName
+	case FieldMessage:
+		return messageName
+	}
+	return ""
+}
+
+// TrapName is the name of a field a face's form holds that no reader sees and a bot fills: a host takes a letter that
+// fills it for a bot's. A bot fills a field named for a website most readily.
+const TrapName = "website"
+
 // ProblemKind is what is wrong with a field: the face words it.
 type ProblemKind int
 
@@ -91,6 +124,29 @@ const (
 	// NotAChoice is a field none of the choices offered: what a letter is about, a salary's bracket or currency
 	NotAChoice
 )
+
+// The names of the kinds of problem, as a face marks the words of each for its script to find
+const (
+	missingName    = "missing"
+	malformedName  = "malformed"
+	tooLongName    = "too-long"
+	notAChoiceName = "not-a-choice"
+)
+
+// Name is the kind's name, which a face marks the words of a problem of the kind by.
+func (kind ProblemKind) Name() string {
+	switch kind {
+	case Missing:
+		return missingName
+	case Malformed:
+		return malformedName
+	case TooLong:
+		return tooLongName
+	case NotAChoice:
+		return notAChoiceName
+	}
+	return ""
+}
 
 // Problem is what is wrong with one field of a letter.
 type Problem struct {
@@ -217,6 +273,23 @@ func (letter Letter) Message() string {
 	return letter.facts.Message
 }
 
+// TextOf is what the letter holds of a field it holds as text; empty for the salary and its currency, which it holds
+// as a Salary.
+func (letter Letter) TextOf(field Field) string {
+	switch field {
+	case FieldMail:
+		return letter.facts.Mail
+	case FieldName:
+		return letter.facts.Name
+	case FieldAbout:
+		return letter.facts.About
+	case FieldMessage:
+		return letter.facts.Message
+	case FieldSalary, FieldCurrency:
+	}
+	return ""
+}
+
 // MarshalJSON writes the letter's facts, each as it is held.
 func (letter Letter) MarshalJSON() ([]byte, error) {
 	encoded, err := json.Marshal(letter.facts)
@@ -242,7 +315,7 @@ func Read(fields Fields, offer Offer) (Letter, Problems) {
 	fields = cleanedFields(fields)
 	var salary *Salary
 	for _, field := range All() {
-		if fields.valueOf(field) == "" && IsRequired(field) {
+		if fields.ValueOf(field) == "" && IsRequired(field) {
 			problems.add(field, Missing)
 			continue
 		}
@@ -268,8 +341,8 @@ func Read(fields Fields, offer Offer) (Letter, Problems) {
 	return letter, problems
 }
 
-// valueOf is what a face handed over for a field.
-func (fields Fields) valueOf(field Field) string {
+// ValueOf is what a face handed over for a field, which a face's form shows again where the letter is refused.
+func (fields Fields) ValueOf(field Field) string {
 	switch field {
 	case FieldMail:
 		return fields.Mail

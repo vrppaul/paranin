@@ -294,8 +294,8 @@ func runsOf(spans []document.Span) []Run {
 }
 
 // footOf is the CV's foot line: each session but one that holds nothing to read yet (compose.Session's Empty), the
-// one holding the CV's page its own, each leading to where it starts; then the command that reads the résumé in a
-// terminal.
+// one holding the CV's page its own, each leading to where it starts; then the command that reads the site in a
+// terminal by its host, to be typed off the sheet, leading to the résumé.
 func footOf(page document.Page, frame compose.Frame, site routes.Site) Foot {
 	sessions := make([]Session, 0, len(frame.Sessions))
 	for _, held := range frame.Sessions {
@@ -308,5 +308,5 @@ func footOf(page document.Page, frame compose.Frame, site routes.Site) Foot {
 		})
 	}
 	resume := document.PageOf(document.PageResume)
-	return Foot{Sessions: sessions, Read: Link{Text: site.ReadCommand(resume), Address: site.Address(resume, routes.FormatChosen)}}
+	return Foot{Sessions: sessions, Read: Link{Text: site.HostReadCommand(), Address: site.Address(resume, routes.FormatChosen)}}
 }

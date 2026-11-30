@@ -134,6 +134,14 @@ func TestALinkInsideThePageLeadsByItsPath(test *testing.T) {
 // The address a test's site is served at
 const testedBase = "https://example.test"
 
+// The site is read in a terminal by its host alone, as a sheet prints the command to be typed: curl and the host.
+func TestATerminalReadsTheSiteByItsHost(test *testing.T) {
+	site := New(writtenAddress{written: "https://example.test:8443", host: "example.test"}, testedAuthority, testedTranslations())
+	if got, want := site.HostReadCommand(), "curl example.test"; got != want {
+		test.Errorf("HostReadCommand() = %q, want %q", got, want)
+	}
+}
+
 // A page of the site is read in a terminal with curl and its whole address, which answers a terminal with the manual.
 func TestATerminalReadsAPageByItsWholeAddress(test *testing.T) {
 	site := New(writtenAddress{written: "https://example.test", host: "example.test"}, testedAuthority, testedTranslations())

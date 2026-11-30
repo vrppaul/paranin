@@ -31,7 +31,7 @@ const (
 const (
 	fixtureSSH     = "ssh example.test"
 	fixtureBlogSSH = "ssh blog@example.test"
-	fixtureCurl    = "curl https://example.test/"
+	fixtureCurl    = "curl example.test"
 )
 
 // A screening tool reads the CV's text in order: the head's main part, then the ways beside it; the summary, then the

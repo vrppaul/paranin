@@ -165,6 +165,12 @@ func (site Site) ReadCommand(page document.Page) string {
 	return readingCommand + commandSpace + site.Address(page, FormatChosen)
 }
 
+// HostReadCommand is the command a terminal reads the site with by its host alone, as a printed sheet gives it to be
+// typed: curl and the host, which leads to the résumé.
+func (site Site) HostReadCommand() string {
+	return readingCommand + commandSpace + site.host
+}
+
 // Address is where a target leads, written whole: a page's or a section's of one in a format, an address outside the
 // site as it is, or a mailbox's under the scheme that writes to it. A target with no path leads nowhere, and its
 // address is empty.

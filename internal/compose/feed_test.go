@@ -30,7 +30,6 @@ const (
 // first.
 type seenFeed struct {
 	feed    document.Feed
-	title   string
 	updated string
 	posts   []seenFeedPost
 }
@@ -64,8 +63,8 @@ func TestEachFeedHoldsTheListedPostsNewestFirst(test *testing.T) {
 	first := seenFeedPost{slug: "first", published: "2026-11-02T09:00:00+01:00", updated: "2026-11-02T09:00:00+01:00"}
 	oldOne := seenFeedPost{slug: "old-one", published: "2025-03-01T09:00:00+01:00", updated: "2025-03-01T09:00:00+01:00"}
 	want := []seenFeed{
-		{feed: document.Feed{Series: ""}, title: "Mira Example's blog", updated: fixtureVersionOut, posts: []seenFeedPost{fresh, fixturePost, first, oldOne}},
-		{feed: document.Feed{Series: fixtureSeriesName}, title: "Reading — Mira Example's blog", updated: fixtureVersionOut, posts: []seenFeedPost{fixturePost, first}},
+		{feed: document.Feed{Series: ""}, updated: fixtureVersionOut, posts: []seenFeedPost{fresh, fixturePost, first, oldOne}},
+		{feed: document.Feed{Series: fixtureSeriesName}, updated: fixtureVersionOut, posts: []seenFeedPost{fixturePost, first}},
 	}
 	feeds := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay()).Own.Feeds
 	if got := seenFeeds(feeds); !reflect.DeepEqual(got, want) {
@@ -127,21 +126,21 @@ func TestABlogListingNothingHasNoFeed(test *testing.T) {
 func TestEachPageNamesTheFeedsThatFollowThePage(test *testing.T) {
 	posts := []writtenPost{{slug: "hidden", id: 5, status: "unlisted", published: later, tags: ""}}
 	series := fixtureSeriesOf("reading-slowly, hidden", "")
-	blogFeed := "Mira Example's blog at {Series: Translation:}"
-	readingFeed := "Reading — Mira Example's blog at {Series:reading Translation:}"
+	blogFeed := document.Feed{Series: "", Translation: ""}
+	readingFeed := document.Feed{Series: "reading", Translation: ""}
 	cases := []struct {
 		name string
 		page document.Page
-		want []string
+		want []document.Feed
 	}{
-		{name: "the list by year", page: document.PageOf(document.PageBlog), want: []string{blogFeed}},
-		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []string{blogFeed}},
-		{name: "the list filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []string{blogFeed}},
-		{name: "a part of a series", page: document.PostPage(fixturePostSlug), want: []string{readingFeed, blogFeed}},
-		{name: "an unlisted part, whose page shows no series", page: document.PostPage("hidden"), want: []string{blogFeed}},
-		{name: "the résumé", page: document.PageOf(document.PageResume), want: []string{blogFeed}},
-		{name: "a tab of the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience", Revision: ""}, want: []string{blogFeed}},
-		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: "", Revision: ""}, want: []string{}},
+		{name: "the list by year", page: document.PageOf(document.PageBlog), want: []document.Feed{blogFeed}},
+		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: []document.Feed{blogFeed}},
+		{name: "the list filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: []document.Feed{blogFeed}},
+		{name: "a part of a series", page: document.PostPage(fixturePostSlug), want: []document.Feed{readingFeed, blogFeed}},
+		{name: "an unlisted part, whose page shows no series", page: document.PostPage("hidden"), want: []document.Feed{blogFeed}},
+		{name: "the résumé", page: document.PageOf(document.PageResume), want: []document.Feed{blogFeed}},
+		{name: "a tab of the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience", Revision: ""}, want: []document.Feed{blogFeed}},
+		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: "", Revision: ""}, want: []document.Feed{}},
 	}
 	site := SiteOf(Prepare(withPostsAndSeries(test, posts, series)), publicOnTheDay())
 	for _, testCase := range cases {
@@ -175,7 +174,7 @@ func seenFeeds(feeds []Feed) []seenFeed {
 				slug: post.Document.Head.Page.Slug, published: post.Published.Format(time.RFC3339), updated: post.Updated.Format(time.RFC3339),
 			})
 		}
-		seen = append(seen, seenFeed{feed: feed.Target, title: document.PlainText(feed.Title), updated: feed.Updated.Format(time.RFC3339), posts: posts})
+		seen = append(seen, seenFeed{feed: feed.Target, updated: feed.Updated.Format(time.RFC3339), posts: posts})
 	}
 	return seen
 }
@@ -198,11 +197,11 @@ func feedSlugs(feed Feed) []string {
 	return slugs
 }
 
-// seenFeedLinks are the feeds a head names, each by its title at the feed it leads to.
-func seenFeedLinks(links []document.Link) []string {
-	seen := make([]string, 0, len(links))
+// seenFeedLinks are the feeds a head names, each as the feed it leads to.
+func seenFeedLinks(links []document.Link) []document.Feed {
+	seen := make([]document.Feed, 0, len(links))
 	for _, link := range links {
-		seen = append(seen, fmt.Sprintf("%s at %+v", document.PlainText(link.Spans), link.Target))
+		seen = append(seen, link.Target.(document.Feed))
 	}
 	return seen
 }

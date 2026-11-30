@@ -35,7 +35,7 @@ type namedView struct {
 // A view of the experience filtered by a technology marks each role that did not work with it filtered out, marks the
 // technology current wherever it stands, in the head or beside a role, and leads back to every role.
 func TestAViewOfTheExperienceMarksTheRolesFilteredOut(test *testing.T) {
-	allRoles := &document.Link{Target: experienceTab(), Spans: []document.Span{document.Text{Text: "show all roles"}}}
+	allRoles := experienceTab()
 	cases := []struct {
 		name string
 		slug string
@@ -106,7 +106,7 @@ func TestAViewOfTheExperienceEndsAsTheWholeTab(test *testing.T) {
 type filtering struct {
 	head     []markedTechnology
 	roles    []markedRole
-	allRoles *document.Link
+	allRoles document.Target
 }
 
 // markedRole is a role as a view marks it: by its company, whether the view filters it out, and its technologies.
@@ -133,7 +133,15 @@ func filteringOf(test *testing.T, tab document.Document) filtering {
 	for _, role := range experience.Roles {
 		roles = append(roles, markedRole{company: document.PlainText(role.Title), filteredOut: role.FilteredOut, technologies: markedTechnologies(role.Named())})
 	}
-	return filtering{head: markedTechnologies(head), roles: roles, allRoles: experience.Head.AllRoles}
+	return filtering{head: markedTechnologies(head), roles: roles, allRoles: wayBackOf(experience.Head.AllRoles)}
+}
+
+// wayBackOf is where a view's way back to every role leads, none where it has none.
+func wayBackOf(link *document.Link) document.Target {
+	if link == nil {
+		return nil
+	}
+	return link.Target
 }
 
 // markedTechnologies are technologies as a view marks them, in their order.

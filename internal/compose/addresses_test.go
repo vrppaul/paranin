@@ -100,6 +100,36 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 	}
 }
 
+// A check finds an address two pages share and a link to nowhere in one run, and hands back both.
+func TestACheckFindsSharedAddressesAndLinksToNowhereTogether(test *testing.T) {
+	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+	tabTitledBlog(test, folder)
+	fixtures.WriteIn(test, folder, samplePostFile, samplePostFields+publishedStatus+"\n---\n[a](/nowhere)\n")
+	snapshot, err := content.Load(os.DirFS(folder))
+	if err != nil {
+		test.Fatalf("load the fixture changed: %v", err)
+	}
+	_, err = Check(Prepare(snapshot), fixturesite.Day())
+	var clashes AddressClashes
+	var faults content.Faults
+	if !errors.As(err, &clashes) || !errors.As(err, &faults) {
+		test.Errorf("the check's error = %v, want both address clashes and link faults in it", err)
+	}
+}
+
+// A check hands back the public's site at the moment it reads from, and the site once every later post is out, which
+// holds the posts that come out in between.
+func TestACheckHandsBackTheSiteNowAndOnceItsLaterPostsAreOut(test *testing.T) {
+	posts := []writtenPost{{slug: "coming", id: 8, status: "published", published: afterTheDay, tags: ""}}
+	sites, err := Check(Prepare(withPostsAndSeries(test, posts, nil)), fixturesite.Day())
+	if err != nil {
+		test.Fatalf("check the fixture with a later post: %v", err)
+	}
+	if now, settled := len(sites.At.Own.Posts), len(sites.Settled.Own.Posts); settled != now+1 {
+		test.Errorf("the site now holds %d posts and the settled site %d, want one post more once the later post is out", now, settled)
+	}
+}
+
 // faultSpot is where a fault of a link stands, as a test reads it: its file and its line, and its kind.
 type faultSpot struct {
 	file string

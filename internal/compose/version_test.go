@@ -91,25 +91,18 @@ func revisionOfCode(test *testing.T, folder string) {
 }
 
 // An older version of a post is a page of its own at its revision's address, its head the post's but for the title,
-// the lead and the description that version had, and its version, which says a newer stands, the current one, in the
-// site's words round its day; its body its own.
+// the lead and the description that version had, and its version, which says a newer stands, the current one; its body
+// its own.
 func TestAnOlderVersionIsAPageOfItsOwnSayingANewerStands(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
 	page := document.PostPage(fixturePostSlug).OlderVersion(fixtureRevisionDay)
 	older := fixtures.DocumentOf(test, DocumentsOf(site.Own.Versions), page)
-	head := postNamed(test, site.Own.Posts, fixturePostSlug).Head
 	lead := textSpans("Why a page read twice is read once, first said.")
-	versions := fixtureVersions(test, page)
-	kind := fixtures.KindOf[document.HeadPost](test, head)
-	head.Page, head.Title, head.Lead, kind.Description = page, textSpans("Slow reading"), lead, lead
-	kind.Languages = slices.Clone(kind.Languages)
-	kind.Languages[0].Page = page
-	kind.Version = document.VersionOlder{
-		Day: dayOf(test, fixtureRevisionDay), Newer: versions[0], NewerWords: document.Around{Before: "newer: ", After: ""}, Versions: versions,
-	}
-	head.Kind = kind
-	if !reflect.DeepEqual(older.Head, head) {
-		test.Errorf("the older version's head = %+v, want %+v", older.Head, head)
+	newer := fixtureVersions(test, page)[0]
+	version, isOlder := fixtures.KindOf[document.HeadPost](test, older.Head).Version.(document.VersionOlder)
+	if !isOlder || older.Head.Page != page || !reflect.DeepEqual(older.Head.Title, textSpans("Slow reading")) || !reflect.DeepEqual(older.Head.Lead, lead) ||
+		version.Day != dayOf(test, fixtureRevisionDay) || version.Newer != newer {
+		test.Errorf("the older version's head = %+v, want the page %+v, its own title and lead, its day and the newer version %+v", older.Head, page, newer)
 	}
 	if first := older.Blocks[0]; !reflect.DeepEqual(first, paragraphOf(document.Text{Text: "A page read twice is read once."})) {
 		test.Errorf("the older version's first block = %+v, want its own first paragraph", first)

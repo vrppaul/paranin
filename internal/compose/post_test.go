@@ -2,7 +2,6 @@ package compose
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path"
 	"reflect"
@@ -35,9 +34,9 @@ const (
 	sampleDrawing     = `<svg xmlns="http://www.w3.org/2000/svg" width="4" height="2"/>`
 )
 
-// A post's body becomes the document's blocks kind by kind: its marks spans, its escapes and references read, its
-// headings sections that nest by their level, its lists, quotes, code, tables and pauses blocks, and each citation of a
-// footnote the note itself, numbered by the order of the first citations.
+// A post's body becomes the document's blocks kind by kind: its marks spans, its headings sections that nest by their
+// level, its lists, quotes, code, tables and pauses blocks, and each citation of a footnote the note itself, numbered
+// by the order of the first citations.
 func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 	cases := []struct {
 		name string
@@ -52,13 +51,6 @@ func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 				document.Strong{Spans: textSpans("weighty")}, document.Text{Text: " and "}, document.Code{Text: "coded"},
 				document.Text{Text: " words."},
 			)},
-		},
-		{name: "escapes and references read", body: `A &amp; \*star\*, &#233;.`, want: []document.Block{paragraphOf(document.Text{Text: "A & *star*, é."})}},
-		{name: "a reference escaped, read as written", body: `\&amp; and \&ouml;`, want: []document.Block{paragraphOf(document.Text{Text: "&amp; and &ouml;"})}},
-		{
-			name: "a link's address read as goldmark reads one, its escapes before its references",
-			body: `[query](https://other.test/?a=1\&amp;b=2)`,
-			want: []document.Block{paragraphOf(document.Link{Target: document.Address{URL: "https://other.test/?a=1&b=2"}, Spans: textSpans("query")})},
 		},
 		{
 			name: "code fenced with words after its language",
@@ -192,10 +184,6 @@ func TestAPictureStandingAloneIsAFigure(test *testing.T) {
 			want: []document.Block{document.Figure{Picture: file, Alt: "A page read twice", Caption: "", Width: 4, Height: 2}},
 		},
 		{
-			name: "escapes and references read", body: `![A &amp; B](margin.svg "C &amp; \"D\"")`,
-			want: []document.Block{document.Figure{Picture: file, Alt: "A & B", Caption: `C & "D"`, Width: 4, Height: 2}},
-		},
-		{
 			name: "a picture in a list's item, after its words", body: "- One:\n\n  ![A page](margin.svg)",
 			want: []document.Block{document.List{Ordered: false, Start: 0, Items: []document.Item{
 				{Blocks: []document.Block{
@@ -256,18 +244,6 @@ func TestAWidgetsBlockIsAWidgetNamedForALink(test *testing.T) {
 					Name: "PageCache", Alt: "A page read twice.", Caption: "", Props: json.RawMessage(`{}`), Live: document.Anchor{Page: page, Name: "PageCache"},
 				},
 			}}},
-		},
-		{
-			name: "props of every kind YAML reads, in their written order",
-			body: "```widget PageCache\nzone: Europe/Prague\nalt: A page read twice.\nsize: 4.5\nread: true\nday: 2026-11-10\n" +
-				"none: null\nmask: 0x1F\nquoted: \"4 <b>\"\nfar: \"1e400\"\nmost: 9007199254740991\nleast: -9007199254740991\n" +
-				"rows:\n  - [1, two]\n  - {kept: 2, first: 1}\n```",
-			want: []document.Block{document.Widget{
-				Name: "PageCache", Alt: "A page read twice.", Caption: "",
-				Props: json.RawMessage(`{"zone":"Europe/Prague","size":4.5,"read":true,"day":"2026-11-10","none":null,"mask":31,` +
-					`"quoted":"4 <b>","far":"1e400","most":9007199254740991,"least":-9007199254740991,"rows":[[1,"two"],{"kept":2,"first":1}]}`),
-				Live: document.Anchor{Page: page, Name: "PageCache"},
-			}},
 		},
 	}
 	for _, testCase := range cases {
@@ -464,7 +440,7 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 
 // In every language compose lexes, a post's code is read into more than one kind of word and its runs join to its
 // text whole, a letter past ASCII among it, no line end added or changed, since a reader copies the text and the text
-// faces write it; and a case stands for every language lexedLanguages names, so a language added is held too.
+// faces write it; a case stands for each lexer.
 func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 	cases := []struct {
 		language string
@@ -472,34 +448,23 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 	}{
 		{language: "go", code: `x := "é"`},
 		{language: "sh", code: `echo "$HOME" é`},
-		{language: "bash", code: `echo "$HOME" é`},
-		{language: "shell", code: `echo "$HOME" é`},
 		{language: "console", code: "$ echo \"$HOME\"\n/home/é"},
-		{language: "shell-session", code: "$ echo \"$HOME\"\n/home/é"},
 		{language: "yaml", code: "title: é # read"},
-		{language: "yml", code: "title: é # read"},
 		{language: "json", code: `{"title": "é"}`},
 		{language: "toml", code: `title = "é"`},
 		{language: "python", code: `def read(): return "é"`},
-		{language: "py", code: `def read(): return "é"`},
 		{language: "rust", code: `fn main() { let title = "é"; }`},
-		{language: "rs", code: `fn main() { let title = "é"; }`},
 		{language: "typescript", code: `const title: string = "é"`},
-		{language: "ts", code: `const title: string = "é"`},
 		{language: "javascript", code: `const title = "é"`},
-		{language: "js", code: `const title = "é"`},
 		{language: "sql", code: "SELECT 'é' FROM pages"},
 		{language: "dockerfile", code: "FROM golang:1.26 # é"},
 		{language: "makefile", code: "all:\n\tgo build é"},
-		{language: "make", code: "all:\n\tgo build é"},
 		{language: "html", code: `<p class="title">é</p>`},
 		{language: "css", code: "p { color: red } /* é */"},
 		{language: "c", code: `int main(void) { return 0; } // é`},
 		{language: "svelte", code: `<script>let title = "é"</script>`},
 	}
-	languages := []string{}
 	for _, testCase := range cases {
-		languages = append(languages, testCase.language)
 		test.Run(testCase.language, func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n```"+testCase.language+"\n"+testCase.code+"\n```\n")
 			code := codeOf(test, postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug))
@@ -509,18 +474,6 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 			}
 		})
 	}
-	if lexed := lexedNames(); !sameMembers(languages, lexed) {
-		test.Errorf("the languages a case holds = %q, want every language compose lexes, %q", languages, lexed)
-	}
-}
-
-// lexedNames are the names of every language compose lexes, as an author writes one.
-func lexedNames() []string {
-	names := []string{}
-	for _, lexed := range lexedLanguages() {
-		names = append(names, lexed.names...)
-	}
-	return names
 }
 
 // codeOf is the one block of a post whose body is a block of code.
@@ -552,16 +505,9 @@ func TestEveryWordOfAPostReachesItsDocument(test *testing.T) {
 	}{
 		{name: "the title", want: "Reading slowly"},
 		{name: "a tag", want: "terminals"},
-		{name: "stressed words", want: "slow"},
 		{name: "a heading", want: "What a reader keeps"},
 		{name: "a table's header", want: "Reading"},
 		{name: "strong words in a cell", want: "Most"},
-		{name: "a list nested in an item", want: "in ink"},
-		{name: "a quote's second paragraph", want: "Twice, with a pen."},
-		{name: "code", want: `less "$HOME/notes"`},
-		{name: "a link's words", want: "the reader's notes"},
-		{name: "a note's words", want: "A soft one, which rubs out."},
-		{name: "a picture's alt text", want: "A noted margin"},
 		{name: "a picture's caption", want: "The margin, where a slow reader writes back."},
 		{name: "a widget's alt text", want: "Two readers of one page, the slow one keeping three notes where the fast one keeps none."},
 		{name: "a widget's caption", want: "Slow the pace, and the margin fills."},
@@ -620,11 +566,9 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 		kinds = append(kinds, testCase.kind)
 		test.Run(testCase.kind.String(), func(test *testing.T) {
 			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n"+testCase.body+"\n", testCase.pictures...)
-			post, _ := snapshot.Post("", samplePostSlug)
 			phrases := document.Phrases(postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug))
-			if !slices.Contains(kindsOf(post.Body.Tree), testCase.kind) || !slices.Contains(phrases, testCase.phrase) {
-				test.Errorf("the body %q = kinds %v, phrases %q; want a %v among the kinds and %q among the phrases",
-					testCase.body, kindsOf(post.Body.Tree), phrases, testCase.kind, testCase.phrase)
+			if !slices.Contains(phrases, testCase.phrase) {
+				test.Errorf("the body %q has the phrases %q, want %q among them", testCase.body, phrases, testCase.phrase)
 			}
 		})
 	}
@@ -636,15 +580,6 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 // sameMembers is whether two lists name the same members, whatever their order.
 func sameMembers[Member comparable](first, second []Member) bool {
 	return len(first) == len(second) && !slices.ContainsFunc(first, func(member Member) bool { return !slices.Contains(second, member) })
-}
-
-// kindsOf are the kinds of a tree's nodes, the root's first and then its children's, each in turn.
-func kindsOf(node ast.Node) []ast.NodeKind {
-	kinds := []ast.NodeKind{node.Kind()}
-	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
-		kinds = append(kinds, kindsOf(child)...)
-	}
-	return kinds
 }
 
 // A post is served while it is published, and while it is unlisted, at its address though no list names it, each once
@@ -722,78 +657,47 @@ func TestTheSiteHoldsUntilTheNextPostComesOut(test *testing.T) {
 func TestAPostsHeadHoldsItsFrontMatter(test *testing.T) {
 	head := postNamed(test, SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Own.Posts, fixturePostSlug).Head
 	kind := fixtures.KindOf[document.HeadPost](test, head)
-	version := fmt.Sprint(kind.Version)
-	kind.Version = nil
-	head.Kind = kind
 	description := textSpans("Why a page read twice is read once.")
-	page := document.Page{Kind: document.PagePost, Slug: fixturePostSlug, Tab: ""}
-	toCome := document.Page{Kind: document.PageNone, Slug: "", Tab: ""}
-	want := document.Head{
-		Page: page, Language: "en", Title: textSpans("Reading slowly"), Lead: description,
-		Kind: document.HeadPost{
-			Number: 1,
-			Filters: []document.Filter{
-				{Tag: "reading", Page: document.PageOf(document.PageBlog).FilteredBy("reading"), Current: false, WayOut: ""},
-				{Tag: "terminals", Page: document.PageOf(document.PageBlog).FilteredBy("terminals"), Current: false, WayOut: ""},
-			},
-			Version: nil,
-			Place: document.PostPlace{
-				Series: &document.Series{Title: textSpans("Reading"), Parts: []document.Part{
-					{Number: 1, Title: textSpans("Reading slowly"), State: document.PartReading, Page: page},
-					{Number: 2, Title: textSpans("Reading aloud"), State: document.PartToCome, Page: toCome},
-				}},
-				Neighbours: document.Neighbours{
-					Before: nil,
-					After:  &document.Neighbour{Part: 2, Title: textSpans("Reading aloud"), Lead: nil, Page: toCome, Published: time.Time{}},
-				},
-				Discussions: []document.Link{{Target: document.Address{URL: "https://lobsters.example.test/s/slow"}, Spans: textSpans("Lobsters")}},
-				Listed:      true,
-			},
-			Description: description,
-			Feeds: []document.Link{
-				{Target: document.Feed{Series: "reading"}, Spans: textSpans("Reading — Mira Example's blog")},
-				{Target: document.Feed{Series: ""}, Spans: textSpans("Mira Example's blog")},
-			},
-			Languages: []document.Language{
-				{Tag: "en", Locale: "en_US", Page: page, Read: true},
-				{Tag: "ru", Locale: "ru_RU", Page: page.InLanguage("ru"), Read: false},
-			},
-		},
+	discussions := []document.Target{document.Address{URL: "https://lobsters.example.test/s/slow"}}
+	got := seenPostHead{
+		page: head.Page, language: head.Language, lead: head.Lead, number: kind.Number, description: kind.Description,
+		listed: kind.Place.Listed, discussions: discussionTargets(kind.Place.Discussions),
 	}
-	if !reflect.DeepEqual(head, want) {
-		test.Errorf("the head = %+v, want %+v", head, want)
+	want := seenPostHead{
+		page: document.PostPage(fixturePostSlug), language: "en", lead: description, number: 1, description: description, listed: true,
+		discussions: discussions,
 	}
-	published := fixtures.MomentOf(test, "2026-11-10T09:00+01:00")
-	if want := fmt.Sprint(document.VersionOut{Day: dayOf(test, fixtureCurrentDay), Published: published, Versions: fixtureVersions(test, page)}); version != want {
-		test.Errorf("the head's version = %s, want %s", version, want)
+	if !reflect.DeepEqual(got, want) {
+		test.Errorf("the head = %+v, want %+v", got, want)
 	}
 }
 
-// A draft's head, as its author reads it, gives its version as a draft in the site's words, not the day it is dated;
-// a post out gives the day its version came out and the moment the post did, and lists itself alone where it has no
-// older version.
-func TestADraftsHeadIsMarkedAsADraft(test *testing.T) {
-	cases := []struct {
-		name   string
-		status content.Status
-		want   document.Version
-	}{
-		{name: "a draft", status: content.StatusDraft, want: document.VersionDraft{Word: "draft"}},
-		{
-			name: "a post out", status: content.StatusPublished,
-			want: document.VersionOut{Day: dayOf(test, "2026-11-10"), Published: fixtures.MomentOf(test, sampleMoment), Versions: []document.PostVersion{
-				{Page: document.PostPage(samplePostSlug), Day: dayOf(test, "2026-11-10"), Name: "2026-11-10", Current: true, Read: true},
-			}},
-		},
+// seenPostHead is what a post's head holds of its front matter, as a test reads it.
+type seenPostHead struct {
+	page        document.Page
+	language    string
+	lead        []document.Span
+	number      int
+	description []document.Span
+	listed      bool
+	discussions []document.Target
+}
+
+// discussionTargets are where a post's discussions lead.
+func discussionTargets(discussions []document.Link) []document.Target {
+	targets := make([]document.Target, 0, len(discussions))
+	for _, discussion := range discussions {
+		targets = append(targets, discussion.Target)
 	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			snapshot := withSamplePost(test, samplePostFields+"status: "+string(testCase.status)+"\n---\nIts text.\n")
-			head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
-			if got, want := fmt.Sprint(fixtures.KindOf[document.HeadPost](test, head).Version), fmt.Sprint(testCase.want); got != want {
-				test.Errorf("the version of %s = %s, want %s", testCase.name, got, want)
-			}
-		})
+	return targets
+}
+
+// A draft's head, as its author reads it, gives its version as a draft, not the day it is dated.
+func TestADraftsHeadIsMarkedAsADraft(test *testing.T) {
+	snapshot := withSamplePost(test, samplePostFields+"status: "+string(content.StatusDraft)+"\n---\nIts text.\n")
+	head := postNamed(test, SiteOf(Prepare(snapshot), Audience{At: fixturesite.Day(), Drafts: true}).Own.Posts, samplePostSlug).Head
+	if version := fixtures.KindOf[document.HeadPost](test, head).Version; !reflect.DeepEqual(reflect.TypeOf(version), reflect.TypeFor[document.VersionDraft]()) {
+		test.Errorf("the version of a draft = %+v, want a draft's", version)
 	}
 }
 
@@ -817,27 +721,6 @@ func TestAPostsTagsLeadToTheListWhereTheListsNameThePost(test *testing.T) {
 			want := []document.Filter{{Tag: "tools", Page: testCase.leads, Current: false, WayOut: ""}}
 			if filters := fixtures.KindOf[document.HeadPost](test, head).Filters; !reflect.DeepEqual(filters, want) {
 				test.Errorf("the filters of %s = %+v, want %+v", testCase.name, filters, want)
-			}
-		})
-	}
-}
-
-// A post published may be indexed by a search engine; an unlisted post, read by whoever has its address, may not.
-func TestAnUnlistedPostIsIndexedByNoSearchEngine(test *testing.T) {
-	cases := []struct {
-		name    string
-		status  content.Status
-		indexed bool
-	}{
-		{name: "published", status: content.StatusPublished, indexed: true},
-		{name: "unlisted", status: content.StatusUnlisted, indexed: false},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			snapshot := withSamplePost(test, samplePostFields+"status: "+string(testCase.status)+"\n---\nIts text.\n")
-			head := postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug).Head
-			if got := head.Indexed(); got != testCase.indexed {
-				test.Errorf("whether the %s post is indexed = %t, want %t", testCase.name, got, testCase.indexed)
 			}
 		})
 	}

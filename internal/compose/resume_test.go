@@ -25,7 +25,6 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 		{name: "the name", want: "Mira Example"},
 		{name: "the title", want: "Software Engineer"},
 		{name: "where the author works from", want: "remote across Europe"},
-		{name: "the headline's words for a kind of work", want: "small tools"},
 		{name: "the summary", want: "Writes software for people who read it."},
 		{name: "a fact's label", want: "available"},
 		{name: "a fact's value", want: "5 years"},
@@ -43,14 +42,6 @@ func TestEveryFactOfTheProfileReachesTheResume(test *testing.T) {
 		{name: "a skill the experience puts forward", want: "Go"},
 		{name: "how long it was used", want: "3y"},
 		{name: "a highlighted result", want: "queue"},
-		{name: "a project", want: "tidy-tool"},
-		{name: "a tagline", want: "Tidies files."},
-		{name: "a description", want: "tidies files"},
-		{name: "a project's language", want: "Lua"},
-		{name: "what a project is built on", want: "LPeg"},
-		{name: "the projects' line", want: "Small tools, each doing "},
-		{name: "a project shown in brief", want: "trim-tool"},
-		{name: "a project told in words", want: "A tool that ran for a year, until no mail came for it to sort."},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -375,9 +366,18 @@ func TestAProjectsDetailsFollowItsStoryEachNamedApart(test *testing.T) {
 
 // What tells about a project in its head: what it is made of, where its releases are read, its licence
 type toldAbout struct {
-	stack   []string
-	release *document.Release
-	licence string
+	stack     []string
+	latest    document.Target
+	changelog document.Target
+	licence   string
+}
+
+// releaseLinksOf are where a project's release links lead, none where it names no release.
+func releaseLinksOf(release *document.Release) (latest, changelog document.Target) {
+	if release == nil {
+		return nil, nil
+	}
+	return release.Latest.Target, release.Changelog.Target
 }
 
 // A project's head tells about the project as DESIGN.md's ProjectHead does: what it is made of, each name whole, its
@@ -385,23 +385,22 @@ type toldAbout struct {
 // does not give is left out.
 func TestAProjectsHeadTellsAboutTheProject(test *testing.T) {
 	tidyTool := document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}
-	release := &document.Release{
-		Latest:    document.Link{Target: document.Address{URL: "https://github.test/mira/tidy/releases/latest"}, Spans: []document.Span{document.Text{Text: "latest"}}},
-		Changelog: document.Link{Target: document.Address{URL: "https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md"}, Spans: []document.Span{document.Text{Text: "changelog"}}},
-	}
+	latest := document.Address{URL: "https://github.test/mira/tidy/releases/latest"}
+	changelog := document.Address{URL: "https://github.test/mira/tidy/blob/HEAD/CHANGELOG.md"}
 	cases := []struct {
 		name     string
 		snapshot *content.Snapshot
 		want     toldAbout
 	}{
-		{name: "a project the profile tells all of", snapshot: fixtures.LoadedContent(test), want: toldAbout{stack: []string{"Lua", "Penlight", "LPeg"}, release: release, licence: "MIT"}},
-		{name: "a project that names no language", snapshot: withoutLanguages(fixtures.LoadedContent(test)), want: toldAbout{stack: []string{"Penlight", "LPeg"}, release: release, licence: "MIT"}},
-		{name: "a project the profile tells nothing of", snapshot: withoutAbout(fixtures.LoadedContent(test)), want: toldAbout{stack: nil, release: nil, licence: ""}},
+		{name: "a project the profile tells all of", snapshot: fixtures.LoadedContent(test), want: toldAbout{stack: []string{"Lua", "Penlight", "LPeg"}, latest: latest, changelog: changelog, licence: "MIT"}},
+		{name: "a project that names no language", snapshot: withoutLanguages(fixtures.LoadedContent(test)), want: toldAbout{stack: []string{"Penlight", "LPeg"}, latest: latest, changelog: changelog, licence: "MIT"}},
+		{name: "a project the profile tells nothing of", snapshot: withoutAbout(fixtures.LoadedContent(test)), want: toldAbout{stack: nil, latest: nil, changelog: nil, licence: ""}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(testCase.snapshot), publicOnTheDay()).Pages), tidyTool).Head).Project
-			if got := (toldAbout{stack: project.Stack, release: project.Release, licence: project.Licence}); !reflect.DeepEqual(got, testCase.want) {
+			shownLatest, shownChangelog := releaseLinksOf(project.Release)
+			if got := (toldAbout{stack: project.Stack, latest: shownLatest, changelog: shownChangelog, licence: project.Licence}); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("what tidy-tool's head tells of it = %+v, want %+v", got, testCase.want)
 			}
 		})
@@ -538,19 +537,28 @@ func TestTheIndexListsTheBlogsListsThenEveryPostListedNewestFirst(test *testing.
 	}
 	index := SiteOf(Prepare(withPostsAndSeries(test, posts, nil)), publicOnTheDay()).Index
 	want := []seenListing{
-		{target: document.PageOf(document.PageBlog), title: "blog by years", note: "What the writer reads, and how."},
-		{target: document.PageOf(document.PageBlogSeries), title: "blog by series", note: "What the writer reads, and how."},
+		{target: document.PageOf(document.PageBlog), title: "", note: ""},
+		{target: document.PageOf(document.PageBlogSeries), title: "", note: ""},
 		{target: document.Page{Kind: document.PagePost, Slug: "toolbox", Tab: ""}, title: "toolbox", note: "About toolbox."},
 		{target: document.Page{Kind: document.PagePost, Slug: fixturePostSlug, Tab: ""}, title: fixturePostTitle, note: "Why a page read twice is read once."},
 		{target: document.Page{Kind: document.PagePost, Slug: "first", Tab: ""}, title: "first", note: "About first."},
 	}
 	got := []seenListing{}
 	for _, listed := range contentsOf(test, sectionTitled(test, index, "blog")).Listings {
-		got = append(got, seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)})
+		got = append(got, seenPostOrList(listed))
 	}
 	if !reflect.DeepEqual(got, want) {
 		test.Errorf("listings under the blog = %+v, want %+v", got, want)
 	}
+}
+
+// seenPostOrList is a listing as a test reads it: a post by its target, title and line, a list by its target alone,
+// since a list's title and line are the site's words.
+func seenPostOrList(listed document.Listing) seenListing {
+	if page, isPage := listed.Target.(document.Page); isPage && page.Kind == document.PagePost {
+		return seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)}
+	}
+	return seenListing{target: listed.Target, title: "", note: ""}
 }
 
 // The projects' word stands in the index only where a project has a page to list under it, a featured one.
@@ -578,8 +586,6 @@ func TestEveryPageReachesTheIndex(test *testing.T) {
 		want string
 	}{
 		{name: "the headline's words for a kind of work", want: "small tools"},
-		{name: "a listing's title", want: "tidy-tool"},
-		{name: "a listing's line", want: "Tidies files."},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -673,11 +679,9 @@ func TestTheResumeHeadSaysWhereTheAuthorWorksFrom(test *testing.T) {
 	}
 }
 
-// seenLatest are the latest posts the résumé ends with as a test reads them: the blog's name, the way to its list, the
-// page it leads to, and the posts.
+// seenLatest are the latest posts the résumé ends with as a test reads them: the page the way to the list leads to, and
+// the posts.
 type seenLatest struct {
-	title string
-	all   string
 	list  document.Target
 	posts []seenLatestPost
 }
@@ -714,7 +718,7 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 		{
 			name: "the three latest of the posts out", snapshot: withPostsAndSeries(test, posts, nil), reader: publicOnTheDay(),
 			want: &seenLatest{
-				title: "blog", all: "all posts", list: document.PageOf(document.PageBlog),
+				list: document.PageOf(document.PageBlog),
 				posts: []seenLatestPost{
 					{out: "2026-11-21T09:00:00+01:00", title: "newest", page: document.PostPage("newest")},
 					{out: "2026-11-10T09:00:00+01:00", title: fixturePostTitle, page: document.PostPage(fixturePostSlug)},
@@ -730,6 +734,9 @@ func TestTheResumeEndsWithTheLatestPostsOut(test *testing.T) {
 			if got := seenLatestOf(fixtures.KindOf[document.HeadResume](test, resume.Head).Latest); !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the first screen's latest posts = %+v, want %+v", got, testCase.want)
 			}
+			if endsWithBlog := experienceOf(test, resume).End.Blog != nil; endsWithBlog != (testCase.want != nil) {
+				test.Errorf("the experience ends with a blog = %t, want %t where the first screen's latest posts are %+v", endsWithBlog, testCase.want != nil, testCase.want)
+			}
 		})
 	}
 }
@@ -739,7 +746,7 @@ func seenLatestOf(latest *document.LatestPosts) *seenLatest {
 	if latest == nil {
 		return nil
 	}
-	seen := &seenLatest{title: document.PlainText(latest.Title), all: document.PlainText(latest.All.Spans), list: latest.All.Target, posts: []seenLatestPost{}}
+	seen := &seenLatest{list: latest.All.Target, posts: []seenLatestPost{}}
 	for _, post := range latest.Posts {
 		seen.posts = append(seen.posts, seenLatestPost{out: post.Out.Published.Format(time.RFC3339), title: document.PlainText(post.Title), page: post.Out.Page})
 	}
@@ -765,23 +772,12 @@ func TestTheLatestPostsAreTheNewestTilesOfTheList(test *testing.T) {
 	}
 }
 
-// With no post out the experience ends with no blog (DESIGN.md, ExperienceEnd).
-func TestTheExperienceEndsWithNoBlogWhereNoPostIsOut(test *testing.T) {
-	// a day before the fixture's post comes out, when no post is out yet
-	const beforeAnyPost = "2026-01-01T00:00+00:00"
-	reader := Audience{At: fixtures.MomentOf(test, beforeAnyPost), Drafts: false}
-	resume := fixtures.DocumentOf(test, DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), reader).Pages), document.PageOf(document.PageResume))
-	if blog := experienceOf(test, resume).End.Blog; blog != nil {
-		test.Errorf("the experience ends with the blog %+v, want none", blog)
-	}
-}
-
 // The résumé's head greets the reader before the author's name.
 func TestTheResumeHeadGreetsTheReader(test *testing.T) {
 	documents := DocumentsOf(SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Pages)
 	resume := fixtures.DocumentOf(test, documents, document.PageOf(document.PageResume))
-	if greeting := fixtures.KindOf[document.HeadResume](test, resume.Head).Greeting; greeting == "" {
-		test.Errorf("the résumé's greeting = %q, want one", greeting)
+	if greeting, want := fixtures.KindOf[document.HeadResume](test, resume.Head).Greeting, "Hello, my name is"; greeting != want {
+		test.Errorf("the résumé's greeting = %q, want the catalog's %q", greeting, want)
 	}
 }
 

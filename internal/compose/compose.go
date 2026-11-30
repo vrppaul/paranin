@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/routes"
 	"github.com/vrppaul/paranin/internal/words"
 )
 
@@ -160,13 +161,16 @@ func aboutSection(profile content.Profile, reach []document.Fact, title []docume
 }
 
 // indexOf is the site's index, the list of its pages an agent reads first: whose site it is and its headline, then
-// the résumé, the page of each project that has one, and the blog's lists and the posts they name, each under the
-// site's word for it, the projects' word only where a project has a page. The résumé and a project's page are
-// listed by the title and subtitle their own heads open with; the blog's, as blogListings has them.
+// the résumé and the CV, the page of each project that has one, and the blog's lists and the posts they name, each
+// under the site's word for it, the projects' word only where a project has a page. The résumé and a project's page
+// are listed by the title and subtitle their own heads open with, the CV by its file's name; the blog's, as
+// blogListings has them.
 func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 	siteWords := snapshot.Own.Words
 	resume := resumeHead(snapshot.Profile, siteWords, workTabsOf(resumeTitlesOf(siteWords)), nil, nil)
-	blocks := []document.Block{section(siteWords.Resume, document.Contents{Listings: []document.Listing{listing(resume)}})}
+	printedCV := printedCVLink()
+	resumeListings := []document.Listing{listing(resume), {Target: printedCV.Target, Title: printedCV.Spans, Note: nil}}
+	blocks := []document.Block{section(siteWords.Resume, document.Contents{Listings: resumeListings})}
 	projects := []document.Listing{}
 	for _, project := range projectsWithPages(snapshot.Profile.Projects.List) {
 		projects = append(projects, listing(projectHead(project, snapshot.Profile, siteWords)))
@@ -199,9 +203,14 @@ func resumeHead(profile content.Profile, siteWords words.Words, tabs workTabs, f
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
 			Greeting: siteWords.Greeting, Role: roleOf(person.Title), Location: placeOf(person),
-			Description: headline, Feeds: feeds, Latest: latest,
+			Description: headline, Feeds: feeds, Latest: latest, PrintedCV: new(printedCVLink()),
 		},
 	}
+}
+
+// printedCVLink is the way to the CV the build prints of the résumé, by its file's name.
+func printedCVLink() document.Link {
+	return document.Link{Target: document.PrintedCV{}, Spans: textSpans(routes.CVName)}
 }
 
 // roleOf is the author's title as its parts, each read for its marks.
@@ -273,10 +282,11 @@ func roleEntry(role content.Role, groups []content.SkillGroup, siteWords words.W
 // experienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd).
 func experienceEnd(profile content.Profile, siteWords words.Words, reach []document.Fact, latest *document.LatestPosts) document.ExperienceEnd {
 	end := document.ExperienceEnd{
-		Contact:  contactOf(profile.Person, siteWords),
-		Profiles: document.ProfilesOf(reach),
-		Projects: projectPanes(profile.Projects.List, noProjectLeftOut, siteWords.EndProjects, siteWords),
-		Blog:     nil,
+		Contact:   contactOf(profile.Person, siteWords),
+		PrintedCV: printedCVLink(),
+		Profiles:  document.ProfilesOf(reach),
+		Projects:  projectPanes(profile.Projects.List, noProjectLeftOut, siteWords.EndProjects, siteWords),
+		Blog:      nil,
 	}
 	if latest != nil {
 		end.Blog = &document.EndBlog{Line: markedSpans(siteWords.EndBlogLine), Latest: *latest}

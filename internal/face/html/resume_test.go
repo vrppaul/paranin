@@ -468,6 +468,27 @@ func TestTheBriefEndsWithTheProfiles(test *testing.T) {
 	}
 }
 
+// The first screen and the experience's end each lead to the CV, by its file's name, before the profiles.
+func TestTheCVIsLedToBeforeTheProfiles(test *testing.T) {
+	resume := composedOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Pages, document.PageOf(document.PageResume))
+	cases := []struct {
+		name string
+		tab  string
+	}{
+		{name: "the first screen", tab: ""},
+		{name: "the experience's end", tab: "experience"},
+	}
+	want := []shownLink{{address: "/cv.pdf", words: "cv.pdf"}, {address: "https://github.test/mira", words: "GitHub"}}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			links := linksOf(mainOf(test, fixtureWriter(test).Page(resume.Document, resume.Record, testCase.tab)))
+			if at := slices.Index(links, want[0]); at < 0 || !slices.Equal(links[at:min(at+len(want), len(links))], want) {
+				test.Errorf("the page holds the links %+v, want %+v one after the other", links, want)
+			}
+		})
+	}
+}
+
 // roleOf is a role a test builds by hand: its company and its months, nothing else.
 func roleOf(company string, start document.KnownMonth, end document.Month) document.Entry {
 	return document.Entry{

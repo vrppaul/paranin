@@ -3,7 +3,7 @@ package document
 import "strings"
 
 // Target is where a link leads: an address outside the site, a page of it or a section of one, a file served beside a
-// page, a feed of the blog, or a mailbox, whose address routes writes in each face's format.
+// page, a feed of the blog, the CV, or a mailbox, whose address routes writes in each face's format.
 //
 //sumtype:decl
 type Target interface {
@@ -149,6 +149,9 @@ type Feed struct {
 	Translation string
 }
 
+// PrintedCV is the CV the build prints of the résumé, a PDF (DESIGN.md, cv.pdf), which no format of a page is.
+type PrintedCV struct{}
+
 // Mail is a mailbox a link writes to, by its address as the content writes it.
 type Mail struct {
 	Address string
@@ -190,9 +193,10 @@ func MailOf(spans []Span) (Mail, bool) {
 	return mail, isLink && isMail
 }
 
-func (Address) target() {}
-func (Page) target()    {}
-func (Anchor) target()  {}
-func (File) target()    {}
-func (Feed) target()    {}
-func (Mail) target()    {}
+func (Address) target()   {}
+func (Page) target()      {}
+func (Anchor) target()    {}
+func (File) target()      {}
+func (Feed) target()      {}
+func (PrintedCV) target() {}
+func (Mail) target()      {}

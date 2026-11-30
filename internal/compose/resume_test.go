@@ -114,9 +114,11 @@ func TestTheExperienceOpensWithItsLineAndTheSkillsPutForward(test *testing.T) {
 	}
 }
 
-// The experience ends with the mail, the profiles and the projects with a page, none where none has (ExperienceEnd).
+// The experience ends with the mail, the CV, the profiles and the projects with a page, none where none has
+// (ExperienceEnd).
 func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing.T) {
 	contact := document.Contact{Title: []document.Span{document.Text{Text: "contact"}}, Mail: document.Mail{Address: "mira@example.test"}}
+	printedCV := document.Link{Target: document.PrintedCV{}, Spans: []document.Span{document.Text{Text: "cv.pdf"}}}
 	profiles := []document.Link{{Target: document.Address{URL: "https://github.test/mira"}, Spans: []document.Span{document.Text{Text: "GitHub"}}}}
 	panes := &document.ProjectPanes{
 		Title: []document.Span{document.Text{Text: "projects"}},
@@ -137,8 +139,8 @@ func TestTheExperienceEndsWithTheWaysToTheAuthorAndTheProjectPages(test *testing
 		snapshot *content.Snapshot
 		want     *document.ExperienceEnd
 	}{
-		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: &document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: panes, Blog: nil}},
-		{name: "no project with a page", snapshot: withNoProjectPage(test), want: &document.ExperienceEnd{Contact: contact, Profiles: profiles, Projects: nil, Blog: nil}},
+		{name: "projects with a page", snapshot: fixtures.WithTwoProjectPages(test), want: &document.ExperienceEnd{Contact: contact, PrintedCV: printedCV, Profiles: profiles, Projects: panes, Blog: nil}},
+		{name: "no project with a page", snapshot: withNoProjectPage(test), want: &document.ExperienceEnd{Contact: contact, PrintedCV: printedCV, Profiles: profiles, Projects: nil, Blog: nil}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -455,7 +457,7 @@ func TestAProjectsPageEndsWhereItsReaderGoesNext(test *testing.T) {
 }
 
 // The index lists each page under the site's word for its kind, by the title and the line its own page opens
-// with, so an agent finds each page by what it is called there.
+// with, so an agent finds each page by what it is called there; the CV after the résumé, by its file's name.
 func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 	index := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Index
 	cases := []struct {
@@ -463,13 +465,16 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 		section string
 		want    []document.Listing
 	}{
-		{name: "the résumé", section: "Résumé", want: []document.Listing{{
-			Target: document.Page{Kind: document.PageResume, Slug: "", Tab: ""},
-			Title:  []document.Span{document.Text{Text: "Mira Example"}},
-			Note: []document.Span{document.Parts{List: [][]document.Span{
-				{document.Text{Text: "Software Engineer"}}, {document.Text{Text: "Go"}},
-			}}},
-		}}},
+		{name: "the résumé and the CV", section: "Résumé", want: []document.Listing{
+			{
+				Target: document.Page{Kind: document.PageResume, Slug: "", Tab: ""},
+				Title:  []document.Span{document.Text{Text: "Mira Example"}},
+				Note: []document.Span{document.Parts{List: [][]document.Span{
+					{document.Text{Text: "Software Engineer"}}, {document.Text{Text: "Go"}},
+				}}},
+			},
+			{Target: document.PrintedCV{}, Title: []document.Span{document.Text{Text: "cv.pdf"}}, Note: nil},
+		}},
 		{name: "the projects' pages", section: "Projects", want: []document.Listing{{
 			Target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},
 			Title:  []document.Span{document.Text{Text: "tidy-tool"}},
@@ -485,8 +490,8 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 	}
 }
 
-// The index lists the résumé and every project's page compose makes, in the order it makes them: a project's page
-// added to the site is a page added to the index.
+// The index lists the résumé, the CV after it, and every project's page compose makes, in the order it makes them: a
+// project's page added to the site is a page added to the index.
 func TestTheIndexListsEveryPageComposeMakes(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := SiteOf(Prepare(snapshot), publicOnTheDay()).Index
@@ -500,6 +505,8 @@ func TestTheIndexListsEveryPageComposeMakes(test *testing.T) {
 	for _, page := range DocumentsOf(SiteOf(Prepare(snapshot), publicOnTheDay()).Pages) {
 		want = append(want, page.Head.Page)
 	}
+	// the résumé first, the CV after it
+	want = slices.Insert(want, 1, document.Target(document.PrintedCV{}))
 	if !slices.Equal(got, want) {
 		test.Errorf("listed pages = %+v, want the pages compose makes, %+v", got, want)
 	}

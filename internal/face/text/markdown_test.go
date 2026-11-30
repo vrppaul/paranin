@@ -140,6 +140,15 @@ func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 	}
 }
 
+// The index, llms.txt, names the CV at its whole address, as an agent fetches it.
+func TestTheIndexNamesTheCV(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
+	if text, want := Markdown(index, fixtures.Site(snapshot), ownWords(test)), "https://example.test/cv.pdf"; !strings.Contains(text, want) {
+		test.Errorf("the index's markdown = %q, want it to name %q", text, want)
+	}
+}
+
 // listingsOf returns the listings of the contents among the blocks, sections' too.
 func listingsOf(blocks []document.Block) []document.Listing {
 	listings := []document.Listing{}

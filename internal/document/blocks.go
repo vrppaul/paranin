@@ -183,6 +183,8 @@ type Experience struct {
 // ExperienceEnd is where the experience's reader goes next (DESIGN.md, ExperienceEnd), which a text face leaves out.
 type ExperienceEnd struct {
 	Contact Contact
+	// PrintedCV is the way to the CV, by its file's name, placed before the profiles
+	PrintedCV Link
 	// Profiles are the author's profiles, each a link by its name
 	Profiles []Link
 	// Projects are the projects with a page of their own; none where no project has one

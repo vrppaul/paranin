@@ -1,6 +1,7 @@
 package html
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -760,11 +761,9 @@ templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
 		@writer.endName(depth, end.Contact.Title)
 		<div class="end-contact">
 			@writer.mailLink(end.Contact.Mail, true)
-			if len(end.Profiles) > 0 {
-				<p class="profiles">
-					@writer.linkLine(end.Profiles)
-				</p>
-			}
+			<p class="profiles">
+				@writer.linkLine(slices.Insert(slices.Clone(end.Profiles), 0, end.PrintedCV))
+			</p>
 		</div>
 		// the first screen's button, which opens the form
 		@writer.writeButton("end-write")

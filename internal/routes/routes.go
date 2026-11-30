@@ -178,7 +178,7 @@ func (site Site) Address(target document.Target, format Format) string {
 	switch target.(type) {
 	case document.Address, document.Mail:
 		return Reference(target, format)
-	case document.Page, document.Anchor, document.File, document.Feed:
+	case document.Page, document.Anchor, document.File, document.Feed, document.PrintedCV:
 		if path := Reference(target, format); path != "" {
 			return site.base + path
 		}
@@ -192,10 +192,10 @@ func (site Site) Identifier(page document.Page, name string) string {
 	return site.Address(page, FormatChosen) + anchorMark + name
 }
 
-// Reference is where a link inside one of the site's own pages leads: a page of the site, a section of one, a file or a
-// feed, by its path from the root, which a browser reads against the address the page came from, so a page served
-// from this machine or a staging host leads there and not to the live site; an address outside the site as it is; a
-// mailbox under the scheme that writes to it. A target with no path leads nowhere, and its reference is empty.
+// Reference is where a link inside one of the site's own pages leads: a page of the site, a section of one, a file, a
+// feed or the CV, by its path from the root, which a browser reads against the address the page came from, so a page
+// served from this machine or a staging host leads there and not to the live site; an address outside the site as it
+// is; a mailbox under the scheme that writes to it. A target with no path leads nowhere, and its reference is empty.
 func Reference(target document.Target, format Format) string {
 	switch typed := target.(type) {
 	case document.Address:
@@ -210,6 +210,8 @@ func Reference(target document.Target, format Format) string {
 		return FilePath(typed)
 	case document.Feed:
 		return FeedPath(typed)
+	case document.PrintedCV:
+		return CVPath
 	}
 	return ""
 }
@@ -486,9 +488,12 @@ func PicturePath(picture Picture) string {
 	return ""
 }
 
-// CVPath is where the CV is served, as a PDF: at one address, whatever it shows, since a hirer keeps and passes it on
-// by its address (DESIGN.md, cv.pdf).
-const CVPath = "/cv.pdf"
+// The CV's file, by the name a link to it reads as (DESIGN.md, cv.pdf), and where it is served: at one address,
+// whatever it shows, since a hirer keeps and passes it on by its address
+const (
+	CVName = "cv.pdf"
+	CVPath = pathStart + CVName
+)
 
 // The folder the cards stand in, from the site's root, which no page's path opens with: a tab of the résumé stands at
 // the root by its name alone, and a language's folder is named by two or three letters

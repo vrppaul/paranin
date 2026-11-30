@@ -37,3 +37,25 @@ templ (writer spanWriter) link(address string, spans []document.Span) {
 		@writer.spans(spans)
 	</a>
 }
+
+// wholeParts are parts a face joins, names, links or the author's title's parts, each a whole with the dot after it,
+// but the last, a line breaking only at the space after a dot.
+templ (writer spanWriter) wholeParts(parts [][]document.Span) {
+	for index, part := range parts {
+		if index < len(parts)-1 {
+			@writer.wholePart(part, partEnd)
+			@text(wordSpace)
+		} else {
+			@writer.wholePart(part, "")
+		}
+	}
+}
+
+// wholePart is a part a face joins and what ends it, as one whole that breaks inside only where it is wider than its
+// line.
+templ (writer spanWriter) wholePart(part []document.Span, end string) {
+	<span class="whole-part">
+		@writer.spans(part)
+		@text(end)
+	</span>
+}

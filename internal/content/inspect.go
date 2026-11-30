@@ -289,7 +289,12 @@ func readsAsTagDay(day string) bool {
 
 func inspectPerson(inspection *inspection, person *Person) {
 	inspection.require(&person.Name)
-	inspection.require(&person.Title)
+	if len(person.Title) == 0 {
+		inspection.add(at(inspection, &person.Title), FaultEmpty, emptyProblem)
+	}
+	for index := range person.Title {
+		inspection.require(&person.Title[index])
+	}
 	inspectHeadlineLinks(inspection, person.Headline, &person.HeadlineLinks)
 	if !bareMail(person.Email) {
 		inspection.add(at(inspection, &person.Email), FaultNotAMail, mailProblem, person.Email)

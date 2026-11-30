@@ -466,7 +466,9 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 		{name: "the résumé", section: "Résumé", want: []document.Listing{{
 			Target: document.Page{Kind: document.PageResume, Slug: "", Tab: ""},
 			Title:  []document.Span{document.Text{Text: "Mira Example"}},
-			Note:   []document.Span{document.Text{Text: "Software Engineer"}},
+			Note: []document.Span{document.Parts{List: [][]document.Span{
+				{document.Text{Text: "Software Engineer"}}, {document.Text{Text: "Go"}},
+			}}},
 		}}},
 		{name: "the projects' pages", section: "Projects", want: []document.Listing{{
 			Target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""},

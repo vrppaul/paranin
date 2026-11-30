@@ -86,6 +86,8 @@ func spanWritten(span Span) bool {
 		return strings.TrimSpace(typed.Text) != ""
 	case Code:
 		return true
+	case Parts:
+		return slices.ContainsFunc(typed.List, written)
 	case Highlight:
 		return written(typed.Spans)
 	case Emphasis:

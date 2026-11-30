@@ -54,9 +54,19 @@ type Note struct {
 	Spans  []Span
 }
 
+// Parts are words that stand as wholes one after another, each part its spans, as the author's title does: a face
+// writes its own mark between two and breaks a line only after a mark, never inside a part.
+type Parts struct {
+	List [][]Span
+}
+
+// PartMark is the site's mark between two parts as plain text writes it, where a face that sets a line writes its own.
+const PartMark = " · "
+
 func (Text) span()      {}
 func (Code) span()      {}
 func (Gap) span()       {}
+func (Parts) span()     {}
 func (Highlight) span() {}
 func (Emphasis) span()  {}
 func (Strong) span()    {}
@@ -75,6 +85,8 @@ func PlainText(spans []Span) string {
 			builder.WriteString(typed.Text)
 		case Gap:
 			builder.WriteString(typed.Text)
+		case Parts:
+			builder.WriteString(strings.Join(typed.Texts(), PartMark))
 		case Highlight:
 			builder.WriteString(PlainText(typed.Spans))
 		case Emphasis:
@@ -87,4 +99,33 @@ func PlainText(spans []Span) string {
 		}
 	}
 	return builder.String()
+}
+
+// Texts are the parts as plain text, each whole, for a face that writes them as words.
+func (parts Parts) Texts() []string {
+	texts := make([]string, 0, len(parts.List))
+	for _, part := range parts.List {
+		texts = append(texts, PlainText(part))
+	}
+	return texts
+}
+
+// EachWhole are spans as parts a face joins, each span a part of its own: names, or links.
+func EachWhole(spans []Span) [][]Span {
+	parts := make([][]Span, 0, len(spans))
+	for _, span := range spans {
+		parts = append(parts, []Span{span})
+	}
+	return parts
+}
+
+// PartTexts are spans that are parts as their parts' plain texts, for a face that sets each part whole: the parts of
+// the one span parts are, or the spans as one part where they are anything else.
+func PartTexts(spans []Span) []string {
+	if len(spans) == 1 {
+		if parts, isParts := spans[0].(Parts); isParts {
+			return parts.Texts()
+		}
+	}
+	return []string{PlainText(spans)}
 }

@@ -12,7 +12,7 @@ import (
 
 // A card is drawn as a PNG of Open Graph's size for a page's image.
 func TestACardIsDrawnAsAPictureOfItsSize(test *testing.T) {
-	drawn, err := Draw(test.Context(), fixtures.TypstProgram(test), Resume{Name: "Mira Example", Line: "Software Engineer", WayIn: fixtureWayIn})
+	drawn, err := Draw(test.Context(), fixtures.TypstProgram(test), Resume{Name: "Mira Example", Title: []string{"Software Engineer", "Go"}, WayIn: fixtureWayIn})
 	if err != nil {
 		test.Fatalf("Draw = %v, want a picture", err)
 	}

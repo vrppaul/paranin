@@ -36,12 +36,12 @@ type Site struct {
 	TagAuthority string     `yaml:"tag_authority"`
 }
 
-// Person is who the résumé is about: among the rest, the city they are based in, as the page writes it, and where they
-// work from.
+// Person is who the résumé is about: among the rest, their title as its parts, each a fact a face writes whole with
+// the site's mark between two, the city they are based in, as the page writes it, and where they work from.
 type Person struct {
 	Name           string        `yaml:"name"`
 	AlternateNames []string      `yaml:"alternate_names"`
-	Title          string        `yaml:"title"`
+	Title          []string      `yaml:"title"`
 	Headline       string        `yaml:"headline"`
 	HeadlineLinks  HeadlineLinks `yaml:"headline_links"`
 	Location       string        `yaml:"location"`

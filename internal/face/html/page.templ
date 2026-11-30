@@ -566,32 +566,10 @@ templ (writer PageWriter) otherPane(other document.OtherProject) {
 		</span>
 		if len(other.Stack) > 0 {
 			<span class="pane-stack">
-				@writer.wholeParts(document.NameParts(other.Stack))
+				@writer.wholeParts(document.EachWhole(document.NameParts(other.Stack)))
 			</span>
 		}
 	</a>
-}
-
-// wholeParts are parts a face joins, names or links, each a whole with the dot after it, but the last, a line breaking
-// only at the space after a dot.
-templ (writer PageWriter) wholeParts(parts []document.Span) {
-	for index, part := range parts {
-		if index < len(parts)-1 {
-			@writer.wholePart(part, partEnd)
-			@text(wordSpace)
-		} else {
-			@writer.wholePart(part, "")
-		}
-	}
-}
-
-// wholePart is a part a face joins, a name or a link, and what ends it, as one whole that breaks inside only where it
-// is wider than its line.
-templ (writer PageWriter) wholePart(part document.Span, end string) {
-	<span class="whole-part">
-		@writer.spans([]document.Span{part})
-		@text(end)
-	</span>
 }
 
 // projectHead is a project's first screen (DESIGN.md, ProjectHead): its name in block letters, the page's h1, on a row
@@ -647,7 +625,7 @@ templ (writer PageWriter) projectGets(project document.Project) {
 templ (writer PageWriter) projectFacts(about []document.Told) {
 	<dl class="facts">
 		for _, told := range about {
-			@factRow(told.Label, writer.wholeParts(told.Parts))
+			@factRow(told.Label, writer.wholeParts(document.EachWhole(told.Parts)))
 		}
 	</dl>
 }
@@ -1104,7 +1082,7 @@ templ (writer PageWriter) featuredProject(project document.FeaturedProject, dept
 		</span>
 		if len(project.Stack) > 0 {
 			<span class="featured-project-stack">
-				@writer.wholeParts(document.NameParts(project.Stack))
+				@writer.wholeParts(document.EachWhole(document.NameParts(project.Stack)))
 			</span>
 		}
 	</div>

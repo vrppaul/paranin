@@ -226,6 +226,8 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			gap := form
 			gap.kind = kindFaint
 			reader.letters(typed.Text, gap)
+		case document.Parts:
+			reader.parts(typed, form)
 		case document.Highlight:
 			highlighted := form
 			highlighted.highlighted = true
@@ -286,6 +288,35 @@ func (reader *wordReader) keep(text string, form run) {
 	}
 	form.text = text
 	reader.current.runs = append(runs, form)
+}
+
+// parts takes parts as words a line breaks only between: each part one word, its spaces kept inside it, the place
+// mark at its end but the last's, so a mark ends a line and never opens one.
+func (reader *wordReader) parts(parts document.Parts, form run) {
+	mark := form
+	mark.kind = kindMuted
+	for index, part := range parts.List {
+		reader.end()
+		inside := wordReader{site: reader.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+		inside.read(part, form)
+		reader.whole(inside.done(), form)
+		if index < len(parts.List)-1 {
+			reader.keep(space+placeMark, mark)
+		}
+	}
+	reader.end()
+}
+
+// whole takes words into the word in hand as one, a space of a form between two, so no line breaks inside them.
+func (reader *wordReader) whole(words []word, form run) {
+	for index, written := range words {
+		if index > 0 {
+			reader.keep(space, form)
+		}
+		for _, laid := range written.runs {
+			reader.keep(laid.text, laid)
+		}
+	}
 }
 
 func (reader *wordReader) end() {

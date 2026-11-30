@@ -8,7 +8,7 @@ site:
 person:
   name: Mira Example
   alternate_names: [M. Example]
-  title: Software Engineer
+  title: [Software Engineer, Go]
   headline: Builds small tools that last.
   headline_links:
     experience: Builds

@@ -719,6 +719,16 @@ func (writer manualWriter) siteAddress(target document.Target) string {
 	return ""
 }
 
+// readParts reads parts as words, the dot a word of its own between two.
+func (writer manualWriter) readParts(reader *wordReader, parts document.Parts) {
+	for index, part := range parts.List {
+		if index > 0 {
+			reader.read(space + dotWord + space)
+		}
+		writer.readSpans(reader, part)
+	}
+}
+
 func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) {
 	for _, span := range spans {
 		switch typed := span.(type) {
@@ -728,6 +738,8 @@ func (writer manualWriter) readSpans(reader *wordReader, spans []document.Span) 
 			reader.keep(typed.Text)
 		case document.Gap:
 			reader.read(typed.Text)
+		case document.Parts:
+			writer.readParts(reader, typed)
 		case document.Highlight:
 			writer.readSpans(reader, typed.Spans)
 		case document.Emphasis:

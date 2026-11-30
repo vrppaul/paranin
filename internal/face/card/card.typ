@@ -69,6 +69,11 @@
 #let ellipsis = "…"
 #let stop-before-ellipsis = regex("[,.:;]$")
 
+// The mark between two parts of a line, as the page writes it: a post's day and its series, the author's title's
+// parts; and a space no line breaks at
+#let part-mark = " · "
+#let unbroken-space = "\u{a0}"
+
 // The letters a balanced line may run past its share, so a word that just fits never drops to a line of its own
 #let balance-slack = 2
 
@@ -139,6 +144,12 @@
   balanced(style, ink, shown)
 }
 
+// Parts as words a line breaks only between: the spaces inside a part unbroken, and the mark held to the part before
+// it, so the mark ends a line and never opens one
+#let parts-line(parts) = {
+  parts.map(part => part.replace(" ", unbroken-space)).join(part-mark.replace(" ", unbroken-space, count: 1))
+}
+
 // Whether a title set in text stands whole on one line at its larger size. Measures, so it needs a context
 #let stands-on-one-line(title) = measure(styled(title-style-one-line, colours.text, title)).width <= room()
 
@@ -203,7 +214,8 @@
       text-title(title.words, stands-on-one-line(title.words))
     }
     v(title-gap)
-    fitted(words-style, colours.text, facts.line, line-lines)
+    let line = if facts.kind == "resume" { parts-line(facts.line_parts) } else { facts.line }
+    fitted(words-style, colours.text, line, line-lines)
   }))
   way-in(facts.way_in)
 }
@@ -213,7 +225,7 @@
 // rule under it across the whole card
 #let post-header(facts) = {
   let day = text(fill: colours.muted, facts.day)
-  let series = text(fill: colours.faint, " · ") + text(fill: colours.muted, facts.series)
+  let series = text(fill: colours.faint, part-mark) + text(fill: colours.muted, facts.series)
   let when = if facts.series == "" { day } else { day + series }
   context place(dx: side(), block(width: room(), height: header-height, grid(
     columns: (auto, 1fr), rows: header-height, align: (left + horizon, right + horizon),

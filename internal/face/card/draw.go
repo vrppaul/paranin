@@ -63,12 +63,14 @@ func Draw(ctx context.Context, program typst.Program, facts Facts) ([]byte, erro
 	return drawn, nil
 }
 
-// sideInput is a card of the résumé's side as the template reads it: its kind, its title, its line and the way in.
+// sideInput is a card of the résumé's side as the template reads it: its kind, its title, its line, the résumé's the
+// author's title as its parts, which the template breaks only between, and the way in.
 type sideInput struct {
-	Kind  string     `json:"kind"`
-	Title titleInput `json:"title"`
-	Line  string     `json:"line"`
-	WayIn string     `json:"way_in"`
+	Kind      string     `json:"kind"`
+	Title     titleInput `json:"title"`
+	Line      string     `json:"line"`
+	LineParts []string   `json:"line_parts"`
+	WayIn     string     `json:"way_in"`
 }
 
 // postInput is a post's card as the template reads it: the cards' mark in block letters, and its words.
@@ -116,13 +118,13 @@ type rectangle struct {
 func inputOf(facts Facts) (any, error) {
 	switch typed := facts.(type) {
 	case Resume:
-		return sideInput{Kind: kindResume, Title: nameTitle(typed.Name), Line: typed.Line, WayIn: typed.WayIn}, nil
+		return sideInput{Kind: kindResume, Title: nameTitle(typed.Name), Line: "", LineParts: typed.Title, WayIn: typed.WayIn}, nil
 	case Project:
-		return sideInput{Kind: kindProject, Title: projectTitle(typed.Name), Line: typed.Line, WayIn: typed.WayIn}, nil
+		return sideInput{Kind: kindProject, Title: projectTitle(typed.Name), Line: typed.Line, LineParts: nil, WayIn: typed.WayIn}, nil
 	case List:
 		mark, err := markArrangement(typed.Mark)
 		title := titleInput{Words: typed.Mark, Arrangements: []arrangement{mark}}
-		return sideInput{Kind: kindList, Title: title, Line: typed.Line, WayIn: typed.WayIn}, err
+		return sideInput{Kind: kindList, Title: title, Line: typed.Line, LineParts: nil, WayIn: typed.WayIn}, err
 	case Post:
 		mark, err := markArrangement(typed.Mark)
 		return postInput{

@@ -59,6 +59,10 @@ func (gathering *noteGathering) spans(spans []Span) {
 			gathering.spans(typed.Spans)
 		case Link:
 			gathering.spans(typed.Spans)
+		case Parts:
+			for _, part := range typed.List {
+				gathering.spans(part)
+			}
 		case Note:
 			if !gathering.cited[typed.Number] {
 				gathering.cited[typed.Number] = true

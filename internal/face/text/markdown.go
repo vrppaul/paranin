@@ -423,7 +423,7 @@ func (writer markdownWriter) experience(chunks []string, experience document.Exp
 func (writer markdownWriter) entry(chunks []string, entry document.Entry, depth int) []string {
 	chunks = appendChunk(chunks, heading(depth, joined(dash, writer.spans(entry.Title), writer.spans(entry.Subtitle))))
 	chunks = appendLine(chunks, writer.text(periodText(entry.Period)))
-	chunks = appendChunk(appendLine(chunks, writer.parts(entry.TechnologyNames())), writer.points(entry.Points))
+	chunks = appendChunk(appendLine(chunks, writer.parts(document.EachWhole(entry.TechnologyNames()))), writer.points(entry.Points))
 	for _, passage := range entry.Description {
 		chunks = appendLine(chunks, writer.spans(passage.Spans))
 	}
@@ -439,11 +439,11 @@ func (writer markdownWriter) points(points []document.Point) string {
 	return list(items)
 }
 
-// parts joins parts in one line with dots: a role's technologies, a project's stack.
-func (writer markdownWriter) parts(parts []document.Span) string {
+// parts joins parts in one line with dots: a role's technologies, a project's stack, the author's title.
+func (writer markdownWriter) parts(parts [][]document.Span) string {
 	written := make([]string, 0, len(parts))
 	for _, part := range parts {
-		written = append(written, writer.spans([]document.Span{part}))
+		written = append(written, writer.spans(part))
 	}
 	return joined(dot, written...)
 }
@@ -454,7 +454,7 @@ func (writer markdownWriter) projectList(chunks []string, list document.ProjectL
 	for _, project := range list.Featured {
 		chunks = appendChunk(chunks, heading(depth, writer.spans([]document.Span{document.Link{Target: project.Page, Spans: project.Name}})))
 		chunks = appendLine(appendLine(chunks, writer.spans(project.Tagline)), writer.spans(project.Description))
-		chunks = appendLine(chunks, writer.parts(document.NameParts(project.Stack)))
+		chunks = appendLine(chunks, writer.parts(document.EachWhole(document.NameParts(project.Stack))))
 	}
 	for _, project := range list.Auxiliary {
 		chunks = appendChunk(chunks, heading(depth, writer.spans([]document.Span{document.Link{Target: project.Repository, Spans: project.Name}})))
@@ -511,6 +511,8 @@ func (writer markdownWriter) spans(spans []document.Span) string {
 			builder.WriteString(codeSpan(typed.Text))
 		case document.Gap:
 			builder.WriteString(writer.gapEscape.Replace(typed.Text))
+		case document.Parts:
+			builder.WriteString(writer.parts(typed.List))
 		case document.Highlight:
 			builder.WriteString(highlightMark + writer.spans(typed.Spans) + highlightMark)
 		case document.Emphasis:

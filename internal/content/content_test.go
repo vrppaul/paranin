@@ -42,6 +42,8 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		kind        FaultKind
 	}{
 		{name: "an empty name", original: "name: Mira Example", replacement: `name: ""`, field: "person.name", kind: FaultEmpty},
+		{name: "a title of no part", original: "title: [Software Engineer, Go]", replacement: "title: []", field: "person.title", kind: FaultEmpty},
+		{name: "a part of the title left empty", original: "title: [Software Engineer, Go]", replacement: `title: [Software Engineer, ""]`, field: "person.title[1]", kind: FaultEmpty},
 		{name: "headline words the headline does not hold", original: "experience: Builds", replacement: "experience: Ships", field: "person.headline_links.experience", kind: FaultNotInHeadline},
 		{name: "headline words the headline holds twice", original: "projects: small tools", replacement: "projects: s", field: "person.headline_links.projects", kind: FaultTwiceInHeadline},
 		{name: "headline words left empty", original: "projects: small tools", replacement: `projects: ""`, field: "person.headline_links.projects", kind: FaultEmpty},
@@ -372,7 +374,7 @@ func TestEveryUnknownKeyIsAFault(test *testing.T) {
 
 func TestEveryFaultIsReportedAtOnce(test *testing.T) {
 	folder := changedProfile(test, "ssh_host: example.test", `ssh_host: ""`)
-	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: Software Engineer", `title: ""`)))
+	faults := placedFaultsOf(faultsOf(test, changedFile(test, folder, profileFile, "title: [Software Engineer, Go]", "title: []")))
 	want := []placedFault{{file: profileFile, field: "site.ssh_host", line: 0, kind: FaultEmpty}, {file: profileFile, field: "person.title", line: 0, kind: FaultEmpty}}
 	if !slices.Equal(faults, want) {
 		test.Errorf("faults = %+v, want %+v", faults, want)
@@ -579,8 +581,8 @@ func TestAFaultAtAFieldNamesItsLine(test *testing.T) {
 		kind  FaultKind
 	}{
 		{
-			name: "a field of the profile", file: profileFile, original: "title: Software Engineer", replacement: `title: ""`,
-			where: `title: ""`, field: "person.title", kind: FaultEmpty,
+			name: "a field of the profile", file: profileFile, original: "title: [Software Engineer, Go]", replacement: "title: []",
+			where: "title: []", field: "person.title", kind: FaultEmpty,
 		},
 		{
 			name: "a field of a list's item", file: profileFile, original: "title: Senior Engineer", replacement: `title: ""`,

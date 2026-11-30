@@ -87,7 +87,7 @@ func personRecord(profile content.Profile) PersonRecord {
 	return PersonRecord{
 		Name:           plainText(person.Name),
 		AlternateNames: person.AlternateNames,
-		Title:          plainText(person.Title),
+		Title:          document.PlainText(titleSpans(person.Title)),
 		Email:          person.Email,
 		Employer:       employer(profile.Experience.Roles),
 		Skills:         skillsInUse(profile.SkillGroups),

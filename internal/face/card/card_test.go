@@ -1,6 +1,7 @@
 package card
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -51,7 +52,7 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 	}{
 		{
 			name: "the résumé", site: site, page: document.PageOf(document.PageResume),
-			want: Resume{Name: "Mira Example", Line: "Software Engineer", WayIn: fixtureWayIn},
+			want: Resume{Name: "Mira Example", Title: []string{"Software Engineer", "Go"}, WayIn: fixtureWayIn},
 		},
 		{
 			name: "a project", site: site, page: projectPage("tidy-tool"),
@@ -84,7 +85,7 @@ func TestEachPageAPreviewShowsHasTheFactsOfItsCard(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			composed := fixtures.DocumentOf(test, testCase.site.Served(), testCase.page)
 			got, _ := NewWriter(testCase.site).FactsOf(composed)
-			if got != testCase.want {
+			if !reflect.DeepEqual(got, testCase.want) {
 				test.Errorf("the facts of %+v = %+v, want %+v", testCase.page, got, testCase.want)
 			}
 		})

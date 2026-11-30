@@ -27,7 +27,7 @@ func TestEachPageHasItsRecord(test *testing.T) {
 	person := PersonRecord{
 		Name:           "Mira Example",
 		AlternateNames: []string{"M. Example"},
-		Title:          "Software Engineer",
+		Title:          "Software Engineer · Go",
 		Email:          "mira@example.test",
 		Employer:       "Northwind",
 		Skills:         []string{"Go", "Shell scripts for the build machines"},
@@ -92,7 +92,7 @@ func TestEachPageHasItsRecord(test *testing.T) {
 func TestARecordReadsTheMarksAway(test *testing.T) {
 	marked := *fixtures.LoadedContent(test)
 	profile := &marked.Profile
-	profile.Person.Name, profile.Person.Title = "==Mira== Example", "==Software== Engineer"
+	profile.Person.Name, profile.Person.Title = "==Mira== Example", []string{"==Software== Engineer"}
 	roles := slices.Clone(profile.Experience.Roles)
 	currentRole := slices.IndexFunc(roles, func(role content.Role) bool { return role.End.Kind() == content.MonthCurrent })
 	roles[currentRole].Company = "==North==wind"

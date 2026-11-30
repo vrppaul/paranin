@@ -2139,8 +2139,9 @@ a.tile-title:focus-visible {
   justify-items: start;
 }
 
-/* a part of what tells about a project, a name or a link, stands whole, so its line breaks after a dot alone, never at
- * a hyphen; one wider than the line breaks inside itself rather than run past it, and holds no column wider */
+/* a part of what tells about a project, a name or a link, or of the author's title, stands whole, so its line breaks
+ * after a dot alone, never at a hyphen or a space; one wider than the line breaks inside itself rather than run past
+ * it, and holds no column wider */
 .whole-part {
   display: inline-block;
   max-width: 100%;

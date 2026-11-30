@@ -254,6 +254,10 @@ func spanPhrases(phrases []string, spans []Span) []string {
 			phrases = textPhrase(phrases, typed.Text)
 		case Gap:
 			phrases = textPhrase(phrases, typed.Text)
+		case Parts:
+			for _, part := range typed.List {
+				phrases = spanPhrases(phrases, part)
+			}
 		case Highlight:
 			phrases = spanPhrases(phrases, typed.Spans)
 		case Emphasis:

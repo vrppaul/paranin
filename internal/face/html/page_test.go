@@ -510,8 +510,8 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 		},
 		{
 			name: "a tab of the résumé", page: pages.resumeTab,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md", printedCVPath}, current: []string{"/experience"},
-			commands: []string{resumeSSH, resumeCurl},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath}, current: []string{"/experience"},
+			commands: []string{resumeSSH, "curl https://example.test/experience"},
 		},
 		{
 			name: "a project's page", page: pages.project,

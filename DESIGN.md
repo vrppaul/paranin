@@ -315,9 +315,9 @@ scrolls `row_2` clear of it, `row_4` on a phone, and the line's own parts, alway
 - Under the pointer a session and a window turn `deep`; nothing in the line has a pressed shade, `deep` being the
   lowest ground.
 - At the line's end the ways the site is served, as the line's chips (Sizes): `❯ ssh` and `❯ curl`, ❯ in `prompt`,
-  each opening its Hint, reversed and bold while it is open, as the window shown; then the markdown of the page whole
-  by its file's name, a link, the résumé's on a page that has none; then `cv.pdf`, the résumé as a PDF, a link, on
-  every page (owner, 2026-11-26). `deep` ground, a `quiet` hairline turning `text` under the pointer, `caption` words.
+  each opening its Hint, reversed and bold while it is open, as the window shown; then the markdown of the tab shown,
+  unfiltered, by its file's name, a link, the résumé's on a page that has none (owner, 2026-12-01); then `cv.pdf`,
+  the résumé as a PDF, a link, on every page (owner, 2026-11-26). `deep` ground, a `quiet` hairline turning `text` under the pointer, `caption` words.
 - Then the VimKeys switch and the ThemeSwitch, its Tooltip over it. The Toast stands a row over the line, and the
   CommandLine, open, on the row over it.
 - On a phone the sessions and the theme button share the first row, the windows take the rows `row_half` below by their

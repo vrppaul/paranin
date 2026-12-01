@@ -131,8 +131,8 @@ func (around frame) sessionsOf(page document.Page) []session {
 }
 
 // footOf is the foot line of a page showing one of its document's tabs, or a view of one, in the tab's window: every
-// tab a window, the opening at the page's own address, the page whole to read in a terminal and as markdown, and its
-// command line going to the page's own places too.
+// tab a window, the opening at the page's own address, the tab shown, unfiltered, to read in a terminal and as
+// markdown, and its command line going to the page's own places too.
 func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs document.Tabs, own []document.Place) footLine {
 	shownTab, _ := shown.Unfiltered()
 	whole := document.Page{Kind: shown.Kind, Slug: shown.Slug, Tab: "", Filter: "", Revision: "", Translation: shown.Translation}
@@ -141,7 +141,7 @@ func (writer PageWriter) footOf(head document.Head, shown document.Page, tabs do
 	for _, tab := range tabs.Rest {
 		windows = append(windows, around.windowOf(firstWindowNumber+len(windows), tab.Slug, whole.InTab(tab.Slug), shownTab))
 	}
-	return footLineOf(around, around.SSHWayTo(head), around.sessionsOf(whole), windows, whole, own)
+	return footLineOf(around, around.SSHWayTo(head), around.sessionsOf(whole), windows, shownTab, own)
 }
 
 // blogWindowsOf are the blog session's windows as the foot line shows them, numbered in their order, the one showing

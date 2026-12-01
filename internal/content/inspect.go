@@ -45,6 +45,8 @@ const (
 	wordlessSectionProblem     = "holds no paragraph and no point"
 	unknownSkillProblem        = "%q is no skill of a group"
 	noneOfProblem              = "%q is none of %s"
+	twoValuesProblem           = "is drawn from a list of the profile, and the fact writes a value too: one of them"
+	emptyListProblem           = "is drawn from a list the profile leaves empty"
 	positiveProblem            = "%d is not above 0"
 	rangeProblem               = "%d is not above min, %d"
 	narrowProblem              = "%d is less than %d above min, %d, so the salary's brackets would share their low ends"
@@ -237,6 +239,7 @@ func inspectProfile(profile *Profile, places placeIndex) Faults {
 	inspectSite(inspection, &profile.Site)
 	inspectPerson(inspection, &profile.Person)
 	inspectAvailability(inspection, &profile.Availability)
+	inspectFacts(inspection, profile.Facts, profile.LanguageNames())
 	inspectExperience(inspection, &profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
@@ -560,6 +563,26 @@ func kindList[Kind ~string](kinds map[Kind]bool) string {
 	}
 	slices.Sort(words)
 	return strings.Join(words, kindSeparator)
+}
+
+// inspectFacts holds each fact to one value: written in it, or drawn from a list of the profile that holds some.
+func inspectFacts(inspection *inspection, facts []Fact, languages []string) {
+	for index := range facts {
+		fact := &facts[index]
+		isWritten, isDrawn := !blank(fact.Value), fact.From != FactFromValue
+		switch {
+		case isWritten && isDrawn:
+			inspection.add(at(inspection, &fact.From), FaultMisshapen, twoValuesProblem)
+		case !isWritten && !isDrawn:
+			inspection.add(at(inspection, &fact.Value), FaultEmpty, emptyProblem)
+		case isDrawn && !factSources()[fact.From]:
+			named := factSources()
+			maps.DeleteFunc(named, func(source FactSource, isNamed bool) bool { return !isNamed })
+			inspection.add(at(inspection, &fact.From), FaultNoneOfTheChoices, noneOfProblem, fact.From, kindList(named))
+		case fact.From == FactFromLanguages && len(languages) == 0:
+			inspection.add(at(inspection, &fact.From), FaultEmpty, emptyListProblem)
+		}
+	}
 }
 
 func inspectContact(inspection *inspection, contact *Contact) {

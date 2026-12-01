@@ -81,6 +81,22 @@ func TestTheAboutSectionHoldsTheSummaryTheFactsAndTheWays(test *testing.T) {
 	}
 }
 
+// A fact that names the profile's languages in place of a value reads as them, joined by commas.
+func TestAFactDrawnFromTheLanguagesReadsAsThem(test *testing.T) {
+	snapshot := fixtures.LoadedContent(test)
+	snapshot.Profile.Languages = []content.Language{{Name: "English"}, {Name: "Czech"}}
+	about := sectionTitled(test, Resume(snapshot, nil, nil), snapshot.Own.Words.About)
+	got := []string{}
+	for _, fact := range as[document.Facts](test, about.Blocks[1]).List {
+		if fact.Label == "languages" {
+			got = append(got, document.PlainText(fact.Value))
+		}
+	}
+	if want := []string{"English, Czech"}; !slices.Equal(got, want) {
+		test.Errorf("the languages fact reads %q, want %q", got, want)
+	}
+}
+
 // The author's status leads the about section's facts, before the profile's own, under the site's word for it: a dot
 // and the site's words for being open, then the work looked for and the month he is free from, as a month a face
 // writes; or a ring and the site's words for not looking alone.

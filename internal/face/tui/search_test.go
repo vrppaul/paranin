@@ -142,8 +142,8 @@ func TestTheMatchShownIsWhereTheNextGoesOnFrom(test *testing.T) {
 	}{
 		{name: "back over the last page", keys: []string{"N", "N"}, holds: "/e [67/68]"},
 		{name: "back to a tab left", keys: []string{"n", "n", "n", "l", "h", "n"}, holds: "/e [5/68]"},
-		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/44]"},
-		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [44/44]"},
+		{name: "on a tab with no match shown", keys: []string{"h", "n"}, holds: "/e [1/46]"},
+		{name: "back from a tab's top line with no match shown", keys: []string{"h", "N"}, holds: "/e [46/46]"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

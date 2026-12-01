@@ -70,10 +70,36 @@ type Availability struct {
 	From       Month  `yaml:"from"`
 }
 
-// Fact is a label and a value.
+// Fact is a label and its value, written in place or drawn from a list of the profile it names.
 type Fact struct {
-	Label string `yaml:"label"`
-	Value string `yaml:"value"`
+	Label string     `yaml:"label"`
+	Value string     `yaml:"value"`
+	From  FactSource `yaml:"from"`
+}
+
+// FactSource is the list of the profile a fact's value is drawn from.
+type FactSource string
+
+const (
+	// FactFromValue is no list: the fact's value is written in the fact
+	FactFromValue FactSource = ""
+	// FactFromLanguages is the languages the author speaks, joined as the fact's value
+	FactFromLanguages FactSource = "languages"
+)
+
+// factSources are the lists a fact may name, no list among them being a fact's own value. exhaustive holds the literal
+// to every FactSource, so a source added to the constants is added here too.
+func factSources() map[FactSource]bool {
+	return map[FactSource]bool{FactFromValue: false, FactFromLanguages: true}
+}
+
+// LanguageNames are the names of the languages the author speaks, in their order.
+func (profile Profile) LanguageNames() []string {
+	names := make([]string, 0, len(profile.Languages))
+	for _, language := range profile.Languages {
+		names = append(names, language.Name)
+	}
+	return names
 }
 
 // Experience is the author's work: its line, the one thing a reader should keep of it; the skills it puts forward, by

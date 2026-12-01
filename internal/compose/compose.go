@@ -150,7 +150,7 @@ func headlineSpans(person content.Person, tabs workTabs) []document.Span {
 // aboutSection is the section about the author under its title: the summary, the facts, the author's status first,
 // then the ways to reach them, which the first screen places as each face chooses.
 func aboutSection(profile content.Profile, siteWords words.Words, reach []document.Fact, title []document.Span) document.Section {
-	details := append([]document.Fact{statusFact(profile.Availability, siteWords)}, factList(profile.Facts)...)
+	details := append([]document.Fact{statusFact(profile.Availability, siteWords)}, factList(profile)...)
 	return document.Section{
 		Title: title,
 		Name:  "",
@@ -606,13 +606,27 @@ func repositoryAddress(project content.Project) *document.Address {
 	return &document.Address{URL: project.Repo}
 }
 
-func factList(facts []content.Fact) []document.Fact {
-	list := make([]document.Fact, 0, len(facts))
-	for _, fact := range facts {
-		list = append(list, document.Fact{Label: fact.Label, Value: markedSpans(fact.Value)})
+func factList(profile content.Profile) []document.Fact {
+	list := make([]document.Fact, 0, len(profile.Facts))
+	for _, fact := range profile.Facts {
+		list = append(list, document.Fact{Label: fact.Label, Value: factValue(profile, fact)})
 	}
 	return list
 }
+
+// factValue is a fact's value: its words as written, or the names of the list it is drawn from, each as written.
+func factValue(profile content.Profile, fact content.Fact) []document.Span {
+	switch fact.From {
+	case content.FactFromValue:
+		return markedSpans(fact.Value)
+	case content.FactFromLanguages:
+		return textSpans(strings.Join(profile.LanguageNames(), namesJoint))
+	}
+	return nil
+}
+
+// What parts the names of a list a fact is drawn from
+const namesJoint = ", "
 
 func points(bullets []string) []document.Point {
 	list := make([]document.Point, 0, len(bullets))

@@ -80,10 +80,6 @@ func personRecord(profile content.Profile) PersonRecord {
 	for _, link := range person.Links {
 		profiles = append(profiles, link.URL)
 	}
-	languages := make([]string, 0, len(profile.Languages))
-	for _, language := range profile.Languages {
-		languages = append(languages, language.Name)
-	}
 	return PersonRecord{
 		Name:           plainText(person.Name),
 		AlternateNames: person.AlternateNames,
@@ -91,7 +87,7 @@ func personRecord(profile content.Profile) PersonRecord {
 		Email:          person.Email,
 		Employer:       employer(profile.Experience.Roles),
 		Skills:         skillsInUse(profile.SkillGroups),
-		Languages:      languages,
+		Languages:      profile.LanguageNames(),
 		Profiles:       profiles,
 		Page:           document.PageOf(document.PageResume),
 	}

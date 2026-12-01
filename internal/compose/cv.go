@@ -62,11 +62,7 @@ func cvSummary(profile content.Profile, siteWords words.Words) document.Section 
 		side = append(side, nameList(skills))
 	}
 	if len(profile.Languages) > 0 {
-		languages := make([]string, 0, len(profile.Languages))
-		for _, language := range profile.Languages {
-			languages = append(languages, language.Name)
-		}
-		side = append(side, document.Paragraph{Spans: []document.Span{document.NameParts(languages)}})
+		side = append(side, document.Paragraph{Spans: []document.Span{document.NameParts(profile.LanguageNames())}})
 	}
 	blocks := []document.Block{document.Paragraph{Spans: markedSpans(profile.Summary)}}
 	if len(side) > 0 {

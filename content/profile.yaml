@@ -197,13 +197,18 @@ projects:
         changelog: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/CHANGELOG.md
       licence: MIT
       sections:
-        - title: How it works
+        - title: What it does
           paragraphs:
-            - "tree-sitter splits source files into functions, classes, methods, structs, traits and markdown sections."
-            - "SQLite keeps the chunks and a full-text index of their words. A search ranks them by BM25, a definition first when the query names it."
-            - "Indexing is incremental, by each file's modification time and size, and between searches the system's own file watcher says what changed. In a git repository, git lists the files."
-            - "A setting adds a search by meaning: onnxruntime embeds each chunk with all-MiniLM-L6-v2, and each search fuses meaning and words by rank. Agents measured with and without it found no gain."
-            - "Three MCP tools: search_code, index_codebase and index_status."
+            - "An agent that explores a codebase greps, globs and reads, one guess after another. This server answers in one call: the few functions, classes and document sections that best match the words it asks with."
+            - "tree-sitter splits the code into chunks, and SQLite keeps them with an index of their words. A chunk named like the query comes first. A repository is indexed in seconds, and later only the files that changed."
+            - "It serves Python, Rust and Markdown, over three MCP tools: search_code, index_codebase and index_status."
+        - title: Words first, meaning on request
+          paragraphs:
+            - "The first version searched by meaning: it embedded every chunk with a model. The install was 1.5 GB, and a large repository took about an hour to index."
+            - "I measured it with Claude Code itself: 480 headless sessions on two large repositories. Search by words alone saved 1.6 to 1.9 turns a question. Adding search by meaning gave nothing: it cost 0.1 and 0.5 turns more."
+            - "So words became the default and meaning a setting. The install is now 95 MB."
+          links:
+            - {name: The decision, url: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/docs/decisions/009-words-first-meaning-on-request.md, line: the figures behind it}
     - slug: livereel
       name: livereel
       level: featured

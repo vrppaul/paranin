@@ -177,8 +177,8 @@ func TestALetterNotTakenSaysWhy(test *testing.T) {
 
 // problemSeen is one problem as the script reads it: the field's name and the kind's.
 type problemSeen struct {
-	Field string `json:"field"`
-	Kind  string `json:"kind"`
+	Field string             `json:"field"`
+	Kind  letter.ProblemKind `json:"kind"`
 }
 
 // The media type of the contact page as a letter is answered with it
@@ -331,7 +331,7 @@ func TestALetterPastTheBoundIsRefusedItsMessageTooLong(test *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &seen); err != nil {
 		test.Fatalf("read the answer %q: %v", response.Body.String(), err)
 	}
-	tooLong := problemSeen{Field: letter.FieldMessage.Name(), Kind: letter.TooLong.Name()}
+	tooLong := problemSeen{Field: letter.FieldMessage.Name(), Kind: letter.ProblemKindTooLong}
 	if response.Code != http.StatusUnprocessableEntity || !slices.Contains(seen.Problems, tooLong) || len(letters.taken) != 0 {
 		test.Errorf("a letter past the bound = %d %+v, the inbox taking %d; want %d naming %+v, and none taken", response.Code,
 			seen.Problems, len(letters.taken), http.StatusUnprocessableEntity, tooLong)

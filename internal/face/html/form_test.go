@@ -205,8 +205,8 @@ func TestARefusedLetterMarksItsFieldsAndKeepsItsAnswers(test *testing.T) {
 	}
 	for _, problem := range refusal.Problems() {
 		said := soleElement(test, elementsWhere(form, func(node *xhtml.Node) bool {
-			return attributeOf(node, problemFieldKey) == problem.Field().Name() && attributeOf(node, problemKindKey) == problem.Kind().Name()
-		}), "the words of "+problem.Field().Name()+" "+problem.Kind().Name())
+			return attributeOf(node, problemFieldKey) == problem.Field().Name() && attributeOf(node, problemKindKey) == string(problem.Kind())
+		}), "the words of "+problem.Field().Name()+" "+string(problem.Kind()))
 		if hasAttribute(said, hiddenPartAttribute) {
 			test.Errorf("the words of the problem %+v stand hidden, want them shown", problem)
 		}

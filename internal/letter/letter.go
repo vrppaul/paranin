@@ -128,36 +128,6 @@ func (field Field) Name() string {
 // fills it for a bot's. A bot fills a field named for a website most readily.
 const TrapName = "website"
 
-// ProblemKind is what is wrong with a field, which a face marks a problem's words by.
-type ProblemKind int
-
-const (
-	// Missing is a field required and left empty
-	Missing ProblemKind = iota
-	// Malformed is a field of no form it takes: a mail address that is none, a salary that is no number, or a text
-	// with a character a terminal or a browser acts on, a line break among them in a field of one line
-	Malformed
-	// TooLong is a field longer than it may be
-	TooLong
-	// NotAChoice is a field none of the choices offered: what a letter is about, a salary's bracket or currency
-	NotAChoice
-)
-
-// Name is the kind's name, which a face marks the words of a problem of the kind by.
-func (kind ProblemKind) Name() string {
-	switch kind {
-	case Missing:
-		return string(ProblemKindNameMissing)
-	case Malformed:
-		return string(ProblemKindNameMalformed)
-	case TooLong:
-		return string(ProblemKindNameTooLong)
-	case NotAChoice:
-		return string(ProblemKindNameNotAChoice)
-	}
-	return ""
-}
-
 // NotTaken is why a letter that reads was not taken, which an inbox says and a face words.
 type NotTaken int
 
@@ -246,17 +216,17 @@ func (problem Problem) Field() Field {
 func (problem Problem) Kind() ProblemKind {
 	switch problem {
 	case MailMissing, CurrencyMissing, MessageMissing:
-		return Missing
+		return ProblemKindMissing
 	case MailMalformed, NameMalformed, SalaryMalformed, MessageMalformed:
-		return Malformed
+		return ProblemKindMalformed
 	case MailTooLong, NameTooLong, MessageTooLong:
-		return TooLong
+		return ProblemKindTooLong
 	case AboutNotAChoice, SalaryNotAChoice, CurrencyNotAChoice:
-		return NotAChoice
+		return ProblemKindNotAChoice
 	case problemCount:
 	}
 	// only the list's end, which is no problem, comes here, Go asking a return after the switch
-	return Missing
+	return ProblemKindMissing
 }
 
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.

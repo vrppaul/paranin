@@ -287,7 +287,7 @@ templ (writer PageWriter) problemWords(question compose.Question, fill formFill)
 			class="question-problem"
 			data-part={ problemPart }
 			data-field={ problem.Field().Name() }
-			data-problem={ problem.Kind().Name() }
+			data-problem={ string(problem.Kind()) }
 			hidden?={ !slices.Contains(fill.problems, problem) }
 		>{ writer.frame.Form.Says(problem) }</p>
 	}

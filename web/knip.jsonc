@@ -1,7 +1,7 @@
 {
-  // The names of every kind of problem, as tygo writes them from letter: the script uses the two it finds itself, the
-  // others stand in the file whole, as the Go holds them
+  // The kinds of problem as tygo writes them from letter: the script uses the two it finds itself, the others stand in
+  // the file whole, as the Go holds them
   "ignoreIssues": {
-    "src/domain/problemkinds.ts": ["exports", "types"],
+    "src/domain/problemkinds.ts": ["exports"],
   },
 }

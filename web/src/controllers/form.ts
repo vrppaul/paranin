@@ -30,7 +30,7 @@ import {
   type Question,
 } from "../domain/form";
 import { suggestionOf } from "../domain/mailtypo";
-import { ProblemKindNameMalformed, ProblemKindNameMissing } from "../domain/problemkinds";
+import { ProblemKindMalformed, ProblemKindMissing } from "../domain/problemkinds";
 import { WRITE_DIALOG } from "./writedialog";
 
 // The parts as the server draws them: the Dialog's form; each question and the line it leaves, that line's marks of
@@ -622,12 +622,12 @@ function faultsOf(question: DrawnQuestion, filled: FormData): Problem[] {
   const faults: Problem[] = [];
   for (const input of question.element.querySelectorAll<HTMLInputElement>(ANSWERING)) {
     if (input.validity.patternMismatch) {
-      faults.push({ field: input.name, kind: ProblemKindNameMalformed });
+      faults.push({ field: input.name, kind: ProblemKindMalformed });
     }
   }
   if (isAnswered(question, filled)) {
     const empty = question.fields.filter((field) => textOf(filled, field) === "");
-    faults.push(...empty.map((field) => ({ field, kind: ProblemKindNameMissing })));
+    faults.push(...empty.map((field): Problem => ({ field, kind: ProblemKindMissing })));
   }
   return faults;
 }
@@ -636,7 +636,7 @@ function faultsOf(question: DrawnQuestion, filled: FormData): Problem[] {
 function refusalsOf(question: DrawnQuestion, filled: FormData): Problem[] {
   return isAnswered(question, filled)
     ? faultsOf(question, filled)
-    : [{ field: question.field, kind: ProblemKindNameMissing }];
+    : [{ field: question.field, kind: ProblemKindMissing }];
 }
 
 /** The words the form draws for problems, each by its field and its kind. */

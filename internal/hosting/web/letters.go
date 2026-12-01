@@ -218,7 +218,7 @@ func jsonAnswer(outcome letter.Outcome) answer {
 	case letter.Sent:
 	case letter.Refused:
 		for _, problem := range typed.Problems() {
-			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field().Name(), Kind: problem.Kind().Name()})
+			answered.Problems = append(answered.Problems, clientdata.Problem{Field: problem.Field().Name(), Kind: problem.Kind()})
 		}
 	case letter.NotSent:
 		answered.Reason = typed.Reason.Name()

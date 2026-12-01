@@ -3,6 +3,8 @@
 // hook fails where the two drift.
 package clientdata
 
+import "github.com/vrppaul/paranin/internal/letter"
+
 //go:generate go -C ../../../.. run ./scripts/clientdata -write
 
 // QuestionKind is how a question of the form is answered, which the page marks each question with and the script asks
@@ -28,6 +30,6 @@ type LetterAnswer struct {
 // Problem is a problem of a letter as the script reads it: its field's name and its kind's, as the form marks its
 // words.
 type Problem struct {
-	Field string `json:"field"`
-	Kind  string `json:"kind"`
+	Field string             `json:"field"`
+	Kind  letter.ProblemKind `json:"kind"`
 }

@@ -179,7 +179,7 @@ func hintID(field letter.Field) string {
 
 // problemID is the id of the words of a problem, which a field refused is described by.
 func problemID(problem letter.Problem) string {
-	return fieldID(problem.Field()) + problemIDJoint + problem.Kind().Name()
+	return fieldID(problem.Field()) + problemIDJoint + string(problem.Kind())
 }
 
 // FormState is where the contact form stands as the contact page shows it (DESIGN.md, Pages): asked, sent, refused,

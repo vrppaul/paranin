@@ -157,8 +157,8 @@ func TestNextOnAnEmptyRequiredQuestionSaysTheAnswerIsMissing(test *testing.T) {
 	}
 }
 
-// Skip passes an optional question unanswered, where Next waits on it; on a required one there is no Skip, and Tab and
-// Enter press Next, which refuses it.
+// Skip and Enter pass an optional question unanswered; on a required one there is no Skip, and Tab and Enter press
+// Next, which refuses it.
 func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -167,7 +167,7 @@ func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {
 		asking  letter.Field
 	}{
 		{name: "Tab and Enter on the mail unanswered", written: "", keys: []string{"tab", "enter"}, asking: letter.FieldMail},
-		{name: "Next on the name unanswered", written: writtenMail, keys: []string{"enter", "enter"}, asking: letter.FieldName},
+		{name: "Enter on the name unanswered", written: writtenMail, keys: []string{"enter", "enter"}, asking: letter.FieldAbout},
 		{name: "Skip on the name", written: writtenMail, keys: []string{"enter", "tab", "enter"}, asking: letter.FieldAbout},
 	}
 	for _, testCase := range cases {
@@ -177,6 +177,28 @@ func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {
 				test.Errorf("after %s the screen =\n%s\nwant the form asking %q", testCase.name, screen, ask)
 			}
 		})
+	}
+}
+
+// Next on a mail that is none keeps the question asked and says it is malformed; typing on takes the words away.
+func TestNextOnAMalformedMailKeepsTheQuestionAskedUntilTheReaderTypes(test *testing.T) {
+	malformed := fixtureFrame(test).Form.Says(letter.MailMalformed)
+	refused := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), "reader"), "enter")
+	if screen, ask := screenOf(test, refused), askOf(test, letter.FieldMail); !strings.Contains(screen, malformed) || !strings.Contains(screen, ask) {
+		test.Errorf("Next on the mail %q =\n%s\nwant %q under %q", "reader", screen, malformed, ask)
+	}
+	if screen := screenOf(test, typed(test, refused, "@")); strings.Contains(screen, malformed) {
+		test.Errorf("after typing on =\n%s\nwant %q gone", screen, malformed)
+	}
+}
+
+// Next on a salary's bracket chosen with no currency keeps the salary asked and says to choose a currency.
+func TestNextOnABracketWithNoCurrencySaysToChooseOne(test *testing.T) {
+	missing := fixtureFrame(test).Form.Says(letter.CurrencyMissing)
+	salaryAsked := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), writtenMail), "enter", "tab", "enter", "j", "enter")
+	refused := pressed(test, salaryAsked, "j", "enter")
+	if screen, ask := screenOf(test, refused), askOf(test, letter.FieldSalary); !strings.Contains(screen, missing) || !strings.Contains(screen, ask) {
+		test.Errorf("Next on a bracket and no currency =\n%s\nwant %q under %q", screen, missing, ask)
 	}
 }
 

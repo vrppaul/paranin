@@ -172,22 +172,32 @@ func (form letterForm) entered() (letterForm, formOutcome) {
 		}
 	case currencyStop, nextStop:
 	}
-	return form.next()
+	return form.enteredOnQuestion()
 }
 
-// next is Next's (DESIGN.md, Form): on a question unanswered, a required one says its answer is missing and an
-// optional one waits; an answered one is passed.
+// next is Next's (DESIGN.md, Form): on an optional question unanswered it waits; any other is checked as the letter's
+// own rules check it, so a required one unanswered says its answer is missing, a wrong one keeps the question asked
+// with what is wrong, and a right one is passed.
 func (form letterForm) next() (letterForm, formOutcome) {
-	question := form.question(form.asked)
-	if form.answers(question) {
-		return form.passedOn()
-	}
-	missing, required := letter.MissingOf(question.Field)
-	if !required {
+	if form.waits() {
 		return form, formKept
 	}
-	form.problems = letter.Problems{missing}
-	return form, formChanged
+	question := form.question(form.asked)
+	problems := letter.CheckAnswer(form.fields, fieldsAsked(question), form.frame.Form.Offer)
+	if len(problems) > 0 {
+		form.problems = problems
+		return form, formChanged
+	}
+	return form.passedOn()
+}
+
+// enteredOnQuestion is Enter's on the answer or on Next: what Next does, but on an optional question unanswered
+// what Skip does, since the key has no button to wait on (DESIGN.md, Form).
+func (form letterForm) enteredOnQuestion() (letterForm, formOutcome) {
+	if form.waits() {
+		return form.skipped()
+	}
+	return form.next()
 }
 
 // skipped is Skip's: nothing on a required question; on an optional one what it holds forgotten, so a skip never sends
@@ -427,9 +437,10 @@ func (form letterForm) isAsked(question compose.Question) bool {
 	return !isSalary || form.fields.About == salary.AskedOf
 }
 
-// answers is whether the reader has answered a question: every field it asks holds more than spaces.
+// answers is whether the reader has answered a question: the field it asks holds more than spaces. A salary's bracket
+// answers it, a currency chosen with none is no answer, as the letter reads it.
 func (form letterForm) answers(question compose.Question) bool {
-	return !slices.ContainsFunc(fieldsAsked(question), func(field letter.Field) bool { return strings.TrimSpace(form.fields.ValueOf(field)) == "" })
+	return strings.TrimSpace(form.fields.ValueOf(question.Field)) != ""
 }
 
 // waits is whether Next waits, its words faint: on an optional question unanswered, so Skip and Next never do one

@@ -58,8 +58,9 @@
   align-self: start;
 }
 
-/* a clip (DESIGN.md, Clip): the still as wide as the side's column, framed in a quiet hairline, a link to where the
- * recording plays; under it the way to watch it, bold, its mark in the accent, then what it shows, small and muted */
+/* a clip (DESIGN.md, Clip): the still as wide as the side's column, its quiet hairline frame inside it, a link to
+ * where the recording plays; under it the way to watch it, bold, its mark in the accent, then what it shows, small
+ * and muted */
 .clip {
   display: grid;
   gap: var(--row-half);
@@ -72,6 +73,7 @@
 
 .clip-picture {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   height: auto;
   border: var(--hairline) solid var(--quiet);

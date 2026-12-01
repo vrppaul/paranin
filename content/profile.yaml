@@ -307,14 +307,46 @@ projects:
         changelog: https://github.com/vrppaul/livereel/blob/HEAD/CHANGELOG.md
       licence: MIT
       sections:
-        - title: What it does
+        - title: The real app, directed
           paragraphs:
-            - "livereel films a web app as a short, directed film. The app is real: clicks, typing and the server's answers happen in it. Over it a camera travels, a light follows the block that matters, a cursor moves like a hand and captions come up word by word."
-            - "A film is a TypeScript file of steps, and one command shoots it to an MP4. An agent writes the file: a skill teaches Claude Code to direct a film."
+            - "A screen recording of a web app keeps everything the machine did: the pause while the server answers, the cursor hunting for a button, a spinner nobody wanted to watch. Cutting that out is an editor's work."
+            - "livereel films the real app and directs it. A film is a TypeScript file of steps. A camera frames a block by its selector, a light follows what the caption talks about, a cursor moves like a hand, and clicks and typing happen in the live page, so the reply on screen is the server's. One command shoots it to an MP4."
+            - "A step reads as a director's note: `play({ seconds: 1.2, moves: [camera.onto(LINE), light.on(LINE), caption.show('A page, filmed')] })`."
+          points:
+            - "The window the page sits in can lean back and come near the eye, and the eye can fly low over the page."
+            - "In a room drawn in WebGL the window takes a body of metal and glass, lit by the film's own lights."
+            - "The film at the top of livereel's README is livereel's own, and so are the two on claude-review's, shot on a live review."
         - title: The film keeps its own time
           paragraphs:
-            - "A screen recording takes the browser's time, so a slow server or a slow machine shows in the film. livereel draws one frame, steps the film's clock by one frame, and draws the next. A wait costs the film nothing."
-            - "The page's timers and animation frames follow that clock too, so a film shoots the same on any machine. It runs at 60 frames a second, or the rate the film names."
+            - "A recording runs on the wall's clock, so every slow moment shows. livereel runs on the film's. It draws a frame, steps the film's clock by a sixtieth of a second, and draws the next, however long the browser took."
+            - "The page's clock follows, through Playwright's: its timers, animation frames and date stand still between frames and run a frame's length with each. A note the page takes away after 2 s goes 2 s into the film, on the same frame in every shot, on any machine."
+            - "While a click waits on the server, the page's time runs as the wall's, so the page can answer, and the film's time stands still. ==A wait costs the film nothing.=="
+          points:
+            - "`page.speed(4)` shows a minute of the site in 15 seconds."
+            - "A page that holds still is drawn from a picture, captured again only after it changes, so a hold costs next to nothing."
+        - title: Motion blur, as a shutter makes it
+          paragraphs:
+            - "Without blur a fast move jumps from frame to frame. Where something moves fast, livereel shoots the frame several times along the time since the last one and blends the copies, as a film camera's open shutter blurs what moves. The faster the move, the more exposures, up to 16 a frame."
+            - "Each exposure is drawn at its own moment, so the film's terminal, its spinner turning and its caret blinking, shows on a blurred frame what each exposure saw. On the graphics card a blurred film shoots in about a third of the time it takes in software."
+        - title: Directed by an agent
+          paragraphs:
+            - "livereel ships a skill, `reel`, that teaches Claude Code to direct a film in a director's order: the story, then a storyboard, then the steps. The story answers four questions: who watches, the problem they know from their own work, the turn where the product answers it, and the one sentence they should say after."
+            - "The agent reads the storyboard back to the user in its own words before any code, so a word that reads two ways is caught while it costs a line. Then it checks its work by eye: a still of each shot, a clip of its span, then the whole film, laid out on contact sheets. The command line is built for that loop: `livereel still --at 9.2`, `livereel clip --from 12 --to 15`, `livereel shoot --sheet`."
+            - "A refusal names its fix, so an agent can act on it: `camera.onto's air is \"80\": it is a number`. A command that refuses exits by whose it is to put right: 1 the film, 2 the command line, 3 the machine."
+          links:
+            - {name: The reel skill, url: https://github.com/vrppaul/livereel/blob/HEAD/skills/reel/SKILL.md, line: what the agent reads before it directs a film}
+            - {name: README, url: https://github.com/vrppaul/livereel#readme, line: every move and what it refuses}
+      details:
+        - title: Shooting
+          points:
+            - "Node 22.20 or later and ffmpeg on the path; the film is shot in headless Chromium."
+            - "MP4, WebM or GIF, several from one take; each format a film names, wide, square or tall, shot by name."
+            - "`--quality draft` shoots at the frame's own size without blur, for a quick look."
+        - title: What it films
+          points:
+            - "A public page, or an app the film starts with its own command and stops once the take ends."
+            - "An app that signs in, signed in by the film itself; a sign-in with a second factor is not taken yet."
+            - "A set: the app shot once ahead, a picture of each state, then the film shot from those pictures with no app served."
     - slug: paranin
       name: paranin
       level: featured

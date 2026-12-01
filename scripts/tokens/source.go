@@ -87,7 +87,7 @@ func writeTheme(builder *strings.Builder, theme string, palette []worked, inThem
 // writeGradient writes how many tones the gradient goes through, and its tones in each theme, in order.
 func writeGradient(builder *strings.Builder, gradient readGradient, tones []themedShade) {
 	fmt.Fprintf(builder, "\n// GradientTones is how many tones the gradient goes through.\nconst GradientTones = %d\n\n", gradient.tones)
-	fmt.Fprintf(builder, "// Gradient is %s, each tone as every kind of terminal shows it, in a theme.\n", gradient.about)
+	fmt.Fprintf(builder, "// Gradient is the tones a terminal steps through along %s, each as every kind of terminal shows it, in a theme.\n", gradient.about)
 	builder.WriteString("func Gradient(theme Theme) []Shade {\n\tswitch theme {\n")
 	writeTones(builder, lightTheme, tones, func(shades themedShade) shade { return shades.light })
 	writeTones(builder, darkTheme, tones, func(shades themedShade) shade { return shades.dark })

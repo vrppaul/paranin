@@ -6,7 +6,7 @@
 #let face = "JetBrains Mono"
 
 // The design's colours in the light theme, Catppuccin Latte, which the CV prints in, each #rrggbb:
-// the page's own colour, each colour, then each mix, by its token's name
+// the page's own colour, each colour, each blend, each mix, then the gradient's two ends, by its token's name
 #let light = (
   // the page itself, which every blend is laid over
   background: "#eff1f5",
@@ -70,10 +70,14 @@
   title_soft_start: "#da601e",
   // the end of a title set in text, the host's colour a fifth toward the text
   title_soft_end: "#7736ce",
+  // the start of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  gradient_start: "#fe640b",
+  // the end of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  gradient_end: "#8230e7",
 )
 
 // The design's colours in the dark theme, Catppuccin Macchiato, which the cards are drawn in, each #rrggbb:
-// the page's own colour, each colour, then each mix, by its token's name
+// the page's own colour, each colour, each blend, each mix, then the gradient's two ends, by its token's name
 #let dark = (
   // the page itself, which every blend is laid over
   background: "#24273a",
@@ -137,6 +141,10 @@
   title_soft_start: "#ecb197",
   // the end of a title set in text, the host's colour a fifth toward the text
   title_soft_end: "#c7aaf6",
+  // the start of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  gradient_start: "#f5a97f",
+  // the end of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  gradient_end: "#c6a0f6",
 )
 
 // The design's lengths in rem, each a number of rems, by its token's name

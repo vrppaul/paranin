@@ -276,7 +276,7 @@ func readTerminalColours(written tokensFile, colours []readColour, named map[str
 	if err != nil {
 		return terminalColours{}, err
 	}
-	gradient, err := readGradientToken(written.Gradient, values)
+	gradient, err := readGradientToken(written.Gradient, values, named)
 	if err != nil {
 		return terminalColours{}, err
 	}

@@ -14,13 +14,13 @@
   font-size: var(--title-cell);
 }
 
-/* one gradient across the letters, from the accent to the host's colour */
+/* one gradient across the letters */
 .letters-start {
-  stop-color: var(--accent);
+  stop-color: var(--gradient-start);
 }
 
 .letters-end {
-  stop-color: var(--host);
+  stop-color: var(--gradient-end);
 }
 
 /* the cursor after the name blinks, as a terminal's does: the one thing on the page that moves on its own, and still

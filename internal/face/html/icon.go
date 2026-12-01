@@ -31,8 +31,8 @@ const (
 	sizesBetween       = "x"
 )
 
-// The theme whose gradient the icon takes for every reader: its accent and host's colour stand apart from a light
-// tab and a dark one alike, where the dark theme's paler pair fades into a light tab
+// The theme whose gradient the icon takes for every reader: its two ends stand apart from a light tab and a dark one
+// alike, where the dark theme's paler pair fades into a light tab
 const iconTheme = look.ThemeLight
 
 // The drawing's square, a unit a side; the name the gradient goes by; and how the drawing writes a colour
@@ -134,11 +134,10 @@ func Icons() []Icon {
 	return icons
 }
 
-// nameGradient is the gradient the name's block letters take, from the accent to the host's colour, as
-// web/src/ui/ui.css colours them, in the icon's theme.
+// nameGradient is the gradient the name's block letters take, its first tone and its last, in the icon's theme.
 func nameGradient() iconGradient {
-	palette := look.Palette(iconTheme)
-	return iconGradient{start: palette[look.ColourAccent].TrueColour, end: palette[look.ColourHost].TrueColour}
+	tones := look.Gradient(iconTheme)
+	return iconGradient{start: tones[0].TrueColour, end: tones[len(tones)-1].TrueColour}
 }
 
 // drawingIcon is the icon as SVG, which a browser draws to any size.

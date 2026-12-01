@@ -82,7 +82,8 @@ func stylesheet(read tokens) []byte {
 	return []byte(builder.String())
 }
 
-// writeColours writes the colours a terminal draws too: the page's own, then each colour and blend.
+// writeColours writes the colours a terminal draws too: the page's own, each colour and blend, then the gradient's two
+// ends.
 func writeColours(builder *strings.Builder, read tokens) {
 	writeProperty(builder, backgroundName, read.backgroundAbout, fmt.Sprintf(bothThemes, hexColour(read.background.Light), hexColour(read.background.Dark)))
 	for _, colour := range read.colours {
@@ -90,6 +91,9 @@ func writeColours(builder *strings.Builder, read tokens) {
 	}
 	for _, blend := range read.blends {
 		writeProperty(builder, blend.name, blend.about, laidInBothThemes(blend.over, blend.strengths))
+	}
+	for _, end := range read.gradient.ends() {
+		writeProperty(builder, end.name, end.about, fmt.Sprintf(bothThemes, hexColour(end.values.Light), hexColour(end.values.Dark)))
 	}
 }
 

@@ -40,7 +40,6 @@ gradient:
   from: accent
   to: text
   tones: 3
-  basic: 3
 page_blends:
   - name: glow
     about: the tint under the pointer
@@ -261,28 +260,25 @@ func TestTheColoursOfAGroupKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) 
 }
 
 // The gradient runs through as many tones as the file writes, from its first colour's shade to its last's, whole and
-// at 256 colours, in each theme, every tone falling back to the basic colour the gradient names.
+// at 256 colours, in each theme, every tone falling back to its first colour's basic colour.
 func TestTheGradientRunsFromItsFirstColourToItsLast(test *testing.T) {
 	shades := shadesOf(test, fixtureTokens)
 	tones := gradientTonesOf(test, fixtureTokens)
-	// the fixture's gradient's tones and the basic colour each falls back to
-	const (
-		fixtureTones  = 3
-		gradientBasic = 3
-	)
+	const fixtureTones = 3
 	if len(tones) != fixtureTones {
 		test.Fatalf("the gradient has %d tones, want %d", len(tones), fixtureTones)
 	}
-	last := tones[len(tones)-1]
+	first, last := shades["accent"], shades["text"]
+	lastTone := tones[len(tones)-1]
 	cases := []struct {
 		name string
 		got  shade
 		want shade
 	}{
-		{name: "the first tone, in light", got: tones[0].light, want: shade{trueColour: shades["accent"].light.trueColour, indexed: shades["accent"].light.indexed, basic: gradientBasic}},
-		{name: "the first tone, in dark", got: tones[0].dark, want: shade{trueColour: shades["accent"].dark.trueColour, indexed: shades["accent"].dark.indexed, basic: gradientBasic}},
-		{name: "the last tone, in light", got: last.light, want: shade{trueColour: shades["text"].light.trueColour, indexed: shades["text"].light.indexed, basic: gradientBasic}},
-		{name: "the last tone, in dark", got: last.dark, want: shade{trueColour: shades["text"].dark.trueColour, indexed: shades["text"].dark.indexed, basic: gradientBasic}},
+		{name: "the first tone, in light", got: tones[0].light, want: first.light},
+		{name: "the first tone, in dark", got: tones[0].dark, want: first.dark},
+		{name: "the last tone, in light", got: lastTone.light, want: shade{trueColour: last.light.trueColour, indexed: last.light.indexed, basic: first.light.basic}},
+		{name: "the last tone, in dark", got: lastTone.dark, want: shade{trueColour: last.dark.trueColour, indexed: last.dark.indexed, basic: first.dark.basic}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -352,6 +348,8 @@ func TestEachColourIsACustomPropertyOfBothThemes(test *testing.T) {
 		{name: "a colour", want: "--accent: light-dark(#ffffff, #ff8700);"},
 		{name: "a blend at its strength", want: "--tint: light-dark(#ffffff80, #ff870040);"},
 		{name: "a blend of the page itself", want: "--fade: light-dark(#00000080, #000000bf);"},
+		{name: "the gradient's start, its first colour", want: "--gradient-start: light-dark(#ffffff, #ff8700);"},
+		{name: "the gradient's end, its last colour", want: "--gradient-end: light-dark(#767676, #000000);"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -588,6 +586,8 @@ func TestThePagesFaceAndEachColourReachTheCards(test *testing.T) {
 		{name: "the page's own blend, laid over the page's colour", want: "glow: \"#402200\","},
 		{name: "a blend of print alone, laid over the page's colour", want: "paper_rule: \"#3b3b3b\","},
 		{name: "a mix in the dark theme", want: "soft: \"#cc6c00\","},
+		{name: "the gradient's start in the dark theme, its first colour", want: "gradient_start: \"#ff8700\","},
+		{name: "the gradient's end in the light theme, its last colour", want: "gradient_end: \"#767676\","},
 		{name: "a length in rem, a number of rems", want: "row: 1.5,"},
 	}
 	read, err := readTokens([]byte(fixtureTokens))
@@ -733,7 +733,6 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a gradient that says nothing of what it is for", original: "  about: the name, letter by letter\n", replacement: "", want: errNoAbout},
 		{name: "a gradient's tones left out", original: "  tones: 3\n", replacement: "", want: errMissing},
 		{name: "a gradient of no tones", original: "  tones: 3\n", replacement: "  tones: 0\n", want: errNotPositive},
-		{name: "a gradient's basic colour left out", original: "  tones: 3\n  basic: 3\n", replacement: "  tones: 3\n", want: errMissing},
 		{name: "a group kept apart at 256 colours of a colour the file does not name", original: "page_blends:\n", replacement: "indexed_apart:\n  - about: two colours\n    colours: [text, border]\npage_blends:\n", want: errUnknownColour},
 		{name: "a group kept apart at 256 colours that says nothing of what it is for", original: "page_blends:\n", replacement: "indexed_apart:\n  - colours: [text, accent]\npage_blends:\n", want: errNoAbout},
 		{name: "a mix of a colour the file does not name", original: "toward: text", replacement: "toward: border", want: errUnknownColour},

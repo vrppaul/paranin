@@ -75,8 +75,8 @@
 // The letters a balanced line may run past its share, so a word that just fits never drops to a line of its own
 #let balance-slack = 2
 
-// The gradient of the name's block letters, accent to host, across what it fills; a title set in text takes it softened
-#let letters-gradient = gradient.linear(colours.accent, colours.host, relative: "parent")
+// The gradient of the name's block letters, across what it fills; a title set in text takes it softened
+#let letters-gradient = gradient.linear(colours.gradient_start, colours.gradient_end, relative: "parent")
 #let title-gradient = gradient.linear(colours.title_soft_start, colours.title_soft_end, relative: "parent")
 
 #set page(width: card-width, height: card-height, margin: 0pt, fill: colours.background)

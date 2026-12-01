@@ -955,7 +955,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   works from, the brief ending in `cv.pdf · GitHub · LinkedIn`, each a link by its name, and LatestPosts under the
   career line, its small Tiles framed as tmux's panes (owner, 2026-11-26). Its links lead inside the TUI as the list's
   do: j and k go from link to link, the headline's two, the primary button
-  beside them (owner, 2026-11-30), `all posts`, then the tiles; the link chosen as on the list; Enter or a click follows
+  beside them (owner, 2026-11-30), `all posts`, then the tiles; the link chosen as on the list, but the primary button,
+  which then shows reversed: on `sunk`, its words bold in `accent` (owner, 2026-12-01); Enter or a click follows
   it, a tab's link to its tab, the button to the Form, a tile to its post in the blog's session, `all posts` to the
   list. The opening stands at its top, the name in sight, until a key moves to a link (owner, 2026-11-27).
 - The list: BLOG in the title font, as the page's; the groups' names in a column, 22 cells wide, 18 under 132, the

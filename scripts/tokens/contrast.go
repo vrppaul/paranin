@@ -34,6 +34,8 @@ var (
 	errNoGround      = errors.New("a least contrast over no ground")
 	errRatioBeyond   = errors.New("a least contrast no two colours have")
 	errUnderContrast = errors.New("a colour that reads under its least contrast")
+	// at 256 colours a ground's index is picked before the colours that need a contrast over it
+	errGroundsInCircle = errors.New("colours that each need a least contrast over the other, directly or through others")
 )
 
 // contrastToken is the least contrast a colour needs as the file writes it: a ratio and the grounds it must hold over,
@@ -52,11 +54,13 @@ type leastContrast struct {
 	over  []string
 }
 
-// The colours a least contrast is held in: whole, as the page and a terminal of full colour show them, and the shades
-// of xterm's 256 a terminal of 256 shows.
+// shownIn is the colours a least contrast is held in: whole, as the page and a terminal of full colour show them, or
+// the shades of xterm's 256 a terminal of 256 shows.
+type shownIn string
+
 const (
-	inTrueColour = "in true colour"
-	atIndexed    = "at 256 colours"
+	inTrueColour shownIn = "in true colour"
+	atIndexed    shownIn = "at 256 colours"
 )
 
 // contrastNeed is the least contrast a colour needs over a ground in a theme, whole or at 256 colours.
@@ -64,7 +68,7 @@ type contrastNeed struct {
 	colour string
 	ground string
 	theme  string
-	shown  string
+	shown  shownIn
 	needs  float64
 }
 
@@ -146,17 +150,9 @@ func checkIndexedContrasts(palette []worked, side themeSide) error {
 	faults := []error{}
 	for position := range palette {
 		colour := &palette[position]
-		if colour.leastContrast == nil {
-			continue
-		}
-		for _, groundName := range colour.leastContrast.over {
-			// a mix is the page's alone, which no terminal draws
-			ground, isDrawn := grounds[groundName]
-			if !isDrawn {
-				continue
-			}
-			need := contrastNeed{colour: colour.name, ground: groundName, theme: side.theme, shown: atIndexed, needs: colour.leastContrast.ratio}
-			faults = append(faults, readsOver(indexedColour(side.shade(colour).indexed), ground, need))
+		for _, ground := range drawnGroundsOf(colour.leastContrast, grounds) {
+			need := contrastNeed{colour: colour.name, ground: ground.name, theme: side.theme, shown: atIndexed, needs: colour.leastContrast.ratio}
+			faults = append(faults, readsOver(indexedColour(side.shade(colour).indexed), ground.shade, need))
 		}
 	}
 	return errors.Join(faults...)

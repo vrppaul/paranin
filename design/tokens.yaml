@@ -16,7 +16,9 @@
 # strength, so it is worked out over the page's colour into a colour of internal/typst/tokens.typ alone, and becomes
 # nothing of the page's or a terminal's. The gradient is a terminal's alone: the tones it steps through from one colour
 # to another, each worked out into a colour of its own and at 256 colours picked as a colour is, keeping its hue; the
-# page draws the same two colours' gradient by its own means.
+# page draws the same two colours' gradient by its own means. Each group kept apart at 256 colours is colours and
+# blends a reader tells apart, no two of which take one index in a theme: of two that fall to one, the first keeps it
+# and the next takes the nearest index to the eye no colour of its group has.
 #
 # The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
 # the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
@@ -248,6 +250,16 @@ gradient:
   tones: 16
   # the accent's: blending would only round to a few of sixteen colours, so every tone goes round to the accent
   basic: 3
+
+indexed_apart:
+  - about: the kinds of word in code, so code reads in kinds
+    colours: [code_keyword, code_string, code_number, code_function, code_type, code_builtin, code_operator, code_variable]
+  - about: the levels of ink from what a reader reads to a rule that reads as off, each saying less than the one before
+    colours: [text, muted, faint, edge, quiet, quiet_half]
+  - about: the panel and the ground a shade below it, the foot line's chips'
+    colours: [sunk, deep]
+  - about: what says something went wrong and the accent small text takes, both reds
+    colours: [error, accent_text]
 
 page_blends:
   - name: tint_strong

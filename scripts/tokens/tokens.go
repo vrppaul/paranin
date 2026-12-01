@@ -52,7 +52,7 @@ var (
 	errBasicUnknown   = errors.New("a basic colour that is neither the terminal's own nor one of sixteen")
 	errNotColour      = errors.New("a value that is no colour written #rrggbb")
 	errUnknownHue     = errors.New("a colour written as a hue its theme does not name")
-	errUnknownColour  = errors.New("a blend or a mix of a colour the file does not name")
+	errUnknownColour  = errors.New("a token that takes a colour the file does not name")
 	errStrengthBeyond = errors.New("a strength beyond the whole")
 	errBadName        = errors.New("a name that is no words parted by underscores")
 	errNamedTwice     = errors.New("a name given to two properties")
@@ -66,6 +66,7 @@ type tokensFile struct {
 	Colours      []colourToken                  `yaml:"colours"`
 	Blends       []blendToken                   `yaml:"blends"`
 	Gradient     gradientToken                  `yaml:"gradient"`
+	IndexedApart []apartToken                   `yaml:"indexed_apart"`
 	PageBlends   []laidBlendToken               `yaml:"page_blends"`
 	PrintBlends  []laidBlendToken               `yaml:"print_blends"`
 	Mixes        []mixToken                     `yaml:"mixes"`
@@ -149,7 +150,9 @@ type tokens struct {
 	colours         []readColour
 	blends          []readBlend
 	gradient        readGradient
-	page            pageTokens
+	// apart are the groups of colours a terminal of 256 colours shows apart
+	apart []apartGroup
+	page  pageTokens
 	// printBlends are the blends only print lays, which Typst alone takes
 	printBlends []readLaidBlend
 }
@@ -227,7 +230,7 @@ func readTokens(data []byte) (tokens, error) {
 	if err := checkContrasts(contrastedOf(colours, mixes), background); err != nil {
 		return tokens{}, err
 	}
-	blends, gradient, err := readTerminalColours(written, coloursByName, named)
+	terminal, err := readTerminalColours(written, colours, named)
 	if err != nil {
 		return tokens{}, err
 	}
@@ -251,25 +254,48 @@ func readTokens(data []byte) (tokens, error) {
 		return tokens{}, err
 	}
 	return tokens{
-		background: background, backgroundAbout: written.Background.About, colours: colours, blends: blends, gradient: gradient, page: page,
-		printBlends: printBlends,
+		background: background, backgroundAbout: written.Background.About, colours: colours, blends: terminal.blends,
+		gradient: terminal.gradient, apart: terminal.apart, page: page, printBlends: printBlends,
 	}, nil
 }
 
-// readTerminalColours reads what a terminal draws beside the colours, each worked out into colours of its own: the
-// blends, then the gradient.
-func readTerminalColours(written tokensFile, colours colourValues, named map[string]bool) ([]readBlend, readGradient, error) {
+// terminalColours is what a terminal draws beside the colours, and the groups of them it shows apart at 256 colours.
+type terminalColours struct {
+	blends   []readBlend
+	gradient readGradient
+	apart    []apartGroup
+}
+
+// readTerminalColours reads what a terminal draws beside the colours: the blends, then the gradient, then the groups
+// kept apart at 256 colours, each of the colours and blends.
+func readTerminalColours(written tokensFile, colours []readColour, named map[string]bool) (terminalColours, error) {
+	values := valuesOf(colours)
 	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
-		return readBlendToken(token, colours, named)
+		return readBlendToken(token, values, named)
 	})
 	if err != nil {
-		return nil, readGradient{}, err
+		return terminalColours{}, err
 	}
-	gradient, err := readGradientToken(written.Gradient, colours)
+	gradient, err := readGradientToken(written.Gradient, values)
 	if err != nil {
-		return nil, readGradient{}, err
+		return terminalColours{}, err
 	}
-	return blends, gradient, nil
+	drawn := make(map[string]bool, len(colours)+len(blends))
+	for _, colour := range colours {
+		drawn[colour.name] = true
+	}
+	for _, blend := range blends {
+		drawn[blend.name] = true
+	}
+	apart := make([]apartGroup, 0, len(written.IndexedApart))
+	for _, token := range written.IndexedApart {
+		group, err := readApartToken(token, drawn)
+		if err != nil {
+			return terminalColours{}, err
+		}
+		apart = append(apart, group)
+	}
+	return terminalColours{blends: blends, gradient: gradient, apart: apart}, nil
 }
 
 // readEach reads tokens of one kind in order with their reader, stopping at the first fault.

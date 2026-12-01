@@ -227,27 +227,29 @@ func TestABlendIsItsColourLaidOverThePage(test *testing.T) {
 	}
 }
 
-// The kinds of word in code keep one index each at 256 colours, in each theme, so the code reads in kinds there: of
-// two that fall to one index, the first keeps it and the next takes the nearest index no kind of code has. A colour
-// that is no kind of code keeps the nearest index, whoever else has it.
-func TestTheKindsOfCodeKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
+// The colours of a group the file keeps apart at 256 colours keep one index each there, in each theme: of two that
+// fall to one index, the first keeps it and the next takes the nearest index no colour of its group has. A colour of
+// no group keeps the nearest index, whoever else has it.
+func TestTheColoursOfAGroupKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
 	const similarColours = "" +
-		"  - name: code_first\n    about: a kind of code\n    light: \"#ff0000\"\n    dark: \"#ff0000\"\n    basic: 1\n" +
-		"  - name: code_second\n    about: a kind of code\n    light: \"#fe0000\"\n    dark: \"#fe0000\"\n    basic: 1\n" +
-		"  - name: plain\n    about: no kind of code\n    light: \"#fd0000\"\n    dark: \"#fd0000\"\n    basic: 1\n"
-	shades := shadesOf(test, writtenAfter(test, fixtureTokens, accentLast, similarColours))
+		"  - name: first\n    about: a colour of the group\n    light: \"#ff0000\"\n    dark: \"#ff0000\"\n    basic: 1\n" +
+		"  - name: second\n    about: a colour of the group\n    light: \"#fe0000\"\n    dark: \"#fe0000\"\n    basic: 1\n" +
+		"  - name: plain\n    about: a colour of no group\n    light: \"#fd0000\"\n    dark: \"#fd0000\"\n    basic: 1\n"
+	const group = "indexed_apart:\n  - about: two colours a reader tells apart\n    colours: [first, second]\n"
+	written := writtenAfter(test, fixtureTokens, accentLast, similarColours)
+	shades := shadesOf(test, strings.Replace(written, "page_blends:\n", group+"page_blends:\n", 1))
 	const nearestIndex = 196
 	cases := []struct {
 		name  string
 		got   uint8
 		wants bool // whether the index is the nearest one
 	}{
-		{name: "the first kind keeps the nearest, in light", got: shades["code_first"].light.indexed, wants: true},
-		{name: "the first kind keeps the nearest, in dark", got: shades["code_first"].dark.indexed, wants: true},
-		{name: "the second kind takes another, in light", got: shades["code_second"].light.indexed, wants: false},
-		{name: "the second kind takes another, in dark", got: shades["code_second"].dark.indexed, wants: false},
-		{name: "a colour of no kind of code keeps it, in light", got: shades["plain"].light.indexed, wants: true},
-		{name: "a colour of no kind of code keeps it, in dark", got: shades["plain"].dark.indexed, wants: true},
+		{name: "the group's first keeps the nearest, in light", got: shades["first"].light.indexed, wants: true},
+		{name: "the group's first keeps the nearest, in dark", got: shades["first"].dark.indexed, wants: true},
+		{name: "the group's second takes another, in light", got: shades["second"].light.indexed, wants: false},
+		{name: "the group's second takes another, in dark", got: shades["second"].dark.indexed, wants: false},
+		{name: "a colour of no group keeps it, in light", got: shades["plain"].light.indexed, wants: true},
+		{name: "a colour of no group keeps it, in dark", got: shades["plain"].dark.indexed, wants: true},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -732,6 +734,8 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a gradient's tones left out", original: "  tones: 3\n", replacement: "", want: errMissing},
 		{name: "a gradient of no tones", original: "  tones: 3\n", replacement: "  tones: 0\n", want: errNotPositive},
 		{name: "a gradient's basic colour left out", original: "  tones: 3\n  basic: 3\n", replacement: "  tones: 3\n", want: errMissing},
+		{name: "a group kept apart at 256 colours of a colour the file does not name", original: "page_blends:\n", replacement: "indexed_apart:\n  - about: two colours\n    colours: [text, border]\npage_blends:\n", want: errUnknownColour},
+		{name: "a group kept apart at 256 colours that says nothing of what it is for", original: "page_blends:\n", replacement: "indexed_apart:\n  - colours: [text, accent]\npage_blends:\n", want: errNoAbout},
 		{name: "a mix of a colour the file does not name", original: "toward: text", replacement: "toward: border", want: errUnknownColour},
 		{name: "a mix beyond the whole", original: "share: 0.2", replacement: "share: 1.5", want: errStrengthBeyond},
 		{name: "a mix's share left out", original: "    share: 0.2\n", replacement: "", want: errMissing},
@@ -852,7 +856,7 @@ type refusal struct {
 	colour string
 	ground string
 	theme  string
-	shown  string
+	shown  shownIn
 }
 
 // A colour under its least contrast over a ground it names, in either theme, is refused, the fault naming the
@@ -932,26 +936,55 @@ func TestAShadeUnderItsLeastContrastOnAnIndexedTerminalIsRefused(test *testing.T
 	}
 }
 
-// Where the nearest of xterm's 256 reads under a colour's least contrast, the colour takes the nearest that reads it,
-// in each theme: the grey #797979 over black needs 4.7:1, which the nearest, the grey of 118, misses at 4.62:1, and
-// the grey of 128, index 244, holds at 5.32:1.
+// The fixture's page, black in each theme
+const fixtureBackground = "background:\n  about: the page itself\n  light: \"#000000\"\n  dark: \"#000000\"\n"
+
+// A colour takes the nearest of xterm's 256 where it reads the colour's least contrast; where it does not, the
+// nearest to the eye of those that do, in each theme.
 func TestAColourTakesTheNearestShadeThatReadsItsLeastContrast(test *testing.T) {
-	written := string(needing(test, leastContrastLine("{ratio: 4.7, over: [background]}"), ""))
-	shades := shadesOf(test, strings.Replace(written, textValues, "    light: \"#797979\"\n    dark: \"#797979\"\n", 1))
-	const nearestReading = 244
 	cases := []struct {
-		theme string
-		got   uint8
+		name       string
+		background string
+		text       string
+		least      string
+		want       uint8
 	}{
-		{theme: lightKey, got: shades["text"].light.indexed},
-		{theme: darkKey, got: shades["text"].dark.indexed},
+		{
+			// 121 needs 4.7:1 over black, which the nearest, the grey of 118, misses at 4.62:1; the grey of 128 holds it
+			name: "a grey a step lighter", background: fixtureBackground, text: "\"#797979\"", least: "{ratio: 4.7, over: [background]}", want: 244,
+		},
+		{
+			// the teal needs 4.5:1 over the grey of 238, which its nearest, #008787, misses; of those that read it the
+			// nearest to the eye is the teal #005f5f, where the nearest by channels is the blue #005f87
+			name: "a teal that stays teal", background: "background:\n  about: the page itself\n  light: \"#eeeeee\"\n  dark: \"#eeeeee\"\n",
+			text: "\"#00757c\"", least: "{ratio: 4.5, over: [background]}", want: 23,
+		},
+		{
+			// the nearest by channels, #875fd7, where the nearest to the eye would be #8700ff
+			name: "a colour that needs nothing keeps its nearest", background: fixtureBackground, text: "\"#8230e7\"", least: "{ratio: 1.5, over: [background]}", want: 98,
+		},
 	}
 	for _, testCase := range cases {
-		test.Run(testCase.theme, func(test *testing.T) {
-			if testCase.got != nearestReading {
-				test.Errorf("the text's index = %d, want %d", testCase.got, nearestReading)
+		test.Run(testCase.name, func(test *testing.T) {
+			written := string(needing(test, leastContrastLine(testCase.least), ""))
+			written = strings.Replace(written, textValues, "    light: "+testCase.text+"\n    dark: "+testCase.text+"\n", 1)
+			shades := shadesOf(test, strings.Replace(written, fixtureBackground, testCase.background, 1))
+			if got := shades["text"]; got.light.indexed != testCase.want || got.dark.indexed != testCase.want {
+				test.Errorf("the text's indices = %d in light, %d in dark, want %d", got.light.indexed, got.dark.indexed, testCase.want)
 			}
 		})
+	}
+}
+
+// Two colours that each need a least contrast over the other are refused at 256 colours, though each reads it whole:
+// a ground's shade is picked before the colours that need a contrast over it, and neither can be picked first.
+func TestColoursThatNeedAContrastOverEachOtherAreRefused(test *testing.T) {
+	read, err := readTokens(needing(test, leastContrastLine("{ratio: 1.5, over: [accent]}"), leastContrastLine("{ratio: 1.5, over: [text]}")))
+	if err != nil {
+		test.Fatalf("readTokens = %v, want no fault in true colour", err)
+	}
+	if _, err := paletteOf(read); !errors.Is(err, errGroundsInCircle) {
+		test.Errorf("paletteOf = %v, want %v", err, errGroundsInCircle)
 	}
 }
 

@@ -45,7 +45,7 @@ const (
 	wordlessSectionProblem     = "holds no paragraph and no point"
 	unknownSkillProblem        = "%q is no skill of a group"
 	noneOfProblem              = "%q is none of %s"
-	twoValuesProblem           = "is drawn from a list of the profile, and the fact writes a value too: one of them"
+	drawnValueProblem          = "names a list to draw the fact's value from, so the fact writes no value of its own"
 	emptyListProblem           = "is drawn from a list the profile leaves empty"
 	positiveProblem            = "%d is not above 0"
 	rangeProblem               = "%d is not above min, %d"
@@ -239,7 +239,7 @@ func inspectProfile(profile *Profile, places placeIndex) Faults {
 	inspectSite(inspection, &profile.Site)
 	inspectPerson(inspection, &profile.Person)
 	inspectAvailability(inspection, &profile.Availability)
-	inspectFacts(inspection, profile.Facts, profile.LanguageNames())
+	inspectFacts(inspection, profile.Facts, len(profile.Languages))
 	inspectExperience(inspection, &profile.Experience, profile.SkillGroups)
 	inspectProjects(inspection, profile.Projects.List)
 	inspectSkills(inspection, profile.SkillGroups)
@@ -565,23 +565,31 @@ func kindList[Kind ~string](kinds map[Kind]bool) string {
 	return strings.Join(words, kindSeparator)
 }
 
+// The lists a fact may name in from:, each written once; a source added to FactSource is added here too
+const factSourceChoices = string(FactFromLanguages)
+
 // inspectFacts holds each fact to one value: written in it, or drawn from a list of the profile that holds some.
-func inspectFacts(inspection *inspection, facts []Fact, languages []string) {
+func inspectFacts(inspection *inspection, facts []Fact, languageCount int) {
 	for index := range facts {
 		fact := &facts[index]
-		isWritten, isDrawn := !blank(fact.Value), fact.From != FactFromValue
-		switch {
-		case isWritten && isDrawn:
-			inspection.add(at(inspection, &fact.From), FaultMisshapen, twoValuesProblem)
-		case !isWritten && !isDrawn:
-			inspection.add(at(inspection, &fact.Value), FaultEmpty, emptyProblem)
-		case isDrawn && !factSources()[fact.From]:
-			named := factSources()
-			maps.DeleteFunc(named, func(source FactSource, isNamed bool) bool { return !isNamed })
-			inspection.add(at(inspection, &fact.From), FaultNoneOfTheChoices, noneOfProblem, fact.From, kindList(named))
-		case fact.From == FactFromLanguages && len(languages) == 0:
-			inspection.add(at(inspection, &fact.From), FaultEmpty, emptyListProblem)
+		switch fact.From {
+		case FactFromValue:
+			inspection.requireAt(at(inspection, &fact.Value), fact.Value)
+		case FactFromLanguages:
+			inspectDrawnFact(inspection, fact, languageCount)
+		default:
+			inspection.add(at(inspection, &fact.From), FaultNoneOfTheChoices, noneOfProblem, fact.From, factSourceChoices)
 		}
+	}
+}
+
+// inspectDrawnFact holds a fact drawn from a list to no value of its own and to a list that holds something.
+func inspectDrawnFact(inspection *inspection, fact *Fact, listLength int) {
+	switch {
+	case !blank(fact.Value):
+		inspection.add(at(inspection, &fact.From), FaultMisshapen, drawnValueProblem)
+	case listLength == 0:
+		inspection.add(at(inspection, &fact.From), FaultEmpty, emptyListProblem)
 	}
 }
 

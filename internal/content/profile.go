@@ -87,12 +87,6 @@ const (
 	FactFromLanguages FactSource = "languages"
 )
 
-// factSources are the lists a fact may name, no list among them being a fact's own value. exhaustive holds the literal
-// to every FactSource, so a source added to the constants is added here too.
-func factSources() map[FactSource]bool {
-	return map[FactSource]bool{FactFromValue: false, FactFromLanguages: true}
-}
-
 // LanguageNames are the names of the languages the author speaks, in their order.
 func (profile Profile) LanguageNames() []string {
 	names := make([]string, 0, len(profile.Languages))

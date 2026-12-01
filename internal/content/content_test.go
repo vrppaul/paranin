@@ -91,7 +91,7 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		{name: "a release with no newest", original: "latest: https://github.test/mira/tidy/releases/latest\n        ", replacement: "", field: tidyProject + ".release.latest", kind: FaultNotAnAddress},
 		{name: "a fact of a value and a list", original: "{label: languages, from: languages}", replacement: "{label: languages, value: Go, from: languages}", field: "facts[1].from", kind: FaultMisshapen},
 		{name: "a fact of neither a value nor a list", original: "{label: languages, from: languages}", replacement: "{label: languages}", field: "facts[1].value", kind: FaultEmpty},
-		{name: "a fact of a list the profile has not", original: "from: languages}", replacement: "from: stack}", field: "facts[1].from", kind: FaultNoneOfTheChoices},
+		{name: "a fact that names an unknown list", original: "from: languages}", replacement: "from: stack}", field: "facts[1].from", kind: FaultNoneOfTheChoices},
 		{name: "a fact of a list that holds nothing", original: "languages:\n  - {name: English}\n", replacement: "languages: []\n", field: "facts[1].from", kind: FaultEmpty},
 		{name: "a group with no title", original: "title: Tools", replacement: `title: ""`, field: "skill_groups[1].title", kind: FaultEmpty},
 		{name: "a group written twice", original: "title: Tools", replacement: "title: Languages", field: "skill_groups[1].title", kind: FaultNamedTwice},

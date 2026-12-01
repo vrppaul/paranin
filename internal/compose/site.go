@@ -19,7 +19,7 @@ type Site struct {
 	Pages []Composed
 	// Contact is the page of the form that writes to the author, which no tab or record goes with
 	Contact Headed[document.HeadContact]
-	// ProjectFiles are the files served beside a project's page: each clip's recording and still
+	// ProjectFiles are the files served beside a project's page: each clip's still
 	ProjectFiles []ProjectFile
 	// Own is the blog in the site's own language, English
 	Own Blog

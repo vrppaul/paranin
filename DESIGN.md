@@ -992,7 +992,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).
 - The key `s` switches the session, `[paran.in]` and `[blog]`, showing the other as the reader left it, as a click on
-  the footer's session does; the window of keys names it, `s  switch session` (owner, 2026-12-01).
+  the footer's session does; the window of keys names it, `s  switch session`, where there is a session to switch to, as a site with a blog has
+  (owner, 2026-12-01).
 - The TUI takes the mouse, as Neovim and tmux do with theirs on (owner, 2026-11-25). A click on a window of the footer
   chooses it, as its digit does; on the session not shown, `[blog]` or `[paran.in]`, shows it as the reader left it,
   as tmux switches a client; on `? keys` opens the window of keys. A click on a link of the blog's list stands the keys
@@ -1012,7 +1013,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The Form as the page's, in the window of keys' frame and place (owner, 2026-11-28): tmux's frame, `write me` and
   `esc close` over a rule, on the panel's ground, at the page's foot, its right edge by the page's right crosses.
   `:hire` and Enter or a click on the primary button open it. A choice is `( )`/`(*)`, the one the keys stand on
-  underlined in the accent. Skip on the `quiet` ground, Next on the accent, `faint` on `quiet` while it waits. Esc
+  underlined in the accent. Skip on the `quiet` ground, Next on the accent, reversed while the keys stand on it as the
+  primary button is (owner, 2026-12-01), `faint` on `quiet` while it waits. Esc
   closes it and drops what was written, which the form opened again asks afresh, while the page's Dialog, closed,
   keeps its answers (owner, 2026-11-29).
 - The Form's keys in the TUI (owner, 2026-12-01): in a list of choices ↑ and ↓, j and k choose; in the salary's answer

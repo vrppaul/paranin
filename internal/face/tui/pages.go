@@ -130,13 +130,29 @@ func (model Model) switchedTo(session compose.Session) Model {
 // sessionSwitched is the model after the key that switches the session: the session not shown, shown as its reader left
 // it, as a click on its name in the footer shows it.
 func (model Model) sessionSwitched() (Model, tea.Cmd) {
+	other, found := model.otherSession()
+	if !found {
+		return model, nil
+	}
+	return model.switchedTo(other), nil
+}
+
+// otherSession is the session not shown, where the session holds the page it begins at, so there is one to switch to:
+// a site with no blog has none.
+func (model Model) otherSession() (compose.Session, bool) {
 	shown := model.screen.chosenTab().page
 	for _, session := range model.sessionFrame().Sessions {
 		if !session.Holds(shown) {
-			return model.switchedTo(session), nil
+			return session, model.holds(session.Start)
 		}
 	}
-	return model, nil
+	return compose.Session{Name: "", Start: document.PageOf(document.PageNone)}, false
+}
+
+// switchable is whether there is a session to switch to from either session: each holds the page it begins at, which
+// a site with a blog does and one without does not.
+func (model Model) switchable() bool {
+	return !slices.ContainsFunc(model.sessionFrame().Sessions, func(session compose.Session) bool { return !model.holds(session.Start) })
 }
 
 // blogStandingAt is the page of the blog's session the reader stands at, its list or the post read.

@@ -112,7 +112,9 @@ type screenInputs struct {
 	unfolded map[document.Page]roleSet
 	widest   int
 	sessions []compose.Session
-	typing   incsearch
+	// switchable is whether the session not shown holds a page the key that switches the session could show
+	switchable bool
+	typing     incsearch
 }
 
 // openingScreen is the screen of a terminal of a size, a dark one of full colour until it says what it is, nothing
@@ -198,7 +200,7 @@ func (screen screen) showing(tabs []tab, chosen int, positions []tabPosition, pl
 		}
 		painted = append(painted, kept)
 	}
-	screen.drawn = screen.drawnScreen(painted, given.sessions)
+	screen.drawn = screen.drawnScreen(painted, given)
 	return screen.clamped()
 }
 
@@ -229,7 +231,7 @@ func (screen screen) repainted(given screenInputs) screen {
 	for place := range screen.tabs {
 		painted = append(painted, screen.paintedTab(place, given.typing))
 	}
-	screen.drawn = screen.drawnScreen(painted, given.sessions)
+	screen.drawn = screen.drawnScreen(painted, given)
 	return screen.clamped()
 }
 
@@ -561,11 +563,12 @@ type keysPainted struct {
 
 // drawnScreen paints the frame around the tabs' pages, painted already, the footer naming sessions, all but what a
 // key moves: the ruler, the scrollbar's place and the command line.
-func (screen screen) drawnScreen(painted []paintedTab, sessions []compose.Session) drawnScreen {
+func (screen screen) drawnScreen(painted []paintedTab, given screenInputs) drawnScreen {
+	sessions := given.sessions
 	footer := screen.paintedFooter(sessions)
 	tabs, windows := make([]drawnTab, 0, len(painted)), []keysPainted{}
 	for place, page := range painted {
-		notes := screen.keyNotes(place)
+		notes := screen.keyNotes(place, given.switchable)
 		// tabs that name the same keys share one window of them, painted once
 		found := slices.IndexFunc(windows, func(painted keysPainted) bool { return slices.Equal(painted.notes, notes) })
 		if found < 0 {

@@ -197,7 +197,7 @@ func themeOf(dark bool) look.Theme {
 func (model Model) screenInputs() screenInputs {
 	return screenInputs{
 		site: model.held.site, frames: model.held.frames, today: model.reading.today, unfolded: model.reading.unfolded,
-		widest: widestPageOf(model.reading.inBlog), sessions: model.sessionFrame().Sessions, typing: model.incsearch(),
+		widest: widestPageOf(model.reading.inBlog), sessions: model.sessionFrame().Sessions, switchable: model.switchable(), typing: model.incsearch(),
 	}
 }
 

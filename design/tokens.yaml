@@ -256,7 +256,8 @@ indexed_apart:
     colours: [text, muted, faint, edge, quiet, quiet_half]
   - about: the panel and the ground a shade below it, the foot line's chips'
     colours: [sunk, deep]
-  - about: what says something went wrong and the accent small text takes, both reds
+  - about: what says something went wrong and the accent small text takes, two reds whose least contrasts would move
+      both to one index in Latte, the red nearest each to the eye
     colours: [error, accent_text]
 
 page_blends:

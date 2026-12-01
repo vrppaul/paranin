@@ -278,53 +278,56 @@ func (layout layout) technologyWords(technology document.Technology, shown, filt
 
 // experienceEnd lays out where the experience's reader goes next (DESIGN.md, ExperienceEnd), each row under a quiet
 // rule: the ways to write to the author; the projects with a page of their own, where one has; and the blog's latest
-// posts, where one is out. An experience with no end lays out nothing after its roles. The primary button is the end's
-// one link the keys stop at.
+// posts, where one is out. An experience with no end lays out nothing after its roles. The keys stop at each link of
+// it in reading order: the primary button, the way to the projects and each project's tile, the way to the blog's list
+// and each post's tile.
 func (layout layout) experienceEnd(end *document.ExperienceEnd, grid experienceGrid) linkedLines {
 	if end == nil {
 		return unlinked(nil)
 	}
 	inParts := layout
 	inParts.width = grid.partsWidth()
-	rule := []line{quietRule(0, layout.width)}
-	contact := stacked(rule, layout.endRow(end.Contact.Title, nil, layout.contactParts(*end, grid), grid))
-	ended := wordLinked(contact)
+	rule := unlinked([]line{quietRule(0, layout.width)})
+	ended := stackedLinks(rule, layout.endRow(end.Contact.Title, nil, layout.contactParts(*end, grid), grid))
 	if projects := end.Projects; projects != nil {
-		ended = stackedLinks(ended, unlinked(stacked(rule, layout.endRow(projects.Title, []document.Span{projects.All}, inParts.otherTiles(projects.List), grid))))
+		row := layout.endRow(projects.Title, []document.Span{projects.All}, inParts.otherTiles(projects.List), grid)
+		ended = stackedLinks(ended, stackedLinks(rule, row))
 	}
 	if blog := end.Blog; blog != nil {
-		ended = stackedLinks(ended, unlinked(stacked(rule, layout.endRow(blog.Latest.Title, []document.Span{blog.Latest.All}, inParts.endPosts(*blog), grid))))
+		row := layout.endRow(blog.Latest.Title, []document.Span{blog.Latest.All}, inParts.endPosts(*blog), grid)
+		ended = stackedLinks(ended, stackedLinks(rule, row))
 	}
 	return ended
 }
 
 // endRow is a row of the experience's end: its name bold and the way to more under it, in the dates' column beside
-// its parts on a page of three columns, over them on one of one.
-func (layout layout) endRow(name, way []document.Span, parts []line, grid experienceGrid) []line {
+// its parts on a page of three columns, over them on one of one; its way to more a link before its parts' links.
+func (layout layout) endRow(name, way []document.Span, parts linkedLines, grid experienceGrid) linkedLines {
 	named := layout
 	if grid.threeColumns {
 		named.width = grid.datesWidth
 	}
-	head := slices.Concat(named.fill(named.words(name, kindStrong), 0), named.fill(named.words(way, kindText), 0))
+	head := wordLinked(slices.Concat(named.fill(named.words(name, kindStrong), 0), named.fill(named.words(way, kindText), 0)))
 	if !grid.threeColumns {
-		return stacked(head, parts)
+		return stackedLinks(head, parts)
 	}
-	return besideLines(head, grid.roleColumn, parts)
+	return besideLinks(head, grid.roleColumn, parts)
 }
 
 // contactParts are the end's ways to write to the author: the mail, as a project's end writes it, the ways after it
 // under it, the CV and the profiles, the place mark faint between two; and the primary button, level with the mail in
-// the technologies' column, under them on a page of one column.
-func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) []line {
+// the technologies' column, under them on a page of one column; the button the one link the keys stop at, with any way
+// that leads inside the TUI.
+func (layout layout) contactParts(end document.ExperienceEnd, grid experienceGrid) linkedLines {
 	mail := []line{layout.mailLine(end.Contact.Mail)}
 	inRole := layout
 	inRole.width = grid.roleWidth()
-	reached := slices.Concat(mail, inRole.wayLines(end.Ways))
-	button := []line{buttonLine(layout.siteFrame.Words.WriteTo)}
+	reached := wordLinked(slices.Concat(mail, inRole.wayLines(end.Ways)))
+	button := wordLinked([]line{buttonLine(layout.siteFrame.Words.WriteTo)})
 	if !grid.threeColumns {
-		return stacked(reached, button)
+		return stackedLinks(reached, button)
 	}
-	return besideLines(reached, grid.sideColumn-grid.roleColumn, button)
+	return besideLinks(reached, grid.sideColumn-grid.roleColumn, button)
 }
 
 // wayLines are the ways to the author after the mail, each a link by its words, the place mark faint between two, as
@@ -351,9 +354,9 @@ func buttonRun(words string, shown kind) run {
 }
 
 // endPosts are the blog's latest posts at the experience's end: the line the author gives them, muted, over their
-// tiles as the blog's list draws them, whole.
-func (layout layout) endPosts(blog document.EndBlog) []line {
-	return stacked(layout.fill(layout.words(blog.Line, kindMuted), 0), layout.tiles(blog.Latest.Listed()).lines)
+// tiles as the blog's list draws them, whole, each a link to its post.
+func (layout layout) endPosts(blog document.EndBlog) linkedLines {
+	return stackedLinks(unlinked(layout.fill(layout.words(blog.Line, kindMuted), 0)), layout.tiles(blog.Latest.Listed()))
 }
 
 // periodWidthOf is how wide the widest period of roles is.

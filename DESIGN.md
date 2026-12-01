@@ -934,7 +934,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   link in reading order, the tab opening at its top, the keys on its first link. Its end as the page's: `contact`, the
   mail and `cv.pdf · GitHub · LinkedIn`, the primary button, "Write to me", on the accent level with the mail, which opens the
   Form as `:hire` does; `projects` and `all projects` over the featured projects' tiles; `blog` and `all posts` over the
-  latest posts' tiles.
+  latest posts' tiles. j and k stop at each of its links in reading order, the button, `all projects`, each project's
+  tile, `all posts`, each post's tile, and Enter or a click follows each as on the first screen (owner, 2026-12-01).
 - Code in a line stands in `text` on `sunk`; a block of it in a `quiet` frame, its language in the edge, coloured as
   the page's. A line wider than the frame goes on under itself, never cut: each row it goes on in opens with `↪ ` in
   `faint`, as Neovim's showbreak marks it. A command is a box in a `muted` hairline with its label in the top edge,

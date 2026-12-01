@@ -58,7 +58,7 @@ func (layout layout) projectEnd(project document.Project) []line {
 	others := []line{}
 	if panes := project.Others; panes != nil {
 		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}
-		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List))
+		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List).lines)
 	}
 	return stacked(stacked([]line{quietRule(0, layout.width)}, others), []line{layout.mailLine(project.Contact.Mail)})
 }
@@ -71,16 +71,17 @@ func (layout layout) mailLine(mail document.Mail) line {
 
 // otherTiles are the other projects on the blog's grid of tiles, as many in a row as hold a tile each, sharing their
 // edges as the page's panes share their lines; each its name, bold, a link to its page, its tagline muted, and what it
-// is made of faint at its foot, each name whole, the faint mark between two.
-func (layout layout) otherTiles(others []document.OtherProject) []line {
+// is made of faint at its foot, each name whole, the faint mark between two; each tile a link a key goes to where its
+// project has a page of its own.
+func (layout layout) otherTiles(others []document.OtherProject) linkedLines {
 	grid := gridOf(layout.width)
 	inside := layout
 	inside.width = grid.inside()
 	cells := make([]gridCell, 0, len(others))
 	for _, other := range others {
-		cells = append(cells, gridCell{label: nil, words: inside.otherWords(other), leads: true, opens: document.PageOf(document.PageNone)})
+		cells = append(cells, gridCell{label: nil, words: inside.otherWords(other), leads: true, opens: other.Page})
 	}
-	return grid.framed(cells).lines
+	return grid.framed(cells)
 }
 
 // otherWords are another project's words in its tile: its name, bold, a link to its page, and its tagline muted at

@@ -14,6 +14,7 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/fixturesite"
+	"github.com/vrppaul/paranin/internal/letter"
 )
 
 // A terminal of a common size, and one tall enough to show any tab whole
@@ -797,6 +798,33 @@ func TestTheExperienceEndsWhereItsReaderGoesNext(test *testing.T) {
 				if !strings.Contains(screen, want) {
 					test.Errorf("at %d columns the experience tab =\n%s\nwant %q at its end", testCase.width, screen, want)
 				}
+			}
+		})
+	}
+}
+
+// The keys on the experience tab's end go from link to link in reading order (DESIGN.md, The TUI): the primary button,
+// the way to the projects' list's tiles, the way to the blog's list, then its tiles; Enter follows each as on the first
+// screen. The keys go to the end's last link by j past every link, and back by k.
+func TestTheExperienceEndsKeysGoFromLinkToLink(test *testing.T) {
+	const pastEveryLink = 60
+	cases := []struct {
+		name string
+		back int
+		want string
+	}{
+		{name: "the last link, the newest post's tile", back: 0, want: postRead},
+		{name: "the way to the blog's list", back: 1, want: listAlone},
+		{name: "the project's tile", back: 2, want: tidyToolOpened},
+		{name: "the way to the projects", back: 3, want: projectsChosen},
+		{name: "the primary button", back: 4, want: askOf(test, letter.FieldMail)},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			keys := slices.Concat(toExperience(), []string{"G"}, slices.Repeat([]string{"j"}, pastEveryLink), slices.Repeat([]string{"k"}, testCase.back), []string{"enter"})
+			model := pressed(test, fixtureModel(test, roomyWidth, roomyHeight), keys...)
+			if screen := screenOf(test, model); !strings.Contains(screen, testCase.want) {
+				test.Errorf("after %d keys, %d of them k, Enter on the experience's end the screen =\n%s\nwant %q", len(keys), testCase.back, screen, testCase.want)
 			}
 		})
 	}

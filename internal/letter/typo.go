@@ -6,15 +6,6 @@ import (
 	"unicode/utf8"
 )
 
-// How many edits a typed mail domain may be from a common one before it is taken as a typo of it, a letter dropped,
-// added or changed, or two side by side swapped, counted as one: one in a domain of fewer letters than the short
-// length, where two edits reach another real domain, and two in a longer one
-const (
-	shortDomainLength  = 10
-	editsInShortDomain = 1
-	editsInLongDomain  = 2
-)
-
 // What one edit costs, and how many letters two side by side are
 const (
 	oneEdit   = 1
@@ -42,10 +33,10 @@ func NeverCorrectedMailDomains() []string {
 
 // mostEditsIn is how many edits a typed domain may be from a common one to be taken as a typo of it.
 func mostEditsIn(domain string) int {
-	if utf8.RuneCountInString(domain) < shortDomainLength {
-		return editsInShortDomain
+	if utf8.RuneCountInString(domain) < ShortDomainLength {
+		return EditsInShortDomain
 	}
-	return editsInLongDomain
+	return EditsInLongDomain
 }
 
 // SuggestionFor is the value a reader may have meant to write in a field, and whether there is one: for a mail

@@ -30,7 +30,7 @@ import {
   type Question,
 } from "../domain/form";
 import { suggestionOf } from "../domain/mailtypo";
-import { ProblemKindMalformed, ProblemKindMissing } from "../domain/problemkinds";
+import { ProblemKindMalformed, ProblemKindMissing } from "../domain/letter";
 import { WRITE_DIALOG } from "./writedialog";
 
 // The parts as the server draws them: the Dialog's form; each question and the line it leaves, that line's marks of

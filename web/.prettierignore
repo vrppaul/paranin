@@ -2,5 +2,5 @@
 src/tokens/tokens.css
 # Written by tygo through scripts/clientdata, whose hook holds it to its Go
 src/domain/clientdata.ts
-src/domain/problemkinds.ts
+src/domain/letter.ts
 pnpm-lock.yaml

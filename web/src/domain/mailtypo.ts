@@ -3,11 +3,8 @@
 // hands the script, none where its domain is on that list or the list of real providers never corrected, or farther
 // than a few edits from every domain on the first.
 
-// How many edits a typed domain may be from a common one before it is taken as a typo of it: one in a domain of fewer
-// letters than the short length, where two edits reach another real domain, and two in a longer one
-const SHORT_DOMAIN_LENGTH = 10;
-const EDITS_IN_SHORT_DOMAIN = 1;
-const EDITS_IN_LONG_DOMAIN = 2;
+import { EditsInLongDomain, EditsInShortDomain, ShortDomainLength } from "./letter";
+
 // The sign between a mailbox and its domain
 const MAIL_SIGN = "@";
 // What one edit costs, and how many letters two side by side are
@@ -30,7 +27,7 @@ export function suggestionOf(
     return undefined;
   }
   const letters = Array.from(domain);
-  const most = letters.length < SHORT_DOMAIN_LENGTH ? EDITS_IN_SHORT_DOMAIN : EDITS_IN_LONG_DOMAIN;
+  const most = letters.length < ShortDomainLength ? EditsInShortDomain : EditsInLongDomain;
   let nearest: string | undefined;
   let nearestEdits = most + ONE_EDIT;
   for (const candidate of common) {

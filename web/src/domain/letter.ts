@@ -8,3 +8,10 @@ export const ProblemKindMalformed = "malformed";
 export const ProblemKindTooLong = "too-long";
 export const ProblemKindNotAChoice = "not-a-choice";
 export type ProblemKind = typeof ProblemKindMissing | typeof ProblemKindMalformed | typeof ProblemKindTooLong | typeof ProblemKindNotAChoice;
+
+//////////
+// source: typolimits.go
+
+export const ShortDomainLength = 10;
+export const EditsInShortDomain = 1;
+export const EditsInLongDomain = 2;

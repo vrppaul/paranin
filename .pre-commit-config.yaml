@@ -76,10 +76,10 @@ repos:
       # The page's script's types of what the server hands it, as tygo writes them from the Go types
       # (scripts/clientdata/main.go)
       - id: client-data
-        name: the client data's types (web/src/domain/clientdata.ts and problemkinds.ts as tygo writes them)
+        name: the client data's types (web/src/domain/clientdata.ts and letter.ts as tygo writes them)
         entry: go run ./scripts/clientdata
         language: system
-        files: (^internal/face/html/clientdata/|^internal/letter/problemkind\.go$|^web/src/domain/(clientdata|problemkinds)\.ts$|^scripts/clientdata/|^tygo\.yaml$|^go\.mod$)
+        files: (^internal/face/html/clientdata/|^internal/letter/(problemkind|typolimits)\.go$|^web/src/domain/(clientdata|letter)\.ts$|^scripts/clientdata/|^tygo\.yaml$|^go\.mod$)
         pass_filenames: false
       # The content loads as the site would load it; what it warns of, a translation older than its original, refuses
       # nothing, so the hook prints its output when it passes too

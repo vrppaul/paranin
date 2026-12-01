@@ -992,8 +992,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).
 - The key `s` switches the session, `[paran.in]` and `[blog]`, showing the other as the reader left it, as a click on
-  the footer's session does; the window of keys names it, `s  switch session`, where there is a session to switch to, as a site with a blog has
-  (owner, 2026-12-01).
+  the footer's session does; the window of keys names it, `s  switch session`, where there is a session to switch
+  to, as a site with a blog has (owner, 2026-12-01).
 - The TUI takes the mouse, as Neovim and tmux do with theirs on (owner, 2026-11-25). A click on a window of the footer
   chooses it, as its digit does; on the session not shown, `[blog]` or `[paran.in]`, shows it as the reader left it,
   as tmux switches a client; on `? keys` opens the window of keys. A click on a link of the blog's list stands the keys

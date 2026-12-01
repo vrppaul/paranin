@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -232,6 +233,22 @@ func TestNextOnAMailTypoOffersTheAddressOnceAndNeverBlocks(test *testing.T) {
 	passed := screenOf(test, pressed(test, offered, "enter"))
 	if nameAsk := askOf(test, letter.FieldName); !strings.Contains(passed, nameAsk) || !strings.Contains(passed, typoMail) {
 		test.Errorf("Next again on %q =\n%s\nwant the name asked, the mail passed as typed", typoMail, passed)
+	}
+}
+
+// The words after the address offered stand a space off the mark that closes the question, as a sentence does.
+func TestTheWordsAfterTheAddressOfferedStandASpaceOffItsClosingMark(test *testing.T) {
+	offered := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), typoMail), "enter")
+	hintLine := ""
+	for _, screenLine := range strings.Split(screenOf(test, offered), "\n") {
+		if strings.Contains(screenLine, typoOffer) {
+			hintLine = screenLine
+		}
+	}
+	_, afterOffer, _ := strings.Cut(hintLine, typoOffer)
+	afterMark := []rune(afterOffer)
+	if len(afterMark) < 2 || !unicode.IsPunct(afterMark[0]) || afterMark[1] != ' ' {
+		test.Errorf("the line of the offer %q: after the address %q, want a closing mark, then a space", hintLine, afterOffer)
 	}
 }
 

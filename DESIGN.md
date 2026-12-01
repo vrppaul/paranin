@@ -511,7 +511,8 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
   a screen with keys, `ctrl ↵ send` as the CommandLine names its keys.
 - A wrong answer is said when its question is passed, never while it is typed: a mail that is no address, and a salary's
   bracket with no currency, which is never preselected. The words go as soon as the reader changes the answer; the host
-  still checks everything at send (owner, 2026-12-01).
+  still checks everything at send. A refused answer gives the keys to the field the problem names: a salary refused
+  for its currency, the currency's first radio (owner, 2026-12-01).
 - A typo hint: on Next, a mail whose domain is a letter or two from a common mail domain, and is not one itself, keeps
   its question asked and shows under the line, `small` in `muted`, where a problem stands, "Did you mean ", a button
   holding the whole corrected address, underlined as a Link, and "? Press Next again if the email is correct." A press
@@ -1007,8 +1008,12 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The Form as the page's, in the window of keys' frame and place (owner, 2026-11-28): tmux's frame, `write me` and
   `esc close` over a rule, on the panel's ground, at the page's foot, its right edge by the page's right crosses.
   `:hire` and Enter or a click on the primary button open it. A choice is `( )`/`(*)`, the one the keys stand on
-  underlined in the accent; j and k or the arrows choose; Tab goes from the question to the currency, Skip and Next;
-  Enter does what Next does; the message is lines in a `quiet` frame, Enter a new line, and Ctrl+D sends it, as
+  underlined in the accent; in a list of choices ↑ and ↓, j and k choose; in the salary's answer ↑ and ↓, j and k
+  choose the bracket and ← and →, h and l the currency, wherever the keys stand in it, a currency none chosen taken
+  first by → and last by ←; Tab goes from the question to Skip and Next; Enter does what Next does; at the window's
+  foot over the privacy line a row names the keys the question takes, each key a cap as the CommandLine names its
+  keys, what it does after it: `↑↓ (jk) bracket   ←→ (hl) currency   ↵ next` on the salary, `↑↓ (jk) choose   ↵ next`
+  on a list of choices, `↵ next` on a line typed, and on the message its send key alone (owner, 2026-12-01); the message is lines in a `quiet` frame, Enter a new line, and Ctrl+D sends it, as
   `mail(1)` ends a letter, since a terminal tells no Ctrl+Enter from Enter. Skip on the `quiet` ground, Next on the
   accent, `faint` on `quiet` while it waits. Esc closes it and drops what was written, which the form opened again
   asks afresh, while the page's Dialog, closed, keeps its answers (owner, 2026-11-29).

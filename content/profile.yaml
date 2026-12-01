@@ -187,6 +187,10 @@ projects:
           points:
             - "Each rule the agent is given for a story rests on a study of code review: Baum on grouping and order, Fregnan on attention, Di Biase on splitting a change by concern."
             - "A story spends the agent's tokens, so the button says what this one would cost and asks first."
+          clip:
+            still: story-poster.jpg
+            url: https://github.com/vrppaul/claude-review#let-the-agent-tell-the-story
+            shows: a story's cards and chapters, and a question on a chapter's reason answered under it
           links:
             - {name: Stories, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/stories.md, line: each rule of a story and the research behind it}
         - title: The agent's side is a command line

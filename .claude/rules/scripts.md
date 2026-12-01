@@ -16,4 +16,3 @@ The gates of our own, which no linter here can be told to keep, and the generato
 - A generator writes its output only when asked to, and checks it otherwise: `scripts/tokens` writes its files with `-write`, and its hook runs it bare.
 - `scripts/typst` installs Typst at the version `internal/typst` pins, its download held to the sha256 written beside it: a bump changes the version and every sum together.
 - `scripts/pages` draws the fixture site's pages as the real server answers a browser, into a folder it is given, for the page's tests (`web/tests/global-setup.ts`), which read them by the manifest it writes beside them.
-- `scripts/cut_extrabold.sh` cuts the mail's ExtraBold, by pyftsubset through `uvx`, run by hand: it has no check mode and no hook yet (`TODO.md`).

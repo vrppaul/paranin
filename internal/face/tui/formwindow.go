@@ -312,11 +312,14 @@ func (form letterForm) hintLines(laying layout) laidForm {
 		return unmarked(nil)
 	}
 	before, after := form.frame.Words.FormMailTypo.Around()
-	room := laying.width - textWidth(before) - textWidth(after)
+	// what follows the address up to its first space, the question mark, stands against it; the rest flows as words
+	closing, rest, _ := strings.Cut(after, space)
+	room := laying.width - textWidth(before) - textWidth(closing)
 	address := cutRuns([]run{plainRun(form.hint.offer, kindSuggestion)}, room)
 	shown := line{gapRun(0), plainRun(before, kindMuted)}
 	start := runsWidth(shown)
-	laid := unmarked([]line{append(append(shown, address...), plainRun(after, kindMuted))})
+	opening := append(append(shown, address...), plainRun(closing, kindMuted))
+	laid := unmarked(laying.continued(opening, textWords(rest, kindMuted), 0))
 	if form.focus == formStop(hintStop{}) {
 		laid.focus = groundRow{line: 0, columns: columnSpan{start: start, end: start + runsWidth(address)}}
 	}

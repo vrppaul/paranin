@@ -17,14 +17,18 @@ export interface Asking<Asked extends Question> {
   passed: ReadonlySet<Asked>;
 }
 
-/** What the reader has answered so far: the questions that hold an answer, those whose answer the page can tell is
- * wrong, those whose answer looks mistyped and not yet offered a correction for, and whether the salary is asked, as it
- * is of one subject alone. */
+/** What the reader has answered so far: the questions that hold an answer, and whether the salary is asked, as it is of
+ * one subject alone. */
 export interface Answers<Asked extends Question> {
   answered: ReadonlySet<Asked>;
+  salaryAsked: boolean;
+}
+
+/** The answers as a press on Next reads them, which only Next looks for: besides each answer, those the page can tell
+ * are wrong, and those that look mistyped and not yet offered a correction for. */
+export interface CheckedAnswers<Asked extends Question> extends Answers<Asked> {
   faulty: ReadonlySet<Asked>;
   mistyped: ReadonlySet<Asked>;
-  salaryAsked: boolean;
 }
 
 /** The buttons at the form's foot: whether Skip stands, as on an optional question alone; whether Next waits, as on an
@@ -90,7 +94,7 @@ export function buttonsOf<Asked extends Question>(
 export function nextOf<Asked extends Question>(
   questions: readonly Asked[],
   asking: Asking<Asked>,
-  answers: Answers<Asked>,
+  answers: CheckedAnswers<Asked>,
 ): Move<Asked> {
   if (!answers.answered.has(asking.asked)) {
     return asking.asked.required ? { kind: "refuse" } : { kind: "stay" };

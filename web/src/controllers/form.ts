@@ -24,6 +24,7 @@ import {
   skipOf,
   type Answers,
   type Asking,
+  type CheckedAnswers,
   type Buttons,
   type Move,
   type Question,
@@ -265,21 +266,19 @@ class FormAsking {
   }
 
   /** What the reader has answered, as the form's fields hold it now or as a caller read them: each question whose own
-   * field holds a value, as the letter reads it, and whether the salary is asked; none wrong or mistyped, which only a
-   * press on Next looks for (answersToCheck), and not at each key. */
+   * field holds a value, as the letter reads it, and whether the salary is asked; what is wrong or mistyped, which only
+   * a press on Next looks for (answersToCheck), is not looked for at each key. */
   private answers(filled = new FormData(this.parts.form)): Answers<DrawnQuestion> {
     const { form, questions } = this.parts;
     return {
       answered: new Set(questions.filter((question) => isAnswered(question, filled))),
-      faulty: new Set(),
-      mistyped: new Set(),
       salaryAsked: form.querySelector(SALARY_ASKED) !== null,
     };
   }
 
   /** What the reader has answered, as a press on Next reads it: besides each answer, those with a fault the page finds,
    * and those of the rest that look mistyped and have not been offered a correction for the answer they hold. */
-  private answersToCheck(): Answers<DrawnQuestion> {
+  private answersToCheck(): CheckedAnswers<DrawnQuestion> {
     const filled = new FormData(this.parts.form);
     const answers = this.answers(filled);
     const answered = [...answers.answered];

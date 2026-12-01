@@ -7,7 +7,7 @@ import {
   nextOf,
   pressesNext,
   skipOf,
-  type Answers,
+  type CheckedAnswers,
   type Asking,
   type Move,
   type Question,
@@ -31,8 +31,14 @@ function asking(asked: Named, passed: Named[] = []): Asking<Named> {
   return { asked, passed: new Set(passed) };
 }
 
-/** The answers given: the questions answered, whether the salary is asked, and the questions answered wrongly. */
-function answers(answered: Named[], salaryAsked = false, faulty: Named[] = [], mistyped: Named[] = []): Answers<Named> {
+/** The answers given, as Next reads them: the questions answered, whether the salary is asked, the questions answered
+ * wrongly and those answered as if mistyped. */
+function answers(
+  answered: Named[],
+  salaryAsked = false,
+  faulty: Named[] = [],
+  mistyped: Named[] = [],
+): CheckedAnswers<Named> {
   return { answered: new Set(answered), faulty: new Set(faulty), mistyped: new Set(mistyped), salaryAsked };
 }
 

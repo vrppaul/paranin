@@ -511,11 +511,10 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
 - A wrong answer is said when its question is passed, never while it is typed: a mail that is no address, and a salary's
   bracket with no currency, which is never preselected. The words go as soon as the reader changes the answer; the host
   still checks everything at send (owner, 2026-12-01).
-- A typo hint: on Next, a mail whose domain is one edit from a common mail domain where it is under ten letters, two
-  where it is longer, a transposition counted as one, and is on neither the common domains nor a short list of real
-  providers that are never corrected, keeps its question asked and shows under the line, `small` in `muted`, where a
-  problem stands, "Did you mean " and a button holding the whole corrected address, underlined as a Link, and "?". A
-  press on it, or Enter, puts the address in the answer and the hint goes; typing takes it away; Next again on the mail
+- A typo hint: on Next, a mail whose domain is a letter or two from a common mail domain, and is not one itself, keeps
+  its question asked and shows under the line, `small` in `muted`, where a problem stands, "Did you mean ", a button
+  holding the whole corrected address, underlined as a Link, and "? Press Next again if the email is correct." A press
+  on the address, or Enter, puts it in the answer and the hint goes; typing takes it away; Next again on the mail
   unchanged passes it as typed, so the hint never blocks, and the host never refuses a letter for it. The TUI shows the
   same line, Tab or Enter on the address taking it (owner, 2026-12-01).
 - Focus: on a line typed the rule under it turns `accent` and `underline_hover` thick, two hairlines, and on the message

@@ -137,6 +137,9 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 				name={ question.Field.Name() }
 				value={ fill.fields.ValueOf(question.Field) }
 				autocomplete={ input.autocomplete }
+				if input.pattern != noPattern {
+					pattern={ input.pattern }
+				}
 				if longest, isBounded := letter.Longest(question.Field); isBounded {
 					maxlength={ strconv.Itoa(longest) }
 				}
@@ -262,8 +265,8 @@ templ questionHint(question compose.Question) {
 }
 
 // problemWords are the words of each problem a question's answer may have, hidden but those the fill says, each marked
-// by its field and its kind, so the site's script shows them without words of its own; those of an answer missing are
-// marked too, as the ones the script shows where Next finds a required question unanswered.
+// by its field and its kind, so the site's script shows them without words of its own, as where Next finds a question
+// unanswered or its answer wrong.
 templ (writer PageWriter) problemWords(question compose.Question, fill formFill) {
 	for _, problem := range question.Problems {
 		<p
@@ -272,7 +275,6 @@ templ (writer PageWriter) problemWords(question compose.Question, fill formFill)
 			data-part={ problemPart }
 			data-field={ problem.Field().Name() }
 			data-problem={ problem.Kind().Name() }
-			data-missing?={ problem.Kind() == letter.Missing }
 			hidden?={ !slices.Contains(fill.problems, problem) }
 		>{ writer.frame.Form.Says(problem) }</p>
 	}

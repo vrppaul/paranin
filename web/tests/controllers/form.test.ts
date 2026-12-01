@@ -1,5 +1,7 @@
 // The form in the Dialog asked one question at a time, run over the résumé's first screen the server draws
 // (tests/drawn.ts), its letter posted to a stub in place of the host, which answers as the host would.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { LetterAnswer } from "../../src/domain/clientdata";
 import { startForm, type Post } from "../../src/controllers/form";
@@ -28,6 +30,7 @@ const MAIL = "mail";
 const NAME = "name";
 const ABOUT = "about";
 const SALARY = "salary";
+const CURRENCY = "currency";
 const MESSAGE = "message";
 const WRITTEN_MAIL = "jane@example.com";
 const WRITTEN_MESSAGE = "Hello";
@@ -153,7 +156,7 @@ test("a second press on Send while the letter goes posts it once", () => {
 test("Next on a required question unanswered says it is missing and asks it still", () => {
   started(SENT_STATUS, {});
   found(NEXT).click();
-  const missing = found(`${PROBLEM}[data-field="${MAIL}"][data-missing]`);
+  const missing = found(`${PROBLEM}[data-field="${MAIL}"][data-problem="missing"]`);
   expect({ asked: asked(), said: !missing.hidden }).toEqual({ asked: MAIL, said: true });
 });
 
@@ -179,6 +182,77 @@ test("Enter on a line does what Next does", () => {
   type(MAIL, WRITTEN_MAIL);
   press(MAIL, { key: "Enter" });
   expect(asked()).toBe(NAME);
+});
+
+test("Enter on an optional question unanswered skips it, where a press on Next waits on it", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  found(NEXT).click();
+  const afterNext = asked();
+  press(NAME, { key: "Enter" });
+  expect({ afterNext, afterEnter: asked() }).toEqual({ afterNext: NAME, afterEnter: ABOUT });
+});
+
+test("Next on a mail that is none says so and asks it still, the words going as the reader types", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, "jane");
+  found(NEXT).click();
+  const malformed = found(`${PROBLEM}[data-field="${MAIL}"][data-problem="malformed"]`);
+  const said = { asked: asked(), said: !malformed.hidden };
+  type(MAIL, "jane@");
+  expect({ said, afterTyping: !malformed.hidden }).toEqual({ said: { asked: MAIL, said: true }, afterTyping: false });
+});
+
+/** An address of the letter's fixture, and whether the page's pattern lets it through: a Unicode space does pass it,
+ * which the server refuses at send. */
+interface MailCase {
+  address: string;
+  patternMatches: boolean;
+}
+
+const MAIL_CASES = JSON.parse(
+  readFileSync(join(import.meta.dirname, "../../../internal/letter/testdata/mails.json"), "utf8"),
+) as MailCase[];
+
+test.each(MAIL_CASES)("the mail's pattern takes $address: $patternMatches", ({ address, patternMatches }) => {
+  started(SENT_STATUS, {});
+  type(MAIL, address);
+  expect(!(inputOf(MAIL) as HTMLInputElement).validity.patternMismatch).toBe(patternMatches);
+});
+
+/** Asks the salary: the mail answered, the name skipped, and the subject the salary is asked of chosen. */
+function askSalary(): void {
+  type(MAIL, WRITTEN_MAIL);
+  found(NEXT).click();
+  found(SKIP).click();
+  found(SALARY_SUBJECT).click();
+  found(NEXT).click();
+}
+
+test("Next on a salary's bracket with no currency says to choose one and asks it still", () => {
+  started(SENT_STATUS, {});
+  askSalary();
+  found(`${FORM} [name="${SALARY}"]`).click();
+  found(NEXT).click();
+  const missing = found(`${PROBLEM}[data-field="${CURRENCY}"][data-problem="missing"]`);
+  const said = { asked: asked(), said: !missing.hidden };
+  found(`${FORM} [name="${CURRENCY}"]`).click();
+  expect({ said, afterChoosing: !missing.hidden }).toEqual({
+    said: { asked: SALARY, said: true },
+    afterChoosing: false,
+  });
+});
+
+test("a currency chosen with no bracket is no answer: Enter skips the salary and forgets the currency", () => {
+  started(SENT_STATUS, {});
+  askSalary();
+  found(`${FORM} [name="${CURRENCY}"]`).click();
+  press(CURRENCY, { key: "Enter" });
+  expect({ asked: asked(), currency: document.querySelector(`${FORM} [name="${CURRENCY}"]:checked`) }).toEqual({
+    asked: MESSAGE,
+    currency: null,
+  });
 });
 
 test.each([

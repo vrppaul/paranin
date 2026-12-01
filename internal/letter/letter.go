@@ -143,25 +143,17 @@ const (
 	NotAChoice
 )
 
-// The names of the kinds of problem, as a face marks the words of each for its script to find
-const (
-	missingName    = "missing"
-	malformedName  = "malformed"
-	tooLongName    = "too-long"
-	notAChoiceName = "not-a-choice"
-)
-
 // Name is the kind's name, which a face marks the words of a problem of the kind by.
 func (kind ProblemKind) Name() string {
 	switch kind {
 	case Missing:
-		return missingName
+		return string(ProblemKindNameMissing)
 	case Malformed:
-		return malformedName
+		return string(ProblemKindNameMalformed)
 	case TooLong:
-		return tooLongName
+		return string(ProblemKindNameTooLong)
 	case NotAChoice:
-		return notAChoiceName
+		return string(ProblemKindNameNotAChoice)
 	}
 	return ""
 }

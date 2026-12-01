@@ -503,8 +503,15 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
   Skip, quiet, on an optional question alone; Next, the primary, which on an optional question waits, its words
   `faint` with no fill, until it is answered, so the two never do one thing; on the last question Next is Send (owner,
   2026-11-28).
-- Keys: Enter does what Next does, Ctrl+Enter in the message; Skip has no key. Under the message, on a screen with
-  keys, `ctrl ↵ send` as the CommandLine names its keys.
+- Keys: Enter does what Next does, Ctrl+Enter in the message; Skip has no key, but Enter on an optional question
+  unanswered skips it, as Skip does, where the Next button itself still waits (owner, 2026-12-01). Under the message, on
+  a screen with keys, `ctrl ↵ send` as the CommandLine names its keys.
+- A wrong answer is said when its question is passed, never while it is typed: a mail that is no address, and a salary's
+  bracket with no currency, which is never preselected. The words go as soon as the reader changes the answer; the host
+  still checks everything at send (owner, 2026-12-01).
+- Focus: on a line typed the rule under it turns `accent` and `underline_hover` thick, two hairlines, and on the message
+  its frame turns `accent`, two hairlines thick; no ring, and nothing below moves. Radio, Checkbox and the buttons keep
+  their ring (owner, 2026-12-01).
 - Without the script every question stands at once over one Send, a line typed shown by a `quiet` rule under it,
   `error` where it is wrong; the salary still shows only once `A role` is chosen.
 - Sent: every question as its line, then FormStates' Sent, and Close.

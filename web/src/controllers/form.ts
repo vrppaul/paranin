@@ -28,6 +28,7 @@ import {
   type Move,
   type Question,
 } from "../domain/form";
+import { ProblemKindNameMalformed, ProblemKindNameMissing } from "../domain/problemkinds";
 import { WRITE_DIALOG } from "./writedialog";
 
 // The parts as the server draws them: the Dialog's form; each question and the line it leaves, that line's marks of
@@ -41,7 +42,6 @@ const SKIPPED_MARK = '[data-part="skipped-mark"]';
 const ANSWER = '[data-part="answer"]';
 const SKIPPED_WORD = '[data-part="skipped-word"]';
 const PROBLEM = '[data-part="problem"]';
-const MISSING = '[data-part="problem"][data-missing]';
 const NOT_SENT = '[data-part="not-sent"]';
 const NOT_SENT_OTHERWISE = '[data-part="not-sent"][data-otherwise]';
 const FOOT = '[data-part="write-foot"]';
@@ -85,10 +85,11 @@ const REFUSED_STATUS = 422;
 export type Post = (address: string, init: RequestInit) => Promise<Response>;
 
 /** A question of the form as the page draws it: how it is answered and whether it must be, what asks it and the line
- * it leaves, and the names of the fields it answers. */
+ * it leaves, the field that answers it, and the names of all the fields it answers, that one among them. */
 interface DrawnQuestion extends Question {
   element: HTMLElement;
   line: HTMLElement;
+  field: string;
   fields: readonly string[];
 }
 
@@ -166,7 +167,14 @@ function questionOf(form: HTMLFormElement, element: HTMLElement): DrawnQuestion 
     return undefined;
   }
   const fields = [...element.querySelectorAll<HTMLInputElement>(ANSWERING)].map((input) => input.name);
-  return { kind, required: Object.hasOwn(element.dataset, "required"), element, line, fields: [...new Set(fields)] };
+  return {
+    kind,
+    required: Object.hasOwn(element.dataset, "required"),
+    element,
+    line,
+    field: element.dataset["field"] ?? "",
+    fields: [...new Set(fields)],
+  };
 }
 
 /** Whether a kind the page marks a question with is one the form knows. */
@@ -220,12 +228,18 @@ class FormAsking {
     this.move(nextOf(this.parts.questions, this.asking, this.answers()));
   }
 
-  /** What the reader has answered, as the form's fields hold it now or as a caller read them: each question whose every
-   * field holds a value, and whether the salary is asked. */
+  /** What the reader has answered, as the form's fields hold it now or as a caller read them: each question whose own
+   * field holds a value, as the letter reads it, those of them with a fault the page finds, and whether the salary is
+   * asked. */
   private answers(filled = new FormData(this.parts.form)): Answers<DrawnQuestion> {
     const { form, questions } = this.parts;
-    const answered = questions.filter((question) => question.fields.every((field) => textOf(filled, field) !== ""));
-    return { answered: new Set(answered), salaryAsked: form.querySelector(SALARY_ASKED) !== null };
+    const answered = questions.filter((question) => isAnswered(question, filled));
+    const faulty = answered.filter((question) => faultsOf(question, filled).length > 0);
+    return {
+      answered: new Set(answered),
+      faulty: new Set(faulty),
+      salaryAsked: form.querySelector(SALARY_ASKED) !== null,
+    };
   }
 
   /** Draws the form as its state says: while it asks or sends, the question asked alone, each line that stands, and the
@@ -264,7 +278,10 @@ class FormAsking {
       case "stay":
         return;
       case "refuse":
-        showProblems(this.parts.form, [...this.asking.asked.element.querySelectorAll<HTMLElement>(MISSING)]);
+        showProblems(
+          this.parts.form,
+          wordsOf(this.parts.form, refusalsOf(this.asking.asked, new FormData(this.parts.form))),
+        );
         focusAnswer(this.asking.asked);
         return;
       case "send":
@@ -294,8 +311,9 @@ class FormAsking {
     this.move(skipOf(this.parts.questions, this.asking, this.answers()));
   }
 
-  /** Enter does what Next does, Ctrl+Enter in the message, whose Enter starts a new line; but not the Enter that ends
-   * a word an input method composes, which is the method's, as the browser says, or WebKit by its key code. */
+  /** Enter does what Next does, Ctrl+Enter in the message, whose Enter starts a new line; but on an optional question
+   * unanswered what Skip does, where the Next button, pressed itself, waits; and not the Enter that ends a word an
+   * input method composes, which is the method's, as the browser says, or WebKit by its key code. */
   private pressed(event: KeyboardEvent): void {
     const question = this.parts.questions.find(
       (candidate) => event.target instanceof Node && candidate.element.contains(event.target),
@@ -307,7 +325,12 @@ class FormAsking {
       return;
     }
     event.preventDefault();
-    this.move(nextOf(this.parts.questions, this.asking, this.answers()));
+    const answers = this.answers();
+    if (buttonsOf(this.parts.questions, this.asking, answers).waits) {
+      this.skipped();
+      return;
+    }
+    this.move(nextOf(this.parts.questions, this.asking, answers));
   }
 
   /** An answer changed: what was wrong with its field is said no more, and the form is drawn again with it. The
@@ -370,11 +393,7 @@ class FormAsking {
   /** Refused: the words of each problem stand under its question, and the first question refused is asked again. */
   private refused(problems: readonly Problem[]): void {
     const { form, questions } = this.parts;
-    const shown = problems.flatMap((problem) => [
-      ...form.querySelectorAll<HTMLElement>(
-        `${PROBLEM}[data-field="${problem.field}"][data-problem="${problem.kind}"]`,
-      ),
-    ]);
+    const shown = wordsOf(form, problems);
     showProblems(form, shown);
     const first = questions.find((question) => shown.some((words) => question.element.contains(words)));
     if (first === undefined) {
@@ -460,6 +479,42 @@ function bodyOf(form: HTMLFormElement): URLSearchParams {
 function textOf(filled: FormData, field: string): string {
   const value = filled.get(field);
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** Whether a question is answered, as the letter reads it: the field that answers it holds a value, which a salary's
+ * bracket alone does, a currency chosen with none being no answer. */
+function isAnswered(question: DrawnQuestion, filled: FormData): boolean {
+  return textOf(filled, question.field) !== "";
+}
+
+/** What the page finds wrong with a question answered: a line that is no form the pattern its input carries takes, and
+ * a field of the question empty where its first holds an answer, as a currency with a bracket chosen. */
+function faultsOf(question: DrawnQuestion, filled: FormData): Problem[] {
+  const faults: Problem[] = [];
+  for (const input of question.element.querySelectorAll<HTMLInputElement>(ANSWERING)) {
+    if (input.validity.patternMismatch) {
+      faults.push({ field: input.name, kind: ProblemKindNameMalformed });
+    }
+  }
+  if (isAnswered(question, filled)) {
+    const empty = question.fields.filter((field) => textOf(filled, field) === "");
+    faults.push(...empty.map((field) => ({ field, kind: ProblemKindNameMissing })));
+  }
+  return faults;
+}
+
+/** Why a question asked cannot be passed: its answer missing where there is none, else what the page finds wrong. */
+function refusalsOf(question: DrawnQuestion, filled: FormData): Problem[] {
+  return isAnswered(question, filled)
+    ? faultsOf(question, filled)
+    : [{ field: question.field, kind: ProblemKindNameMissing }];
+}
+
+/** The words the form draws for problems, each by its field and its kind. */
+function wordsOf(form: HTMLFormElement, problems: readonly Problem[]): HTMLElement[] {
+  return problems.flatMap((problem) => [
+    ...form.querySelectorAll<HTMLElement>(`${PROBLEM}[data-field="${problem.field}"][data-problem="${problem.kind}"]`),
+  ]);
 }
 
 /** Shows a question's line, ✓ and its answer or – and skipped where it holds none, or hides it. */

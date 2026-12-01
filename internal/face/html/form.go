@@ -107,10 +107,13 @@ func (writer PageWriter) answerOf(question compose.Question, fill formFill, focu
 	return templ.NopComponent
 }
 
-// An input of a line typed, as a browser offers to fill it: its type, and what the browser fills it with
+// An input of a line typed, as a browser offers to fill it: its type, what the browser fills it with, and the pattern
+// its text is written by, none where the letter holds the field to none, which the site's script checks as the letter
+// does (letter.MailPattern)
 type lineInput struct {
 	kind         string
 	autocomplete string
+	pattern      string
 }
 
 // The kinds of a line typed and what a browser fills each with (HTML, autofill): a mail and a name, as the browser
@@ -121,18 +124,19 @@ const (
 	mailAutocomplete = "email"
 	nameAutocomplete = "name"
 	noAutocomplete   = "off"
+	noPattern        = ""
 )
 
 // lineInputOf is the input that asks a field on a line, as a browser offers to fill it.
 func lineInputOf(field letter.Field) lineInput {
 	switch field {
 	case letter.FieldMail:
-		return lineInput{kind: mailInputKind, autocomplete: mailAutocomplete}
+		return lineInput{kind: mailInputKind, autocomplete: mailAutocomplete, pattern: letter.MailPattern}
 	case letter.FieldName:
-		return lineInput{kind: textInputKind, autocomplete: nameAutocomplete}
+		return lineInput{kind: textInputKind, autocomplete: nameAutocomplete, pattern: noPattern}
 	case letter.FieldAbout, letter.FieldSalary, letter.FieldCurrency, letter.FieldMessage:
 	}
-	return lineInput{kind: textInputKind, autocomplete: noAutocomplete}
+	return lineInput{kind: textInputKind, autocomplete: noAutocomplete, pattern: noPattern}
 }
 
 // fieldID is the id of the input that asks a field, which its question's label names.

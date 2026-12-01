@@ -30,6 +30,7 @@ const (
 	hiddenPartAttribute = "hidden"
 	reasonAttribute     = "data-reason"
 	maxLengthAttribute  = "maxlength"
+	patternAttribute    = "pattern"
 )
 
 // What a form sends a letter by, and what aria-invalid says of a field refused
@@ -135,6 +136,24 @@ func TestTheFormBoundsEachFieldAsTheLetterDoes(test *testing.T) {
 			wantBounds := map[bool][]string{true: want, false: slices.Repeat([]string{""}, len(want))}[isBounded]
 			if !slices.Equal(bounds, wantBounds) {
 				test.Errorf("the form bounds %q to %q, want %q", field.Name(), bounds, wantBounds)
+			}
+		})
+	}
+}
+
+// The form holds the mail to the pattern the letter holds it to, so the site's script finds a wrong address as the host
+// would; no other field has one.
+func TestTheFormWritesTheMailPatternOfTheLetter(test *testing.T) {
+	form := soleElement(test, elementsNamed(parsedPage(test, contactPageOf(test).For(FormAsked{})), formTag), formTag)
+	for _, field := range letter.All() {
+		test.Run(field.Name(), func(test *testing.T) {
+			patterns := attributesOf(fieldsNamed(form, field.Name()), patternAttribute)
+			want := slices.Repeat([]string{""}, len(patterns))
+			if field == letter.FieldMail {
+				want = []string{letter.MailPattern}
+			}
+			if !slices.Equal(patterns, want) {
+				test.Errorf("the form writes the patterns %q for %q, want %q", patterns, field.Name(), want)
 			}
 		})
 	}

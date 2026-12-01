@@ -156,13 +156,16 @@ func (form letterForm) askingKey(key tea.KeyPressMsg, messageRows []textRow) (le
 }
 
 // entered is the form after Enter: on a line its question asked again; in the message a new line at the caret; on
-// Skip what Skip does; anywhere else what Next does.
+// Skip what Skip does; on Next what Next does, which waits on an optional question unanswered; in an answer what Next
+// does, but skipping an optional question unanswered.
 func (form letterForm) entered() (letterForm, formOutcome) {
 	switch stop := form.focus.(type) {
 	case lineStop:
 		return form.asking(stop.field), formChanged
 	case skipStop:
 		return form.skipped()
+	case nextStop:
+		return form.next()
 	case answerStop:
 		if form.typesMessage() {
 			if broken, whole := form.inserted(lineEnd); whole {
@@ -170,7 +173,7 @@ func (form letterForm) entered() (letterForm, formOutcome) {
 			}
 			return form, formKept
 		}
-	case currencyStop, nextStop:
+	case currencyStop:
 	}
 	return form.enteredOnQuestion()
 }
@@ -191,8 +194,8 @@ func (form letterForm) next() (letterForm, formOutcome) {
 	return form.passedOn()
 }
 
-// enteredOnQuestion is Enter's on the answer or on Next: what Next does, but on an optional question unanswered
-// what Skip does, since the key has no button to wait on (DESIGN.md, Form).
+// enteredOnQuestion is Enter's in the answer: what Next does, but on an optional question unanswered what Skip does,
+// since a key in the answer has no button to wait on (DESIGN.md, Form).
 func (form letterForm) enteredOnQuestion() (letterForm, formOutcome) {
 	if form.waits() {
 		return form.skipped()

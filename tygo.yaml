@@ -7,3 +7,10 @@ packages:
     # tygo hangs a union's comment on its values and theirs on the union, so it keeps none: each is read in the Go
     preserve_comments: none
     enum_style: union
+  # the names of the kinds of problem, which letter holds once for the face's markup and the script
+  - path: github.com/vrppaul/paranin/internal/letter
+    output_path: web/src/domain/problemkinds.ts
+    include_files:
+      - kindnames.go
+    preserve_comments: none
+    enum_style: union

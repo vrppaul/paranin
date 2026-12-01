@@ -59,7 +59,7 @@ legend.question-ask {
 
 /* a line typed after ›, in the accent, as a terminal's prompt reads it, a finger's height, a quiet rule under it that
  * shows where it is, in the text's colour under the pointer as a field's border is (DESIGN.md, States), the error's
- * where it is wrong; the keyboard's ring goes round the line, as the input has no frame of its own */
+ * where it is wrong, the accent and thicker while the keyboard is in it, as the input has no frame of its own */
 .question-line {
   display: flex;
   gap: var(--cell);
@@ -77,8 +77,12 @@ legend.question-ask {
   border-bottom-color: var(--error);
 }
 
+/* the focus turns the rule the accent and two hairlines thick, the second a shadow, so nothing below moves; the
+ * outline is clear, which a browser in forced colours draws in the system's colour, where it draws no shadow */
 .question-line:has(:focus-visible) {
-  outline: var(--focus-width) solid var(--label);
+  border-bottom-color: var(--accent);
+  box-shadow: 0 var(--hairline) 0 var(--accent);
+  outline: var(--focus-width) solid transparent;
   outline-offset: var(--focus-width);
 }
 
@@ -123,6 +127,14 @@ legend.question-ask {
 
 .question-box[aria-invalid="true"] {
   border-color: var(--error);
+}
+
+/* the focus turns the frame the accent and two hairlines thick, the second a shadow inside it, so nothing moves; the
+ * outline is clear, as the line's, which forced colours draw */
+.question-box:focus-visible {
+  outline: var(--focus-width) solid transparent;
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 var(--hairline) var(--accent);
 }
 
 /* a choice among a few, one a row */

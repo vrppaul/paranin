@@ -157,8 +157,8 @@ func TestNextOnAnEmptyRequiredQuestionSaysTheAnswerIsMissing(test *testing.T) {
 	}
 }
 
-// Skip and Enter pass an optional question unanswered; on a required one there is no Skip, and Tab and Enter press
-// Next, which refuses it.
+// Skip and Enter in the answer pass an optional question unanswered, where Enter on the Next button waits; on a
+// required one there is no Skip, and Tab and Enter press Next, which refuses it.
 func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -168,6 +168,7 @@ func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {
 	}{
 		{name: "Tab and Enter on the mail unanswered", written: "", keys: []string{"tab", "enter"}, asking: letter.FieldMail},
 		{name: "Enter on the name unanswered", written: writtenMail, keys: []string{"enter", "enter"}, asking: letter.FieldAbout},
+		{name: "Enter on the Next button of the name unanswered", written: writtenMail, keys: []string{"enter", "tab", "tab", "enter"}, asking: letter.FieldName},
 		{name: "Skip on the name", written: writtenMail, keys: []string{"enter", "tab", "enter"}, asking: letter.FieldAbout},
 	}
 	for _, testCase := range cases {

@@ -29,6 +29,24 @@ const (
 	domainDot = "."
 )
 
+// The characters the mail pattern refuses anywhere in an address, written as \x escapes, which a browser's pattern
+// attribute reads as the code point: the controls and the space, which are ASCII alone.
+const (
+	mailRefused = `\x00-\x20\x7f`
+	// mailCharacter is one character a mailbox or a domain may hold
+	mailCharacter = `[^@` + mailRefused + `]`
+	// domainLetter is one that is no dot, so a domain's dot has one on each side
+	domainLetter = `[^.@` + mailRefused + `]`
+)
+
+// MailPattern is what a plausible mail address is written like, for a browser's pattern attribute: one mailbox before
+// one sign, then a domain with a dot that has a character other than a dot somewhere before it and after it, dots round
+// the domain allowed, and no ASCII white space or control anywhere. A browser may let through an address with a
+// Unicode space or a character that breaks a line, which the pattern does not name; the server refuses it at send,
+// as the check of an address does (isPlausibleMail), which the page's pattern and the Go check agree with on every
+// address of testdata/mails.json. The pattern is not anchored: the attribute anchors it itself.
+const MailPattern = mailCharacter + `+@\.*` + domainLetter + mailCharacter + `*\.` + mailCharacter + `*` + domainLetter + `\.*`
+
 // What a text that is no UTF-8 is read as, each of its stray bytes
 const strayByte = string(utf8.RuneError)
 
@@ -467,29 +485,8 @@ func (letter *Letter) UnmarshalJSON(encoded []byte) error {
 // Read is the letter of the fields a face hands over, each trimmed, held to what the offer holds it to: its refusal
 // for what is wrong with it, and whether anything is. A host hands an inbox a letter only where nothing is.
 func Read(fields Fields, offer Offer) (Letter, Refused, bool) {
-	problems := Problems{}
 	fields = cleanedFields(fields)
-	var salary *Salary
-	for _, field := range All() {
-		if missing, required := MissingOf(field); required && fields.ValueOf(field) == "" {
-			problems.add(missing)
-			continue
-		}
-		switch field {
-		case FieldMail:
-			problems.checkMail(fields.Mail)
-		case FieldName:
-			problems.checkName(fields.Name)
-		case FieldAbout:
-			problems.checkAbout(fields.About, offer.About)
-		case FieldSalary:
-			salary = problems.salaryOf(fields.Salary, fields.Currency, fields.About, offer)
-		case FieldMessage:
-			problems.checkMessage(fields.Message)
-		case FieldCurrency:
-			// checked with the salary, which it belongs to
-		}
-	}
+	problems, salary := checkFields(fields, All(), offer)
 	letter := Letter{facts: facts{
 		Source: fields.Source, Mail: fields.Mail, Name: fields.Name, About: fields.About, Salary: salary,
 		Message: fields.Message,
@@ -500,6 +497,51 @@ func Read(fields Fields, offer Offer) (Letter, Refused, bool) {
 		return letter, nothingRefused, false
 	}
 	return letter, Refused{First: problems[0], Others: problems[1:]}, true
+}
+
+// CheckAnswer is what is wrong with the fields of the questions asked, in the order asked, none where they read: the
+// check Read makes of each field, made when a face's reader passes a question rather than when the letter is sent. The
+// salary's question is asked as FieldSalary, which holds the currency it belongs to.
+func CheckAnswer(fields Fields, asked []Field, offer Offer) Problems {
+	problems, _ := checkFields(cleanedFields(fields), asked, offer)
+	return problems
+}
+
+// checkFields is what is wrong with the asked fields of cleaned fields, and the salary they ask for where FieldSalary
+// is asked and reads.
+func checkFields(fields Fields, asked []Field, offer Offer) (Problems, *Salary) {
+	problems := Problems{}
+	var salary *Salary
+	for _, field := range asked {
+		if field == FieldSalary {
+			var salaryProblems Problems
+			salary, salaryProblems = salaryOf(fields, offer)
+			problems = append(problems, salaryProblems...)
+			continue
+		}
+		problems.check(fields, field, offer)
+	}
+	return problems, salary
+}
+
+// check adds what is wrong with one field of cleaned fields but the salary, which salaryOf reads with its currency.
+func (problems *Problems) check(fields Fields, field Field, offer Offer) {
+	if missing, required := MissingOf(field); required && fields.ValueOf(field) == "" {
+		problems.add(missing)
+		return
+	}
+	switch field {
+	case FieldMail:
+		problems.checkMail(fields.Mail)
+	case FieldName:
+		problems.checkName(fields.Name)
+	case FieldAbout:
+		problems.checkAbout(fields.About, offer.About)
+	case FieldMessage:
+		problems.checkMessage(fields.Message)
+	case FieldSalary, FieldCurrency:
+		// read with the salary, which the currency belongs to
+	}
 }
 
 // ValueOf is what a face handed over for a field, which a face's form shows again where the letter is refused.
@@ -562,9 +604,8 @@ func (problems *Problems) add(problem Problem) {
 	*problems = append(*problems, problem)
 }
 
-// checkMail holds a mail address to one a reply could plausibly reach: one sign, a mailbox before it, a domain of
-// two labels or more after it, and no space nor a character a reader acts on anywhere. net/mail's ParseAddress would
-// take a display name and comments, which a reply has no use for. An empty one is Read's to find missing.
+// checkMail holds a mail address to one a reply could plausibly reach. net/mail's ParseAddress would take a display
+// name and comments, which a reply has no use for. An empty one is Read's to find missing.
 func (problems *Problems) checkMail(address string) {
 	switch {
 	case address == "":
@@ -576,6 +617,10 @@ func (problems *Problems) checkMail(address string) {
 	}
 }
 
+// isPlausibleMail is whether an address is written as MailPattern says and holds no white space nor a character a
+// reader acts on or breaks a line at, anywhere. It is code, not the pattern compiled, which would be worked out again
+// by each Read and each Next, and it states the Unicode rule by unicode.IsSpace and content.BreaksLine, where a
+// pattern would list the characters.
 func isPlausibleMail(address string) bool {
 	mailbox, domain, _ := strings.Cut(address, mailSign)
 	return strings.Count(address, mailSign) == 1 && mailbox != "" &&
@@ -620,17 +665,19 @@ func refusedInMessage(character rune) bool {
 }
 
 // salaryOf is the salary a letter asks for, none where it has a problem or the letter is about anything else, whose
-// salary the form hides: it is passed over, not refused, or a reader would be refused in a field they cannot see.
-func (problems *Problems) salaryOf(low, currency, about string, offer Offer) *Salary {
-	if low == "" || about != offer.SalaryAbout {
-		return nil
+// salary the form hides: it is passed over, not refused, or a reader would be refused in a field they cannot see. Its
+// problems come with it: of the bracket, and of the currency a bracket chosen needs.
+func salaryOf(fields Fields, offer Offer) (*Salary, Problems) {
+	problems := Problems{}
+	if fields.Salary == "" || fields.About != offer.SalaryAbout {
+		return nil, problems
 	}
-	bracket, isKnown := problems.bracketOf(low, offer.Brackets)
-	isOffered := problems.checkCurrency(currency, offer.Currencies)
+	bracket, isKnown := problems.bracketOf(fields.Salary, offer.Brackets)
+	isOffered := problems.checkCurrency(fields.Currency, offer.Currencies)
 	if !isKnown || !isOffered {
-		return nil
+		return nil, problems
 	}
-	return &Salary{Low: bracket.Low, High: bracket.High, Currency: currency, Period: offer.Period}
+	return &Salary{Low: bracket.Low, High: bracket.High, Currency: fields.Currency, Period: offer.Period}, problems
 }
 
 // bracketOf is the bracket whose low end is written, and whether there is one.

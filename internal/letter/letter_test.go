@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"os"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/fixtures"
@@ -306,4 +308,92 @@ func TestTheSalaryStepsEvenlyFromItsMinimumAndOpensPastItsSoftMaximum(test *test
 			}
 		})
 	}
+}
+
+// mailCase is an address of the shared fixture, whether a reply could plausibly reach it, as the server holds it, and
+// whether the page's pattern lets it through, which a Unicode space or a character that breaks a line passes and the
+// server refuses at send.
+type mailCase struct {
+	Address        string `json:"address"`
+	Plausible      bool   `json:"plausible"`
+	PatternMatches bool   `json:"patternMatches"`
+}
+
+// A mail address is held to the rule the page's script checks the same fixture by: the check of the letter finds what
+// the fixture says is plausible, and the pattern the page carries matches what it says the pattern matches.
+func TestAMailAddressIsHeldToTheMailRuleAndItsPattern(test *testing.T) {
+	raw, err := os.ReadFile("testdata/mails.json")
+	if err != nil {
+		test.Fatalf("read the mail fixture: %v", err)
+	}
+	var cases []mailCase
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		test.Fatalf("parse the mail fixture: %v", err)
+	}
+	offer, pattern := offerOf(test), regexp.MustCompile(`^(?:`+MailPattern+`)$`)
+	for _, testCase := range cases {
+		test.Run(testCase.Address, func(test *testing.T) {
+			problems := CheckAnswer(Fields{Mail: testCase.Address}, []Field{FieldMail}, offer)
+			if got := len(problems) == 0; got != testCase.Plausible {
+				test.Errorf("CheckAnswer of the mail %q finds %v, want it plausible: %t", testCase.Address, problems, testCase.Plausible)
+			}
+			if got := pattern.MatchString(testCase.Address); got != testCase.PatternMatches {
+				test.Errorf("the pattern matches the mail %q: %t, want %t", testCase.Address, got, testCase.PatternMatches)
+			}
+		})
+	}
+}
+
+// Only the questions asked are checked, each by the rule Read holds the field to.
+func TestOnlyTheQuestionsAskedAreChecked(test *testing.T) {
+	cases := []struct {
+		name   string
+		change func(fields *Fields)
+		asked  []Field
+		want   Problems
+	}{
+		{name: "a wrong mail, the name asked", change: func(fields *Fields) { fields.Mail = "jane" }, asked: []Field{FieldName}, want: Problems{}},
+		{name: "a wrong mail, the mail asked", change: func(fields *Fields) { fields.Mail = "jane" }, asked: []Field{FieldMail}, want: Problems{MailMalformed}},
+		{name: "an empty message, the message asked", change: func(fields *Fields) { fields.Message = "" }, asked: []Field{FieldMessage}, want: Problems{MessageMissing}},
+		{name: "a bracket with no currency", change: func(fields *Fields) { fields.Currency = "" }, asked: []Field{FieldSalary}, want: Problems{CurrencyMissing}},
+		{name: "no bracket, a currency chosen", change: func(fields *Fields) { fields.Salary = "" }, asked: []Field{FieldSalary}, want: Problems{}},
+		{name: "two wrong answers, in the order asked", change: func(fields *Fields) { fields.Name, fields.About = strings.Repeat("j", 101), "a job" }, asked: []Field{FieldName, FieldAbout}, want: Problems{NameTooLong, AboutNotAChoice}},
+	}
+	offer := offerOf(test)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			fields := fieldsOfARole()
+			testCase.change(&fields)
+			if got := CheckAnswer(fields, testCase.asked, offer); !slices.Equal(got, testCase.want) {
+				test.Errorf("CheckAnswer(%+v, %v) = %v, want %v", fields, testCase.asked, got, testCase.want)
+			}
+		})
+	}
+}
+
+// The mail pattern refuses a character in a mailbox exactly where it is white space, one a reader acts on or breaks a
+// line at, or the sign between mailbox and domain.
+func TestTheMailCheckRefusesEveryCharacterAMailMayNotHold(test *testing.T) {
+	offer := offerOf(test)
+	for _, characters := range []runeRange{{first: 0, last: lastBeforeSurrogates}, {first: firstAfterSurrogates, last: unicode.MaxRune}} {
+		for character := characters.first; character <= characters.last; character++ {
+			address := "a" + string(character) + "@b.c"
+			wantRefused := unicode.IsSpace(character) || content.BreaksLine(character) || character == '@'
+			if refused := len(CheckAnswer(Fields{Mail: address}, []Field{FieldMail}, offer)) > 0; refused != wantRefused {
+				test.Errorf("the check refuses the mail %q: %t, want %t (U+%04X)", address, refused, wantRefused, character)
+			}
+		}
+	}
+}
+
+// The code points either side of the surrogates, which no text holds, as a range of them
+const (
+	lastBeforeSurrogates = 0xd7ff
+	firstAfterSurrogates = 0xe000
+)
+
+// runeRange is the code points from the first to the last, both held.
+type runeRange struct {
+	first rune
+	last  rune
 }

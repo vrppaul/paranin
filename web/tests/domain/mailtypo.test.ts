@@ -6,10 +6,12 @@ import { expect, test } from "vitest";
 import { suggestionOf } from "../../src/domain/mailtypo";
 import { drawnPage } from "../drawn";
 
-/** An address of the shared fixture, and the address a reader may have meant by it, empty where none. */
+/** An address of the shared fixture, and the address a reader may have meant by it, empty where none; and, for an
+ * address of a domain never corrected, the address the rule offers without that list. */
 interface TypoCase {
   address: string;
   suggestion: string;
+  withoutTheList?: string;
 }
 
 const TYPO_CASES = JSON.parse(
@@ -32,3 +34,12 @@ test.each(TYPO_CASES)("the mail $address is offered '$suggestion'", ({ address, 
   const { common, neverCorrected } = drawnDomains();
   expect(suggestionOf(address, common, neverCorrected) ?? "").toBe(suggestion);
 });
+
+test.each(drawnDomains().neverCorrected)(
+  "the domain %s, never corrected, is one the rule would otherwise correct, as the fixture says",
+  (domain) => {
+    const address = `jane@${domain}`;
+    const found = TYPO_CASES.find((typoCase) => typoCase.address === address);
+    expect(suggestionOf(address, drawnDomains().common, []) ?? "").toBe(found?.withoutTheList);
+  },
+);

@@ -31,13 +31,12 @@ func CommonMailDomains() []string {
 	}
 }
 
-// NeverCorrectedMailDomains are real mail providers a few edits from a common domain, which a reader who writes one
-// means: a typed domain on this list is never offered a correction. Like the common domains, the list reaches the
-// page's script in the page's markup.
+// NeverCorrectedMailDomains are real mail providers within reach of the rule of a common domain, which a reader who
+// writes one means: a typed domain on this list is never offered a correction. Each is one the rule would otherwise
+// correct, which a test holds. Like the common domains, the list reaches the page's script in the page's markup.
 func NeverCorrectedMailDomains() []string {
 	return []string{
-		"mail.com", "ymail.com", "gmx.net", "gmx.at", "gmx.ch", "msn.com", "mac.com", "qq.com", "hey.com", "live.ca",
-		"yahoo.ca", "yahoo.co.uk", "aol.com", "zoho.com", "fastmail.com", "pm.me",
+		"mail.com", "ymail.com", "email.com", "protonmail.ch", "hotmail.ca", "outlook.cz", "centrum.sk",
 	}
 }
 
@@ -71,17 +70,24 @@ func suggestedMail(address string) (string, bool) {
 	if slices.Contains(common, domain) || slices.Contains(NeverCorrectedMailDomains(), domain) {
 		return "", false
 	}
+	nearest, isTypo := nearestCommonDomain(domain)
+	if !isTypo {
+		return "", false
+	}
+	return mailbox + mailSign + nearest, true
+}
+
+// nearestCommonDomain is the common domain a typed domain is within mostEditsIn of, the nearest, the first listed where
+// two are as near, and whether there is one; the lists of domains that are right as typed are not looked at.
+func nearestCommonDomain(domain string) (string, bool) {
 	most := mostEditsIn(domain)
 	nearest, nearestEdits := "", most+1
-	for _, candidate := range common {
+	for _, candidate := range CommonMailDomains() {
 		if edits := editsBetween([]rune(domain), []rune(candidate)); edits < nearestEdits {
 			nearest, nearestEdits = candidate, edits
 		}
 	}
-	if nearestEdits > most {
-		return "", false
-	}
-	return mailbox + mailSign + nearest, true
+	return nearest, nearestEdits <= most
 }
 
 // editsBetween is the number of edits that turn one text into another, a letter dropped, added or changed, or two

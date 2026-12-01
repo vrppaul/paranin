@@ -344,10 +344,39 @@ func TestAMailAddressIsHeldToTheMailRuleAndItsPattern(test *testing.T) {
 	}
 }
 
-// typoCase is an address of the shared fixture, and the address a reader may have meant by it, empty where none.
+// typoCase is an address of the shared fixture, and the address a reader may have meant by it, empty where none; and,
+// for an address of a domain never corrected, the address the rule would offer without that list, which shows each
+// domain on it is one the rule would otherwise hint.
 type typoCase struct {
-	Address    string `json:"address"`
-	Suggestion string `json:"suggestion"`
+	Address        string `json:"address"`
+	Suggestion     string `json:"suggestion"`
+	WithoutTheList string `json:"withoutTheList"`
+}
+
+// Every domain never corrected is one the rule would otherwise correct, and the shared fixture says to what, for the
+// page's script to hold the same.
+func TestEveryDomainNeverCorrectedIsOneTheRuleWouldCorrect(test *testing.T) {
+	raw, err := os.ReadFile("testdata/typos.json")
+	if err != nil {
+		test.Fatalf("read the typo fixture: %v", err)
+	}
+	var cases []typoCase
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		test.Fatalf("parse the typo fixture: %v", err)
+	}
+	for _, domain := range NeverCorrectedMailDomains() {
+		test.Run(domain, func(test *testing.T) {
+			address := "jane@" + domain
+			at := slices.IndexFunc(cases, func(testCase typoCase) bool { return testCase.Address == address })
+			if at < 0 {
+				test.Fatalf("the typo fixture has no case for %q", address)
+			}
+			nearest, isTypo := nearestCommonDomain(domain)
+			if want := cases[at].WithoutTheList; !isTypo || "jane@"+nearest != want {
+				test.Errorf("without the list %q is offered %q, %t; the fixture says %q", domain, nearest, isTypo, want)
+			}
+		})
+	}
 }
 
 // A mail whose domain is a typo of a common one suggests the address with that domain, which the page's script finds

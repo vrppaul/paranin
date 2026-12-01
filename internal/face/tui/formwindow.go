@@ -68,6 +68,7 @@ const (
 	backKeys     = "⇧tab"
 	backHint     = "back"
 	skipHint     = "skip"
+	formNextHint = "next"
 )
 
 // laidForm is a form, or a part of it, laid out in lines of its window's width: its lines; the columns of the stop the
@@ -558,7 +559,7 @@ func (form letterForm) enterDoes() string {
 	if form.waits() {
 		return skipHint
 	}
-	return nextHint
+	return formNextHint
 }
 
 // keysRow is the keys an answer takes, over the privacy line, each as the window of keys names its keys: the key bold,

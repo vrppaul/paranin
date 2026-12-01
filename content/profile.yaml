@@ -166,11 +166,17 @@ projects:
       sections:
         - title: What it does
           paragraphs:
-            - "Diff mode shows uncommitted changes, tracked, staged and untracked, in a GitHub-style diff view with a file tree."
-            - "Files mode opens any text file for review: plans, docs, configs, source code. /review-ui plan opens the current plan before you approve it."
-            - "Transcript mode turns a Claude Code conversation into reviewable entries, one per user or assistant message, without tool calls or thinking blocks."
-            - "Comments go on a line or a range. A comment can suggest a replacement, or be marked as a question or a blocker. On submit, the comments reach the agent, and it makes the requested changes."
-            - "A review can go in rounds: the threads stay on screen while the agent answers and makes the changes, and the diff is taken again beneath them."
+            - "A coding agent changes your files and you have to judge the change. claude-review opens it in your browser like a pull request, and the agent that wrote it stays to answer."
+            - "Click a line, or drag across several, and write. Press Ask agent now and the agent answers in that thread while you read on."
+            - "Comments wait until you send a round. The agent makes the changes and the diff is taken again; your threads stay on their lines."
+            - "It reads files and Claude Code conversations as well as diffs. It runs on your machine, with no account."
+        - title: How the agent takes part
+          paragraphs:
+            - "The agent never sees a browser. A skill, /review-ui, teaches it a small command line: wait for a question or a round, reply in a thread, say what it is doing."
+            - "Those commands run many times a minute against a server in another process, so they must start fast. A contract checked in CI keeps every web framework out of their imports."
+            - "The same skill runs in Claude Code, Codex, Cursor and the other agents the skills CLI supports."
+          links:
+            - {name: Features, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/features.md, line: everything a review does}
     - slug: semantic-code-mcp
       name: semantic-code-mcp
       level: featured

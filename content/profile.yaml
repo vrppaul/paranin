@@ -229,6 +229,15 @@ projects:
         latest: https://github.com/vrppaul/livereel/releases/latest
         changelog: https://github.com/vrppaul/livereel/blob/HEAD/CHANGELOG.md
       licence: MIT
+      sections:
+        - title: What it does
+          paragraphs:
+            - "livereel films a web app as a short, directed film. The app is real: clicks, typing and the server's answers happen in it. Over it a camera travels, a light follows the block that matters, a cursor moves like a hand and captions come up word by word."
+            - "A film is a TypeScript file of steps, and one command shoots it to an MP4. An agent writes the file: a skill teaches Claude Code to direct a film."
+        - title: The film keeps its own time
+          paragraphs:
+            - "A screen recording takes the browser's time, so a slow server or a slow machine shows in the film. livereel draws one frame, steps the film's clock by one frame, and draws the next. A wait costs the film nothing."
+            - "The page's timers and animation frames follow that clock too, so a film shoots the same on any machine. It runs at 60 frames a second, or the rate the film names."
     - slug: paranin
       name: paranin
       level: featured

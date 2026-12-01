@@ -31,8 +31,8 @@ const (
 // Colour is one of the design's colours, named for what it does; palette.go declares them.
 type Colour int
 
-// Shade is one colour as each kind of terminal shows it: whole, as the nearest of xterm's 256 colours, and as
-// one of the sixteen a basic terminal names, or the terminal's own.
+// Shade is one colour as each kind of terminal shows it: whole, as the nearest of xterm's 256 colours that reads as
+// the colour must, and as one of the sixteen a basic terminal names, or the terminal's own.
 type Shade struct {
 	TrueColour color.RGBA
 	Indexed    uint8

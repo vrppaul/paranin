@@ -5,8 +5,9 @@
 //	go run ./scripts/tokens -write    writes them, as `go generate ./internal/look` does
 //
 // Run it in the repository's root. It refuses a fault of the sources, a colour under the contrast it needs over its
-// ground or a face file the repository lacks, and names a generated file out of step. It exits 0 when the files match
-// or have just been written, 1 when one does not or a source has a fault, and 2 when the command is written wrong.
+// ground, whole or at 256 colours, or a face file the repository lacks, and names a generated file out of step. It
+// exits 0 when the files match or have just been written, 1 when one does not or a source has a fault, and 2 when the
+// command is written wrong.
 package main
 
 import (

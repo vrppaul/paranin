@@ -39,7 +39,10 @@ const rgbaLayout = "color.RGBA{R: %d, G: %d, B: %d, A: %d}"
 
 // source returns the Go of the colours: a constant for each and the palette of each theme, formatted as gofmt does.
 func source(read tokens) ([]byte, error) {
-	palette := paletteOf(read)
+	palette, err := paletteOf(read)
+	if err != nil {
+		return nil, fmt.Errorf("the palette of %s: %w", tokensPath, err)
+	}
 	var builder strings.Builder
 	builder.WriteString(sourceOpening)
 	for index, colour := range palette {

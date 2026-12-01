@@ -9,7 +9,8 @@
 #
 # A colour has its value in each theme, and `basic`: the one of a terminal's sixteen colours it falls back to,
 # 0 to 15, or `own` where the terminal's own colour serves; and where it must read, `least_contrast`: the ratio, as
-# WCAG 2 works it out, it reads at, at least, over each ground it names, in both themes, which scripts/tokens holds. A
+# WCAG 2 works it out, it reads at, at least, over each ground it names, in both themes, which scripts/tokens holds
+# whole and at 256 colours, picking the nearest of 256 that reads it where the nearest of all does not. A
 # blend is a colour the page lays at a strength over its background; a terminal has no opacity, so the blend is
 # worked out into a colour of its own. A print blend is a blend only the printed CV lays: paper takes no colour at a
 # strength, so it is worked out over the page's colour into a colour of internal/typst/tokens.typ alone, and becomes

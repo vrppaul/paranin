@@ -52,18 +52,31 @@ type leastContrast struct {
 	over  []string
 }
 
-// underContrast is a colour under its least contrast over a ground in a theme.
-type underContrast struct {
+// The colours a least contrast is held in: whole, as the page and a terminal of full colour show them, and the shades
+// of xterm's 256 a terminal of 256 shows.
+const (
+	inTrueColour = "in true colour"
+	atIndexed    = "at 256 colours"
+)
+
+// contrastNeed is the least contrast a colour needs over a ground in a theme, whole or at 256 colours.
+type contrastNeed struct {
 	colour string
 	ground string
 	theme  string
-	reads  float64
+	shown  string
 	needs  float64
 }
 
+// underContrast is a colour under its least contrast, and how far it reads.
+type underContrast struct {
+	contrastNeed
+	reads float64
+}
+
 func (fault underContrast) Error() string {
-	return fmt.Sprintf("%v: %q reads %.2f:1 over %q in the %s theme, under the %v:1 it needs",
-		errTokens, fault.colour, fault.reads, fault.ground, fault.theme, fault.needs)
+	return fmt.Sprintf("%v: %q reads %.2f:1 over %q in the %s theme %s, under the %v:1 it needs",
+		errTokens, fault.colour, fault.reads, fault.ground, fault.theme, fault.shown, fault.needs)
 }
 
 func (fault underContrast) Unwrap() []error {
@@ -99,8 +112,8 @@ type contrasted struct {
 }
 
 // checkContrasts refuses a colour under its least contrast over a ground it names, in either theme, and a ground that
-// is neither the page's own colour nor a colour of the file. Only the page's colours are checked: the TUI's ground is
-// the terminal's own, which nothing here can measure.
+// is neither the page's own colour nor a colour of the file. It holds the whole colours; checkIndexedContrasts holds
+// their shades at 256 colours.
 func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) error {
 	grounds := map[string]themedValue[color.RGBA]{backgroundName: background}
 	for _, colour := range colours {
@@ -119,17 +132,40 @@ func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) er
 			}
 			needs := colour.leastContrast.ratio
 			faults = append(faults,
-				readsOver(colour.name, groundName, lightKey, colour.values.Light, ground.Light, needs),
-				readsOver(colour.name, groundName, darkKey, colour.values.Dark, ground.Dark, needs))
+				readsOver(colour.values.Light, ground.Light, contrastNeed{colour: colour.name, ground: groundName, theme: lightKey, shown: inTrueColour, needs: needs}),
+				readsOver(colour.values.Dark, ground.Dark, contrastNeed{colour: colour.name, ground: groundName, theme: darkKey, shown: inTrueColour, needs: needs}))
 		}
 	}
 	return errors.Join(faults...)
 }
 
-// readsOver refuses a colour under its least contrast over a ground in a theme.
-func readsOver(colour, groundName, theme string, shade, ground color.RGBA, needs float64) error {
-	if reads := contrast(shade, ground); reads < needs {
-		return underContrast{colour: colour, ground: groundName, theme: theme, reads: reads, needs: needs}
+// checkIndexedContrasts refuses a colour whose shade at 256 colours reads under its least contrast over a ground's
+// shade there, in a theme.
+func checkIndexedContrasts(palette []worked, side themeSide) error {
+	grounds := indexedGrounds(palette, side)
+	faults := []error{}
+	for position := range palette {
+		colour := &palette[position]
+		if colour.leastContrast == nil {
+			continue
+		}
+		for _, groundName := range colour.leastContrast.over {
+			// a mix is the page's alone, which no terminal draws
+			ground, isDrawn := grounds[groundName]
+			if !isDrawn {
+				continue
+			}
+			need := contrastNeed{colour: colour.name, ground: groundName, theme: side.theme, shown: atIndexed, needs: colour.leastContrast.ratio}
+			faults = append(faults, readsOver(indexedColour(side.shade(colour).indexed), ground, need))
+		}
+	}
+	return errors.Join(faults...)
+}
+
+// readsOver refuses a colour that reads under its need over a ground.
+func readsOver(shade, ground color.RGBA, need contrastNeed) error {
+	if reads := contrast(shade, ground); reads < need.needs {
+		return underContrast{contrastNeed: need, reads: reads}
 	}
 	return nil
 }

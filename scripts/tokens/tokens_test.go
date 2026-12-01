@@ -780,11 +780,13 @@ func leastContrastLine(written string) string {
 	return "    least_contrast: " + written + "\n"
 }
 
-// refusal is what a fault of a colour under its least contrast names: the colour, the ground and the theme.
+// refusal is what a fault of a colour under its least contrast names: the colour, the ground, the theme and the
+// terminal's colours.
 type refusal struct {
 	colour string
 	ground string
 	theme  string
+	shown  string
 }
 
 // A colour under its least contrast over a ground it names, in either theme, is refused, the fault naming the
@@ -798,20 +800,20 @@ func TestAColourUnderItsLeastContrastIsRefused(test *testing.T) {
 	}{
 		{
 			name: "a grey over black in the dark theme", text: leastContrastLine("{ratio: 3, over: [background]}"),
-			want: refusal{colour: "text", ground: "background", theme: darkKey},
+			want: refusal{colour: "text", ground: "background", theme: darkKey, shown: inTrueColour},
 		},
 		{
 			name: "a grey over black in the light theme", text: leastContrastLine("{ratio: 4.7, over: [background]}"),
-			want: refusal{colour: "text", ground: "background", theme: lightKey},
+			want: refusal{colour: "text", ground: "background", theme: lightKey, shown: inTrueColour},
 		},
 		{
 			name: "a colour that needs one after a colour that needs none", accent: leastContrastLine("{ratio: 21, over: [background]}"),
-			want: refusal{colour: "accent", ground: "background", theme: darkKey},
+			want: refusal{colour: "accent", ground: "background", theme: darkKey, shown: inTrueColour},
 		},
 		{
 			name: "the second colour that needs one, the first passing, a ratio of 21:1 taken",
 			text: leastContrastLine("{ratio: 1.5, over: [accent]}"), accent: leastContrastLine("{ratio: 21, over: [background]}"),
-			want: refusal{colour: "accent", ground: "background", theme: darkKey},
+			want: refusal{colour: "accent", ground: "background", theme: darkKey, shown: inTrueColour},
 		},
 	}
 	for _, testCase := range cases {
@@ -821,7 +823,7 @@ func TestAColourUnderItsLeastContrastIsRefused(test *testing.T) {
 			if !errors.As(err, &fault) {
 				test.Fatalf("readTokens = %v, want %q under its least contrast", err, testCase.want.colour)
 			}
-			if got := (refusal{colour: fault.colour, ground: fault.ground, theme: fault.theme}); got != testCase.want {
+			if got := (refusal{colour: fault.colour, ground: fault.ground, theme: fault.theme, shown: fault.shown}); got != testCase.want {
 				test.Errorf("readTokens refused %+v, want %+v", got, testCase.want)
 			}
 		})
@@ -833,6 +835,77 @@ func TestAColourUnderItsLeastContrastIsRefused(test *testing.T) {
 func TestAColourAtItsLeastContrastPasses(test *testing.T) {
 	if _, err := readTokens(needing(test, "", leastContrastLine("{ratio: 4.5, over: [background, text]}"))); err != nil {
 		test.Errorf("readTokens = %v, want no fault", err)
+	}
+}
+
+// The fixture's text's two values, and its page's black in the light theme with the line before it
+const (
+	textValues      = "    light: \"#767676\"\n    dark: \"#000000\"\n"
+	lightBackground = "  about: the page itself\n  light: \"#000000\"\n"
+)
+
+// A colour whose shade at 256 colours reads under its least contrast over its ground's shade there is refused, though
+// its whole colour reads it, the fault naming the colour, the ground, the theme and 256 colours: white over the near
+// black #070707 reads 20.14:1, but 256 colours show that black as #080808, and no shade reads whiter.
+func TestAShadeUnderItsLeastContrastOnAnIndexedTerminalIsRefused(test *testing.T) {
+	written := string(needing(test, "", leastContrastLine("{ratio: 20.1, over: [background]}")))
+	written = strings.Replace(written, accentValues, "    light: \"#ffffff\"\n    dark: \"#ffffff\"\n", 1)
+	written = strings.Replace(written, lightBackground, "  about: the page itself\n  light: \"#070707\"\n", 1)
+	read, err := readTokens([]byte(written))
+	if err != nil {
+		test.Fatalf("readTokens = %v, want no fault in true colour", err)
+	}
+	_, err = paletteOf(read)
+	var fault underContrast
+	if !errors.As(err, &fault) {
+		test.Fatalf("paletteOf = %v, want the accent under its least contrast", err)
+	}
+	want := refusal{colour: "accent", ground: backgroundName, theme: lightKey, shown: atIndexed}
+	if got := (refusal{colour: fault.colour, ground: fault.ground, theme: fault.theme, shown: fault.shown}); got != want {
+		test.Errorf("paletteOf refused %+v, want %+v", got, want)
+	}
+}
+
+// Where the nearest of xterm's 256 reads under a colour's least contrast, the colour takes the nearest that reads it,
+// in each theme: the grey #797979 over black needs 4.7:1, which the nearest, the grey of 118, misses at 4.62:1, and
+// the grey of 128, index 244, holds at 5.32:1.
+func TestAColourTakesTheNearestShadeThatReadsItsLeastContrast(test *testing.T) {
+	written := string(needing(test, leastContrastLine("{ratio: 4.7, over: [background]}"), ""))
+	shades := shadesOf(test, strings.Replace(written, textValues, "    light: \"#797979\"\n    dark: \"#797979\"\n", 1))
+	const nearestReading = 244
+	cases := []struct {
+		theme string
+		got   uint8
+	}{
+		{theme: lightKey, got: shades["text"].light.indexed},
+		{theme: darkKey, got: shades["text"].dark.indexed},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.theme, func(test *testing.T) {
+			if testCase.got != nearestReading {
+				test.Errorf("the text's index = %d, want %d", testCase.got, nearestReading)
+			}
+		})
+	}
+}
+
+// A colour with a hue keeps one at 256 colours, in each theme, though a grey lies nearer: #4b2d6e, nearest the grey of
+// 78, takes a colour of the cube.
+func TestAColourWithAHueIsNeverPickedAsAGrey(test *testing.T) {
+	shades := shadesOf(test, strings.Replace(fixtureTokens, accentValues, "    light: \"#4b2d6e\"\n    dark: \"#4b2d6e\"\n", 1))
+	cases := []struct {
+		theme string
+		got   uint8
+	}{
+		{theme: lightKey, got: shades["accent"].light.indexed},
+		{theme: darkKey, got: shades["accent"].dark.indexed},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.theme, func(test *testing.T) {
+			if picked := indexedColour(testCase.got); picked.R == picked.G && picked.G == picked.B {
+				test.Errorf("the accent's index = %d, the grey %v, want a colour of a hue", testCase.got, picked)
+			}
+		})
 	}
 }
 
@@ -989,8 +1062,12 @@ func shadesOf(test *testing.T, tokens string) map[string]themedShade {
 	if err != nil {
 		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
 	}
+	palette, err := paletteOf(read)
+	if err != nil {
+		test.Fatalf("paletteOf(fixture) = %v, want no fault", err)
+	}
 	shades := map[string]themedShade{}
-	for _, worked := range paletteOf(read) {
+	for _, worked := range palette {
 		shades[worked.name] = worked.shades
 	}
 	return shades

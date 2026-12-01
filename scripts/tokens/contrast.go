@@ -34,8 +34,8 @@ var (
 	errNoGround      = errors.New("a least contrast over no ground")
 	errRatioBeyond   = errors.New("a least contrast no two colours have")
 	errUnderContrast = errors.New("a colour that reads under its least contrast")
-	// at 256 colours a ground's index is picked before the colours that need a contrast over it
-	errGroundsInCircle = errors.New("colours that each need a least contrast over the other, directly or through others")
+	// at 256 colours the shades are picked in the file's order, a ground's before the colours that need a contrast over it
+	errGroundListedAfter = errors.New("a least contrast over a ground the file lists after its colour")
 )
 
 // contrastToken is the least contrast a colour needs as the file writes it: a ratio and the grounds it must hold over,
@@ -116,8 +116,8 @@ type contrasted struct {
 }
 
 // checkContrasts refuses a colour under its least contrast over a ground it names, in either theme, and a ground that
-// is neither the page's own colour nor a colour of the file. It holds the whole colours; checkIndexedContrasts holds
-// their shades at 256 colours.
+// is neither the page's own colour nor a colour of the file. It holds the whole colours; pickIndices holds their
+// shades at 256 colours.
 func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) error {
 	grounds := map[string]themedValue[color.RGBA]{backgroundName: background}
 	for _, colour := range colours {
@@ -138,21 +138,6 @@ func checkContrasts(colours []contrasted, background themedValue[color.RGBA]) er
 			faults = append(faults,
 				readsOver(colour.values.Light, ground.Light, contrastNeed{colour: colour.name, ground: groundName, theme: lightKey, shown: inTrueColour, needs: needs}),
 				readsOver(colour.values.Dark, ground.Dark, contrastNeed{colour: colour.name, ground: groundName, theme: darkKey, shown: inTrueColour, needs: needs}))
-		}
-	}
-	return errors.Join(faults...)
-}
-
-// checkIndexedContrasts refuses a colour whose shade at 256 colours reads under its least contrast over a ground's
-// shade there, in a theme.
-func checkIndexedContrasts(palette []worked, side themeSide) error {
-	grounds := indexedGrounds(palette, side)
-	faults := []error{}
-	for position := range palette {
-		colour := &palette[position]
-		for _, ground := range drawnGroundsOf(colour.leastContrast, grounds) {
-			need := contrastNeed{colour: colour.name, ground: ground.name, theme: side.theme, shown: atIndexed, needs: colour.leastContrast.ratio}
-			faults = append(faults, readsOver(indexedColour(side.shade(colour).indexed), ground.shade, need))
 		}
 	}
 	return errors.Join(faults...)

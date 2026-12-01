@@ -975,15 +975,15 @@ func TestAColourTakesTheNearestShadeThatReadsItsLeastContrast(test *testing.T) {
 	}
 }
 
-// Two colours that each need a least contrast over the other are refused at 256 colours, though each reads it whole:
-// a ground's shade is picked before the colours that need a contrast over it, and neither can be picked first.
-func TestColoursThatNeedAContrastOverEachOtherAreRefused(test *testing.T) {
-	read, err := readTokens(needing(test, leastContrastLine("{ratio: 1.5, over: [accent]}"), leastContrastLine("{ratio: 1.5, over: [text]}")))
+// A least contrast over a ground the file lists after its colour is refused at 256 colours, though it reads whole: the
+// shades are picked in the file's order, so a ground's must be picked before the colours that need a contrast over it.
+func TestAContrastOverAGroundListedAfterItsColourIsRefused(test *testing.T) {
+	read, err := readTokens(needing(test, leastContrastLine("{ratio: 1.5, over: [accent]}"), ""))
 	if err != nil {
 		test.Fatalf("readTokens = %v, want no fault in true colour", err)
 	}
-	if _, err := paletteOf(read); !errors.Is(err, errGroundsInCircle) {
-		test.Errorf("paletteOf = %v, want %v", err, errGroundsInCircle)
+	if _, err := paletteOf(read); !errors.Is(err, errGroundListedAfter) {
+		test.Errorf("paletteOf = %v, want %v", err, errGroundListedAfter)
 	}
 }
 

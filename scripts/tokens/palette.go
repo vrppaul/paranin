@@ -83,16 +83,9 @@ func (side themeSide) forIndexed(colour *worked) color.RGBA {
 	return side.shade(colour).trueColour
 }
 
-// groundShade is the shade at 256 colours of the page's colour, which stands for the terminal's own ground, as the
-// reader's theme sets it near the page's: its nearest.
-func (side themeSide) groundShade() color.RGBA {
-	nearest, _ := nearestIndexed(side.background, anyIndex, channelDistance)
-	return indexedColour(nearest)
-}
-
-// paletteOf works out every colour, then every blend, in the file's order, and picks each one's index at 256 colours.
-// It refuses a shade there under its colour's least contrast over its grounds' shades, as checkContrasts refuses a
-// whole colour, and colours that each need a contrast over the other.
+// paletteOf works out every colour, then every blend, and picks each one's index at 256 colours, in the file's order.
+// It refuses a least contrast over a ground listed after its colour, and a shade under its colour's least contrast
+// over its grounds' shades, as checkContrasts refuses a whole colour.
 func paletteOf(read tokens) ([]worked, error) {
 	palette := make([]worked, 0, len(read.colours)+len(read.blends))
 	for _, colour := range read.colours {
@@ -118,15 +111,13 @@ func paletteOf(read tokens) ([]worked, error) {
 			leastContrast: nil,
 		})
 	}
-	order, err := pickOrder(palette)
-	if err != nil {
+	if err := checkGroundsListedBefore(palette); err != nil {
 		return nil, err
 	}
 	sides := themeSides(read.background)
 	faults := make([]error, 0, len(sides))
 	for _, side := range sides {
-		pickIndices(palette, order, read.apart, side)
-		faults = append(faults, checkIndexedContrasts(palette, side))
+		faults = append(faults, pickIndices(palette, read.apart, side))
 	}
 	if err := errors.Join(faults...); err != nil {
 		return nil, err
@@ -139,88 +130,48 @@ func unpicked(whole color.RGBA, basic basicValue) shade {
 	return shade{trueColour: whole, indexed: 0, basic: basic}
 }
 
-// visitState is where a colour stands while the order its index is picked in is worked out.
-type visitState int
-
-const (
-	unvisited visitState = iota
-	visiting
-	ordered
-)
-
-// pickOrdering works out the order the palette's indices are picked in.
-type pickOrdering struct {
-	palette   []worked
-	positions map[string]int
-	states    []visitState
-	order     []int
-}
-
-// pickOrder returns the palette's positions in the order their indices are picked in: the file's, but each ground
-// before the colours that need a contrast over it.
-func pickOrder(palette []worked) ([]int, error) {
-	ordering := pickOrdering{
-		palette:   palette,
-		positions: make(map[string]int, len(palette)),
-		states:    make([]visitState, len(palette)),
-		order:     make([]int, 0, len(palette)),
+// checkGroundsListedBefore refuses a least contrast over a colour of the palette listed at or after its own: the
+// shades are picked in the file's order, and that ground's would not be picked yet.
+func checkGroundsListedBefore(palette []worked) error {
+	notYetListed := make(map[string]bool, len(palette))
+	for _, colour := range palette {
+		notYetListed[colour.name] = true
 	}
-	for position, colour := range palette {
-		ordering.positions[colour.name] = position
-	}
-	for position := range palette {
-		if err := ordering.visit(position); err != nil {
-			return nil, err
+	for _, colour := range palette {
+		if ground, isLate := firstNamed(colour.leastContrast, notYetListed); isLate {
+			return fmt.Errorf("%w: %w: %q needs a contrast over %q, listed after it", errTokens, errGroundListedAfter, colour.name, ground)
 		}
+		delete(notYetListed, colour.name)
 	}
-	return ordering.order, nil
-}
-
-// visit orders a colour after each colour of the palette it needs a contrast over, and refuses one reached again on
-// the way, which needs a contrast over a colour that needs one over it.
-func (ordering *pickOrdering) visit(position int) error {
-	switch ordering.states[position] {
-	case ordered:
-		return nil
-	case visiting:
-		return fmt.Errorf("%w: %w: %q is reached again from its own grounds", errTokens, errGroundsInCircle, ordering.palette[position].name)
-	case unvisited:
-	}
-	ordering.states[position] = visiting
-	if err := ordering.visitGrounds(ordering.palette[position].leastContrast); err != nil {
-		return err
-	}
-	ordering.states[position] = ordered
-	ordering.order = append(ordering.order, position)
 	return nil
 }
 
-// visitGrounds orders each colour of the palette a least contrast names, none for no least contrast.
-func (ordering *pickOrdering) visitGrounds(least *leastContrast) error {
+// firstNamed returns the first ground a least contrast names among the names given, and whether it names one.
+func firstNamed(least *leastContrast, names map[string]bool) (string, bool) {
 	if least == nil {
-		return nil
+		return "", false
 	}
 	for _, ground := range least.over {
-		// the page's own colour, or a mix, is no colour of the palette and is picked by nothing
-		if groundPosition, isPalettes := ordering.positions[ground]; isPalettes {
-			if err := ordering.visit(groundPosition); err != nil {
-				return err
-			}
+		if names[ground] {
+			return ground, true
 		}
 	}
-	return nil
+	return "", false
 }
 
-// pickIndices picks each colour's index at 256 colours in a theme, in the order given, its needs being its least
-// contrast over its grounds' shades, its hue where it has one, and an index no colour picked before it in a group of
-// its has.
-func pickIndices(palette []worked, order []int, apart []apartGroup, side themeSide) {
-	picked := map[string]color.RGBA{backgroundName: side.groundShade()}
+// pickIndices picks each colour's index at 256 colours in a theme, in the file's order, its needs being its least
+// contrast over its grounds' shades, its hue where it has one, and an index no colour before it in a group of its has.
+// It refuses a shade under its least contrast, where no index holds every need.
+func pickIndices(palette []worked, apart []apartGroup, side themeSide) error {
+	// the page's nearest stands for the terminal's own ground, which the reader's theme sets near the page's
+	background, _ := nearestIndexed(side.background, anyIndex, channelDistance)
+	picked := map[string]color.RGBA{backgroundName: indexedColour(background)}
 	takenInGroup := make([]map[uint8]bool, len(apart))
 	for group := range takenInGroup {
 		takenInGroup[group] = map[uint8]bool{}
 	}
-	for _, position := range order {
+	faults := []error{}
+	for position := range palette {
 		colour := &palette[position]
 		groups := groupsOf(colour.name, apart)
 		needs := indexedNeeds{
@@ -238,7 +189,12 @@ func pickIndices(palette []worked, order []int, apart []apartGroup, side themeSi
 		for _, group := range groups {
 			takenInGroup[group][index] = true
 		}
+		for _, ground := range needs.grounds {
+			need := contrastNeed{colour: colour.name, ground: ground.name, theme: side.theme, shown: atIndexed, needs: needs.ratio}
+			faults = append(faults, readsOver(indexedColour(index), ground.shade, need))
+		}
 	}
+	return errors.Join(faults...)
 }
 
 // groupsOf are the positions of the groups kept apart that hold a colour.
@@ -263,17 +219,6 @@ func takenIn(groups []int, takenInGroup []map[uint8]bool) map[uint8]bool {
 		}
 	}
 	return taken
-}
-
-// indexedGrounds are the shades at 256 colours of the grounds a least contrast may name in a theme, by name: each
-// colour's, and the page's.
-func indexedGrounds(palette []worked, side themeSide) map[string]color.RGBA {
-	grounds := map[string]color.RGBA{backgroundName: side.groundShade()}
-	for position := range palette {
-		colour := &palette[position]
-		grounds[colour.name] = indexedColour(side.shade(colour).indexed)
-	}
-	return grounds
 }
 
 // drawnGround is a ground a least contrast names, with its shade at 256 colours.
@@ -308,9 +253,11 @@ type indexedNeeds struct {
 
 // meets reports whether an index holds every need.
 func (needs indexedNeeds) meets(index uint8) bool {
-	if !needs.keeps(index) {
-		return false
-	}
+	return needs.keeps(index) && needs.reads(index)
+}
+
+// reads reports whether an index reads the least contrast over every ground.
+func (needs indexedNeeds) reads(index uint8) bool {
 	for _, ground := range needs.grounds {
 		if contrast(indexedColour(index), ground.shade) < needs.ratio {
 			return false
@@ -326,8 +273,7 @@ func (needs indexedNeeds) keeps(index uint8) bool {
 
 // pickIndexed returns the index nearest the colour by its channels where that index holds every need, so a colour its
 // needs leave alone keeps the index it would have; else the nearest to the eye of those that hold them, so a colour
-// moved keeps its look; else the nearest to the eye that is free and keeps its hue, which checkIndexedContrasts then
-// refuses.
+// moved keeps its look; else the nearest to the eye that is free and keeps its hue, which pickIndices then refuses.
 func pickIndexed(colour color.RGBA, needs indexedNeeds) uint8 {
 	if nearest, _ := nearestIndexed(colour, anyIndex, channelDistance); needs.meets(nearest) {
 		return nearest

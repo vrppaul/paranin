@@ -987,6 +987,22 @@ func TestAContrastOverAGroundListedAfterItsColourIsRefused(test *testing.T) {
 	}
 }
 
+// A colour of a group whose nearest index an earlier colour of the group holds, and which needs nothing else, takes
+// the nearest free index by its channels, as it would with none taken: of #8bd5ca and #91d7e3, both nearest #87d7d7,
+// the second takes #87d7ff, where the nearest to the eye would be the greyer #afd7d7.
+func TestAColourMovedByItsGroupAloneTakesTheNearestFreeByItsChannels(test *testing.T) {
+	const cyans = "" +
+		"  - name: first\n    about: a colour of the group\n    light: \"#8bd5ca\"\n    dark: \"#8bd5ca\"\n    basic: 6\n" +
+		"  - name: second\n    about: a colour of the group\n    light: \"#91d7e3\"\n    dark: \"#91d7e3\"\n    basic: 6\n"
+	const group = "indexed_apart:\n  - about: two colours a reader tells apart\n    colours: [first, second]\n"
+	written := writtenAfter(test, fixtureTokens, accentLast, cyans)
+	second := shadesOf(test, strings.Replace(written, "page_blends:\n", group+"page_blends:\n", 1))["second"]
+	const nearestFree = 117
+	if second.light.indexed != nearestFree || second.dark.indexed != nearestFree {
+		test.Errorf("the second's indices = %d in light, %d in dark, want %d", second.light.indexed, second.dark.indexed, nearestFree)
+	}
+}
+
 // A colour with a hue keeps one at 256 colours, in each theme, though a grey lies nearer: #4b2d6e, nearest the grey of
 // 78, takes a colour of the cube.
 func TestAColourWithAHueIsNeverPickedAsAGrey(test *testing.T) {

@@ -112,7 +112,7 @@ func Palette(theme Theme) map[Colour]Shade {
 			ColourCodeFunction: {TrueColour: color.RGBA{R: 138, G: 173, B: 244, A: 255}, Indexed: 111, Basic: 4},
 			ColourCodeType:     {TrueColour: color.RGBA{R: 238, G: 212, B: 159, A: 255}, Indexed: 223, Basic: 3},
 			ColourCodeBuiltin:  {TrueColour: color.RGBA{R: 237, G: 135, B: 150, A: 255}, Indexed: 210, Basic: 1},
-			ColourCodeOperator: {TrueColour: color.RGBA{R: 145, G: 215, B: 227, A: 255}, Indexed: 152, Basic: 14},
+			ColourCodeOperator: {TrueColour: color.RGBA{R: 145, G: 215, B: 227, A: 255}, Indexed: 117, Basic: 14},
 			ColourCodeVariable: {TrueColour: color.RGBA{R: 238, G: 153, B: 160, A: 255}, Indexed: 211, Basic: 9},
 			ColourTint:         {TrueColour: color.RGBA{R: 82, G: 68, B: 73, A: 255}, Indexed: 95, Basic: 3},
 			ColourQuietHalf:    {TrueColour: color.RGBA{R: 45, G: 49, B: 69, A: 255}, Indexed: 237, Basic: 8},

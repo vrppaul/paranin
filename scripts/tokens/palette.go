@@ -271,17 +271,18 @@ func (needs indexedNeeds) keeps(index uint8) bool {
 	return !needs.taken[index] && (!needs.hued || !isGrey(indexedColour(index)))
 }
 
-// pickIndexed returns the index nearest the colour by its channels where that index holds every need, so a colour its
-// needs leave alone keeps the index it would have; else the nearest to the eye of those that hold them, so a colour
-// moved keeps its look; else the nearest to the eye that is free and keeps its hue, which pickIndices then refuses.
+// pickIndexed returns the index nearest the colour of those that hold every need: by its channels, as a colour takes
+// with no needs, or by the eye where its nearest misses its contrast, so a colour its contrast moves keeps its look.
+// Where none holds them, the nearest that is free and keeps its hue, which pickIndices then refuses.
 func pickIndexed(colour color.RGBA, needs indexedNeeds) uint8 {
-	if nearest, _ := nearestIndexed(colour, anyIndex, channelDistance); needs.meets(nearest) {
-		return nearest
+	distance := colourDistance(channelDistance)
+	if nearest, _ := nearestIndexed(colour, anyIndex, channelDistance); !needs.reads(nearest) {
+		distance = eyeDistance
 	}
-	if index, found := nearestIndexed(colour, needs.meets, eyeDistance); found {
+	if index, found := nearestIndexed(colour, needs.meets, distance); found {
 		return index
 	}
-	index, _ := nearestIndexed(colour, needs.keeps, eyeDistance)
+	index, _ := nearestIndexed(colour, needs.keeps, distance)
 	return index
 }
 

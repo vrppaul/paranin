@@ -13,7 +13,7 @@ import { runnerImport, type Plugin, type Rollup } from "vite";
 // The file the schemas are written into at the build's root, by the name internal/assets reads it with
 const PROPS_SCHEMA_FILE = "props.schema.json";
 // The site's widgets' folder, where the site's entry finds each widget's code by a glob of its own
-const WIDGETS_FOLDER = fileURLToPath(new URL("../src/widgets", import.meta.url));
+export const WIDGETS_FOLDER = fileURLToPath(new URL("../src/widgets", import.meta.url));
 // A widget's component's file, and its schema's beside it, by their endings
 const COMPONENT_FILES = "*.svelte";
 const COMPONENT_ENDING = ".svelte";

@@ -173,7 +173,8 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
 - Props reach the page as data, in an `application/json` block read with
   `JSON.parse`; never through `{@html}`.
 - An island is a file the page's policy allows as it stands: no
-  `unsafe-inline`, no `eval`; the build's size is bounded.
+  `unsafe-inline`, no `eval`; a widget's own code is at most 20 kB gzipped
+  (owner, 2026-12-01), which a build over fails (`web/plugins/buildsize.ts`).
 
 **`inbox` and the form.**
 - POST alone, its `Origin` checked; the body read through

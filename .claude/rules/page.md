@@ -14,6 +14,7 @@ How the page is built is read in `web/vite.config.ts`; how the server reads the 
 - A unit, a media query's width or a container query joins stylelint's lists with its first user, in the chunk that writes it; a kind of token the generator does not take yet, it learns with the token's first user.
 - The page's policy refuses an inline script, an inline style and a `data:` address (`docs/WEB.md`, "Security headers"): Vite inlines no file, and a template writes no `<style>` and no `style` attribute.
 - The parts of `web/src/` build on each other in one direction, as `LAYERS` in `web/eslint.config.js` lists them; a part joins the list with its first module.
+- A widget's own code, its chunk and its stylesheet, is at most 20 kB gzipped, and a build over it fails (`web/plugins/buildsize.ts`): what widgets share belongs in a chunk of its own.
 - A value read by key or position may be missing (`noUncheckedIndexedAccess`): the code says what then.
 - The site's entry holds a page's first paint (`blocking="render"`): it runs only what a page must have done before it is seen, and anything else loads by a dynamic import.
 - A controller runs over the markup the server draws and finds it by `data-part`, never by an id; its tests run it over the pages the HTML face draws of the fixture site as the run starts, never a copy in git.

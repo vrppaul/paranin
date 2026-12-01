@@ -7,14 +7,17 @@
 // tests/ in jsdom, a document with no browser.
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
-import { WIDGET_PROPS } from "./plugins/widgetprops.ts";
+import { widgetSizeBound } from "./plugins/buildsize.ts";
+import { WIDGET_PROPS, WIDGETS_FOLDER } from "./plugins/widgetprops.ts";
 
 // The mode vitest runs Vite in, and the condition a package's exports name its build for a browser by
 const TEST_MODE = "test";
 const BROWSER_CONDITION = "browser";
+// The most a widget's own code may take gzipped, 20 kB, which a build over fails (docs/REQUIREMENTS.md §5.5)
+const WIDGET_BOUND_BYTES = 20_000;
 
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), WIDGET_PROPS],
+  plugins: [svelte(), WIDGET_PROPS, widgetSizeBound({ widgetsFolder: WIDGETS_FOLDER, bound: WIDGET_BOUND_BYTES })],
   // vitest resolves a package as a server does, and Svelte's build for a server mounts no component: the tests run
   // the page's components in jsdom as a browser runs them, by Svelte's build for a browser, which the page's build
   // takes already

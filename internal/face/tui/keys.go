@@ -32,6 +32,7 @@ const (
 	nextMatchKey     = "n"
 	previousMatchKey = "N"
 	copyKey          = "y"
+	sessionKey       = "s"
 	escapeKey        = "esc"
 	enterKey         = "enter"
 	backspaceKey     = "backspace"
@@ -73,6 +74,7 @@ func normalActions() map[string]action {
 		nextMatchKey:     Model.nextMatch,
 		previousMatchKey: Model.previousMatch,
 		copyKey:          Model.copiedValue,
+		sessionKey:       Model.sessionSwitched,
 		escapeKey:        Model.endSearch,
 	}
 	for _, key := range windowKeys() {

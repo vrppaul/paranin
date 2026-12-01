@@ -127,6 +127,18 @@ func (model Model) switchedTo(session compose.Session) Model {
 	return model.showing(left)
 }
 
+// sessionSwitched is the model after the key that switches the session: the session not shown, shown as its reader left
+// it, as a click on its name in the footer shows it.
+func (model Model) sessionSwitched() (Model, tea.Cmd) {
+	shown := model.screen.chosenTab().page
+	for _, session := range model.sessionFrame().Sessions {
+		if !session.Holds(shown) {
+			return model.switchedTo(session), nil
+		}
+	}
+	return model, nil
+}
+
 // blogStandingAt is the page of the blog's session the reader stands at, its list or the post read.
 func (model Model) blogStandingAt() document.Page {
 	if model.blogAtPost() {

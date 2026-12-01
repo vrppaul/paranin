@@ -7,9 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// The fewest rows a terminal has that shows the window of keys whole: its fifteen rows, the row above the page and
+// The fewest rows a terminal has that shows the window of keys whole: its sixteen rows, the row above the page and
 // the footer
-const keyWindowHeight = 17
+const keyWindowHeight = 18
 
 // Esc, the question mark and the space close the window and do nothing else; any other key closes it and does what
 // it does in normal mode.

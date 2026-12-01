@@ -148,6 +148,28 @@ func TestAClickOnALinkOfTheFirstScreenFollowsTheLink(test *testing.T) {
 	}
 }
 
+// The key s switches the session, as a click on the one not shown does: the blog's from the site's and the site's from
+// the blog's, each as its reader left it, the window they stood at chosen.
+func TestTheSessionKeySwitchesTheSessionToWhereItsReaderLeftOff(test *testing.T) {
+	cases := []struct {
+		name string
+		keys []string
+		want string
+	}{
+		{name: "to the blog", keys: []string{"s"}, want: listAlone},
+		{name: "and back to the site", keys: []string{"s", "s"}, want: resumeOpened},
+		{name: "back to the window the site was left at", keys: []string{"l", "s", "s"}, want: experienceChosen},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, fixtureModel(test, commonWidth, commonHeight), testCase.keys...)
+			if footer := footerOf(screenOf(test, model)); !strings.Contains(footer, testCase.want) {
+				test.Errorf("after %q the footer = %q, want %q", testCase.keys, footer, testCase.want)
+			}
+		})
+	}
+}
+
 // A left click on a featured tile of the projects tab opens its project, as Enter on it does; a click on an auxiliary
 // tile, which leads out of the TUI, opens nothing.
 func TestAClickOnAFeaturedTileOpensItsProject(test *testing.T) {

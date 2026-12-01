@@ -46,6 +46,7 @@ func (screen screen) keyNotes(place int) []hint {
 		)
 	}
 	return append(notes,
+		hint{key: sessionKey, does: "switch session"},
 		hint{key: commandKey, does: "type a place to go"},
 		hint{key: tabKey, does: "complete a place"},
 		hint{key: searchKey, does: "find in the tab"},

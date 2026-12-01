@@ -657,8 +657,11 @@ func (paint paint) windowRow(shown line, inner int, focus columnSpan) string {
 			continue
 		}
 		style := paint.kinds[piece.kind]
-		if focus.holds(used) {
-			style = paint.underlined(style, piece.kind)
+		switch {
+		case focus.holds(used) && piece.kind == kindButton:
+			style = paint.pointedButton
+		case focus.holds(used):
+			style = paint.underlined(style)
 		}
 		style = paint.onPanel(style)
 		if piece.address != "" {
@@ -679,11 +682,8 @@ func (paint paint) onPanel(style lipgloss.Style) lipgloss.Style {
 	return style
 }
 
-// underlined is a kind's look underlined as the keys mark what they stand on: in the accent, or in its words' own
-// colour on the primary button, whose ground the accent is.
-func (paint paint) underlined(style lipgloss.Style, shown kind) lipgloss.Style {
-	if shown == kindButton {
-		return style.Underline(true)
-	}
+// underlined is a look underlined in the accent as the keys mark what they stand on; the primary button, whose ground
+// is the accent, is shown reversed instead (pointedButton).
+func (paint paint) underlined(style lipgloss.Style) lipgloss.Style {
 	return style.Underline(true).UnderlineColor(paint.pointedUnderline)
 }

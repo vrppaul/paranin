@@ -79,7 +79,8 @@ type paint struct {
 	// the accent, or in the terminal's own colour where it shows few colours or none, whose panel is the terminal's own
 	// ground; so does the stop the keys stand on in the form's window
 	pointedUnderline color.Color
-	// the primary button the keys stand on is its look reversed: the panel's ground, its words bold in the accent
+	// a button on the accent, the primary and the form's Next, the keys stand on is its look reversed: the panel's
+	// ground, its words bold in the accent
 	pointedButton lipgloss.Style
 	// the match of the search the count names stands on the accent, its text laid on it, and with few colours or none
 	// reversed; the others are underlined in the accent, or in the terminal's own colour where it shows few or none
@@ -452,7 +453,7 @@ func (paint paint) style(piece matchedRun, faded color.Color, named, pointed boo
 		style = paint.pointedButton
 	case pointed:
 		if piece.isLink() {
-			style = paint.underlined(style, piece.kind)
+			style = paint.underlined(style)
 		}
 		style = paint.onPanel(style)
 	}

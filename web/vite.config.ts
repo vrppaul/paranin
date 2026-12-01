@@ -5,6 +5,8 @@
 // through Svelte's plugin (svelte.config.js), each a chunk of its own, with its style, that the entry imports lazily;
 // their props' schemas into JSON Schema beside the manifest (plugins/widgetprops.ts). vitest runs the tests under
 // tests/ in jsdom, a document with no browser.
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vitest/config";
 import { widgetSizeBound } from "./plugins/buildsize.ts";
@@ -13,11 +15,27 @@ import { WIDGET_PROPS, WIDGETS_FOLDER } from "./plugins/widgetprops.ts";
 // The mode vitest runs Vite in, and the condition a package's exports name its build for a browser by
 const TEST_MODE = "test";
 const BROWSER_CONDITION = "browser";
-// The most a widget's own code may take gzipped, 20 kB, which a build over fails (docs/REQUIREMENTS.md §5.5)
+// The most a widget may cost a reader, its code and stylesheets gzipped beyond the runtime every widget shares, 20 kB,
+// which a build over fails (docs/REQUIREMENTS.md §5.5)
 const WIDGET_BOUND_BYTES = 20_000;
+// The runtime every widget shares: Svelte's package, the folder of what widgets read of the page, and the one that
+// runs the widgets
+const WIDGET_RUNTIME_FOLDERS = [
+  path.dirname(fileURLToPath(import.meta.resolve("svelte/package.json"))),
+  fileURLToPath(new URL("./src/kit", import.meta.url)),
+  fileURLToPath(new URL("./src/islands", import.meta.url)),
+];
 
 export default defineConfig(({ mode }) => ({
-  plugins: [svelte(), WIDGET_PROPS, widgetSizeBound({ widgetsFolder: WIDGETS_FOLDER, bound: WIDGET_BOUND_BYTES })],
+  plugins: [
+    svelte(),
+    WIDGET_PROPS,
+    widgetSizeBound({
+      widgetsFolder: WIDGETS_FOLDER,
+      runtimeFolders: WIDGET_RUNTIME_FOLDERS,
+      bound: WIDGET_BOUND_BYTES,
+    }),
+  ],
   // vitest resolves a package as a server does, and Svelte's build for a server mounts no component: the tests run
   // the page's components in jsdom as a browser runs them, by Svelte's build for a browser, which the page's build
   // takes already

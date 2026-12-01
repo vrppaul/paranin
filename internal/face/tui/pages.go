@@ -130,29 +130,28 @@ func (model Model) switchedTo(session compose.Session) Model {
 // sessionSwitched is the model after the key that switches the session: the session not shown, shown as its reader left
 // it, as a click on its name in the footer shows it.
 func (model Model) sessionSwitched() (Model, tea.Cmd) {
-	other, found := model.otherSession()
-	if !found {
+	other := model.otherSession()
+	if other == nil {
 		return model, nil
 	}
-	return model.switchedTo(other), nil
+	return model.switchedTo(*other), nil
 }
 
-// otherSession is the session not shown, where the session holds the page it begins at, so there is one to switch to:
-// a site with no blog has none.
-func (model Model) otherSession() (compose.Session, bool) {
-	shown := model.screen.chosenTab().page
-	for _, session := range model.sessionFrame().Sessions {
-		if !session.Holds(shown) {
-			return session, model.holds(session.Start)
-		}
+// otherSession is the session not shown, none where the session holds no page it begins at, as a site with no blog.
+func (model Model) otherSession() *compose.Session {
+	sessions := model.sessionFrame().Sessions
+	found := slices.IndexFunc(sessions, func(session compose.Session) bool {
+		return session.Start.InBlog() != model.reading.inBlog && model.holds(session.Start)
+	})
+	if found < 0 {
+		return nil
 	}
-	return compose.Session{Name: "", Start: document.PageOf(document.PageNone)}, false
+	return &sessions[found]
 }
 
-// switchable is whether there is a session to switch to from either session: each holds the page it begins at, which
-// a site with a blog does and one without does not.
+// switchable is whether there is a session to switch to.
 func (model Model) switchable() bool {
-	return !slices.ContainsFunc(model.sessionFrame().Sessions, func(session compose.Session) bool { return !model.holds(session.Start) })
+	return model.otherSession() != nil
 }
 
 // blogStandingAt is the page of the blog's session the reader stands at, its list or the post read.

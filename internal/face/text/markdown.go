@@ -233,8 +233,8 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	case document.Side:
 		return writer.side(chunks, typed, depth)
 	case document.Clip:
-		// A recording stands as a picture does: a link by what it shows, which a reader follows to play it.
-		return appendLine(chunks, writer.spans([]document.Span{document.Link{Target: typed.Recording, Spans: typed.Shows}}))
+		// A recording stands as a picture does: a link by what it shows, to where a reader plays it.
+		return appendLine(chunks, writer.spans([]document.Span{document.Link{Target: typed.Plays, Spans: typed.Shows}}))
 	case document.Reference:
 		// A thematic break sets the details apart from the story.
 		return writer.blocks(appendChunk(chunks, breakMark), typed.Blocks(), depth)

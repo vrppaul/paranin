@@ -43,7 +43,6 @@ package html
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -132,34 +131,14 @@ const othersHeadingID = "other-projects"
 // The id of the blog's name over its latest posts under the résumé's first screen, which names their part (ownID)
 const latestHeadingID = "latest-posts"
 
-// A clip as the page draws it (DESIGN.md, Clip): the mark before the word that plays it; and its length, in minutes and
-// seconds, m:ss, as no other part of the page writes a length
-const (
-	playMark        = "▶"
-	lengthLayout    = "%d:%02d"
-	secondsInMinute = 60
-)
+// A clip as the page draws it (DESIGN.md, Clip): the mark before the words that lead to where it plays
+const playMark = "▶"
 
 // The classes of a row's name on the experience tab, in the heading's style: an end's row's, and a role's company's
 const (
 	rowHeadingClasses = "experience-heading"
 	companyClasses    = "experience-heading position-company"
 )
-
-// What opens the id of what a clip shows, which names its player (clipShowsID)
-const clipShowsMark = "clip-"
-
-// clipShowsID is the id of what a clip shows, which names its player for a screen reader, as a picture's alt text
-// names it: of the page's own (ownID), by its recording's name, a file of the page's folder.
-func clipShowsID(clip document.Clip) string {
-	return ownID(clipShowsMark + clip.Recording.Name)
-}
-
-// clipLength is how long a clip runs as the page writes it, minutes and seconds to the nearest second.
-func clipLength(length time.Duration) string {
-	seconds := int(length.Round(time.Second) / time.Second)
-	return fmt.Sprintf(lengthLayout, seconds/secondsInMinute, seconds%secondsInMinute)
-}
 
 // The theme button as the site's script finds and runs it (web/src/controllers/theme.ts): the part it stands in,
 // and the id of the words that name it and show as its tooltip; and the part a tooltip is, which Esc hides

@@ -715,7 +715,7 @@ func TestABrowserFindsTheSiteIcon(test *testing.T) {
 	}
 }
 
-// A post's picture, and a project's clip, its recording and its still, are served at their files beside the page, each
+// A post's picture, and a project's clip's still, are served at their files beside the page, each
 // as its type, for a cache to ask for again since a reload may change one under the same name, and under the policy
 // that loads and runs nothing in it, so a drawing opened alone runs no script.
 func TestAFileBesideAPageIsServedAsItsType(test *testing.T) {
@@ -731,7 +731,6 @@ func TestAFileBesideAPageIsServedAsItsType(test *testing.T) {
 		contentType string
 	}{
 		{name: "a post's picture", path: picturePath, file: pictureFile, contentType: "image/png"},
-		{name: "the recording", path: "/p/tidy-tool/tidying.mp4", file: "projects/tidy-tool/tidying.mp4", contentType: "video/mp4"},
 		{name: "its still", path: "/p/tidy-tool/tidying.png", file: "projects/tidy-tool/tidying.png", contentType: "image/png"},
 	}
 	for _, testCase := range cases {

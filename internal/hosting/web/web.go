@@ -98,7 +98,7 @@ const (
 // that day names an older version once the post is updated
 const sentOnForAWhile = http.StatusFound
 
-// How a file's bytes are named, so a cache that holds them asks for no more (304) and a player resumes them (If-Range):
+// How a file's bytes are named, so a cache that holds them asks for no more (304):
 // the header, the quotes a strong validator stands in, and how many bytes of the bytes' SHA-256 name them, past what
 // two files of the site would ever share
 const (
@@ -296,9 +296,8 @@ type missingFormat struct {
 // answer is a page or a file as it is sent: the header that says what it is; the Link header naming the address a page
 // is known by, empty where it is none a person reads; what it tells a search engine, empty where it leaves it free to
 // index it; how long a cache keeps it; the policy a browser holds it to, empty where it is the site's own; what it
-// holds; and the validator its bytes are named by, which lets it answer a range of them, as a player asks for a
-// recording's, and a conditional request, as a feed reader asks again; empty for an answer drawn for one request, which
-// is always sent whole.
+// holds; and the validator its bytes are named by, which lets it answer a range of them and a conditional request, as
+// a feed reader asks again; empty for an answer drawn for one request, which is always sent whole.
 type answer struct {
 	contentType  string
 	link         string
@@ -793,7 +792,7 @@ func (served answers) servePictures(pictures []compose.PostPicture) {
 	}
 }
 
-// serveProjectFiles serves the files beside projects' pages, each clip's recording and still, at its file.
+// serveProjectFiles serves the files beside projects' pages, each clip's still, at its file.
 func (served answers) serveProjectFiles(files []compose.ProjectFile) {
 	for _, file := range files {
 		served.fixed[routes.FilePath(file.File)] = besideAPage(file.MediaType, file.Body)

@@ -329,7 +329,7 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		return trimBlank(writer.blocks(typed.Blocks, indent))
 	case document.Clip:
 		// A terminal cannot play a recording: it stands in as a picture does.
-		return standIn(indent, document.PlainText(typed.Shows), writer.site.Address(typed.Recording, routes.FormatManual), "")
+		return standIn(indent, document.PlainText(typed.Shows), writer.site.Address(typed.Plays, routes.FormatManual), "")
 	case document.Reference:
 		// Manual writes these after the sections (detailsApart), so none is among these blocks.
 		return nil

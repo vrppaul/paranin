@@ -92,7 +92,7 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 	case Side:
 		return blockPhrases(phrases, typed.Blocks)
 	case Clip:
-		// a clip's files and its length are each face's to write
+		// a clip's still and its address are each face's to write
 		return spanPhrases(phrases, typed.Shows)
 	case Reference:
 		return blockPhrases(phrases, typed.Blocks())

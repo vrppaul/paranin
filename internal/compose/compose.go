@@ -466,12 +466,11 @@ func sideOf(section content.Section, page document.Page) []document.Block {
 	side := []document.Block{}
 	if clip := section.Clip; clip != nil {
 		side = append(side, document.Clip{
-			Recording:   document.File{Page: page, Name: clip.File},
 			Still:       document.File{Page: page, Name: clip.Still},
 			StillWidth:  clip.Picture.Width,
 			StillHeight: clip.Picture.Height,
+			Plays:       document.Address{URL: clip.URL.Written()},
 			Shows:       markedSpans(clip.Shows),
-			Length:      clip.Recording.Length,
 		})
 	}
 	if len(section.Links) > 0 {
@@ -488,17 +487,14 @@ type ProjectFile struct {
 }
 
 // projectFilesOf are the files served beside the projects' pages, each project's that has one: each clip of its story
-// and its details, its recording and its still.
+// and its details, its still.
 func projectFilesOf(projects []content.Project) []ProjectFile {
 	files := []ProjectFile{}
 	for _, project := range projectsWithPages(projects) {
 		page := projectPage(project)
 		for _, section := range slices.Concat(project.Sections, project.Details) {
 			if clip := section.Clip; clip != nil {
-				files = append(files,
-					ProjectFile{File: document.File{Page: page, Name: clip.File}, MediaType: clip.Recording.MediaType, Body: clip.Recording.Body},
-					ProjectFile{File: document.File{Page: page, Name: clip.Still}, MediaType: clip.Picture.MediaType, Body: clip.Picture.Body},
-				)
+				files = append(files, ProjectFile{File: document.File{Page: page, Name: clip.Still}, MediaType: clip.Picture.MediaType, Body: clip.Picture.Body})
 			}
 		}
 	}

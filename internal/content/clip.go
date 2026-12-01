@@ -10,16 +10,8 @@ import (
 )
 
 // Where a project's own files stand, a folder of each project's named by its slug, as a post's pictures stand beside
-// the post; and the one type of recording a project's page plays, an MP4 of H.264 with AAC, as the clips are encoded
-const (
-	projectsFolder     = "projects"
-	recordingEnding    = ".mp4"
-	recordingMediaType = "video/mp4"
-)
-
-// The most a recording may hold, in bytes: each is held in memory with its snapshot and sent whole to a reader who
-// plays it; the clips, 1280px wide with their sound, are encoded to about 1.5 MB, and this leaves them room
-const largestRecording = 4 << 20
+// the post
+const projectsFolder = "projects"
 
 // sectionListsOf are the sections of the page of a project, its story's and its details'; each list shares its items
 // with the project's, so the position of an item is the project's.
@@ -27,9 +19,8 @@ func sectionListsOf(project *Project) [][]Section {
 	return [][]Section{project.Sections, project.Details}
 }
 
-// readClips reads each clip of a project's page from the project's folder, its recording's length from the file, and
-// keeps both files with the clip; a fault at the clip's field where a file is missing, of no type it may be, too
-// large, or unread.
+// readClips reads the still of each clip of a project's page from the project's folder, and keeps it with the clip; a
+// fault at the clip's field where a file is missing, of no type it may be, too large, or unread.
 func readClips(folder fs.FS, projects []Project, places placeIndex) Faults {
 	inspection := &inspection{file: profileFile, places: places, faults: nil}
 	for projectIndex := range projects {
@@ -38,32 +29,12 @@ func readClips(folder fs.FS, projects []Project, places placeIndex) Faults {
 		for _, sections := range sectionListsOf(project) {
 			for _, section := range sections {
 				if section.Clip != nil {
-					readRecording(inspection, folder, place, section.Clip)
 					readStill(inspection, folder, place, section.Clip)
 				}
 			}
 		}
 	}
 	return inspection.faults
-}
-
-// readRecording reads a clip's recording from its project's folder and its length from the file, and keeps it.
-func readRecording(inspection *inspection, folder fs.FS, place string, clip *Clip) {
-	name, field := clip.File, at(inspection, &clip.File)
-	if path.Ext(name) != recordingEnding || !namedInFolder(name, recordingEnding) {
-		inspection.add(field, FaultBadFileName, recordingNameProblem, name)
-		return
-	}
-	body, read := readProjectFile(inspection, folder, place, field, name, largestRecording)
-	if !read {
-		return
-	}
-	length, err := recordingLength(body)
-	if err != nil {
-		inspection.add(field, FaultNotARecording, unmeasuredRecordingProblem, name, err)
-		return
-	}
-	clip.Recording = Recording{MediaType: recordingMediaType, Length: length, Body: body}
 }
 
 // readStill reads a clip's still from its project's folder, a picture of a type a post's picture may be, and keeps it.

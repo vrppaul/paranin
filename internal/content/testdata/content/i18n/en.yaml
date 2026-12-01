@@ -28,7 +28,7 @@ copied: copied
 copy_command: "copy {}"
 copied_command: "Copied {}"
 write_to: Write to me
-play: play
+watch: watch on GitHub
 read_more: "read more about my {} experience"
 hide: hide
 status: status

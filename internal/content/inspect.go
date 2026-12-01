@@ -97,11 +97,9 @@ const (
 	pictureFileProblem         = "%q is no plain file: a picture is a file of its own, never a folder, a named pipe or a device"
 	largePictureProblem        = "%q holds more than the %d bytes a picture may hold"
 	unreadPictureProblem       = "%q does not read as a picture of its type: %v"
-	recordingNameProblem       = "%q is no recording of the project's own folder, named in " + slugForm + ", then " + recordingEnding + ": the site plays an MP4 alone"
 	projectFileNameProblem     = "%q is no file of the project's own folder, named in " + slugForm + ", then its type's ending"
 	projectFileReadProblem     = "%q cannot be read from the project's folder, %s: %v"
 	largeProjectFileProblem    = "%q holds more than the %d bytes it may hold"
-	unmeasuredRecordingProblem = "%q holds no length a reader can read: %v"
 	pausePlaceProblem          = "is a pause between no two of the post's own blocks, so it parts no two runs of its text"
 	extraCellsProblem          = "is a table's row of more cells than its header, whose cells past the header's GFM drops"
 	lineBreakProblem           = "breaks its line hard, which no face draws: a paragraph's lines join, and a list parts them"
@@ -490,6 +488,7 @@ func inspectSections(inspection *inspection, sections []Section) {
 		}
 		if section.Clip != nil {
 			inspection.require(&section.Clip.Shows)
+			inspection.requireWebAddress(at(inspection, &section.Clip.URL), section.Clip.URL)
 		}
 		for linkIndex := range section.Links {
 			link := &section.Links[linkIndex]

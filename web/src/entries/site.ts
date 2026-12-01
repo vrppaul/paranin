@@ -66,7 +66,6 @@ if (document.querySelector(WRITE_DIALOG) !== null) {
   );
 }
 void import("../controllers/copy").then(({ startCopying }) => startCopying(document, navigator.clipboard, TIMES.toast));
-void import("../controllers/clip").then(({ startClips }) => startClips(document));
 void import("../controllers/technologies").then(({ startTechnologies }) => startTechnologies(document));
 // the components the page's islands show, each one's code loading beside the islands', not after them
 const shownComponents = islandNames(document);

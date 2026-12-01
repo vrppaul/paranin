@@ -138,7 +138,7 @@ type Anchor struct {
 }
 
 // File is a file the site serves beside a page, by the page and the file's name: a post's picture, a project's clip's
-// recording and still.
+// still.
 type File struct {
 	Page Page
 	Name string

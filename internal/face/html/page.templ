@@ -709,16 +709,17 @@ templ (writer PageWriter) reference(reference document.Reference, depth int) {
 	</div>
 }
 
-// clip is a recording of a project at work (DESIGN.md, Clip), the browser's own player with its still shown until a
-// press plays it, which needs no script; under it the way to play it, hidden until the site's script shows it and takes
-// the player's own controls away (web/src/controllers/clip.ts), its length and what it shows.
+// clip is a recording of a project at work (DESIGN.md, Clip): its still, a link to where the recording plays, the
+// project's README, which opens in a new tab as every link to another site does; under it the same way as words, and
+// what it shows. The still's link is the same one, so a keyboard and a screen reader meet it once, by its words.
 templ (writer PageWriter) clip(clip document.Clip) {
-	<figure class="clip" data-part="clip">
-		<video class="clip-recording" src={ routes.Reference(clip.Recording, routes.FormatChosen) } poster={ routes.Reference(clip.Still, routes.FormatChosen) } width={ strconv.Itoa(clip.StillWidth) } height={ strconv.Itoa(clip.StillHeight) } controls preload="none" aria-labelledby={ clipShowsID(clip) } data-part="clip-recording"></video>
+	<figure class="clip">
+		<a class="clip-still" href={ routes.Reference(clip.Plays, routes.FormatChosen) } { linkMarks(clip.Plays)... } tabindex="-1" aria-hidden="true">
+			<img class="clip-picture" src={ routes.Reference(clip.Still, routes.FormatChosen) } alt="" width={ strconv.Itoa(clip.StillWidth) } height={ strconv.Itoa(clip.StillHeight) } loading="lazy" decoding="async"/>
+		</a>
 		<figcaption class="clip-about">
-			<button type="button" class="clip-play" data-part="clip-play" hidden><span class="clip-mark" aria-hidden="true">{ playMark }</span> <span class="clip-word">{ writer.frame.Words.Play }</span></button>
-			<span class="clip-length">{ clipLength(clip.Length) }</span>
-			<span id={ clipShowsID(clip) } class="clip-shows">
+			<a class="clip-watch" href={ routes.Reference(clip.Plays, routes.FormatChosen) } { linkMarks(clip.Plays)... }><span class="clip-mark" aria-hidden="true">{ playMark }</span> <span class="clip-word">{ writer.frame.Words.Watch }</span></a>
+			<span class="clip-shows">
 				@writer.spans(clip.Shows)
 			</span>
 		</figcaption>

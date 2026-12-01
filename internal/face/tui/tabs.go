@@ -362,7 +362,7 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 		return layout.blocks(typed.Blocks, indent)
 	case document.Clip:
 		// a recording, which a cell cannot hold, drawn as a picture is (DESIGN.md, The TUI)
-		lines = layout.standIn(typed.Recording, document.PlainText(typed.Shows), indent)
+		lines = layout.standIn(typed.Plays, document.PlainText(typed.Shows), indent)
 	case document.Reference:
 		// the details set apart from the story by the quiet rule a post's sources stand under
 		rule := unlinked([]line{quietRule(indent, layout.width-indent)})

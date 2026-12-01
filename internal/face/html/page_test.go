@@ -473,6 +473,16 @@ func TestOnlyALinkToAnotherSiteOpensInANewTab(test *testing.T) {
 	}
 }
 
+// A project's clip is its still and the words under it, both leading to where the recording plays.
+func TestAProjectsClipLeadsToWhereTheRecordingPlays(test *testing.T) {
+	const readme = "https://github.test/mira/tidy#readme"
+	page := parsedPage(test, framedPagesOf(test).project)
+	led := addressesWhere(elementsNamed(page, linkTag), func(link *xhtml.Node) bool { return attributeOf(link, hrefAttribute) == readme })
+	if want := []string{readme, readme}; !slices.Equal(led, want) {
+		test.Errorf("the project's page leads to %q by %d links, want the still's and the words'", readme, len(led))
+	}
+}
+
 // Every page ends with the foot line, the page of no page among them: the sessions, the site's leading to where it
 // begins and the blog's to its list; the document's tabs as windows, each leading to its page, the one shown the
 // current page, on the blog's pages its list the first window and a post the second; the markdown of the page whole,

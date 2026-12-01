@@ -89,7 +89,6 @@ const (
 	FaultNotPlainFile          FaultKind = "not-plain-file"          // a picture that is no plain file
 	FaultTooLarge              FaultKind = "too-large"               // a file larger than it may be
 	FaultNotAPicture           FaultKind = "not-a-picture"           // a picture that does not read as one of its type
-	FaultNotARecording         FaultKind = "not-a-recording"         // a recording that holds no length
 	FaultExtraCells            FaultKind = "extra-cells"             // a table's row of more cells than its header
 	FaultHardBreak             FaultKind = "hard-break"              // a line broken hard
 	FaultOwnAddress            FaultKind = "own-address"             // a link to the site written with its own address

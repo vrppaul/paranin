@@ -66,7 +66,7 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 		{name: "a page of a kind no filter is read on, filtered", target: project.FilteredBy("go"), format: FormatChosen, want: ""},
 		{name: "no page", target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, format: FormatMarkdown, want: ""},
 		{name: "a post's picture, in any format", target: document.File{Page: post, Name: "margin.png"}, format: FormatManual, want: "https://example.test/blog/reading-slowly/margin.png"},
-		{name: "a project's clip, in any format", target: document.File{Page: project, Name: "tidying.mp4"}, format: FormatManual, want: "https://example.test/p/tidy-tool/tidying.mp4"},
+		{name: "a project's clip's still, in any format", target: document.File{Page: project, Name: "tidying.png"}, format: FormatManual, want: "https://example.test/p/tidy-tool/tidying.png"},
 		{name: "a file of a page that serves none", target: document.File{Page: list, Name: "margin.png"}, format: FormatChosen, want: ""},
 		{name: "a heading of a post in markdown", target: document.Anchor{Page: post, Name: "in-a-terminal"}, format: FormatMarkdown, want: "https://example.test/blog/reading-slowly.md#in-a-terminal"},
 		{name: "a heading of a post as the reader asks", target: document.Anchor{Page: post, Name: "in-a-terminal"}, format: FormatChosen, want: "https://example.test/blog/reading-slowly#in-a-terminal"},

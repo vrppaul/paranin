@@ -243,7 +243,7 @@ func anchorPath(anchor document.Anchor, format Format) string {
 }
 
 // FilePath is where a file is served beside its page, whatever the format: a post's picture in the post's own folder,
-// by its name, in its language's folder; a project's clip, its recording and its still, in the project's page's; empty
+// by its name, in its language's folder; a project's clip's still, in the project's page's; empty
 // for a page of any other kind, which serves none.
 func FilePath(file document.File) string {
 	switch file.Page.Kind {

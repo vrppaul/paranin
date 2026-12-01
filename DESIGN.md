@@ -716,10 +716,11 @@ The body of a project's page, its sections in two groups (owner, 2026-11-26).
 - What the side holds: a Clip; Links, one a line, `row_half` apart, each a link by its name, then a colon and its line
   in `muted`, as Contents; a post the blog tags with the project's name, `in the blog` in `muted` over it as a small
   Tile (LatestPosts).
-- Clip: a recording of the project at work, played on the page from the site's own file, never on its own: its still,
-  a frame of the recording itself, framed in a `quiet` hairline; under it `▶ play` bold, ▶ in `accent`, and its length
-  in `muted`, then what it shows, `small` in `muted`. A press on the still or on `▶ play` plays it in its place, with
-  the browser's own controls; the keyboard reaches it as a button (owner, 2026-11-26).
+- Clip: a recording of the project at work, which the site never hosts: its still, a frame of the recording, the site's
+  own small image, framed in a `quiet` hairline, a Link to the project's README on GitHub, where the recording plays at
+  its top; under it `▶ watch on GitHub` bold, ▶ in `accent`, then what it shows, `small` in `muted`; no length. The
+  still and the words open the README in a new tab, as every link to another site does; the keyboard reaches the
+  words (owner, 2026-12-01).
 - On a phone one column: a section's title, its words, then its side.
 
 ### ProjectEnd

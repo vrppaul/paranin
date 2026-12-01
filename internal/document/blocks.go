@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
-	"time"
 )
 
 // Block is one kind of block of a document.
@@ -287,16 +286,15 @@ func (reference Reference) Blocks() []Block {
 	return blocks
 }
 
-// Clip is a recording of a project at work, which a section's side opens with (DESIGN.md, ProjectSection): its
-// recording and its still, files the site serves beside the project's page, and the still's size in pixels, by which a
-// page keeps its room before it comes; what it shows, and how long it runs.
+// Clip is a recording of a project at work, which a section's side opens with (DESIGN.md, ProjectSection): its still,
+// a file the site serves beside the project's page, and the still's size in pixels, by which a page keeps its room
+// before it comes; where the recording plays, the project's README; and what it shows. The site hosts no recording.
 type Clip struct {
-	Recording   File
 	Still       File
 	StillWidth  int
 	StillHeight int
+	Plays       Address
 	Shows       []Span
-	Length      time.Duration
 }
 
 // Side is what adds to a section of a project's page, which a face sets beside its words or after them: its clip, then

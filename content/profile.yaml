@@ -141,9 +141,9 @@ experience:
 # An auxiliary one leaves cv: out, as cv.pdf never holds it. Its install is its command, and its alternatives, each a
 # note on when to take it instead and a command.
 # Its release names its newest release and its changelog, both or none; its licence is a word. A section of its page
-# takes its title, then its paragraphs: and its points:, one of them at least; its clip:, a recording (an MP4) and its
-# still, files of projects/<slug>/, and what it shows, the length read from the file; and its links:. The details:
-# after its sections take the same.
+# takes its title, then its paragraphs: and its points:, one of them at least; its clip:, a recording the site does not
+# host: its still, a picture in projects/<slug>/, a frame of the recording, the address of the README where it plays,
+# and what it shows; and its links:. The details: after its sections take the same.
 projects:
   line: Tools I build after work, mostly for AI coding agents.
   list:
@@ -173,6 +173,10 @@ projects:
             - "Suggest a replacement, or mark a comment as a question or a blocker."
             - "A thread whose lines moved follows them; one whose lines are gone is marked outdated and keeps the code it was written against."
             - "The agent can open a thread itself, where it did something other than what I asked."
+          clip:
+            still: hero-poster.jpg
+            url: https://github.com/vrppaul/claude-review#readme
+            shows: a question on a line of code, and the agent answering in its thread
           links:
             - {name: Features, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/features.md, line: everything a review does}
         - title: The agent tells the story
@@ -315,6 +319,10 @@ projects:
             - "The browser window can tilt back toward the viewer, and the camera can fly low over the page."
             - "In a room drawn in WebGL the window becomes a device of metal and glass, lit by the film's lights."
             - "The film at the top of livereel's README is livereel's own, and so are the two on claude-review's, shot on a live review."
+          clip:
+            still: promo-poster.jpg
+            url: https://github.com/vrppaul/livereel#readme
+            shows: a click on a live page, filmed with a camera and captions
         - title: The film keeps its own time
           paragraphs:
             - "A recording runs on the wall's clock, so every slow moment shows. livereel runs on the film's. It draws a frame, steps the film's clock by a sixtieth of a second, and draws the next, however long the browser took."

@@ -64,7 +64,7 @@ type Words struct {
 	CopyCommand   Phrase `yaml:"copy_command"`
 	CopiedCommand Phrase `yaml:"copied_command"`
 	WriteTo       string `yaml:"write_to"`
-	Play          string `yaml:"play"`
+	Watch         string `yaml:"watch"`
 	SSHGives      string `yaml:"ssh_gives"`
 	SSHPostGives  string `yaml:"ssh_post_gives"`
 	SSHBlogGives  string `yaml:"ssh_blog_gives"`

@@ -58,15 +58,19 @@
   align-self: start;
 }
 
-/* a clip (DESIGN.md, Clip): the recording as wide as the side's column, framed in a quiet hairline; under it the way
- * to play it, bold, its mark in the accent, and its length muted, then what it shows, small and muted */
+/* a clip (DESIGN.md, Clip): the still as wide as the side's column, framed in a quiet hairline, a link to where the
+ * recording plays; under it the way to watch it, bold, its mark in the accent, then what it shows, small and muted */
 .clip {
   display: grid;
   gap: var(--row-half);
   margin: 0;
 }
 
-.clip-recording {
+.clip-still {
+  display: block;
+}
+
+.clip-picture {
   display: block;
   width: 100%;
   height: auto;
@@ -80,34 +84,15 @@
   align-items: baseline;
 }
 
-.clip-play {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text);
+/* the way to watch it is a Link (base.css, DESIGN.md, Link), bold, its underline under its words alone, not under the
+ * mark before them; the still is a box link, so under the pointer it underlines the words as the Link says */
+.clip-watch {
   font-weight: var(--type-strong-weight);
-  cursor: pointer;
+  text-decoration: none;
 }
 
 .clip-mark {
   color: var(--accent);
-}
-
-/* the word plays as a Link reads (DESIGN.md, States and Link): under the pointer its underline the accent, thicker;
- * a link has no pressed look of its own, so neither has the word */
-.clip-word {
-  text-decoration: underline transparent;
-  text-underline-offset: var(--nudge);
-  transition: text-decoration-color var(--quick);
-}
-
-.clip-play:hover .clip-word {
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: var(--underline-hover);
-}
-
-.clip-length {
-  color: var(--muted);
 }
 
 .clip-shows {

@@ -64,7 +64,8 @@ strong {
  * mistyped mail is offered, read as one */
 a,
 .fold-words,
-.question-typo-take {
+.question-typo-take,
+.clip-word {
   color: var(--text);
   text-decoration-color: var(--muted);
   text-underline-offset: var(--nudge);
@@ -73,7 +74,8 @@ a,
 
 /* the underline the browser gives a link alone */
 .fold-words,
-.question-typo-take {
+.question-typo-take,
+.clip-word {
   text-decoration-line: underline;
 }
 
@@ -86,7 +88,9 @@ a,
 
 a:hover,
 .question-typo-take:hover,
-.fold-line:hover .fold-words {
+.fold-line:hover .fold-words,
+.clip-watch:hover .clip-word,
+.clip-still:hover + .clip-about .clip-word {
   text-decoration-color: var(--accent);
   text-decoration-thickness: var(--underline-hover);
 }

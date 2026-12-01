@@ -28,7 +28,7 @@ copied: скопировано
 copy_command: "копировать {}"
 copied_command: "Скопировано: {}"
 write_to: Написать мне
-play: смотреть
+watch: смотреть на GitHub
 read_more: "подробнее о работе в {}"
 hide: скрыть
 status: статус

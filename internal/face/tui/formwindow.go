@@ -65,6 +65,8 @@ const (
 	bracketHint  = "bracket"
 	currencyHint = "currency"
 	sendHint     = "send"
+	backKeys     = "⇧tab"
+	backHint     = "back"
 )
 
 // laidForm is a form, or a part of it, laid out in lines of its window's width: its lines; the columns of the stop the
@@ -185,7 +187,7 @@ func (form letterForm) laidOut(laying layout, room int, messageRows []textRow) l
 	parts := formParts{
 		command: opened, lines: form.letterLines(laying, form.lines()), head: form.askedHead(laying, question),
 		problems: form.problemLines(laying, question), hint: form.hintLines(laying), notSent: unmarked(nil),
-		keys:    []line{keysRow(question.Answer)},
+		keys:    []line{keysRow(question.Answer, len(form.lines()) > 0)},
 		privacy: laying.fill(textWords(form.frame.Words.FormPrivacy, kindMuted), 0), buttons: form.buttons(laying),
 	}
 	if form.notSent.shown {
@@ -547,10 +549,14 @@ func (form letterForm) buttons(laying layout) laidForm {
 }
 
 // keysRow is the keys an answer takes, over the privacy line, each as the window of keys names its keys: the key bold,
-// what it does faint after it.
-func keysRow(answer compose.Answer) line {
+// what it does faint after it; the way back at its end where a question passed stands as a line to go back to.
+func keysRow(answer compose.Answer, canGoBack bool) line {
 	row := line{gapRun(0)}
-	for index, named := range keyHints(answer) {
+	hints := keyHints(answer)
+	if canGoBack {
+		hints = append(hints, hint{key: backKeys, does: backHint})
+	}
+	for index, named := range hints {
 		if index > 0 {
 			row = append(row, gapRun(hintGap))
 		}

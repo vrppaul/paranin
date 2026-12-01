@@ -55,8 +55,17 @@ const (
 	radioBlank   = " "
 )
 
-// What the form's window says the key that sends from the message does, as the window of keys names a key
-const sendHint = "send"
+// The keys the form's window names for the answers that choose, and what each does, as the window of keys names a key:
+// the vertical keys choose among a list and the salary's brackets, the horizontal keys the salary's currency; and what
+// the key that sends from the message does
+const (
+	chooseKeys   = "↑↓ (jk)"
+	currencyKeys = "←→ (hl)"
+	chooseHint   = "choose"
+	bracketHint  = "bracket"
+	currencyHint = "currency"
+	sendHint     = "send"
+)
 
 // laidForm is a form, or a part of it, laid out in lines of its window's width: its lines; the columns of the stop the
 // keys stand on, none where it shows none; and where the reader types, where they type.
@@ -149,7 +158,7 @@ func formFits() []formFit {
 
 // formParts are the form's parts laid out round the answer to the question asked: the command it runs, the lines of
 // the questions passed, the question's head, the words of its problems and the address offered for it, why the letter
-// was not sent where it was not, the privacy line and the buttons.
+// was not sent where it was not, the keys the question takes, the privacy line and the buttons.
 type formParts struct {
 	command  laidForm
 	lines    laidForm
@@ -157,6 +166,7 @@ type formParts struct {
 	problems []line
 	hint     laidForm
 	notSent  laidForm
+	keys     []line
 	privacy  []line
 	buttons  laidForm
 }
@@ -175,6 +185,7 @@ func (form letterForm) laidOut(laying layout, room int, messageRows []textRow) l
 	parts := formParts{
 		command: opened, lines: form.letterLines(laying, form.lines()), head: form.askedHead(laying, question),
 		problems: form.problemLines(laying, question), hint: form.hintLines(laying), notSent: unmarked(nil),
+		keys:    []line{keysRow(question.Answer)},
 		privacy: laying.fill(textWords(form.frame.Words.FormPrivacy, kindMuted), 0), buttons: form.buttons(laying),
 	}
 	if form.notSent.shown {
@@ -198,6 +209,7 @@ func (parts formParts) rows(fit formFit, answerRows int) int {
 	if fit.command {
 		stack = append([]int{len(parts.command.lines)}, stack...)
 	}
+	stack[len(stack)-1] += len(parts.keys)
 	if fit.privacy {
 		stack[len(stack)-1] += len(parts.privacy)
 	}
@@ -222,6 +234,7 @@ func (parts formParts) laid(fit formFit, answer laidForm) laidForm {
 	if fit.privacy {
 		foot = foot.under(parts.privacy)
 	}
+	foot = foot.under(parts.keys)
 	stack := []laidForm{parts.lines, question, parts.notSent, foot}
 	if fit.command {
 		stack = append([]laidForm{parts.command}, stack...)
@@ -530,11 +543,37 @@ func (form letterForm) buttons(laying layout) laidForm {
 	if form.stage == formAsking && form.waits() {
 		next.kind = kindWaitingButton
 	}
-	hint := line{gapRun(0)}
-	if _, isMessage := form.question(form.asked).Answer.(compose.MessageAnswer); isMessage {
-		hint = append(hint, plainRun(sendKey, kindStrong), plainRun(space+sendHint, kindFaint))
+	return buttonsRow(line{gapRun(0)}, append(buttons, next), laying.width)
+}
+
+// keysRow is the keys an answer takes, over the privacy line, each as the window of keys names its keys: the key bold,
+// what it does faint after it.
+func keysRow(answer compose.Answer) line {
+	row := line{gapRun(0)}
+	for index, named := range keyHints(answer) {
+		if index > 0 {
+			row = append(row, gapRun(hintGap))
+		}
+		row = append(row, plainRun(named.key, kindStrong), plainRun(space+named.does, kindFaint))
 	}
-	return buttonsRow(hint, append(buttons, next), laying.width)
+	return row
+}
+
+// keyHints are the keys a question's answer takes, and what each does: the keys that choose, and Enter, which goes on;
+// in the message only the key that sends, as Enter there starts a new line.
+func keyHints(answer compose.Answer) []hint {
+	next := hint{key: enterMark, does: nextHint}
+	switch answer.(type) {
+	case compose.LineAnswer:
+		return []hint{next}
+	case compose.ChoiceAnswer:
+		return []hint{{key: chooseKeys, does: chooseHint}, next}
+	case compose.SalaryAnswer:
+		return []hint{{key: chooseKeys, does: bracketHint}, {key: currencyKeys, does: currencyHint}, next}
+	case compose.MessageAnswer:
+		return []hint{{key: sendKey, does: sendHint}}
+	}
+	return nil
 }
 
 // sentSaid is what a letter sent says (DESIGN.md, FormStates): ✓, then what happened and where the answer goes; and

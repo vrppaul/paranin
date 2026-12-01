@@ -221,9 +221,7 @@ func readTokens(data []byte) (tokens, error) {
 		return tokens{}, err
 	}
 	coloursByName := valuesOf(colours)
-	mixes, err := readEach(written.Mixes, named, func(token mixToken, named map[string]bool) (readMix, error) {
-		return readMixToken(token, coloursByName, named)
-	})
+	gradient, mixes, err := readGradientAndMixes(written, coloursByName, named)
 	if err != nil {
 		return tokens{}, err
 	}
@@ -255,28 +253,44 @@ func readTokens(data []byte) (tokens, error) {
 	}
 	return tokens{
 		background: background, backgroundAbout: written.Background.About, colours: colours, blends: terminal.blends,
-		gradient: terminal.gradient, apart: terminal.apart, page: page, printBlends: printBlends,
+		gradient: gradient, apart: terminal.apart, page: page, printBlends: printBlends,
 	}, nil
 }
 
-// terminalColours is what a terminal draws beside the colours, and the groups of them it shows apart at 256 colours.
-type terminalColours struct {
-	blends   []readBlend
-	gradient readGradient
-	apart    []apartGroup
+// readGradientAndMixes reads the gradient, then the mixes, each of which may start from or go toward an end of the
+// gradient as from or toward a colour, so the end it takes moves it.
+func readGradientAndMixes(written tokensFile, colours colourValues, named map[string]bool) (readGradient, []readMix, error) {
+	gradient, err := readGradientToken(written.Gradient, colours, named)
+	if err != nil {
+		return readGradient{}, nil, err
+	}
+	mixable := maps.Clone(colours)
+	for _, end := range gradient.ends() {
+		mixable[end.name] = end.values
+	}
+	mixes, err := readEach(written.Mixes, named, func(token mixToken, named map[string]bool) (readMix, error) {
+		return readMixToken(token, mixable, named)
+	})
+	if err != nil {
+		return readGradient{}, nil, err
+	}
+	return gradient, mixes, nil
 }
 
-// readTerminalColours reads what a terminal draws beside the colours: the blends, then the gradient, then the groups
+// terminalColours is what a terminal draws beside the colours and the gradient, and the groups of them it shows apart
+// at 256 colours.
+type terminalColours struct {
+	blends []readBlend
+	apart  []apartGroup
+}
+
+// readTerminalColours reads what a terminal draws beside the colours and the gradient: the blends, then the groups
 // kept apart at 256 colours, each of the colours and blends.
 func readTerminalColours(written tokensFile, colours []readColour, named map[string]bool) (terminalColours, error) {
 	values := valuesOf(colours)
 	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
 		return readBlendToken(token, values, named)
 	})
-	if err != nil {
-		return terminalColours{}, err
-	}
-	gradient, err := readGradientToken(written.Gradient, values, named)
 	if err != nil {
 		return terminalColours{}, err
 	}
@@ -295,7 +309,7 @@ func readTerminalColours(written tokensFile, colours []readColour, named map[str
 		}
 		apart = append(apart, group)
 	}
-	return terminalColours{blends: blends, gradient: gradient, apart: apart}, nil
+	return terminalColours{blends: blends, apart: apart}, nil
 }
 
 // readEach reads tokens of one kind in order with their reader, stopping at the first fault.

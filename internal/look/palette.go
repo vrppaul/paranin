@@ -124,7 +124,7 @@ func Palette(theme Theme) map[Colour]Shade {
 // GradientTones is how many tones the gradient goes through.
 const GradientTones = 16
 
-// Gradient is the tones a terminal steps through along the gradient of the author's name and of the titles in block letters, from the accent to the host's colour, each as every kind of terminal shows it, in a theme.
+// Gradient is the tones a terminal steps through along the gradient of the author's name and of the titles in block letters, each as every kind of terminal shows it, in a theme.
 func Gradient(theme Theme) []Shade {
 	switch theme {
 	case ThemeLight:

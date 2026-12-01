@@ -66,13 +66,13 @@
   scrim: "#eff1f5",
   // the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page
   role_rule: "#e3e5ec",
-  // the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
+  // the start of a title set in text, the gradient's start a fifth toward the text, so it reads apart from block letters
   title_soft_start: "#da601e",
-  // the end of a title set in text, the host's colour a fifth toward the text
+  // the end of a title set in text, the gradient's end a fifth toward the text
   title_soft_end: "#7736ce",
-  // the start of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  // the start of the gradient of the author's name and of the titles in block letters
   gradient_start: "#fe640b",
-  // the end of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  // the end of the gradient of the author's name and of the titles in block letters
   gradient_end: "#8230e7",
 )
 
@@ -137,13 +137,13 @@
   scrim: "#24273a",
   // the hairline between two roles on the printed CV, the quiet rule at a third of its strength, since on white paper the quiet rule reads darker than it does on the page
   role_rule: "#2a2e41",
-  // the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
+  // the start of a title set in text, the gradient's start a fifth toward the text, so it reads apart from block letters
   title_soft_start: "#ecb197",
-  // the end of a title set in text, the host's colour a fifth toward the text
+  // the end of a title set in text, the gradient's end a fifth toward the text
   title_soft_end: "#c7aaf6",
-  // the start of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  // the start of the gradient of the author's name and of the titles in block letters
   gradient_start: "#f5a97f",
-  // the end of the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  // the end of the gradient of the author's name and of the titles in block letters
   gradient_end: "#c6a0f6",
 )
 

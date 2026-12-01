@@ -15,10 +15,11 @@
 # worked out into a colour of its own. A print blend is a blend only the printed CV lays: paper takes no colour at a
 # strength, so it is worked out over the page's colour into a colour of internal/typst/tokens.typ alone, and becomes
 # nothing of the page's or a terminal's. The gradient runs from one colour to another: the page, the cards and the
-# icon read its two ends, and a terminal steps through its tones, each worked out into a colour of its own, at 256
-# colours picked as a colour is and keeping its hue, and with sixteen its first colour's basic one. Each group kept
-# apart at 256 colours is colours and blends a reader tells apart, no two of which take one index in a theme: of two
-# that fall to one, the first keeps it and the next takes the nearest index to the eye no colour of its group has.
+# icon read its two ends, a mix may start from either, and a terminal steps through its tones, each worked out into a
+# colour of its own, at 256 colours picked as a colour is and keeping its hue, and with sixteen its first colour's
+# basic one. Each group kept apart at 256 colours is colours and blends a reader tells apart, no two of which take one
+# index in a theme: of two that fall to one, the first keeps it and the next takes the nearest index no colour of its
+# group has.
 #
 # The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
 # the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
@@ -243,7 +244,7 @@ blends:
     indexed_lean: 0
 
 gradient:
-  about: the gradient of the author's name and of the titles in block letters, from the accent to the host's colour
+  about: the gradient of the author's name and of the titles in block letters
   from: accent
   to: host
   tones: 16
@@ -279,15 +280,16 @@ print_blends:
 
 mixes:
   - name: title_soft_start
-    about: the start of a title set in text, the accent a fifth toward the text, so it reads apart from block letters
-    of: accent
+    about: the start of a title set in text, the gradient's start a fifth toward the text, so it reads apart from block
+      letters
+    of: gradient_start
     toward: text
     share: 0.2
     # large text, which WCAG asks to read at 3:1
     least_contrast: {ratio: 3, over: [background]}
   - name: title_soft_end
-    about: the end of a title set in text, the host's colour a fifth toward the text
-    of: host
+    about: the end of a title set in text, the gradient's end a fifth toward the text
+    of: gradient_end
     toward: text
     share: 0.2
     least_contrast: {ratio: 3, over: [background]}

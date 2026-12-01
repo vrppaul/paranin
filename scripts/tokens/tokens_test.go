@@ -1003,6 +1003,22 @@ func TestAColourMovedByItsGroupAloneTakesTheNearestFreeByItsChannels(test *testi
 	}
 }
 
+// A mix may start from an end of the gradient, and is then the mix of the colour that end is: the fixture's soft mix
+// of the gradient's start is the one of the accent.
+func TestAMixOfAnEndOfTheGradientIsTheMixOfItsColour(test *testing.T) {
+	ofAccent, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	ofStart, err := readTokens([]byte(strings.Replace(fixtureTokens, "    of: accent\n", "    of: gradient_start\n", 1)))
+	if err != nil {
+		test.Fatalf("readTokens(a mix of the gradient's start) = %v, want no fault", err)
+	}
+	if got, want := ofStart.page.mixes[0].values, ofAccent.page.mixes[0].values; got != want {
+		test.Errorf("the mix of the gradient's start = %v, want the accent's, %v", got, want)
+	}
+}
+
 // A colour with a hue keeps one at 256 colours, in each theme, though a grey lies nearer: #4b2d6e, nearest the grey of
 // 78, takes a colour of the cube.
 func TestAColourWithAHueIsNeverPickedAsAGrey(test *testing.T) {

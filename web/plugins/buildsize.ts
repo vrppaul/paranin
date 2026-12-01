@@ -46,7 +46,11 @@ function isWidget(chunk: Rollup.OutputChunk, { widgetsFolder }: WidgetSizeOption
 
 /** Whether a chunk is made of the shared runtime alone. */
 function isRuntime(chunk: Rollup.OutputChunk, { runtimeFolders }: WidgetSizeOptions): boolean {
-  return chunk.moduleIds.every((moduleId) => runtimeFolders.some((folder) => isInside(moduleId, folder)));
+  // a chunk of no module is nothing the runtime is known to hold, so it counts
+  return (
+    chunk.moduleIds.length > 0 &&
+    chunk.moduleIds.every((moduleId) => runtimeFolders.some((folder) => isInside(moduleId, folder)))
+  );
 }
 
 /**

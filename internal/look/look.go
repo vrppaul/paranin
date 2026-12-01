@@ -1,15 +1,14 @@
-// Package look is the design's tokens as the faces read them (docs/FOUNDATION.md §5.5). palette.go, which
-// scripts/tokens writes from design/tokens.yaml, names each colour and gives its shade in each theme, and the tones of
-// the gradient a terminal draws the name in, cells.go each
-// length a terminal lays out by, in cells, grid.go each share of a grid's room it lays out by, in whole shares, and
-// shares.go each share of the screen's height it measures by, in percent, neovim.go the words Neovim answers a file it
-// cannot find with;
-// this file holds the types the palette fills, and how a day reads. No colour of the design is written anywhere else
-// in Go. Its generate writes the page's tokens.css, times.ts, shares.ts and colours.ts too, under web/src/tokens, from
-// the same tokens. fonts.go, which scripts/tokens writes from design/letters.yaml, holds the design's block fonts, in
-// which the TUI, the page and the cards draw the author's name and the titles; letters.go holds the drawing of them,
-// as rows for the TUI and as shapes the page and the cards both lay out; glyphs.go the terminal's glyphs both faces
-// draw.
+// Package look is the design's tokens as the faces read them (docs/FOUNDATION.md §5.5), so no colour of the design is
+// written anywhere else in Go.
+//
+// Its generate, scripts/tokens, writes from design/tokens.yaml palette.go, each colour's shade in each theme and the
+// gradient's tones; cells.go, the lengths a terminal lays out by, in cells; grid.go, the shares of a grid's room, in
+// whole shares; shares.go, the shares of the screen's height, in percent; and counts.go, how many of a thing stand
+// side by side. From the same file it writes the page's tokens.css, times.ts, shares.ts and colours.ts under
+// web/src/tokens, and from design/letters.yaml fonts.go, the block fonts the author's name and the titles are drawn
+// in. Written by hand: letters.go draws those fonts, as rows for the TUI and as shapes the page and the cards lay out;
+// glyphs.go holds the terminal's glyphs both faces draw; neovim.go the words Neovim answers a file it cannot find
+// with; this file the types the palette fills.
 package look
 
 import (

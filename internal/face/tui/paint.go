@@ -225,8 +225,8 @@ func gradientIn(tones []look.Shade, profile colorprofile.Profile) []color.Color 
 	return shown
 }
 
-// tonesOf are the colours a kind painted in several takes, each run the one its tone names, round them where its tone
-// runs past them; none for a kind of one colour.
+// tonesOf are the colours a kind painted in several takes, each run the one its tone names; none for a kind of one
+// colour.
 func (paint paint) tonesOf(shown kind) []color.Color {
 	switch shown {
 	case kindName, kindHeading:
@@ -439,7 +439,7 @@ func (paint paint) highlightedStyle(style lipgloss.Style, shown kind) lipgloss.S
 func (paint paint) style(piece matchedRun, faded color.Color, named, pointed bool) lipgloss.Style {
 	style := paint.kinds[piece.kind]
 	if tones := paint.tonesOf(piece.kind); len(tones) > 0 {
-		style = style.Foreground(tones[piece.tone%len(tones)])
+		style = style.Foreground(tones[piece.tone])
 	}
 	if faded != nil {
 		style = style.Foreground(faded)

@@ -551,7 +551,7 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
 link that filters the list, told by its hash, not an underline: under the pointer its ground goes `sunk` a `nudge`
 past its word and the word turns `text`; the tag the list is filtered by is reversed and bold, its hash too, and leads
 back to the list, which a screen reader hears it named as; under the pointer it takes the Link's underline, `accent`
-and `underline_hover` thick, until the owner draws its way out (`TODO.md`). A post the lists name nowhere, a draft or
+and `underline_hover` thick (owner, 2026-12-01). A post the lists name nowhere, a draft or
 one unlisted, keeps its tags as words. On a tile the tags are words of the tile, `caption`, all `faint`. Only posts
 have tags.
 
@@ -590,13 +590,12 @@ apart: version (the Pick), series (the Pick), language (the Switch, `en · ru`),
 under its date that a newer stands: `↑` in `accent`, then `newer: 21 Nov 2026` bold in `text`, on `tint`, line size,
 `radius`, the whole a link, `tint_strong` under the pointer; the tint grows with words longer than its line. A translation older
 than its original says so under its date in the same form, a version's note as the way to the newer is, `↑` then the
-site's words, `older than the original`, the whole a link to the original: the plainest form the tokens give,
-standing until the owner draws one; the text faces write it as they write the way to the newer. On a phone one
+site's words, `older than the original`, the whole a link to the original: the plainest form the tokens give
+(owner, 2026-12-01); the text faces write it as they write the way to the newer. On a phone one
 column, the facts under the lead, a `quiet` hairline under the head. A draft, which its author alone reads under
 `paranin serve --drafts`, gives the word `draft` as its version, a fact's value like any other, where a post out gives
 its day; the TUI and the text faces write it there too. A post dated later, which its author alone reads until it
-comes out, gives its date as a post out does. It is the plainest mark the tokens give, standing until the owner draws
-one.
+comes out, gives its date as a post out does. It is the plainest mark the tokens give (owner, 2026-12-01).
 
 ### Outline
 

@@ -401,6 +401,7 @@ func footParts() []string {
 type framedPages struct {
 	resumeOpening string
 	resumeTab     string
+	filteredTab   string
 	project       string
 	contact       string
 	missing       string
@@ -421,6 +422,7 @@ func framedPagesOf(test *testing.T) framedPages {
 	return framedPages{
 		resumeOpening: writer.Page(resume.Document, resume.Record, ""),
 		resumeTab:     writer.Page(resume.Document, resume.Record, experienceSlug),
+		filteredTab:   filteredExperience(test),
 		project:       writer.Page(project.Document, project.Record, ""),
 		contact:       writer.ContactPage(site.Contact).For(FormAsked{}),
 		missing:       NewNotFound(fixtures.Site(snapshot), missingStatus, fixtures.LoadedBuild(test), site.Own.Frame).For(missingPath),
@@ -485,10 +487,10 @@ func TestAProjectsClipLeadsToWhereTheRecordingPlays(test *testing.T) {
 
 // Every page ends with the foot line, the page of no page among them: the sessions, the site's leading to where it
 // begins and the blog's to its list; the document's tabs as windows, each leading to its page, the one shown the
-// current page, on the blog's pages its list the first window and a post the second; the markdown of the page whole,
-// the résumé's where a page has none, then the CV; the programs that read the site in a terminal, each opening its
-// hint, which holds its command whole, the page's own over ssh and curl, the résumé's where there is none; the switch
-// of the vim keys, the command line they open and the theme button.
+// current page, on the blog's pages its list the first window and a post the second; the markdown of the tab shown,
+// unfiltered, the résumé's where a page has none, then the CV; the programs that read the site in a terminal, each
+// opening its hint, which holds its command whole, the page's own over ssh and the tab's over curl, the résumé's where
+// there is none; the switch of the vim keys, the command line they open and the theme button.
 func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 	pages := framedPagesOf(test)
 	const (
@@ -510,6 +512,11 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 		},
 		{
 			name: "a tab of the résumé", page: pages.resumeTab,
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath}, current: []string{"/experience"},
+			commands: []string{resumeSSH, "curl https://example.test/experience"},
+		},
+		{
+			name: "a tab of the résumé filtered", page: pages.filteredTab,
 			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath}, current: []string{"/experience"},
 			commands: []string{resumeSSH, "curl https://example.test/experience"},
 		},

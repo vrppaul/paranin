@@ -80,7 +80,8 @@ type paint struct {
 	// ground; so does the stop the keys stand on in the form's window
 	pointedUnderline color.Color
 	// a button on the accent, the primary and the form's Next, the keys stand on is its look reversed: the panel's
-	// ground, its words bold in the accent
+	// ground, its words bold in the accent; underlined too with sixteen colours or none, where a button resting is
+	// reversed and the one the keys stand on, not reversed, would otherwise differ by that alone
 	pointedButton lipgloss.Style
 	// the match of the search the count names stands on the accent, its text laid on it, and with few colours or none
 	// reversed; the others are underlined in the accent, or in the terminal's own colour where it shows few or none
@@ -205,7 +206,7 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 		highlightGround:  colour(look.ColourTint),
 		highlightText:    colour(look.ColourOnAccent),
 		pointedUnderline: accentMark,
-		pointedButton:    panel.Foreground(colour(look.ColourAccent)).Bold(true),
+		pointedButton:    panel.Foreground(colour(look.ColourAccent)).Bold(true).Underline(fewColours),
 		matchGround:      colour(look.ColourAccent),
 		matchText:        colour(look.ColourOnAccent),
 		matchUnderline:   accentMark,

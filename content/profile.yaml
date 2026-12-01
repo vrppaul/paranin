@@ -238,18 +238,54 @@ projects:
         changelog: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/CHANGELOG.md
       licence: MIT
       sections:
-        - title: What it does
+        - title: Where an agent spends its turns
           paragraphs:
-            - "An agent that explores a codebase greps, globs and reads, one guess after another. This server answers in one call: the few functions, classes and document sections that best match the words it asks with."
-            - "tree-sitter splits the code into chunks, and SQLite keeps them with an index of their words. A chunk named like the query comes first. A repository is indexed in seconds, and later only the files that changed."
-            - "It serves Python, Rust and Markdown, over three MCP tools: search_code, index_codebase and index_status."
-        - title: Words first, meaning on request
+            - "Ask Claude Code where a repository retries a failed request, and it guesses: a grep for `retry`, a glob for files that look right, a read, another grep. Each guess is a turn, and each file it reads fills its context."
+            - "semantic-code-mcp answers in one call. The agent asks with the words code would use, `retry backoff delay attempts`, and gets back the few functions, classes and Markdown sections that match best, each with its file, its lines, the class it sits in and its code. A name comes first when asked for: `Stack.push` returns that method ahead of every chunk that only mentions it."
+          points:
+            - "Three MCP tools: `search_code`, `index_codebase` and `index_status`."
+            - "A search narrows by kind of chunk, by language and by glob."
+            - "Python, Rust and Markdown, indexed on the machine: the code goes nowhere."
+        - title: Measured with Claude Code itself
           paragraphs:
-            - "The first version searched by meaning: it embedded every chunk with a model. The install was 1.5 GB, and a large repository took about an hour to index."
-            - "I measured it with Claude Code itself: 480 headless sessions on two large repositories. Search by words alone saved 1.6 to 1.9 turns a question. Adding search by meaning gave nothing: it cost 0.1 and 0.5 turns more."
-            - "So words became the default and meaning a setting. The install is now 95 MB."
+            - "A ranking score says where an answer lands among the hits. It cannot say whether an agent with the server finds its answer sooner, and that is the server's whole job. So I built a harness that asks Claude Code."
+            - "`python -m evals agents` runs Claude Code headless over a set of questions, each in several arms: the agent's own tools alone, or with the server. Each answer ends in a line of JSON naming the file and the function, scored against fixed keys with no model as judge. Every session is kept, so a run can be scored again."
+            - "The first run took 180 sessions on two repositories. On a private one of mine, 1,399 files no model has seen, the agent alone got 25 of 30 right in 4.8 turns; with the search, ==30 of 30 in 2.6 turns==, on 40% fewer prompt tokens. On Sentry, which the model already knows, it grepped names from memory and gained less: 3.9 turns against 4.5."
           links:
-            - {name: The decision, url: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/docs/decisions/009-words-first-meaning-on-request.md, line: the figures behind it}
+            - {name: Search judged by agents, url: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/docs/decisions/008-search-judged-by-agents.md, line: how the harness asks and scores}
+        - title: The meaning it was named for
+          paragraphs:
+            - "In January the server searched by meaning: a small transformer, all-MiniLM-L6-v2, embedded every chunk, and LanceDB held the vectors. On Sentry's 8,546 files the first search waited about an hour, nearly all of it the model, and the install took 1.5 GB on Linux. And 26% of the chunks ran past the model's 256 tokens, so 42% of the code's text never reached it."
+            - "On a question asked once, meaning did rank better: on click's code questions the right chunk's mean reciprocal rank rose from 0.667 by words alone to 0.761. But an agent does not ask once. It writes its query in the code's own words and searches again when it misses."
+            - "A second run of 480 sessions settled it. Search by words saved the agent 1.9 turns a question on my repository and 1.6 on Sentry. Meaning offered beside it gained nothing, 0.1 and 0.5 turns more, and agents took it for a first search in about four sessions of ten, which on a repository not yet embedded waits for all of it."
+            - "So words became the default and meaning a setting, its code and tests kept. The install fell to ==95 MB== and Sentry's first search to ==about 10 seconds==. The name stayed."
+          links:
+            - {name: Words first, url: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/docs/decisions/009-words-first-meaning-on-request.md, line: the figures behind the choice}
+        - title: How a search finds its chunks
+          paragraphs:
+            - "tree-sitter cuts each file into functions, methods, classes, structs, traits and Markdown sections, and a method keeps its class as its parent. SQLite holds the chunks and an FTS5 index of their words, ranked by BM25. The index keeps `getUserName` whole, so each chunk's name is stored split as well, and \"user name\" finds it."
+            - "The first search builds the index. A large repository is chunked in up to four processes, half the cores, gone once the index stands. From then on the system's own watcher, inotify, FSEvents or ReadDirectoryChangesW, tells the server what changed, so a search reads only that, with a full scan every five minutes as a check."
+            - "Two sessions on one repository never build its index twice: the second waits for the first and finds the work done."
+          points:
+            - "A warm search takes 30 to 36 ms at the median on the test repositories, against 49 to 52 on LanceDB."
+        - title: A skill beside the server
+          paragraphs:
+            - "A server alone does not teach an agent when to use it. The repository ships a skill that does: which tool to take, how to word a query, and when Grep serves better, as for every call site of a name or a regex. The loop it teaches is search, read the best hit's lines, then grep the names found there."
+            - "`search_code` asks Claude Code to load it with the prompt, where other tools wait behind a tool search, so the agent spends no turn finding it. On a repository the agent did not know, it then took the search unprompted in every session, where before it took it in two of three."
+          links:
+            - {name: The skill, url: https://github.com/vrppaul/semantic-code-mcp/blob/HEAD/skills/semantic-search/SKILL.md, line: when to search and when to grep}
+      details:
+        - title: Settings
+          paragraphs:
+            - "Every setting is an environment variable with the prefix `SEMANTIC_CODE_MCP_`."
+          points:
+            - "`SEARCH_MODE`: `words`, or `words_and_meaning` with the extra `semantic-code-mcp[meaning]`."
+            - "`INDEX_STORE`: `sqlite`, or `lancedb` with the extra `semantic-code-mcp[lancedb]`."
+            - "`LOCAL_INDEX`: keep the index in `.semantic-code/` inside the repository."
+            - "`IGNORE_PATTERNS`, `USE_GITIGNORE` and `WATCH_FILES`: what is indexed, and whether a watcher follows it."
+        - title: Languages
+          paragraphs:
+            - "Python, Rust and Markdown. A new language is a tree-sitter grammar and a chunker class; the README walks through one."
     - slug: livereel
       name: livereel
       level: featured

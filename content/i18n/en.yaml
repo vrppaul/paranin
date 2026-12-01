@@ -155,6 +155,7 @@ form_back: "Back to {}"
 form_mail_label: mail
 form_mail_question: Where can I answer?
 form_mail_hint: I use it to answer you, nothing else.
+form_mail_typo: "Did you mean {}?"
 form_name_label: name
 form_name_question: What should I call you?
 form_name_hint: A first name is enough.

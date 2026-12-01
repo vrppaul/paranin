@@ -32,10 +32,11 @@ type lineStop struct {
 	field letter.Field
 }
 
-// answerStop is the answer to the question asked, currencyStop the salary's currency, skipStop and nextStop the
-// buttons.
+// answerStop is the answer to the question asked, hintStop the address offered in place of a mistyped one,
+// currencyStop the salary's currency, skipStop and nextStop the buttons.
 type (
 	answerStop   struct{}
+	hintStop     struct{}
 	currencyStop struct{}
 	skipStop     struct{}
 	nextStop     struct{}
@@ -43,9 +44,18 @@ type (
 
 func (lineStop) formStop()     {}
 func (answerStop) formStop()   {}
+func (hintStop) formStop()     {}
 func (currencyStop) formStop() {}
 func (skipStop) formStop()     {}
 func (nextStop) formStop()     {}
+
+// typoHint is the address the form offers where a mail looks mistyped (DESIGN.md, Form): the offer, empty while none
+// stands, and the mail it was last made for, so Next on that mail unchanged passes it as typed and the hint never
+// blocks.
+type typoHint struct {
+	offer      string
+	offeredFor string
+}
 
 // formOutcome is what a key or a paste did in the form: nothing, a change to it, a paste cut to the room its answer
 // had left, closing it, or sending its letter.
@@ -68,9 +78,9 @@ type shownReason struct {
 // letterForm is the form a reader writes to the author in, asked one question at a time as the page's script asks it
 // (DESIGN.md, Form): the frame whose words and form it asks in, held by pointer as the session copies its model on
 // each key; the question asked and those the reader passed, each of which stands as its line; what the reader has
-// written, and where they type in the answer asked, where it is typed; where the keys stand; the problems said and why
-// a letter was not sent, where it was not; where the letter stands, the number of its sending while it goes, so an
-// answer to an older one is told apart; and the letter sent, once it is.
+// written, and where they type in the answer asked, where it is typed; where the keys stand; the problems said, the
+// address offered for a typo, and why a letter was not sent, where it was not; where the letter stands, the number of
+// its sending while it goes, so an answer to an older one is told apart; and the letter sent, once it is.
 type letterForm struct {
 	frame    *compose.Frame
 	asked    letter.Field
@@ -79,6 +89,7 @@ type letterForm struct {
 	caret    int
 	focus    formStop
 	problems letter.Problems
+	hint     typoHint
 	notSent  shownReason
 	stage    formStage
 	sending  int
@@ -95,6 +106,7 @@ func openedForm(frame *compose.Frame) letterForm {
 		caret:    0,
 		focus:    answerStop{},
 		problems: nil,
+		hint:     typoHint{offer: "", offeredFor: ""},
 		notSent:  shownReason{reason: letter.NotKept, shown: false},
 		stage:    formAsking,
 		sending:  0,
@@ -103,9 +115,11 @@ func openedForm(frame *compose.Frame) letterForm {
 	return form.asking(form.asked)
 }
 
-// asking is the form asking a question, the keys on its answer and, where it is typed, the caret after what it holds.
+// asking is the form asking a question, the keys on its answer and, where it is typed, the caret after what it holds;
+// no address is offered for it yet.
 func (form letterForm) asking(field letter.Field) letterForm {
 	form.asked, form.focus, form.caret = field, answerStop{}, len(form.fields.ValueOf(field))
+	form.hint.offer = ""
 	return form
 }
 
@@ -150,20 +164,22 @@ func (form letterForm) askingKey(key tea.KeyPressMsg, messageRows []textRow) (le
 		return form.answerKey(key, messageRows)
 	case currencyStop:
 		return form.chosenBy(key, letter.FieldCurrency, form.currencies())
-	case lineStop, skipStop, nextStop:
+	case lineStop, hintStop, skipStop, nextStop:
 	}
 	return form, formKept
 }
 
 // entered is the form after Enter: on a line its question asked again; in the message a new line at the caret; on
-// Skip what Skip does; on Next what Next does, which waits on an optional question unanswered; in an answer what Next
-// does, but skipping an optional question unanswered.
+// Skip what Skip does; on the address offered the address taken; on Next what Next does, which waits on an optional
+// question unanswered; in an answer what Next does, but skipping an optional question unanswered.
 func (form letterForm) entered() (letterForm, formOutcome) {
 	switch stop := form.focus.(type) {
 	case lineStop:
 		return form.asking(stop.field), formChanged
 	case skipStop:
 		return form.skipped()
+	case hintStop:
+		return form.offerTaken(), formChanged
 	case nextStop:
 		return form.next()
 	case answerStop:
@@ -191,7 +207,27 @@ func (form letterForm) next() (letterForm, formOutcome) {
 		form.problems = problems
 		return form, formChanged
 	}
+	if offered, isOffered := form.offering(question.Field); isOffered {
+		return offered, formChanged
+	}
 	return form.passedOn()
+}
+
+// offering is the form offering the address a field may have been meant as, and whether it does: once for each answer
+// the reader leaves as it is, so Next on it again passes it as typed.
+func (form letterForm) offering(field letter.Field) (letterForm, bool) {
+	offer, isOffer := letter.SuggestionFor(form.fields, field)
+	answer := strings.TrimSpace(form.fields.ValueOf(field))
+	if !isOffer || form.hint.offeredFor == answer {
+		return form, false
+	}
+	form.hint = typoHint{offer: offer, offeredFor: answer}
+	return form, true
+}
+
+// offerTaken is the form with the address offered written in the answer, the keys back on it.
+func (form letterForm) offerTaken() letterForm {
+	return form.changedTo(form.asked, form.hint.offer).asking(form.asked)
 }
 
 // enteredOnQuestion is Enter's in the answer: what Next does, but on an optional question unanswered what Skip does,
@@ -365,6 +401,7 @@ func choiceSteps() map[string]int {
 // changedTo is the form with a field holding a value, what was wrong with the field said no more.
 func (form letterForm) changedTo(field letter.Field, value string) letterForm {
 	form.fields = form.fields.With(field, value)
+	form.hint.offer = ""
 	form.problems = slices.DeleteFunc(slices.Clone(form.problems), func(problem letter.Problem) bool { return problem.Field() == field })
 	return form
 }
@@ -395,14 +432,17 @@ func (form letterForm) focusStepped(step int) letterForm {
 }
 
 // stops are the stops of the form, in the order Tab goes round them, as the page's focus goes: the line of each
-// question passed, the answer to the question asked, its currency where it is the salary, Skip on an optional
-// question, and Next.
+// question passed, the answer to the question asked, the address offered for it, its currency where it is the salary,
+// Skip on an optional question, and Next.
 func (form letterForm) stops() []formStop {
 	stops := []formStop{}
 	for _, line := range form.lines() {
 		stops = append(stops, lineStop{field: line.Field})
 	}
 	stops = append(stops, answerStop{})
+	if form.hint.offer != "" {
+		stops = append(stops, hintStop{})
+	}
 	question := form.question(form.asked)
 	if _, isSalary := question.Answer.(compose.SalaryAnswer); isSalary {
 		stops = append(stops, currencyStop{})

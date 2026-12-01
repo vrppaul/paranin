@@ -77,10 +77,11 @@ const (
 )
 
 // How a question's parts are named, each an id of the page's own (ownID): its input `write-mail`, its hint
-// `write-mail-hint`, and the words of a problem `write-mail-missing`
+// `write-mail-hint`, the address offered for it `write-mail-typo`, and the words of a problem `write-mail-missing`
 const (
 	fieldIDOpening = "write-"
 	hintIDEnding   = "-hint"
+	typoIDEnding   = "-typo"
 	problemIDJoint = "-"
 )
 
@@ -109,12 +110,34 @@ func (writer PageWriter) answerOf(question compose.Question, fill formFill, focu
 
 // An input of a line typed, as a browser offers to fill it: its type, what the browser fills it with, and the pattern
 // its text is written by, none where the letter holds the field to none, which the site's script checks as the letter
-// does (letter.MailPattern)
+// does (letter.MailPattern); and the domains its text may be a typo of, none where the field has no typo to offer
+// (letter.SuggestionFor)
 type lineInput struct {
 	kind         string
 	autocomplete string
 	pattern      string
+	domains      typoDomains
 }
+
+// typoDomains are the mail domains the site's script compares a typed mail with: the common ones a typed domain may be
+// a typo of, and the real providers it is never corrected to, as the letter holds them.
+type typoDomains struct {
+	common         []string
+	neverCorrected []string
+}
+
+// hasAny is whether there are domains to compare with.
+func (domains typoDomains) hasAny() bool {
+	return len(domains.common) > 0
+}
+
+// What stands between the domains the markup hands the script, and the parts the script finds the typo hint by: the
+// hint, and the button in it that takes the address
+const (
+	domainsJoint = " "
+	typoPart     = "typo"
+	typoTakePart = "typo-take"
+)
 
 // The kinds of a line typed and what a browser fills each with (HTML, autofill): a mail and a name, as the browser
 // knows the reader's; and what no field of a line has, the browser filling nothing
@@ -131,17 +154,22 @@ const (
 func lineInputOf(field letter.Field) lineInput {
 	switch field {
 	case letter.FieldMail:
-		return lineInput{kind: mailInputKind, autocomplete: mailAutocomplete, pattern: letter.MailPattern}
+		return lineInput{kind: mailInputKind, autocomplete: mailAutocomplete, pattern: letter.MailPattern, domains: typoDomains{common: letter.CommonMailDomains(), neverCorrected: letter.NeverCorrectedMailDomains()}}
 	case letter.FieldName:
-		return lineInput{kind: textInputKind, autocomplete: nameAutocomplete, pattern: noPattern}
+		return lineInput{kind: textInputKind, autocomplete: nameAutocomplete, pattern: noPattern, domains: typoDomains{common: nil, neverCorrected: nil}}
 	case letter.FieldAbout, letter.FieldSalary, letter.FieldCurrency, letter.FieldMessage:
 	}
-	return lineInput{kind: textInputKind, autocomplete: noAutocomplete, pattern: noPattern}
+	return lineInput{kind: textInputKind, autocomplete: noAutocomplete, pattern: noPattern, domains: typoDomains{common: nil, neverCorrected: nil}}
 }
 
 // fieldID is the id of the input that asks a field, which its question's label names.
 func fieldID(field letter.Field) string {
 	return ownID(fieldIDOpening + field.Name())
+}
+
+// typoID is the id of the address offered for a question's answer, which its input is described by while it shows.
+func typoID(field letter.Field) string {
+	return fieldID(field) + typoIDEnding
 }
 
 // hintID is the id of a question's hint, which its inputs are described by.

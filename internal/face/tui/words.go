@@ -97,6 +97,8 @@ const (
 	kindDoneMark
 	// kindError is words that say what went wrong and what to do: a problem of an answer, a letter not sent
 	kindError
+	// kindSuggestion is the address the form offers in place of one that looks mistyped, which the reader takes
+	kindSuggestion
 	// kindFoldMark is the mark of the line a role's description folds under, where a point has its dash
 	kindFoldMark
 	// kindFilter is the technology the experience is filtered by beside a role, and kindFilterStrong where the head

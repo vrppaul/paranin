@@ -18,10 +18,12 @@ export interface Asking<Asked extends Question> {
 }
 
 /** What the reader has answered so far: the questions that hold an answer, those whose answer the page can tell is
- * wrong, and whether the salary is asked, as it is of one subject alone. */
+ * wrong, those whose answer looks mistyped and not yet offered a correction for, and whether the salary is asked, as it
+ * is of one subject alone. */
 export interface Answers<Asked extends Question> {
   answered: ReadonlySet<Asked>;
   faulty: ReadonlySet<Asked>;
+  mistyped: ReadonlySet<Asked>;
   salaryAsked: boolean;
 }
 
@@ -33,10 +35,14 @@ export interface Buttons {
   sends: boolean;
 }
 
-/** What a press on Next or Skip does: nothing; says that a question is unanswered or wrong; sends the letter; or asks
- * another question. */
+/** What a press on Next or Skip does: nothing; says that a question is unanswered or wrong; offers a correction of an
+ * answer that looks mistyped; sends the letter; or asks another question. */
 export type Move<Asked extends Question> =
-  { kind: "stay" } | { kind: "refuse" } | { kind: "send" } | { kind: "ask"; asking: Asking<Asked> };
+  | { kind: "stay" }
+  | { kind: "refuse" }
+  | { kind: "suggest" }
+  | { kind: "send" }
+  | { kind: "ask"; asking: Asking<Asked> };
 
 /** A key pressed in a question: whether it is Enter, and whether Ctrl or ⌘ is held with it. */
 export interface Press {
@@ -80,7 +86,7 @@ export function buttonsOf<Asked extends Question>(
 }
 
 /** What Next does: waits on an optional question unanswered, refuses a required one, refuses an answer the page can
- * tell is wrong, and passes one answered. */
+ * tell is wrong, offers a correction of one that looks mistyped, and passes one answered. */
 export function nextOf<Asked extends Question>(
   questions: readonly Asked[],
   asking: Asking<Asked>,
@@ -89,7 +95,10 @@ export function nextOf<Asked extends Question>(
   if (!answers.answered.has(asking.asked)) {
     return asking.asked.required ? { kind: "refuse" } : { kind: "stay" };
   }
-  return answers.faulty.has(asking.asked) ? { kind: "refuse" } : passed(questions, asking, answers);
+  if (answers.faulty.has(asking.asked)) {
+    return { kind: "refuse" };
+  }
+  return answers.mistyped.has(asking.asked) ? { kind: "suggest" } : passed(questions, asking, answers);
 }
 
 /** What Skip does: nothing on a required question; on an optional one, what Next would with it answered. */

@@ -344,6 +344,36 @@ func TestAMailAddressIsHeldToTheMailRuleAndItsPattern(test *testing.T) {
 	}
 }
 
+// typoCase is an address of the shared fixture, and the address a reader may have meant by it, empty where none.
+type typoCase struct {
+	Address    string `json:"address"`
+	Suggestion string `json:"suggestion"`
+}
+
+// A mail whose domain is a typo of a common one suggests the address with that domain, which the page's script finds
+// by the same fixture; no other field suggests anything.
+func TestAMailTypoSuggestsTheCommonDomain(test *testing.T) {
+	raw, err := os.ReadFile("testdata/typos.json")
+	if err != nil {
+		test.Fatalf("read the typo fixture: %v", err)
+	}
+	var cases []typoCase
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		test.Fatalf("parse the typo fixture: %v", err)
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.Address, func(test *testing.T) {
+			got, suggested := SuggestionFor(Fields{Mail: testCase.Address}, FieldMail)
+			if got != testCase.Suggestion || suggested != (testCase.Suggestion != "") {
+				test.Errorf("SuggestionFor the mail %q = %q, %t; want %q", testCase.Address, got, suggested, testCase.Suggestion)
+			}
+		})
+	}
+	if got, suggested := SuggestionFor(Fields{Mail: "jane@gmial.com"}, FieldName); suggested {
+		test.Errorf("SuggestionFor the name of a typo's mail = %q, want none", got)
+	}
+}
+
 // Only the questions asked are checked, each by the rule Read holds the field to.
 func TestOnlyTheQuestionsAskedAreChecked(test *testing.T) {
 	cases := []struct {

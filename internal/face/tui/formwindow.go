@@ -148,13 +148,14 @@ func formFits() []formFit {
 }
 
 // formParts are the form's parts laid out round the answer to the question asked: the command it runs, the lines of
-// the questions passed, the question's head and the words of its problems, why the letter was not sent where it was
-// not, the privacy line and the buttons.
+// the questions passed, the question's head, the words of its problems and the address offered for it, why the letter
+// was not sent where it was not, the privacy line and the buttons.
 type formParts struct {
 	command  laidForm
 	lines    laidForm
 	head     []line
 	problems []line
+	hint     laidForm
 	notSent  laidForm
 	privacy  []line
 	buttons  laidForm
@@ -173,7 +174,7 @@ func (form letterForm) laidOut(laying layout, room int, messageRows []textRow) l
 	question := form.question(form.asked)
 	parts := formParts{
 		command: opened, lines: form.letterLines(laying, form.lines()), head: form.askedHead(laying, question),
-		problems: form.problemLines(laying, question), notSent: unmarked(nil),
+		problems: form.problemLines(laying, question), hint: form.hintLines(laying), notSent: unmarked(nil),
 		privacy: laying.fill(textWords(form.frame.Words.FormPrivacy, kindMuted), 0), buttons: form.buttons(laying),
 	}
 	if form.notSent.shown {
@@ -193,7 +194,7 @@ func (form letterForm) laidOut(laying layout, room int, messageRows []textRow) l
 
 // rows are how many rows the parts take as a fit lays them out round an answer taking so many rows beside its list.
 func (parts formParts) rows(fit formFit, answerRows int) int {
-	stack := []int{len(parts.lines.lines), len(parts.head) + answerRows + len(parts.problems), len(parts.notSent.lines), len(parts.buttons.lines)}
+	stack := []int{len(parts.lines.lines), len(parts.head) + answerRows + len(parts.problems) + len(parts.hint.lines), len(parts.notSent.lines), len(parts.buttons.lines)}
 	if fit.command {
 		stack = append([]int{len(parts.command.lines)}, stack...)
 	}
@@ -216,6 +217,7 @@ func (parts formParts) rows(fit formFit, answerRows int) int {
 func (parts formParts) laid(fit formFit, answer laidForm) laidForm {
 	question := answer.under(parts.head)
 	question.lines = append(question.lines, parts.problems...)
+	question = question.joinedWith(parts.hint)
 	foot := parts.buttons
 	if fit.privacy {
 		foot = foot.under(parts.privacy)
@@ -300,6 +302,25 @@ func (form letterForm) problemLines(laying layout, question compose.Question) []
 		}
 	}
 	return problems
+}
+
+// hintLines are the address offered for the answer to the question asked, under its problems (DESIGN.md, Form): the
+// phrase's words muted, the address after them as a link, the keys on it marked where they stand on it; none while no
+// address is offered.
+func (form letterForm) hintLines(laying layout) laidForm {
+	if form.hint.offer == "" {
+		return unmarked(nil)
+	}
+	before, after := form.frame.Words.FormMailTypo.Around()
+	room := laying.width - textWidth(before) - textWidth(after)
+	address := cutRuns([]run{plainRun(form.hint.offer, kindSuggestion)}, room)
+	shown := line{gapRun(0), plainRun(before, kindMuted)}
+	start := runsWidth(shown)
+	laid := unmarked([]line{append(append(shown, address...), plainRun(after, kindMuted))})
+	if form.focus == formStop(hintStop{}) {
+		laid.focus = groundRow{line: 0, columns: columnSpan{start: start, end: start + runsWidth(address)}}
+	}
+	return laid
 }
 
 // answerLines are the answer to a question as it is answered, its list showing so many rows: a line typed after its

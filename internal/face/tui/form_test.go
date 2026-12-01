@@ -193,6 +193,41 @@ func TestNextOnAMalformedMailKeepsTheQuestionAskedUntilTheReaderTypes(test *test
 	}
 }
 
+// The mistyped mail and the address a reader may have meant by it, which the form offers on Next
+const (
+	typoMail    = "reader@gmial.com"
+	typoOffer   = "reader@gmail.com"
+	typoRetyped = "reader@gmial.comx"
+)
+
+// Next on a mail whose domain is a typo of a common one keeps the question asked and offers the address; Next again
+// on the mail unchanged passes it as typed.
+func TestNextOnAMailTypoOffersTheAddressOnceAndNeverBlocks(test *testing.T) {
+	offered := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), typoMail), "enter")
+	screen, mailAsk := screenOf(test, offered), askOf(test, letter.FieldMail)
+	if !strings.Contains(screen, typoOffer) || !strings.Contains(screen, mailAsk) {
+		test.Errorf("Next on %q =\n%s\nwant %q offered under %q", typoMail, screen, typoOffer, mailAsk)
+	}
+	passed := screenOf(test, pressed(test, offered, "enter"))
+	if nameAsk := askOf(test, letter.FieldName); !strings.Contains(passed, nameAsk) || !strings.Contains(passed, typoMail) {
+		test.Errorf("Next again on %q =\n%s\nwant the name asked, the mail passed as typed", typoMail, passed)
+	}
+}
+
+// Enter on the address offered takes it into the answer, and the question is passed by Next; typing takes the offer
+// away.
+func TestTheAddressOfferedForATypoIsTakenByEnterAndGoneByTyping(test *testing.T) {
+	offered := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), typoMail), "enter")
+	taken := pressed(test, offered, "tab", "enter")
+	nextAsked := screenOf(test, pressed(test, taken, "enter"))
+	if !strings.Contains(nextAsked, typoOffer) || strings.Contains(nextAsked, typoMail) || !strings.Contains(nextAsked, askOf(test, letter.FieldName)) {
+		test.Errorf("Enter on the offer, then Next =\n%s\nwant %q passed, the name asked", nextAsked, typoOffer)
+	}
+	if screen := screenOf(test, typed(test, offered, "x")); strings.Contains(screen, typoOffer) || !strings.Contains(screen, typoRetyped) {
+		test.Errorf("after typing on =\n%s\nwant the offer of %q gone", screen, typoOffer)
+	}
+}
+
 // Next on a salary's bracket chosen with no currency keeps the salary asked and says to choose a currency.
 func TestNextOnABracketWithNoCurrencySaysToChooseOne(test *testing.T) {
 	missing := fixtureFrame(test).Form.Says(letter.CurrencyMissing)

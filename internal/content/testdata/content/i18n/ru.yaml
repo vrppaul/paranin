@@ -122,6 +122,7 @@ form_back: "Назад на {}"
 form_mail_label: почта
 form_mail_question: Куда мне ответить?
 form_mail_hint: Только чтобы ответить вам.
+form_mail_typo: "Вы имели в виду {}?"
 form_name_label: имя
 form_name_question: Как к вам обращаться?
 form_name_hint: Хватит имени.

@@ -3,6 +3,7 @@ package html
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
@@ -152,7 +153,19 @@ templ (writer PageWriter) lineQuestion(question compose.Question, fill formFill,
 			/>
 		</div>
 		@writer.problemWords(question, fill)
+		if input.domains.hasAny() {
+			@writer.typoHint(input.domains, typoID(question.Field))
+		}
 	</div>
+}
+
+// typoHint is the address the site's script offers where a typed mail looks mistyped (DESIGN.md, Form), hidden until
+// then: the phrase's words round a button that the script gives the address, whose press takes it. The domains the
+// script compares the mail with are the markup's, never its own. The script describes the mail's input by it while it
+// shows, so a screen reader reads it as it reads the words of a problem.
+templ (writer PageWriter) typoHint(domains typoDomains, id string) {
+	{{ before, after := writer.frame.Words.FormMailTypo.Around() }}
+	<p id={ id } class="question-typo" data-part={ typoPart } data-domains={ strings.Join(domains.common, domainsJoint) } data-never-corrected={ strings.Join(domains.neverCorrected, domainsJoint) } hidden>{ before }<button type="button" class="question-typo-take" data-part={ typoTakePart }></button>{ after }</p>
 }
 
 // messageQuestion is a question answered in lines of their own: its question, which labels the box, its hint, then

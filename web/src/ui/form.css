@@ -39,8 +39,10 @@ legend.question-ask {
   font-weight: var(--type-body-weight);
 }
 
-/* a hint, quieter than the question it is about */
+/* a hint, quieter than the question it is about; the address offered for a mail that looks mistyped is one, its words
+ * under the problems' place */
 .question-hint,
+.question-typo,
 .question-problem {
   margin: 0;
   font-size: var(--type-small-size);
@@ -48,8 +50,20 @@ legend.question-ask {
   line-height: var(--type-small-line);
 }
 
-.question-hint {
+.question-hint,
+.question-typo {
   color: var(--muted);
+}
+
+/* the address offered, a button that reads as a link (base.css, DESIGN.md, Link); the keyboard's ring is the page's own,
+ * and the room it takes beyond the words is left before the question mark that follows them */
+.question-typo-take {
+  margin-inline-end: calc(2 * var(--focus-width));
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 
 /* what is wrong with an answer, under it, in the error's colour */

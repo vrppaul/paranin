@@ -3,6 +3,7 @@ package html
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	xhtml "golang.org/x/net/html"
@@ -31,6 +32,9 @@ const (
 	reasonAttribute     = "data-reason"
 	maxLengthAttribute  = "maxlength"
 	patternAttribute    = "pattern"
+	domainsAttribute    = "data-domains"
+
+	neverCorrectedAttribute = "data-never-corrected"
 )
 
 // What a form sends a letter by, and what aria-invalid says of a field refused
@@ -156,6 +160,22 @@ func TestTheFormWritesTheMailPatternOfTheLetter(test *testing.T) {
 				test.Errorf("the form writes the patterns %q for %q, want %q", patterns, field.Name(), want)
 			}
 		})
+	}
+}
+
+// The form hands the site's script the mail domains its typo hint compares a mail with, the common ones and those never
+// corrected, once, under the mail.
+func TestTheFormHandsTheScriptTheMailDomains(test *testing.T) {
+	root := parsedPage(test, contactPageOf(test).For(FormAsked{}))
+	hints := partsNamed(root, typoPart)
+	if len(hints) != 1 {
+		test.Fatalf("the form has %d typo hints, want 1", len(hints))
+	}
+	if got, want := strings.Fields(attributeOf(hints[0], domainsAttribute)), letter.CommonMailDomains(); !slices.Equal(got, want) {
+		test.Errorf("the typo hint holds the domains %q, want %q", got, want)
+	}
+	if got, want := strings.Fields(attributeOf(hints[0], neverCorrectedAttribute)), letter.NeverCorrectedMailDomains(); !slices.Equal(got, want) {
+		test.Errorf("the typo hint holds the domains never corrected %q, want %q", got, want)
 	}
 }
 

@@ -32,8 +32,8 @@ function asking(asked: Named, passed: Named[] = []): Asking<Named> {
 }
 
 /** The answers given: the questions answered, whether the salary is asked, and the questions answered wrongly. */
-function answers(answered: Named[], salaryAsked = false, faulty: Named[] = []): Answers<Named> {
-  return { answered: new Set(answered), faulty: new Set(faulty), salaryAsked };
+function answers(answered: Named[], salaryAsked = false, faulty: Named[] = [], mistyped: Named[] = []): Answers<Named> {
+  return { answered: new Set(answered), faulty: new Set(faulty), mistyped: new Set(mistyped), salaryAsked };
 }
 
 /** A move that asks a question, with those passed. */
@@ -55,6 +55,12 @@ test.each([
     want: { kind: "refuse" },
   },
   { name: "an optional question unanswered waits", asking: asking(NAME), answers: answers([]), want: { kind: "stay" } },
+  {
+    name: "an answer that looks mistyped is offered a correction",
+    asking: asking(MAIL),
+    answers: answers([MAIL], false, [], [MAIL]),
+    want: { kind: "suggest" },
+  },
   {
     name: "a question answered wrongly is refused",
     asking: asking(MAIL),

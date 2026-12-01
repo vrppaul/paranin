@@ -169,6 +169,8 @@ type Words struct {
 	FormMessageLabel    string `yaml:"form_message_label"`
 	FormMessageQuestion string `yaml:"form_message_question"`
 	FormMessageHint     string `yaml:"form_message_hint"`
+	// FormMailTypo offers the address a mail may have been meant as, in the place for the address.
+	FormMailTypo Phrase `yaml:"form_mail_typo"`
 	// FormCurrencyLabel stands before the salary's currencies.
 	FormCurrencyLabel string `yaml:"form_currency_label"`
 	// The salary's brackets as they are written.

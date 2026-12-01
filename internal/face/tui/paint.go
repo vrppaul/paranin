@@ -143,6 +143,8 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindAskedMark:     plain.Foreground(colour(look.ColourAccent)),
 			kindDoneMark:      plain.Foreground(colour(look.ColourPassed)),
 			kindError:         plain.Foreground(colour(look.ColourError)),
+			// underlined as a link is, which it is: a press on it takes it
+			kindSuggestion: plain.Foreground(colour(look.ColourText)).Underline(true),
 			// bold in the accent, as the page draws it (DESIGN.md, Position)
 			kindFoldMark: plain.Foreground(colour(look.ColourAccent)).Bold(true),
 			// in the accent small text takes, as the page draws it (DESIGN.md, Position); underlined too where the
@@ -232,7 +234,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindStatusOpen, kindStatusClosed, kindButton,
-		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindSuggestion, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
 	}
 	return nil

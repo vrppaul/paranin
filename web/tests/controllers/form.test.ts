@@ -221,6 +221,69 @@ test.each(MAIL_CASES)("the mail's pattern takes $address: $patternMatches", ({ a
   expect(!(inputOf(MAIL) as HTMLInputElement).validity.patternMismatch).toBe(patternMatches);
 });
 
+// The address offered for a mistyped mail, and the button that takes it
+const TYPO = '[data-part="typo"]';
+const TYPO_TAKE = '[data-part="typo-take"]';
+const TYPO_MAIL = "jane@gmial.com";
+const TYPO_OFFER = "jane@gmail.com";
+
+test("Next on a mail that looks mistyped offers the address, asks it still and, Next again, passes it as typed", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, TYPO_MAIL);
+  found(NEXT).click();
+  const offered = { asked: asked(), hidden: found(TYPO).hidden, offer: found(TYPO_TAKE).textContent };
+  found(NEXT).click();
+  expect({ offered, afterNext: asked(), mail: inputOf(MAIL).value }).toEqual({
+    offered: { asked: MAIL, hidden: false, offer: TYPO_OFFER },
+    afterNext: NAME,
+    mail: TYPO_MAIL,
+  });
+});
+
+test("the mail is described by the address offered while it shows, as by the words of a problem", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, TYPO_MAIL);
+  found(NEXT).click();
+  const describedBy = (): string[] => (inputOf(MAIL).getAttribute("aria-describedby") ?? "").split(" ");
+  const offering = describedBy().includes(found(TYPO).id);
+  type(MAIL, "jane@gmial.co");
+  expect({ offering, afterTyping: describedBy().includes(found(TYPO).id) }).toEqual({
+    offering: true,
+    afterTyping: false,
+  });
+});
+
+test("a press on the address offered puts it in the mail and the offer goes; typing takes the offer away too", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, TYPO_MAIL);
+  found(NEXT).click();
+  // the answer tells its change as it loses the focus to the button, which must stay to be pressed
+  inputOf(MAIL).dispatchEvent(new Event("change", { bubbles: true }));
+  const shownAfterChange = !found(TYPO).hidden;
+  found(TYPO_TAKE).click();
+  const taken = {
+    mail: inputOf(MAIL).value,
+    hidden: found(TYPO).hidden,
+    focused: document.activeElement === inputOf(MAIL),
+  };
+  type(MAIL, TYPO_MAIL);
+  found(NEXT).click();
+  type(MAIL, "jane@gmial.co");
+  expect({ shownAfterChange, taken, hiddenAfterTyping: found(TYPO).hidden }).toEqual({
+    shownAfterChange: true,
+    taken: { mail: TYPO_OFFER, hidden: true, focused: true },
+    hiddenAfterTyping: true,
+  });
+});
+
+test("Enter on the button that takes the address offered presses it and does not pass the question", () => {
+  started(SENT_STATUS, {});
+  type(MAIL, TYPO_MAIL);
+  found(NEXT).click();
+  found(TYPO_TAKE).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(asked()).toBe(MAIL);
+});
+
 /** Asks the salary: the mail answered, the name skipped, and the subject the salary is asked of chosen. */
 function askSalary(): void {
   type(MAIL, WRITTEN_MAIL);

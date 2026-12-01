@@ -28,6 +28,7 @@ import {
   type Move,
   type Question,
 } from "../domain/form";
+import { suggestionOf } from "../domain/mailtypo";
 import { ProblemKindNameMalformed, ProblemKindNameMissing } from "../domain/problemkinds";
 import { WRITE_DIALOG } from "./writedialog";
 
@@ -50,6 +51,11 @@ const NEXT = '[data-part="next"]';
 const SEND_KEYS = '[data-part="send-keys"]';
 const SENT = '[data-part="sent"]';
 const SENT_MAIL = '[data-part="sent-mail"]';
+// The address offered for a mistyped mail, and the button in it that takes the address
+const TYPO = '[data-part="typo"]';
+const TYPO_TAKE = '[data-part="typo-take"]';
+// What stands between the domains the server hands the script in the hint's `data-domains` and `data-never-corrected`
+const DOMAINS_JOINT = " ";
 
 // What a question answers by: its inputs, the choices among them chosen, and the subject the salary is asked of chosen
 const ANSWERING = "input, textarea";
@@ -91,6 +97,16 @@ interface DrawnQuestion extends Question {
   line: HTMLElement;
   field: string;
   fields: readonly string[];
+  typo: TypoHint | null;
+}
+
+/** The address offered for a mistyped answer as the page draws it, hidden until offered: the paragraph, the button in
+ * it that takes the address, and the domains the answer is compared with, read once, as the server hands them. */
+interface TypoHint {
+  element: HTMLElement;
+  take: HTMLElement;
+  common: readonly string[];
+  neverCorrected: readonly string[];
 }
 
 /** The words Next shows: Next, Send on the last question, and the busy words while it sends. */
@@ -174,6 +190,24 @@ function questionOf(form: HTMLFormElement, element: HTMLElement): DrawnQuestion 
     line,
     field: element.dataset["field"] ?? "",
     fields: [...new Set(fields)],
+    typo: typoHintOf(element),
+  };
+}
+
+/** The address offered for a question's answer as the page draws it, none where it draws none or lacks a part. */
+function typoHintOf(question: HTMLElement): TypoHint | null {
+  const element = question.querySelector<HTMLElement>(TYPO);
+  const take = element?.querySelector<HTMLElement>(TYPO_TAKE) ?? null;
+  const common = element?.dataset["domains"];
+  const neverCorrected = element?.dataset["neverCorrected"];
+  if (element === null || take === null || common === undefined || neverCorrected === undefined) {
+    return null;
+  }
+  return {
+    element,
+    take,
+    common: common.split(DOMAINS_JOINT),
+    neverCorrected: neverCorrected.split(DOMAINS_JOINT),
   };
 }
 
@@ -198,6 +232,8 @@ type Stage = "asking" | "sending" | "sent";
 class FormAsking {
   private asking: Asking<DrawnQuestion>;
   private stage: Stage = "asking";
+  /** The answer each question was last offered a correction for, so Next on it again passes it as typed. */
+  private readonly offered = new Map<DrawnQuestion, string>();
 
   constructor(
     private readonly parts: FormParts,
@@ -225,21 +261,36 @@ class FormAsking {
   /** Next, which the form's own submit is, so Enter on a line does what it does: the form posts nothing itself. */
   private submitted(event: SubmitEvent): void {
     event.preventDefault();
-    this.move(nextOf(this.parts.questions, this.asking, this.answers()));
+    this.move(nextOf(this.parts.questions, this.asking, this.answersToCheck()));
   }
 
   /** What the reader has answered, as the form's fields hold it now or as a caller read them: each question whose own
-   * field holds a value, as the letter reads it, those of them with a fault the page finds, and whether the salary is
-   * asked. */
+   * field holds a value, as the letter reads it, and whether the salary is asked; none wrong or mistyped, which only a
+   * press on Next looks for (answersToCheck), and not at each key. */
   private answers(filled = new FormData(this.parts.form)): Answers<DrawnQuestion> {
     const { form, questions } = this.parts;
-    const answered = questions.filter((question) => isAnswered(question, filled));
-    const faulty = answered.filter((question) => faultsOf(question, filled).length > 0);
     return {
-      answered: new Set(answered),
-      faulty: new Set(faulty),
+      answered: new Set(questions.filter((question) => isAnswered(question, filled))),
+      faulty: new Set(),
+      mistyped: new Set(),
       salaryAsked: form.querySelector(SALARY_ASKED) !== null,
     };
+  }
+
+  /** What the reader has answered, as a press on Next reads it: besides each answer, those with a fault the page finds,
+   * and those of the rest that look mistyped and have not been offered a correction for the answer they hold. */
+  private answersToCheck(): Answers<DrawnQuestion> {
+    const filled = new FormData(this.parts.form);
+    const answers = this.answers(filled);
+    const answered = [...answers.answered];
+    const faulty = answered.filter((question) => faultsOf(question, filled).length > 0);
+    const mistyped = answered.filter(
+      (question) =>
+        !faulty.includes(question) &&
+        suggestionFor(question, filled) !== undefined &&
+        this.offered.get(question) !== textOf(filled, question.field),
+    );
+    return { ...answers, faulty: new Set(faulty), mistyped: new Set(mistyped) };
   }
 
   /** Draws the form as its state says: while it asks or sends, the question asked alone, each line that stands, and the
@@ -284,6 +335,9 @@ class FormAsking {
         );
         focusAnswer(this.asking.asked);
         return;
+      case "suggest":
+        this.suggest(this.asking.asked);
+        return;
       case "send":
         void this.send();
         return;
@@ -292,8 +346,39 @@ class FormAsking {
     }
   }
 
-  /** Asks a question, the keys going to its answer. */
+  /** Offers the address a mistyped answer may have been meant as, noting the answer it was offered for, which stays
+   * asked, the keys on it. */
+  private suggest(question: DrawnQuestion): void {
+    const filled = new FormData(this.parts.form);
+    const suggestion = suggestionFor(question, filled);
+    if (suggestion === undefined || question.typo === null) {
+      return;
+    }
+    question.typo.take.textContent = suggestion;
+    question.typo.element.hidden = false;
+    describeAnswer(question, question.typo.element.id, true);
+    this.offered.set(question, textOf(filled, question.field));
+    focusAnswer(question);
+  }
+
+  /** Takes the address offered into the answer, and hides the offer, the keys on the answer. */
+  private take(question: DrawnQuestion, address: string): void {
+    const input = question.element.querySelector<HTMLInputElement>(ANSWERING);
+    if (input === null) {
+      return;
+    }
+    input.value = address;
+    hideProblems(this.parts.form, input.name);
+    hideTypo(question);
+    this.render();
+    focusAnswer(question);
+  }
+
+  /** Asks a question, the keys going to its answer, no address offered for any. */
   private ask(asking: Asking<DrawnQuestion>): void {
+    for (const question of this.parts.questions) {
+      hideTypo(question);
+    }
     this.asking = asking;
     this.render();
     focusAnswer(asking.asked);
@@ -321,11 +406,17 @@ class FormAsking {
     const press = { enter: event.key === "Enter", control: event.ctrlKey || event.metaKey };
     // eslint-disable-next-line @typescript-eslint/no-deprecated -- WebKit says a composed Enter by this alone (MDN, keydown)
     const composing = event.isComposing || event.keyCode === IME_KEY;
-    if (composing || question === undefined || !pressesNext(question.kind, press)) {
+    // Enter on a button presses it, the one that takes the address offered among them
+    if (
+      composing ||
+      question === undefined ||
+      event.target instanceof HTMLButtonElement ||
+      !pressesNext(question.kind, press)
+    ) {
       return;
     }
     event.preventDefault();
-    const answers = this.answers();
+    const answers = this.answersToCheck();
     if (buttonsOf(this.parts.questions, this.asking, answers).waits) {
       this.skipped();
       return;
@@ -336,15 +427,29 @@ class FormAsking {
   /** An answer changed: what was wrong with its field is said no more, and the form is drawn again with it. The
    * message tells its change once it loses the focus, which may be after its letter has gone. */
   private changed(event: Event): void {
-    if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-      hideProblems(this.parts.form, event.target.name);
+    const changed = event.target;
+    if (changed instanceof HTMLInputElement || changed instanceof HTMLTextAreaElement) {
+      hideProblems(this.parts.form, changed.name);
+      // typing takes the offer away, but not the change a press on it brings, as the answer loses the focus to it
+      for (const question of this.parts.questions.filter((candidate) => candidate.element.contains(changed))) {
+        if (event.type === "input") {
+          hideTypo(question);
+        }
+      }
     }
     this.render();
   }
 
-  /** A press on a question's line asks it again. */
+  /** A press on the button that takes the address offered takes it; a press on a question's line asks it again. */
   private pressedLine(event: MouseEvent): void {
-    const line = event.target instanceof Element ? event.target.closest(ANSWERED) : null;
+    const target = event.target instanceof Element ? event.target : null;
+    const take = target?.closest<HTMLElement>(TYPO_TAKE) ?? null;
+    const offering = this.parts.questions.find((candidate) => take !== null && candidate.element.contains(take));
+    if (offering !== undefined && take !== null) {
+      this.take(offering, take.textContent);
+      return;
+    }
+    const line = target?.closest(ANSWERED) ?? null;
     const question = this.parts.questions.find((candidate) => candidate.line === line);
     if (question !== undefined) {
       this.move({ kind: "ask", asking: { asked: question, passed: this.asking.passed } });
@@ -479,6 +584,28 @@ function bodyOf(form: HTMLFormElement): URLSearchParams {
 function textOf(filled: FormData, field: string): string {
   const value = filled.get(field);
   return typeof value === "string" ? value.trim() : "";
+}
+
+/** The address a question's answer may have been meant as, over the common domains the server hands the script in the
+ * question's hint, none where it has no hint or the answer looks as meant. */
+function suggestionFor(question: DrawnQuestion, filled: FormData): string | undefined {
+  const { typo } = question;
+  return typo === null ? undefined : suggestionOf(textOf(filled, question.field), typo.common, typo.neverCorrected);
+}
+
+/** Hides the address offered for a question, and takes it from what describes the answer. */
+function hideTypo(question: DrawnQuestion): void {
+  if (question.typo !== null) {
+    question.typo.element.hidden = true;
+    describeAnswer(question, question.typo.element.id, false);
+  }
+}
+
+/** Has the words an answer is described by say, or no longer say, what they name, as the words of a problem do. */
+function describeAnswer(question: DrawnQuestion, wordsID: string, described: boolean): void {
+  for (const input of question.element.querySelectorAll<HTMLElement>(ANSWERING)) {
+    describe(input, wordsID, described);
+  }
 }
 
 /** Whether a question is answered, as the letter reads it: the field that answers it holds a value, which a salary's

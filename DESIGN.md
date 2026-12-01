@@ -1022,8 +1022,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   none chosen taken first by → and last by ←. Tab goes from the question to Skip and Next; Enter does what Next does.
 - The Form's keys row (owner, 2026-12-01): at the window's foot over the privacy line, each key a cap as the
   CommandLine names its keys, what it does after it: `↑↓ (jk) bracket   ←→ (hl) currency   ↵ next` on the salary,
-  `↑↓ (jk) choose   ↵ next` on a list of choices, `↵ next` on a line typed, each `↵ skip` on an optional question
-  while it waits, since Enter then skips it; on every question with a passed
-  question's line above it, `⇧tab back` at its end, as Shift+Tab reaches the line and Enter asks it again.
+  `↑↓ (jk) choose   ↵ next` on a list of choices, `↵ next` on a line typed. It names what Enter does where the keys
+  stand: `↵ skip` in the answer of an optional question unanswered and on Skip, and no `↵` while the keys stand on
+  Next and the question waits, since Enter then does nothing. On every question with a passed question's line above
+  it, `⇧tab back` stands at its end, as Shift+Tab reaches the line and Enter asks it again.
 - The Form's message is lines in a `quiet` frame, Enter a new line, and Ctrl+D sends it, as `mail(1)` ends a letter,
   since a terminal tells no Ctrl+Enter from Enter; its keys row names that key alone (owner, 2026-12-01).

@@ -69,6 +69,7 @@ const (
 	backHint     = "back"
 	skipHint     = "skip"
 	formNextHint = "next"
+	noKeyHint    = ""
 )
 
 // laidForm is a form, or a part of it, laid out in lines of its window's width: its lines; the columns of the stop the
@@ -554,12 +555,16 @@ func (form letterForm) buttons(laying layout) laidForm {
 	return buttonsRow(append(buttons, next), laying.width)
 }
 
-// enterDoes is what Enter does in the answer, as the keys row says it: skips the question where it waits, else goes on.
+// enterDoes is what Enter does where the keys stand, as the keys row says it: skips an optional question unanswered, in
+// its answer or on Skip; goes on otherwise; and nothing on Next while it waits, which the row leaves unnamed.
 func (form letterForm) enterDoes() string {
-	if form.waits() {
-		return skipHint
+	switch {
+	case !form.waits():
+		return formNextHint
+	case form.focus == formStop(nextStop{}):
+		return noKeyHint
 	}
-	return formNextHint
+	return skipHint
 }
 
 // keysRow is the keys an answer takes, over the privacy line, each as the window of keys names its keys: the key bold,
@@ -582,16 +587,19 @@ func keysRow(answer compose.Answer, enterDoes string, canGoBack bool) line {
 // keyHints are the keys a question's answer takes, and what each does: the keys that choose, and Enter, which goes on;
 // in the message only the key that sends, as Enter there starts a new line.
 func keyHints(answer compose.Answer, enterDoes string) []hint {
-	next := hint{key: enterMark, does: enterDoes}
+	enter := []hint{}
+	if enterDoes != noKeyHint {
+		enter = append(enter, hint{key: enterMark, does: enterDoes})
+	}
 	switch answer.(type) {
 	case compose.ChoiceAnswer:
-		return []hint{{key: chooseKeys, does: chooseHint}, next}
+		return append([]hint{{key: chooseKeys, does: chooseHint}}, enter...)
 	case compose.SalaryAnswer:
-		return []hint{{key: chooseKeys, does: bracketHint}, {key: currencyKeys, does: currencyHint}, next}
+		return append([]hint{{key: chooseKeys, does: bracketHint}, {key: currencyKeys, does: currencyHint}}, enter...)
 	case compose.MessageAnswer:
 		return []hint{{key: sendKey, does: sendHint}}
 	case compose.LineAnswer:
-		return []hint{next}
+		return enter
 	}
 	return nil
 }

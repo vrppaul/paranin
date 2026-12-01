@@ -179,16 +179,25 @@ func TestNextOnAnEmptyRequiredQuestionSaysTheAnswerIsMissing(test *testing.T) {
 	}
 }
 
-// enterDoesOf is the word the keys row gives Enter on the screen: the one after its mark.
+// enterDoesOf is the word the keys row gives Enter on the screen: the one after its mark, none where no row names it.
 func enterDoesOf(test *testing.T, model Model) string {
 	test.Helper()
 	for _, screenLine := range strings.Split(screenOf(test, model), "\n") {
 		if _, afterMark, marked := strings.Cut(screenLine, enterMark); marked {
-			return strings.Fields(afterMark)[0]
+			return strings.Join(strings.Fields(afterMark)[:1], "")
 		}
 	}
-	test.Fatalf("no keys row names Enter on the screen:\n%s", screenOf(test, model))
 	return ""
+}
+
+// The keys row names nothing for Enter on Next while an optional question waits, where Enter does nothing, and names
+// what it does on Skip.
+func TestTheKeysRowNamesNoEnterOnNextWhileTheQuestionWaits(test *testing.T) {
+	nameAsked := pressed(test, typed(test, writer(test, &fakeLetters{outcome: nil, received: nil}), writtenMail), "enter")
+	inAnswer, onSkip, onNext := enterDoesOf(test, nameAsked), enterDoesOf(test, pressed(test, nameAsked, "tab")), enterDoesOf(test, pressed(test, nameAsked, "tab", "tab"))
+	if inAnswer == "" || onSkip != inAnswer || onNext != "" {
+		test.Errorf("Enter does %q in the name's answer, %q on Skip, %q on Next; want the first two alike and none on Next", inAnswer, onSkip, onNext)
+	}
 }
 
 // The keys row names what Enter does: on an optional question unanswered it skips, which it does not on one answered

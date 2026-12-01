@@ -33,7 +33,7 @@ lists the posts out in it alone, in its words; English, the site's own language,
 
 | Method, path | Answer |
 | --- | --- |
-| `GET /`, `GET /p/{slug}` | The page, in the format the reader's request chooses: the text formats write it whole, the HTML shows its opening tab. |
+| `GET /`, `GET /projects/{slug}` | The page, in the format the reader's request chooses: the text formats write it whole, the HTML shows its opening tab. |
 | `GET /{tab}` | One tab of the résumé, chosen the same way: the text formats write it alone, the HTML shows it inside its page. |
 | `GET /experience?technology={slug}` | The experience's tab filtered by a technology a role names, by its name's slug (`llm-agents`), chosen the same way: the HTML marks the roles that did not work with it, the text formats leave them out. On a tab the query names one technology; any other key, and the query of any other path, is passed over. A technology named twice, or one no role names, is `404`. Each is drawn the first time a request asks for it, and kept. |
 | `GET /contact`, `.md`, `.txt` | The contact page, chosen and in each format as a page is: the HTML holds the form asked, every question at once; the text formats its one line. |
@@ -41,8 +41,8 @@ lists the posts out in it alone, in its words; English, the site's own language,
 | `GET /blog/{slug}` | A post, whole, in the format the reader's request chooses. |
 | `GET /blog`, `GET /blog/series` | The blog's list, every post published, by year, newest first, and by series, the posts in no series last, chosen the same way. No two pages share an address: content where two would, as a post slugged `series`, is refused as it loads. |
 | `GET /blog?tag={tag}` | The list by year filtered to the posts of a tag, chosen the same way, for each tag of a post the list names. On the list by year the query names one tag; any other key, and the query of any other path, is passed over. A tag named twice, or one no list has, is `404`. Each is drawn the first time a request asks for it, and kept. |
-| `GET /index.md`, `/p/{slug}.md`, `/{tab}.md`, `/blog/{slug}.md`, `/blog.md`, `/blog/series.md`, `/blog.md?tag={tag}`, `/experience.md?technology={slug}` | The same in markdown, `text/markdown`. |
-| `GET /index.txt`, `/p/{slug}.txt`, `/{tab}.txt`, `/blog/{slug}.txt`, `/blog.txt`, `/blog/series.txt`, `/blog.txt?tag={tag}`, `/experience.txt?technology={slug}` | The same as the manual, `text/plain`. |
+| `GET /index.md`, `/projects/{slug}.md`, `/{tab}.md`, `/blog/{slug}.md`, `/blog.md`, `/blog/series.md`, `/blog.md?tag={tag}`, `/experience.md?technology={slug}` | The same in markdown, `text/markdown`. |
+| `GET /index.txt`, `/projects/{slug}.txt`, `/{tab}.txt`, `/blog/{slug}.txt`, `/blog.txt`, `/blog/series.txt`, `/blog.txt?tag={tag}`, `/experience.txt?technology={slug}` | The same as the manual, `text/plain`. |
 | `GET /blog/{slug}/{date}`, `.md`, `.txt` | An older version of a post out, published or unlisted, by the day it came out (`2026-11-10`), its revision's name (`docs/FOUNDATION.md` §5.4, Revisions), chosen and in each format as the post is; drawn the first time a request asks for it, and kept. A draft's, a post's dated later among them, are served nowhere. The current version's day, the name the post's versions list it by, is `302` to the same face at `/blog/{slug}`, with `Cache-Control: no-cache`, since that day names an older version once the post is updated. |
 | `GET /blog/{slug}/{picture}` | A picture a version of the post shows, from its folder, as its type: `image/png`, `image/jpeg`, `image/webp` or `image/svg+xml`. Nothing else of the folder is served, and no path leads out of it. A picture's name ends in its type's ending, which no day and no format's ending is, so a version and a picture never share a path. |
 | `GET /blog/{number}` | `301` to `/blog/{slug}`, by its path from the root, with `Cache-Control: no-cache`, since a post's slug is its folder's name, which may change. |
@@ -71,7 +71,7 @@ How long a cache keeps an answer:
 | A page in any format, a feed, robots.txt and the sitemap, the IndexNow key, a post's picture, the icon, the page of no page, a post's number sent on | `no-cache`: a reload, or a post coming out, can change any of them but the icon, which keeps its path when a new build of the server draws it anew, and a post's number its own when the post's slug does. Each but the page of no page and the number sent on is asked for again by its `ETag`, worked out once as it is drawn, and answered `304` where the bytes stand: a feed reader polls a feed again and again |
 | A built file, a card | `public, max-age=31536000, immutable`: a changed file is built, and a changed card drawn, under another name |
 
-### Negotiation for `/`, `/p/{slug}`, their tabs, `/blog/{slug}` and the blog's list, filtered or not
+### Negotiation for `/`, `/projects/{slug}`, their tabs, `/blog/{slug}` and the blog's list, filtered or not
 
 One function chooses the format, HTML (`text/html`), markdown (`text/markdown`) or the manual (`text/plain`), each
 sent with `; charset=utf-8`; why, `docs/SEO.md`, Formats (D21). Each format takes the quality of the closest range of

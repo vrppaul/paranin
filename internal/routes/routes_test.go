@@ -31,9 +31,9 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 		{name: "the résumé in markdown", target: resume, format: FormatMarkdown, want: "https://example.test/index.md"},
 		{name: "the résumé as a manual", target: resume, format: FormatManual, want: "https://example.test/index.txt"},
 		{name: "the résumé as the reader asks", target: resume, format: FormatChosen, want: "https://example.test/"},
-		{name: "a project's page in markdown", target: project, format: FormatMarkdown, want: "https://example.test/p/tidy-tool.md"},
-		{name: "a project's page as a manual", target: project, format: FormatManual, want: "https://example.test/p/tidy-tool.txt"},
-		{name: "a project's page as the reader asks", target: project, format: FormatChosen, want: "https://example.test/p/tidy-tool"},
+		{name: "a project's page in markdown", target: project, format: FormatMarkdown, want: "https://example.test/projects/tidy-tool.md"},
+		{name: "a project's page as a manual", target: project, format: FormatManual, want: "https://example.test/projects/tidy-tool.txt"},
+		{name: "a project's page as the reader asks", target: project, format: FormatChosen, want: "https://example.test/projects/tidy-tool"},
 		{name: "a tab of the résumé in markdown", target: resumeTab, format: FormatMarkdown, want: "https://example.test/experience.md"},
 		{name: "a tab of the résumé as a manual", target: resumeTab, format: FormatManual, want: "https://example.test/experience.txt"},
 		{name: "a tab of the résumé as the reader asks", target: resumeTab, format: FormatChosen, want: "https://example.test/experience"},
@@ -66,7 +66,7 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 		{name: "a page of a kind no filter is read on, filtered", target: project.FilteredBy("go"), format: FormatChosen, want: ""},
 		{name: "no page", target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, format: FormatMarkdown, want: ""},
 		{name: "a post's picture, in any format", target: document.File{Page: post, Name: "margin.png"}, format: FormatManual, want: "https://example.test/blog/reading-slowly/margin.png"},
-		{name: "a project's clip's still, in any format", target: document.File{Page: project, Name: "tidying.png"}, format: FormatManual, want: "https://example.test/p/tidy-tool/tidying.png"},
+		{name: "a project's clip's still, in any format", target: document.File{Page: project, Name: "tidying.png"}, format: FormatManual, want: "https://example.test/projects/tidy-tool/tidying.png"},
 		{name: "a file of a page that serves none", target: document.File{Page: list, Name: "margin.png"}, format: FormatChosen, want: ""},
 		{name: "a heading of a post in markdown", target: document.Anchor{Page: post, Name: "in-a-terminal"}, format: FormatMarkdown, want: "https://example.test/blog/reading-slowly.md#in-a-terminal"},
 		{name: "a heading of a post as the reader asks", target: document.Anchor{Page: post, Name: "in-a-terminal"}, format: FormatChosen, want: "https://example.test/blog/reading-slowly#in-a-terminal"},
@@ -107,7 +107,7 @@ func TestALinkInsideThePageLeadsByItsPath(test *testing.T) {
 		want   string
 	}{
 		{name: "the résumé as the reader asks", target: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, format: FormatChosen, want: "/"},
-		{name: "a project's page in markdown", target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, format: FormatMarkdown, want: "/p/tidy-tool.md"},
+		{name: "a project's page in markdown", target: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, format: FormatMarkdown, want: "/projects/tidy-tool.md"},
 		{name: "no page", target: document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, format: FormatChosen, want: ""},
 		{
 			name: "a post's picture", target: document.File{Page: document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}, Name: "margin.png"},
@@ -151,7 +151,7 @@ func TestATerminalReadsAPageByItsWholeAddress(test *testing.T) {
 		want string
 	}{
 		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, want: "curl https://example.test/"},
-		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, want: "curl https://example.test/p/tidy-tool"},
+		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, want: "curl https://example.test/projects/tidy-tool"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

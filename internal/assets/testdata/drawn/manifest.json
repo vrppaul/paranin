@@ -1,7 +1,7 @@
 {
   "cards": {
     "/": "resume-fixture.png",
-    "/p/tidy-tool": "page-fixture.png",
+    "/projects/tidy-tool": "page-fixture.png",
     "/blog": "page-fixture.png",
     "/blog/series": "page-fixture.png",
     "/blog/reading-slowly": "page-fixture.png",

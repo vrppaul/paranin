@@ -69,8 +69,8 @@ const sourceLine = "source: " + currentSource
 const (
 	translationFile = "posts/reading-slowly/post.ru.md"
 	russian         = "ru"
-	currentSource   = "en@e77425251563"
-	revisionSource  = "en@59b3c768ccba"
+	currentSource   = "en@322a824ee70c"
+	revisionSource  = "en@52e9fe85faec"
 )
 
 // Where a case writes a sample unless it names another place, and the fixture's post of every kind of block
@@ -314,7 +314,7 @@ func TestAPostTheFormatAllowsLoads(test *testing.T) {
 		{name: "a link to a mailbox", original: "Its text.", replacement: "Its [mail](mailto:mira@example.test)."},
 		{name: "a mailbox in angle brackets", original: "Its text.", replacement: "Its <mira@example.test>."},
 		{name: "a link over plain HTTP", original: "Its text.", replacement: "Its [text](http://other.test)."},
-		{name: "a link to a page of the site, by its path from the root", original: "Its text.", replacement: "Its [text](/p/tidy-tool)."},
+		{name: "a link to a page of the site, by its path from the root", original: "Its text.", replacement: "Its [text](/projects/tidy-tool)."},
 		{name: "a link to a section of a page of the site", original: "Its text.", replacement: "Its [text](/blog/reading-slowly#what-a-reader-keeps)."},
 		{name: "a reference to a letter", original: "Its text.", replacement: "Its &amp; &#233; text."},
 		{name: "a reference to a control character as code", original: "Its text.", replacement: "Its `&#27;` text."},
@@ -451,10 +451,10 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a hard line break by two spaces", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text,  \nand more.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultHardBreak}},
 		{name: "a link by a path from its page", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](p/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},
 		{name: "a link to an anchor alone", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](#a-section).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},
-		{name: "a link to the site's own address", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://example.test/p/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
-		{name: "a link to the site's own address at its port", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://example.test:443/p/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
-		{name: "a link to the site's own address in capitals", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://EXAMPLE.test/p/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
-		{name: "the site's own address in angle brackets", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its <https://example.test/p/tidy-tool>.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
+		{name: "a link to the site's own address", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://example.test/projects/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
+		{name: "a link to the site's own address at its port", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://example.test:443/projects/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
+		{name: "a link to the site's own address in capitals", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](https://EXAMPLE.test/projects/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
+		{name: "the site's own address in angle brackets", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its <https://example.test/projects/tidy-tool>.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultOwnAddress}},
 		{name: "a link to a host with no scheme", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](//other.test/a).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},
 		{name: "an address of another scheme in angle brackets", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its <ftp://example.test/a>.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},
 		{name: "a link to a mailbox of no bare address", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [mail](mailto:Mira).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},
@@ -500,7 +500,7 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{
-			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "e77425251563",
+			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "322a824ee70c",
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{name: "an original naming a source", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 3\n" + sourceLine, want: placedFault{file: samplePostFile, field: "", line: 0, kind: FaultMisshapen}},

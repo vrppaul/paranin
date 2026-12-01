@@ -105,7 +105,7 @@ func TestATabShowsItsPagesCard(test *testing.T) {
 // shares its page's, and a draft, which its author alone reads, an older version and a filtered list have none.
 func TestASiteHasACardForEachPageAPreviewShows(test *testing.T) {
 	want := []string{
-		"/", "/p/tidy-tool", "/blog", "/blog/series", "/blog/reading-slowly", "/ru/blog", "/ru/blog/series", "/ru/blog/reading-slowly",
+		"/", "/projects/tidy-tool", "/blog", "/blog/series", "/blog/reading-slowly", "/ru/blog", "/ru/blog/series", "/ru/blog/reading-slowly",
 	}
 	cases := []struct {
 		name   string

@@ -87,8 +87,8 @@ func TestACVPrintedAnewTakesAnotherNameAndTheOldLeaves(test *testing.T) {
 
 // Two pages that show the same picture share one file of the folder.
 func TestTwoPagesShowingOnePictureShareOneFile(test *testing.T) {
-	folder := cardsWrittenTwice(test, nil, []assets.DrawnCard{{Path: "/p/tidy-tool", Picture: []byte(projectPicture)}, {Path: "/blog/series", Picture: []byte(projectPicture)}})
-	first, second := cardNamed(test, folder, "/p/tidy-tool"), cardNamed(test, folder, "/blog/series")
+	folder := cardsWrittenTwice(test, nil, []assets.DrawnCard{{Path: "/projects/tidy-tool", Picture: []byte(projectPicture)}, {Path: "/blog/series", Picture: []byte(projectPicture)}})
+	first, second := cardNamed(test, folder, "/projects/tidy-tool"), cardNamed(test, folder, "/blog/series")
 	wantFiles := []string{first, printedCVNamed(test, folder), assets.DrawnManifest}
 	slices.Sort(wantFiles)
 	if files := fixtures.FilesIn(test, folder); first != second || !slices.Equal(files, wantFiles) {

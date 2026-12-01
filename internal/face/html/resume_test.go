@@ -421,8 +421,8 @@ func TestAnotherProjectStandsAsAPaneLeadingToItsPage(test *testing.T) {
 		test.Errorf("the panes' grid reads as %q, want %q", role, groupRole)
 	}
 	pane := soleElement(test, elementsNamed(grid, linkTag), "a pane")
-	if address := attributeOf(pane, hrefAttribute); address != "/p/"+otherName {
-		test.Errorf("the pane leads to %q, want %q", address, "/p/"+otherName)
+	if address := attributeOf(pane, hrefAttribute); address != "/projects/"+otherName {
+		test.Errorf("the pane leads to %q, want %q", address, "/projects/"+otherName)
 	}
 	shown := textContent(pane)
 	for _, want := range slices.Concat([]string{otherName, tagline}, stack) {

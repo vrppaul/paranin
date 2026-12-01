@@ -296,7 +296,7 @@ test("a press on a project's page :e lists goes to the project, though a tab tak
   press(":");
   type("e ");
   found(EDITED_PROJECT).click();
-  expect(went).toEqual(["/p/tidy-tool"]);
+  expect(went).toEqual(["/projects/tidy-tool"]);
 });
 
 test("a press on a place goes there", () => {

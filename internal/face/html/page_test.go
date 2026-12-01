@@ -155,8 +155,8 @@ func TestAPageShowsOneTabOfItsDocument(test *testing.T) {
 		},
 		{
 			name: "a project's page, its sections on it", page: writer.Page(project.Document, project.Record, ""),
-			title: []string{projectName}, known: []string{"https://example.test/p/tidy-tool"},
-			markdown: []string{"/p/tidy-tool.md"}, holds: []string{details, why}, lacks: nil,
+			title: []string{projectName}, known: []string{"https://example.test/projects/tidy-tool"},
+			markdown: []string{"/projects/tidy-tool.md"}, holds: []string{details, why}, lacks: nil,
 		},
 	}
 	for _, testCase := range cases {
@@ -515,8 +515,8 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 		},
 		{
 			name: "a project's page", page: pages.project,
-			links: []string{"/", "/blog", "/p/tidy-tool", "/p/tidy-tool.md", printedCVPath}, current: []string{"/p/tidy-tool"},
-			commands: []string{resumeSSH, "curl https://example.test/p/tidy-tool"},
+			links: []string{"/", "/blog", "/projects/tidy-tool", "/projects/tidy-tool.md", printedCVPath}, current: []string{"/projects/tidy-tool"},
+			commands: []string{resumeSSH, "curl https://example.test/projects/tidy-tool"},
 		},
 		{
 			name: "the contact page", page: pages.contact,
@@ -597,8 +597,8 @@ func TestTheCommandLineGoesToThePagesPlaces(test *testing.T) {
 		skills        = "skills"
 		contact       = "contact"
 	)
-	tidyTool := offeredPlace{kind: document.PlaceProject, name: "tidy-tool", address: "/p/tidy-tool", current: false, edited: false}
-	tidyToolEdited := offeredPlace{kind: document.PlaceProject, name: "tidy-tool", address: "/p/tidy-tool", current: false, edited: true}
+	tidyTool := offeredPlace{kind: document.PlaceProject, name: "tidy-tool", address: "/projects/tidy-tool", current: false, edited: false}
+	tidyToolEdited := offeredPlace{kind: document.PlaceProject, name: "tidy-tool", address: "/projects/tidy-tool", current: false, edited: true}
 	seriesList := offeredPlace{kind: document.PlaceList, name: "blog/series", address: "/blog/series", current: false, edited: true}
 	russianList := offeredPlace{kind: document.PlaceList, name: "ru/blog", address: "/ru/blog", current: false, edited: true}
 	readingSeries := offeredPlace{kind: document.PlaceSeries, name: "reading", address: "/blog/series#reading", current: false, edited: false}
@@ -628,8 +628,8 @@ func TestTheCommandLineGoesToThePagesPlaces(test *testing.T) {
 		{
 			name: "a project's page", page: pages.project,
 			places: []offeredPlace{
-				{kind: document.PlaceTab, name: "tidy-tool", address: "/p/tidy-tool", current: true, edited: false},
-				{kind: document.PlaceProject, name: "tidy-tool", address: "/p/tidy-tool", current: true, edited: true},
+				{kind: document.PlaceTab, name: "tidy-tool", address: "/projects/tidy-tool", current: true, edited: false},
+				{kind: document.PlaceProject, name: "tidy-tool", address: "/projects/tidy-tool", current: true, edited: true},
 			},
 			absent: []string{},
 		},

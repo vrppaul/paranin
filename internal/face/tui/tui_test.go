@@ -998,7 +998,7 @@ func TestALinkCarriesItsAddress(test *testing.T) {
 		{name: "the CV on the first tab", model: fixtureModel(test, commonWidth, tallHeight), address: "https://example.test/cv.pdf"},
 		{name: "a public profile on the first tab", model: fixtureModel(test, commonWidth, tallHeight), address: "https://github.test/mira"},
 		{name: "the headline's words for a kind of work", model: fixtureModel(test, commonWidth, tallHeight), address: "https://example.test/projects"},
-		{name: "a featured project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://example.test/p/tidy-tool"},
+		{name: "a featured project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://example.test/projects/tidy-tool"},
 		{name: "an auxiliary project's name", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "3"), address: "https://github.test/mira/trim"},
 		{
 			name: "a technology put forward, to the experience filtered by it", model: pressed(test, fixtureModel(test, commonWidth, tallHeight), "2"),

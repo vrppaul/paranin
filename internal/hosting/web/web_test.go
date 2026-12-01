@@ -55,9 +55,9 @@ func TestEveryPageIsServedAtItsAddress(test *testing.T) {
 		contentType string
 	}{
 		{name: "the résumé", path: "/index.md", status: http.StatusOK, contentType: markdown},
-		{name: "a project's page", path: "/p/tidy-tool.md", status: http.StatusOK, contentType: markdown},
+		{name: "a project's page", path: "/projects/tidy-tool.md", status: http.StatusOK, contentType: markdown},
 		{name: "the résumé as a manual", path: "/index.txt", status: http.StatusOK, contentType: manual},
-		{name: "a project's page as a manual", path: "/p/tidy-tool.txt", status: http.StatusOK, contentType: manual},
+		{name: "a project's page as a manual", path: "/projects/tidy-tool.txt", status: http.StatusOK, contentType: manual},
 		{name: "the contact page", path: "/contact.md", status: http.StatusOK, contentType: markdown},
 		{name: "the contact page as a manual", path: "/contact.txt", status: http.StatusOK, contentType: manual},
 		{name: "the contact page, chosen", path: "/contact", status: http.StatusOK, contentType: browsed},
@@ -108,7 +108,7 @@ func TestEachAddressServesTheTitleOfItsPage(test *testing.T) {
 		holds string
 	}{
 		{name: "the résumé", path: "/index.md", holds: "# Mira Example"},
-		{name: "a project's page", path: "/p/tidy-tool.md", holds: "# tidy-tool"},
+		{name: "a project's page", path: "/projects/tidy-tool.md", holds: "# tidy-tool"},
 		{name: "a post", path: "/blog/reading-slowly.md", holds: "# Reading slowly"},
 		{name: "an older version", path: "/blog/reading-slowly/2026-11-10.md", holds: "# Slow reading"},
 		{name: "an older version, chosen", path: "/blog/reading-slowly/2026-11-10", holds: "Slow reading"},
@@ -218,9 +218,9 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 		{name: "a browser asking for HTML", path: "/", accept: "text/html", userAgent: "", contentType: browsed},
 		{name: "a browser's own Accept", path: "/", accept: browserAccept, userAgent: "", contentType: browsed},
 		{name: "HTML and markdown alike", path: "/", accept: "text/html, text/markdown, text/plain;q=0.1", userAgent: "", contentType: markdown},
-		{name: "a project's page in markdown", path: "/p/tidy-tool", accept: "text/markdown", userAgent: "", contentType: markdown},
-		{name: "a project's page as a manual", path: "/p/tidy-tool", accept: "*/*", userAgent: curlAgent, contentType: manual},
-		{name: "a project's page in a browser", path: "/p/tidy-tool", accept: "text/html", userAgent: "", contentType: browsed},
+		{name: "a project's page in markdown", path: "/projects/tidy-tool", accept: "text/markdown", userAgent: "", contentType: markdown},
+		{name: "a project's page as a manual", path: "/projects/tidy-tool", accept: "*/*", userAgent: curlAgent, contentType: manual},
+		{name: "a project's page in a browser", path: "/projects/tidy-tool", accept: "text/html", userAgent: "", contentType: browsed},
 		{name: "a post in markdown", path: "/blog/reading-slowly", accept: "text/markdown", userAgent: "", contentType: markdown},
 		{name: "a post as a manual", path: "/blog/reading-slowly", accept: "*/*", userAgent: curlAgent, contentType: manual},
 		{name: "a post in a browser", path: "/blog/reading-slowly", accept: browserAccept, userAgent: "", contentType: browsed},
@@ -255,8 +255,8 @@ func TestEveryFormatOfAPageNamesItsCanonicalAddress(test *testing.T) {
 		{name: "the résumé in markdown", path: "/index.md", accept: "", want: `<https://example.test/>; rel="canonical"`},
 		{name: "the résumé as a manual", path: "/index.txt", accept: "", want: `<https://example.test/>; rel="canonical"`},
 		{name: "the résumé, chosen", path: "/", accept: "text/html", want: `<https://example.test/>; rel="canonical"`},
-		{name: "a project's page in markdown", path: "/p/tidy-tool.md", accept: "", want: `<https://example.test/p/tidy-tool>; rel="canonical"`},
-		{name: "a project's page, chosen", path: "/p/tidy-tool", accept: "*/*", want: `<https://example.test/p/tidy-tool>; rel="canonical"`},
+		{name: "a project's page in markdown", path: "/projects/tidy-tool.md", accept: "", want: `<https://example.test/projects/tidy-tool>; rel="canonical"`},
+		{name: "a project's page, chosen", path: "/projects/tidy-tool", accept: "*/*", want: `<https://example.test/projects/tidy-tool>; rel="canonical"`},
 		{name: "a tab of the résumé in markdown", path: "/experience.md", accept: "", want: `<https://example.test/experience>; rel="canonical"`},
 		{name: "a post in markdown", path: "/blog/reading-slowly.md", accept: "", want: `<https://example.test/blog/reading-slowly>; rel="canonical"`},
 		{name: "a post, chosen", path: "/blog/reading-slowly", accept: "*/*", want: `<https://example.test/blog/reading-slowly>; rel="canonical"`},
@@ -364,8 +364,9 @@ func TestAPathWithASlashAtItsEndSendsTheReaderOnToThePathWithout(test *testing.T
 		location string
 	}{
 		{name: "the résumé", path: "/", status: http.StatusOK, location: ""},
-		{name: "a page", path: "/p/tidy-tool/", status: http.StatusMovedPermanently, location: "/p/tidy-tool"},
+		{name: "a page", path: "/projects/tidy-tool/", status: http.StatusMovedPermanently, location: "/projects/tidy-tool"},
 		{name: "a tab", path: "/experience/", status: http.StatusMovedPermanently, location: "/experience"},
+		{name: "the projects' tab, which is the projects' folder's name", path: "/projects/", status: http.StatusMovedPermanently, location: "/projects"},
 		{name: "the blog's list", path: "/blog/", status: http.StatusMovedPermanently, location: "/blog"},
 		{name: "the list in a language", path: "/ru/blog/", status: http.StatusMovedPermanently, location: "/ru/blog"},
 		{
@@ -421,7 +422,7 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 		holds       string
 		language    string
 	}{
-		{name: "a project with no page", path: "/p/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: "/p/other-tool.md", language: ""},
+		{name: "a project with no page", path: "/projects/other-tool.md", accept: "text/plain", userAgent: "", contentType: plain, holds: "/projects/other-tool.md", language: ""},
 		{name: "no page at all", path: "/nothing", accept: "text/plain", userAgent: "", contentType: plain, holds: "/nothing", language: ""},
 		{name: "a path written escaped", path: "/no%20thing", accept: "text/plain", userAgent: "", contentType: plain, holds: "/no thing", language: ""},
 		{
@@ -731,7 +732,7 @@ func TestAFileBesideAPageIsServedAsItsType(test *testing.T) {
 		contentType string
 	}{
 		{name: "a post's picture", path: picturePath, file: pictureFile, contentType: "image/png"},
-		{name: "its still", path: "/p/tidy-tool/tidying.png", file: "projects/tidy-tool/tidying.png", contentType: "image/png"},
+		{name: "its still", path: "/projects/tidy-tool/tidying.png", file: "projects/tidy-tool/tidying.png", contentType: "image/png"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

@@ -6,7 +6,7 @@ import { startCopying, type TextClipboard } from "../../src/controllers/copy";
 import { drawnPage } from "../drawn";
 
 const resumePage = drawnPage("/");
-const projectPage = drawnPage("/p/tidy-tool");
+const projectPage = drawnPage("/projects/tidy-tool");
 const notFoundPage = drawnPage("/nothing");
 const postPage = drawnPage("/blog/reading-slowly");
 

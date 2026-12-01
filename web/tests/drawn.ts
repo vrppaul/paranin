@@ -6,7 +6,14 @@ import { readFileSync } from "node:fs";
 import { inject } from "vitest";
 
 /** The paths of the fixture site the tests draw, each once, which the global setup hands the program that draws them. */
-export const DRAWN_PATHS = ["/", "/experience", "/nothing", "/p/tidy-tool", "/blog", "/blog/reading-slowly"] as const;
+export const DRAWN_PATHS = [
+  "/",
+  "/experience",
+  "/nothing",
+  "/projects/tidy-tool",
+  "/blog",
+  "/blog/reading-slowly",
+] as const;
 
 /** A path of the site the tests draw. */
 export type DrawnPath = (typeof DRAWN_PATHS)[number];

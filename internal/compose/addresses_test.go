@@ -153,7 +153,7 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 	}{
 		{
 			name:   "links that lead somewhere",
-			body:   "[a](/) [b](/experience) [c](/p/tidy-tool) [d](/blog) [e](/blog/series#reading) [f](/blog/reading-slowly#what-a-reader-keeps) [g](/blog/reading-slowly#in-a-terminal)",
+			body:   "[a](/) [b](/experience) [c](/projects/tidy-tool) [d](/blog) [e](/blog/series#reading) [f](/blog/reading-slowly#what-a-reader-keeps) [g](/blog/reading-slowly#in-a-terminal)",
 			change: fixtures.KeepFolder, want: []faultSpot{},
 		},
 		{name: "the list filtered by a tag", body: "[a](/blog?tag=terminals)", change: fixtures.KeepFolder, want: []faultSpot{}},
@@ -173,7 +173,7 @@ func TestEveryLinkInsideTheSiteLeadsToAPageAndItsSection(test *testing.T) {
 		{name: "the list filtered by a tag no post carries", body: "[a](/blog?tag=nothing)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
 		{name: "a path no page takes", body: "[a](/blog/no-such-post)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
 		{name: "a post's number", body: "[a](/blog/1)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
-		{name: "a page's markdown", body: "[a](/p/tidy-tool.md)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
+		{name: "a page's markdown", body: "[a](/projects/tidy-tool.md)", change: fixtures.KeepFolder, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
 		{name: "a draft's page", body: "[a](/blog/reading-slowly)", change: fixturePostDrafted, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultNoPage}}},
 		{name: "a post out after the post linking it", body: "[a](/blog/reading-slowly)", change: fixturePostLater, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultLaterPost}}},
 		{name: "a post out after the post linking it, both later", body: "[a](/blog/reading-slowly)", change: linkingPostSooner, want: []faultSpot{{file: samplePostFile, line: samplePostBodyLine, kind: content.FaultLaterPost}}},

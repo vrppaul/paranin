@@ -85,7 +85,7 @@ const (
 	indexFile      = "/llms.txt"
 	rulesFile      = "/robots.txt"
 	sitemapFile    = "/sitemap.xml"
-	projectFolder  = "/p/"
+	projectFolder  = "/projects/"
 	blogList       = "/blog"
 	blogFolder     = blogList + folderEnd
 	seriesList     = blogFolder + "series"

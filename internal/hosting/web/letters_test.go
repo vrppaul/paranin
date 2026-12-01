@@ -358,8 +358,8 @@ func TestALetterSentLeadsBackToThePageWrittenOn(test *testing.T) {
 		referer string
 		want    string
 	}{
-		{name: "a page of the site", referer: "http://example.com/p/tidy-tool", want: "/p/tidy-tool"},
-		{name: "a page elsewhere", referer: "https://elsewhere.example/p/tidy-tool", want: "/"},
+		{name: "a page of the site", referer: "http://example.com/projects/tidy-tool", want: "/projects/tidy-tool"},
+		{name: "a page elsewhere", referer: "https://elsewhere.example/projects/tidy-tool", want: "/"},
 		{name: "the contact page", referer: "http://example.com/contact", want: "/"},
 		{name: "no page", referer: "http://example.com/nothing", want: "/"},
 	}

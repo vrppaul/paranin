@@ -241,7 +241,7 @@ const (
 const (
 	strangeWidget         = "```widget OtherPace\nalt: A pace of no code.\n```"
 	revisionFile          = "posts/reading-slowly/revisions/2026-11-10.en.md"
-	revisionLine          = "The margins, as [the tool](/p/tidy-tool) keeps them."
+	revisionLine          = "The margins, as [the tool](/projects/tidy-tool) keeps them."
 	revisionWidgetLine    = 9
 	translationFile       = "posts/reading-slowly/post.ru.md"
 	translationLine       = "Поля и заметки на них."

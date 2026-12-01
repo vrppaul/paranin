@@ -72,7 +72,7 @@ func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 		},
 		{
 			name: "links inside the site read back into the pages they lead to, and a section of one",
-			body: "[home](/) [roles](/experience) [tool](/p/tidy-tool) [list](/blog) [kept](/blog/reading-slowly#what-a-reader-keeps)",
+			body: "[home](/) [roles](/experience) [tool](/projects/tidy-tool) [list](/blog) [kept](/blog/reading-slowly#what-a-reader-keeps)",
 			want: []document.Block{paragraphOf(
 				document.Link{Target: document.PageOf(document.PageResume), Spans: textSpans("home")}, document.Text{Text: " "},
 				document.Link{Target: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}, Spans: textSpans("roles")}, document.Text{Text: " "},

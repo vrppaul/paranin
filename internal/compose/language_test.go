@@ -21,8 +21,8 @@ const (
 	translationOut      = "published: 2026-11-15T10:00+03:00"
 	// the sources the translation names the fixture post's text by: as its revision of the 10th keeps it, the
 	// fixture's, and as it stands
-	fixtureRevisionSource = "en@59b3c768ccba"
-	fixtureCurrentSource  = "en@e77425251563"
+	fixtureRevisionSource = "en@52e9fe85faec"
+	fixtureCurrentSource  = "en@322a824ee70c"
 	// the Russian blog's place among the site's translations, the fixture's one
 	russianBlog = 0
 )

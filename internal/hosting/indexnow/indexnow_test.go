@@ -246,7 +246,7 @@ func TestTheNotifierTellsIndexNowWhatChanged(test *testing.T) {
 			want: []submission{movedSubmissionOf(
 				"https://moved.test/", "https://moved.test/blog", "https://moved.test/blog/series", "https://moved.test/contact",
 				"https://moved.test/experience",
-				"https://moved.test/p/tidy-tool", "https://moved.test/projects", "https://moved.test/ru/blog",
+				"https://moved.test/projects", "https://moved.test/projects/tidy-tool", "https://moved.test/ru/blog",
 				"https://moved.test/ru/blog/series",
 			)},
 		},

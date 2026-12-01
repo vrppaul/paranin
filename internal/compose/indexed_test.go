@@ -34,7 +34,7 @@ func TestTheSiteNamesEachPageIndexedByItsDay(test *testing.T) {
 	}{
 		{name: "the résumé", path: "/", want: []string{noDay}},
 		{name: "a tab of the résumé", path: "/experience", want: []string{noDay}},
-		{name: "a project's page", path: "/p/tidy-tool", want: []string{noDay}},
+		{name: "a project's page", path: "/projects/tidy-tool", want: []string{noDay}},
 		{name: "the contact page", path: "/contact", want: []string{noDay}},
 		{name: "a post updated, by its current version's day", path: "/blog/reading-slowly", want: []string{"2026-11-12"}},
 		{name: "a post never updated, by the day it came out", path: "/blog/fresh", want: []string{"2026-11-11"}},

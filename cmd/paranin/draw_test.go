@@ -25,7 +25,7 @@ const (
 // and the blog's lists and its post, in English and in Russian
 func fixtureCardPaths() []string {
 	return []string{
-		"/", "/blog", "/blog/reading-slowly", "/blog/series", "/p/tidy-tool", "/ru/blog", "/ru/blog/reading-slowly", "/ru/blog/series",
+		"/", "/blog", "/blog/reading-slowly", "/blog/series", "/projects/tidy-tool", "/ru/blog", "/ru/blog/reading-slowly", "/ru/blog/series",
 	}
 }
 

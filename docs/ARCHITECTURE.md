@@ -734,8 +734,8 @@ and web routes.
   table built on its own and handed beside the documents, which composed
   the pages once for it and again for the hosts. The kinds
   of page are `document`'s type; `routes` builds on `document` and writes
-  a target's address in each format (`/p/claude-review`,
-  `/p/claude-review.md`, `/experience.md`, `/experience`,
+  a target's address in each format (`/projects/claude-review`,
+  `/projects/claude-review.md`, `/experience.md`, `/experience`,
   `/blog/<slug>#<heading>`), so the markdown face
   links to markdown and the TUI can open the page in a buffer. A tab is
   named by its title (`document.SlugOf`).

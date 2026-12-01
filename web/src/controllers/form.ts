@@ -255,7 +255,7 @@ class FormAsking {
     form.addEventListener("keydown", (event) => this.pressed(event));
     form.addEventListener("input", (event) => this.changed(event));
     form.addEventListener("change", (event) => this.changed(event));
-    form.addEventListener("click", (event) => this.pressedLine(event));
+    form.addEventListener("click", (event) => this.pressedOfferOrLine(event));
     skip.addEventListener("click", () => this.skipped());
   }
 
@@ -432,8 +432,8 @@ class FormAsking {
     if (changed instanceof HTMLInputElement || changed instanceof HTMLTextAreaElement) {
       hideProblems(this.parts.form, changed.name);
       // typing takes the offer away, but not the change a press on it brings, as the answer loses the focus to it
-      for (const question of this.parts.questions.filter((candidate) => candidate.element.contains(changed))) {
-        if (event.type === "input") {
+      if (event.type === "input") {
+        for (const question of this.parts.questions.filter((candidate) => candidate.element.contains(changed))) {
           hideTypo(question);
         }
       }
@@ -442,7 +442,7 @@ class FormAsking {
   }
 
   /** A press on the button that takes the address offered takes it; a press on a question's line asks it again. */
-  private pressedLine(event: MouseEvent): void {
+  private pressedOfferOrLine(event: MouseEvent): void {
     const target = event.target instanceof Element ? event.target : null;
     const take = target?.closest<HTMLElement>(TYPO_TAKE) ?? null;
     const offering = this.parts.questions.find((candidate) => take !== null && candidate.element.contains(take));

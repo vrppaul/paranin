@@ -247,6 +247,18 @@ projects:
       repo: https://github.com/vrppaul/paranin
       install:
         command: ssh paran.in
+      sections:
+        - title: What it does
+          paragraphs:
+            - "This résumé is one file of facts. paranin draws it as a terminal app you reach with ssh, a web page, markdown, a man page for curl, a PDF and a social card. The blog is drawn the same way."
+            - "The same address gives a different face to a different reader: a browser gets the page, curl the man page, an agent that asks for markdown gets markdown."
+            - "I build it with AI coding agents, the way I work."
+        - title: One document, six faces
+          paragraphs:
+            - "A loader turns the content into one document model. No face reads the content: each draws the document, and none knows the others."
+            - "So a change to the résumé, or a new face, touches one place, and the six cannot disagree."
+          links:
+            - {name: The decision, url: https://github.com/vrppaul/paranin/blob/HEAD/docs/ARCHITECTURE.md, line: the document model and the ways weighed}
     - slug: crypto-tools
       name: crypto market maker and launchpad
       level: told

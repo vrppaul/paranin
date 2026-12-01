@@ -328,11 +328,7 @@ class FormAsking {
       case "stay":
         return;
       case "refuse":
-        showProblems(
-          this.parts.form,
-          wordsOf(this.parts.form, refusalsOf(this.asking.asked, new FormData(this.parts.form))),
-        );
-        focusAnswer(this.asking.asked);
+        this.refuse(refusalsOf(this.asking.asked, new FormData(this.parts.form)));
         return;
       case "suggest":
         this.suggest(this.asking.asked);
@@ -343,6 +339,12 @@ class FormAsking {
       case "ask":
         this.ask(move.asking);
     }
+  }
+
+  /** Says what is wrong with the answer asked, the keys going to the field the first problem names. */
+  private refuse(problems: readonly Problem[]): void {
+    showProblems(this.parts.form, wordsOf(this.parts.form, problems));
+    focusAnswer(this.asking.asked, problems[0]?.field);
   }
 
   /** Offers the address a mistyped answer may have been meant as, noting the answer it was offered for, which stays
@@ -374,13 +376,13 @@ class FormAsking {
   }
 
   /** Asks a question, the keys going to its answer, no address offered for any. */
-  private ask(asking: Asking<DrawnQuestion>): void {
+  private ask(asking: Asking<DrawnQuestion>, field?: string): void {
     for (const question of this.parts.questions) {
       hideTypo(question);
     }
     this.asking = asking;
     this.render();
-    focusAnswer(asking.asked);
+    focusAnswer(asking.asked, field);
   }
 
   /** Skip: forgets what the question asked holds, so a skip never sends an answer, and passes it. */
@@ -504,7 +506,8 @@ class FormAsking {
       this.notSent(undefined);
       return;
     }
-    this.ask({ asked: first, passed: this.asking.passed });
+    const named = problems.find((problem) => first.fields.includes(problem.field));
+    this.ask({ asked: first, passed: this.asking.passed }, named?.field);
   }
 
   /** Not sent: the words for why stand over the buttons, those for a letter not kept where nothing says why, and Next
@@ -701,10 +704,15 @@ function forget(input: HTMLInputElement | HTMLTextAreaElement): void {
   input.value = "";
 }
 
-/** Gives the keys to a question's answer: its choice chosen, else its first input. */
-function focusAnswer(question: DrawnQuestion): void {
+/** Gives the keys to a question's answer: the field a problem names where one does, else the question's own; in a
+ * field its choice chosen, else its first input. */
+function focusAnswer(question: DrawnQuestion, field?: string): void {
+  const inputs = field === undefined ? [] : [...question.element.querySelectorAll<HTMLElement>(`[name="${field}"]`)];
   const target =
-    question.element.querySelector<HTMLElement>(CHOSEN) ?? question.element.querySelector<HTMLElement>(ANSWERING);
+    inputs.find((input) => input.matches(CHOSEN)) ??
+    inputs[0] ??
+    question.element.querySelector<HTMLElement>(CHOSEN) ??
+    question.element.querySelector<HTMLElement>(ANSWERING);
   target?.focus();
 }
 

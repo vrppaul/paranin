@@ -307,6 +307,14 @@ test("Next on a salary's bracket with no currency says to choose one and asks it
   });
 });
 
+test("a salary refused for its currency gives the keys to the currency's first radio", () => {
+  started(SENT_STATUS, {});
+  askSalary();
+  found(`${FORM} [name="${SALARY}"]`).click();
+  found(NEXT).click();
+  expect(document.activeElement).toBe(found(`${FORM} [name="${CURRENCY}"]`));
+});
+
 test("a currency chosen with no bracket is no answer: Enter skips the salary and forgets the currency", () => {
   started(SENT_STATUS, {});
   askSalary();

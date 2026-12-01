@@ -136,6 +136,27 @@ func TestTheFormOpensByHireAndByThePrimaryButton(test *testing.T) {
 	}
 }
 
+// The key that switches the session is a letter like any other in the form's window: typed on a line or in the message
+// it is written, and the session stays as it was.
+func TestTheSessionKeyTypedInTheFormIsWrittenAndSwitchesNothing(test *testing.T) {
+	cases := []struct {
+		name    string
+		asking  func(*testing.T, Model) Model
+		written string
+	}{
+		{name: "on a line", asking: func(test *testing.T, model Model) Model { return typed(test, model, writtenMail) }, written: writtenMail + "s"},
+		{name: "in the message", asking: toMessage, written: messageOpens + "s"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			screen := screenOf(test, typed(test, testCase.asking(test, writer(test, &fakeLetters{outcome: nil, received: nil})), "s"))
+			if footer := footerOf(screen); !strings.Contains(footer, resumeOpened) || !strings.Contains(screen, testCase.written) {
+				test.Errorf("after s typed %s the footer = %q, want %q kept, and the screen =\n%s\nwant %q written", testCase.name, footer, resumeOpened, screen, testCase.written)
+			}
+		})
+	}
+}
+
 // Esc closes the form and drops what was written in it: the form opened again asks its first question empty.
 func TestEscClosesTheFormAndDropsTheDraft(test *testing.T) {
 	letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}

@@ -157,8 +157,10 @@ func (form letterForm) askingKey(key tea.KeyPressMsg, messageRows []textRow) (le
 		}
 		return form, formKept
 	}
-	if form.focus == formStop(answerStop{}) {
+	switch form.focus.(type) {
+	case answerStop:
 		return form.answerKey(key, messageRows)
+	case lineStop, hintStop, skipStop, nextStop:
 	}
 	return form, formKept
 }

@@ -543,7 +543,7 @@ func (form letterForm) buttons(laying layout) laidForm {
 	if form.stage == formAsking && form.waits() {
 		next.kind = kindWaitingButton
 	}
-	return buttonsRow(line{gapRun(0)}, append(buttons, next), laying.width)
+	return buttonsRow(append(buttons, next), laying.width)
 }
 
 // keysRow is the keys an answer takes, over the privacy line, each as the window of keys names its keys: the key bold,
@@ -564,14 +564,14 @@ func keysRow(answer compose.Answer) line {
 func keyHints(answer compose.Answer) []hint {
 	next := hint{key: enterMark, does: nextHint}
 	switch answer.(type) {
-	case compose.LineAnswer:
-		return []hint{next}
 	case compose.ChoiceAnswer:
 		return []hint{{key: chooseKeys, does: chooseHint}, next}
 	case compose.SalaryAnswer:
 		return []hint{{key: chooseKeys, does: bracketHint}, {key: currencyKeys, does: currencyHint}, next}
 	case compose.MessageAnswer:
 		return []hint{{key: sendKey, does: sendHint}}
+	case compose.LineAnswer:
+		return []hint{next}
 	}
 	return nil
 }
@@ -581,7 +581,7 @@ func keyHints(answer compose.Answer) []hint {
 func (form letterForm) sentSaid(laying layout) laidForm {
 	words := form.frame.Words
 	said := laying.continued(line{gapRun(0), plainRun(look.DoneMark+space, kindDoneMark)}, textWords(words.FormSent.Fill(form.sent.Mail()), kindText), 0)
-	closing := buttonsRow(line{gapRun(0)}, []formButton{{words: words.FormClose, kind: kindQuietButton, focused: true}}, laying.width)
+	closing := buttonsRow([]formButton{{words: words.FormClose, kind: kindQuietButton, focused: true}}, laying.width)
 	return unmarked(said).followedBy(closing)
 }
 
@@ -592,9 +592,9 @@ type formButton struct {
 	focused bool
 }
 
-// buttonsRow is a row of buttons at the right of a width, a control's gap between each two, after what stands at its
-// left; the button the keys stand on marked.
-func buttonsRow(left line, buttons []formButton, width int) laidForm {
+// buttonsRow is a row of buttons at the right of a width, a control's gap between each two; the button the keys stand
+// on marked.
+func buttonsRow(buttons []formButton, width int) laidForm {
 	runs, focus := []run{}, columnSpan{start: 0, end: 0}
 	for _, button := range buttons {
 		if len(runs) > 0 {
@@ -607,7 +607,7 @@ func buttonsRow(left line, buttons []formButton, width int) laidForm {
 		runs = append(runs, shown)
 	}
 	offset := width - runsWidth(runs)
-	laid := unmarked([]line{append(append(slices.Clone(left), gapRun(offset-runsWidth(left))), runs...)})
+	laid := unmarked([]line{append(line{gapRun(0), gapRun(offset)}, runs...)})
 	laid.focus.columns = columnSpan{start: focus.start + offset, end: focus.end + offset}
 	return laid
 }

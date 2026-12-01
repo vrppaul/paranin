@@ -28,6 +28,8 @@ KEPT_CHARACTERS = "U+0020-007E"
 DROPPED_FEATURES = "--layout-features-=calt"
 KEPT_NAME_IDS = "--name-IDs=*"
 OUTPUT_FORMAT = "--flavor=woff2"
+# The script needs fontTools, which only the hooks' environment holds, so the cut is written through the manual hook
+WRITE_COMMAND = "pre-commit run --hook-stage manual cut-extrabold-write --all-files"
 
 
 def cut(released_face: Path, cut_file: Path) -> None:
@@ -61,7 +63,7 @@ def main() -> int:
         return 0
     if committed_cut_is_current():
         return 0
-    print(f"{COMMITTED_CUT} is not the cut of {RELEASED_FACE}: run scripts/cut_extrabold.py --write", file=sys.stderr)
+    print(f"{COMMITTED_CUT} is not the cut of {RELEASED_FACE}: run {WRITE_COMMAND}", file=sys.stderr)
     return 1
 
 

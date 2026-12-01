@@ -120,3 +120,51 @@ func Palette(theme Theme) map[Colour]Shade {
 	}
 	return nil
 }
+
+// GradientTones is how many tones the gradient goes through.
+const GradientTones = 16
+
+// Gradient is the colours the author's name and a tab's title go through in a terminal, letter by letter, from the accent to the host's colour, each tone as every kind of terminal shows it, in a theme.
+func Gradient(theme Theme) []Shade {
+	switch theme {
+	case ThemeLight:
+		return []Shade{
+			{TrueColour: color.RGBA{R: 254, G: 100, B: 11, A: 255}, Indexed: 202, Basic: 3},
+			{TrueColour: color.RGBA{R: 250, G: 95, B: 39, A: 255}, Indexed: 202, Basic: 3},
+			{TrueColour: color.RGBA{R: 246, G: 91, B: 57, A: 255}, Indexed: 203, Basic: 3},
+			{TrueColour: color.RGBA{R: 241, G: 87, B: 73, A: 255}, Indexed: 203, Basic: 3},
+			{TrueColour: color.RGBA{R: 236, G: 82, B: 87, A: 255}, Indexed: 203, Basic: 3},
+			{TrueColour: color.RGBA{R: 230, G: 78, B: 101, A: 255}, Indexed: 167, Basic: 3},
+			{TrueColour: color.RGBA{R: 224, G: 74, B: 114, A: 255}, Indexed: 167, Basic: 3},
+			{TrueColour: color.RGBA{R: 218, G: 70, B: 127, A: 255}, Indexed: 168, Basic: 3},
+			{TrueColour: color.RGBA{R: 211, G: 66, B: 140, A: 255}, Indexed: 162, Basic: 3},
+			{TrueColour: color.RGBA{R: 203, G: 63, B: 153, A: 255}, Indexed: 162, Basic: 3},
+			{TrueColour: color.RGBA{R: 194, G: 59, B: 166, A: 255}, Indexed: 126, Basic: 3},
+			{TrueColour: color.RGBA{R: 185, G: 56, B: 179, A: 255}, Indexed: 127, Basic: 3},
+			{TrueColour: color.RGBA{R: 174, G: 53, B: 192, A: 255}, Indexed: 127, Basic: 3},
+			{TrueColour: color.RGBA{R: 162, G: 51, B: 205, A: 255}, Indexed: 127, Basic: 3},
+			{TrueColour: color.RGBA{R: 147, G: 49, B: 218, A: 255}, Indexed: 92, Basic: 3},
+			{TrueColour: color.RGBA{R: 130, G: 48, B: 231, A: 255}, Indexed: 92, Basic: 3},
+		}
+	case ThemeDark:
+		return []Shade{
+			{TrueColour: color.RGBA{R: 245, G: 169, B: 127, A: 255}, Indexed: 216, Basic: 3},
+			{TrueColour: color.RGBA{R: 244, G: 168, B: 135, A: 255}, Indexed: 216, Basic: 3},
+			{TrueColour: color.RGBA{R: 242, G: 168, B: 143, A: 255}, Indexed: 216, Basic: 3},
+			{TrueColour: color.RGBA{R: 240, G: 167, B: 151, A: 255}, Indexed: 217, Basic: 3},
+			{TrueColour: color.RGBA{R: 237, G: 166, B: 159, A: 255}, Indexed: 217, Basic: 3},
+			{TrueColour: color.RGBA{R: 235, G: 166, B: 167, A: 255}, Indexed: 217, Basic: 3},
+			{TrueColour: color.RGBA{R: 232, G: 165, B: 175, A: 255}, Indexed: 217, Basic: 3},
+			{TrueColour: color.RGBA{R: 229, G: 164, B: 183, A: 255}, Indexed: 217, Basic: 3},
+			{TrueColour: color.RGBA{R: 226, G: 164, B: 191, A: 255}, Indexed: 218, Basic: 3},
+			{TrueColour: color.RGBA{R: 223, G: 163, B: 199, A: 255}, Indexed: 218, Basic: 3},
+			{TrueColour: color.RGBA{R: 220, G: 163, B: 207, A: 255}, Indexed: 182, Basic: 3},
+			{TrueColour: color.RGBA{R: 216, G: 162, B: 215, A: 255}, Indexed: 182, Basic: 3},
+			{TrueColour: color.RGBA{R: 212, G: 161, B: 223, A: 255}, Indexed: 182, Basic: 3},
+			{TrueColour: color.RGBA{R: 208, G: 161, B: 231, A: 255}, Indexed: 183, Basic: 3},
+			{TrueColour: color.RGBA{R: 203, G: 161, B: 239, A: 255}, Indexed: 183, Basic: 3},
+			{TrueColour: color.RGBA{R: 198, G: 160, B: 246, A: 255}, Indexed: 183, Basic: 3},
+		}
+	}
+	return nil
+}

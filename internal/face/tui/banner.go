@@ -83,7 +83,7 @@ func tonedRun(text string, shown kind, tone int) run {
 
 // toneAt is the tone of a column along a width: the first at its start, the last at its end.
 func toneAt(column, width int) int {
-	return column * (gradientTones - 1) / max(width-1, 1)
+	return column * (look.GradientTones - 1) / max(width-1, 1)
 }
 
 // fits is whether lines at the top of a tab fit its page: no wider than it, and with as many rows of the tab still

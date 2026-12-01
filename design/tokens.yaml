@@ -14,7 +14,9 @@
 # blend is a colour the page lays at a strength over its background; a terminal has no opacity, so the blend is
 # worked out into a colour of its own. A print blend is a blend only the printed CV lays: paper takes no colour at a
 # strength, so it is worked out over the page's colour into a colour of internal/typst/tokens.typ alone, and becomes
-# nothing of the page's or a terminal's.
+# nothing of the page's or a terminal's. The gradient is a terminal's alone: the tones it steps through from one colour
+# to another, each worked out into a colour of its own and at 256 colours picked as a colour is, keeping its hue; the
+# page draws the same two colours' gradient by its own means.
 #
 # The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
 # the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
@@ -237,6 +239,15 @@ blends:
     basic: 8
     # a grey between two greys, which 256 colours keep as it is
     indexed_lean: 0
+
+gradient:
+  about: the colours the author's name and a tab's title go through in a terminal, letter by letter, from the accent to
+    the host's colour
+  from: accent
+  to: host
+  tones: 16
+  # the accent's: blending would only round to a few of sixteen colours, so every tone goes round to the accent
+  basic: 3
 
 page_blends:
   - name: tint_strong

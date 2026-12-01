@@ -166,7 +166,7 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindCodeOperator: plain.Foreground(colour(look.ColourCodeOperator)),
 			kindCodeVariable: plain.Foreground(colour(look.ColourCodeVariable)),
 		},
-		gradient: gradientOf(colour(look.ColourAccent), colour(look.ColourHost), fewColours),
+		gradient: gradientIn(look.Gradient(theme), profile),
 		parts: map[part]lipgloss.Style{
 			partCross:       plain.Foreground(colour(look.ColourFaint)),
 			partTrack:       plain.Foreground(colour(look.ColourQuiet)),
@@ -216,18 +216,13 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 	}
 }
 
-// How many tones the gradient goes through from the accent to the host's colour, along the author's name and a tab's
-// title
-const gradientTones = 16
-
-// gradientOf are the gradient's colours: those between the accent and the host's, blended; where the terminal shows
-// few colours, the accent alone, every tone going round to it, which blending would only round to a few of its
-// sixteen.
-func gradientOf(accent, host color.Color, fewColours bool) []color.Color {
-	if fewColours {
-		return []color.Color{accent}
+// gradientIn are the gradient's tones as a terminal of a profile shows them.
+func gradientIn(tones []look.Shade, profile colorprofile.Profile) []color.Color {
+	shown := make([]color.Color, 0, len(tones))
+	for _, tone := range tones {
+		shown = append(shown, colourIn(tone, profile))
 	}
-	return lipgloss.Blend1D(gradientTones, accent, host)
+	return shown
 }
 
 // tonesOf are the colours a kind painted in several takes, each run the one its tone names, round them where its tone

@@ -35,6 +35,12 @@ blends:
     dark: 0.25
     basic: 3
     indexed_lean: 0.5
+gradient:
+  about: the name, letter by letter
+  from: accent
+  to: text
+  tones: 3
+  basic: 3
 page_blends:
   - name: glow
     about: the tint under the pointer
@@ -247,6 +253,60 @@ func TestTheKindsOfCodeKeepOneIndexEachOnAnIndexedTerminal(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			if isNearest := testCase.got == nearestIndex; isNearest != testCase.wants {
 				test.Errorf("index = %d, nearest %d: is the nearest = %t, want %t", testCase.got, nearestIndex, isNearest, testCase.wants)
+			}
+		})
+	}
+}
+
+// The gradient runs through as many tones as the file writes, from its first colour's shade to its last's, whole and
+// at 256 colours, in each theme, every tone falling back to the basic colour the gradient names.
+func TestTheGradientRunsFromItsFirstColourToItsLast(test *testing.T) {
+	shades := shadesOf(test, fixtureTokens)
+	tones := gradientTonesOf(test, fixtureTokens)
+	// the fixture's gradient's tones and the basic colour each falls back to
+	const (
+		fixtureTones  = 3
+		gradientBasic = 3
+	)
+	if len(tones) != fixtureTones {
+		test.Fatalf("the gradient has %d tones, want %d", len(tones), fixtureTones)
+	}
+	last := tones[len(tones)-1]
+	cases := []struct {
+		name string
+		got  shade
+		want shade
+	}{
+		{name: "the first tone, in light", got: tones[0].light, want: shade{trueColour: shades["accent"].light.trueColour, indexed: shades["accent"].light.indexed, basic: gradientBasic}},
+		{name: "the first tone, in dark", got: tones[0].dark, want: shade{trueColour: shades["accent"].dark.trueColour, indexed: shades["accent"].dark.indexed, basic: gradientBasic}},
+		{name: "the last tone, in light", got: last.light, want: shade{trueColour: shades["text"].light.trueColour, indexed: shades["text"].light.indexed, basic: gradientBasic}},
+		{name: "the last tone, in dark", got: last.dark, want: shade{trueColour: shades["text"].dark.trueColour, indexed: shades["text"].dark.indexed, basic: gradientBasic}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if testCase.got != testCase.want {
+				test.Errorf("the tone = %+v, want %+v", testCase.got, testCase.want)
+			}
+		})
+	}
+}
+
+// A tone of the gradient with a hue keeps one at 256 colours, in each theme: between #00005f and #00af87 the middle
+// tone, #2f5775, lies nearest the grey of 88, and takes a colour of the cube.
+func TestAToneOfTheGradientWithAHueIsNeverPickedAsAGrey(test *testing.T) {
+	written := strings.Replace(fixtureTokens, accentValues, "    light: \"#00005f\"\n    dark: \"#00005f\"\n", 1)
+	middle := gradientTonesOf(test, strings.Replace(written, textValues, "    light: \"#00af87\"\n    dark: \"#00af87\"\n", 1))[1]
+	cases := []struct {
+		theme string
+		got   uint8
+	}{
+		{theme: lightKey, got: middle.light.indexed},
+		{theme: darkKey, got: middle.dark.indexed},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.theme, func(test *testing.T) {
+			if picked := indexedColour(testCase.got); picked.R == picked.G && picked.G == picked.B {
+				test.Errorf("the middle tone's index = %d, the grey %v, want a colour of a hue", testCase.got, picked)
 			}
 		})
 	}
@@ -666,6 +726,12 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 			name: "two files of one weight and slant", original: readingFileLines, replacement: readingFileLines + "      - weight: 400\n        italic: true\n        path: fonts/other.woff2\n",
 			want: errTwoFiles,
 		},
+		{name: "a gradient from a colour the file does not name", original: "  from: accent\n", replacement: "  from: border\n", want: errUnknownColour},
+		{name: "a gradient to a colour the file does not name", original: "  to: text\n", replacement: "  to: border\n", want: errUnknownColour},
+		{name: "a gradient that says nothing of what it is for", original: "  about: the name, letter by letter\n", replacement: "", want: errNoAbout},
+		{name: "a gradient's tones left out", original: "  tones: 3\n", replacement: "", want: errMissing},
+		{name: "a gradient of no tones", original: "  tones: 3\n", replacement: "  tones: 0\n", want: errNotPositive},
+		{name: "a gradient's basic colour left out", original: "  tones: 3\n  basic: 3\n", replacement: "  tones: 3\n", want: errMissing},
 		{name: "a mix of a colour the file does not name", original: "toward: text", replacement: "toward: border", want: errUnknownColour},
 		{name: "a mix beyond the whole", original: "share: 0.2", replacement: "share: 1.5", want: errStrengthBeyond},
 		{name: "a mix's share left out", original: "    share: 0.2\n", replacement: "", want: errMissing},
@@ -1071,6 +1137,20 @@ func shadesOf(test *testing.T, tokens string) map[string]themedShade {
 		shades[worked.name] = worked.shades
 	}
 	return shades
+}
+
+// gradientTonesOf are the tones of a file's gradient, in order.
+func gradientTonesOf(test *testing.T, tokens string) []themedShade {
+	test.Helper()
+	read, err := readTokens([]byte(tokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	palette, err := paletteOf(read)
+	if err != nil {
+		test.Fatalf("paletteOf(fixture) = %v, want no fault", err)
+	}
+	return gradientShades(read.gradient, palette)
 }
 
 func writeFixture(test *testing.T, path, text string) {

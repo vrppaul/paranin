@@ -31,6 +31,13 @@ const (
 	darkTheme  = "ThemeDark"
 )
 
+// The ends of a function of the generated file that returns a value for each theme: of one theme's literal, and of
+// the switch over the themes, nil after it.
+const (
+	themeCaseClosing   = "\t\t}\n"
+	themeSwitchClosing = "\t}\n\treturn nil\n}\n"
+)
+
 // ownBasicConstant stands for the terminal's own colour in the generated file.
 const ownBasicConstant = "BasicOwn"
 
@@ -59,7 +66,8 @@ func source(read tokens) ([]byte, error) {
 	builder.WriteString("func Palette(theme Theme) map[Colour]Shade {\n\tswitch theme {\n")
 	writeTheme(&builder, lightTheme, palette, func(shades themedShade) shade { return shades.light })
 	writeTheme(&builder, darkTheme, palette, func(shades themedShade) shade { return shades.dark })
-	builder.WriteString("\t}\n\treturn nil\n}\n")
+	builder.WriteString(themeSwitchClosing)
+	writeGradient(&builder, read.gradient, gradientShades(read.gradient, palette))
 	formatted, err := format.Source([]byte(builder.String()))
 	if err != nil {
 		return nil, fmt.Errorf("format the generated palette: %w", err)
@@ -71,11 +79,33 @@ func source(read tokens) ([]byte, error) {
 func writeTheme(builder *strings.Builder, theme string, palette []worked, inTheme func(themedShade) shade) {
 	fmt.Fprintf(builder, "\tcase %s:\n\t\treturn map[Colour]Shade{\n", theme)
 	for _, colour := range palette {
-		chosen := inTheme(colour.shades)
-		fmt.Fprintf(builder, "\t\t\t%s: {TrueColour: %s, Indexed: %d, Basic: %s},\n",
-			constantPrefix+constantName(colour.name), rgbaLiteral(chosen.trueColour), chosen.indexed, basicLiteral(chosen.basic))
+		fmt.Fprintf(builder, "\t\t\t%s: %s,\n", constantPrefix+constantName(colour.name), shadeLiteral(inTheme(colour.shades)))
 	}
-	builder.WriteString("\t\t}\n")
+	builder.WriteString(themeCaseClosing)
+}
+
+// writeGradient writes how many tones the gradient goes through, and its tones in each theme, in order.
+func writeGradient(builder *strings.Builder, gradient readGradient, tones []themedShade) {
+	fmt.Fprintf(builder, "\n// GradientTones is how many tones the gradient goes through.\nconst GradientTones = %d\n\n", gradient.tones)
+	fmt.Fprintf(builder, "// Gradient is %s, each tone as every kind of terminal shows it, in a theme.\n", gradient.about)
+	builder.WriteString("func Gradient(theme Theme) []Shade {\n\tswitch theme {\n")
+	writeTones(builder, lightTheme, tones, func(shades themedShade) shade { return shades.light })
+	writeTones(builder, darkTheme, tones, func(shades themedShade) shade { return shades.dark })
+	builder.WriteString(themeSwitchClosing)
+}
+
+// writeTones writes the case of one theme, with the gradient's tones in it.
+func writeTones(builder *strings.Builder, theme string, tones []themedShade, inTheme func(themedShade) shade) {
+	fmt.Fprintf(builder, "\tcase %s:\n\t\treturn []Shade{\n", theme)
+	for _, tone := range tones {
+		fmt.Fprintf(builder, "\t\t\t%s,\n", shadeLiteral(inTheme(tone)))
+	}
+	builder.WriteString(themeCaseClosing)
+}
+
+// shadeLiteral writes a shade as the palette's Go literal.
+func shadeLiteral(written shade) string {
+	return fmt.Sprintf("{TrueColour: %s, Indexed: %d, Basic: %s}", rgbaLiteral(written.trueColour), written.indexed, basicLiteral(written.basic))
 }
 
 // constantName returns a token's name as Go writes it: on_accent is OnAccent.

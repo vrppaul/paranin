@@ -1,5 +1,6 @@
 // Package look is the design's tokens as the faces read them (docs/FOUNDATION.md §5.5). palette.go, which
-// scripts/tokens writes from design/tokens.yaml, names each colour and gives its shade in each theme, cells.go each
+// scripts/tokens writes from design/tokens.yaml, names each colour and gives its shade in each theme, and the tones of
+// the gradient a terminal draws the name in, cells.go each
 // length a terminal lays out by, in cells, grid.go each share of a grid's room it lays out by, in whole shares, and
 // shares.go each share of the screen's height it measures by, in percent, neovim.go the words Neovim answers a file it
 // cannot find with;

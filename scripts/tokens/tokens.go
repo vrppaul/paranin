@@ -65,6 +65,7 @@ type tokensFile struct {
 	Background   backgroundToken                `yaml:"background"`
 	Colours      []colourToken                  `yaml:"colours"`
 	Blends       []blendToken                   `yaml:"blends"`
+	Gradient     gradientToken                  `yaml:"gradient"`
 	PageBlends   []laidBlendToken               `yaml:"page_blends"`
 	PrintBlends  []laidBlendToken               `yaml:"print_blends"`
 	Mixes        []mixToken                     `yaml:"mixes"`
@@ -147,6 +148,7 @@ type tokens struct {
 	backgroundAbout string
 	colours         []readColour
 	blends          []readBlend
+	gradient        readGradient
 	page            pageTokens
 	// printBlends are the blends only print lays, which Typst alone takes
 	printBlends []readLaidBlend
@@ -225,9 +227,7 @@ func readTokens(data []byte) (tokens, error) {
 	if err := checkContrasts(contrastedOf(colours, mixes), background); err != nil {
 		return tokens{}, err
 	}
-	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
-		return readBlendToken(token, coloursByName, named)
-	})
+	blends, gradient, err := readTerminalColours(written, coloursByName, named)
 	if err != nil {
 		return tokens{}, err
 	}
@@ -251,8 +251,25 @@ func readTokens(data []byte) (tokens, error) {
 		return tokens{}, err
 	}
 	return tokens{
-		background: background, backgroundAbout: written.Background.About, colours: colours, blends: blends, page: page, printBlends: printBlends,
+		background: background, backgroundAbout: written.Background.About, colours: colours, blends: blends, gradient: gradient, page: page,
+		printBlends: printBlends,
 	}, nil
+}
+
+// readTerminalColours reads what a terminal draws beside the colours, each worked out into colours of its own: the
+// blends, then the gradient.
+func readTerminalColours(written tokensFile, colours colourValues, named map[string]bool) ([]readBlend, readGradient, error) {
+	blends, err := readEach(written.Blends, named, func(token blendToken, named map[string]bool) (readBlend, error) {
+		return readBlendToken(token, colours, named)
+	})
+	if err != nil {
+		return nil, readGradient{}, err
+	}
+	gradient, err := readGradientToken(written.Gradient, colours)
+	if err != nil {
+		return nil, readGradient{}, err
+	}
+	return blends, gradient, nil
 }
 
 // readEach reads tokens of one kind in order with their reader, stopping at the first fault.

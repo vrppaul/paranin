@@ -27,7 +27,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - At hosting, with the TLS setup: the CV's printed `curl paran.in` reaches the manual only where plain http answers a terminal's curl with it rather than a redirect to https, since curl follows none by default.
 - Nothing moves the pins forward: the actions' commits in `.github/workflows/gates.yml`, the hooks' revs and Python packages in `.pre-commit-config.yaml`, the hashes of `.github/pre-commit-requirements.txt`. Dependabot for actions, pip, npm and gomod comes with the repository's remote, at hosting, since SEC-12 of `docs/REQUIREMENTS.md` asks for dependency updates in CI.
 - Phase 3 (§8, step 11).
-- `scripts/tokens` holds each colour's least contrast in true colour alone, so at 256 colours `host` (index 98) reads 3.89:1 and `error` (161) 4.46:1 on the TUI's `sunk` panel, and some letters of the name's gradient fall to grey in Latte: a gate over the 256 shades the generator picks would hold them.
 
 ## Content
 

@@ -179,6 +179,30 @@ func TestNextOnAnEmptyRequiredQuestionSaysTheAnswerIsMissing(test *testing.T) {
 	}
 }
 
+// enterDoesOf is the word the keys row gives Enter on the screen: the one after its mark.
+func enterDoesOf(test *testing.T, model Model) string {
+	test.Helper()
+	for _, screenLine := range strings.Split(screenOf(test, model), "\n") {
+		if _, afterMark, marked := strings.Cut(screenLine, enterMark); marked {
+			return strings.Fields(afterMark)[0]
+		}
+	}
+	test.Fatalf("no keys row names Enter on the screen:\n%s", screenOf(test, model))
+	return ""
+}
+
+// The keys row names what Enter does: on an optional question unanswered it skips, which it does not on one answered
+// or on a required one.
+func TestTheKeysRowNamesWhatEnterDoesOnAnOptionalQuestionUnanswered(test *testing.T) {
+	mailAsked := writer(test, &fakeLetters{outcome: nil, received: nil})
+	nameAsked := pressed(test, typed(test, mailAsked, writtenMail), "enter")
+	nameAnswered := typed(test, nameAsked, "Ann")
+	required, unanswered, answered := enterDoesOf(test, mailAsked), enterDoesOf(test, nameAsked), enterDoesOf(test, nameAnswered)
+	if unanswered == answered || required != answered {
+		test.Errorf("Enter does %q on the mail, %q on the name unanswered, %q on the name answered; want the unanswered one alone apart", required, unanswered, answered)
+	}
+}
+
 // Skip and Enter in the answer pass an optional question unanswered, where Enter on the Next button waits; on a
 // required one there is no Skip, and Tab and Enter press Next, which refuses it.
 func TestSkipPassesOnlyAnOptionalQuestion(test *testing.T) {

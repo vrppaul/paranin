@@ -350,9 +350,10 @@ projects:
     - slug: paranin
       name: paranin
       level: featured
-      tagline: This résumé as an SSH app.
-      description: The same profile, served over SSH as a terminal app. Go, Charm Wish and Bubble Tea.
+      tagline: One résumé, drawn for ssh, the browser, curl and print.
+      description: One file of facts, drawn as a terminal app over ssh, a web page, markdown, a man page and a PDF.
       language: Go
+      stack: [Bubble Tea, Wish, templ, Svelte, Typst]
       repo: https://github.com/vrppaul/paranin
       install:
         command: ssh paran.in

@@ -1,13 +1,14 @@
 /* the form's Dialog (DESIGN.md, Dialog), as tmux draws a popup: a window over the page on the panel's ground, an edge
  * hairline round it as round all that lies over the page, as wide as a window over the page runs and never wider than
- * the screen less a phone's gutters; the page behind it faded by the scrim. What it holds scrolls inside it, so the
- * title and the cross set into its edge stay put */
+ * the screen less a phone's gutters; the page behind it faded by the scrim. Its top stands four rows down and stays
+ * there as the form asks on, so the window grows downward, never jumping to the middle again; taller than the screen
+ * less that and a row, what it holds scrolls inside it, so the title and the cross set into its edge stay put */
 .write {
   box-sizing: border-box;
   width: min(var(--dialog), 100% - 2 * var(--gutter-phone));
   max-width: none;
-  max-height: calc(100dvh - 2 * var(--row-2));
-  margin: auto;
+  max-height: calc(100dvh - var(--row-4) - var(--row-2));
+  margin: var(--row-4) auto auto;
   padding: 0;
   overflow: visible;
   border: var(--hairline) solid var(--edge);

@@ -480,7 +480,8 @@ A window over the page, as tmux draws a popup: on `sunk` with an `edge` hairline
 the page, the title set into its top edge on the left and the close cross into it on the right, both half above the frame. The page behind fades by `scrim`.
 A native `dialog`, opened by its button's own command, with no script: focus moves to what it asks first, Esc or the
 cross closes it, focus goes back. The cross is named "Close"; its tooltip says Esc does the same. Never opens on its
-own. On a phone it is a sheet across the screen's foot, the page in sight above it, `row_4` of it, its buttons at its
+own. On a wide screen its top stands four rows down and stays there, and it grows downward as questions are answered,
+scrolling inside once it is taller than the screen allows (owner, 2026-12-01). On a phone it is a sheet across the screen's foot, the page in sight above it, `row_4` of it, its buttons at its
 foot under the thumb, standing over the keyboard (owner, 2026-11-28).
 
 ### Form

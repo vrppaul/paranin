@@ -342,7 +342,7 @@ func (form letterForm) answerLines(laying layout, question compose.Question, lis
 		return form.radios(answer.Choices, question.Field, focused, listRows)
 	case compose.SalaryAnswer:
 		brackets := form.radios(answer.Brackets, question.Field, focused, listRows)
-		return brackets.joinedWith(form.currencyRow(answer.Currency, form.focus == formStop(currencyStop{})))
+		return brackets.joinedWith(form.currencyRow(answer.Currency))
 	case compose.MessageAnswer:
 		return messageBox(form.typing(), messageRows, laying.width, listRows, focused)
 	}
@@ -372,26 +372,18 @@ func firstShown(kept, shown, rows int) int {
 }
 
 // currencyRow is the salary's currencies as Radio in a row (DESIGN.md, Form), after the word before them, each a
-// control's gap from the one before; where the keys stand on the currency, the one chosen marked, or the first where
-// none is.
-func (form letterForm) currencyRow(currency compose.SalaryCurrency, focused bool) laidForm {
-	standing := max(slices.IndexFunc(currency.Choices, func(choice compose.Choice) bool { return choice.Value == form.fields.Currency }), 0)
+// control's gap from the one before. The keys' mark stays on the brackets: the answer's keys choose both.
+func (form letterForm) currencyRow(currency compose.SalaryCurrency) laidForm {
 	row := line{gapRun(0), plainRun(currency.Label, kindMuted)}
-	laid := unmarked(nil)
 	for index, choice := range currency.Choices {
 		gap := look.Cell2
 		if index == 0 {
 			gap = spaceWidth
 		}
 		row = append(row, gapRun(gap))
-		if focused && index == standing {
-			start := runsWidth(row) + radioWidth()
-			laid.focus = groundRow{line: 0, columns: columnSpan{start: start, end: start + textWidth(choice.Label)}}
-		}
 		row = append(row, radioRuns(choice.Label, choice.Value == form.fields.Currency)...)
 	}
-	laid.lines = []line{row}
-	return laid
+	return unmarked([]line{row})
 }
 
 // radioRuns are a choice as Radio: its brackets muted, the star bold in them where it is chosen, then its label.

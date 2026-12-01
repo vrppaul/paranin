@@ -478,18 +478,23 @@ func TestAClickDoesNothingWhileTheFormIsOpen(test *testing.T) {
 // The window the experience tab stands in, on the footer
 const experienceTab = "2:experience"
 
-// The salary is chosen through its currency, Tab going from the brackets to the currencies, or skipped whole: Skip
-// forgets the bracket and the currency chosen.
-func TestTheSalaryIsChosenThroughItsCurrencyOrSkippedWhole(test *testing.T) {
+// In the salary's answer the vertical keys choose the bracket and the horizontal keys the currency, wherever the keys
+// stand in it, with no Tab between; a currency none chosen is taken first by → and last by ←. Tab goes on to Skip,
+// which forgets the bracket and the currency chosen.
+func TestTheSalaryIsChosenByItsVerticalAndHorizontalKeysOrSkippedWhole(test *testing.T) {
 	offer := fixtureFrame(test).Form.Offer
+	lastCurrency := offer.Currencies[len(offer.Currencies)-1]
 	cases := []struct {
 		name     string
 		keys     []string
 		salary   string
 		currency string
 	}{
-		{name: "a bracket, Tab, a currency, Next", keys: []string{"j", "tab", "j", "enter"}, salary: strconv.Itoa(offer.Brackets[0].Low), currency: offer.Currencies[0]},
-		{name: "a bracket and a currency, then Skip", keys: []string{"j", "tab", "j", "tab", "enter"}, salary: "", currency: ""},
+		{name: "a bracket, a currency, Next", keys: []string{"j", "l", "enter"}, salary: strconv.Itoa(offer.Brackets[0].Low), currency: offer.Currencies[0]},
+		{name: "← takes the last currency", keys: []string{"j", "left", "enter"}, salary: strconv.Itoa(offer.Brackets[0].Low), currency: lastCurrency},
+		{name: "→ then ← round to the last currency", keys: []string{"j", "right", "left", "enter"}, salary: strconv.Itoa(offer.Brackets[0].Low), currency: lastCurrency},
+		{name: "↓ takes the next bracket after a currency", keys: []string{"j", "l", "down", "enter"}, salary: strconv.Itoa(offer.Brackets[1].Low), currency: offer.Currencies[0]},
+		{name: "a bracket and a currency, then Skip", keys: []string{"j", "l", "tab", "enter"}, salary: "", currency: ""},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

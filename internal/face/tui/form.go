@@ -20,7 +20,7 @@ const (
 )
 
 // formStop is a stop of the form the keys stand on, as Tab goes round them (DESIGN.md, The TUI): the line a question
-// passed leaves, the answer to the question asked, the salary's currency, Skip, or Next.
+// passed leaves, the answer to the question asked, Skip, or Next.
 //
 //sumtype:decl
 type formStop interface {
@@ -32,22 +32,20 @@ type lineStop struct {
 	field letter.Field
 }
 
-// answerStop is the answer to the question asked, hintStop the address offered in place of a mistyped one,
-// currencyStop the salary's currency, skipStop and nextStop the buttons.
+// answerStop is the answer to the question asked, hintStop the address offered in place of a mistyped one, skipStop
+// and nextStop the buttons.
 type (
-	answerStop   struct{}
-	hintStop     struct{}
-	currencyStop struct{}
-	skipStop     struct{}
-	nextStop     struct{}
+	answerStop struct{}
+	hintStop   struct{}
+	skipStop   struct{}
+	nextStop   struct{}
 )
 
-func (lineStop) formStop()     {}
-func (answerStop) formStop()   {}
-func (hintStop) formStop()     {}
-func (currencyStop) formStop() {}
-func (skipStop) formStop()     {}
-func (nextStop) formStop()     {}
+func (lineStop) formStop()   {}
+func (answerStop) formStop() {}
+func (hintStop) formStop()   {}
+func (skipStop) formStop()   {}
+func (nextStop) formStop()   {}
 
 // typoHint is the address the form offers where a mail looks mistyped (DESIGN.md, Form): the offer, empty while none
 // stands, and the mail it was last made for, so Next on that mail unchanged passes it as typed and the hint never
@@ -159,12 +157,8 @@ func (form letterForm) askingKey(key tea.KeyPressMsg, messageRows []textRow) (le
 		}
 		return form, formKept
 	}
-	switch form.focus.(type) {
-	case answerStop:
+	if form.focus == formStop(answerStop{}) {
 		return form.answerKey(key, messageRows)
-	case currencyStop:
-		return form.chosenBy(key, letter.FieldCurrency, form.currencies())
-	case lineStop, hintStop, skipStop, nextStop:
 	}
 	return form, formKept
 }
@@ -189,7 +183,6 @@ func (form letterForm) entered() (letterForm, formOutcome) {
 			}
 			return form, formKept
 		}
-	case currencyStop:
 	}
 	return form.enteredOnQuestion()
 }
@@ -293,9 +286,12 @@ func (form letterForm) answerKey(key tea.KeyPressMsg, messageRows []textRow) (le
 		}
 		return form.typedBy(key)
 	case compose.ChoiceAnswer:
-		return form.chosenBy(key, question.Field, answer.Choices)
+		return form.chosenBy(key, bracketSteps(), question.Field, answer.Choices)
 	case compose.SalaryAnswer:
-		return form.chosenBy(key, question.Field, answer.Brackets)
+		if _, isCurrencyKey := currencySteps()[key.String()]; isCurrencyKey {
+			return form.chosenBy(key, currencySteps(), letter.FieldCurrency, answer.Currency.Choices)
+		}
+		return form.chosenBy(key, bracketSteps(), question.Field, answer.Brackets)
 	}
 	return form, formKept
 }
@@ -372,11 +368,11 @@ func (form letterForm) pasted(text string) (letterForm, formOutcome) {
 	return pasted, formChanged
 }
 
-// chosenBy is the form after a key on a choice: j and k, or the arrows, choose the choice after the one chosen, or
-// before it, round from the last to the first; where none is chosen, the keys standing on the first, j chooses it and
-// k the last.
-func (form letterForm) chosenBy(key tea.KeyPressMsg, field letter.Field, choices []compose.Choice) (letterForm, formOutcome) {
-	step, isStep := choiceSteps()[key.String()]
+// chosenBy is the form after a key on a choice: a key of the steps it is handed chooses the choice after the one
+// chosen, or before it, round from the last to the first; where none is chosen, the keys standing on the first, a step
+// forward chooses it and one back the last.
+func (form letterForm) chosenBy(key tea.KeyPressMsg, steps map[string]int, field letter.Field, choices []compose.Choice) (letterForm, formOutcome) {
+	step, isStep := steps[key.String()]
 	if !isStep || len(choices) == 0 {
 		return form, formKept
 	}
@@ -390,12 +386,15 @@ func (form letterForm) chosenBy(key tea.KeyPressMsg, field letter.Field, choices
 // The place among a question's choices of the one chosen, where none is
 const noChoice = -1
 
-// choiceSteps are the keys that choose among a question's choices, and the step each takes.
-func choiceSteps() map[string]int {
-	return map[string]int{
-		downKey: forwardStep, downArrow: forwardStep, rightArrow: forwardStep,
-		upKey: backwardStep, upArrow: backwardStep, leftArrow: backwardStep,
-	}
+// bracketSteps are the keys that choose among a list of choices, the salary's brackets among them, and the step each
+// takes.
+func bracketSteps() map[string]int {
+	return map[string]int{downKey: forwardStep, downArrow: forwardStep, upKey: backwardStep, upArrow: backwardStep}
+}
+
+// currencySteps are the keys that choose the salary's currency, and the step each takes.
+func currencySteps() map[string]int {
+	return map[string]int{nextKey: forwardStep, rightArrow: forwardStep, previousKey: backwardStep, leftArrow: backwardStep}
 }
 
 // changedTo is the form with a field holding a value, what was wrong with the field said no more.
@@ -432,8 +431,8 @@ func (form letterForm) focusStepped(step int) letterForm {
 }
 
 // stops are the stops of the form, in the order Tab goes round them, as the page's focus goes: the line of each
-// question passed, the answer to the question asked, the address offered for it, its currency where it is the salary,
-// Skip on an optional question, and Next.
+// question passed, the answer to the question asked, the address offered for it, Skip on an optional question, and
+// Next. The salary's currency is no stop: the answer's own keys choose it.
 func (form letterForm) stops() []formStop {
 	stops := []formStop{}
 	for _, line := range form.lines() {
@@ -443,11 +442,7 @@ func (form letterForm) stops() []formStop {
 	if form.hint.offer != "" {
 		stops = append(stops, hintStop{})
 	}
-	question := form.question(form.asked)
-	if _, isSalary := question.Answer.(compose.SalaryAnswer); isSalary {
-		stops = append(stops, currencyStop{})
-	}
-	if !letter.IsRequired(question.Field) {
+	if !letter.IsRequired(form.asked) {
 		stops = append(stops, skipStop{})
 	}
 	return append(stops, nextStop{})
@@ -503,12 +498,6 @@ func (form letterForm) sends() bool {
 func (form letterForm) typesMessage() bool {
 	_, isMessage := form.question(form.asked).Answer.(compose.MessageAnswer)
 	return isMessage && form.focus == formStop(answerStop{})
-}
-
-// currencies are the currencies the salary is offered in.
-func (form letterForm) currencies() []compose.Choice {
-	salary, _ := form.question(letter.FieldSalary).Answer.(compose.SalaryAnswer)
-	return salary.Currency.Choices
 }
 
 // fieldsAsked are the fields of a letter a question asks: the salary's bracket and its currency, or its one field.

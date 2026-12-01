@@ -1174,6 +1174,7 @@ scripts/templates/       # templ's format and generated Go, checked or written
 scripts/clientdata/      # the page's script's types of the client data, as tygo writes them, checked or written
 scripts/coderules/       # the code rules no linter here holds
 scripts/check_instruction_files.py  # claude-review's gate of the instruction files
+scripts/cut_extrabold.py # the mail's ExtraBold, cut to a mail's characters from the face as released, checked or written
 content/                 # the site's content: the profile, the site's words
 design/fonts/            # the faces, each under its own licence, as released: those the site serves, the ExtraBold its cut is made from, and the TTF Typst reads, which reads no woff2
 design/tokens.yaml       # the design's colours, lengths in cells, shares of the screen's height and counts, which internal/look and the page's tokens are written from, and the page's mixes of the colours, faces, text styles, other lengths, times and layers, which only the page takes

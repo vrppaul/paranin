@@ -164,19 +164,60 @@ projects:
         changelog: https://github.com/vrppaul/claude-review/blob/HEAD/CHANGELOG.md
       licence: MIT
       sections:
-        - title: What it does
+        - title: A pull request where the author answers
           paragraphs:
-            - "A coding agent changes your files and you have to judge the change. claude-review opens it in your browser like a pull request, and the agent that wrote it stays to answer."
-            - "Click a line, or drag across several, and write. Press Ask agent now and the agent answers in that thread while you read on."
-            - "Comments wait until you send a round. The agent makes the changes and the diff is taken again; your threads stay on their lines."
-            - "It reads files and Claude Code conversations as well as diffs. It runs on your machine, with no account."
-        - title: How the agent takes part
-          paragraphs:
-            - "The agent never sees a browser. A skill, /review-ui, teaches it a small command line: wait for a question or a round, reply in a thread, say what it is doing."
-            - "Those commands run many times a minute against a server in another process, so they must start fast. A contract checked in CI keeps every web framework out of their imports."
-            - "The same skill runs in Claude Code, Codex, Cursor and the other agents the skills CLI supports."
+            - "A coding agent changes many files in the time I read one, and I still answer for every line. In a terminal that means scrolling a diff, then typing each doubt into the chat with a path and a line number in front of it."
+            - "claude-review opens the change in the browser as a pull request, and the agent that wrote it stays on the other end. I click a line and ask why; the answer lands in that thread while I read on. When I have read it all, I send my comments as a round: the agent makes the changes, the diff is taken again, and my threads stay on their lines."
+          points:
+            - "Ask on a line or a dragged range, or in the panel for what no line covers: the plan, the tests, a file nobody commented on."
+            - "Suggest a replacement, or mark a comment as a question or a blocker."
+            - "A thread whose lines moved follows them; one whose lines are gone is marked outdated and keeps the code it was written against."
+            - "The agent can open a thread itself, where it did something other than what I asked."
           links:
             - {name: Features, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/features.md, line: everything a review does}
+        - title: The agent tells the story
+          paragraphs:
+            - "A diff lists its files in alphabetical order and leaves the reader to work out how they connect. Attention fades down that list: in one experiment a kind of defect had ==64% lower odds== of being found when its file came last rather than first (Fregnan, 2022)."
+            - "So Story asks the agent that made the change to tell it: what was asked, what it did and what to doubt, then chapters in the order to read them, each piece of code under the reason it is that way. Any block of its words can be asked about, as a line can."
+            - "A story told well also persuades, and a reader told why tends to accept how. So every story is held to one bar, \"easy to check, not easy to believe\": its overview names what to doubt, and every changed line sits in a step, in a file named as housekeeping, or under Not in the story."
+          points:
+            - "Each rule the agent is given for a story rests on a study of code review: Baum on grouping and order, Fregnan on attention, Di Biase on splitting a change by concern."
+            - "A story spends the agent's tokens, so the button says what this one would cost and asks first."
+          links:
+            - {name: Stories, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/stories.md, line: each rule of a story and the research behind it}
+        - title: The agent's side is a command line
+          paragraphs:
+            - "The agent never sees the browser. A skill, `/review-ui`, teaches it a small command line. `wait` blocks until a question, a message or a round comes, and prints it as one JSON object; `reply`, `say` and `progress` answer. The agent loops on `wait` for as long as the review is open."
+            - "The skill opens with three rules for that loop. One holds that a silent agent and a hung one look the same from a browser, so the agent says what it is doing while it does it, and the review shows a live line naming the files in its hands."
+            - "Each command is a new process that talks to the server and runs many times a minute, so it must start fast. A contract of import-linter, checked in CI, keeps every web framework and all of the review's own logic out of what the commands load."
+          points:
+            - "The same skill runs in Claude Code, Codex, Cursor and the other agents the `skills` CLI supports."
+          links:
+            - {name: The command line, url: https://github.com/vrppaul/claude-review/blob/HEAD/docs/cli.md, line: every command the agent runs}
+            - {name: The skill, url: https://github.com/vrppaul/claude-review/blob/HEAD/skills/review-ui/SKILL.md, line: what the agent reads before a review}
+        - title: A check knows when it is stale
+          paragraphs:
+            - "When the agent runs the tests, a linter or a type checker, it reports the run, and the review draws each failure under its line."
+            - "The review stamps each check with git's tree. Once a file changes after it, the check turns grey and the agent is told which to run again; a commit alone leaves it current, as the tree is the same. The agent never has to judge that: the review sees it."
+        - title: How it is built
+          paragraphs:
+            - "A FastAPI server under a Svelte page, shipped on PyPI as one wheel that holds the built page, so the install needs no Node. tree-sitter reads each hunk whole, so a docstring stays a docstring, and finds where a name the change touched is defined and used."
+            - "import-linter holds the layers in CI: what a review is and does knows no web server and no command line."
+          points:
+            - "1,082 Python tests, unit, integration and end-to-end in Playwright, and 96 test files of the page's own."
+            - "The two films on its README are shot with livereel, my other tool, on a live review."
+      details:
+        - title: What else it reviews
+          points:
+            - "A change against a branch, a tag or an earlier round, picked from the header."
+            - "Any text file, `claude-review files plan.md api.py`; in Claude Code, the agent's plan before you approve it, `/review-ui plan`."
+            - "A Claude Code conversation, each message an entry to comment on: `/review-ui transcript`."
+            - "A screenshot pasted into any comment; the agent gets a file it can open."
+        - title: What leaves your machine
+          points:
+            - "The review is served on 127.0.0.1, with no account."
+            - "The page talks to that server alone, and its content security policy holds it to that."
+            - "claude-review itself reaches two places: PyPI, for the latest release, and this project's GitHub issues, when you hand feedback to your agent."
     - slug: semantic-code-mcp
       name: semantic-code-mcp
       level: featured

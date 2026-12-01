@@ -543,7 +543,7 @@ templ (writer PageWriter) projectEnd(project document.Project) {
 				<h2 id={ ownID(othersHeadingID) } class="panes-title">
 					@writer.spans(others.Title)
 				</h2>
-				<a class="panes-all" href={ routes.Reference(others.All.Target, routes.FormatChosen) }>
+				<a class="panes-all" href={ routes.Reference(others.All.Target, routes.FormatChosen) } { linkMarks(others.All.Target)... }>
 					@writer.spans(others.All.Spans)
 				</a>
 			</div>
@@ -638,7 +638,7 @@ templ (writer PageWriter) projectFacts(about []document.Told) {
 // host, its owner and its name each a part the stylesheet colours, a line breaking after a slash alone; or its
 // address whole where it names no owner and name.
 templ repositoryLink(repository document.Repository) {
-	<a class="repository" href={ routes.Reference(repository.Address, routes.FormatChosen) }>
+	<a class="repository" href={ routes.Reference(repository.Address, routes.FormatChosen) } { linkMarks(repository.Address)... }>
 		if host, owner, name, parted := repository.Parts(); parted {
 			<span class="repository-host">{ host }</span><span class="repository-mark">{ document.RepositoryPathMark }</span><wbr/><span class="repository-owner">{ owner }</span><span class="repository-mark">{ document.RepositoryPathMark }</span><wbr/><span class="repository-name">{ name }</span>
 		} else {
@@ -1066,7 +1066,7 @@ templ (writer PageWriter) projectList(list document.ProjectList, depth int) {
 // depth, its line, its description, then what it is made of at its foot, each name whole.
 templ (writer PageWriter) featuredProject(project document.FeaturedProject, depth int) {
 	<div class="pane tile featured-project">
-		@headingWith(depth, templ.Attributes{classAttribute: featuredNameClasses}, writer.tileLink(routes.Reference(project.Page, routes.FormatChosen), project.Name))
+		@headingWith(depth, templ.Attributes{classAttribute: featuredNameClasses}, writer.tileLink(project.Page, project.Name))
 		<span class="featured-project-tagline">
 			@writer.spans(project.Tagline)
 		</span>
@@ -1085,7 +1085,7 @@ templ (writer PageWriter) featuredProject(project document.FeaturedProject, dept
 // link, stretched over the tile as a featured one's: its name as a heading at a depth, and its line.
 templ (writer PageWriter) auxiliaryProject(project document.AuxiliaryProject, depth int) {
 	<div class="pane tile auxiliary-project">
-		@headingWith(depth, templ.Attributes{classAttribute: auxiliaryNameClasses}, writer.tileLink(routes.Reference(project.Repository, routes.FormatChosen), project.Name))
+		@headingWith(depth, templ.Attributes{classAttribute: auxiliaryNameClasses}, writer.tileLink(project.Repository, project.Name))
 		<span class="auxiliary-project-tagline">
 			@writer.spans(project.Tagline)
 		</span>
@@ -1094,8 +1094,8 @@ templ (writer PageWriter) auxiliaryProject(project document.AuxiliaryProject, de
 
 // tileLink is a project's name in its tile as the link to where the tile leads, which the stylesheet stretches over
 // the tile.
-templ (writer PageWriter) tileLink(address string, name []document.Span) {
-	<a class="tile-title" href={ address }>
+templ (writer PageWriter) tileLink(target document.Target, name []document.Span) {
+	<a class="tile-title" href={ routes.Reference(target, routes.FormatChosen) } { linkMarks(target)... }>
 		@writer.spans(name)
 	</a>
 }

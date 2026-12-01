@@ -430,6 +430,49 @@ func framedPagesOf(test *testing.T) framedPages {
 	}
 }
 
+// Where an address of another site begins: every address of the site's own is a path, a mailbox's begins with its
+// scheme
+const anotherSitePrefix = "https://"
+
+// addressesWhere are the addresses of the links that hold.
+func addressesWhere(links []*xhtml.Node, holds func(*xhtml.Node) bool) []string {
+	addresses := []string{}
+	for _, link := range links {
+		if holds(link) {
+			addresses = append(addresses, attributeOf(link, hrefAttribute))
+		}
+	}
+	return addresses
+}
+
+// A link to another site opens in a new tab with no handle on the page, and no other link does.
+func TestOnlyALinkToAnotherSiteOpensInANewTab(test *testing.T) {
+	pages := framedPagesOf(test)
+	cases := []struct {
+		name string
+		page string
+	}{
+		{name: "the résumé", page: pages.resumeOpening},
+		{name: "a project", page: pages.project},
+		{name: "the contact page", page: pages.contact},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			links := elementsNamed(parsedPage(test, testCase.page), linkTag)
+			external := addressesWhere(links, func(link *xhtml.Node) bool {
+				return strings.HasPrefix(attributeOf(link, hrefAttribute), anotherSitePrefix)
+			})
+			newTab := addressesWhere(links, func(link *xhtml.Node) bool { return attributeOf(link, targetAttribute) == newTabTarget })
+			noOpener := addressesWhere(links, func(link *xhtml.Node) bool {
+				return slices.Contains(strings.Fields(attributeOf(link, relationAttribute)), noOpenerRelation)
+			})
+			if !slices.Equal(newTab, external) || !slices.Equal(noOpener, external) {
+				test.Errorf("the links to another site are %q, those opened in a new tab %q, those with no opener %q", external, newTab, noOpener)
+			}
+		})
+	}
+}
+
 // Every page ends with the foot line, the page of no page among them: the sessions, the site's leading to where it
 // begins and the blog's to its list; the document's tabs as windows, each leading to its page, the one shown the
 // current page, on the blog's pages its list the first window and a post the second; the markdown of the page whole,

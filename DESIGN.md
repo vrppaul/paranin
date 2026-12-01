@@ -292,8 +292,9 @@ hidden and the command is words to select, and a copy the browser refuses select
 ### Link
 
 The `text` colour, underlined in `muted`; under the pointer the underline turns `accent` and `underline_hover` thick.
-Never coloured: the underline says it is a link. No arrow after a link's words. A link that is a whole box, a tile or
-a pane, is told by its frame, and underlines its title under the pointer.
+Never coloured: the underline says it is a link. No arrow after a link's words. A link to another site opens in a new
+tab (owner, 2026-12-01); a mail, a page, a section, a file and a feed open where the reader is. A link that is a whole
+box, a tile or a pane, is told by its frame, and underlines its title under the pointer.
 
 ### FootLine
 

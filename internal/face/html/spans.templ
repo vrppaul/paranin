@@ -35,8 +35,8 @@ templ (writer spanWriter) highlight(spans []document.Span) {
 	</mark>
 }
 
-templ (writer spanWriter) link(address string, spans []document.Span) {
-	<a href={ address }>
+templ (writer spanWriter) link(target document.Target, address string, spans []document.Span) {
+	<a href={ address } { linkMarks(target)... }>
 		@writer.spans(spans)
 	</a>
 }

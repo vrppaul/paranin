@@ -14,6 +14,26 @@ type spanWriter struct {
 	addressOf func(document.Target, routes.Format) string
 }
 
+// How a link to another site opens (DESIGN.md, Link): in a new tab, which gets no handle on the page that opened it,
+// and the attributes that say so
+const (
+	targetAttribute   = "target"
+	relationAttribute = "rel"
+	newTabTarget      = "_blank"
+	noOpenerRelation  = "noopener"
+)
+
+// linkMarks are the attributes a link to a target takes beyond its address: a link to another site opens in a new tab;
+// every other target, a mailbox, a page, a section, a file or a feed, opens where the reader is.
+func linkMarks(target document.Target) templ.Attributes {
+	switch target.(type) {
+	case document.Address:
+		return templ.Attributes{targetAttribute: newTabTarget, relationAttribute: noOpenerRelation}
+	case document.Mail, document.Page, document.Anchor, document.File, document.Feed:
+	}
+	return nil
+}
+
 // span is the component of a span; a link whose target has no address reads as its text.
 func (writer spanWriter) span(span document.Span) templ.Component {
 	switch typed := span.(type) {
@@ -29,7 +49,7 @@ func (writer spanWriter) span(span document.Span) templ.Component {
 		return writer.highlight(typed.Spans)
 	case document.Link:
 		if address := writer.addressOf(typed.Target, routes.FormatChosen); address != "" {
-			return writer.link(address, typed.Spans)
+			return writer.link(typed.Target, address, typed.Spans)
 		}
 		return writer.spans(typed.Spans)
 	case document.Emphasis:

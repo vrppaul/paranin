@@ -14,7 +14,6 @@ const (
 	languageAttribute     = "lang"
 	hrefAttribute         = "href"
 	sourceAttribute       = "src"
-	relationAttribute     = "rel"
 	typeAttribute         = "type"
 	currentAttribute      = "aria-current"
 	labelAttribute        = "aria-label"

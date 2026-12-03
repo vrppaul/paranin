@@ -66,17 +66,17 @@ func isEllipsis(paragraph *ast.Paragraph, source []byte) bool {
 	return written == ellipsisCharacter || written == ellipsisDots
 }
 
-// inspectFold holds a fold to a quote that shows a block before it and folds one after it, and to one fold: a second
-// would leave what stands between the two to neither.
+// inspectFold holds a fold to a quote that shows a block before it and folds one after it, a block that stands in the
+// text, and to one fold: a second would leave what stands between the two to neither.
 func (checked *bodyInspection) inspectFold(fold *FoldNode) {
 	line := checked.lineOf(fold)
 	switch {
-	case fold.PreviousSibling() == nil:
+	case !hasBlockToward(fold, ast.Node.PreviousSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldFirstProblem)
-	case fold.NextSibling() == nil:
+	case !hasBlockToward(fold, ast.Node.NextSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldLastProblem)
 	case followsFold(fold):
-		checked.inspection.addAtLine(line, FaultNamedTwice, foldTwiceProblem)
+		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldTwiceProblem)
 	}
 }
 

@@ -79,11 +79,11 @@ const (
 	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
 	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
 	FaultNoComparison          FaultKind = "no-comparison"           // a compare block not followed by the table of its variants
-	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram or a card with no alt text
+	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram, a card or a comparison with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark
-	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a widget's props
-	FaultYAMLTag               FaultKind = "yaml-tag"                // a tag of its own in a widget's props
-	FaultKeyNotText            FaultKind = "key-not-text"            // a key of a widget's props that is no text
+	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a block's body
+	FaultYAMLTag               FaultKind = "yaml-tag"                // a tag of its own in a block's body
+	FaultKeyNotText            FaultKind = "key-not-text"            // a key of a block's body that is no text
 	FaultInexactNumber         FaultKind = "inexact-number"          // a number of a widget's props the page reads no exact value of
 	FaultUncited               FaultKind = "uncited"                 // a footnote no reference cites
 	FaultUnanswered            FaultKind = "unanswered"              // a reference that cites no footnote

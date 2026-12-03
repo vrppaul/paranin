@@ -495,40 +495,43 @@ content/posts/2026-11-page-cache/
    `failed` or `none`; `item`, what the payment is for, and `amount`,
    written as the author writes it (`0.50 USD`); `payee`, and `note`,
    under it (`new, never paid before`); `tick`, a checkbox's words, and
-   `ticked`, whether it is ticked, which only a card with a `tick` takes;
-   `actions`, a list of `confirm` and `decline`, each at most once, in the
-   author's order, or `outcome`, a mapping of `kind`, `confirmed` or
-   `declined`, and `at`, a time; the card's foot is one of the two, or
-   nothing where it writes neither; `alt`, required, which stands for the card
-   wherever it is not drawn; and `caption`. `domain`, `signature`, `payee`
-   and `alt` are required; every value but the lists and the outcome is
+   `ticked`, whether it is ticked, which only a card with a `tick` takes
+   (not approved); `actions`, a list of `confirm` and `decline`, each at
+   most once, in the author's order, or `outcome`, a mapping of `kind`,
+   `confirmed` or `declined`, and `at`, a time written as the author
+   writes it; the card's foot is one of the two, or nothing where it
+   writes neither; `alt`, which stands for the card wherever it is not
+   drawn; and `caption`. `domain`, `signature`, `payee` and `alt` are
+   required (not approved); every value but the lists and the outcome is
    one line of words. The load refuses a body that is no one mapping, a key
    no card takes, a value of another shape than its key's, a required key
    missing, a choice outside its choices, an action twice, `ticked` with no
-   `tick`, `outcome` beside `actions`, an empty `actions`, and a card inside a quote, a list's
-   item or a footnote; each at its line. `compose` turns the node into a
-   `Card` block.
+   `tick`, `outcome` beside `actions`, an empty `actions`, and a card
+   inside a quote, a list's item or a footnote; each at its line. `compose`
+   turns the node into a `Card` block.
 6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what
    stands before it is shown, what stands after it stays folded until the
    reader opens it (owner, 2026-12-03). The load reads the paragraph, a
    block of the quote's own, into a fold's node, and refuses a second fold
    in a quote, a fold that is the quote's first block, where nothing is
    shown, and one that is its last, where nothing is folded; each at its
-   line. An ellipsis paragraph anywhere else is words. `compose` walks the
-   node into the quote's fold.
+   line (not approved). An ellipsis paragraph anywhere else is words.
+   `compose` turns the node into the quote's folded blocks.
 7. A comparison of variants is a fenced block ` ```compare ` with one YAML
-   mapping inside (owner, 2026-12-03): `alt`, required, and `caption`, as a
-   widget's, and `variants`, a list of two or more, each a `title`, one
-   line, and a `diagram`, written under `diagram: |` as a mermaid block's
-   body is, read by the same rules, so a diagram's fault stands at the
-   line the post writes it on. The block is followed directly by the table
-   it compares with, whose header holds one cell more than the variants,
-   the cells after the first reading as the variants' titles in order; the
-   table becomes the comparison's own, a child of its node. The load refuses what a card's refuses
-   of its keys, fewer than two variants, a variant with no title or no
-   diagram, a diagram written otherwise than as a literal block, and a
-   block with no such table after it; each at its line, the last at the
-   fence. `compose` turns the node, its table within, into a `Compare` block.
+   mapping inside (owner, 2026-12-03): `alt`, and `caption`, as a widget's,
+   and `variants`, a list of two or more, each a `title`, one line, and a
+   `diagram`, written under `diagram: |`, a literal block, as a mermaid
+   block's body is (not approved), read by the same rules, each with its
+   own `accDescr` (not approved), so a diagram's fault stands at the line
+   the post writes it on. The block is followed directly by the table it
+   compares with, whose header holds one cell more than the variants, the
+   cells after the first reading as the variants' titles in order (not
+   approved); the table becomes the comparison's own, a child of its node.
+   The load refuses what a card's refuses of its keys, fewer than two
+   variants, a variant with no title or no diagram, a diagram written
+   otherwise than as a literal block, and a block with no such table after
+   it; each at its line, the last at the fence. `compose` turns the node,
+   its table within, into a `Compare` block.
 
 #### Front matter (Proposed)
 

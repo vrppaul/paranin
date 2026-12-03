@@ -7,8 +7,8 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// readingFault is a fault a widget's or a diagram's reading found: its line counted from the block's fence, its kind,
-// and what is wrong.
+// readingFault is a fault the reading of a block, a widget's, a diagram's, a card's or a comparison's, found: its line
+// counted from the block's fence, its kind, and what is wrong.
 type readingFault struct {
 	offset  int
 	kind    FaultKind
@@ -24,8 +24,8 @@ func (faults *readingFaults) add(offset int, kind FaultKind, format string, valu
 	*faults = append(*faults, readingFault{offset: offset, kind: kind, problem: fmt.Sprintf(format, values...)})
 }
 
-// A fault of a widget's or a diagram's block that stands at the line of its fence: of its place, of a widget's name,
-// or of the body as a whole
+// A fault of a block read as the post was parsed that stands at the line of its fence: of its place, of a widget's
+// name, or of the body as a whole
 const fenceOffset = 0
 
 // The words a fault names a block read as the post was parsed by
@@ -33,7 +33,7 @@ const (
 	widgetWord  = "widget"
 	diagramWord = "diagram"
 	cardWord    = "card"
-	compareWord = "compare"
+	compareWord = "comparison"
 )
 
 // fencesIn are the fenced blocks a node holds whose language is the one given, at any depth, in reading order.
@@ -58,7 +58,7 @@ func fencedBody(source []byte, segments *text.Segments) []byte {
 	return body
 }
 
-// inspectReadBlock holds a block read as the post was parsed, a widget or a diagram by the word given, at its line of
+// inspectReadBlock holds a block read as the post was parsed, by the word given, at its line of
 // the post, to a block of the post's own, never inside a quote, a list's item or a footnote, which no face draws it in,
 // and writes the faults its reading found at the post's lines.
 func (checked *bodyInspection) inspectReadBlock(block ast.Node, line int, faults readingFaults, word string) {

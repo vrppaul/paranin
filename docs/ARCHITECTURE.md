@@ -448,7 +448,7 @@ and web routes.
     page alone would draw, the text faces losing it; and mermaid's library,
     past a widget's bound in size, its inline styles against the page's
     policy, and run by no face but the page;
-  - a card (amended 2026-12-03, with the card block), the approval card a
+  - a card, the approval card a
     human sees before an agent's payment, a post shows as a block of its
     own (`docs/FOUNDATION.md` §5.4, Layout of a post): the domain asking
     and the state of its signature, what the payment is for, its amount,
@@ -462,7 +462,7 @@ and web routes.
     draws it with are in the catalogue. Ways weighed: a widget, which the
     page alone would draw; and a picture, which no face could translate or
     read aloud;
-  - a comparison (amended 2026-12-03, with the compare block), the
+  - a comparison, the
     sequence diagrams of two variants or more side by side, a post shows
     as a block of its own (`docs/FOUNDATION.md` §5.4, Layout of a post):
     its alt text, its caption, and each variant's title and diagram. The
@@ -474,8 +474,8 @@ and web routes.
     `compose` reads the two as one block. Ways weighed: the table as the
     block's next sibling, which `compose` would find again and join; and
     the variants as cells of the table, which a cell cannot hold a diagram
-    in.
-  - a fold (amended 2026-12-03, with the fold), the place where a quote
+    in;
+  - a fold, the place where a quote
     folds: a paragraph of an ellipsis alone in a quote, which `content`
     reads as the post is parsed, by a transformer of goldmark's tree, into
     a node of a kind of its own that holds no words, which `PostKinds`

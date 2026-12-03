@@ -58,9 +58,10 @@ func TestAFoldThatShowsOrFoldsNothingIsRefusedAtItsLine(test *testing.T) {
 		replacement string
 		want        placedFault
 	}{
-		{name: "a second fold", replacement: "> Shown.\n>\n> …\n>\n> More.\n>\n> …\n>\n> End.", want: placedFault{file: samplePostFile, field: "", line: 18, kind: FaultNamedTwice}},
+		{name: "a second fold", replacement: "> Shown.\n>\n> …\n>\n> More.\n>\n> …\n>\n> End.", want: placedFault{file: samplePostFile, field: "", line: 18, kind: FaultMisplacedBlock}},
 		{name: "a fold first in its quote", replacement: "> …\n>\n> Folded.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{name: "a fold last in its quote", replacement: "> Shown.\n>\n> …", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
+		{name: "a fold under a link's definition alone", replacement: "> [defined]: https://other.test\n>\n> …\n>\n> Folded.", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
 		{name: "a fold alone in its quote", replacement: "> ...", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 	}
 	for _, testCase := range cases {

@@ -29,7 +29,7 @@ const (
 	// a footnote's definition is tried after every other block but a paragraph, its reference before a link
 	footnoteBlockPriority  = 999
 	footnoteInlinePriority = 101
-	// a widget's, a diagram's and a card's block are read after the tables, though none of them holds another
+	// a block of a fenced language and a quote's fold are read after the tables, which a comparison takes in
 	fencedBlockTreePriority = 100
 )
 

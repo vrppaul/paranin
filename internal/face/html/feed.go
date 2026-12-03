@@ -64,7 +64,9 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 	case document.Figure:
 		return writer.feedFigure(typed)
 	case document.Widget:
-		return writer.feedWidget(typed)
+		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+	case document.Diagram:
+		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.Reference,
 		document.ProjectList,
 		document.Contents, document.Posts:

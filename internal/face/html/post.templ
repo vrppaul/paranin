@@ -510,6 +510,17 @@ templ (writer PageWriter) widget(shown document.Widget) {
 	</figure>
 }
 
+// diagram is a post's diagram, named by its anchor for a link to reach it. The page draws no diagram yet: its alt text
+// stands in for it, its caption under it, where it has one.
+templ diagram(shown document.Diagram) {
+	<figure id={ shown.Live.Name }>
+		<p>{ shown.Alt }</p>
+		if shown.Caption != "" {
+			<figcaption>{ shown.Caption }</figcaption>
+		}
+	</figure>
+}
+
 // copyableCode is a post's code on lines of its own (DESIGN.md, Article and Code): first its bar, which the stylesheet
 // sets at its top right, the language it is written in, where its author names one, and the button that copies it,
 // hidden until the site's script shows it; then the code as it is, line for line, scrolling sideways rather than

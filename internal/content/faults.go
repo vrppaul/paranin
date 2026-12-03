@@ -70,11 +70,15 @@ const (
 	FaultRawHTML               FaultKind = "raw-html"                // raw HTML in a post
 	FaultTitleLevel            FaultKind = "title-level"             // a heading of the title's level
 	FaultSkippedLevel          FaultKind = "skipped-level"           // a heading that skips a level
-	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a picture or a pause where it may not stand
+	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a diagram, a picture or a pause where it may not stand
 	FaultMisplacedCitation     FaultKind = "misplaced-citation"      // a footnote cited where no note stands beside it
 	FaultNotAWidgetName        FaultKind = "not-a-widget-name"       // a widget's name that names no component
 	FaultNotAMapping           FaultKind = "not-a-mapping"           // a widget's props that are no one mapping
-	FaultNoAlt                 FaultKind = "no-alt"                  // a picture or a widget with no alt text
+	FaultNotASequence          FaultKind = "not-a-sequence"          // a mermaid block that is no sequenceDiagram
+	FaultUnknownDiagramLine    FaultKind = "unknown-diagram-line"    // a line of a diagram of no form the site draws
+	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
+	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
+	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget or a diagram with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark
 	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a widget's props
 	FaultYAMLTag               FaultKind = "yaml-tag"                // a tag of its own in a widget's props
@@ -93,7 +97,7 @@ const (
 	FaultHardBreak             FaultKind = "hard-break"              // a line broken hard
 	FaultOwnAddress            FaultKind = "own-address"             // a link to the site written with its own address
 	FaultLinkTitle             FaultKind = "link-title"              // a link's title, which no face shows
-	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV, a closed status's work or month
+	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV, a closed status's work or month, a diagram's %% before no line it marks
 	FaultNotASource            FaultKind = "not-a-source"            // a translation's source that names no text of its original
 	FaultStale                 FaultKind = "stale"                   // a translation made from an older text than its original's
 	FaultLaterPost             FaultKind = "later-post"              // a link to a post that comes out after the post linking it

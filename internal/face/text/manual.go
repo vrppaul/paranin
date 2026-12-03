@@ -319,6 +319,9 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Widget:
 		// The post's page runs the live widget.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+	case document.Diagram:
+		// The manual draws no diagram yet: its alt text stands in, leading to the post's page, as a widget's does.
+		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:

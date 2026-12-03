@@ -69,7 +69,7 @@ const sourceLine = "source: " + currentSource
 const (
 	translationFile = "posts/reading-slowly/post.ru.md"
 	russian         = "ru"
-	currentSource   = "en@322a824ee70c"
+	currentSource   = "en@e8367e81608c"
 	revisionSource  = "en@52e9fe85faec"
 )
 
@@ -322,6 +322,7 @@ func TestAPostTheFormatAllowsLoads(test *testing.T) {
 		{name: "a pause of stars", original: "Its text.", replacement: "Its text.\n\n***\n\nMore."},
 		{name: "a pause of hyphens", original: "Its text.", replacement: "Its text.\n\n---\n\nMore."},
 		{name: "a pause of underscores", original: "Its text.", replacement: "Its text.\n\n___\n\nMore."},
+		{name: "a diagram's alt text and caption holding a semicolon and a hash", original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccTitle: Step #1; asking\naccDescr: Two talk; one asks #1.\nA->>B: hi\n```"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -428,6 +429,34 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a widget in a quote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "> ```widget Cache\n> alt: A cache.\n> ```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{name: "a widget in a list's item", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "- one\n\n  ```widget Cache\n  alt: A cache.\n  ```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
 		{name: "a widget in a footnote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n[^note]: A note.\n\n    ```widget Cache\n    alt: A cache.\n    ```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultMisplacedBlock}},
+		{name: "a mermaid block that is no sequence diagram", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nflowchart LR\n```", want: placedFault{file: samplePostFile, field: "", line: 13, kind: FaultNotASequence}},
+		{name: "a diagram's line of no form", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nNote over A: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultUnknownDiagramLine}},
+		{name: "a diagram's message with no label's colon", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultUnknownDiagramLine}},
+		{name: "a diagram's message by another arrow", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA-->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultOtherArrow}},
+		{name: "a diagram's message by an open arrow", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultOtherArrow}},
+		{name: "a diagram with no alt text", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoAlt}},
+		{name: "a diagram's alt text of many lines", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr {\nTwo talk.\n}\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultNotOneLine}},
+		{name: "a diagram's participant twice", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nparticipant A\nparticipant A\n```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultNamedTwice}},
+		{name: "a diagram's new before no message", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\n%% new\nparticipant A\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultIdleMark}},
+		{name: "a diagram's ours at its end", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi\n%% ours\n```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultIdleMark}},
+		{name: "a diagram's message by a cross", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA-xB: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultOtherArrow}},
+		{name: "a diagram's message by an open head", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA-)B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultOtherArrow}},
+		{name: "a diagram's message both ways", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA<<->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultOtherArrow}},
+		{name: "a diagram's line holding an arrow's mark inside a word", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nNote over pre-x: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultUnknownDiagramLine}},
+		{name: "an empty mermaid block", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\n```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotASequence}},
+		{name: "a diagram's caption twice", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\naccTitle: Talk\naccTitle: More talk\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultNamedTwice}},
+		{name: "a diagram's mark before sequenceDiagram", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\n%% new\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 13, kind: FaultIdleMark}},
+		{name: "a diagram's second new before one message", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\n%% new\n%% new\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultIdleMark}},
+		{name: "a diagram's message activating its participant", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>+B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMermaidCharacter}},
+		{name: "a diagram's id holding a comma", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA,C->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMermaidCharacter}},
+		{name: "a diagram's line holding a semicolon", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi; and more\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMermaidCharacter}},
+		{name: "a diagram's line holding a hash", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi #1\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMermaidCharacter}},
+		{name: "a diagram's id of two words before its name", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nparticipant Our Wrapper as Wrapper\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMermaidCharacter}},
+		{name: "a diagram's configuration", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\n%%{init: {}}%%\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi\n```", want: placedFault{file: samplePostFile, field: "", line: 13, kind: FaultUnknownDiagramLine}},
+		{name: "a tab in a diagram", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B:\thi\n```", want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultActedOnCharacter}},
+		{name: "a diagram in a list's item", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "- one\n\n  ```mermaid\n  sequenceDiagram\n  accDescr: Two talk.\n  A->>B: hi\n  ```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
+		{name: "a diagram in a footnote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n[^note]: A note.\n\n    ```mermaid\n    sequenceDiagram\n    accDescr: Two talk.\n    A->>B: hi\n    ```", want: placedFault{file: samplePostFile, field: "", line: 16, kind: FaultMisplacedBlock}},
+		{name: "a diagram in a quote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "> ```mermaid\n> sequenceDiagram\n> accDescr: Two talk.\n> A->>B: hi\n> ```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{name: "a mark of direction in the body", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its ‮ text.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a tab in a paragraph", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its\ttext.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
 		{name: "a tab after a code span", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its `text`\there.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultActedOnCharacter}},
@@ -500,7 +529,7 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{
-			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "322a824ee70c",
+			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "e8367e81608c",
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{name: "an original naming a source", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 3\n" + sourceLine, want: placedFault{file: samplePostFile, field: "", line: 0, kind: FaultMisshapen}},

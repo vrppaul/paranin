@@ -16,12 +16,15 @@ const (
 // The name of a heading whose title holds no letter or digit, which document.SlugOf makes none of
 const unnamedHeading = "heading"
 
-// anchors are the anchors given so far on one page, to the headings and widgets of one version of a post or to the
-// sections of a project's page, so no two share one.
+// The anchor a diagram with no caption asks for, whose caption's slug it asks for where it has one
+const diagramAnchor = "diagram"
+
+// anchors are the anchors given so far on one page, to the headings, widgets and diagrams of one version of a post or
+// to the sections of a project's page, so no two share one.
 type anchors map[string]bool
 
-// given is the anchor a heading or a widget asking for one is given, and takes: the one it asks for, or that with its
-// count after it, from the second, where an earlier one took it already.
+// given is the anchor a heading, a widget or a diagram asking for one is given, and takes: the one it asks for, or that
+// with its count after it, from the second, where an earlier one took it already.
 func (taken anchors) given(asked string) string {
 	anchor := asked
 	for count := secondCount; taken[anchor]; count++ {

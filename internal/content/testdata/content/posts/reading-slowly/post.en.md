@@ -35,6 +35,19 @@ caption: Slow the pace, and the margin fills.
 pace: slow
 ```
 
+```mermaid
+sequenceDiagram
+    accTitle: A second reading
+    accDescr: The reader asks the page twice, and the margin keeps what the second reading answers.
+    %% ours
+    participant Reader
+    participant Page as The page
+    Reader->>Page: read
+    Page->>Reader: words
+    %% new
+    Reader->>Margin: a note
+```
+
 ### In a terminal
 
 3. open the file

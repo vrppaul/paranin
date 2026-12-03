@@ -426,6 +426,23 @@ and web routes.
     2026-11-24, with the props' schema; ADR-0004). Way weighed: the widgets
     kept beside the tree by their fenced blocks, as a link is, which every
     reader of a post's code would have to tell from code;
+  - a diagram (amended 2026-12-03, with the diagram block), a sequence
+    diagram a post shows as a block of its own, written in mermaid's
+    `sequenceDiagram` (`docs/FOUNDATION.md` §5.4, Layout of a post): its
+    alt text, its caption, its participants in their order across, each
+    with its id, its name and whether it is the author's own, its messages
+    in order, each from and to a participant by its id, with its label and
+    whether it is new, and the post's page at its anchor, which a face
+    that draws no diagram leads to. The markdown face writes it back as
+    mermaid from the block, for GitHub to draw. `content` reads the block
+    as the post is parsed, by a transformer of goldmark's tree as a
+    widget's, into a node of a kind of its own, which `PostKinds` names and
+    `compose` walks. The
+    layout of a diagram in cells is one for every face, the page's SVG and
+    the TUI's box marks alike (to come). Ways weighed: a widget, which the
+    page alone would draw, the text faces losing it; and mermaid's library,
+    past a widget's bound in size, its inline styles against the page's
+    policy, and run by no face but the page;
   - the posts' (step 8): a list, in order from its first number or not,
     whose items hold blocks; a quote, holding blocks; code with its
     language, its text in runs of the kinds of word (below); a pause, a

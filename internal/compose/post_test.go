@@ -273,6 +273,54 @@ func TestAWidgetsBlockIsAWidgetNamedForALink(test *testing.T) {
 	}
 }
 
+// A diagram's block is a diagram of the document: its alt text, its caption, its participants and messages as the load
+// read them, and the post's page at its anchor, its caption's slug or the word for a diagram where it has none, counted
+// where an earlier heading or diagram took it.
+func TestADiagramsBlockIsADiagramNamedForALink(test *testing.T) {
+	page := document.PostPage(samplePostSlug)
+	const (
+		captioned   = "```mermaid\nsequenceDiagram\naccTitle: Asking\naccDescr: The agent asks.\n%% ours\nparticipant Agent\n%% new\nAgent->>Gateway: may it?\n```"
+		uncaptioned = "```mermaid\nsequenceDiagram\naccDescr: The gateway answers.\nGateway->>Agent: yes\n```"
+	)
+	asking := document.Diagram{
+		Alt: "The agent asks.", Caption: "Asking",
+		Participants: []document.Participant{{ID: "Agent", Name: "Agent", Ours: true}, {ID: "Gateway", Name: "Gateway", Ours: false}},
+		Messages:     []document.Message{{From: "Agent", To: "Gateway", Label: "may it?", New: true}},
+		Live:         document.Anchor{Page: page, Name: "asking"},
+	}
+	answering := document.Diagram{
+		Alt: "The gateway answers.", Caption: "",
+		Participants: []document.Participant{{ID: "Gateway", Name: "Gateway", Ours: false}, {ID: "Agent", Name: "Agent", Ours: false}},
+		Messages:     []document.Message{{From: "Gateway", To: "Agent", Label: "yes", New: false}},
+		Live:         document.Anchor{Page: page, Name: "diagram"},
+	}
+	answeringAgain := answering
+	answeringAgain.Live = document.Anchor{Page: page, Name: "diagram-2"}
+	askingUnderItsHeading := asking
+	askingUnderItsHeading.Live = document.Anchor{Page: page, Name: "asking-2"}
+	cases := []struct {
+		name string
+		body string
+		want []document.Block
+	}{
+		{name: "a diagram named by its caption", body: captioned, want: []document.Block{asking}},
+		{name: "a diagram of no caption", body: uncaptioned, want: []document.Block{answering}},
+		{name: "two diagrams of no caption, counted", body: uncaptioned + "\n\n" + uncaptioned, want: []document.Block{answering, answeringAgain}},
+		{
+			name: "a caption a heading took already, counted", body: "## Asking\n\n" + captioned,
+			want: []document.Block{document.Section{Title: textSpans("Asking"), Name: "asking", Blocks: []document.Block{askingUnderItsHeading}}},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n"+testCase.body+"\n")
+			if got := postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug).Blocks; !reflect.DeepEqual(got, testCase.want) {
+				test.Errorf("the body %q composes to\n%#v\nwant\n%#v", testCase.body, got, testCase.want)
+			}
+		})
+	}
+}
+
 // The site serves the pictures of the posts it serves, each at its file beside its post: a draft's never, nor a post's
 // that comes later than its reader until it is out.
 func TestThePicturesServedAreThePostsServed(test *testing.T) {
@@ -612,6 +660,7 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 		{kind: extensionast.KindFootnote, body: "Cited.[^a]\n\n[^a]: A note.", pictures: nil, phrase: "A note."},
 		{kind: extensionast.KindFootnoteLink, body: "Cited.[^a]\n\n[^a]: A note.", pictures: nil, phrase: "A note."},
 		{kind: content.KindWidget, body: "```widget PageCache\nalt: A page read twice.\n```", pictures: nil, phrase: "A page read twice."},
+		{kind: content.KindDiagram, body: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi\n```", pictures: nil, phrase: "Two talk."},
 	}
 	kinds := []ast.NodeKind{}
 	for _, testCase := range cases {

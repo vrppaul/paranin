@@ -22,7 +22,7 @@ const (
 	// the sources the translation names the fixture post's text by: as its revision of the 10th keeps it, the
 	// fixture's, and as it stands
 	fixtureRevisionSource = "en@52e9fe85faec"
-	fixtureCurrentSource  = "en@322a824ee70c"
+	fixtureCurrentSource  = "en@e8367e81608c"
 	// the Russian blog's place among the site's translations, the fixture's one
 	russianBlog = 0
 )

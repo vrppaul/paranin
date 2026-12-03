@@ -1,6 +1,7 @@
 package text
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -246,6 +247,55 @@ func TestCodeHoldingAFenceStaysOneBlock(test *testing.T) {
 	}
 	if got := string(fenced.Lines().Value(tree.source)); got != code+"\n" {
 		test.Errorf("the code block reads as %q, want %q", got, code+"\n")
+	}
+}
+
+// A post written back with its diagram as markdown wrote it, so far as markdown keeps a post
+const writtenBackPost = `---
+id: 9
+title: Written back
+description: A diagram as markdown writes it.
+status: published
+published: 2026-11-10T09:00+01:00
+---
+`
+
+// Where the post written back stands among the fixture's
+const (
+	writtenBackFile = "posts/written-back/post.en.md"
+	writtenBackSlug = "written-back"
+)
+
+// A diagram is written as mermaid that the post's format reads back as the same diagram, which GitHub and any reader
+// of markdown that can draw: its caption, alt text, participants with their ids, names and ours, and its messages,
+// new among them.
+func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T) {
+	diagram := document.Diagram{
+		Alt: "The agent asks the wrapper, which asks Mira.", Caption: "Asking",
+		Participants: []document.Participant{
+			{ID: "Wrapper", Name: "Our wrapper", Ours: true},
+			{ID: "Agent", Name: "Agent", Ours: false},
+			{ID: "Мира Ли", Name: "Мира Ли", Ours: false},
+		},
+		Messages: []document.Message{
+			{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
+			{From: "Wrapper", To: "Wrapper", Label: "", New: true},
+			{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true},
+		},
+		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
+	}
+	tree := parsedMarkdown(markdownOf(test, diagram))
+	fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
+	if !isFenced {
+		test.Fatalf("the diagram reads as a %v, want a fenced block", tree.root.LastChild().Kind())
+	}
+	block := "```" + string(fenced.Language(tree.source)) + "\n" + string(fenced.Lines().Value(tree.source)) + "```\n"
+	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+	fixtures.WriteIn(test, folder, writtenBackFile, writtenBackPost+block)
+	site := compose.SiteOf(compose.Prepare(fixtures.LoadedFrom(test, folder)), compose.Audience{At: fixturesite.Day(), Drafts: false})
+	composed := fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), diagram.Live.Page)
+	if got := composed.Blocks; !reflect.DeepEqual(got, []document.Block{diagram}) {
+		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, got, diagram)
 	}
 }
 

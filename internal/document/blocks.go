@@ -159,6 +159,39 @@ type Widget struct {
 	Live  Anchor
 }
 
+// Diagram is a sequence diagram a post shows as a block of its own: who talks to whom, and in what order.
+type Diagram struct {
+	// Alt is the words that stand for the diagram wherever it is not drawn: a feed, a screen reader
+	Alt string
+	// Caption is the line under the diagram; none where it has none
+	Caption string
+	// Participants are those who talk, in their order across
+	Participants []Participant
+	// Messages are what the participants say, in their order down
+	Messages []Message
+	// Live is the post's page at the diagram's anchor, which a face that draws no diagram leads to
+	Live Anchor
+}
+
+// Participant is one who talks in a diagram.
+type Participant struct {
+	// ID is what the diagram's messages name the participant by
+	ID   string
+	Name string
+	// Ours is whether the participant is the post's author's own part, which a face sets apart
+	Ours bool
+}
+
+// Message is what one participant of a diagram says to another, or to itself.
+type Message struct {
+	// From and To are the ids of the participants the message leaves and reaches
+	From  string
+	To    string
+	Label string
+	// New is whether the message is what this diagram adds to the one before it, which a face sets apart
+	New bool
+}
+
 // Facts is a list of labels and their values, of a kind a face finds them by, not by their place.
 type Facts struct {
 	Kind FactsKind
@@ -369,6 +402,7 @@ func (Quote) block()       {}
 func (Pause) block()       {}
 func (Figure) block()      {}
 func (Widget) block()      {}
+func (Diagram) block()     {}
 func (Facts) block()       {}
 func (Experience) block()  {}
 func (Points) block()      {}

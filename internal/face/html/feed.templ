@@ -98,13 +98,13 @@ templ feedPause() {
 	<hr/>
 }
 
-// feedWidget is a post's widget in a feed, which runs no island: its alt text as a link to the live one, by its whole
-// address, its caption under it where it has one, as a picture's.
-templ (writer FeedWriter) feedWidget(shown document.Widget) {
+// feedStandIn is a post's widget or diagram in a feed, which runs no island and draws no diagram: its alt text as a
+// link to the post's page at it, by its whole address, its caption under it where it has one, as a picture's.
+templ (writer FeedWriter) feedStandIn(live document.Anchor, alt, caption string) {
 	<figure>
-		<p><a href={ writer.addressOf(shown.Live, routes.FormatChosen) }>{ shown.Alt }</a></p>
-		if shown.Caption != "" {
-			<figcaption>{ shown.Caption }</figcaption>
+		<p><a href={ writer.addressOf(live, routes.FormatChosen) }>{ alt }</a></p>
+		if caption != "" {
+			<figcaption>{ caption }</figcaption>
 		}
 	</figure>
 }

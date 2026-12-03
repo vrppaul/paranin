@@ -519,7 +519,7 @@ func (writer PageWriter) block(block document.Block, depth int) templ.Component 
 		return writer.projectList(typed, depth)
 	case document.Contents:
 		return writer.contents(typed)
-	case document.List, document.Quote, document.Pause, document.Figure, document.Widget:
+	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Diagram:
 		// a post's alone, which its article draws (post.go)
 	case document.Posts:
 		return writer.tiles(typed.List)

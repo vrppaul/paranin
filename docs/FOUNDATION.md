@@ -356,8 +356,8 @@ web/src/
 A post is written once, in one format, and every face draws that same text:
 the web page, `.md`, the man page for `curl`, the feed and the SSH TUI.
 
-The format is CommonMark with GFM's tables and footnotes, YAML front matter
-and widget blocks, and nothing else. `paranin check` refuses what falls
+The format is CommonMark with GFM's tables and footnotes, YAML front matter,
+widget blocks and diagram blocks, and nothing else. `paranin check` refuses what falls
 outside it, raw HTML first of all: a terminal cannot draw it and the CSP
 would not run it. It refuses as well a heading of level 1, which the title
 is, a heading that skips a level or stands inside a quote or a list's item,
@@ -417,7 +417,9 @@ three stars in the middle of the text; code with its syntax colours from
 the tokens; tables laid out to the terminal's width; links as OSC 8
 hyperlinks with the address beside them; an image as its alt text, its
 address and its caption, a line each, the first two links to it; a widget
-as its caption, its alt text and a link to the live version. A post opens with `:e blog/<slug>` or `:e blog/<number>`
+as its caption, its alt text and a link to the live version; a diagram in
+box marks, in `muted`, as `DESIGN.md`'s The TUI draws it, its alt text and
+a link to the post's page standing in until then. A post opens with `:e blog/<slug>` or `:e blog/<number>`
 (Addresses, below).
 
 #### Layout of a post
@@ -454,6 +456,36 @@ content/posts/2026-11-page-cache/
    the build turns it into JSON Schema beside the manifest, and the Go
    loader checks every post's props against it. `paranin check`, CI and the
    server refuse the same typo.
+4. A diagram, who talks to whom and in what order, is a fenced block
+   ` ```mermaid ` written in mermaid's `sequenceDiagram`, so GitHub draws
+   the same source in `post.en.md`, and the site draws it itself on every
+   face (owner, 2026-12-03). The load reads a subset that mermaid reads
+   the same way (owner, 2026-12-03), line by line, each trimmed of its
+   indent: `sequenceDiagram` first; `participant Id` or
+   `participant Id as Name`, an id that a name follows being one word,
+   in its place across; a message `From->>To: label`, to itself where both
+   are one, by `->>` alone, which declares a participant no line declared
+   before it, as mermaid does; `accDescr: words`, the alt text, one line
+   and required (not approved), which stands for the diagram wherever it
+   is not drawn; `accTitle: words`, its caption; and `%%` comments, of
+   which `%% new` marks the message after it as what this diagram adds to
+   the one before, and `%% ours` the participant after it as the author's
+   own (owner, 2026-12-03). It refuses a block that opens with no
+   `sequenceDiagram`, every other line (a note, a loop, activation,
+   another arrow, `accDescr {`, mermaid's `%%{` configuration), a `;` or a
+   `#` in any line but the alt text's and the caption's, which take the
+   rest of their line whole, since mermaid reads either elsewhere as the
+   line's end and a comment or a character's code, an id holding a mark
+   mermaid reads as its own (`+ ( ) / \ < = > ,`), a participant declared
+   twice, a `%% new` or `%% ours` before no line of its kind or after
+   another, and a diagram inside a quote, a list's item or a footnote;
+   each at its line. `compose` turns the node into a `Diagram` block, its
+   anchor its caption's slug, `diagram` where it has none (not approved),
+   counted as a heading's; the markdown face writes the diagram back as
+   mermaid from that block.
+   Not mermaid's library: its size is past a widget's bound, its inline
+   styles against the page's policy, and no face but the page could run
+   it.
 
 #### Front matter (Proposed)
 

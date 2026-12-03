@@ -73,7 +73,7 @@ const (
 	titleLevelProblem          = "is a heading of level 1, the post's title's alone"
 	skippedLevelProblem        = "is a heading of level %d after one of %d, which skips a level"
 	nestedHeadingProblem       = "is a heading inside a quote or a list's item, where it opens no part of the post"
-	widgetPlaceProblem         = "is a widget inside a quote, a list's item or a footnote: a widget stands as a block of the post's own"
+	blockPlaceProblem          = "is a %s inside a quote, a list's item or a footnote: a %s stands as a block of the post's own"
 	widgetNameProblem          = "%q names no widget: widget, then one component of web/src/widgets, a capital letter then letters and digits"
 	widgetMappingProblem       = "is a widget whose body is no one mapping of its props, " + altKey + " among them"
 	widgetYAMLProblem          = "is a widget whose props read as no YAML: %v"
@@ -84,6 +84,19 @@ const (
 	widgetKeyProblem           = "%q is a key of a widget's props that is no text"
 	widgetTwiceProblem         = "%q is a key of its mapping twice"
 	widgetValueProblem         = "%q is a value of a widget's props the page reads no exact value of: a number of no end, or a whole number past ±(2^53−1)"
+	diagramSequenceProblem     = "%q opens a mermaid block where " + sequenceHeader + " must: the site draws a sequence diagram alone"
+	diagramEmptyProblem        = "is a mermaid block with no line: a sequence diagram opens with " + sequenceHeader
+	diagramLineProblem         = "%q is no line a diagram draws: participant <id>, participant <id> as <name>, <from>" + drawnArrow +
+		"<to>: <label>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
+	diagramArrowProblem        = "%q draws its message by another arrow than " + drawnArrow + ", the one arrow the site draws"
+	diagramAltProblem          = "is a diagram with no " + altKeyword + ": <words>, which stand for it wherever it is not drawn: a feed, a screen reader"
+	diagramOneLineProblem      = "is a diagram's %s that is no one line of words after its colon"
+	diagramWrittenTwiceProblem = "writes the diagram's %s a second time"
+	participantTwiceProblem    = "%q is a participant of the diagram already: a participant line comes before the first message naming it"
+	diagramIdleMarkProblem     = "%q marks nothing: " + newDirective + " marks the message after it, " + oursDirective + " the participant line after it, each once"
+	diagramCharacterProblem    = "%q holds %q, which mermaid reads as a mark of its own, never as words"
+	diagramConfigProblem       = "%q is mermaid's configuration, which the site does not read"
+	participantWordsProblem    = "%q names a participant by an id of more than one word before as, which mermaid does not read: one word, then as and its name"
 	uncitedProblem             = "%q is a footnote no reference cites"
 	unansweredProblem          = "%q cites no footnote"
 	noteFormProblem            = "%q is no one paragraph, which a note set beside the line it is cited on holds"
@@ -166,8 +179,8 @@ func (inspection *inspection) addAtLine(line int, kind FaultKind, format string,
 	inspection.add(position{field: "", line: line}, kind, format, values...)
 }
 
-// addReading writes a fault a widget's reading found as the post was parsed, worded already, at the line of the file
-// its offset counts from the widget's fence at.
+// addReading writes a fault a widget's or a diagram's reading found as the post was parsed, worded already, at the line
+// of the file its offset counts from the block's fence at.
 func (inspection *inspection) addReading(fenceLine int, fault readingFault) {
 	inspection.faults = append(inspection.faults, Fault{File: inspection.file, Field: "", Line: fenceLine + fault.offset, Kind: fault.kind, Problem: fault.problem})
 }

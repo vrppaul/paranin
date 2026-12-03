@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"regexp"
 	"slices"
@@ -43,7 +42,7 @@ var KindWidget = ast.NewNodeKind("Widget") //nolint:gochecknoglobals // goldmark
 type WidgetNode struct {
 	ast.BaseBlock
 	Widget Widget
-	faults []readingFault
+	faults readingFaults
 }
 
 // Kind implements ast.Node.Kind.
@@ -54,14 +53,6 @@ func (*WidgetNode) Kind() ast.NodeKind {
 // Dump implements ast.Node.Dump.
 func (node *WidgetNode) Dump(source []byte, level int) {
 	ast.DumpHelper(node, source, level, nil, nil)
-}
-
-// readingFault is a fault a widget's reading found: its line counted from the block's fence, its kind, and what is
-// wrong.
-type readingFault struct {
-	offset  int
-	kind    FaultKind
-	problem string
 }
 
 // The language a widget's fenced block names, and how the component named after it is written, as Svelte names one: a
@@ -78,9 +69,6 @@ const (
 	textTag    = "!!str"
 )
 
-// A fault of a widget's block that stands at the line of its fence: of its name, or of its body as a whole
-const fenceOffset = 0
-
 // widgetReading reads each fenced block of a post's tree whose language is widget into a widget's node as the post is
 // parsed, so nothing changes the tree after the load. It holds the form a component's name is written in, compiled
 // once for every post the parser reads.
@@ -91,21 +79,9 @@ type widgetReading struct {
 // Transform implements parser.ASTTransformer: each widget's fenced block, wherever it stands, becomes its node.
 func (reading widgetReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Context) {
 	written := Markdown{Source: reader.Source(), Tree: tree}
-	for _, fence := range widgetFences(written, tree) {
+	for _, fence := range fencesIn(written, tree, widgetLanguage) {
 		fence.Parent().ReplaceChild(fence.Parent(), fence, reading.read(written.Source, fence))
 	}
-}
-
-// widgetFences are the fenced blocks a node holds whose language is widget, at any depth, in reading order.
-func widgetFences(written Markdown, parent ast.Node) []*ast.FencedCodeBlock {
-	fences := []*ast.FencedCodeBlock{}
-	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
-		if fence, isFence := child.(*ast.FencedCodeBlock); isFence && written.Language(fence) == widgetLanguage {
-			fences = append(fences, fence)
-		}
-		fences = append(fences, widgetFences(written, child)...)
-	}
-	return fences
 }
 
 // read reads a widget's fenced block into its node at the block's place: the component it names, and a body that is a
@@ -116,7 +92,7 @@ func (reading widgetReading) read(source []byte, fence *ast.FencedCodeBlock) *Wi
 	props := &propsReading{body: fencedBody(source, fence.Lines()), faults: nil}
 	_, name, _ := strings.Cut(info, languageEnd)
 	if !reading.name.MatchString(name) {
-		props.add(fenceOffset, FaultNotAWidgetName, widgetNameProblem, info)
+		props.faults.add(fenceOffset, FaultNotAWidgetName, widgetNameProblem, info)
 	}
 	widget := Widget{Name: name, Alt: "", Caption: "", Props: nil}
 	if mapping, isMapping := props.mapping(); isMapping {
@@ -133,29 +109,14 @@ func (reading widgetReading) read(source []byte, fence *ast.FencedCodeBlock) *Wi
 func (checked *bodyInspection) inspectWidget(widget *WidgetNode) {
 	line := checked.lineOf(widget)
 	checked.shown.widgets = append(checked.shown.widgets, ShownWidget{Widget: widget.Widget, File: checked.inspection.file, Line: line})
-	if widget.Parent().Kind() != ast.KindDocument {
-		checked.inspection.addAtLine(line, FaultMisplacedBlock, widgetPlaceProblem)
-	}
-	for _, fault := range widget.faults {
-		checked.inspection.addReading(line, fault)
-	}
+	checked.inspectReadBlock(widget, line, widget.faults, widgetWord)
 }
 
-// propsReading holds a widget's body to the YAML its props are written in: the body as written, and the faults found,
-// each at its line counted from the block's fence, which the body's first line follows.
+// propsReading holds a widget's body, as written, to the YAML its props are written in, and keeps the faults it finds.
+// YAML counts a node's line from the block's fence, since the body opens on the line after it.
 type propsReading struct {
 	body   []byte
-	faults []readingFault
-}
-
-// fencedBody is a fenced block's body as its text writes it, its lines one after another, each with its line's end.
-func fencedBody(source []byte, segments *text.Segments) []byte {
-	body := []byte{}
-	for index := range segments.Len() {
-		line := segments.At(index)
-		body = append(body, line.Value(source)...)
-	}
-	return body
+	faults readingFaults
 }
 
 // mapping is the mapping a widget's body is, one document of YAML; or a fault where the body is empty, reads as no
@@ -166,19 +127,19 @@ func (reading *propsReading) mapping() (*yaml.Node, bool) {
 	err := decoder.Decode(&body)
 	switch {
 	case errors.Is(err, io.EOF):
-		reading.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
 		return nil, false
 	case err != nil:
-		reading.add(fenceOffset, FaultNotYAML, widgetYAMLProblem, err)
+		reading.faults.add(fenceOffset, FaultNotYAML, widgetYAMLProblem, err)
 		return nil, false
 	case !errors.Is(decoder.Decode(&more), io.EOF):
-		reading.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
 		return nil, false
 	}
 	// a document decoded holds its one root
 	props := body.Content[0]
 	if props.Kind != yaml.MappingNode {
-		reading.add(props.Line, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(props.Line, FaultNotAMapping, widgetMappingProblem)
 		return nil, false
 	}
 	return props, true
@@ -202,9 +163,9 @@ func (reading *propsReading) inspectKeys(mapping *yaml.Node) {
 		key := pair[keyOffset]
 		switch {
 		case key.Kind != yaml.ScalarNode || key.ShortTag() != textTag:
-			reading.add(key.Line, FaultKeyNotText, widgetKeyProblem, key.Value)
+			reading.faults.add(key.Line, FaultKeyNotText, widgetKeyProblem, key.Value)
 		case seen[key.Value]:
-			reading.add(key.Line, FaultNamedTwice, widgetTwiceProblem, key.Value)
+			reading.faults.add(key.Line, FaultNamedTwice, widgetTwiceProblem, key.Value)
 		}
 		seen[key.Value] = true
 		reading.inspectOwn(key)
@@ -217,12 +178,12 @@ func (reading *propsReading) inspectKeys(mapping *yaml.Node) {
 func (reading *propsReading) inspectOwn(node *yaml.Node) {
 	switch {
 	case node.Anchor != "", node.Kind == yaml.AliasNode:
-		reading.add(node.Line, FaultAnchor, widgetAnchorProblem)
+		reading.faults.add(node.Line, FaultAnchor, widgetAnchorProblem)
 	case node.Style&yaml.TaggedStyle != 0:
-		reading.add(node.Line, FaultYAMLTag, widgetTagProblem, node.Tag)
+		reading.faults.add(node.Line, FaultYAMLTag, widgetTagProblem, node.Tag)
 	// a refused character the body holds as written faults its line already, wherever it stands
 	case node.Kind == yaml.ScalarNode && referencedCharacters(reading.body, node.Value):
-		reading.add(node.Line, FaultActedOnCharacter, characterProblem, node.Value)
+		reading.faults.add(node.Line, FaultActedOnCharacter, characterProblem, node.Value)
 	}
 }
 
@@ -230,7 +191,7 @@ func (reading *propsReading) inspectOwn(node *yaml.Node) {
 func (reading *propsReading) altText(props *yaml.Node) string {
 	alt, written := valueOf(props, altKey)
 	if !written {
-		reading.add(fenceOffset, FaultNoAlt, widgetAltProblem)
+		reading.faults.add(fenceOffset, FaultNoAlt, widgetAltProblem)
 		return ""
 	}
 	return reading.lineOfText(alt, altKey)
@@ -250,14 +211,8 @@ func (reading *propsReading) caption(props *yaml.Node) string {
 func (reading *propsReading) lineOfText(value *yaml.Node, key string) string {
 	var line string
 	if value.Decode(&line) != nil || strings.ContainsRune(line, lineFeed) || blank(line) {
-		reading.add(value.Line, FaultNotOneLine, widgetLineProblem, key)
+		reading.faults.add(value.Line, FaultNotOneLine, widgetLineProblem, key)
 		return ""
 	}
 	return line
-}
-
-// add writes a fault at a line counted from the block's fence, the line YAML counts a node of the body at, from its
-// kind and its problem's format and the values it names.
-func (reading *propsReading) add(offset int, kind FaultKind, format string, values ...any) {
-	reading.faults = append(reading.faults, readingFault{offset: offset, kind: kind, problem: fmt.Sprintf(format, values...)})
 }

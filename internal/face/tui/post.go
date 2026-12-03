@@ -325,9 +325,12 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 	case document.Pause:
 		return layout.pause(column)
 	case document.Figure:
-		return layout.figure(typed, column)
+		return layout.captionedStandIn(typed.Picture, typed.Alt, typed.Caption, column)
 	case document.Widget:
 		return layout.widget(typed, column)
+	case document.Diagram:
+		// a terminal draws no diagram yet: its alt text stands in, leading to the post's page, as a picture's does
+		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
@@ -411,10 +414,10 @@ func (layout layout) pause(column int) []line {
 	return slices.Concat(make([]line, pauseAir), []line{stars}, make([]line, pauseAir))
 }
 
-// figure lays out a picture from a column as a terminal, which draws none, shows it (docs/FOUNDATION.md §5.4): what
-// stands in for it, then its caption muted, as the page sets it.
-func (layout layout) figure(figure document.Figure, column int) []line {
-	return append(layout.standIn(figure.Picture, figure.Alt, column), layout.fill(textWords(figure.Caption, kindMuted), column)...)
+// captionedStandIn lays out a picture, or a diagram, from a column as a terminal, which draws neither, shows it
+// (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page sets it.
+func (layout layout) captionedStandIn(target document.Target, alt, caption string, column int) []line {
+	return append(layout.standIn(target, alt, column), layout.fill(textWords(caption, kindMuted), column)...)
 }
 
 // widget lays out a widget from a column as a terminal, which runs none, shows it (DESIGN.md, The TUI): in a muted
@@ -432,9 +435,9 @@ func (layout layout) widget(widget document.Widget, column int) []line {
 	return append(layout.framed(column, edges, inside.standIn(widget.Live, widget.Alt, 0)), layout.fill(textWords(widget.Caption, kindMuted), column)...)
 }
 
-// standIn lays out what stands in a terminal for a picture or a widget from a column, each part from a line of its
-// own: its alt text, then the address of the picture or the live widget, faint, each a link there, so an address
-// broken across lines leads there from each.
+// standIn lays out what stands in a terminal for a picture, a widget or a diagram from a column, each part from a line
+// of its own: its alt text, then the address of the picture or of the post's page at the widget or the diagram, faint,
+// each a link there, so an address broken across lines leads there from each.
 func (layout layout) standIn(target document.Target, alt string, column int) []line {
 	address := layout.site.Address(target, routes.FormatChosen)
 	return slices.Concat(layout.fill(layout.words(linkTo(target, alt), kindText), column), layout.fill(layout.words(linkTo(target, address), kindFaint), column))

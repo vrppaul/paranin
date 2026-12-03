@@ -92,7 +92,7 @@ func (reading *propsReading) arrayJSON(written []byte, items []*yaml.Node) []byt
 // widget with a fault, so nothing stands in its place.
 func (reading *propsReading) scalarJSON(node *yaml.Node) []byte {
 	if node.Style == plainStyle && pastExactNumbers(node.Value) {
-		reading.add(node.Line, FaultInexactNumber, widgetValueProblem, node.Value)
+		reading.faults.add(node.Line, FaultInexactNumber, widgetValueProblem, node.Value)
 		return nil
 	}
 	var encoded []byte
@@ -113,7 +113,7 @@ func (reading *propsReading) scalarJSON(node *yaml.Node) []byte {
 		return nil
 	}
 	if err != nil {
-		reading.add(node.Line, FaultInexactNumber, widgetValueProblem, node.Value)
+		reading.faults.add(node.Line, FaultInexactNumber, widgetValueProblem, node.Value)
 	}
 	return encoded
 }

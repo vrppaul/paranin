@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"cmp"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -71,8 +72,8 @@ func postHeads(read blog) []document.Head {
 
 // postDocument is a version of a post as every face draws it, where the post stands in the blog: its head, then its
 // body walked from the tree the load parsed, which nothing here writes to, its code as Prepare split it, its pictures
-// the post's, each heading and widget named for a link to reach it and each link inside the site read into the page or
-// the feed at its path among paths.
+// the post's, each heading, widget and diagram named for a link to reach it and each link inside the site read into the
+// page or the feed at its path among paths.
 func postDocument(version postVersion, read blog, prepared *Prepared, paths map[string]document.Target) Headed[document.HeadPost] {
 	text := version.text
 	head, kind := postHead(version, read)
@@ -102,7 +103,8 @@ func postHead(version postVersion, read blog) (document.Head, document.HeadPost)
 // bodyReader reads a post's body into blocks: the body; the post's page and its pictures, by their names, which its
 // figures stand beside and are sized by; its links inside the site, as the load read them, by their nodes, and the
 // site's pages and feeds by the paths they name; its code as Prepare split it, by its node; the words of each footnote
-// by its number, read first, which every citation of it carries; and the anchors its headings and widgets took so far.
+// by its number, read first, which every citation of it carries; and the anchors its headings, widgets and diagrams
+// took so far.
 type bodyReader struct {
 	body     content.Markdown
 	page     document.Page
@@ -176,6 +178,8 @@ func (reader bodyReader) block(node ast.Node) (document.Block, bool) {
 		return reader.codes[node], true
 	case *content.WidgetNode:
 		return reader.widget(typed.Widget), true
+	case *content.DiagramNode:
+		return reader.diagram(typed.Diagram), true
 	case *ast.Blockquote:
 		return document.Quote{Blocks: reader.containedBlocks(node)}, true
 	case *ast.ThematicBreak:
@@ -209,6 +213,23 @@ func (reader bodyReader) figure(picture *ast.Image) document.Figure {
 func (reader bodyReader) widget(widget content.Widget) document.Widget {
 	live := document.Anchor{Page: reader.page, Name: reader.anchors.given(widget.Name)}
 	return document.Widget{Name: widget.Name, Alt: widget.Alt, Caption: widget.Caption, Props: widget.Props, Live: live}
+}
+
+// diagram is a diagram of the body, and the post's page at its anchor: its caption's slug, as a heading's title's, or
+// the word for a diagram where it has none, counted where an earlier heading, widget or diagram took it.
+func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
+	participants := make([]document.Participant, 0, len(diagram.Participants))
+	for _, participant := range diagram.Participants {
+		participants = append(participants, document.Participant(participant))
+	}
+	messages := make([]document.Message, 0, len(diagram.Messages))
+	for _, message := range diagram.Messages {
+		messages = append(messages, document.Message(message))
+	}
+	return document.Diagram{
+		Alt: diagram.Alt, Caption: diagram.Caption, Participants: participants, Messages: messages,
+		Live: document.Anchor{Page: reader.page, Name: reader.anchors.given(cmp.Or(document.SlugOf(diagram.Caption), diagramAnchor))},
+	}
 }
 
 // list is a list of the body, its items each holding blocks, numbered from its start where it is in order, tight as the

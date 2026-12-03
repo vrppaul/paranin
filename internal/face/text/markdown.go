@@ -38,6 +38,24 @@ const (
 	shortestFence = 3
 )
 
+// How a diagram is written in mermaid's sequenceDiagram, which GitHub, and any reader of markdown that can, draws: the
+// fence's language, the line the diagram opens with, its caption and alt text after their keywords, a participant
+// declared, with what comes before its name, a message's arrow between its participants and the mark before its label,
+// and the comments that mark a message new and a participant ours. They are this face's own words for the format, as
+// content's reading has its own: a face reads no part of content.
+const (
+	diagramLanguage    = "mermaid"
+	sequenceHeader     = "sequenceDiagram"
+	captionKeyword     = "accTitle: "
+	altKeyword         = "accDescr: "
+	participantKeyword = "participant "
+	participantName    = " as "
+	drawnArrow         = "->>"
+	labelMark          = ":"
+	newMark            = "%% new"
+	oursMark           = "%% ours"
+)
+
 // A table with a header is written as GFM does: cells between bars, a rule under the header.
 const (
 	cellBar  = "|"
@@ -224,6 +242,8 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 		return appendChunk(chunks, writer.figure(typed))
 	case document.Widget:
 		return appendChunk(chunks, writer.widget(typed))
+	case document.Diagram:
+		return appendChunk(chunks, codeBlock(mermaid(typed), diagramLanguage))
 	case document.Facts:
 		return writer.factsBlock(chunks, typed)
 	case document.Experience:
@@ -577,6 +597,47 @@ func (writer markdownWriter) figure(figure document.Figure) string {
 // widget writes a captioned link to the post's page, which runs the live widget.
 func (writer markdownWriter) widget(widget document.Widget) string {
 	return writer.captionedLink(widget.Alt, writer.site.Address(widget.Live, routes.FormatChosen), widget.Caption)
+}
+
+// mermaid writes a diagram as mermaid's sequenceDiagram: its caption, where it has one, and its alt text; each
+// participant declared in its place across, ours marked; then each message in order, new marked.
+func mermaid(diagram document.Diagram) string {
+	lines := []string{sequenceHeader}
+	if diagram.Caption != "" {
+		lines = append(lines, captionKeyword+diagram.Caption)
+	}
+	lines = append(lines, altKeyword+diagram.Alt)
+	for _, participant := range diagram.Participants {
+		if participant.Ours {
+			lines = append(lines, oursMark)
+		}
+		lines = append(lines, participantLine(participant))
+	}
+	for _, message := range diagram.Messages {
+		if message.New {
+			lines = append(lines, newMark)
+		}
+		lines = append(lines, messageLine(message))
+	}
+	return strings.Join(lines, lineEnd)
+}
+
+// participantLine declares a participant by its id, with its name after where the two differ.
+func participantLine(participant document.Participant) string {
+	if participant.Name == participant.ID {
+		return participantKeyword + participant.ID
+	}
+	return participantKeyword + participant.ID + participantName + participant.Name
+}
+
+// messageLine writes a message from one participant's id to the other's, its label after the mark, none where it has
+// none.
+func messageLine(message document.Message) string {
+	line := message.From + drawnArrow + message.To + labelMark
+	if message.Label == "" {
+		return line
+	}
+	return line + space + message.Label
 }
 
 // captionedLink writes the alt text as a link to the whole address, with the caption, if any, as its title.

@@ -83,6 +83,10 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 	case Widget:
 		// a widget's name and its link are each face's to write, as a figure's address is
 		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
+	case Diagram:
+		// a diagram's participants and messages are the faces' to draw, each in its own way, as a widget's island is the
+		// page's to run
+		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
 	case Facts:
 		return factPhrases(phrases, typed.List)
 	case Experience:

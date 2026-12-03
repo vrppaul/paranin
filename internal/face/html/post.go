@@ -252,8 +252,8 @@ func (drawing *article) block(block document.Block) templ.Component {
 		// the page draws a card in a later step: its alt text stands in until then
 		return standIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Compare:
-		// the page draws a comparison in a later step: its alt text stands in until then
-		return standIn(typed.Live, typed.Alt, typed.Caption)
+		// the page draws a comparison's diagrams in a later step: its alt text and its table stand in until then
+		return drawing.writer.compareStandIn(typed)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// a post's body nests its headings into sections, which parts draws, and holds none of the résumé's blocks nor

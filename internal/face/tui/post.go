@@ -341,7 +341,7 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 		lead := line{gapRun(column - numberGap - textWidth(number)), plainRun(number, kindFaint), gapRun(numberGap)}
 		return layout.continued(lead, words, column)
 	case document.Table:
-		return layout.table(document.Table{Header: typed.Header, Rows: slices.Concat(headerRows(typed.Header), typed.Rows)}, column)
+		return layout.articleTable(typed, column)
 	case document.CodeBlock:
 		return layout.codeFrame(typed, column)
 	case document.List:
@@ -364,14 +364,19 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 		// the TUI draws a card in a later step: it stands in as a picture does until then
 		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
 	case document.Compare:
-		// the TUI draws a comparison in a later step: it stands in as a picture does until then
-		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
+		// the TUI draws a comparison's diagrams in a later step: its alt text, its table and its caption stand in until then
+		return slices.Concat(layout.standIn(typed.Live, typed.Alt, column), layout.articleTable(typed.Table, column), layout.fill(textWords(typed.Caption, kindMuted), column))
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
 		// body holds none of the résumé's blocks, a project's nor the blog's list
 	}
 	return nil
+}
+
+// articleTable lays out a table of a post from a column, its header over its rows.
+func (layout layout) articleTable(table document.Table, column int) []line {
+	return layout.table(document.Table{Header: table.Header, Rows: slices.Concat(headerRows(table.Header), table.Rows)}, column)
 }
 
 // headerRows are a table's header as rows over its own, none where it has none.

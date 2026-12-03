@@ -73,8 +73,8 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		// a feed draws no card, which its entry's page does: the alt text stands in
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Compare:
-		// a feed draws no comparison, which its entry's page does: the alt text stands in
-		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+		// a feed draws a comparison's table, and its diagrams never: its entry's page draws them
+		return writer.feedCompare(typed)
 	case document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.Reference,
 		document.ProjectList,
 		document.Contents, document.Posts:

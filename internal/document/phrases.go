@@ -84,12 +84,13 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 		// a widget's name and its link are each face's to write, as a figure's address is
 		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
 	case Card:
-		// a card's fields and its table are each face's to draw, which a face that draws no card leaves out, as a
-		// widget's name is
+		// a card's fields are each face's to draw, which a face that draws no card leaves out, as a widget's name is
 		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
 	case Compare:
-		// a comparison's diagrams are a diagram's, and its table a face may leave to the drawing
-		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
+		// a face that draws a comparison's diagrams writes their names and labels, as a diagram's; its table and its
+		// titles, which name the table's columns, are every face's
+		phrases = textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
+		return rowPhrases(phrases, append([]Row{typed.Table.Header}, typed.Table.Rows...))
 	case Diagram:
 		// a face that draws a diagram writes its names and labels, and one that draws none, a feed's or where it is too
 		// wide, its alt text in their place, so neither is every face's; its caption is

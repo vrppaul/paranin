@@ -324,8 +324,11 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		// A card stands in as a widget does, until the manual draws it.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Compare:
-		// A comparison stands in as a widget does, until the manual draws it.
-		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+		// A comparison's diagrams are drawn in a later step: its alt text, its table and its caption stand in until then.
+		return slices.Concat(
+			standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), ""), []string{""}, writer.table(indent, typed.Table),
+			paragraph(indent, 0, fieldWords(typed.Caption)),
+		)
 	case document.Diagram:
 		// A wrapped picture is no picture: a diagram wider than the page stands in as a widget does.
 		if typed.Width > pageWidth-indent {

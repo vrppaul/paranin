@@ -131,7 +131,7 @@ func newWrapPlan(participants []document.Participant, messageLists [][]document.
 
 // narrowWidest wraps the widest text whose widest line holds more than one word to one line more than it has, the
 // first of them where two are as wide, and is whether any could be.
-func (plan wrapPlan) narrowWidest() bool {
+func (plan *wrapPlan) narrowWidest() bool {
 	var widest *wrappedText
 	for _, text := range plan.texts() {
 		if text.canNarrow() && (widest == nil || widestCells(text.lines) > widestCells(widest.lines)) {
@@ -145,8 +145,9 @@ func (plan wrapPlan) narrowWidest() bool {
 	return true
 }
 
-// texts are the plan's texts, the names then each list's labels, to be changed where they stand.
-func (plan wrapPlan) texts() []*wrappedText {
+// texts are the plan's texts, the names then each list's labels, as pointers into the plan, so that narrowWidest
+// changes the one it picks in place.
+func (plan *wrapPlan) texts() []*wrappedText {
 	texts := make([]*wrappedText, 0, len(plan.names))
 	for place := range plan.names {
 		texts = append(texts, &plan.names[place])
@@ -160,7 +161,7 @@ func (plan wrapPlan) texts() []*wrappedText {
 }
 
 // layOut lays the grid out as the plan wraps it: one drawing for each list of messages, all on the same columns.
-func (plan wrapPlan) layOut(participants []document.Participant, messageLists [][]document.Message) []LaidDrawing {
+func (plan *wrapPlan) layOut(participants []document.Participant, messageLists [][]document.Message) []LaidDrawing {
 	laidParticipants, boxRows := make([]LaidParticipant, 0, len(participants)), 1
 	for place, participant := range participants {
 		lines := plan.names[place].lines

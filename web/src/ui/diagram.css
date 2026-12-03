@@ -1,8 +1,9 @@
 /* a diagram (DESIGN.md, Article): on the ground a shade below the page, padded and rounded as a block of code, as wide
- * as its drawing, scrolling sideways inside it where it is wider than its column; from the wide screen on it may take
+ * as its drawing but never wider than its column, scrolling sideways inside it where the drawing is; from the wide screen on it may take
  * the sources' column too, since it cites no note and nothing stands beside it in its row */
 .diagram {
   min-width: 0;
+  max-width: 100%;
   justify-self: start;
 }
 

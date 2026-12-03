@@ -438,7 +438,9 @@ with a `faint` dash, at most `measure` wide. Entries are set apart by a `quiet` 
 ### Table
 
 Rows of a few cells: the first cell `strong`, the rest `text`; cells `cell_3` apart, rows set apart by a `quiet`
-hairline; numbers line up (`tabular-nums`). No stripes. A post's table may name its columns: it fills the text's
+hairline; numbers line up (`tabular-nums`). No stripes. A table in a post stands as a block on `sunk`, `radius`, padded
+`row_half` and `cell_2` as a block of code, its rows set apart by an `edge` hairline, which reads on that ground where
+`quiet` does not (owner, 2026-12-03). A post's table may name its columns: it fills the text's
 column and wraps its cells, the naming row drawn as the table's first, in `strong`. On a phone it folds: each row's
 cells stand one under another, each under its column's name in `caption` `muted`, a cell left empty with no name
 over it, rows set apart by the `quiet` hairline, the naming row gone (owner, 2026-12-03). A table that names no

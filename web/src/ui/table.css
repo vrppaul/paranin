@@ -8,6 +8,8 @@
 }
 
 .table {
+  --row-rule: var(--quiet);
+
   border-collapse: collapse;
   font-variant-numeric: tabular-nums;
 }
@@ -21,7 +23,19 @@
  * out as a grid (below) */
 .table tr + tr,
 .table thead + tbody > tr:first-child {
-  border-top: var(--hairline) solid var(--quiet);
+  border-top: var(--hairline) solid var(--row-rule);
+}
+
+/* a table in an article stands as a block on the ground a shade below the page, padded and rounded as a block of code,
+ * its rows set apart by the edge's hairline, which reads on that ground where the quiet one does not */
+.article .table-scroll {
+  padding: var(--row-half) var(--cell-2);
+  border-radius: var(--radius);
+  background: var(--sunk);
+}
+
+.article .table {
+  --row-rule: var(--edge);
 }
 
 .table-headerless :is(td, th):not(:last-child) {

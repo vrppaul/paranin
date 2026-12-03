@@ -7,11 +7,7 @@ import (
 	xhtml "golang.org/x/net/html"
 
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/look"
 )
-
-// The tag of a line of words inside a drawing's text
-const lineOfWordsTag = "tspan"
 
 // A post's diagram is drawn on its page: its participants' names and its messages' labels as words of the drawing, and
 // its alt text as the label of the one picture a screen reader hears.
@@ -26,21 +22,6 @@ func TestAPostsDiagramIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 		if !strings.Contains(drawn, word) {
 			test.Errorf("the diagram draws %q, want %q among its words", drawn, word)
 		}
-	}
-}
-
-// A label wider than the column is drawn on more than one line, by words, so the diagram fits the column.
-func TestALabelWiderThanTheColumnIsDrawnOnMoreThanOneLine(test *testing.T) {
-	label := strings.Repeat("a long label of words ", look.ColumnInSmallCells/len("a long label of words ")+1)
-	label = strings.TrimSpace(label)
-	diagram := diagramOf(document.Participant{ID: "Reader", Name: "Reader", Ours: false}, label)
-	root := parsedPage(test, postOf(test, fixtureWriter(test), seriesPost(diagram), nil))
-	lines := elementsWhere(root, func(node *xhtml.Node) bool {
-		return node.Data == lineOfWordsTag && strings.Contains(label, textContent(node)) && textContent(node) != label
-	})
-	whole := elementsWhere(root, func(node *xhtml.Node) bool { return node.Data == lineOfWordsTag && textContent(node) == label })
-	if len(lines) < 2 || len(whole) != 0 {
-		test.Errorf("the label of %d cells is drawn on %d lines of its words and %d whole, want it on several, none whole", len(label), len(lines), len(whole))
 	}
 }
 

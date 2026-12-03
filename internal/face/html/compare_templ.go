@@ -108,7 +108,7 @@ func (writer PageWriter) compare(shown document.Compare) templ.Component {
 				return templ_7745c5c3_Err
 			}
 		}
-		laidVariants, _ := compose.LayOutVariants(shown.Variants, comparisonVariantRoom)
+		laidVariants, _ := compose.LayOutVariants(shown.Variants, variantRoomOf(len(shown.Variants)))
 		for index, laid := range laidVariants {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer

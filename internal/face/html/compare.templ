@@ -17,7 +17,7 @@ templ (writer PageWriter) compare(shown document.Compare) {
 				for index, variant := range shown.Variants {
 					<div class={ "compare-title", templ.KV("compare-later", index > 0) }>{ variant.Title }</div>
 				}
-				{{ laidVariants, _ := compose.LayOutVariants(shown.Variants, comparisonVariantRoom) }}
+				{{ laidVariants, _ := compose.LayOutVariants(shown.Variants, variantRoomOf(len(shown.Variants))) }}
 				for index, laid := range laidVariants {
 					<div class={ "compare-drawing", templ.KV("compare-later", index > 0) }>
 						{{ drawing := diagramDrawingOf(laid) }}

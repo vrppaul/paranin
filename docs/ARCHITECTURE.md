@@ -448,6 +448,19 @@ and web routes.
     page alone would draw, the text faces losing it; and mermaid's library,
     past a widget's bound in size, its inline styles against the page's
     policy, and run by no face but the page;
+  - a card (amended 2026-12-03, with the card block), the approval card a
+    human sees before an agent's payment, a post shows as a block of its
+    own (`docs/FOUNDATION.md` §5.4, Layout of a post): the domain asking
+    and the state of its signature, what the payment is for, its amount,
+    its payee with a note, a checkbox and whether it is ticked, the actions
+    it offers or the outcome in their place, its alt text and its caption.
+    `content` reads the block as the post is parsed, by a transformer of
+    goldmark's tree as a diagram's, into a node of a kind of its own, which
+    `PostKinds` names and `compose` walks, and holds its keys to their
+    forms, its choices as typed enumerations; the site's words every face
+    draws it with are in the catalogue. Ways weighed: a widget, which the
+    page alone would draw; and a picture, which no face could translate or
+    read aloud;
   - the posts' (step 8): a list, in order from its first number or not,
     whose items hold blocks; a quote, holding blocks; code with its
     language, its text in runs of the kinds of word (below); a pause, a

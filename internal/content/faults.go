@@ -25,7 +25,7 @@ type FaultKind string
 // The kinds of fault
 const (
 	FaultUnreadable            FaultKind = "unreadable"              // a file or a folder that cannot be read
-	FaultNotYAML               FaultKind = "not-yaml"                // a file or a widget's props that read as no YAML
+	FaultNotYAML               FaultKind = "not-yaml"                // a file or a block's body that read as no YAML
 	FaultMisshapen             FaultKind = "misshapen"               // a key no field takes, or a value of the wrong shape
 	FaultEmpty                 FaultKind = "empty"                   // nothing where something must stand
 	FaultNotOneLine            FaultKind = "not-one-line"            // a value of more lines than one, or of none
@@ -70,15 +70,15 @@ const (
 	FaultRawHTML               FaultKind = "raw-html"                // raw HTML in a post
 	FaultTitleLevel            FaultKind = "title-level"             // a heading of the title's level
 	FaultSkippedLevel          FaultKind = "skipped-level"           // a heading that skips a level
-	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a diagram, a picture or a pause where it may not stand
+	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a diagram, a card, a picture or a pause where it may not stand
 	FaultMisplacedCitation     FaultKind = "misplaced-citation"      // a footnote cited where no note stands beside it
 	FaultNotAWidgetName        FaultKind = "not-a-widget-name"       // a widget's name that names no component
-	FaultNotAMapping           FaultKind = "not-a-mapping"           // a widget's props that are no one mapping
+	FaultNotAMapping           FaultKind = "not-a-mapping"           // a block's body that is no one mapping
 	FaultNotASequence          FaultKind = "not-a-sequence"          // a mermaid block that is no sequenceDiagram
 	FaultUnknownDiagramLine    FaultKind = "unknown-diagram-line"    // a line of a diagram of no form the site draws
 	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
 	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
-	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget or a diagram with no alt text
+	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram or a card with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark
 	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a widget's props
 	FaultYAMLTag               FaultKind = "yaml-tag"                // a tag of its own in a widget's props

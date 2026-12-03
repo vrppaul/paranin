@@ -123,6 +123,17 @@ type Words struct {
 	NewerVersion Phrase `yaml:"newer_version"`
 	Outdated     string `yaml:"outdated"`
 
+	// A post's approval card: the state of the domain's signature, each beside its mark; the payee's label; the
+	// buttons; and what is shown in their place once one was pressed.
+	CardSignature       string `yaml:"card_signature"`
+	CardSignatureFailed string `yaml:"card_signature_failed"`
+	CardNoSignature     string `yaml:"card_no_signature"`
+	CardPayee           string `yaml:"card_payee"`
+	CardConfirm         string `yaml:"card_confirm"`
+	CardDecline         string `yaml:"card_decline"`
+	CardConfirmed       string `yaml:"card_confirmed"`
+	CardDeclined        string `yaml:"card_declined"`
+
 	// The language itself.
 	Language string `yaml:"language"`
 	// Locale is the Open Graph locale, language_TERRITORY.

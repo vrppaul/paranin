@@ -100,6 +100,14 @@ manual_description: Описание
 manual_notes: Примечания
 outdated: старше оригинала
 live: вживую
+card_signature: подпись домена
+card_signature_failed: подпись не сходится
+card_no_signature: без подписи
+card_payee: Получатель
+card_confirm: Подтвердить
+card_decline: Отказать
+card_confirmed: Подтверждено
+card_declined: Отказано
 based_in: "Живу в {}"
 check_address: "Проверьте адрес или начните с {}."
 contact_title: напишите мне

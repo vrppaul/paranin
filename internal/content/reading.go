@@ -32,6 +32,7 @@ const fenceOffset = 0
 const (
 	widgetWord  = "widget"
 	diagramWord = "diagram"
+	cardWord    = "card"
 )
 
 // fencesIn are the fenced blocks a node holds whose language is the one given, at any depth, in reading order.

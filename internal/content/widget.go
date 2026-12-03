@@ -89,7 +89,7 @@ func (reading widgetReading) Transform(tree *ast.Document, reader text.Reader, _
 // rest kept as JSON.
 func (reading widgetReading) read(source []byte, fence *ast.FencedCodeBlock) *WidgetNode {
 	info := string(fence.Info.Segment.Value(source))
-	props := &propsReading{body: fencedBody(source, fence.Lines()), faults: nil}
+	props := &propsReading{block: widgetWord, body: fencedBody(source, fence.Lines()), faults: nil}
 	_, name, _ := strings.Cut(info, languageEnd)
 	if !reading.name.MatchString(name) {
 		props.faults.add(fenceOffset, FaultNotAWidgetName, widgetNameProblem, info)
@@ -97,7 +97,7 @@ func (reading widgetReading) read(source []byte, fence *ast.FencedCodeBlock) *Wi
 	widget := Widget{Name: name, Alt: "", Caption: "", Props: nil}
 	if mapping, isMapping := props.mapping(); isMapping {
 		props.inspect(mapping)
-		widget.Alt, widget.Caption, widget.Props = props.altText(mapping), props.caption(mapping), props.propsJSON(mapping)
+		widget.Alt, widget.Caption, widget.Props = props.altText(mapping), props.optionalLine(mapping, captionKey), props.propsJSON(mapping)
 	}
 	node := &WidgetNode{BaseBlock: ast.BaseBlock{}, Widget: widget, faults: props.faults}
 	node.SetPos(fence.Pos())
@@ -112,34 +112,36 @@ func (checked *bodyInspection) inspectWidget(widget *WidgetNode) {
 	checked.inspectReadBlock(widget, line, widget.faults, widgetWord)
 }
 
-// propsReading holds a widget's body, as written, to the YAML its props are written in, and keeps the faults it finds.
-// YAML counts a node's line from the block's fence, since the body opens on the line after it.
+// propsReading holds the body of a block written in YAML, a widget's, a card's or a comparison's, as written, to the
+// YAML its keys are written in, and keeps the faults it finds. block is the word its faults name the block by. YAML
+// counts a node's line from the block's fence, since the body opens on the line after it.
 type propsReading struct {
+	block  string
 	body   []byte
 	faults readingFaults
 }
 
-// mapping is the mapping a widget's body is, one document of YAML; or a fault where the body is empty, reads as no
-// YAML, holds a second document, whose props would be dropped, or is no mapping.
+// mapping is the mapping a block's body is, one document of YAML; or a fault where the body is empty, reads as no
+// YAML, holds a second document, whose keys would be dropped, or is no mapping.
 func (reading *propsReading) mapping() (*yaml.Node, bool) {
 	decoder := yaml.NewDecoder(bytes.NewReader(reading.body))
 	var body, more yaml.Node
 	err := decoder.Decode(&body)
 	switch {
 	case errors.Is(err, io.EOF):
-		reading.faults.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(fenceOffset, FaultNotAMapping, blockMappingProblem, reading.block)
 		return nil, false
 	case err != nil:
-		reading.faults.add(fenceOffset, FaultNotYAML, widgetYAMLProblem, err)
+		reading.faults.add(fenceOffset, FaultNotYAML, blockYAMLProblem, reading.block, err)
 		return nil, false
 	case !errors.Is(decoder.Decode(&more), io.EOF):
-		reading.faults.add(fenceOffset, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(fenceOffset, FaultNotAMapping, blockMappingProblem, reading.block)
 		return nil, false
 	}
 	// a document decoded holds its one root
 	props := body.Content[0]
 	if props.Kind != yaml.MappingNode {
-		reading.faults.add(props.Line, FaultNotAMapping, widgetMappingProblem)
+		reading.faults.add(props.Line, FaultNotAMapping, blockMappingProblem, reading.block)
 		return nil, false
 	}
 	return props, true
@@ -163,9 +165,9 @@ func (reading *propsReading) inspectKeys(mapping *yaml.Node) {
 		key := pair[keyOffset]
 		switch {
 		case key.Kind != yaml.ScalarNode || key.ShortTag() != textTag:
-			reading.faults.add(key.Line, FaultKeyNotText, widgetKeyProblem, key.Value)
+			reading.faults.add(key.Line, FaultKeyNotText, blockKeyProblem, key.Value, reading.block)
 		case seen[key.Value]:
-			reading.faults.add(key.Line, FaultNamedTwice, widgetTwiceProblem, key.Value)
+			reading.faults.add(key.Line, FaultNamedTwice, blockTwiceProblem, key.Value)
 		}
 		seen[key.Value] = true
 		reading.inspectOwn(key)
@@ -178,41 +180,87 @@ func (reading *propsReading) inspectKeys(mapping *yaml.Node) {
 func (reading *propsReading) inspectOwn(node *yaml.Node) {
 	switch {
 	case node.Anchor != "", node.Kind == yaml.AliasNode:
-		reading.faults.add(node.Line, FaultAnchor, widgetAnchorProblem)
+		reading.faults.add(node.Line, FaultAnchor, blockAnchorProblem, reading.block)
 	case node.Style&yaml.TaggedStyle != 0:
-		reading.faults.add(node.Line, FaultYAMLTag, widgetTagProblem, node.Tag)
+		reading.faults.add(node.Line, FaultYAMLTag, blockTagProblem, node.Tag, reading.block)
 	// a refused character the body holds as written faults its line already, wherever it stands
 	case node.Kind == yaml.ScalarNode && referencedCharacters(reading.body, node.Value):
 		reading.faults.add(node.Line, FaultActedOnCharacter, characterProblem, node.Value)
 	}
 }
 
-// altText is a widget's alt text, held to a line of words: written, one line, not blank.
+// altText is a block's alt text, held to a line of words: written, one line, not blank.
 func (reading *propsReading) altText(props *yaml.Node) string {
 	alt, written := valueOf(props, altKey)
 	if !written {
-		reading.faults.add(fenceOffset, FaultNoAlt, widgetAltProblem)
+		reading.faults.add(fenceOffset, FaultNoAlt, blockAltProblem, reading.block)
 		return ""
 	}
 	return reading.lineOfText(alt, altKey)
 }
 
-// caption is a widget's caption, held to a line of words; none where its body writes none.
-func (reading *propsReading) caption(props *yaml.Node) string {
-	caption, written := valueOf(props, captionKey)
+// optionalLine is the line of words a block's body writes under a key, none where it writes none.
+func (reading *propsReading) optionalLine(props *yaml.Node, key string) string {
+	line, written := valueOf(props, key)
 	if !written {
 		return ""
 	}
-	return reading.lineOfText(caption, captionKey)
+	return reading.lineOfText(line, key)
 }
 
-// lineOfText is a widget's alt text or caption, by its key, held to a line of words: a value a string takes, which a
-// list or a mapping is not, of one line, not blank, as a null is.
+// requiredLine is the line of words a block's body writes under a key; a fault at a line where it writes none.
+func (reading *propsReading) requiredLine(props *yaml.Node, key string, missingLine int) string {
+	line, written := valueOf(props, key)
+	if !written {
+		reading.faults.add(missingLine, FaultEmpty, blockKeyMissingProblem, reading.block, key)
+		return ""
+	}
+	return reading.lineOfText(line, key)
+}
+
+// refuseUnknownKeys writes a fault at the line of each key of a mapping that is none of the keys its block takes.
+func (reading *propsReading) refuseUnknownKeys(props *yaml.Node, known []string) {
+	for pair := range slices.Chunk(props.Content, keyAndValue) {
+		if key := pair[keyOffset]; !slices.Contains(known, key.Value) {
+			reading.faults.add(key.Line, FaultMisshapen, blockUnknownKeyProblem, key.Value, reading.block, strings.Join(known, kindSeparator))
+		}
+	}
+}
+
+// lineOfText is a block's line of words, by its key, held to a line: a value a string takes, which a list or a
+// mapping is not, of one line, not blank, as a null is.
 func (reading *propsReading) lineOfText(value *yaml.Node, key string) string {
 	var line string
 	if value.Decode(&line) != nil || strings.ContainsRune(line, lineFeed) || blank(line) {
-		reading.faults.add(value.Line, FaultNotOneLine, widgetLineProblem, key)
+		reading.faults.add(value.Line, FaultNotOneLine, blockLineProblem, reading.block, key)
 		return ""
 	}
 	return line
+}
+
+// choiceOf is the choice a value of a block's body names among those its key takes; a fault where the value is no
+// text, or a text none of them, and then no choice.
+func choiceOf[Choice ~string](reading *propsReading, value *yaml.Node, key string, choices map[Choice]bool) (Choice, bool) {
+	var written string
+	if value.Decode(&written) != nil {
+		reading.faults.add(value.Line, FaultMisshapen, blockChoiceProblem, reading.block, key)
+		return "", false
+	}
+	if !choices[Choice(written)] {
+		reading.faults.add(value.Line, FaultNoneOfTheChoices, noneOfProblem, written, kindList(choices))
+		return "", false
+	}
+	return Choice(written), true
+}
+
+// requiredChoiceOf is the choice a block's body writes under a key; a fault at a line where it writes none. The choice
+// is the zero where a fault stands.
+func requiredChoiceOf[Choice ~string](reading *propsReading, props *yaml.Node, key string, choices map[Choice]bool, missingLine int) Choice {
+	value, written := valueOf(props, key)
+	if !written {
+		reading.faults.add(missingLine, FaultEmpty, blockKeyMissingProblem, reading.block, key)
+		return ""
+	}
+	choice, _ := choiceOf(reading, value, key, choices)
+	return choice
 }

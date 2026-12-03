@@ -486,6 +486,28 @@ content/posts/2026-11-page-cache/
    Not mermaid's library: its size is past a widget's bound, its inline
    styles against the page's policy, and no face but the page could run
    it.
+5. A card, the approval card a human sees before an agent's payment, is a
+   fenced block ` ```card ` with one YAML mapping inside, which every face
+   draws (owner, 2026-12-03), in these states: at rest, ticked, a known
+   payee without a note, confirmed, declined, signature failed, no
+   signature and one action (owner, 2026-12-03). Its keys: `domain`, who
+   asks, and `signature`, the state of the domain's signature, `ok`,
+   `failed` or `none`; `item`, what the payment is for, and `amount`,
+   written as the author writes it (`0.50 USD`); `payee`, and `note`,
+   under it (`new, never paid before`); `tick`, a checkbox's words, and
+   `ticked`, whether it is ticked, which only a card with a `tick` takes;
+   `actions`, a list of `confirm` and `decline`, each at most once, in the
+   author's order, or `outcome`, a mapping of `kind`, `confirmed` or
+   `declined`, and `at`, a time, which a card shows in the actions' place,
+   so it takes one or the other; `alt`, required, which stands for the card
+   wherever it is not drawn; and `caption`. `domain`, `signature`, `payee`
+   and `alt` are required; every value but the lists and the outcome is
+   one line of words. The load refuses a body that is no one mapping, a key
+   no card takes, a value of another shape than its key's, a required key
+   missing, a choice outside its choices, an action twice, `ticked` with no
+   `tick`, `outcome` beside `actions`, and a card inside a quote, a list's
+   item or a footnote; each at its line. `compose` turns the node into a
+   `Card` block.
 
 #### Front matter (Proposed)
 

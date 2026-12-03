@@ -89,10 +89,10 @@ func (shown *shownBlocks) add(more shownBlocks) {
 // blocks, a table's row of more cells than its header, a footnote no reference cites, one that is no one paragraph or
 // cites another, a reference to no footnote and one in a heading; what no face draws, a line broken hard, a link's
 // title and a picture that is no paragraph of its own; a link to neither the web, nor a path from the site's root, nor
-// a mailbox, and one to the site's own address; a picture with no alt text, or none of the post's folder; a widget or a
-// diagram that is no block of the post's own, or that its reading found faults in; and characters no value may hold,
-// written or referenced. It hands back the pictures and widgets the body shows and its links inside the site, which
-// only the whole site can hold to a page.
+// a mailbox, and one to the site's own address; a picture with no alt text, or none of the post's folder; a widget, a
+// diagram or a card that is no block of the post's own, or that its reading found faults in; and characters no value
+// may hold, written or referenced. It hands back the pictures and widgets the body shows and its links inside the
+// site, which only the whole site can hold to a page.
 func inspectBody(inspection *inspection, written writtenBody) (shownBlocks, map[*ast.Link]WrittenLink) {
 	checked := &bodyInspection{
 		writtenBody: written, inspection: inspection, headingLevel: titleLevel, reference: regexp.MustCompile(referencePattern),
@@ -146,6 +146,9 @@ func (checked *bodyInspection) inspectNode(node ast.Node) ast.WalkStatus {
 	case *DiagramNode:
 		// a diagram's body is mermaid, never code, so a tab there is refused as in the text
 		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, diagramWord)
+	case *CardNode:
+		// a card's body is its keys, never code, so a tab there is refused as in the text
+		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, cardWord)
 	case *ast.CodeBlock:
 		checked.addCodeLines(typed.Lines())
 	case *ast.ThematicBreak:

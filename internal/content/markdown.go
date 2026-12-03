@@ -29,12 +29,12 @@ const (
 	// a footnote's definition is tried after every other block but a paragraph, its reference before a link
 	footnoteBlockPriority  = 999
 	footnoteInlinePriority = 101
-	// a widget's and a diagram's block are read after the tables, though none of them holds another
+	// a widget's, a diagram's and a card's block are read after the tables, though none of them holds another
 	fencedBlockTreePriority = 100
 )
 
 // postFormat is how goldmark reads a post: CommonMark and, of GFM, its tables and footnotes alone, each widget's fenced
-// block read into a widget's node and each mermaid block into a diagram's.
+// block read into a widget's node, each mermaid block into a diagram's and each card block into a card's.
 //
 // goldmark's root package would add the extensions itself, but it renders too, which no part under the faces does,
 // so the parser is put together from the parts the extensions' own Extend methods add. One is left out: the
@@ -52,6 +52,7 @@ func postFormat() []parser.Option {
 		parser.WithASTTransformers(util.Prioritized(extension.NewTableASTTransformer(), tableTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(widgetReading{name: regexp.MustCompile(widgetNamePattern)}, fencedBlockTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(diagramReading{}, fencedBlockTreePriority)),
+		parser.WithASTTransformers(util.Prioritized(cardReading{}, fencedBlockTreePriority)),
 	}
 }
 
@@ -66,7 +67,7 @@ func PostKinds() []ast.NodeKind {
 		ast.KindText, ast.KindCodeSpan, ast.KindEmphasis, ast.KindLink, ast.KindAutoLink, ast.KindImage,
 		extensionast.KindTable, extensionast.KindTableHeader, extensionast.KindTableRow, extensionast.KindTableCell,
 		extensionast.KindFootnoteList, extensionast.KindFootnote, extensionast.KindFootnoteLink,
-		KindWidget, KindDiagram,
+		KindWidget, KindDiagram, KindCard,
 	}
 }
 

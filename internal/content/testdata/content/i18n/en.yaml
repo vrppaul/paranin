@@ -97,6 +97,14 @@ manual_description: Description
 manual_notes: Notes
 outdated: older than the original
 live: live
+card_signature: domain signature
+card_signature_failed: signature does not match
+card_no_signature: no signature
+card_payee: Payee
+card_confirm: Confirm
+card_decline: Decline
+card_confirmed: Confirmed
+card_declined: Declined
 based_in: "Based in {}"
 check_address: "Check the address, or start from {}."
 contact_title: write me

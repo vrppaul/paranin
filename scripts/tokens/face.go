@@ -77,9 +77,13 @@ func genericFamilies() []string {
 // faceToken is a face as the file writes it: the families a browser tries in turn, by name, and the files of the
 // first, which the site serves.
 type faceToken struct {
-	Name     string          `yaml:"name"`
-	About    string          `yaml:"about"`
-	Families []string        `yaml:"families"`
+	Name     string   `yaml:"name"`
+	About    string   `yaml:"about"`
+	Families []string `yaml:"families"`
+	// Measured are the files of a monospace face's cuts the generator reads its letters' advance from, which a drawing
+	// lays its cells by, each a TTF by its path from the tokens' folder, since a woff2's outlines are compressed; none
+	// for a face of letters of many widths
+	Measured []string        `yaml:"measured"`
 	Files    []faceFileToken `yaml:"files"`
 }
 
@@ -98,6 +102,10 @@ type readFace struct {
 	name     string
 	about    string
 	families []string
+	// measured are the paths from the repository's root of the files its advance is read from; advance is that width
+	// in ems, which measureAdvances reads, 0 for a face measured from none
+	measured []string
+	advance  remSize
 	files    []readFaceFile
 }
 
@@ -150,7 +158,14 @@ func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 		}
 		files = append(files, file)
 	}
-	return readFace{name: token.Name, about: token.About, families: token.Families, files: files}, nil
+	measured := make([]string, 0, len(token.Measured))
+	for _, written := range token.Measured {
+		if !fs.ValidPath(written) {
+			return readFace{}, fmt.Errorf("%w: %w: the face's file %q is no path inside the tokens' folder", errTokens, errBadFilePath, written)
+		}
+		measured = append(measured, path.Join(path.Dir(tokensPath), written))
+	}
+	return readFace{name: token.Name, about: token.About, families: token.Families, measured: measured, advance: 0, files: files}, nil
 }
 
 // checkFamilies refuses a face with no family, or a family name with anything but letters, digits, hyphens and spaces,
@@ -270,12 +285,15 @@ func checkCutsOf(face readFace, types []readType, drawnAnywhere map[wholeNumber]
 	return nil
 }
 
+// missingFaceFile is the fault of a face's file the tokens name and the repository lacks or cannot read
+const missingFaceFile = "%w: %s names the face's file %q: %w"
+
 // checkFaceFiles refuses a face whose file the repository lacks, since the page would ask for a file its build lacks.
 func checkFaceFiles(folder fs.FS, faces []readFace) error {
 	for _, face := range faces {
 		for _, file := range face.files {
 			if _, err := fs.Stat(folder, file.fromRoot); err != nil {
-				return fmt.Errorf("%w: %s names the face's file %q: %w", errTokens, tokensPath, file.path, err)
+				return fmt.Errorf(missingFaceFile, errTokens, tokensPath, file.path, err)
 			}
 		}
 	}

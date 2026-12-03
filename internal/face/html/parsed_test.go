@@ -150,6 +150,13 @@ func soleElement(test *testing.T, elements []*xhtml.Node, asked string) *xhtml.N
 	return elements[0]
 }
 
+// pageTitle is the words of a page's title in its head, which a drawing's own title in the body is not.
+func pageTitle(test *testing.T, root *xhtml.Node) string {
+	test.Helper()
+	head := soleElement(test, elementsNamed(root, headTag), headTag)
+	return textContent(soleElement(test, elementsNamed(head, titleTag), titleTag))
+}
+
 // attributesOf are the values of an attribute of elements, in their order, none for one that lacks it.
 func attributesOf(elements []*xhtml.Node, key string) []string {
 	values := []string{}

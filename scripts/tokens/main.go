@@ -36,6 +36,7 @@ const (
 	fontsPath         = "internal/look/fonts.go"
 	palettePath       = "internal/look/palette.go"
 	cellsPath         = "internal/look/cells.go"
+	drawnPath         = "internal/look/drawn.go"
 	gridPath          = "internal/look/grid.go"
 	sharesPath        = "internal/look/shares.go"
 	countsPath        = "internal/look/counts.go"
@@ -95,17 +96,26 @@ func modeOf(arguments []string) (writing, understood bool) {
 	}
 }
 
-// generate returns every file the folder's tokens make.
-func generate(folder fs.FS) ([]generatedFile, error) {
+// readFolderTokens reads the folder's tokens, the faces' files they name checked and their advances read from them.
+func readFolderTokens(folder fs.FS) (tokens, error) {
 	data, err := fs.ReadFile(folder, tokensPath)
 	if err != nil {
-		return nil, fmt.Errorf("read the tokens: %w", err)
+		return tokens{}, fmt.Errorf("read the tokens: %w", err)
 	}
 	read, err := readTokens(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tokensPath, err)
+		return tokens{}, fmt.Errorf("%s: %w", tokensPath, err)
 	}
 	if err := checkFaceFiles(folder, read.page.faces); err != nil {
+		return tokens{}, err
+	}
+	return read, measureAdvances(folder, read.page.faces)
+}
+
+// generate returns every file the folder's tokens make.
+func generate(folder fs.FS) ([]generatedFile, error) {
+	read, err := readFolderTokens(folder)
+	if err != nil {
 		return nil, err
 	}
 	palette, err := source(read)
@@ -113,6 +123,10 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 		return nil, err
 	}
 	cells, err := cellsSource(read)
+	if err != nil {
+		return nil, err
+	}
+	drawn, err := drawnSource(read)
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +150,7 @@ func generate(folder fs.FS) ([]generatedFile, error) {
 		fonts,
 		{path: palettePath, body: palette},
 		{path: cellsPath, body: cells},
+		{path: drawnPath, body: drawn},
 		{path: gridPath, body: grid},
 		{path: sharesPath, body: shares},
 		{path: countsPath, body: counts},

@@ -2,7 +2,8 @@
 // written anywhere else in Go.
 //
 // Its generate, scripts/tokens, writes from design/tokens.yaml palette.go, each colour's shade in each theme and the
-// gradient's tones; cells.go, the lengths a terminal lays out by, in cells; grid.go, the shares of a grid's room, in
+// gradient's tones; cells.go, the lengths a terminal lays out by, in cells; drawn.go, the lengths a drawing in the
+// page's text lays out by, in ems; grid.go, the shares of a grid's room, in
 // whole shares; shares.go, the shares of the screen's height, in percent; and counts.go, how many of a thing stand
 // side by side. From the same file it writes the page's tokens.css, times.ts, shares.ts and colours.ts under
 // web/src/tokens, and from design/letters.yaml fonts.go, the block fonts the author's name and the titles are drawn

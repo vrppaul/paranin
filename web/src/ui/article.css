@@ -50,12 +50,13 @@
   font-size: var(--code-in-words);
 }
 
-/* a heading, a widget or a group of the list reached by its anchor stands a row clear of the screen's top, as the
- * Outline's mark of it and a group's sticking name stand, so the name a widget sets into its edge shows whole, and a
- * project's section's title its focus ring */
+/* a heading, a widget, a diagram or a group of the list reached by its anchor stands a row clear of the screen's top,
+ * as the Outline's mark of it and a group's sticking name stand, so the name a widget sets into its edge shows whole,
+ * and a project's section's title its focus ring */
 .post .article :is(h2, h3, h4, h5, h6),
 .project-sections section > h2,
 .widget,
+.diagram,
 .group {
   scroll-margin-top: var(--row);
 }

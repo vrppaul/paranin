@@ -40,6 +40,8 @@ const (
 	postLanguageAttribute     = "hreflang"
 	postWindowActionAttribute = "popovertargetaction"
 	postClosingAction         = "hide"
+	// postDrawingRole is the role of a drawing a screen reader hears as one picture, by its label, as a diagram's
+	postDrawingRole = "img"
 )
 
 // The role a post's list reads as to a screen reader, whatever its stylesheet draws
@@ -122,7 +124,7 @@ func TestAPostsPageIsHeadedByItsOwnTitle(test *testing.T) {
 			if name := accessibleNameOf(soleElement(test, elementsNamed(root, topLevelTag), topLevelTag)); name != want {
 				test.Errorf("the post's h1 is named %q, want %q", name, want)
 			}
-			if title := textContent(soleElement(test, elementsNamed(root, titleTag), titleTag)); !strings.Contains(title, want) {
+			if title := pageTitle(test, root); !strings.Contains(title, want) {
 				test.Errorf("the post's page is called %q, want %q in it", title, want)
 			}
 		})
@@ -147,9 +149,13 @@ func TestEveryPhraseOfAPostReachesItsPage(test *testing.T) {
 // What parts a page's text from each of its pictures' words, so no phrase is found across the two
 const postReadSeparator = "\n"
 
-// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures stands for.
+// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures and drawings stands
+// for.
 func postReadOf(root *xhtml.Node) string {
-	return strings.Join(append([]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute)...), postReadSeparator)
+	drawings := elementsWhere(root, func(node *xhtml.Node) bool { return attributeOf(node, roleAttribute) == postDrawingRole })
+	return strings.Join(slices.Concat(
+		[]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute), attributesOf(drawings, labelAttribute),
+	), postReadSeparator)
 }
 
 // postLanguageLink is a link to a page in a language, as a page names it among its alternates.

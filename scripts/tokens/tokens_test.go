@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // A file of tokens with two colours and a blend, its values chosen so each shade is easy to work out
@@ -67,6 +68,7 @@ faces:
   - name: face
     about: the one face
     families: [Mono Face, 3270, Monospace]
+    measured: [fonts/mono-face.ttf]
     files:
       - weight: 400
         path: fonts/mono-face.woff2
@@ -95,6 +97,7 @@ lengths:
   - name: row
     about: the grid's one row
     rem: 1.5
+    drawn_in: reading
   - name: cell
     about: the grid's one cell
     cells: 1
@@ -692,6 +695,51 @@ func TestACountReachesTheTerminalAndThePage(test *testing.T) {
 	}
 }
 
+// A drawing set in a text style lays out by the face's advance, a cell, read from the face's own file, and by each
+// length drawn in that style, both in ems of its size, which reach the faces' Go; a length of the page alone reaches
+// none.
+func TestADrawingsCellAndRowsReachTheGoInEmsOfItsText(test *testing.T) {
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	if err := measureAdvances(os.DirFS(fixtureRoot(test)), read.page.faces); err != nil {
+		test.Fatalf("measureAdvances(fixture) = %v, want no fault", err)
+	}
+	written, err := drawnSource(read)
+	if err != nil {
+		test.Fatalf("drawnSource(fixture) = %v, want no fault", err)
+	}
+	cases := []struct {
+		name string
+		want string
+		held bool
+	}{
+		{name: "the face's advance", want: "FaceAdvance = 0.6", held: true},
+		{name: "a length in ems of the style it is drawn in", want: "RowInReading = 1.5 / 1.0625", held: true},
+		{name: "a length of the page alone", want: "TabStop", held: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if held := strings.Contains(string(written), testCase.want); held != testCase.held {
+				test.Errorf("the Go = %q, want it to hold %q: %t", written, testCase.want, testCase.held)
+			}
+		})
+	}
+}
+
+// A face measured from a file that holds no font is refused, and nothing is written: its cells would be counted wrong.
+func TestAFaceMeasuredFromNoFontIsRefused(test *testing.T) {
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	folder := fstest.MapFS{measuredFixture: &fstest.MapFile{Data: []byte("no font")}}
+	if err := measureAdvances(folder, read.page.faces); !errors.Is(err, errNoOutlines) {
+		test.Errorf("measureAdvances of a file of no font = %v, want %v", err, errNoOutlines)
+	}
+}
+
 // A name of words parted by underscores is a custom property's, parted by hyphens.
 func TestATokenOfTwoWordsIsAPropertyOfTwoWords(test *testing.T) {
 	read, err := readTokens([]byte(strings.ReplaceAll(fixtureTokens, ": accent\n", ": on_accent\n")))
@@ -751,6 +799,8 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a strength beyond the whole", original: "    dark: 0.25\n    basic: 3\n", replacement: "    dark: 1.5\n    basic: 3\n", want: errStrengthBeyond},
 		{name: "a face with no family", original: "    families: [Mono Face, 3270, Monospace]\n", replacement: "", want: errNoFamily},
 		{name: "a page with no face", original: faces, replacement: "faces: []\n", want: errNoFace},
+		{name: "a length drawn in no text style of the file", original: "    drawn_in: reading\n", replacement: "    drawn_in: caption\n", want: errNoDrawingStyle},
+		{name: "a length drawn in a style in no rem", original: "    cells: 4\n    terminal: true\n", replacement: "    cells: 4\n    terminal: true\n    drawn_in: body\n", want: errDrawnUnit},
 		{name: "a face named as a colour is", original: "name: reading_face", replacement: "name: accent", want: errNamedTwice},
 		{name: "a text style drawn in no face of the file", original: "face: reading_face\n", replacement: "face: other_face\n", want: errUnknownFace},
 		{
@@ -852,6 +902,13 @@ const (
 )
 
 // The fixture's files of its faces, from the repository's root
+// Where the fixture's face is measured from in a fixture's root, and the repository's own face a test writes there, a
+// monospace one of letters 600 units wide of 1000 to the em
+const (
+	measuredFixture  = "design/fonts/mono-face.ttf"
+	realMeasuredFace = "../../design/fonts/jetbrains-mono/JetBrainsMono-Regular.ttf"
+)
+
 func faceFilePaths() []string {
 	return []string{"design/fonts/mono-face.woff2", "design/fonts/reading.woff2", "design/fonts/reading-italic.woff2"}
 }
@@ -1144,6 +1201,7 @@ func TestTheCheckFindsAGeneratedFileOutOfStep(test *testing.T) {
 		{name: "the fonts edited by hand", path: fontsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "a stylesheet edited by hand", path: stylesheetPath, change: func(generated string) string { return generated + "\n/* edited */\n" }, want: failed},
 		{name: "the terminal's lengths edited by hand", path: cellsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
+		{name: "a drawing's lengths edited by hand", path: drawnPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's shares of a grid edited by hand", path: gridPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's counts edited by hand", path: countsPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
 		{name: "the terminal's shares edited by hand", path: sharesPath, change: func(generated string) string { return generated + "\n// edited\n" }, want: failed},
@@ -1211,6 +1269,11 @@ func fixtureRoot(test *testing.T) string {
 	root := test.TempDir()
 	writeFixture(test, filepath.Join(root, tokensPath), fixtureTokens)
 	writeFixture(test, filepath.Join(root, lettersPath), fixtureLetters)
+	measured, err := os.ReadFile(realMeasuredFace)
+	if err != nil {
+		test.Fatalf("read the face measured: %v", err)
+	}
+	writeFixture(test, filepath.Join(root, measuredFixture), string(measured))
 	for _, folder := range []string{filepath.Dir(palettePath), filepath.Dir(stylesheetPath), filepath.Dir(typstTokensPath)} {
 		if err := os.MkdirAll(filepath.Join(root, folder), 0o750); err != nil {
 			test.Fatalf("make the folder %s: %v", folder, err)

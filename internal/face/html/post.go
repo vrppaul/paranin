@@ -246,7 +246,7 @@ func (drawing *article) block(block document.Block) templ.Component {
 	case document.Widget:
 		return drawing.writer.widget(typed)
 	case document.Diagram:
-		return diagram(typed)
+		return diagram(typed, diagramDrawingOf(typed))
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// a post's body nests its headings into sections, which parts draws, and holds none of the résumé's blocks nor

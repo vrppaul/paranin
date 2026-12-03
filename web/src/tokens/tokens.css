@@ -176,7 +176,7 @@
   --name-cell: 1rem;
   /* a cell of a title in block letters at its natural size, which shrinks to its column */
   --title-cell: 0.75rem;
-  /* a cell of the face, the gap inside a compact control and either side of it */
+  /* a cell of the face, the gap inside a compact control and either side of it, and how far back an arrow's head reaches in a diagram */
   --cell: 1ch;
   /* two cells, either side of a regular control, and between the parts of the foot line */
   --cell-2: 2ch;
@@ -186,7 +186,7 @@
   --row: 1.5rem;
   /* two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen */
   --row-2: 3rem;
-  /* half a row, the gap inside a component */
+  /* half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram */
   --row-half: 0.75rem;
   /* three rows, between the name's column and the brief's, and under the first screen */
   --row-3: 4.5rem;
@@ -226,6 +226,10 @@
   --code-in-words: 0.9375em;
   /* how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight */
   --tab-stop: 4ch;
+  /* how thick the strokes of an arrow's open head are in a diagram, as the drawn marks' stroke is 1.5 of their 16 units */
+  --diagram-head-stroke: 0.09375rem;
+  /* how far either side of its arrow an arrow's open head spreads in a diagram, a fifth of a row */
+  --diagram-head-spread: 0.3rem;
   /* how big the square of the cross at each corner of the first screen is */
   --cross: 0.8125rem;
   /* how thick a role's bar is on a phone, in the career list and beside its row on the experience tab */

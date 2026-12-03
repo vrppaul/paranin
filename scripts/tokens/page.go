@@ -115,6 +115,9 @@ type lengthToken struct {
 	TextShare *remSize     `yaml:"em"`
 	GridShare *wholeNumber `yaml:"fr"`
 	Terminal  bool         `yaml:"terminal"`
+	// DrawnIn is the text style a drawing set in it lays out by the length in, in that style's ems; none where no
+	// drawing does
+	DrawnIn string `yaml:"drawn_in"`
 }
 
 // layerToken is a layer over the page as the file writes it. Its place among the layers, lowest first, is its height.
@@ -216,6 +219,9 @@ type readLength struct {
 	value         lengthValue
 	terminalCells cellCount
 	terminalShare gridShare
+	// drawnIn is the text style a drawing lays out by the length in, and drawnInSize its size; none and 0 where none
+	drawnIn     string
+	drawnInSize remSize
 }
 
 // lengthValue is a length in one of the file's units, each written its own way in the stylesheet.
@@ -278,7 +284,9 @@ func readPageTokens(written tokensFile, mixes []readMix, blends []readLaidBlend,
 	if err := checkFaceCuts(faces, types); err != nil {
 		return pageTokens{}, err
 	}
-	lengths, err := readEach(written.Lengths, named, readLengthToken)
+	lengths, err := readEach(written.Lengths, named, func(token lengthToken, named map[string]bool) (readLength, error) {
+		return readLengthToken(token, types, named)
+	})
 	if err != nil {
 		return pageTokens{}, err
 	}
@@ -359,8 +367,9 @@ func readTypeToken(token typeToken, faces []readFace, named map[string]bool) (re
 }
 
 // readLengthToken reads a length above 0 in exactly one of rem, cells, em or fr: two would leave the stylesheet to
-// guess which the file means. A length a terminal lays out by must be in cells or fr, the only units it has.
-func readLengthToken(token lengthToken, named map[string]bool) (readLength, error) {
+// guess which the file means. A length a terminal lays out by must be in cells or fr, the only units it has; one a
+// drawing lays out by in a text style's ems, in rem, and the style one of the file's.
+func readLengthToken(token lengthToken, types []readType, named map[string]bool) (readLength, error) {
 	if err := checkToken(token.Name, token.About, named); err != nil {
 		return readLength{}, err
 	}
@@ -377,12 +386,18 @@ func readLengthToken(token lengthToken, named map[string]bool) (readLength, erro
 	if token.Terminal && token.Cells == nil && token.GridShare == nil {
 		return readLength{}, fmt.Errorf("%w: %w: %q is for a terminal, which lays out in cells and in shares of a grid alone", errTokens, errTerminalUnit, token.Name)
 	}
-	return readLengthValue(token)
+	drawnInSize, err := readDrawnIn(token, types)
+	if err != nil {
+		return readLength{}, err
+	}
+	read, err := readLengthValue(token)
+	read.drawnIn, read.drawnInSize = token.DrawnIn, drawnInSize
+	return read, err
 }
 
 // readLengthValue reads the one unit a length is written in, and its cells or grid shares for a terminal.
 func readLengthValue(token lengthToken) (readLength, error) {
-	read := readLength{name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0}
+	read := readLength{name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0, drawnIn: "", drawnInSize: 0}
 	var err error
 	switch {
 	case token.Rem != nil:

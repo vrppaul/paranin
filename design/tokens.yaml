@@ -30,6 +30,9 @@
 # lays out by, which the Go faces lay out, the page's SVG and a terminal's marks alike, and no stylesheet does: it
 # becomes a constant of internal/look, and no custom property. A count is how many of a thing the page and a terminal
 # both lay side by side, a whole number: it becomes a constant of internal/look and a custom property of tokens.css.
+# A length in rem a drawing set in a text style lays out by, marked `drawn_in` that style, becomes a constant of
+# internal/look in ems of that style's size too, for a drawing the Go faces write, as a diagram's SVG; and the page's
+# face's advance, each letter's width, which the generator reads from the face's own files, in ems.
 # A mix is a colour of the file moved a share toward another in each theme, worked out as a blend is, and where it
 # must read, its least contrast is held as a colour's. A face is its families by name, in the order a browser tries
 # them, and the files of the first, which the site serves: an upright one for each weight a text style drawn in it is
@@ -315,6 +318,8 @@ faces:
   - name: face
     about: the face the page is written in, monospace as a terminal's, then what stands in for it where it is missing
     families: [JetBrains Mono, ui-monospace, SFMono-Regular, menlo, monospace]
+    # its letters' advance, a cell of the grid a drawing lays out by, read from the TTFs of the cuts the page draws in
+    measured: [fonts/jetbrains-mono/JetBrainsMono-Regular.ttf, fonts/jetbrains-mono/JetBrainsMono-Bold.ttf]
     # JetBrains Mono 2.304, its webfonts as JetBrains released them, under the OFL beside them; the ExtraBold, which
     # draws the mail alone, served cut to the characters a mail address holds, by scripts/cut_extrabold.py. Beside them
     # its Regular and Bold TTFs, which Typst sets the cards in; the release they come from is in SOURCE.txt there
@@ -428,8 +433,9 @@ lengths:
     about: a cell of a title in block letters at its natural size, which shrinks to its column
     rem: 0.75
   - name: cell
-    about: a cell of the face, the gap inside a compact control and either side of it
+    about: a cell of the face, the gap inside a compact control and either side of it, and how far back an arrow's head reaches in a diagram
     cells: 1
+    terminal: true
   - name: cell_2
     about: two cells, either side of a regular control, and between the parts of the foot line
     cells: 2
@@ -441,12 +447,14 @@ lengths:
   - name: row
     about: the grid's row, which the text read sits on; how tall the foot line is
     rem: 1.5
+    drawn_in: small
   - name: row_2
     about: two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen
     rem: 3
   - name: row_half
-    about: half a row, the gap inside a component
+    about: half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram
     rem: 0.75
+    drawn_in: small
   - name: row_3
     about: three rows, between the name's column and the brief's, and under the first screen
     rem: 4.5
@@ -511,6 +519,13 @@ lengths:
     about: how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight
     cells: 4
     terminal: true
+  - name: diagram_head_stroke
+    about: how thick the strokes of an arrow's open head are in a diagram, as the drawn marks' stroke is 1.5 of their 16 units
+    rem: 0.09375
+  - name: diagram_head_spread
+    about: how far either side of its arrow an arrow's open head spreads in a diagram, a fifth of a row
+    rem: 0.3
+    drawn_in: small
   - name: cross
     about: how big the square of the cross at each corner of the first screen is
     rem: 0.8125

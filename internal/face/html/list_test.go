@@ -222,7 +222,7 @@ func TestNoTwoListsShareATitle(test *testing.T) {
 	titled := map[string]document.Page{}
 	for _, list := range slices.Concat(site.Own.Lists, site.Own.Filtered) {
 		root := parsedPage(test, fixtureWriter(test).List(list.Document, list.Kind))
-		title := textContent(soleElement(test, elementsNamed(root, titleTag), titleTag))
+		title := pageTitle(test, root)
 		if other, taken := titled[title]; taken {
 			test.Errorf("the lists %+v and %+v share the title %q, want one each", other, list.Document.Head.Page, title)
 		}
@@ -322,7 +322,7 @@ func TestAPageThatShowsAPreviewNamesItsCard(test *testing.T) {
 			if cards := metaContentsOf(root, metaPropertyAttribute, previewProperty); !slices.Equal(cards, testCase.cards) {
 				test.Errorf("the page names the cards %q, want %q", cards, testCase.cards)
 			}
-			title := textContent(soleElement(test, elementsNamed(root, titleTag), titleTag))
+			title := pageTitle(test, root)
 			for _, fact := range []listCardFact{
 				{property: listCardAltProperty, value: title},
 				{property: listCardTypeProperty, value: assets.CardType},

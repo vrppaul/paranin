@@ -20,6 +20,7 @@ import (
 // paragraph, a drawing and a script
 const (
 	mainTag      = "main"
+	headTag      = "head"
 	titleTag     = "title"
 	topLevelTag  = "h1"
 	linkTag      = "a"
@@ -162,7 +163,7 @@ func TestAPageShowsOneTabOfItsDocument(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			root := parsedPage(test, testCase.page)
-			title := textContent(soleElement(test, elementsNamed(root, titleTag), titleTag))
+			title := pageTitle(test, root)
 			for _, named := range testCase.title {
 				if !strings.Contains(title, named) {
 					test.Errorf("the page is titled %q, want %q in it", title, named)

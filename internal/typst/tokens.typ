@@ -167,7 +167,7 @@
   row: 1.5,
   // two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen
   row_2: 3,
-  // half a row, the gap inside a component
+  // half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram
   row_half: 0.75,
   // three rows, between the name's column and the brief's, and under the first screen
   row_3: 4.5,
@@ -179,6 +179,10 @@
   brief_mid: 23.75,
   // the longest line of an article's words, in the reading face
   column: 43,
+  // how thick the strokes of an arrow's open head are in a diagram, as the drawn marks' stroke is 1.5 of their 16 units
+  diagram_head_stroke: 0.09375,
+  // how far either side of its arrow an arrow's open head spreads in a diagram, a fifth of a row
+  diagram_head_spread: 0.3,
   // how big the square of the cross at each corner of the first screen is
   cross: 0.8125,
   // how thick a role's bar is on a phone, in the career list and beside its row on the experience tab

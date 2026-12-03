@@ -636,9 +636,18 @@ A post's body, in the text's column.
   punctuation `faint`, every other word `text`. Code in a language the site does not colour, or in none, stands in
   `text`.
 - A picture: a block of its own in the text's column, as wide as its file and never wider than the column, its shape
-  kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`. A diagram is an
-  SVG in `face`: boxes on `sunk` in an `edge` hairline, the one that is ours in `accent`, lines in `edge`; on a phone it
-  scrolls inside itself.
+  kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`.
+- A diagram: an SVG in `face` at `small`, on the grid of cells its layout gives, sized in ems so it grows with the
+  reader's text. The participants as boxes on its first row, their names bold, each box on `background` in a
+  `hairline` of `edge`, `radius`; the one that is ours in `accent`, `underline_hover` thick. A lifeline in `quiet` from
+  each box down to the foot. Each message on two rows: its label `small` in `text`, two cells past the lesser of its
+  lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
+  head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
+  new in this picture: its line and head in `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded
+  `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
+  picture's. A diagram stands across the text's and the sources' columns from the wide screen on, as wide as it is; on
+  a phone, and wherever it is still too wide, it scrolls inside itself. A screen reader hears it once, by its alt text
+  (owner, 2026-12-03).
 - A widget: a window as tmux draws a popup, a `muted` hairline on the page's ground, `radius`; its name bold, `small`,
   set into its top edge at the left, `● live` at the right, the dot in `passed`, the word `muted`; live inside. A pick
   among a few is a Choice; an answer stands on `sunk`, its verdict in a state's colour, always with its words. Where

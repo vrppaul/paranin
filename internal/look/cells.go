@@ -5,6 +5,8 @@ package look
 // The lengths a terminal lays out by, in cells, in the order design/tokens.yaml lists them: those the page lays out by
 // as well, then a drawing's cells, which the Go faces lay out a drawing on the cell grid by and no stylesheet does.
 const (
+	// Cell is a cell of the face, the gap inside a compact control and either side of it, and how far back an arrow's head reaches in a diagram
+	Cell = 1
 	// Cell2 is two cells, either side of a regular control, and between the parts of the foot line
 	Cell2 = 2
 	// Cell3 is three cells, between an entry's dates and its words, and a list's indent

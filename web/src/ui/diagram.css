@@ -1,0 +1,85 @@
+/* a diagram (DESIGN.md, Article): on the ground a shade below the page, padded and rounded as a block of code, as wide
+ * as its drawing, scrolling sideways inside it where it is wider than its column; from the wide screen on it may take
+ * the sources' column too, since it cites no note and nothing stands beside it in its row */
+.diagram {
+  min-width: 0;
+  justify-self: start;
+}
+
+/* the ground and the drawing on it in the small text, as a code block's, whose em every length of the drawing is
+ * written in, and whose cells its padding counts */
+.diagram-scroll {
+  padding: var(--row-half) var(--cell-2);
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--sunk);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+  scrollbar-width: thin;
+}
+
+@media (width >= 80rem) {
+  .post .article .diagram {
+    grid-column: text-start / aside-end;
+  }
+}
+
+.diagram-drawing {
+  display: block;
+}
+
+/* a participant's box on the page's ground in a hairline of the edge, the one that is ours in the accent, thicker; its
+ * name bold, centred on its row */
+.diagram-box {
+  fill: var(--background);
+  stroke: var(--edge);
+  stroke-width: var(--hairline);
+  rx: var(--radius);
+}
+
+.diagram-box-ours {
+  stroke: var(--accent);
+  stroke-width: var(--underline-hover);
+}
+
+.diagram-name {
+  fill: var(--text);
+  font-weight: var(--type-strong-weight);
+  dominant-baseline: central;
+}
+
+/* a lifeline, quiet, from its box down */
+.diagram-lifeline {
+  stroke: var(--quiet);
+  stroke-width: var(--hairline);
+}
+
+/* a message: its label in the text's colour, centred on its row; its arrow a hairline of the edge, its open head drawn
+ * as the site's marks are; a message new in this picture in the accent, its label in the accent's text */
+.diagram-label {
+  fill: var(--text);
+  dominant-baseline: central;
+}
+
+.diagram-arrow,
+.diagram-head {
+  stroke: var(--edge);
+  stroke-linecap: round;
+}
+
+.diagram-arrow {
+  stroke-width: var(--hairline);
+}
+
+.diagram-head {
+  stroke-width: var(--diagram-head-stroke);
+}
+
+.diagram-new :is(.diagram-arrow, .diagram-head) {
+  stroke: var(--accent);
+}
+
+.diagram-new .diagram-label {
+  fill: var(--accent-text);
+}

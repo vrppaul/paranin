@@ -129,10 +129,7 @@ func (diagramReading) Transform(tree *ast.Document, reader text.Reader, _ parser
 
 // readDiagram reads a diagram's fenced block into its node at the block's place.
 func readDiagram(source []byte, fence *ast.FencedCodeBlock) *DiagramNode {
-	reading := &sequenceReading{
-		diagram: Diagram{Alt: "", Caption: "", Participants: []Participant{}, Messages: []Message{}},
-		known:   map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
-	}
+	reading := newSequenceReading()
 	reading.read(fencedBody(source, fence.Lines()))
 	node := &DiagramNode{BaseBlock: ast.BaseBlock{}, Diagram: reading.diagram, faults: reading.faults}
 	node.SetPos(fence.Pos())
@@ -164,6 +161,20 @@ type sequenceReading struct {
 	// marks are the directives waiting for the line they mark
 	marks  []directiveMark
 	faults readingFaults
+}
+
+// emptyDiagram is a diagram that says nothing yet.
+func emptyDiagram() Diagram {
+	return Diagram{Alt: "", Caption: "", Participants: []Participant{}, Messages: []Message{}}
+}
+
+// newSequenceReading is a reading that has read nothing yet, which a diagram's body, a mermaid block's or a
+// comparison's variant's, is read by.
+func newSequenceReading() *sequenceReading {
+	return &sequenceReading{
+		diagram: emptyDiagram(),
+		known:   map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
+	}
 }
 
 // read reads a diagram's body: a comment wherever it stands, mermaid's configuration refused; sequenceDiagram before

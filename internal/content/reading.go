@@ -33,6 +33,7 @@ const (
 	widgetWord  = "widget"
 	diagramWord = "diagram"
 	cardWord    = "card"
+	compareWord = "compare"
 )
 
 // fencesIn are the fenced blocks a node holds whose language is the one given, at any depth, in reading order.

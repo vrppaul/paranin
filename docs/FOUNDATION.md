@@ -516,6 +516,19 @@ content/posts/2026-11-page-cache/
    shown, and one that is its last, where nothing is folded; each at its
    line. An ellipsis paragraph anywhere else is words. `compose` walks the
    node into the quote's fold.
+7. A comparison of variants is a fenced block ` ```compare ` with one YAML
+   mapping inside (owner, 2026-12-03): `alt`, required, and `caption`, as a
+   widget's, and `variants`, a list of two or more, each a `title`, one
+   line, and a `diagram`, written under `diagram: |` as a mermaid block's
+   body is, read by the same rules, so a diagram's fault stands at the
+   line the post writes it on. The block is followed directly by the table
+   it compares with, whose header holds one cell more than the variants,
+   the cells after the first reading as the variants' titles in order; the
+   table stays a table of the post. The load refuses what a card's refuses
+   of its keys, fewer than two variants, a variant with no title or no
+   diagram, a diagram written otherwise than as a literal block, and a
+   block with no such table after it; each at its line, the last at the
+   fence. `compose` walks the node and the table after it into one block.
 
 #### Front matter (Proposed)
 

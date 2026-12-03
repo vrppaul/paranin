@@ -149,6 +149,9 @@ func (checked *bodyInspection) inspectNode(node ast.Node) ast.WalkStatus {
 	case *CardNode:
 		// a card's body is its keys, never code, so a tab there is refused as in the text
 		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, cardWord)
+	case *CompareNode:
+		// a comparison's body is its keys and its diagrams, never code, so a tab there is refused as in the text
+		checked.inspectCompare(typed)
 	case *FoldNode:
 		checked.inspectFold(typed)
 	case *ast.CodeBlock:

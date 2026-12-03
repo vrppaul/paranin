@@ -461,6 +461,17 @@ and web routes.
     draws it with are in the catalogue. Ways weighed: a widget, which the
     page alone would draw; and a picture, which no face could translate or
     read aloud;
+  - a comparison (amended 2026-12-03, with the compare block), the
+    sequence diagrams of two variants or more side by side, a post shows
+    as a block of its own (`docs/FOUNDATION.md` §5.4, Layout of a post):
+    its alt text, its caption, and each variant's title and diagram. The
+    diagram is read by the reading of a mermaid block, its faults at the
+    post's lines. `content` reads the block as the post is parsed, by a
+    transformer of goldmark's tree as a diagram's, into a node of a kind
+    of its own, which `PostKinds` names and `compose` walks, and holds it
+    to the table that follows it, which stays a node of the tree for
+    `compose` to join with it. Way weighed: the variants as cells of the
+    table, which a table's cell cannot hold a diagram in.
   - a fold (amended 2026-12-03, with the fold), the place where a quote
     folds: a paragraph of an ellipsis alone in a quote, which `content`
     reads as the post is parsed, by a transformer of goldmark's tree, into

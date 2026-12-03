@@ -78,6 +78,7 @@ const (
 	FaultUnknownDiagramLine    FaultKind = "unknown-diagram-line"    // a line of a diagram of no form the site draws
 	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
 	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
+	FaultNoComparison          FaultKind = "no-comparison"           // a compare block not followed by the table of its variants
 	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram or a card with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark
 	FaultAnchor                FaultKind = "anchor"                  // an anchor or an alias in a widget's props

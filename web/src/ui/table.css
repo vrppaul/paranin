@@ -26,14 +26,8 @@
   border-top: var(--hairline) solid var(--row-rule);
 }
 
-/* a table in an article stands as a block on the ground a shade below the page, padded and rounded as a block of code,
- * its rows set apart by the edge's hairline, which reads on that ground where the quiet one does not */
-.article .table-scroll {
-  padding: var(--row-half) var(--cell-2);
-  border-radius: var(--radius);
-  background: var(--sunk);
-}
-
+/* a table in an article stands on the block ground (article.css), where the edge's hairline reads and the quiet one
+ * does not */
 .article .table {
   --row-rule: var(--edge);
 }
@@ -128,5 +122,10 @@
   /* the column's name says the cell's role, so the first cell is body weight like the rest */
   .table-columns td:first-child {
     font-weight: var(--type-body-weight);
+  }
+
+  /* the rule the naming row's end drew goes with the row, so none stands over the first of the rows */
+  .table-columns thead + tbody > tr:first-child {
+    border-top: 0;
   }
 }

@@ -9,10 +9,7 @@
 /* the ground and the drawing on it in the small text, as a code block's, whose em every length of the drawing is
  * written in, and whose cells its padding counts */
 .diagram-scroll {
-  padding: var(--row-half) var(--cell-2);
   overflow-x: auto;
-  border-radius: var(--radius);
-  background: var(--sunk);
   font-size: var(--type-small-size);
   font-weight: var(--type-small-weight);
   line-height: var(--type-small-line);

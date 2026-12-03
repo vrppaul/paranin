@@ -296,6 +296,17 @@ blockquote:has(.quote-fold[open]) .quote-shown {
   margin: 0;
 }
 
+/* the ground a block of its own stands on, once for each: code, a diagram, a comparison, and a table in an article, on the
+ * ground a shade below the page, padded half a row and two cells, rounded */
+.code-block,
+.diagram-scroll,
+.compare-panel,
+.article .table-scroll {
+  padding: var(--row-half) var(--cell-2);
+  border-radius: var(--radius);
+  background: var(--sunk);
+}
+
 /* a block of code (DESIGN.md, Article and Code): the block, in the small style, a row clear at its top for its bar,
  * which stands at its top right: its language, faint, and its button, muted, turning the text's colour under the
  * pointer, underlined in the accent */

@@ -1,10 +1,7 @@
-/* text on lines of its own (DESIGN.md, Code): on the ground a shade below the page, scrolling sideways inside itself,
+/* text on lines of its own (DESIGN.md, Code): scrolling sideways inside itself, on the block ground (article.css),
  * never wrapping, a tab's stops as an editor sets them */
 .code-block {
-  padding: var(--row-half) var(--cell-2);
   overflow-x: auto;
-  border-radius: var(--radius);
-  background: var(--sunk);
   scrollbar-width: thin;
   tab-size: var(--tab-stop);
 }

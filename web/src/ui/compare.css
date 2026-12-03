@@ -12,9 +12,6 @@
 }
 
 .compare-panel {
-  padding: var(--row-half) var(--cell-2);
-  border-radius: var(--radius);
-  background: var(--sunk);
   font-size: var(--type-small-size);
   font-weight: var(--type-small-weight);
   line-height: var(--type-small-line);

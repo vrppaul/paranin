@@ -42,8 +42,8 @@ func (gathering *noteGathering) block(block Block) {
 		gathering.blocks(typed.Blocks())
 	case CodeBlock, Pause, Figure, Widget, Diagram, Card, Facts, Experience, Points, Side, Clip, ProjectList, Contents,
 		Posts:
-		// a post's body alone cites notes, and it is made of none of these but code, pauses, figures, widgets and
-		// diagrams, which hold no spans
+		// a post's body alone cites notes, and it is made of none of these but code, pauses, figures, widgets,
+		// diagrams and cards, which hold no spans
 	}
 }
 

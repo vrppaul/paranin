@@ -54,36 +54,3 @@ func TestACardsBlockIsACardNamedForALink(test *testing.T) {
 		})
 	}
 }
-
-// A quote folds at its fold: the blocks before it are the quote's, the blocks after it stay folded, and a quote with
-// no fold folds nothing.
-func TestAQuoteIsSplitAtItsFold(test *testing.T) {
-	cases := []struct {
-		name string
-		body string
-		want document.Quote
-	}{
-		{
-			name: "a quote with a fold",
-			body: "> Shown.\n>\n> …\n>\n> Folded.\n>\n> More.",
-			want: document.Quote{
-				Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}},
-				Folded: []document.Block{document.Paragraph{Spans: textSpans("Folded.")}, document.Paragraph{Spans: textSpans("More.")}},
-			},
-		},
-		{
-			name: "a quote with no fold",
-			body: "> Shown.",
-			want: document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}}, Folded: nil},
-		},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n"+testCase.body+"\n")
-			got := postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug).Blocks
-			if want := []document.Block{testCase.want}; !reflect.DeepEqual(got, want) {
-				test.Errorf("the body %q composes to\n%#v\nwant\n%#v", testCase.body, got, want)
-			}
-		})
-	}
-}

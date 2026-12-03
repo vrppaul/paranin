@@ -707,13 +707,18 @@ and web routes.
   snapshot's posts are composed, at every load by `compose.Check`, in
   `paranin check` and on a reload, and again as the hosts draw the
   snapshot, and some never end on text they do not expect; code in any
-  other language, or in none, is one plain run. depguard keeps chroma out
+  other language, or in none, is one plain run. Two languages are split by
+  lexers of our own, which no chroma lexer reads: `log`, a time, an arrow
+  and a tree's marks, and an HTTP message, its head by a lexer of ours and
+  its body by the language its `Content-Type` names in the same table,
+  where chroma's HTTP lexer would hand the body to any lexer its registry
+  holds. depguard keeps chroma out
   of every part but `compose`, and lets `compose` take its lexers alone. Its
   cost: the binary grows from 18.4 MB to 22.2 MB, and `paranin check`'s
   peak memory from 13.2 MB to 19.5 MB. Ways weighed: Shiki in the browser,
   which a reader without script, the manual and the TUI would never get; a
-  lexer of our own for the languages posts hold, a second highlighter to
-  write and keep; chroma's own HTML, drawing in `compose` in colours
+  lexer of our own for each language posts hold, a second highlighter to
+  write and keep, taken for `log` and `http` alone; chroma's own HTML, drawing in `compose` in colours
   outside the tokens.
 - **A footnote is a note where a line cites it** (amended 2026-11-22): a
   span holding its number, the order of the first citations, and its words,

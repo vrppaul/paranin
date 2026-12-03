@@ -187,7 +187,7 @@ func (reader bodyReader) nested(nodes []ast.Node, level int) ([]document.Block, 
 // block is the block a node of the body is, of each block kind content.PostKinds names; none for the list of
 // footnotes, whose words stand where a line cites them, and a link's definition, which the links it names carry. A
 // heading the nesting reads, and the parts of a list or a table their own block. A paragraph that opens with a picture
-// is a figure: the load holds a picture to a paragraph of its own.
+// is a figure: the load holds a picture to a paragraph of its own. A fold is no block: quote splits a quote at it.
 func (reader bodyReader) block(node ast.Node) (document.Block, bool) {
 	switch typed := node.(type) {
 	case *ast.Paragraph, *ast.TextBlock:

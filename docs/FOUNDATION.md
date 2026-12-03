@@ -508,7 +508,9 @@ content/posts/2026-11-page-cache/
    missing, a choice outside its choices, an action twice, `ticked` with no
    `tick`, `outcome` beside `actions`, an empty `actions`, and a card
    inside a quote, a list's item or a footnote; each at its line. `compose`
-   turns the node into a `Card` block.
+   turns the node into a `Card` block, its anchor its caption's slug, `card`
+   where it has none (not approved), counted as a heading's; the markdown
+   face writes the card back as its YAML block (not approved).
 6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what
    stands before it is shown, what stands after it stays folded until the
    reader opens it (owner, 2026-12-03). The load reads the paragraph, a
@@ -533,7 +535,11 @@ content/posts/2026-11-page-cache/
    variants, a variant with no title or no diagram, a diagram written
    otherwise than as a literal block, and a block with no such table after
    it; each at its line, the last at the fence. `compose` turns the node,
-   its table within, into a `Compare` block.
+   its table within, into a `Compare` block, its anchor its caption's slug,
+   `compare` where it has none (not approved), counted as a heading's. It
+   lays the variants out on one grid where their participants have the same
+   ids and names in the same order, so each stands at one column in every
+   variant, and each alone where they differ (not approved).
 
 #### Front matter (Proposed)
 

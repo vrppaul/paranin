@@ -498,14 +498,14 @@ content/posts/2026-11-page-cache/
    `ticked`, whether it is ticked, which only a card with a `tick` takes;
    `actions`, a list of `confirm` and `decline`, each at most once, in the
    author's order, or `outcome`, a mapping of `kind`, `confirmed` or
-   `declined`, and `at`, a time, which a card shows in the actions' place,
-   so it takes one or the other; `alt`, required, which stands for the card
+   `declined`, and `at`, a time; the card's foot is one of the two, or
+   nothing where it writes neither; `alt`, required, which stands for the card
    wherever it is not drawn; and `caption`. `domain`, `signature`, `payee`
    and `alt` are required; every value but the lists and the outcome is
    one line of words. The load refuses a body that is no one mapping, a key
    no card takes, a value of another shape than its key's, a required key
    missing, a choice outside its choices, an action twice, `ticked` with no
-   `tick`, `outcome` beside `actions`, and a card inside a quote, a list's
+   `tick`, `outcome` beside `actions`, an empty `actions`, and a card inside a quote, a list's
    item or a footnote; each at its line. `compose` turns the node into a
    `Card` block.
 6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what

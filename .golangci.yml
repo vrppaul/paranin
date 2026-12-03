@@ -94,6 +94,9 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/document\.Month$
         # document's writtenBlock, compose's block of a post
         - ^github\.com/vrppaul/paranin/internal/document\.Block$
+        # content's blockReading.foot and actions, and compose's cardFoot: what a card shows at its foot
+        - ^github\.com/vrppaul/paranin/internal/content\.CardFoot$
+        - ^github\.com/vrppaul/paranin/internal/document\.CardFoot$
         # compose's addressTarget and autoLinkTarget
         - ^github\.com/vrppaul/paranin/internal/document\.Target$
         # compose's versionOf

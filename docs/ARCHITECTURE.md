@@ -452,8 +452,9 @@ and web routes.
     human sees before an agent's payment, a post shows as a block of its
     own (`docs/FOUNDATION.md` §5.4, Layout of a post): the domain asking
     and the state of its signature, what the payment is for, its amount,
-    its payee with a note, a checkbox and whether it is ticked, the actions
-    it offers or the outcome in their place, its alt text and its caption.
+    its payee with a note, a checkbox and whether it is ticked, its foot,
+    which is the actions it offers or the outcome, or nothing, a choice of
+    kinds, its alt text and its caption.
     `content` reads the block as the post is parsed, by a transformer of
     goldmark's tree as a diagram's, into a node of a kind of its own, which
     `PostKinds` names and `compose` walks, and holds its keys to their

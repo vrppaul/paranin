@@ -32,7 +32,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			want: Card{
 				Domain: "shop.example", Signature: SignatureFailed, Item: "A pair of shoes", Amount: "0.50 USD", Payee: "Shop Ltd",
 				Note: "new, never paid before", Tick: "Remember this payee", Ticked: true,
-				Actions: []CardAction{CardDecline, CardConfirm}, Outcome: nil, Alt: "An approval card.", Caption: "What the human sees.",
+				Foot: CardActions{List: []CardAction{CardDecline, CardConfirm}}, Alt: "An approval card.", Caption: "What the human sees.",
 			},
 		},
 		{
@@ -40,7 +40,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			body: cardRequired,
 			want: Card{
 				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
-				Actions: []CardAction{}, Outcome: nil, Alt: "An approval card.", Caption: "",
+				Foot: nil, Alt: "An approval card.", Caption: "",
 			},
 		},
 		{
@@ -48,7 +48,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			body: "domain: shop.example\nsignature: none\npayee: Shop Ltd\nactions:\n  - decline\nalt: An approval card.\n",
 			want: Card{
 				Domain: "shop.example", Signature: SignatureNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
-				Actions: []CardAction{CardDecline}, Outcome: nil, Alt: "An approval card.", Caption: "",
+				Foot: CardActions{List: []CardAction{CardDecline}}, Alt: "An approval card.", Caption: "",
 			},
 		},
 		{
@@ -56,7 +56,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			body: cardRequired + "outcome:\n  kind: confirmed\n  at: 12:04\n",
 			want: Card{
 				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
-				Actions: []CardAction{}, Outcome: &CardOutcome{Kind: OutcomeConfirmed, At: "12:04"}, Alt: "An approval card.", Caption: "",
+				Foot: CardOutcome{Kind: OutcomeConfirmed, At: "12:04"}, Alt: "An approval card.", Caption: "",
 			},
 		},
 		{
@@ -64,7 +64,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			body: cardRequired + "outcome: {kind: declined}\n",
 			want: Card{
 				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
-				Actions: []CardAction{}, Outcome: &CardOutcome{Kind: OutcomeDeclined, At: ""}, Alt: "An approval card.", Caption: "",
+				Foot: CardOutcome{Kind: OutcomeDeclined, At: ""}, Alt: "An approval card.", Caption: "",
 			},
 		},
 	}
@@ -124,6 +124,8 @@ func TestACardWithAFaultIsRefusedAtItsLine(test *testing.T) {
 		{name: "an outcome with no kind", replacement: "```card\n" + cardRequired + "outcome:\n  at: 12:04\n```", want: placedFault{file: samplePostFile, field: "", line: 18, kind: FaultEmpty}},
 		{name: "a key no outcome has", replacement: "```card\n" + cardRequired + "outcome:\n  kind: declined\n  by: Mira\n```", want: placedFault{file: samplePostFile, field: "", line: 19, kind: FaultMisshapen}},
 		{name: "an outcome of two lines of time", replacement: "```card\n" + cardRequired + "outcome:\n  kind: declined\n  at: [1, 2]\n```", want: placedFault{file: samplePostFile, field: "", line: 19, kind: FaultNotOneLine}},
+		{name: "actions of none", replacement: "```card\n" + cardRequired + "actions: []\n```", want: placedFault{file: samplePostFile, field: "", line: 17, kind: FaultEmpty}},
+		{name: "actions written after an outcome", replacement: "```card\n" + cardRequired + "outcome: {kind: confirmed}\nactions: [confirm]\n```", want: placedFault{file: samplePostFile, field: "", line: 18, kind: FaultMisshapen}},
 		{name: "an outcome beside actions", replacement: "```card\n" + cardRequired + "actions: [confirm]\noutcome: {kind: confirmed}\n```", want: placedFault{file: samplePostFile, field: "", line: 18, kind: FaultMisshapen}},
 		{name: "a card in a quote", replacement: "> ```card\n> " + cardRequired + "> ```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultMisplacedBlock}},
 		{name: "a card in a list's item", replacement: "- one\n\n  ```card\n  domain: shop.example\n  ```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},

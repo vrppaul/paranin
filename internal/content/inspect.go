@@ -97,7 +97,8 @@ const (
 	foldLastProblem            = "is a fold after the last block of its quote: nothing would be folded below it"
 	foldTwiceProblem           = "is a second fold in a quote, which folds once"
 	cardActionTwiceProblem     = "%q is an action of the card twice"
-	cardOutcomeProblem         = "is a card's " + outcomeKey + " beside its " + actionsKey + ": a card shows its actions or its outcome"
+	cardFootProblem            = "is a card that writes its " + actionsKey + " and its " + outcomeKey + ", of which it shows one at its foot"
+	cardNoActionsProblem       = "is a card's " + actionsKey + " of none: leave the key out where the card offers no button"
 	widgetValueProblem         = "%q is a value of a widget's props the page reads no exact value of: a number of no end, or a whole number past ±(2^53−1)"
 	diagramSequenceProblem     = "%q opens a mermaid block where " + sequenceHeader + " must: the site draws a sequence diagram alone"
 	diagramEmptyProblem        = "is a mermaid block with no line: a sequence diagram opens with " + sequenceHeader

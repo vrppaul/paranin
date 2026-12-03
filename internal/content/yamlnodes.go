@@ -66,3 +66,13 @@ func valueOf(mapping *yaml.Node, key string) (*yaml.Node, bool) {
 	}
 	return nil, false
 }
+
+// keyOf is the key a mapping writes a value under, nil where it writes none.
+func keyOf(mapping *yaml.Node, key string) *yaml.Node {
+	for pair := range slices.Chunk(mapping.Content, keyAndValue) {
+		if pair[keyOffset].Value == key {
+			return pair[keyOffset]
+		}
+	}
+	return nil
+}

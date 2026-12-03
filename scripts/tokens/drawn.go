@@ -13,7 +13,6 @@ var (
 	errNoDrawingStyle = errors.New("a length drawn in a text style the file lacks")
 	errDrawnUnit      = errors.New("a length drawn in a text style that is in no rem")
 	errNoAdvance      = errors.New("a length counted in cells of a page whose first face has no advance")
-	errCellsNoStyle   = errors.New("a length counted in cells that is drawn in no text style")
 )
 
 // What a face's Go name ends in, and what joins a length's name to the style it is drawn in in its Go name; what each
@@ -41,24 +40,21 @@ package look
 const (
 `
 
-// readDrawnIn reads the text style a length in rem is drawn in, where it names one: its size, by which the length is
-// written in that style's ems; none where it names none.
-func readDrawnIn(token lengthToken, types []readType) (remSize, error) {
-	if token.DrawnIn == "" {
-		if token.InCells {
-			return 0, fmt.Errorf("%w: %w: %q is counted in cells but names no style to count them at", errTokens, errCellsNoStyle, token.Name)
-		}
+// readStyleSize reads the text style a length in rem is set in by a drawing, where it names one: its size, by which the
+// length is written in that style's ems or counted in cells at it; none where it names none.
+func readStyleSize(token lengthToken, style string, types []readType) (remSize, error) {
+	if style == "" {
 		return 0, nil
 	}
 	if token.Rem == nil {
-		return 0, fmt.Errorf("%w: %w: %q is drawn in %q, which a drawing reads in ems of that style, from rem alone", errTokens, errDrawnUnit, token.Name, token.DrawnIn)
+		return 0, fmt.Errorf("%w: %w: %q is set in %q, which a drawing reads from rem alone", errTokens, errDrawnUnit, token.Name, style)
 	}
-	for _, style := range types {
-		if style.name == token.DrawnIn {
-			return style.size, nil
+	for _, candidate := range types {
+		if candidate.name == style {
+			return candidate.size, nil
 		}
 	}
-	return 0, fmt.Errorf("%w: %w: %q is drawn in %q, which is no text style of the file", errTokens, errNoDrawingStyle, token.Name, token.DrawnIn)
+	return 0, fmt.Errorf("%w: %w: %q is set in %q, which is no text style of the file", errTokens, errNoDrawingStyle, token.Name, style)
 }
 
 // drawnSource returns the Go of the lengths a drawing lays out by: each face's advance, where it writes one, and each
@@ -82,27 +78,31 @@ func drawnSource(read tokens) ([]byte, error) {
 	return goConstantBlock(drawnOpening, constants)
 }
 
-// drawnConstants are the constants of a length a drawing lays out by: its ems of the style it is drawn in and, where it
-// asks, its whole cells; none for a length no drawing lays out by.
+// drawnConstants are the constants of a length in rem a drawing lays out by: its ems of the style it is drawn in, and
+// its whole cells at the size of the style it is counted in, each where the length names its style; none for a length
+// that names none.
 func drawnConstants(length readLength, faces []readFace) ([]goConstant, error) {
 	rem, isRem := length.value.(remSize)
-	if length.drawnIn == "" || !isRem {
+	if !isRem {
 		return nil, nil
 	}
 	spoken := strings.ReplaceAll(length.name, wordSeparator, nameWordSpace)
-	name := length.name + drawnInJoint + length.drawnIn
-	constants := []goConstant{{
-		name: name, about: fmt.Sprintf(drawnInAbout, spoken, length.drawnIn), expression: goNumber(rem) + divisionMark + goNumber(length.drawnInSize),
-	}}
-	if !length.inCells {
+	constants := []goConstant{}
+	if length.drawnIn != "" {
+		constants = append(constants, goConstant{
+			name: length.name + drawnInJoint + length.drawnIn, about: fmt.Sprintf(drawnInAbout, spoken, length.drawnIn),
+			expression: goNumber(rem) + divisionMark + goNumber(length.drawnInSize),
+		})
+	}
+	if length.cellsIn == "" {
 		return constants, nil
 	}
 	if len(faces) == 0 || faces[0].advance <= 0 {
 		return nil, fmt.Errorf("%w: %w: %q is counted in the cells of the first face, which has none measured", errTokens, errNoAdvance, length.name)
 	}
-	cells := int(math.Floor(float64(rem) / float64(length.drawnInSize) / float64(faces[0].advance)))
+	cells := int(math.Floor(float64(rem) / float64(length.cellsInSize) / float64(faces[0].advance)))
 	return append(constants, goConstant{
-		name: name + cellsSuffix, about: fmt.Sprintf(cellsAbout, spoken, length.drawnIn), expression: strconv.Itoa(cells),
+		name: length.name + drawnInJoint + length.cellsIn + cellsSuffix, about: fmt.Sprintf(cellsAbout, spoken, length.cellsIn), expression: strconv.Itoa(cells),
 	}), nil
 }
 

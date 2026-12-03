@@ -118,9 +118,9 @@ type lengthToken struct {
 	// DrawnIn is the text style a drawing set in it lays out by the length in, in that style's ems; none where no
 	// drawing does
 	DrawnIn string `yaml:"drawn_in"`
-	// InCells says a drawing also counts the length in whole cells of the page's first face, rounded down, at the
-	// size of the style it is drawn in
-	InCells bool `yaml:"in_cells"`
+	// CellsIn is the text style a drawing counts the length in whole cells of the page's first face at, rounded down;
+	// none where no drawing does
+	CellsIn string `yaml:"cells_in"`
 }
 
 // layerToken is a layer over the page as the file writes it. Its place among the layers, lowest first, is its height.
@@ -226,8 +226,10 @@ type readLength struct {
 	// drawnIn is the text style a drawing lays out by the length in, and drawnInSize its size; none and 0 where none
 	drawnIn     string
 	drawnInSize remSize
-	// inCells is whether a drawing counts the length in whole cells of the first face too
-	inCells bool
+	// cellsIn is the text style a drawing counts the length in whole cells of the first face at, and cellsInSize its
+	// size; none and 0 where none
+	cellsIn     string
+	cellsInSize remSize
 }
 
 // lengthValue is a length in one of the file's units, each written its own way in the stylesheet.
@@ -394,19 +396,24 @@ func readLengthToken(token lengthToken, types []readType, named map[string]bool)
 	if token.Terminal && token.Cells == nil && token.GridShare == nil {
 		return readLength{}, fmt.Errorf("%w: %w: %q is for a terminal, which lays out in cells and in shares of a grid alone", errTokens, errTerminalUnit, token.Name)
 	}
-	drawnInSize, err := readDrawnIn(token, types)
+	drawnInSize, err := readStyleSize(token, token.DrawnIn, types)
+	if err != nil {
+		return readLength{}, err
+	}
+	cellsInSize, err := readStyleSize(token, token.CellsIn, types)
 	if err != nil {
 		return readLength{}, err
 	}
 	read, err := readLengthValue(token)
-	read.drawnIn, read.drawnInSize, read.inCells = token.DrawnIn, drawnInSize, token.InCells
+	read.drawnIn, read.drawnInSize, read.cellsIn, read.cellsInSize = token.DrawnIn, drawnInSize, token.CellsIn, cellsInSize
 	return read, err
 }
 
 // readLengthValue reads the one unit a length is written in, and its cells or grid shares for a terminal.
 func readLengthValue(token lengthToken) (readLength, error) {
 	read := readLength{
-		name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0, drawnIn: "", drawnInSize: 0, inCells: false,
+		name: token.Name, about: token.About, value: nil, terminalCells: 0, terminalShare: 0,
+		drawnIn: "", drawnInSize: 0, cellsIn: "", cellsInSize: 0,
 	}
 	var err error
 	switch {

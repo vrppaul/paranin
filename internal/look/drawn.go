@@ -12,8 +12,6 @@ const (
 	RowInSmall = 1.5 / 0.875
 	// RowHalfInSmall is the row half in ems of the small text's size
 	RowHalfInSmall = 0.75 / 0.875
-	// ColumnInSmall is the column in ems of the small text's size
-	ColumnInSmall = 43 / 0.875
 	// ColumnInSmallCells is the column in whole cells of the first face at the small text's size, rounded down
 	ColumnInSmallCells = 81
 	// DiagramHeadSpreadInSmall is the diagram head spread in ems of the small text's size

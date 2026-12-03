@@ -133,6 +133,8 @@ type Words struct {
 	CardDecline         string `yaml:"card_decline"`
 	CardConfirmed       string `yaml:"card_confirmed"`
 	CardDeclined        string `yaml:"card_declined"`
+	// The line that opens a quote folded at its ellipsis, under the part it shows.
+	QuoteWhole string `yaml:"quote_whole"`
 
 	// The language itself.
 	Language string `yaml:"language"`

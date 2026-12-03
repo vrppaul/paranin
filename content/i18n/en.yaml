@@ -143,6 +143,7 @@ card_confirm: Confirm
 card_decline: Decline
 card_confirmed: Confirmed
 card_declined: Declined
+quote_whole: the whole quote
 based_in: "Based in {}"
 check_address: "Check the address, or start from {}."
 contact_title: write me

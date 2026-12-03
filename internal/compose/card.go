@@ -40,11 +40,11 @@ func outcomeKinds() map[content.OutcomeKind]document.OutcomeKind {
 func cardFootOf(foot content.CardFoot) document.CardFoot {
 	switch typed := foot.(type) {
 	case content.CardActions:
-		actions := make([]document.CardAction, 0, len(typed.List))
-		for _, action := range typed.List {
+		actions := make([]document.CardAction, 0, len(typed.Actions))
+		for _, action := range typed.Actions {
 			actions = append(actions, cardActions()[action])
 		}
-		return document.CardActions{List: actions}
+		return document.CardActions{Actions: actions}
 	case content.CardOutcome:
 		return document.CardOutcome{Kind: outcomeKinds()[typed.Kind], At: typed.At}
 	case nil:

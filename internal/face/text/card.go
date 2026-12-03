@@ -60,7 +60,7 @@ func cardYAML(card document.Card) string {
 	}
 	switch foot := card.Foot.(type) {
 	case document.CardActions:
-		for _, action := range foot.List {
+		for _, action := range foot.Actions {
 			written.Actions = append(written.Actions, actionWords()[action])
 		}
 	case document.CardOutcome:

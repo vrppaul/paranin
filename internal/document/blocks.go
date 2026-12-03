@@ -253,7 +253,7 @@ type CardFoot interface {
 
 // CardActions are the buttons a card offers, in the author's order.
 type CardActions struct {
-	List []CardAction
+	Actions []CardAction
 }
 
 // CardAction is a button a card offers.

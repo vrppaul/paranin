@@ -146,7 +146,7 @@ func lexedLanguages() []lexedLanguage {
 		{lexer: lexers.Get("Diff"), names: []string{"diff", "patch"}},
 		// the wire between an agent and a gateway, which a post about one shows
 		{lexer: lexers.Get("HTTP"), names: []string{"http"}},
-		{lexer: logLexer(), names: []string{"log"}},
+		{lexer: logLexer(), names: []string{logLanguage}},
 		// a widget's own language, which a post about one shows
 		{lexer: lexers.Get("Svelte"), names: []string{"svelte"}},
 	}

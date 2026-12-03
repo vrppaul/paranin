@@ -91,31 +91,31 @@ func (compareReading) Transform(tree *ast.Document, reader text.Reader, _ parser
 // readCompare reads a comparison's fenced block into its node at the block's place: a body that is a mapping of the
 // keys a comparison takes, none else.
 func readCompare(source []byte, fence *ast.FencedCodeBlock) *CompareNode {
-	props := newBlockReading(compareWord, fencedBody(source, fence.Lines()))
+	reading := newBlockReading(compareWord, fencedBody(source, fence.Lines()))
 	compare := Compare{Alt: "", Caption: "", Variants: []Variant{}}
-	if mapping, isMapping := props.mapping(); isMapping {
-		props.inspect(mapping)
-		props.refuseUnknownKeys(mapping, compareKeys())
-		compare = props.compare(mapping)
+	if mapping, isMapping := reading.mapping(); isMapping {
+		reading.inspect(mapping)
+		reading.refuseUnknownKeys(mapping, compareKeys())
+		compare = reading.compare(mapping)
 	}
-	node := &CompareNode{BaseBlock: ast.BaseBlock{}, Compare: compare, faults: props.faults}
+	node := &CompareNode{BaseBlock: ast.BaseBlock{}, Compare: compare, faults: reading.faults}
 	node.SetPos(fence.Pos())
 	return node
 }
 
 // compare is the comparison a body's mapping writes, each key held to its form.
-func (reading *blockReading) compare(props *yaml.Node) Compare {
+func (reading *blockReading) compare(mapping *yaml.Node) Compare {
 	return Compare{
-		Alt:      reading.altText(props),
-		Caption:  reading.optionalLine(props, captionKey),
-		Variants: reading.variants(props),
+		Alt:      reading.altText(mapping),
+		Caption:  reading.optionalLine(mapping, captionKey),
+		Variants: reading.variants(mapping),
 	}
 }
 
 // variants are the ways a comparison compares, a list of at least two, in the order written.
-func (reading *blockReading) variants(props *yaml.Node) []Variant {
+func (reading *blockReading) variants(mapping *yaml.Node) []Variant {
 	variants := []Variant{}
-	list, written := valueOf(props, variantsKey)
+	list, written := valueOf(mapping, variantsKey)
 	switch {
 	case !written:
 		reading.faults.add(fenceOffset, FaultEmpty, blockKeyMissingProblem, reading.block, variantsKey)

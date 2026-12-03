@@ -32,7 +32,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			want: Card{
 				Domain: "shop.example", Signature: SignatureFailed, Item: "A pair of shoes", Amount: "0.50 USD", Payee: "Shop Ltd",
 				Note: "new, never paid before", Tick: "Remember this payee", Ticked: true,
-				Foot: CardActions{List: []CardAction{CardDecline, CardConfirm}}, Alt: "An approval card.", Caption: "What the human sees.",
+				Foot: CardActions{Actions: []CardAction{CardDecline, CardConfirm}}, Alt: "An approval card.", Caption: "What the human sees.",
 			},
 		},
 		{
@@ -48,7 +48,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			body: "domain: shop.example\nsignature: none\npayee: Shop Ltd\nactions:\n  - decline\nalt: An approval card.\n",
 			want: Card{
 				Domain: "shop.example", Signature: SignatureNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
-				Foot: CardActions{List: []CardAction{CardDecline}}, Alt: "An approval card.", Caption: "",
+				Foot: CardActions{Actions: []CardAction{CardDecline}}, Alt: "An approval card.", Caption: "",
 			},
 		},
 		{

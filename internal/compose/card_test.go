@@ -23,7 +23,7 @@ func TestACardsBlockIsACardNamedForALink(test *testing.T) {
 			body: "```card\n" + required + "item: Shoes\namount: 0.50 USD\nnote: new\ntick: Remember\nticked: true\nactions: [decline, confirm]\ncaption: The ask\n```",
 			want: document.Card{
 				Domain: "shop.example", Signature: document.SignatureFailed, Item: "Shoes", Amount: "0.50 USD", Payee: "Shop Ltd", Note: "new",
-				Tick: "Remember", Ticked: true, Foot: document.CardActions{List: []document.CardAction{document.ActionDecline, document.ActionConfirm}},
+				Tick: "Remember", Ticked: true, Foot: document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}},
 				Alt: "A card.", Caption: "The ask", Live: document.Anchor{Page: page, Name: "the-ask"},
 			},
 		},

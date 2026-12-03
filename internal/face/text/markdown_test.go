@@ -316,7 +316,7 @@ func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
 		Caption: "Asking", Live: document.Anchor{Page: page, Name: "asking"},
 	}
 	withActions, withOutcome := card, card
-	withActions.Foot = document.CardActions{List: []document.CardAction{document.ActionDecline, document.ActionConfirm}}
+	withActions.Foot = document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}}
 	withOutcome.Foot = document.CardOutcome{Kind: document.OutcomeConfirmed, At: "12:04"}
 	cases := []struct {
 		name string

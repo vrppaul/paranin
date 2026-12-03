@@ -44,7 +44,7 @@ type CardFoot interface {
 
 // CardActions are the buttons a card offers, in the author's order.
 type CardActions struct {
-	List []CardAction
+	Actions []CardAction
 }
 
 // CardOutcome is what a human did with a card: the kind of it, and the time as the author writes it, none where the
@@ -168,45 +168,45 @@ func (cardReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Co
 // readCard reads a card's fenced block into its node at the block's place: a body that is a mapping of the keys a card
 // takes, none else.
 func readCard(source []byte, fence *ast.FencedCodeBlock) *CardNode {
-	props := newBlockReading(cardWord, fencedBody(source, fence.Lines()))
+	reading := newBlockReading(cardWord, fencedBody(source, fence.Lines()))
 	card := Card{
 		Domain: "", Signature: "", Item: "", Amount: "", Payee: "", Note: "", Tick: "", Ticked: false, Foot: nil, Alt: "", Caption: "",
 	}
-	if mapping, isMapping := props.mapping(); isMapping {
-		props.inspect(mapping)
-		props.refuseUnknownKeys(mapping, cardKeys())
-		card = props.card(mapping)
+	if mapping, isMapping := reading.mapping(); isMapping {
+		reading.inspect(mapping)
+		reading.refuseUnknownKeys(mapping, cardKeys())
+		card = reading.card(mapping)
 	}
-	node := &CardNode{BaseBlock: ast.BaseBlock{}, Card: card, faults: props.faults}
+	node := &CardNode{BaseBlock: ast.BaseBlock{}, Card: card, faults: reading.faults}
 	node.SetPos(fence.Pos())
 	return node
 }
 
 // card is the card a body's mapping writes, each key held to its form.
-func (reading *blockReading) card(props *yaml.Node) Card {
+func (reading *blockReading) card(mapping *yaml.Node) Card {
 	return Card{
-		Domain:    reading.requiredLine(props, domainKey, fenceOffset),
-		Signature: requiredChoiceOf(reading, props, signatureKey, signatureStates(), fenceOffset),
-		Item:      reading.optionalLine(props, itemKey),
-		Amount:    reading.optionalLine(props, amountKey),
-		Payee:     reading.requiredLine(props, payeeKey, fenceOffset),
-		Note:      reading.optionalLine(props, noteKey),
-		Tick:      reading.optionalLine(props, tickKey),
-		Ticked:    reading.ticked(props),
-		Foot:      reading.foot(props),
-		Alt:       reading.altText(props),
-		Caption:   reading.optionalLine(props, captionKey),
+		Domain:    reading.requiredLine(mapping, domainKey, fenceOffset),
+		Signature: requiredChoiceOf(reading, mapping, signatureKey, signatureStates(), fenceOffset),
+		Item:      reading.optionalLine(mapping, itemKey),
+		Amount:    reading.optionalLine(mapping, amountKey),
+		Payee:     reading.requiredLine(mapping, payeeKey, fenceOffset),
+		Note:      reading.optionalLine(mapping, noteKey),
+		Tick:      reading.optionalLine(mapping, tickKey),
+		Ticked:    reading.ticked(mapping),
+		Foot:      reading.foot(mapping),
+		Alt:       reading.altText(mapping),
+		Caption:   reading.optionalLine(mapping, captionKey),
 	}
 }
 
 // ticked is whether a card's checkbox is ticked: true or false, written beside the checkbox's words alone.
-func (reading *blockReading) ticked(props *yaml.Node) bool {
-	value, written := valueOf(props, tickedKey)
+func (reading *blockReading) ticked(mapping *yaml.Node) bool {
+	value, written := valueOf(mapping, tickedKey)
 	if !written {
 		return false
 	}
 	var ticked bool
-	_, hasCheckbox := valueOf(props, tickKey)
+	_, hasCheckbox := valueOf(mapping, tickKey)
 	switch {
 	case value.Decode(&ticked) != nil:
 		reading.faults.add(value.Line, FaultMisshapen, cardTruthProblem)
@@ -220,55 +220,63 @@ func (reading *blockReading) ticked(props *yaml.Node) bool {
 
 // foot is what a card shows at its foot: its actions or its outcome, which it writes one of; nil where it writes
 // none. A card that writes both is a fault at the line of the key written second.
-func (reading *blockReading) foot(props *yaml.Node) CardFoot {
-	actions, hasActions := valueOf(props, actionsKey)
-	outcome, hasOutcome := valueOf(props, outcomeKey)
+func (reading *blockReading) foot(mapping *yaml.Node) CardFoot {
+	actions, hasActions := reading.actions(mapping)
+	outcome, hasOutcome := reading.outcome(mapping)
 	switch {
 	case hasActions && hasOutcome:
-		reading.faults.add(max(keyOf(props, actionsKey).Line, keyOf(props, outcomeKey).Line), FaultMisshapen, cardFootProblem)
+		reading.faults.add(max(keyOf(mapping, actionsKey).Line, keyOf(mapping, outcomeKey).Line), FaultMisshapen, cardFootProblem)
 		return nil
 	case hasActions:
-		return reading.actions(actions)
+		return actions
 	case hasOutcome:
-		return reading.outcome(outcome)
+		return outcome
 	}
 	return nil
 }
 
 // actions are the buttons a card offers, a list of the choices cardActions names, each once, in the order written, and
-// at least one: a list of none says nothing, and its key is left out.
-func (reading *blockReading) actions(list *yaml.Node) CardFoot {
-	if list.Kind != yaml.SequenceNode {
+// at least one: a list of none says nothing, and its key is left out; and whether the card writes them.
+func (reading *blockReading) actions(mapping *yaml.Node) (CardActions, bool) {
+	actions := CardActions{Actions: []CardAction{}}
+	list, written := valueOf(mapping, actionsKey)
+	switch {
+	case !written:
+		return actions, false
+	case list.Kind != yaml.SequenceNode:
 		reading.faults.add(list.Line, FaultMisshapen, blockListProblem, reading.block, actionsKey)
-		return nil
-	}
-	if len(list.Content) == 0 {
+		return actions, true
+	case len(list.Content) == 0:
 		reading.faults.add(list.Line, FaultEmpty, cardNoActionsProblem)
-		return nil
+		return actions, true
 	}
-	actions := CardActions{List: []CardAction{}}
 	for _, item := range list.Content {
 		action, isChoice := choiceOf(reading, item, actionsKey, cardActions())
 		switch {
 		case !isChoice:
-		case slices.Contains(actions.List, action):
+		case slices.Contains(actions.Actions, action):
 			reading.faults.add(item.Line, FaultNamedTwice, cardActionTwiceProblem, action)
 		default:
-			actions.List = append(actions.List, action)
+			actions.Actions = append(actions.Actions, action)
 		}
 	}
-	return actions
+	return actions, true
 }
 
-// outcome is what a card shows in place of its actions: a mapping of its kind and its time.
-func (reading *blockReading) outcome(value *yaml.Node) CardFoot {
+// outcome is what a card shows in place of its actions: a mapping of its kind and its time; and whether the card
+// writes it.
+func (reading *blockReading) outcome(mapping *yaml.Node) (CardOutcome, bool) {
+	value, written := valueOf(mapping, outcomeKey)
+	if !written {
+		return CardOutcome{Kind: "", At: ""}, false
+	}
 	if value.Kind != yaml.MappingNode {
 		reading.faults.add(value.Line, FaultMisshapen, blockMappingKeyProblem, reading.block, outcomeKey)
-		return nil
+		return CardOutcome{Kind: "", At: ""}, true
 	}
 	reading.refuseUnknownKeys(value, outcomeKeys())
 	return CardOutcome{
 		Kind: requiredChoiceOf(reading, value, kindKey, outcomeKinds(), value.Line),
 		At:   reading.optionalLine(value, atKey),
-	}
+	}, true
 }

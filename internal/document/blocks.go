@@ -87,6 +87,10 @@ const (
 	CodeComment
 	// CodePunctuation is a sign that holds the code's parts apart or together: brackets, a comma
 	CodePunctuation
+	// CodeInserted is a line a diff adds
+	CodeInserted
+	// CodeDeleted is a line a diff takes away
+	CodeDeleted
 )
 
 // Text is the code whole, its runs joined: what a reader copies, and what a face that colours nothing writes.

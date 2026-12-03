@@ -51,6 +51,10 @@
   --code-operator: light-dark(#006eab, #91d7e3);
   /* a variable a language marks as one, as a shell's $HOME */
   --code-variable: light-dark(#c9253c, #ee99a0);
+  /* a line a diff adds */
+  --code-inserted: light-dark(#0e7a00, #a6da95);
+  /* a line a diff takes away */
+  --code-deleted: light-dark(#d10d38, #ed8796);
   /* a result worth seeing first, the accent laid over the page */
   --tint: light-dark(#fe640b29, #f5a97f38);
   /* the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off */

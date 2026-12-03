@@ -420,6 +420,16 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 			}},
 		},
 		{
+			name: "a diff",
+			body: "```diff\n@@ -1 +1 @@\n-old\n+new\n same\n```",
+			want: document.CodeBlock{Language: "diff", Runs: []document.CodeRun{
+				{Kind: document.CodeComment, Text: "@@ -1 +1 @@\n"},
+				{Kind: document.CodeDeleted, Text: "-old\n"},
+				{Kind: document.CodeInserted, Text: "+new\n"},
+				{Kind: document.CodePlain, Text: " same"},
+			}},
+		},
+		{
 			name: "a language the highlighter does not know",
 			body: "```klingon\nqaStaH nuq \"'e'\"\n```",
 			want: document.CodeBlock{Language: "klingon", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: `qaStaH nuq "'e'"`}}},
@@ -479,6 +489,8 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 		{language: "html", code: `<p class="title">é</p>`},
 		{language: "css", code: "p { color: red } /* é */"},
 		{language: "c", code: `int main(void) { return 0; } // é`},
+		{language: "diff", code: "-é\n+é"},
+		{language: "patch", code: "-é\n+é"},
 		{language: "svelte", code: `<script>let title = "é"</script>`},
 	}
 	languages := []string{}

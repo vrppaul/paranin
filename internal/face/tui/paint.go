@@ -165,6 +165,8 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			kindCodeBuiltin:  plain.Foreground(colour(look.ColourCodeBuiltin)),
 			kindCodeOperator: plain.Foreground(colour(look.ColourCodeOperator)),
 			kindCodeVariable: plain.Foreground(colour(look.ColourCodeVariable)),
+			kindCodeInserted: plain.Foreground(colour(look.ColourCodeInserted)),
+			kindCodeDeleted:  plain.Foreground(colour(look.ColourCodeDeleted)),
 		},
 		gradient: gradientIn(look.Gradient(theme), profile),
 		parts: map[part]lipgloss.Style{
@@ -235,7 +237,8 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindStatusOpen, kindStatusClosed, kindButton,
 		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindSuggestion, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindCodeKeyword, kindCodeString, kindCodeNumber,
-		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable:
+		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable,
+		kindCodeInserted, kindCodeDeleted:
 	}
 	return nil
 }

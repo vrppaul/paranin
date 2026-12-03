@@ -577,6 +577,10 @@ func codeKindOf(codeKind document.CodeKind) kind {
 		return kindMuted
 	case document.CodePunctuation:
 		return kindFaint
+	case document.CodeInserted:
+		return kindCodeInserted
+	case document.CodeDeleted:
+		return kindCodeDeleted
 	case document.CodePlain:
 	}
 	return kindText

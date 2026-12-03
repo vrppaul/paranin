@@ -56,6 +56,10 @@
   code_operator: "#006eab",
   // a variable a language marks as one, as a shell's $HOME
   code_variable: "#c9253c",
+  // a line a diff adds
+  code_inserted: "#0e7a00",
+  // a line a diff takes away
+  code_deleted: "#d10d38",
   // a result worth seeing first, the accent laid over the page
   tint: "#f1dad0",
   // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
@@ -127,6 +131,10 @@
   code_operator: "#91d7e3",
   // a variable a language marks as one, as a shell's $HOME
   code_variable: "#ee99a0",
+  // a line a diff adds
+  code_inserted: "#a6da95",
+  // a line a diff takes away
+  code_deleted: "#ed8796",
   // a result worth seeing first, the accent laid over the page
   tint: "#524449",
   // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off

@@ -50,3 +50,11 @@
 .code-punctuation {
   color: var(--faint);
 }
+
+.code-inserted {
+  color: var(--code-inserted);
+}
+
+.code-deleted {
+  color: var(--code-deleted);
+}

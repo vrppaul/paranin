@@ -52,6 +52,10 @@ const (
 	ColourCodeOperator
 	// ColourCodeVariable is a variable a language marks as one, as a shell's $HOME
 	ColourCodeVariable
+	// ColourCodeInserted is a line a diff adds
+	ColourCodeInserted
+	// ColourCodeDeleted is a line a diff takes away
+	ColourCodeDeleted
 	// ColourTint is a result worth seeing first, the accent laid over the page
 	ColourTint
 	// ColourQuietHalf is the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
@@ -86,6 +90,8 @@ func Palette(theme Theme) map[Colour]Shade {
 			ColourCodeBuiltin:  {TrueColour: color.RGBA{R: 209, G: 13, B: 56, A: 255}, Indexed: 160, Basic: 1},
 			ColourCodeOperator: {TrueColour: color.RGBA{R: 0, G: 110, B: 171, A: 255}, Indexed: 25, Basic: 14},
 			ColourCodeVariable: {TrueColour: color.RGBA{R: 201, G: 37, B: 60, A: 255}, Indexed: 124, Basic: 9},
+			ColourCodeInserted: {TrueColour: color.RGBA{R: 14, G: 122, B: 0, A: 255}, Indexed: 22, Basic: 2},
+			ColourCodeDeleted:  {TrueColour: color.RGBA{R: 209, G: 13, B: 56, A: 255}, Indexed: 160, Basic: 1},
 			ColourTint:         {TrueColour: color.RGBA{R: 241, G: 218, B: 208, A: 255}, Indexed: 217, Basic: 3},
 			ColourQuietHalf:    {TrueColour: color.RGBA{R: 222, G: 225, B: 232, A: 255}, Indexed: 254, Basic: 8},
 		}
@@ -114,6 +120,8 @@ func Palette(theme Theme) map[Colour]Shade {
 			ColourCodeBuiltin:  {TrueColour: color.RGBA{R: 237, G: 135, B: 150, A: 255}, Indexed: 210, Basic: 1},
 			ColourCodeOperator: {TrueColour: color.RGBA{R: 145, G: 215, B: 227, A: 255}, Indexed: 117, Basic: 14},
 			ColourCodeVariable: {TrueColour: color.RGBA{R: 238, G: 153, B: 160, A: 255}, Indexed: 211, Basic: 9},
+			ColourCodeInserted: {TrueColour: color.RGBA{R: 166, G: 218, B: 149, A: 255}, Indexed: 150, Basic: 2},
+			ColourCodeDeleted:  {TrueColour: color.RGBA{R: 237, G: 135, B: 150, A: 255}, Indexed: 210, Basic: 1},
 			ColourTint:         {TrueColour: color.RGBA{R: 82, G: 68, B: 73, A: 255}, Indexed: 95, Basic: 3},
 			ColourQuietHalf:    {TrueColour: color.RGBA{R: 45, G: 49, B: 69, A: 255}, Indexed: 237, Basic: 8},
 		}

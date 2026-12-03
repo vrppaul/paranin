@@ -107,7 +107,7 @@ const (
 	kindFilterStrong
 	// kindFilteredOut is a role a view of the experience leaves out, every word of it
 	kindFilteredOut
-	// kindCodeKeyword to kindCodeVariable are the kinds of word in a post's code that stand in colours of their own
+	// kindCodeKeyword to kindCodeDeleted are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword
 	kindCodeString
@@ -117,6 +117,8 @@ const (
 	kindCodeBuiltin
 	kindCodeOperator
 	kindCodeVariable
+	kindCodeInserted
+	kindCodeDeleted
 )
 
 // run is a piece of text of one kind: highlighted where it is a result worth seeing first, leading to an address

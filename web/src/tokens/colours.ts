@@ -54,6 +54,10 @@ export const COLOURS = {
     codeOperator: "#006eab",
     /** a variable a language marks as one, as a shell's $HOME */
     codeVariable: "#c9253c",
+    /** a line a diff adds */
+    codeInserted: "#0e7a00",
+    /** a line a diff takes away */
+    codeDeleted: "#d10d38",
   },
   dark: {
     /** the page itself, which every blend is laid over */
@@ -104,6 +108,10 @@ export const COLOURS = {
     codeOperator: "#91d7e3",
     /** a variable a language marks as one, as a shell's $HOME */
     codeVariable: "#ee99a0",
+    /** a line a diff adds */
+    codeInserted: "#a6da95",
+    /** a line a diff takes away */
+    codeDeleted: "#ed8796",
   },
 } as const;
 

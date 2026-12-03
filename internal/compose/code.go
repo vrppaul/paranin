@@ -125,7 +125,7 @@ func codeBlock(text, language string) document.CodeBlock {
 
 // lexedLanguages are the languages a post's code is split into kinds of word in. Any other stays plain: a page is
 // drawn on the first request after a snapshot, so a lexer that never ends would hang its readers, and only lexers a
-// test runs on code of their language are trusted. A diff is left out, since its lines are of no kind a face colours.
+// test runs on code of their language are trusted.
 func lexedLanguages() []lexedLanguage {
 	return []lexedLanguage{
 		{lexer: "Go", names: []string{"go"}},
@@ -144,6 +144,7 @@ func lexedLanguages() []lexedLanguage {
 		{lexer: "HTML", names: []string{"html"}},
 		{lexer: "CSS", names: []string{"css"}},
 		{lexer: "C", names: []string{"c"}},
+		{lexer: "Diff", names: []string{"diff", "patch"}},
 		// a widget's own language, which a post about one shows
 		{lexer: "Svelte", names: []string{"svelte"}},
 	}
@@ -194,8 +195,13 @@ func codeKinds() map[chroma.TokenType]document.CodeKind {
 		chroma.LiteralNumber: document.CodeNumber,
 		chroma.Operator:      document.CodeOperator,
 		// an operator written as a word, as Python's and, reads among the words round it
-		chroma.OperatorWord: document.CodePlain,
-		chroma.Punctuation:  document.CodePunctuation,
-		chroma.Comment:      document.CodeComment,
+		chroma.OperatorWord:    document.CodePlain,
+		chroma.Punctuation:     document.CodePunctuation,
+		chroma.Comment:         document.CodeComment,
+		chroma.GenericInserted: document.CodeInserted,
+		chroma.GenericDeleted:  document.CodeDeleted,
+		// a diff's file and hunk header lines are for the reader, as a comment is
+		chroma.GenericHeading:    document.CodeComment,
+		chroma.GenericSubheading: document.CodeComment,
 	}
 }

@@ -14,6 +14,8 @@ const (
 	codeVariableClass    = "code-variable"
 	codeCommentClass     = "code-comment"
 	codePunctuationClass = "code-punctuation"
+	codeInsertedClass    = "code-inserted"
+	codeDeletedClass     = "code-deleted"
 )
 
 // codeClass is the class of a kind of word in code, and whether the kind is coloured at all: a plain word stands in
@@ -40,6 +42,10 @@ func codeClass(kind document.CodeKind) (string, bool) {
 		return codeCommentClass, true
 	case document.CodePunctuation:
 		return codePunctuationClass, true
+	case document.CodeInserted:
+		return codeInsertedClass, true
+	case document.CodeDeleted:
+		return codeDeletedClass, true
 	case document.CodePlain:
 	}
 	return "", false

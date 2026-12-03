@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -11,6 +12,8 @@ import (
 var (
 	errNoDrawingStyle = errors.New("a length drawn in a text style the file lacks")
 	errDrawnUnit      = errors.New("a length drawn in a text style that is in no rem")
+	errNoAdvance      = errors.New("a length counted in cells of a page whose first face has no advance")
+	errCellsNoStyle   = errors.New("a length counted in cells that is drawn in no text style")
 )
 
 // What a face's Go name ends in, and what joins a length's name to the style it is drawn in in its Go name; what each
@@ -20,6 +23,8 @@ const (
 	drawnInJoint  = "_in_"
 	advanceAbout  = "a cell of %s, each letter's advance"
 	drawnInAbout  = "the %s in ems of the %s text's size"
+	cellsSuffix   = "_cells"
+	cellsAbout    = "the %s in whole cells of the first face at the %s text's size, rounded down"
 	divisionMark  = " / "
 	nameWordSpace = " "
 )
@@ -40,6 +45,9 @@ const (
 // written in that style's ems; none where it names none.
 func readDrawnIn(token lengthToken, types []readType) (remSize, error) {
 	if token.DrawnIn == "" {
+		if token.InCells {
+			return 0, fmt.Errorf("%w: %w: %q is counted in cells but names no style to count them at", errTokens, errCellsNoStyle, token.Name)
+		}
 		return 0, nil
 	}
 	if token.Rem == nil {
@@ -65,16 +73,37 @@ func drawnSource(read tokens) ([]byte, error) {
 		}
 	}
 	for _, length := range read.page.lengths {
-		rem, isRem := length.value.(remSize)
-		if length.drawnIn == "" || !isRem {
-			continue
+		drawn, err := drawnConstants(length, read.page.faces)
+		if err != nil {
+			return nil, err
 		}
-		constants = append(constants, goConstant{
-			name: length.name + drawnInJoint + length.drawnIn, about: fmt.Sprintf(drawnInAbout, strings.ReplaceAll(length.name, wordSeparator, nameWordSpace), length.drawnIn),
-			expression: goNumber(rem) + divisionMark + goNumber(length.drawnInSize),
-		})
+		constants = append(constants, drawn...)
 	}
 	return goConstantBlock(drawnOpening, constants)
+}
+
+// drawnConstants are the constants of a length a drawing lays out by: its ems of the style it is drawn in and, where it
+// asks, its whole cells; none for a length no drawing lays out by.
+func drawnConstants(length readLength, faces []readFace) ([]goConstant, error) {
+	rem, isRem := length.value.(remSize)
+	if length.drawnIn == "" || !isRem {
+		return nil, nil
+	}
+	spoken := strings.ReplaceAll(length.name, wordSeparator, nameWordSpace)
+	name := length.name + drawnInJoint + length.drawnIn
+	constants := []goConstant{{
+		name: name, about: fmt.Sprintf(drawnInAbout, spoken, length.drawnIn), expression: goNumber(rem) + divisionMark + goNumber(length.drawnInSize),
+	}}
+	if !length.inCells {
+		return constants, nil
+	}
+	if len(faces) == 0 || faces[0].advance <= 0 {
+		return nil, fmt.Errorf("%w: %w: %q is counted in the cells of the first face, which has none measured", errTokens, errNoAdvance, length.name)
+	}
+	cells := int(math.Floor(float64(rem) / float64(length.drawnInSize) / float64(faces[0].advance)))
+	return append(constants, goConstant{
+		name: name + cellsSuffix, about: fmt.Sprintf(cellsAbout, spoken, length.drawnIn), expression: strconv.Itoa(cells),
+	}), nil
 }
 
 // goNumber writes a number of ems as Go writes a constant, in the fewest decimals that write it exactly.

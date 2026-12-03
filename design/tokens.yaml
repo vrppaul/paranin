@@ -32,7 +32,8 @@
 # both lay side by side, a whole number: it becomes a constant of internal/look and a custom property of tokens.css.
 # A length in rem a drawing set in a text style lays out by, marked `drawn_in` that style, becomes a constant of
 # internal/look in ems of that style's size too, for a drawing the Go faces write, as a diagram's SVG; and the page's
-# face's advance, each letter's width, which the generator reads from the face's own files, in ems.
+# face's advance, each letter's width, which the generator reads from the face's own files, in ems. Marked `in_cells`
+# too, it becomes a constant of the whole cells of the first face that fit across it at that style's size, rounded down.
 # A mix is a colour of the file moved a share toward another in each theme, worked out as a blend is, and where it
 # must read, its least contrast is held as a colour's. A face is its families by name, in the order a browser tries
 # them, and the files of the first, which the site serves: an upright one for each weight a text style drawn in it is
@@ -570,6 +571,8 @@ lengths:
   - name: column
     about: the longest line of an article's words, in the reading face
     rem: 43
+    drawn_in: small
+    in_cells: true
   - name: aside
     about: how wide the sources beside an article's text stand
     cells: 30

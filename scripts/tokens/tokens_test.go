@@ -108,6 +108,11 @@ lengths:
     about: the grid's one row
     rem: 1.5
     drawn_in: reading
+  - name: room
+    about: how wide a drawing may be
+    rem: 20
+    drawn_in: reading
+    in_cells: true
   - name: cell
     about: the grid's one cell
     cells: 1
@@ -750,6 +755,7 @@ func TestADrawingsCellAndRowsReachTheGoInEmsOfItsText(test *testing.T) {
 	}{
 		{name: "the face's advance", want: "FaceAdvance = 0.6", held: true},
 		{name: "a length in ems of the style it is drawn in", want: "RowInReading = 1.5 / 1.0625", held: true},
+		{name: "a length counted in whole cells, rounded down", want: "RoomInReadingCells = 31", held: true},
 		{name: "a length of the page alone", want: "TabStop", held: false},
 	}
 	for _, testCase := range cases {
@@ -834,6 +840,7 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a page with no face", original: faces, replacement: "faces: []\n", want: errNoFace},
 		{name: "a length drawn in no text style of the file", original: "    drawn_in: reading\n", replacement: "    drawn_in: caption\n", want: errNoDrawingStyle},
 		{name: "a length drawn in a style in no rem", original: "    cells: 4\n    terminal: true\n", replacement: "    cells: 4\n    terminal: true\n    drawn_in: body\n", want: errDrawnUnit},
+		{name: "a length counted in cells that is drawn in no style", original: "    drawn_in: reading\n    in_cells: true\n", replacement: "    in_cells: true\n", want: errCellsNoStyle},
 		{name: "a face named as a colour is", original: "name: reading_face", replacement: "name: accent", want: errNamedTwice},
 		{name: "a text style drawn in no face of the file", original: "face: reading_face\n", replacement: "face: other_face\n", want: errUnknownFace},
 		{

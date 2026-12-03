@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -89,30 +91,61 @@ func codeText(body content.Markdown, lines *text.Segments) string {
 	return strings.TrimSuffix(builder.String(), codeLineEnd)
 }
 
-// lexedLanguage is a language compose splits code into kinds of word in: its lexer, chroma's by its name or one of our
-// own, nil where chroma has none by the name, and the names a post's author writes the language by, in small letters.
+// The language of JSON, which a message's body may be written in, and the state a chroma lexer starts in
+const (
+	jsonLanguage = "json"
+	rootState    = "root"
+)
+
+// lexedLanguage is a language compose splits code into kinds of word in: the names a post's author writes it by, in
+// small letters, and the one way its code is split.
 type lexedLanguage struct {
-	lexer chroma.Lexer
-	names []string
+	names  []string
+	lexing languageLexing
 }
 
-// codeBlock is code in runs of its kinds of word, as chroma's lexer of its language reads them; one plain run in a
-// language the languages name none of, or where its lexer fails, so the code is still shown whole.
-func codeBlock(languages []lexedLanguage, text, language string) document.CodeBlock {
-	plain := document.CodeBlock{Language: language, Runs: []document.CodeRun{{Kind: document.CodePlain, Text: text}}}
-	named := strings.ToLower(language)
-	found := slices.IndexFunc(languages, func(lexed lexedLanguage) bool { return slices.Contains(lexed.names, named) })
-	if found < 0 || languages[found].lexer == nil {
-		return plain
+// languageLexing is a way to split code into tokens: by one of chroma's lexers, or by a function of ours that splits
+// the text itself.
+//
+//sumtype:decl
+type languageLexing interface {
+	// tokens are the tokens of a text, the languages handed for a way that lexes a part of it in another
+	tokens(text string, languages []lexedLanguage) ([]chroma.Token, error)
+}
+
+// chromaLexing splits code by one lexer, chroma's or one of our own.
+type chromaLexing struct {
+	lexer chroma.Lexer
+}
+
+// tokens implements languageLexing: the lexer's tokens, or none where chroma has no lexer by the name asked for.
+func (lexing chromaLexing) tokens(text string, _ []lexedLanguage) ([]chroma.Token, error) {
+	if lexing.lexer == nil {
+		return nil, errors.New("chroma has no lexer by the name")
 	}
-	tokens, err := languages[found].lexer.Tokenise(nil, text)
+	tokens, err := lexing.lexer.Tokenise(nil, text)
 	if err != nil {
-		return plain
+		return nil, fmt.Errorf("lex code: %w", err)
+	}
+	return tokens.Tokens(), nil
+}
+
+// chromaLanguage is a language split by chroma's lexer of a name, which a post's author writes by the names.
+func chromaLanguage(lexerName string, names ...string) lexedLanguage {
+	return lexedLanguage{names: names, lexing: chromaLexing{lexer: lexers.Get(lexerName)}}
+}
+
+// codeBlock is code in runs of its kinds of word, as the way its language is split reads them; one plain run in a
+// language the languages name none of, or where its split fails, so the code is still shown whole.
+func codeBlock(languages []lexedLanguage, text, language string) document.CodeBlock {
+	tokens, isSplit := lexedTokens(languages, text, strings.ToLower(language))
+	if !isSplit {
+		return document.CodeBlock{Language: language, Runs: []document.CodeRun{{Kind: document.CodePlain, Text: text}}}
 	}
 	kinds := codeKinds()
 	runs := []document.CodeRun{}
 	unread := len(text)
-	for _, token := range tokens.Tokens() {
+	for _, token := range tokens {
 		// a lexer may end the text with a line's end the block does not hold (EnsureNL)
 		written := token.Value[:min(len(token.Value), unread)]
 		unread -= len(written)
@@ -121,34 +154,45 @@ func codeBlock(languages []lexedLanguage, text, language string) document.CodeBl
 	return document.CodeBlock{Language: language, Runs: runs}
 }
 
+// lexedTokens are the tokens of a text in the language of a name among the languages, and whether the languages name
+// one and it split the text.
+func lexedTokens(languages []lexedLanguage, text, named string) ([]chroma.Token, bool) {
+	found := slices.IndexFunc(languages, func(lexed lexedLanguage) bool { return slices.Contains(lexed.names, named) })
+	if found < 0 {
+		return nil, false
+	}
+	tokens, err := languages[found].lexing.tokens(text, languages)
+	return tokens, err == nil
+}
+
 // lexedLanguages are the languages a post's code is split into kinds of word in. Any other stays plain: a page is
 // drawn on the first request after a snapshot, so a lexer that never ends would hang its readers, and only lexers a
-// test runs on code of their language are trusted. Each lexer is got once, as the languages are read, and the lexer of
-// our own built, since building one compiles its rules.
+// test runs on code of their language are trusted. Each lexer is got once, as the languages are read, and one of our
+// own built; chroma compiles a lexer's rules as it first splits code.
 func lexedLanguages() []lexedLanguage {
 	return []lexedLanguage{
-		{lexer: lexers.Get("Go"), names: []string{"go"}},
-		{lexer: lexers.Get("Bash"), names: []string{"sh", "bash", "shell"}},
-		{lexer: lexers.Get("Bash Session"), names: []string{"console", "shell-session"}},
-		{lexer: lexers.Get("YAML"), names: []string{"yaml", "yml"}},
-		{lexer: lexers.Get("JSON"), names: []string{"json"}},
-		{lexer: lexers.Get("TOML"), names: []string{"toml"}},
-		{lexer: lexers.Get("Python"), names: []string{"python", "py"}},
-		{lexer: lexers.Get("Rust"), names: []string{"rust", "rs"}},
-		{lexer: lexers.Get("TypeScript"), names: []string{"typescript", "ts"}},
-		{lexer: lexers.Get("JavaScript"), names: []string{"javascript", "js"}},
-		{lexer: lexers.Get("SQL"), names: []string{"sql"}},
-		{lexer: lexers.Get("Docker"), names: []string{"dockerfile"}},
-		{lexer: lexers.Get("Makefile"), names: []string{"makefile", "make"}},
-		{lexer: lexers.Get("HTML"), names: []string{"html"}},
-		{lexer: lexers.Get("CSS"), names: []string{"css"}},
-		{lexer: lexers.Get("C"), names: []string{"c"}},
-		{lexer: lexers.Get("Diff"), names: []string{"diff", "patch"}},
+		chromaLanguage("Go", "go"),
+		chromaLanguage("Bash", "sh", "bash", "shell"),
+		chromaLanguage("Bash Session", "console", "shell-session"),
+		chromaLanguage("YAML", "yaml", "yml"),
+		chromaLanguage("JSON", jsonLanguage),
+		chromaLanguage("TOML", "toml"),
+		chromaLanguage("Python", "python", "py"),
+		chromaLanguage("Rust", "rust", "rs"),
+		chromaLanguage("TypeScript", "typescript", "ts"),
+		chromaLanguage("JavaScript", "javascript", "js"),
+		chromaLanguage("SQL", "sql"),
+		chromaLanguage("Docker", "dockerfile"),
+		chromaLanguage("Makefile", "makefile", "make"),
+		chromaLanguage("HTML", "html"),
+		chromaLanguage("CSS", "css"),
+		chromaLanguage("C", "c"),
+		chromaLanguage("Diff", "diff", "patch"),
 		// the wire between an agent and a gateway, which a post about one shows
-		{lexer: lexers.Get("HTTP"), names: []string{"http"}},
-		{lexer: logLexer(), names: []string{logLanguage}},
+		{names: []string{httpLanguage}, lexing: newHTTPLexing()},
+		{names: []string{logLanguage}, lexing: chromaLexing{lexer: logLexer()}},
 		// a widget's own language, which a post about one shows
-		{lexer: lexers.Get("Svelte"), names: []string{"svelte"}},
+		chromaLanguage("Svelte", "svelte"),
 	}
 }
 

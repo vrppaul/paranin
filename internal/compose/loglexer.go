@@ -31,7 +31,7 @@ func logLexer() *chroma.RegexLexer {
 // logRules are the rules of a log's lexer.
 func logRules() chroma.Rules {
 	return chroma.Rules{
-		"root": {
+		rootState: {
 			{Pattern: logTimePattern, Type: chroma.LiteralNumber, Mutator: nil},
 			{Pattern: logResultPattern, Type: chroma.ByGroups(chroma.Punctuation, chroma.Text, chroma.LiteralString), Mutator: nil},
 			{Pattern: logTreeMarkPattern, Type: chroma.Punctuation, Mutator: nil},

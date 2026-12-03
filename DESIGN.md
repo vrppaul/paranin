@@ -121,7 +121,7 @@ other size: a control that seems to need one is the wrong control.
   comment is `muted`, words read at the contrast small text asks; punctuation `faint`. A line a diff adds is green
   and one it takes away red (`code_inserted`, `code_deleted`), the hues of a string and a builtin, which never stand
   beside them in one block (owner, 2026-12-03); a diff's `diff`, `index` and `@@` lines, which say where a change
-  stands, are `muted` as a comment is (not approved).
+  stands, are `muted` as a comment is.
 - Borders: `quiet` for rules between parts, `muted` for a control's border and for a pane's or a tile's frame, `edge`
   for the corner crosses and for what lies over the page, a tooltip, a toast and a pick's window. A pane or a tile
   that leads nowhere is framed in `quiet` at half its strength (`quiet_half`).
@@ -425,7 +425,7 @@ away: the dot's letter at its size on its baseline, hollow, outlined `muted` (`s
 screen reader, as the words say the status without colour. The TUI draws `●` in `passed` or `○` in `muted`, then the
 same words, inside 80×24's first screen; the markdown and the manual write the words alone, `status: not looking right
 now`. No status in cv.pdf nor in the page's record (owner, 2026-11-30). The words `status`, `open to offers`, `not
-looking right now` and `from 03/2027` are the site's, in its catalogue (not approved).
+looking right now` and `from 03/2027` are the site's, in its catalogue.
 
 ### CareerLine
 
@@ -635,7 +635,7 @@ A post's body, in the text's column.
   folds shows its first part, then a line, `small` in `muted`, ▸ in `faint` before it, that opens the whole quote, ▾
   once open, no script; under the pointer the line turns `text`, underlined in `accent`. Open, the whole stands where
   the shown part stood, the words of the part it showed on `tint`, as a Highlight is (owner, 2026-12-03). What the
-  quote shows again after its fold, who said it, stays under the line shut and open (not approved).
+  quote shows again after its fold, who said it, stays under the line shut and open.
 - A pause, a thematic break: three stars as a book sets them, `*   *   *`, in `faint` in the page's face, in the
   middle of the text's column, a row of air above and below on top of the row its block before keeps; no paragraph's
   number.
@@ -1046,12 +1046,12 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   receiver's, `├───▶` or `◀───┤`, over the lifelines it crosses; a message to itself three rows, its label, then `├──┐`
   out and `◀──┘` back. A name bold in `text`, a label in `text`; no frame, no bar, the caption under it `muted` as a
   picture's. A message new in its picture, its arrow in `accent` and its label in `accent_text`, and the box of the
-  participant that is ours in `accent`, each underlined too with sixteen colours or none (not approved). A diagram wider than
+  participant that is ours in `accent`, each underlined too with sixteen colours or none. A diagram wider than
   the text's column takes the room the page gives it, from the text's left edge to the sources' right edge where they
   stand beside the text, starting a blank row below the last row a source beside the text above takes, the sources'
   column empty beside its own rows; the text's column alone where the sources stand at the text's end. One wider than
   that room stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is
-  no picture (not approved). The manual writes the same rows as text, in its page's width, and stands in on the same
+  no picture. The manual writes the same rows as text, in its page's width, and stands in on the same
   rule.
 - A card is lines in the text's column, at its left, as wide as 38 cells and no wider than the column (owner,
   2026-12-03): the domain bold with its signature at the right, `✓` in `passed` or `✗` in `error` then the signature's
@@ -1064,13 +1064,12 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`.
 - A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
-  opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it (not
-  approved); a post's keys scroll as they do and walk no link, so Enter takes the first fold whose line is in sight
-  (not approved), and the window of keys names it. What the reader opened lasts as a role's fold does, till the
-  session ends. The manual writes the quote whole, with no fold.
+  opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; a post's
+  keys scroll as they do and walk no link, so Enter takes the first fold whose line is in sight, and the window of
+  keys names it. What the reader opened lasts as a role's fold does, till the session ends. The manual writes the quote whole, with no fold.
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
-  Article draws (owner, 2026-12-03), its caption under the table (not approved). The diagrams stand side by side, a
-  gap of four cells between them (not approved), where the room a diagram may take holds them; else one under the
+  Article draws (owner, 2026-12-03), its caption under the table. The diagrams stand side by side, a
+  gap of four cells between them, where the room a diagram may take holds them; else one under the
   other, each under its title; and where that room holds not even one, they stand in as a diagram does, the table
   still under them. The manual writes the diagrams one under another with their titles, then the table, and stands
   in on the same rule.

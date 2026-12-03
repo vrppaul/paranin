@@ -466,7 +466,7 @@ content/posts/2026-11-page-cache/
    in its place across; a message `From->>To: label`, to itself where both
    are one, by `->>` alone, which declares a participant no line declared
    before it, as mermaid does; `accDescr: words`, the alt text, one line
-   and required (not approved), which stands for the diagram wherever it
+   and required, which stands for the diagram wherever it
    is not drawn; `accTitle: words`, its caption; and `%%` comments, of
    which `%% new` marks the message after it as what this diagram adds to
    the one before, and `%% ours` the participant after it as the author's
@@ -480,7 +480,7 @@ content/posts/2026-11-page-cache/
    twice, a `%% new` or `%% ours` before no line of its kind or after
    another, and a diagram inside a quote, a list's item or a footnote;
    each at its line. `compose` turns the node into a `Diagram` block, its
-   anchor its caption's slug, `diagram` where it has none (not approved),
+   anchor its caption's slug, `diagram` where it has none,
    counted as a heading's; the markdown face writes the diagram back as
    mermaid from that block.
    Not mermaid's library: its size is past a widget's bound, its inline
@@ -495,15 +495,15 @@ content/posts/2026-11-page-cache/
    `failed` or `none`; `item`, what the payment is for, and `amount`,
    written as the author writes it (`0.50 USD`); `payee`, and `note`,
    under it (`new, never paid before`); `tick`, a checkbox's words, and
-   `ticked`, whether it is ticked, which only a card with a `tick` takes
-   (not approved); `actions`, a list of `confirm` and `decline`, each at
-   most once, in the author's order, or `outcome`, a mapping of `kind`,
+   `ticked`, whether it is ticked, which only a card with a `tick` takes;
+   `actions`, a list of `confirm` and `decline`, each at most once, in
+   the author's order, or `outcome`, a mapping of `kind`,
    `confirmed` or `declined`, and `at`, a time written as the author
    writes it; the card's foot is one of the two, or nothing where it
    writes neither; `alt`, which the markdown face writes back and no face
    draws, since every face draws the card's words, a feed's as plain lines
-   `compose` writes, as the manual's are (not approved); and `caption`.
-   `domain`, `signature`, `payee` and `alt` are required (not approved);
+   `compose` writes, as the manual's are; and `caption`.
+   `domain`, `signature`, `payee` and `alt` are required;
    every value but the lists and the outcome is one line of words. The
    load refuses a body that is no one mapping, a key
    no card takes, a value of another shape than its key's, a required key
@@ -511,41 +511,41 @@ content/posts/2026-11-page-cache/
    `tick`, `outcome` beside `actions`, an empty `actions`, and a card
    inside a quote, a list's item or a footnote; each at its line. `compose`
    turns the node into a `Card` block, its anchor its caption's slug, `card`
-   where it has none (not approved), counted as a heading's; the markdown
-   face writes the card back as its YAML block (not approved).
+   where it has none, counted as a heading's; the markdown
+   face writes the card back as its YAML block.
 6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what
    stands before it is shown, what stands after it stays folded until the
    reader opens it (owner, 2026-12-03). A second ellipsis in the quote ends
    the fold, and what stands after it is shown again, as a quote's
-   attribution is (not approved); without a second the fold runs to the
+   attribution is; without a second the fold runs to the
    quote's end. The load reads the paragraph, a block of the quote's own,
    into a fold's node, and refuses a third fold in a quote, a second with
    nothing between it and the first, a fold that is the quote's first
    block, where nothing is shown, and one that is its last, where nothing
-   is folded or shown after it; each at its line (not approved). An
+   is folded or shown after it; each at its line. An
    ellipsis paragraph anywhere else is words. `compose` turns the nodes
    into the quote's blocks before the fold, its folded blocks and its tail.
 7. A comparison of variants is a fenced block ` ```compare ` with one YAML
    mapping inside (owner, 2026-12-03): `alt`, and `caption`, as a widget's,
-   and `variants`, a list of two (not approved), each a `title`, one line, and a
+   and `variants`, a list of two, each a `title`, one line, and a
    `diagram`, written under `diagram: |`, a literal block, as a mermaid
-   block's body is (not approved), read by the same rules but for its
+   block's body is, read by the same rules but for its
    alt text and caption, which a variant's title and the comparison's `alt`
    stand for, so a variant's diagram holds participants and messages alone
-   (not approved) and a fault of it stands at the line the post writes it
+   and a fault of it stands at the line the post writes it
    on. The block is followed directly by the table it
    compares with, whose header holds one cell more than the variants, the
-   cells after the first reading as the variants' titles in order (not
-   approved); the table becomes the comparison's own, a child of its node.
+   cells after the first reading as the variants' titles in order; the
+   table becomes the comparison's own, a child of its node.
    The load refuses what a card's refuses of its keys, more or fewer than
    two variants, a variant with no title or no diagram, a diagram written
    otherwise than as a literal block, and a block with no such table after
    it; each at its line, the last at the fence. `compose` turns the node,
    its table within, into a `Compare` block, its anchor its caption's slug,
-   `compare` where it has none (not approved), counted as a heading's. It
+   `compare` where it has none, counted as a heading's. It
    lays the variants out on one grid where their participants have the same
    ids and names in the same order, so each stands at one column in every
-   variant, and each alone where they differ (not approved).
+   variant, and each alone where they differ.
 
 #### Front matter (Proposed)
 

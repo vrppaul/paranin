@@ -89,7 +89,7 @@ func (compareReading) Transform(tree *ast.Document, reader text.Reader, _ parser
 // readCompare reads a comparison's fenced block into its node at the block's place: a body that is a mapping of the
 // keys a comparison takes, none else.
 func readCompare(source []byte, fence *ast.FencedCodeBlock) *CompareNode {
-	props := &propsReading{block: compareWord, body: fencedBody(source, fence.Lines()), faults: nil}
+	props := newBlockReading(compareWord, fencedBody(source, fence.Lines()))
 	compare := Compare{Alt: "", Caption: "", Variants: []Variant{}}
 	if mapping, isMapping := props.mapping(); isMapping {
 		props.inspect(mapping)
@@ -102,7 +102,7 @@ func readCompare(source []byte, fence *ast.FencedCodeBlock) *CompareNode {
 }
 
 // compare is the comparison a body's mapping writes, each key held to its form.
-func (reading *propsReading) compare(props *yaml.Node) Compare {
+func (reading *blockReading) compare(props *yaml.Node) Compare {
 	return Compare{
 		Alt:      reading.altText(props),
 		Caption:  reading.optionalLine(props, captionKey),
@@ -111,7 +111,7 @@ func (reading *propsReading) compare(props *yaml.Node) Compare {
 }
 
 // variants are the ways a comparison compares, a list of at least two, in the order written.
-func (reading *propsReading) variants(props *yaml.Node) []Variant {
+func (reading *blockReading) variants(props *yaml.Node) []Variant {
 	variants := []Variant{}
 	list, written := valueOf(props, variantsKey)
 	switch {
@@ -131,7 +131,7 @@ func (reading *propsReading) variants(props *yaml.Node) []Variant {
 }
 
 // variant is a variant a list's item writes: a mapping of its title and its diagram.
-func (reading *propsReading) variant(item *yaml.Node) Variant {
+func (reading *blockReading) variant(item *yaml.Node) Variant {
 	if item.Kind != yaml.MappingNode {
 		reading.faults.add(item.Line, FaultMisshapen, blockMappingKeyProblem, reading.block, variantWord)
 		return Variant{Title: "", Diagram: emptyDiagram()}
@@ -143,7 +143,7 @@ func (reading *propsReading) variant(item *yaml.Node) Variant {
 // diagram is the sequence diagram a variant writes, as a mermaid block's body is, one literal block of YAML, so its
 // lines stay lines. Each fault of its reading stands at the line the post writes it on, counted from the line its
 // scalar opens on.
-func (reading *propsReading) diagram(variant *yaml.Node) Diagram {
+func (reading *blockReading) diagram(variant *yaml.Node) Diagram {
 	written, isWritten := valueOf(variant, diagramKey)
 	switch {
 	case !isWritten:

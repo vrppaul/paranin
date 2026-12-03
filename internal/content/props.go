@@ -34,7 +34,7 @@ const (
 
 // propsJSON is a widget's props as a JSON object, in their written order, every key but its alt text's and its
 // caption's, which the page draws round the widget; a value JSON holds none of is a fault at its line.
-func (reading *propsReading) propsJSON(props *yaml.Node) json.RawMessage {
+func (reading *blockReading) propsJSON(props *yaml.Node) json.RawMessage {
 	own := []*yaml.Node{}
 	for pair := range slices.Chunk(props.Content, keyAndValue) {
 		if key := pair[keyOffset].Value; key != altKey && key != captionKey {
@@ -46,7 +46,7 @@ func (reading *propsReading) propsJSON(props *yaml.Node) json.RawMessage {
 
 // valueJSON writes a value of a widget's props after what is written: a mapping as an object, a list as an array, a
 // scalar as the type YAML reads it as.
-func (reading *propsReading) valueJSON(written []byte, node *yaml.Node) []byte {
+func (reading *blockReading) valueJSON(written []byte, node *yaml.Node) []byte {
 	switch node.Kind {
 	case yaml.MappingNode:
 		written = reading.objectJSON(written, node.Content)
@@ -61,7 +61,7 @@ func (reading *propsReading) valueJSON(written []byte, node *yaml.Node) []byte {
 }
 
 // objectJSON writes a mapping's keys and values, each key before its value as its node holds them, as a JSON object.
-func (reading *propsReading) objectJSON(written []byte, keysAndValues []*yaml.Node) []byte {
+func (reading *blockReading) objectJSON(written []byte, keysAndValues []*yaml.Node) []byte {
 	written = append(written, objectStart)
 	for start := 0; start < len(keysAndValues); start += keyAndValue {
 		if start > 0 {
@@ -75,7 +75,7 @@ func (reading *propsReading) objectJSON(written []byte, keysAndValues []*yaml.No
 }
 
 // arrayJSON writes a list's items as a JSON array.
-func (reading *propsReading) arrayJSON(written []byte, items []*yaml.Node) []byte {
+func (reading *blockReading) arrayJSON(written []byte, items []*yaml.Node) []byte {
 	written = append(written, arrayStart)
 	for index, item := range items {
 		if index > 0 {
@@ -90,7 +90,7 @@ func (reading *propsReading) arrayJSON(written []byte, items []*yaml.Node) []byt
 // date as a string, a number, true or false, and null; or a fault at its line where the page would read no such value
 // exactly, a number of no end or a whole number past what JSON.parse holds (pastExactNumbers). The load refuses a
 // widget with a fault, so nothing stands in its place.
-func (reading *propsReading) scalarJSON(node *yaml.Node) []byte {
+func (reading *blockReading) scalarJSON(node *yaml.Node) []byte {
 	if node.Style == plainStyle && pastExactNumbers(node.Value) {
 		reading.faults.add(node.Line, FaultInexactNumber, widgetValueProblem, node.Value)
 		return nil

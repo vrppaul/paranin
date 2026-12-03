@@ -154,7 +154,7 @@ func (cardReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Co
 // readCard reads a card's fenced block into its node at the block's place: a body that is a mapping of the keys a card
 // takes, none else.
 func readCard(source []byte, fence *ast.FencedCodeBlock) *CardNode {
-	props := &propsReading{block: cardWord, body: fencedBody(source, fence.Lines()), faults: nil}
+	props := newBlockReading(cardWord, fencedBody(source, fence.Lines()))
 	card := Card{
 		Domain: "", Signature: "", Item: "", Amount: "", Payee: "", Note: "", Tick: "", Ticked: false,
 		Actions: []CardAction{}, Outcome: nil, Alt: "", Caption: "",
@@ -170,7 +170,7 @@ func readCard(source []byte, fence *ast.FencedCodeBlock) *CardNode {
 }
 
 // card is the card a body's mapping writes, each key held to its form; a card shows its actions or its outcome.
-func (reading *propsReading) card(props *yaml.Node) Card {
+func (reading *blockReading) card(props *yaml.Node) Card {
 	card := Card{
 		Domain:    reading.requiredLine(props, domainKey, fenceOffset),
 		Signature: requiredChoiceOf(reading, props, signatureKey, signatureStates(), fenceOffset),
@@ -192,7 +192,7 @@ func (reading *propsReading) card(props *yaml.Node) Card {
 }
 
 // ticked is whether a card's checkbox is ticked: true or false, written beside the checkbox's words alone.
-func (reading *propsReading) ticked(props *yaml.Node) bool {
+func (reading *blockReading) ticked(props *yaml.Node) bool {
 	value, written := valueOf(props, tickedKey)
 	if !written {
 		return false
@@ -211,7 +211,7 @@ func (reading *propsReading) ticked(props *yaml.Node) bool {
 }
 
 // actions are the buttons a card offers, a list of the choices cardActions names, each once, in the order written.
-func (reading *propsReading) actions(props *yaml.Node) []CardAction {
+func (reading *blockReading) actions(props *yaml.Node) []CardAction {
 	actions := []CardAction{}
 	list, written := valueOf(props, actionsKey)
 	if !written {
@@ -236,7 +236,7 @@ func (reading *propsReading) actions(props *yaml.Node) []CardAction {
 
 // outcome is what a card shows in place of its actions: a mapping of its kind and its time; nil where the card writes
 // none.
-func (reading *propsReading) outcome(props *yaml.Node) *CardOutcome {
+func (reading *blockReading) outcome(props *yaml.Node) *CardOutcome {
 	value, written := valueOf(props, outcomeKey)
 	if !written {
 		return nil

@@ -163,6 +163,12 @@ func (reading *blockReading) diagram(variant *yaml.Node) Diagram {
 	return sequence.diagram
 }
 
+// Table is the table a comparison compares by, the one child of its node; nil where its reading found none.
+func (node *CompareNode) Table() *extensionast.Table {
+	table, _ := node.FirstChild().(*extensionast.Table)
+	return table
+}
+
 // takeTable makes the table that follows a comparison its own, a child of its node, where it reads as the table of its
 // variants; where none does, the comparison has no table to stand over, a fault at its fence.
 func (node *CompareNode) takeTable(markdown Markdown) {

@@ -3,8 +3,6 @@ package compose
 import (
 	"slices"
 
-	extensionast "github.com/yuin/goldmark/extension/ast"
-
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 )
@@ -14,11 +12,9 @@ import (
 // heading, widget or block took it.
 func (reader bodyReader) compare(node *content.CompareNode) document.Compare {
 	compare := node.Compare
-	// the load gives a comparison the one table it compares by, as its first child
-	table, _ := node.FirstChild().(*extensionast.Table)
 	variants, width := laidVariants(compare.Variants)
 	return document.Compare{
-		Alt: compare.Alt, Caption: compare.Caption, Variants: variants, Table: reader.table(table), Width: width,
+		Alt: compare.Alt, Caption: compare.Caption, Variants: variants, Table: reader.table(node.Table()), Width: width,
 		Live: reader.anchorFor(compare.Caption, compareAnchor),
 	}
 }

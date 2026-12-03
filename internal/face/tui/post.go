@@ -361,8 +361,7 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 		}
 		return layout.diagram(typed, column)
 	case document.Card:
-		// the TUI draws a card in a later step: it stands in as a picture does until then
-		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
+		return layout.card(typed, column)
 	case document.Compare:
 		// the TUI draws a comparison's diagrams in a later step: its alt text, its table and its caption stand in until then
 		return slices.Concat(layout.standIn(typed.Live, typed.Alt, column), layout.articleTable(typed.Table, column), layout.fill(textWords(typed.Caption, kindMuted), column))

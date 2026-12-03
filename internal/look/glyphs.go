@@ -9,7 +9,8 @@ package look
 // marks of the line that folds a role's description, where a point has its dash (DESIGN.md, Position): while the
 // description is shut, and while it stands open; and the marks of the form, as a program in a terminal asks (DESIGN.md,
 // Form): before a question asked, before the line its answer is typed on, and of a question skipped where a letter
-// lists its lines
+// lists its lines; and a card's marks (DESIGN.md, The TUI): the failure beside a signature that does not match or a
+// payment declined, the brackets of a checkbox and the mark in them once it is ticked
 const (
 	DoneMark         = "✓"
 	PointMark        = "-"
@@ -24,6 +25,10 @@ const (
 	AskedMark        = "?"
 	TypedMark        = "›"
 	SkippedMark      = "–"
+	FailedMark       = "✗"
+	TickBoxOpens     = "["
+	TickBoxCloses    = "]"
+	TickedMark       = "x"
 )
 
 // The box marks a diagram is drawn in on a terminal and in the manual (DESIGN.md, The TUI): a participant's box, its

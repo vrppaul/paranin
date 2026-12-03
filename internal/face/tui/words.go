@@ -107,6 +107,10 @@ const (
 	kindFilterStrong
 	// kindFilteredOut is a role a view of the experience leaves out, every word of it
 	kindFilteredOut
+	// kindDiagramAccent is a diagram's marks the eye goes to: the box of the participant that is ours and a message's
+	// arrow new in its picture; and kindDiagramNewLabel a new message's label, small text in the accent's colour
+	kindDiagramAccent
+	kindDiagramNewLabel
 	// kindCodeKeyword to kindCodeDeleted are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword

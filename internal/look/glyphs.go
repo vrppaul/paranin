@@ -25,3 +25,21 @@ const (
 	TypedMark        = "›"
 	SkippedMark      = "–"
 )
+
+// The box marks a diagram is drawn in on a terminal and in the manual (DESIGN.md, The TUI): a participant's box, its
+// corners, its edges across and down and the tee its lifeline leaves its bottom by; a lifeline; and a message's
+// arrow, its line, the tees it leaves its sender's lifeline by going right and going left, and its heads, a loop to
+// itself turning back by the box's right corners
+const (
+	BoxTopLeft       = "┌"
+	BoxTopRight      = "┐"
+	BoxBottomLeft    = "└"
+	BoxBottomRight   = "┘"
+	BoxAcross        = "─"
+	BoxDown          = "│"
+	BoxLifelineTee   = "┬"
+	ArrowLeavesRight = "├"
+	ArrowLeavesLeft  = "┤"
+	ArrowHeadRight   = "▶"
+	ArrowHeadLeft    = "◀"
+)

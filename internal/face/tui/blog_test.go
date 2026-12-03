@@ -889,6 +889,100 @@ func TestAWidgetHoldsItsNameAltTextAddressAndCaption(test *testing.T) {
 	}
 }
 
+// A diagram is drawn in its box marks, a participant's name on the screen, where it fits the room the page gives it:
+// the text's column, and the sources' too where they stand beside the text; where it is wider, since a wrapped picture
+// is no picture, its alt text stands in for it.
+func TestADiagramIsDrawnWhereItsRoomHoldsTheDiagram(test *testing.T) {
+	cases := []struct {
+		name   string
+		screen int
+		width  int
+		shown  string
+	}{
+		{name: "a diagram that fits the text's column", screen: commonWidth, width: handDiagramWidth, shown: "Reader"},
+		{name: "a wider one beside room for the sources", screen: sourcedWidth, width: textMeasure + 1, shown: "Reader"},
+		{name: "a wider one where the sources stand at the end", screen: commonWidth, width: textMeasure + 1, shown: "The reader asks"},
+		{name: "one wider than the sources' room too", screen: sourcedWidth, width: sourcesFrom, shown: "The reader asks"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			read := readRows(aboveTheFooter(screenOf(test, handPost(test, testCase.screen, tallHeight, handDiagram(testCase.width)))))
+			if !strings.Contains(read, testCase.shown) {
+				test.Errorf("the post =\n%s\nwant %q on it", read, testCase.shown)
+			}
+		})
+	}
+}
+
+// A diagram that reaches into the sources' column starts below the last row the notes beside the text above it take,
+// so the notes hanging beside the paragraph above end before the drawing begins: above the row over the boxes' names.
+func TestNotesBesideTheTextEndAboveAWideDiagram(test *testing.T) {
+	cases := []struct {
+		name  string
+		notes int
+	}{
+		{name: "one note", notes: 1},
+		{name: "several notes", notes: 3},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			rows := strings.Split(aboveTheFooter(screenOf(test, handPost(test, sourcedWidth, tallHeight, citing(testCase.notes), handDiagram(textMeasure+1)))), lineEnd)
+			notesEnd := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, lastNoteWord) })
+			names := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, "Reader") })
+			if notesEnd < 0 || names < 0 || notesEnd >= names-1 {
+				test.Errorf("the post =\n%s\nwant the notes' last row, %d, above the row over the boxes' names, %d", strings.Join(rows, lineEnd), notesEnd, names)
+			}
+		})
+	}
+}
+
+// A heading after a diagram moved down clear of the notes above it is still gone to at its own line.
+func TestAHeadingAfterAMovedDiagramIsGoneToAtItsLine(test *testing.T) {
+	// words enough under the heading for the page to scroll it to its top
+	words := slices.Repeat([]document.Block{document.Paragraph{Spans: textOf("Words.")}}, commonHeight)
+	after := document.Section{Title: textOf("After the picture"), Name: "after-the-picture", Blocks: words}
+	post := handPost(test, sourcedWidth, commonHeight, citing(1), handDiagram(textMeasure+1), after)
+	if top := firstRowOf(screenOf(test, commanded(test, post, after.Name))); !strings.Contains(top, "After the picture") {
+		test.Errorf("after :%s the first row = %q, want the heading on it", after.Name, top)
+	}
+}
+
+// How many times a note says its words, to run on past the paragraph that cites it; and the word the last note ends
+// in
+const (
+	noteRepeats  = 8
+	lastNoteWord = "zebra"
+)
+
+// citing is a paragraph citing notes, each long enough to run on past it, the last ending in its own word.
+func citing(notes int) document.Paragraph {
+	source := strings.Repeat("a long source that runs on ", noteRepeats)
+	spans := []document.Span{document.Text{Text: "Cited."}}
+	for number := 1; number < notes; number++ {
+		spans = append(spans, document.Note{Number: number, Spans: textOf(source)})
+	}
+	spans = append(spans, document.Note{Number: notes, Spans: textOf(source + lastNoteWord)})
+	return document.Paragraph{Spans: spans}
+}
+
+// The cells a hand-made diagram's layout takes across, two participants and one message
+const handDiagramWidth = 19
+
+// handDiagram is a diagram laid out by hand, as compose lays one out: two participants and a message between them,
+// at a width given, which says whether it fits a column.
+func handDiagram(width int) document.Diagram {
+	return document.Diagram{
+		Alt: "The reader asks the page", Caption: "",
+		Participants: []document.Participant{
+			{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8},
+			{ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
+		},
+		Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
+		Width:    width,
+		Live:     document.Anchor{Page: document.PostPage("reading-slowly"), Name: "diagram"},
+	}
+}
+
 // An item of a list that opens with a block, a picture, code, a quote, a table or a list, keeps that block.
 func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	picture := document.Figure{Picture: document.File{Page: document.PostPage("reading-slowly"), Name: "shelf.svg"}, Alt: "A shelf", Caption: "", Width: 1, Height: 1}

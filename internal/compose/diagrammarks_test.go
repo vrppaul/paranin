@@ -1,0 +1,118 @@
+package compose
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/vrppaul/paranin/internal/look"
+)
+
+// The rows of marks the participants' boxes take, which the first message's rows follow
+const boxMarkRows = 3
+
+// A message to itself takes three rows of marks, its label and its loop out and back, where another takes two.
+func TestAMessageToItselfTakesThreeRows(test *testing.T) {
+	across := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>B: there\n"))
+	itself := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>A: here\n"))
+	if len(itself)-len(across) != 1 {
+		test.Errorf("a message to itself takes %d rows and one across %d, want one more", len(itself), len(across))
+	}
+}
+
+// An arrow ends in its head at the receiver's lifeline, pointing its way, and leaves the sender's from its lifeline.
+func TestAnArrowEndsInItsHeadAtTheReceiver(test *testing.T) {
+	cases := []struct {
+		name     string
+		message  string
+		sender   int
+		receiver int
+		head     string
+	}{
+		{name: "rightward", message: "A->>B: there", sender: 0, receiver: 1, head: look.ArrowHeadRight},
+		{name: "leftward", message: "B->>A: back", sender: 1, receiver: 0, head: look.ArrowHeadLeft},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			diagram := laidDiagram(test, "participant A\nparticipant B\n"+testCase.message+"\n")
+			arrowRow := DiagramMarks(diagram)[boxMarkRows+1]
+			head, tail := arrowRow[diagram.Participants[testCase.receiver].Column], arrowRow[diagram.Participants[testCase.sender].Column]
+			if head.Glyph != testCase.head || head.Kind != MarkArrow || tail.Kind != MarkArrow {
+				test.Errorf("the arrow of %q holds %q at the receiver and %v at the sender, want its head %q and the arrow's kind at both",
+					testCase.message, head.Glyph, tail.Kind, testCase.head)
+			}
+		})
+	}
+}
+
+// A label stands from the cell its layout gives it, each letter as a terminal draws it, accents and all, a cell of its
+// kind, a wide one taking two, the second covered, an emoji of several joined one wide letter.
+func TestALabelStandsAtItsColumn(test *testing.T) {
+	const (
+		accented = "é"
+		joined   = "👨‍👩‍👧"
+	)
+	cases := []struct {
+		name  string
+		label string
+		want  []DiagramMark
+	}{
+		{name: "a wide letter", label: "日x", want: []DiagramMark{
+			{Glyph: "日", Kind: MarkLabel, New: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+		}},
+		{name: "a letter with a combining accent", label: accented + "x", want: []DiagramMark{
+			{Glyph: accented, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+		}},
+		{name: "an emoji of several joined", label: joined + "x", want: []DiagramMark{
+			{Glyph: joined, Kind: MarkLabel, New: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+		}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			diagram := laidDiagram(test, "participant A\nparticipant B\nA->>B: "+testCase.label+"\n")
+			labelRow, start := DiagramMarks(diagram)[boxMarkRows], diagram.Messages[0].LabelColumn
+			got := labelRow[start : start+len(testCase.want)]
+			if !slices.Equal(got, testCase.want) {
+				test.Errorf("the label %q stands as %+v, want %+v", testCase.label, got, testCase.want)
+			}
+		})
+	}
+}
+
+// A label at the diagram's right edge stays within its row, as wide as its layout counted it: one of emoji each of
+// several joined, and one ending in a letter that takes no cell.
+func TestALabelAtTheRightEdgeStaysWithinItsRow(test *testing.T) {
+	cases := []struct {
+		name  string
+		label string
+	}{
+		{name: "emoji of several joined", label: "👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧"},
+		{name: "a letter that takes no cell last", label: "ends​"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			diagram := laidDiagram(test, "participant A\nA->>A: "+testCase.label+"\n")
+			for index, row := range DiagramMarks(diagram) {
+				var drawn strings.Builder
+				for _, mark := range row {
+					drawn.WriteString(mark.Glyph)
+				}
+				if cells := look.CellsOf(drawn.String()); cells != diagram.Width {
+					test.Errorf("row %d, %q, takes %d cells on a terminal, want the diagram's %d", index, drawn.String(), cells, diagram.Width)
+				}
+			}
+		})
+	}
+}
+
+// A message new in its picture marks its label and its arrow new; the box of the participant that is ours marks its
+// marks ours.
+func TestNewAndOursReachTheirMarks(test *testing.T) {
+	diagram := laidDiagram(test, "%% ours\nparticipant A\nparticipant B\n%% new\nA->>B: there\n")
+	rows := DiagramMarks(diagram)
+	box := rows[0][diagram.Participants[0].Column]
+	label, arrow := rows[boxMarkRows][diagram.Messages[0].LabelColumn], rows[boxMarkRows+1][diagram.Participants[1].Column]
+	if !box.Ours || !label.New || !arrow.New {
+		test.Errorf("the box's top is ours: %t, the label new: %t, the arrow new: %t, want all three", box.Ours, label.New, arrow.New)
+	}
+}

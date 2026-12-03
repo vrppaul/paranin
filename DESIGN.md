@@ -1000,8 +1000,20 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   wide, one under the other narrower, the next first.
 - A picture, which a cell cannot hold, is a line each: its alt text in `text`, its address in `faint`, both links to
   the picture, and its caption in `muted`, as the page sets it.
-- A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one. A
-  diagram is drawn in box marks, as mermaid-ascii draws a flowchart, in `muted`.
+- A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
+- A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
+  participant a box of three rows, `┌─┐`, `│name│`, `└─┬─┘`, its lifeline `│` leaving its bottom and running to the
+  foot; each message two rows, its label on the first, its arrow on the second from the sender's lifeline to the
+  receiver's, `├───▶` or `◀───┤`, over the lifelines it crosses; a message to itself three rows, its label, then `├──┐`
+  out and `◀──┘` back. A name bold in `text`, a label in `text`; no frame, no bar, the caption under it `muted` as a
+  picture's. A message new in its picture, its arrow in `accent` and its label in `accent_text`, and the box of the
+  participant that is ours in `accent`, each underlined too with sixteen colours or none (not approved). A diagram wider than
+  the text's column takes the room the page gives it, from the text's left edge to the sources' right edge where they
+  stand beside the text, starting a blank row below the last row a source beside the text above takes, the sources'
+  column empty beside its own rows; the text's column alone where the sources stand at the text's end. One wider than
+  that room stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is
+  no picture (not approved). The manual writes the same rows as text, in its page's width, and stands in on the same
+  rule.
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).
 - The key `s` switches the session, `[paran.in]` and `[blog]`, showing the other as the reader left it, as a click on

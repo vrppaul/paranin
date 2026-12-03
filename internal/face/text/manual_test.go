@@ -39,6 +39,43 @@ func TestATabInCodeReachesNoTerminal(test *testing.T) {
 	}
 }
 
+// A diagram is written in its box marks, a participant's name and a message's label among them, where it fits the
+// manual's page; where it is wider, since a wrapped picture is no picture, its alt text and the address of the post's
+// page stand in for it.
+func TestADiagramIsWrittenWhereThePageHoldsTheDiagram(test *testing.T) {
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	cases := []struct {
+		name  string
+		width int
+		shown []string
+	}{
+		{name: "a diagram that fits", width: manualDiagramWidth, shown: []string{"Reader", "a note"}},
+		{name: "a diagram wider than the page", width: pageWidth + 1, shown: []string{"The reader asks", "https://example.test/blog/reading-slowly#diagram"}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			diagram := document.Diagram{
+				Alt: "The reader asks the page", Caption: "",
+				Participants: []document.Participant{
+					{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8}, {ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
+				},
+				Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
+				Width:    testCase.width, Live: document.Anchor{Page: post, Name: "diagram"},
+			}
+			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{diagram}}
+			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			for _, shown := range testCase.shown {
+				if !strings.Contains(got, shown) {
+					test.Errorf("Manual = %q, want %q in it", got, shown)
+				}
+			}
+		})
+	}
+}
+
+// The cells a hand-made diagram's layout takes across, two participants and one message
+const manualDiagramWidth = 19
+
 // outsideLink is a link of the words to an address outside the site.
 func outsideLink(words, address string) document.Link {
 	return document.Link{Target: document.Address{URL: address}, Spans: []document.Span{document.Text{Text: words}}}

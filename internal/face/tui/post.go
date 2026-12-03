@@ -133,13 +133,17 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
 	head := slices.Concat(headed.postHead(post.Head, kind, shape), make([]line, partRows))
-	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}}
+	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
+	if shape.sourcesBeside() {
+		body.drawingRoom += sourcesGap + look.Aside
+	}
 	lines := slices.Concat(head, shiftedLines(body.body(post.Blocks, len(head)), shape.articleStart()))
 	notes := document.NotesOf(post.Blocks)
 	if shape.sourcesBeside() {
 		sourced := layout
 		sourced.width = look.Aside
-		lines = besideLines(lines, shape.sourcesStart(), sourced.sourcesBeside(lines, len(head), notes))
+		moved, beside := sourced.sourcesBeside(lines, len(head), notes, body.reaching, body.headings)
+		lines = besideLines(moved, shape.sourcesStart(), beside)
 	} else {
 		lines = stacked(lines, numbered.sources(notes))
 	}
@@ -262,6 +266,18 @@ type article struct {
 	layout     layout
 	paragraphs int
 	headings   map[string]int
+	// drawingRoom is how many cells a drawing may take from the text's column: the text's, and the sources' and the
+	// gap before them where they stand beside the text, as the page gives a diagram
+	drawingRoom int
+	// reaching are the rows of the drawings laid out so far that reach past the text's column, which no source stands
+	// beside
+	reaching []rowSpan
+}
+
+// rowSpan is a run of a post's lines: the line it starts at, and how many it takes.
+type rowSpan struct {
+	start int
+	rows  int
 }
 
 // body lays out the blocks of a post's body or of a section in the text's column, starting at a line of the post, a
@@ -272,7 +288,11 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 	for _, block := range blocks {
 		section, isSection := block.(document.Section)
 		if !isSection {
-			lines = stacked(lines, writing.block(block, textColumn, true))
+			laid := writing.block(block, textColumn, true)
+			if diagram, isDiagram := block.(document.Diagram); isDiagram && writing.reachesPastText(diagram) {
+				writing.reaching = append(writing.reaching, rowSpan{start: stackedFrom(from, lines), rows: len(laid)})
+			}
+			lines = stacked(lines, laid)
 			continue
 		}
 		start := stackedFrom(from, lines)
@@ -281,6 +301,12 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 		lines = stacked(lines, stacked(heading, writing.body(section.Blocks, stackedFrom(start, heading))))
 	}
 	return lines
+}
+
+// reachesPastText is whether a diagram is drawn wider than the text's column, into the sources' room: wider than the
+// text, within the room it may take.
+func (writing *article) reachesPastText(diagram document.Diagram) bool {
+	return diagram.Width > writing.layout.width-textColumn && diagram.Width <= writing.drawingRoom
 }
 
 // stackedFrom is the line of the post that lines stacked under others, which start at a line, start at.
@@ -329,8 +355,11 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 	case document.Widget:
 		return layout.widget(typed, column)
 	case document.Diagram:
-		// a terminal draws no diagram yet: its alt text stands in, leading to the post's page, as a picture's does
-		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
+		if typed.Width > writing.drawingRoom {
+			// a wrapped picture is no picture: a diagram wider than its room stands in as a picture does
+			return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
+		}
+		return layout.diagram(typed, column)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
@@ -379,7 +408,7 @@ func (writing *article) list(list document.List, column int) []line {
 // a picture's alt text, a code frame's top, a quote's or a table's first line, or a list's first mark; the lines after
 // it standing in at the column; the mark alone where it holds no block.
 func (writing *article) item(item document.Item, lead line, column int) []line {
-	inside := article{layout: writing.layout, paragraphs: 0, headings: nil}
+	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column, reaching: nil}
 	inside.layout.width = writing.layout.width - column
 	laid := []line{}
 	for _, block := range item.Blocks {
@@ -397,7 +426,7 @@ func (writing *article) item(item document.Item, lead line, column int) []line {
 
 // quote lays out a quote from a column: its blocks, none numbered, each line after a bar as the page draws it.
 func (writing *article) quote(quote document.Quote, column int) []line {
-	inside := article{layout: writing.layout, paragraphs: 0, headings: nil}
+	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column - quoteRoom, reaching: nil}
 	inside.layout.width = writing.layout.width - column - quoteRoom
 	bar := line{gapRun(column), plainRun(quoteBar, kindQuoteBar), gapRun(quoteRoom - textWidth(quoteBar))}
 	lines := []line{}
@@ -414,10 +443,65 @@ func (layout layout) pause(column int) []line {
 	return slices.Concat(make([]line, pauseAir), []line{stars}, make([]line, pauseAir))
 }
 
-// captionedStandIn lays out a picture, or a diagram, from a column as a terminal, which draws neither, shows it
-// (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page sets it.
+// captionedStandIn lays out a picture, or a diagram too wide to draw, from a column as a terminal, which draws neither,
+// shows it (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page sets it.
 func (layout layout) captionedStandIn(target document.Target, alt, caption string, column int) []line {
 	return append(layout.standIn(target, alt, column), layout.fill(textWords(caption, kindMuted), column)...)
+}
+
+// diagram lays out a diagram from a column in box marks (DESIGN.md, The TUI), each row of its marks a line, each run of
+// marks of one kind a run of the kind the paint colours it by; its caption under it, muted, as a picture's.
+func (layout layout) diagram(diagram document.Diagram, column int) []line {
+	lines := []line{}
+	for _, row := range compose.DiagramMarks(diagram) {
+		lines = append(lines, append(line{gapRun(column)}, diagramRuns(row)...))
+	}
+	return append(lines, layout.fill(textWords(diagram.Caption, kindMuted), column)...)
+}
+
+// diagramRuns are a row of a diagram's marks as runs, the marks of one kind joined into one; a cell a wide glyph covers
+// holds no glyph, since the glyph takes it.
+func diagramRuns(row compose.DiagramMarkRow) line {
+	runs := line{}
+	for _, mark := range row {
+		shown := diagramKindOf(mark)
+		if last := len(runs) - 1; last >= 0 && runs[last].kind == shown {
+			runs[last].text += mark.Glyph
+			continue
+		}
+		runs = append(runs, plainRun(mark.Glyph, shown))
+	}
+	return runs
+}
+
+// diagramKindOf is the kind a diagram's mark is painted as: its marks muted, those of the box that is ours and of a new
+// message's arrow in the accent; a name bold, a label in the text's colour, a new one's in the accent.
+func diagramKindOf(mark compose.DiagramMark) kind {
+	switch mark.Kind {
+	case compose.MarkBox:
+		return accentWhere(mark.Ours)
+	case compose.MarkArrow:
+		return accentWhere(mark.New)
+	case compose.MarkName:
+		return kindStrong
+	case compose.MarkLabel:
+		if mark.New {
+			return kindDiagramNewLabel
+		}
+		return kindText
+	case compose.MarkLifeline:
+		return kindMuted
+	case compose.MarkBlank:
+	}
+	return kindText
+}
+
+// accentWhere is the kind of a diagram's mark: in the accent where it is marked out, muted where it is not.
+func accentWhere(markedOut bool) kind {
+	if markedOut {
+		return kindDiagramAccent
+	}
+	return kindMuted
 }
 
 // widget lays out a widget from a column as a terminal, which runs none, shows it (DESIGN.md, The TUI): in a muted
@@ -604,18 +688,44 @@ func (layout layout) sources(notes []document.Note) []line {
 	return lines
 }
 
-// sourcesBeside are the lines a post's sources stand in beside its lines, from a line on (DESIGN.md, Article): each
-// note at the line that first cites it, or a row under the note before where that one runs on past it; none beside
-// any other line.
-func (layout layout) sourcesBeside(lines []line, from int, notes []document.Note) []line {
-	cited := citedLines(lines)
-	beside, free := []line{}, from
+// sourcesBeside lays out a post's sources beside its lines, from a line on (DESIGN.md, Article): each note at the line
+// that first cites it, or a row under the note before where that one runs on past it; none beside any other line, nor
+// beside a drawing that reaches into their column, which starts a row clear of the last note above it, the lines
+// after it and the headings among them moving down as far. It is the lines so moved, and the sources' lines.
+func (layout layout) sourcesBeside(lines []line, from int, notes []document.Note, drawings []rowSpan, headings map[string]int) ([]line, []line) {
+	beside, free, waiting, cited := []line{}, from, drawings, citedLines(lines)
 	for _, note := range notes {
+		for len(waiting) > 0 && waiting[0].start <= cited[note.Number] {
+			lines, waiting, free = clearOfSources(lines, waiting, len(beside), free, headings)
+			cited = citedLines(lines)
+		}
 		at := max(cited[note.Number], free)
 		beside = slices.Concat(beside, make([]line, at-len(beside)), layout.noteLines(note))
 		free = len(beside) + blockGap
 	}
-	return beside
+	for len(waiting) > 0 {
+		lines, waiting, free = clearOfSources(lines, waiting, len(beside), free, headings)
+	}
+	return lines, beside
+}
+
+// clearOfSources moves the first of the drawings waiting down to start a row clear of the sources laid beside the
+// lines above it, which end at a line, moving the lines after it and the headings among them as far; it is the lines
+// so moved, the drawings still waiting, moved as far, and the line the next source may start at, past the drawing.
+func clearOfSources(lines []line, waiting []rowSpan, sourcesEnd, free int, headings map[string]int) ([]line, []rowSpan, int) {
+	drawing := waiting[0]
+	moved := max(sourcesEnd+blockGap-drawing.start, 0)
+	lines = slices.Insert(lines, drawing.start, make([]line, moved)...)
+	for name, start := range headings {
+		if start >= drawing.start {
+			headings[name] = start + moved
+		}
+	}
+	rest := make([]rowSpan, 0, len(waiting)-1)
+	for _, later := range waiting[1:] {
+		rest = append(rest, rowSpan{start: later.start + moved, rows: later.rows})
+	}
+	return lines, rest, max(free, drawing.start+moved+drawing.rows+blockGap)
 }
 
 // citedLines are the line among lines that first cites each note, by the note's number.

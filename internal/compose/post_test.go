@@ -665,7 +665,7 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 		{kind: extensionast.KindFootnote, body: "Cited.[^a]\n\n[^a]: A note.", pictures: nil, phrase: "A note."},
 		{kind: extensionast.KindFootnoteLink, body: "Cited.[^a]\n\n[^a]: A note.", pictures: nil, phrase: "A note."},
 		{kind: content.KindWidget, body: "```widget PageCache\nalt: A page read twice.\n```", pictures: nil, phrase: "A page read twice."},
-		{kind: content.KindDiagram, body: "```mermaid\nsequenceDiagram\naccDescr: Two talk.\nA->>B: hi\n```", pictures: nil, phrase: "Two talk."},
+		{kind: content.KindDiagram, body: "```mermaid\nsequenceDiagram\naccTitle: Talking\naccDescr: Two talk.\nA->>B: hi\n```", pictures: nil, phrase: "Talking"},
 	}
 	kinds := []ast.NodeKind{}
 	for _, testCase := range cases {

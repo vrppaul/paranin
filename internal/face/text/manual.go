@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
@@ -320,8 +321,11 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		// The post's page runs the live widget.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Diagram:
-		// The manual draws no diagram yet: its alt text stands in, leading to the post's page, as a widget's does.
-		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+		// A wrapped picture is no picture: a diagram wider than the page stands in as a widget does.
+		if typed.Width > pageWidth-indent {
+			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+		}
+		return append(diagramLines(indent, typed), paragraph(indent, 0, fieldWords(typed.Caption))...)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:
@@ -747,6 +751,20 @@ func codeLines(indent int, code string) []string {
 	lines := []string{}
 	for line := range strings.SplitSeq(code, lineEnd) {
 		lines = append(lines, strings.Repeat(space, indent)+expandedTabs(line))
+	}
+	return lines
+}
+
+// diagramLines writes a diagram in its box marks, a line of plain text for each row, from an indent, as code is: each
+// cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
+func diagramLines(indent int, diagram document.Diagram) []string {
+	lines := []string{}
+	for _, row := range compose.DiagramMarks(diagram) {
+		var builder strings.Builder
+		for _, mark := range row {
+			builder.WriteString(mark.Glyph)
+		}
+		lines = append(lines, strings.TrimRight(strings.Repeat(space, indent)+builder.String(), space))
 	}
 	return lines
 }

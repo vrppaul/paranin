@@ -84,9 +84,9 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 		// a widget's name and its link are each face's to write, as a figure's address is
 		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
 	case Diagram:
-		// a diagram's participants and messages are the faces' to draw, each in its own way, as a widget's island is the
-		// page's to run
-		return textPhrase(textPhrase(phrases, typed.Alt), typed.Caption)
+		// a face that draws a diagram writes its names and labels, and one that draws none, a feed's or where it is too
+		// wide, its alt text in their place, so neither is every face's; its caption is
+		return textPhrase(phrases, typed.Caption)
 	case Facts:
 		return factPhrases(phrases, typed.List)
 	case Experience:

@@ -2,7 +2,8 @@
 
 package look
 
-// The lengths a terminal lays out by as well as the page, in cells, in the order design/tokens.yaml lists them.
+// The lengths a terminal lays out by, in cells, in the order design/tokens.yaml lists them: those the page lays out by
+// as well, then a drawing's cells, which the Go faces lay out a drawing on the cell grid by and no stylesheet does.
 const (
 	// Cell2 is two cells, either side of a regular control, and between the parts of the foot line
 	Cell2 = 2
@@ -18,4 +19,16 @@ const (
 	Rail = 22
 	// TabStop is how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight
 	TabStop = 4
+	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram
+	DiagramBoxPadding = 1
+	// DiagramMargin is the air between a diagram's edge and its outermost box or label
+	DiagramMargin = 1
+	// DiagramBoxAir is the air between two neighbouring boxes of a diagram
+	DiagramBoxAir = 2
+	// DiagramLabelOffset is where a message's label starts in a diagram, right of the lesser lifeline of its two participants
+	DiagramLabelOffset = 2
+	// DiagramLabelAir is the air a message's label leaves in a diagram before the next lifeline
+	DiagramLabelAir = 2
+	// DiagramSelfRoom is how far past its label's start a message to itself loops out of its lifeline in a diagram, where its loop turns back
+	DiagramSelfRoom = 4
 )

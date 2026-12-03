@@ -1,7 +1,6 @@
 package compose
 
 import (
-	"cmp"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -213,23 +212,6 @@ func (reader bodyReader) figure(picture *ast.Image) document.Figure {
 func (reader bodyReader) widget(widget content.Widget) document.Widget {
 	live := document.Anchor{Page: reader.page, Name: reader.anchors.given(widget.Name)}
 	return document.Widget{Name: widget.Name, Alt: widget.Alt, Caption: widget.Caption, Props: widget.Props, Live: live}
-}
-
-// diagram is a diagram of the body, and the post's page at its anchor: its caption's slug, as a heading's title's, or
-// the word for a diagram where it has none, counted where an earlier heading, widget or diagram took it.
-func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
-	participants := make([]document.Participant, 0, len(diagram.Participants))
-	for _, participant := range diagram.Participants {
-		participants = append(participants, document.Participant(participant))
-	}
-	messages := make([]document.Message, 0, len(diagram.Messages))
-	for _, message := range diagram.Messages {
-		messages = append(messages, document.Message(message))
-	}
-	return document.Diagram{
-		Alt: diagram.Alt, Caption: diagram.Caption, Participants: participants, Messages: messages,
-		Live: document.Anchor{Page: reader.page, Name: reader.anchors.given(cmp.Or(document.SlugOf(diagram.Caption), diagramAnchor))},
-	}
 }
 
 // list is a list of the body, its items each holding blocks, numbered from its start where it is in order, tight as the

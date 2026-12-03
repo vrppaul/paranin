@@ -8,7 +8,7 @@
 // web/src/tokens, and from design/letters.yaml fonts.go, the block fonts the author's name and the titles are drawn
 // in. Written by hand: letters.go draws those fonts, as rows for the TUI and as shapes the page and the cards lay out;
 // glyphs.go holds the terminal's glyphs both faces draw; neovim.go the words Neovim answers a file it cannot find
-// with; this file the types the palette fills.
+// with; measure.go how many cells a text takes; this file the types the palette fills.
 package look
 
 import (

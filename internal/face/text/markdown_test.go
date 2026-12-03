@@ -272,17 +272,19 @@ const (
 func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T) {
 	diagram := document.Diagram{
 		Alt: "The agent asks the wrapper, which asks Mira.", Caption: "Asking",
+		// markdown writes no layout, so the diagram written lays out none
 		Participants: []document.Participant{
-			{ID: "Wrapper", Name: "Our wrapper", Ours: true},
-			{ID: "Agent", Name: "Agent", Ours: false},
-			{ID: "Мира Ли", Name: "Мира Ли", Ours: false},
+			{ID: "Wrapper", Name: "Our wrapper", Ours: true, Column: 0, Box: 0},
+			{ID: "Agent", Name: "Agent", Ours: false, Column: 0, Box: 0},
+			{ID: "Мира Ли", Name: "Мира Ли", Ours: false, Column: 0, Box: 0},
 		},
 		Messages: []document.Message{
-			{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
-			{From: "Wrapper", To: "Wrapper", Label: "", New: true},
-			{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true},
+			{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, LabelColumn: 0},
+			{From: "Wrapper", To: "Wrapper", Label: "", New: true, LabelColumn: 0},
+			{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true, LabelColumn: 0},
 		},
-		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
+		Width: 0,
+		Live:  document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
 	}
 	tree := parsedMarkdown(markdownOf(test, diagram))
 	fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
@@ -294,9 +296,28 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 	fixtures.WriteIn(test, folder, writtenBackFile, writtenBackPost+block)
 	site := compose.SiteOf(compose.Prepare(fixtures.LoadedFrom(test, folder)), compose.Audience{At: fixturesite.Day(), Drafts: false})
 	composed := fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), diagram.Live.Page)
-	if got := composed.Blocks; !reflect.DeepEqual(got, []document.Block{diagram}) {
+	read, isDiagram := composed.Blocks[0].(document.Diagram)
+	if !isDiagram {
+		test.Fatalf("the block written, %q, reads back as %#v, want a diagram", block, composed.Blocks)
+	}
+	if got := withoutLayout(read); !reflect.DeepEqual(got, diagram) {
 		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, got, diagram)
 	}
+}
+
+// withoutLayout is a diagram with its cells taken away: the layout is compose's, which its own tests hold, and
+// markdown carries the rest.
+func withoutLayout(diagram document.Diagram) document.Diagram {
+	participants := slices.Clone(diagram.Participants)
+	for index := range participants {
+		participants[index].Column, participants[index].Box = 0, 0
+	}
+	messages := slices.Clone(diagram.Messages)
+	for index := range messages {
+		messages[index].LabelColumn = 0
+	}
+	diagram.Participants, diagram.Messages, diagram.Width = participants, messages, 0
+	return diagram
 }
 
 // A list in order is numbered from its start, one to an item.

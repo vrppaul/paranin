@@ -437,9 +437,14 @@ and web routes.
     mermaid from the block, for GitHub to draw. `content` reads the block
     as the post is parsed, by a transformer of goldmark's tree as a
     widget's, into a node of a kind of its own, which `PostKinds` names and
-    `compose` walks. The
-    layout of a diagram in cells is one for every face, the page's SVG and
-    the TUI's box marks alike (to come). Ways weighed: a widget, which the
+    `compose` walks. `compose` lays the diagram out in cells once, as it
+    makes the document, from `look`'s cells and its measure of a text,
+    the one the TUI's terminal library takes, and the block carries the
+    layout as data in the records it lays out: each participant's lifeline
+    column and box width, each message's label column, and the diagram's
+    width, which the page's SVG and the TUI's box marks both draw from. It is worked out there since two faces share it and
+    `compose` alone holds both `look` and `document`; the document holds
+    the result and no rule of it. Ways weighed: a widget, which the
     page alone would draw, the text faces losing it; and mermaid's library,
     past a widget's bound in size, its inline styles against the page's
     policy, and run by no face but the page;

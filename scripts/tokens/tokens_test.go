@@ -117,6 +117,10 @@ screen_shares:
   - name: reading_line
     about: where a heading counts as read
     percent: 33
+drawing_cells:
+  - name: box_air
+    about: the air between two boxes of a drawing
+    cells: 2
 counts:
   - name: latest_posts
     about: how many posts stand in a row
@@ -383,6 +387,35 @@ func TestALengthOfTheTerminalsIsAConstantOfCells(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			if held := strings.Contains(string(written), testCase.want); held != testCase.held {
 				test.Errorf("the Go = %q, want it to hold %q: %t", written, testCase.want, testCase.held)
+			}
+		})
+	}
+}
+
+// A drawing's cell reaches the faces' Go as a number of cells, and no stylesheet, which lays out no drawing on the
+// grid.
+func TestADrawingsCellReachesTheGoAndNoStylesheet(test *testing.T) {
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	written, err := cellsSource(read)
+	if err != nil {
+		test.Fatalf("cellsSource(fixture) = %v, want no fault", err)
+	}
+	cases := []struct {
+		name    string
+		written string
+		want    string
+		held    bool
+	}{
+		{name: "the Go", written: string(written), want: "BoxAir = 2", held: true},
+		{name: "the stylesheet", written: string(stylesheet(read)), want: "--box-air", held: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if held := strings.Contains(testCase.written, testCase.want); held != testCase.held {
+				test.Errorf("the generated file = %q, want it to hold %q: %t", testCase.written, testCase.want, testCase.held)
 			}
 		})
 	}

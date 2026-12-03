@@ -192,6 +192,7 @@ type pageTokens struct {
 	lengths      []readLength
 	times        []readTime
 	screenShares []readScreenShare
+	drawingCells []readDrawingCell
 	counts       []readCount
 	layers       []readLayer
 }
@@ -289,6 +290,10 @@ func readPageTokens(written tokensFile, mixes []readMix, blends []readLaidBlend,
 	if err != nil {
 		return pageTokens{}, err
 	}
+	drawingCells, err := readEach(written.DrawingCells, named, readDrawingCellToken)
+	if err != nil {
+		return pageTokens{}, err
+	}
 	counts, err := readEach(written.Counts, named, readCountToken)
 	if err != nil {
 		return pageTokens{}, err
@@ -299,7 +304,7 @@ func readPageTokens(written tokensFile, mixes []readMix, blends []readLaidBlend,
 	}
 	return pageTokens{
 		mixes: mixes, blends: blends, faces: faces, types: types, lengths: lengths, times: times, screenShares: screenShares,
-		counts: counts, layers: layers,
+		drawingCells: drawingCells, counts: counts, layers: layers,
 	}, nil
 }
 

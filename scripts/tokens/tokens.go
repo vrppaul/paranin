@@ -75,6 +75,7 @@ type tokensFile struct {
 	Lengths      []lengthToken                  `yaml:"lengths"`
 	Times        []timeToken                    `yaml:"times"`
 	ScreenShares []screenShareToken             `yaml:"screen_shares"`
+	DrawingCells []drawingCellToken             `yaml:"drawing_cells"`
 	Counts       []countToken                   `yaml:"counts"`
 	Layers       []layerToken                   `yaml:"layers"`
 }

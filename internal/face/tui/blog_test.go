@@ -974,17 +974,19 @@ func citing(notes int) document.Paragraph {
 	return document.Paragraph{Spans: spans}
 }
 
-// The cells a hand-made diagram takes across, besides the cells its one-word label takes: the margins, the boxes of
-// Reader and Page, the air between them and the label's offset and air
+// How wide a hand-made diagram is that fits any column of the tests; and the cells of a label that sets the width of a
+// hand-made diagram alone, by which its cells besides its label's are measured, and the room it is laid out in then
 const (
-	handDiagramOverhead = 13
-	handDiagramWidth    = 19
+	handDiagramWidth       = 19
+	handMeasuringLabel     = 20
+	handMeasuringRoomCells = 1000
 )
 
 // handDiagram is a diagram of two participants and a message between them whose label is one word, which no wrapping
 // breaks, so that the diagram takes the width given across: it says whether the diagram fits a column.
 func handDiagram(width int) document.Diagram {
-	return handLabelledDiagram(strings.Repeat("n", width-handDiagramOverhead))
+	measured := compose.LayOut(handLabelledDiagram(strings.Repeat("n", handMeasuringLabel)).Drawing, handMeasuringRoomCells)
+	return handLabelledDiagram(strings.Repeat("n", width-(measured.Width-handMeasuringLabel)))
 }
 
 // handLabelledDiagram is a diagram of two participants and a message between them, the label given.

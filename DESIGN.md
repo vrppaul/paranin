@@ -202,8 +202,7 @@ other size: a control that seems to need one is the wrong control.
 
 - Below `wide` (80rem) the brief narrows to `brief_mid`.
 - Below `phone` (53.75rem) everything is one column, the gutters `gutter_phone`, the foot line wraps, the career line
-  becomes a list, a table folds (Table). No page is
-  ever wider than its screen.
+  becomes a list, a table folds (Table). No page is ever wider than its screen.
 - The two widths are the only ones a media query may hold, in rem, since a custom property cannot stand in one;
   stylelint holds them from the first media query on, and refuses any width until then. A media query's rem is the
   reader's text size too, so a reader who sets larger text gets the narrower layout sooner.
@@ -438,11 +437,11 @@ with a `faint` dash, at most `measure` wide. Entries are set apart by a `quiet` 
 Rows of a few cells: the first cell `strong`, the rest `text`; cells `cell_3` apart, rows set apart by a `quiet`
 hairline; numbers line up (`tabular-nums`). No stripes. A post's table may name its columns: it fills the text's
 column and wraps its cells, the naming row drawn as the table's first, in `strong`. On a phone it folds: each row's
-cells stand one under another, each under its column's name in `caption` `muted`, rows set apart by the `quiet`
-hairline, the naming row gone (owner, 2026-12-03). A table that names no columns keeps each cell but the last to one
-line, so on a narrow screen it scrolls inside itself; on a phone it folds: each row's last cell stands under the
-others across its width, and its first cell may wrap, so it fits rather than scroll.
-Whatever scrolls inside itself, a table, a code block, shows a thin scrollbar.
+cells stand one under another, each under its column's name in `caption` `muted`, a cell left empty with no name
+over it, rows set apart by the `quiet` hairline, the naming row gone (owner, 2026-12-03). A table that names no
+columns keeps each cell but the last to one line, so on a narrow screen it scrolls inside itself; on a phone it
+folds: each row's last cell stands under the others across its width, and its first cell may wrap, so it fits rather
+than scroll. Whatever scrolls inside itself, a table, a code block, shows a thin scrollbar.
 
 ### Code
 

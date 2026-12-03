@@ -1,6 +1,7 @@
 /* rows of a few cells (DESIGN.md, Table): the first names the row, bold; cells three cells apart, each row a row and
- * half a row of air, a quiet hairline between two; numbers line up. A cell but the last keeps its words on one line,
- * so a narrow screen scrolls the table inside its part rather than breaking a name */
+ * half a row of air, a quiet hairline between two; numbers line up. In a table that names no columns a cell but the
+ * last keeps its words on one line, so a narrow screen scrolls the table inside its part rather than breaking a name;
+ * a table that names its columns, a post's, fills the text's column and wraps every cell */
 .table-scroll {
   overflow-x: auto;
   scrollbar-width: thin;
@@ -76,6 +77,11 @@
     font-size: var(--type-caption-size);
     line-height: var(--type-caption-line);
     font-weight: var(--type-caption-weight);
+  }
+
+  /* a cell the row leaves empty names its column over nothing: the name goes with it */
+  .table-columns td:empty::before {
+    display: none;
   }
 
   .table-headerless {

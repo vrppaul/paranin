@@ -92,7 +92,7 @@ func (checked *bodyInspection) inspectAlt(picture *ast.Image, line int) {
 			return
 		}
 	}
-	if blank(checked.body.AltText(picture)) {
+	if blank(checked.body.PlainWords(picture)) {
 		checked.inspection.addAtLine(line, FaultNoAlt, altMissingProblem)
 	}
 }
@@ -172,15 +172,18 @@ func readHeld(folder fs.FS, file string, most int) ([]byte, error) {
 // What joins two lines of alt text its author broke apart
 const wordSpace = " "
 
-// AltText is a picture's alt text as a reader reads it, its words joined across the lines its author broke them at.
-func (markdown Markdown) AltText(picture *ast.Image) string {
+// PlainWords are a node's words as a reader reads them, the marks round them left out, its words joined across the
+// lines its author broke them at.
+func (markdown Markdown) PlainWords(node ast.Node) string {
 	var builder strings.Builder
-	for child := picture.FirstChild(); child != nil; child = child.NextSibling() {
+	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
 		if written, isText := child.(*ast.Text); isText {
 			builder.WriteString(Resolved(written.Segment.Value(markdown.Source)))
 			if written.SoftLineBreak() {
 				builder.WriteString(wordSpace)
 			}
+		} else {
+			builder.WriteString(markdown.PlainWords(child))
 		}
 	}
 	return builder.String()

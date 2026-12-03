@@ -4,6 +4,9 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
+	"github.com/yuin/goldmark/ast"
+	extensionast "github.com/yuin/goldmark/extension/ast"
 )
 
 // The parts of a comparison a case of the tables below writes, and the table that follows it
@@ -25,11 +28,14 @@ func TestACompareBlockReadsAsItsVariantsAndTheirDiagrams(test *testing.T) {
 	if err != nil {
 		test.Fatalf("Load with a compare block = %v, want no error", err)
 	}
-	// the table stands in place of the sample's last paragraph, and the block before it
-	table := postNamed(test, snapshot, "", samplePostSlug).Body.Tree.LastChild()
-	node, isCompare := table.PreviousSibling().(*CompareNode)
+	// the comparison stands in place of the sample's last paragraph, and holds the table that followed its block
+	last := postNamed(test, snapshot, "", samplePostSlug).Body.Tree.LastChild()
+	node, isCompare := last.(*CompareNode)
 	if !isCompare {
-		test.Fatalf("the block before the table reads as a %v, want a comparison", table.PreviousSibling().Kind())
+		test.Fatalf("the last block reads as a %v, want a comparison", last.Kind())
+	}
+	if kinds := kindsOf(node)[1:3]; !slices.Equal(kinds, []ast.NodeKind{extensionast.KindTable, extensionast.KindTableHeader}) {
+		test.Errorf("the comparison holds the kinds %v first, want its table", kinds)
 	}
 	want := Compare{
 		Alt: "Two ways to ask.", Caption: "Before and after.",

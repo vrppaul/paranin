@@ -199,7 +199,7 @@ func (reader bodyReader) figure(picture *ast.Image) document.Figure {
 	shown := reader.pictures[name]
 	return document.Figure{
 		Picture: document.File{Page: reader.page, Name: name},
-		Alt:     reader.body.AltText(picture),
+		Alt:     reader.body.PlainWords(picture),
 		Caption: content.Resolved(picture.Title),
 		Width:   shown.Width,
 		Height:  shown.Height,

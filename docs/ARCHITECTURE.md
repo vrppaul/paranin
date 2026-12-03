@@ -470,9 +470,11 @@ and web routes.
     post's lines. `content` reads the block as the post is parsed, by a
     transformer of goldmark's tree as a diagram's, into a node of a kind
     of its own, which `PostKinds` names and `compose` walks, and holds it
-    to the table that follows it, which stays a node of the tree for
-    `compose` to join with it. Way weighed: the variants as cells of the
-    table, which a table's cell cannot hold a diagram in.
+    to the table that follows it, which becomes the node's own child, so
+    `compose` reads the two as one block. Ways weighed: the table as the
+    block's next sibling, which `compose` would find again and join; and
+    the variants as cells of the table, which a cell cannot hold a diagram
+    in.
   - a fold (amended 2026-12-03, with the fold), the place where a quote
     folds: a paragraph of an ellipsis alone in a quote, which `content`
     reads as the post is parsed, by a transformer of goldmark's tree, into

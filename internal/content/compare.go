@@ -32,7 +32,7 @@ var KindCompare = ast.NewNodeKind("Compare") //nolint:gochecknoglobals // goldma
 
 // CompareNode is a comparison where a post's tree holds it, read from its fenced block as the post is parsed: the
 // comparison, and the faults its reading found, each at its line counted from the block's fence, which the load writes
-// at the post's lines. The table it compares with stays the next node of the tree.
+// at the post's lines. The table it compares with is its child.
 type CompareNode struct {
 	ast.BaseBlock
 	Compare Compare
@@ -82,7 +82,9 @@ type compareReading struct{}
 func (compareReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Context) {
 	written := Markdown{Source: reader.Source(), Tree: tree}
 	for _, fence := range fencesIn(written, tree, compareLanguage) {
-		fence.Parent().ReplaceChild(fence.Parent(), fence, readCompare(written.Source, fence))
+		node := readCompare(written.Source, fence)
+		fence.Parent().ReplaceChild(fence.Parent(), fence, node)
+		node.takeTable(written)
 	}
 }
 
@@ -161,47 +163,32 @@ func (reading *blockReading) diagram(variant *yaml.Node) Diagram {
 	return sequence.diagram
 }
 
-// inspectCompare holds a comparison to a block of the post's own, writes the faults its reading found at the post's
-// lines, and holds it to the table of its variants that follows it.
-func (checked *bodyInspection) inspectCompare(compare *CompareNode) {
-	line := checked.lineOf(compare)
-	checked.inspectReadBlock(compare, line, compare.faults, compareWord)
-	if !checked.isFollowedByItsTable(compare) {
-		checked.inspection.addAtLine(line, FaultNoComparison, compareTableProblem)
+// takeTable makes the table that follows a comparison its own, a child of its node, where it reads as the table of its
+// variants; where none does, the comparison has no table to stand over, a fault at its fence.
+func (node *CompareNode) takeTable(markdown Markdown) {
+	table, isTable := node.NextSibling().(*extensionast.Table)
+	if !isTable || !node.isHeadedByVariants(table, markdown) {
+		node.faults.add(fenceOffset, FaultNoComparison, compareTableProblem)
+		return
 	}
+	node.Parent().RemoveChild(node.Parent(), table)
+	node.AppendChild(node, table)
 }
 
-// isFollowedByItsTable is whether the next block of a comparison is a table whose header has one cell more than the
-// comparison has variants, the cells after the first reading as their titles, in order.
-func (checked *bodyInspection) isFollowedByItsTable(compare *CompareNode) bool {
-	table, isTable := compare.NextSibling().(*extensionast.Table)
-	if !isTable {
-		return false
-	}
+// isHeadedByVariants is whether a table's header has one cell more than the comparison has variants, the cells after
+// the first reading as their titles, in order.
+func (node *CompareNode) isHeadedByVariants(table *extensionast.Table, markdown Markdown) bool {
 	header, isHeader := table.FirstChild().(*extensionast.TableHeader)
 	if !isHeader {
 		return false
 	}
 	titles := []string{}
-	for _, variant := range compare.Compare.Variants {
+	for _, variant := range node.Compare.Variants {
 		titles = append(titles, strings.TrimSpace(variant.Title))
 	}
 	cells := []string{}
 	for cell := header.FirstChild(); cell != nil; cell = cell.NextSibling() {
-		cells = append(cells, plainWords(cell, checked.body.Source))
+		cells = append(cells, strings.TrimSpace(markdown.PlainWords(cell)))
 	}
 	return len(cells) == len(titles)+1 && slices.Equal(cells[1:], titles)
-}
-
-// plainWords are the words a node holds, its marks left out, as a reader reads them, trimmed.
-func plainWords(node ast.Node, source []byte) string {
-	var words strings.Builder
-	for child := node.FirstChild(); child != nil; child = child.NextSibling() {
-		if written, isText := child.(*ast.Text); isText {
-			words.WriteString(Resolved(written.Segment.Value(source)))
-		} else {
-			words.WriteString(plainWords(child, source))
-		}
-	}
-	return strings.TrimSpace(words.String())
 }

@@ -524,11 +524,11 @@ content/posts/2026-11-page-cache/
    line the post writes it on. The block is followed directly by the table
    it compares with, whose header holds one cell more than the variants,
    the cells after the first reading as the variants' titles in order; the
-   table stays a table of the post. The load refuses what a card's refuses
+   table becomes the comparison's own, a child of its node. The load refuses what a card's refuses
    of its keys, fewer than two variants, a variant with no title or no
    diagram, a diagram written otherwise than as a literal block, and a
    block with no such table after it; each at its line, the last at the
-   fence. `compose` walks the node and the table after it into one block.
+   fence. `compose` turns the node, its table within, into a `Compare` block.
 
 #### Front matter (Proposed)
 

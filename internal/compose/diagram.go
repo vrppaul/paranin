@@ -13,7 +13,8 @@ func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
 	}
 }
 
-// drawingOf is a drawing of the content, as the faces lay it out.
+// drawingOf is a drawing of the content as the document holds it: facts alone, which a face lays out for its room by
+// LayOut.
 func drawingOf(drawing content.Drawing) document.Drawing {
 	participants := make([]document.Participant, 0, len(drawing.Participants))
 	for _, participant := range drawing.Participants {

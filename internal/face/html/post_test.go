@@ -31,6 +31,7 @@ const (
 	postAsideTag      = "aside"
 	postCitationTag   = "sup"
 	postPictureTag    = "img"
+	postFigureTag     = "figure"
 )
 
 // The attributes a test reads a post by beyond the page's: the words a picture stands for, the language a link leads
@@ -147,9 +148,11 @@ func TestEveryPhraseOfAPostReachesItsPage(test *testing.T) {
 // What parts a page's text from each of its pictures' words, so no phrase is found across the two
 const postReadSeparator = "\n"
 
-// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures stands for.
+// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures stands for and the
+// name each of its figures carries.
 func postReadOf(root *xhtml.Node) string {
-	return strings.Join(append([]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute)...), postReadSeparator)
+	read := append([]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute)...)
+	return strings.Join(append(read, attributesOf(elementsNamed(root, postFigureTag), labelAttribute)...), postReadSeparator)
 }
 
 // postLanguageLink is a link to a page in a language, as a page names it among its alternates.
@@ -727,6 +730,78 @@ func TestThePanesLeadToThePostsBesideThePost(test *testing.T) {
 			for _, want := range testCase.shows {
 				if !strings.Contains(shown, want) {
 					test.Errorf("the post's foot shows %q, want %q in it", shown, want)
+				}
+			}
+		})
+	}
+}
+
+// postCardOf is an approval card of the post's body with the fields the cases of a test share, its foot what the case
+// gives.
+func postCardOf(signature document.SignatureState, tick string, foot document.CardFoot) document.Card {
+	return document.Card{
+		Domain: "shop.example", Signature: signature, Item: "A year", Amount: "4.00 USD", Payee: "Shop Ltd", Note: "new",
+		Tick: tick, Ticked: tick != "", Foot: foot, Alt: "A card.", Caption: "", Live: document.Anchor{Page: document.PostPage("carded"), Name: "card"},
+	}
+}
+
+// A card says its own state in words, in the order a reader reads them: the signature's state, the payee's label, the
+// tick's words, then its foot, the buttons in the author's order or what a human did and when.
+func TestACardSaysItsStateInWords(test *testing.T) {
+	writer := fixtureWriter(test)
+	words := writer.frame.Words
+	cases := []struct {
+		name   string
+		card   document.Card
+		reads  []string
+		unsaid []string
+	}{
+		{
+			name:   "a signature that holds, a tick and both buttons",
+			card:   postCardOf(document.SignatureOK, "Remember", document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}}),
+			reads:  []string{words.CardSignature, words.CardPayee, "Remember", words.CardDecline, words.CardConfirm},
+			unsaid: []string{words.CardSignatureFailed, words.CardNoSignature, words.CardConfirmed, words.CardDeclined},
+		},
+		{
+			name:   "a signature that fails, one button",
+			card:   postCardOf(document.SignatureFailed, "", document.CardActions{Actions: []document.CardAction{document.ActionConfirm}}),
+			reads:  []string{words.CardSignatureFailed, words.CardPayee, words.CardConfirm},
+			unsaid: []string{words.CardDecline, "Remember"},
+		},
+		{
+			name:   "a domain that signs nothing, no foot",
+			card:   postCardOf(document.SignatureNone, "", nil),
+			reads:  []string{words.CardNoSignature, words.CardPayee},
+			unsaid: []string{words.CardSignatureFailed, words.CardConfirm, words.CardDecline},
+		},
+		{
+			name:   "a payment let go, and when",
+			card:   postCardOf(document.SignatureOK, "Remember", document.CardOutcome{Kind: document.OutcomeConfirmed, At: "15:00"}),
+			reads:  []string{words.CardPayee, "Remember", words.CardConfirmed, "15:00"},
+			unsaid: []string{words.CardDeclined, words.CardDecline},
+		},
+		{
+			name:   "a payment stopped, and when",
+			card:   postCardOf(document.SignatureOK, "", document.CardOutcome{Kind: document.OutcomeDeclined, At: "15:02"}),
+			reads:  []string{words.CardPayee, words.CardDeclined, "15:02"},
+			unsaid: []string{words.CardConfirmed},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			page := document.Document{Head: fixtures.HeadOf(document.PostPage("carded"), nil), Blocks: []document.Block{testCase.card}}
+			read := textContent(mainOf(test, postOf(test, writer, page, nil)))
+			from := 0
+			for _, word := range testCase.reads {
+				found := strings.Index(read[from:], word)
+				if found < 0 {
+					test.Fatalf("the card gives a reader no %q after %q, in %q", word, read[:from], read)
+				}
+				from += found + len(word)
+			}
+			for _, word := range testCase.unsaid {
+				if strings.Contains(read, word) {
+					test.Errorf("the card gives a reader %q, in %q", word, read)
 				}
 			}
 		})

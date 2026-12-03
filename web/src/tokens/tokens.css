@@ -55,6 +55,24 @@
   --code-inserted: light-dark(#0e7a00, #a6da95);
   /* a line a diff takes away */
   --code-deleted: light-dark(#d10d38, #ed8796);
+  /* the ground of an approval card, and the check's colour inside a ticked box */
+  --card-paper: light-dark(#ffffff, #1c1c21);
+  /* the words of an approval card */
+  --card-ink: light-dark(#111113, #f2f2f5);
+  /* what an approval card's words say less of, its payee's label and note, its mark of no signature */
+  --card-grey: light-dark(#6e6e76, #9a9aa3);
+  /* the hairline between the parts of an approval card, and its own edge */
+  --card-line: light-dark(#e8e8ec, #2c2c33);
+  /* the outline of an approval card's checkbox and of its declining button */
+  --card-border: light-dark(#d6d6dc, #3a3a42);
+  /* what an approval card says holds, a signature that matches and a payment let go */
+  --card-ok: light-dark(#1f9d55, #3ccf6a);
+  /* what an approval card says does not hold, a signature that fails and a payment stopped */
+  --card-bad: light-dark(#d13b3b, #f26b6b);
+  /* the ground of an approval card's confirming button */
+  --card-primary: light-dark(#111113, #f2f2f5);
+  /* the words of an approval card's confirming button */
+  --card-on-primary: light-dark(#ffffff, #111113);
   /* a result worth seeing first, the accent laid over the page */
   --tint: light-dark(#fe640b29, #f5a97f38);
   /* the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off */
@@ -298,6 +316,34 @@
   --underline-hover: 0.125rem;
   /* how thick the ring before a status not looking is drawn round the dot's letter, a share of the text's size, as the drawn marks' stroke is 1.5 of their 16 units */
   --status-ring: 0.09375em;
+  /* how wide an approval card is at every width of the screen, as a phone's payment sheet is */
+  --card-width: 22.5rem;
+  /* the corner of an approval card */
+  --card-corner: 0.75rem;
+  /* the air above an approval card's domain */
+  --card-pad-top: 1.125rem;
+  /* the air either side of an approval card's parts, and under its last */
+  --card-pad-across: 1.25rem;
+  /* the air above and below each part of an approval card, over and under its hairlines */
+  --card-space: 0.875rem;
+  /* the gap between the rows of an approval card */
+  --card-space-small: 0.5rem;
+  /* the gap between the two sides of an approval card's row */
+  --card-gap: 1rem;
+  /* the gap between an approval card's checkbox and its words, and between its buttons */
+  --card-inline: 0.625rem;
+  /* the air between an approval card's payee and the note under it */
+  --card-note-gap: 0.125rem;
+  /* how tall an approval card's button is */
+  --card-button-height: 2.375rem;
+  /* the corner of an approval card's button */
+  --card-button-corner: 0.5625rem;
+  /* the square of an approval card's checkbox */
+  --card-box: 1rem;
+  /* the corner of an approval card's checkbox */
+  --card-box-corner: 0.25rem;
+  /* how thick the outline of an approval card's checkbox is */
+  --card-box-border: 0.09375rem;
   /* one blink of the cursor after the name, shown for half of it, as a terminal's cursor blinks */
   --blink: 1060ms;
   /* how long a colour takes to change under the pointer */

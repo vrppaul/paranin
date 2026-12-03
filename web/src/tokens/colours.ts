@@ -58,6 +58,24 @@ export const COLOURS = {
     codeInserted: "#0e7a00",
     /** a line a diff takes away */
     codeDeleted: "#d10d38",
+    /** the ground of an approval card, and the check's colour inside a ticked box */
+    cardPaper: "#ffffff",
+    /** the words of an approval card */
+    cardInk: "#111113",
+    /** what an approval card's words say less of, its payee's label and note, its mark of no signature */
+    cardGrey: "#6e6e76",
+    /** the hairline between the parts of an approval card, and its own edge */
+    cardLine: "#e8e8ec",
+    /** the outline of an approval card's checkbox and of its declining button */
+    cardBorder: "#d6d6dc",
+    /** what an approval card says holds, a signature that matches and a payment let go */
+    cardOk: "#1f9d55",
+    /** what an approval card says does not hold, a signature that fails and a payment stopped */
+    cardBad: "#d13b3b",
+    /** the ground of an approval card's confirming button */
+    cardPrimary: "#111113",
+    /** the words of an approval card's confirming button */
+    cardOnPrimary: "#ffffff",
   },
   dark: {
     /** the page itself, which every blend is laid over */
@@ -112,6 +130,24 @@ export const COLOURS = {
     codeInserted: "#a6da95",
     /** a line a diff takes away */
     codeDeleted: "#ed8796",
+    /** the ground of an approval card, and the check's colour inside a ticked box */
+    cardPaper: "#1c1c21",
+    /** the words of an approval card */
+    cardInk: "#f2f2f5",
+    /** what an approval card's words say less of, its payee's label and note, its mark of no signature */
+    cardGrey: "#9a9aa3",
+    /** the hairline between the parts of an approval card, and its own edge */
+    cardLine: "#2c2c33",
+    /** the outline of an approval card's checkbox and of its declining button */
+    cardBorder: "#3a3a42",
+    /** what an approval card says holds, a signature that matches and a payment let go */
+    cardOk: "#3ccf6a",
+    /** what an approval card says does not hold, a signature that fails and a payment stopped */
+    cardBad: "#f26b6b",
+    /** the ground of an approval card's confirming button */
+    cardPrimary: "#f2f2f5",
+    /** the words of an approval card's confirming button */
+    cardOnPrimary: "#111113",
   },
 } as const;
 

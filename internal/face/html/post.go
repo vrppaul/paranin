@@ -249,8 +249,7 @@ func (drawing *article) block(block document.Block) templ.Component {
 	case document.Diagram:
 		return diagram(typed, diagramDrawingOf(typed))
 	case document.Card:
-		// the page draws a card in a later step: its alt text stands in until then
-		return standIn(typed.Live, typed.Alt, typed.Caption)
+		return drawing.writer.card(typed)
 	case document.Compare:
 		// the page draws a comparison's diagrams in a later step: its alt text and its table stand in until then
 		return drawing.writer.compareStandIn(typed)

@@ -125,6 +125,8 @@ other size: a control that seems to need one is the wrong control.
 - Borders: `quiet` for rules between parts, `muted` for a control's border and for a pane's or a tile's frame, `edge`
   for the corner crosses and for what lies over the page, a tooltip, a toast and a pick's window. A pane or a tile
   that leads nowhere is framed in `quiet` at half its strength (`quiet_half`).
+- An approval card keeps a neutral palette of its own, the `card_` colours, outside Catppuccin: white paper and dark
+  ink, greys, one green and one red; in the dark theme the paper is a tone lighter than the page (owner, 2026-12-03).
 - `scrim` fades the page behind a dialog towards its own ground: Latte's and Macchiato's background at 85%.
 
 ## Type
@@ -132,7 +134,8 @@ other size: a control that seems to need one is the wrong control.
 - One face (`face`), monospace, ligatures off, set once on the body for every element to inherit, served from the
   site itself (FOUNDATION §5.6), so every reader sees the face the cells are counted in. A second face, iA Writer Duo
   (`reading_face`), sets an article's words alone, its paragraphs, lists and quotes; everything else on a post's page,
-  its title, headings, code and notes, stays in `face`.
+  its title, headings, code and notes, stays in `face`. A third, Golos Text (`card_face`), sets an approval card alone,
+  in the `card_` styles, at 400, 500 and 600 (owner, 2026-12-03).
 - A text style is its size, its line and its weight, set as three properties (`web/stylelint.config.js`).
 
 | style | size / line, rem | weight | for |
@@ -648,6 +651,22 @@ A post's body, in the text's column.
   picture's. A diagram stands across the text's and the sources' columns from the wide screen on, as wide as it is; on
   a phone, and wherever it is still too wide, it scrolls inside itself. A screen reader hears it once, by its alt text
   (owner, 2026-12-03).
+- A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
+  site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
+  `card_corner`, `card_width` wide at every width of the screen and never wider than the column, no phone variant;
+  its palette is the `card_` colours, white paper and dark ink, one green and one red, in the dark theme a tone
+  lighter than the page. The head: the domain `card_strong`, at its right the signature's mark, `card_mark`, ✓ in
+  `card_ok` then its words, ✗ in `card_bad` then its words, or the words alone in `card_grey` where the domain signs
+  nothing. Under a hairline the rows: the item at the left and the amount `card_strong` at the right, the payee's
+  label `card_grey` and never wrapping, the payee at the right with its note under it, `card_note` in `card_grey`;
+  long words wrap inside themselves. Under a hairline the checkbox where the card has one, a drawn square, ticked
+  filled with `card_ink` and a check in `card_paper`, its words `card_mark`. Under a last hairline the foot: the
+  buttons in the author's order, `card_button_height` tall, `card_button_corner`, declining outlined in `card_border`,
+  confirming filled in `card_primary`, one alone as wide as the card; or what a human did, ✓ or ✗ then its word, the
+  time at the right in `card_grey`; or nothing. A card that is read is words, not controls, and its words are its
+  text, its alt text only the figure's name for a screen reader. Its caption under it as a picture's. The states are a signature that
+  holds, a signature that fails, a domain that signs nothing, a payee seen before, a tick ticked, one button, a
+  payment let go and a payment stopped.
 - A widget: a window as tmux draws a popup, a `muted` hairline on the page's ground, `radius`; its name bold, `small`,
   set into its top edge at the left, `● live` at the right, the dot in `passed`, the word `muted`; live inside. A pick
   among a few is a Choice; an answer stands on `sunk`, its verdict in a state's colour, always with its words. Where

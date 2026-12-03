@@ -1,0 +1,203 @@
+/* an approval card (DESIGN.md, Article): a slip with a look of its own, not the site's, in its own palette and its own
+ * face, as wide as a phone's sheet at every width of the screen, never wider than its column; a hairline of its own
+ * between its parts */
+.card {
+  min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+}
+
+.card-slip {
+  box-sizing: border-box;
+  width: var(--card-width);
+  max-width: 100%;
+  padding: var(--card-pad-top) var(--card-pad-across) var(--card-pad-across);
+  border: var(--hairline) solid var(--card-line);
+  border-radius: var(--card-corner);
+  background: var(--card-paper);
+  color: var(--card-ink);
+  font-family: var(--card-face);
+  font-size: var(--type-card-text-size);
+  font-weight: var(--type-card-text-weight);
+  line-height: var(--type-card-text-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-slip :where(p, div) {
+  margin: 0;
+}
+
+.card-slip * {
+  min-width: 0;
+}
+
+/* the head: the domain bold, at its right the signature's mark, which never breaks; a long domain wraps inside its
+ * words, and the mark goes under it where the two do not fit */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--row-half);
+}
+
+.card-domain {
+  font-size: var(--type-card-strong-size);
+  font-weight: var(--type-card-strong-weight);
+  line-height: var(--type-card-strong-line);
+  overflow-wrap: anywhere;
+}
+
+.card-mark {
+  color: var(--card-grey);
+  font-size: var(--type-card-mark-size);
+  line-height: var(--type-card-mark-line);
+  white-space: nowrap;
+}
+
+/* a tick or a cross, bold, in the colour of what it says: a signature that holds or a payment let go, one that fails or
+ * was stopped */
+.card-mark-ok,
+.card-mark-bad {
+  margin-right: var(--nudge);
+  font-weight: var(--type-card-strong-weight);
+}
+
+.card-mark-ok {
+  color: var(--card-ok);
+}
+
+.card-mark-bad {
+  color: var(--card-bad);
+}
+
+/* the rows under the head's hairline: the item at the left and the amount bold at the right, the payee's label grey and
+ * never wrapping beside the payee, whose note stands under it, smaller; long words wrap inside themselves */
+.card-rows {
+  display: grid;
+  gap: var(--card-space-small);
+  margin-top: var(--card-space);
+  padding: var(--card-space) 0;
+  border-top: var(--hairline) solid var(--card-line);
+}
+
+.card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--card-gap);
+}
+
+.card-row > :first-child {
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.card-amount {
+  flex: 0 0 auto;
+  font-weight: var(--type-card-strong-weight);
+}
+
+.card-row > .card-label {
+  flex: 0 0 auto;
+  color: var(--card-grey);
+  overflow-wrap: normal;
+}
+
+.card-value {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.card-note {
+  display: block;
+  margin-top: var(--card-note-gap);
+  color: var(--card-grey);
+  font-size: var(--type-card-note-size);
+  line-height: var(--type-card-note-line);
+}
+
+/* the checkbox under its hairline, a drawn square, filled with the ink and a check in the paper's colour where it is
+ * ticked, then its words */
+.card-tick,
+.card-actions,
+.card-outcome {
+  padding: var(--card-space) 0 0;
+  border-top: var(--hairline) solid var(--card-line);
+}
+
+.card-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--card-inline);
+  padding-bottom: var(--card-space);
+  font-size: var(--type-card-mark-size);
+  line-height: var(--type-card-mark-line);
+}
+
+.card-box {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--card-box);
+  height: var(--card-box);
+  margin-top: var(--hairline);
+  border: var(--card-box-border) solid var(--card-border);
+  border-radius: var(--card-box-corner);
+}
+
+.card-box-ticked {
+  border-color: var(--card-ink);
+  background: var(--card-ink);
+  color: var(--card-paper);
+  font-weight: var(--type-card-strong-weight);
+}
+
+.card-box-ticked::after {
+  content: "✓" / "";
+}
+
+/* the foot's buttons, in the author's order, each as wide as the others, one alone the card's whole width: declining
+ * outlined, confirming filled; words, not controls */
+.card-actions {
+  display: flex;
+  gap: var(--card-inline);
+}
+
+.card-button {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--card-button-height);
+  border-radius: var(--card-button-corner);
+  font-size: var(--type-card-button-size);
+  font-weight: var(--type-card-button-weight);
+  line-height: var(--type-card-button-line);
+}
+
+.card-button-quiet {
+  border: var(--hairline) solid var(--card-border);
+  color: var(--card-ink);
+}
+
+.card-button-primary {
+  background: var(--card-primary);
+  color: var(--card-on-primary);
+}
+
+/* what a human did with the card in place of its buttons: the mark and the word, the time at the right, grey */
+.card-outcome {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--row-half);
+  color: var(--card-grey);
+  font-size: var(--type-card-mark-size);
+  line-height: var(--type-card-mark-line);
+}
+
+.card-outcome-words {
+  color: var(--card-ink);
+  font-weight: var(--type-card-button-weight);
+}

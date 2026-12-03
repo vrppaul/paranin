@@ -1,0 +1,113 @@
+package html
+
+import (
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/look"
+)
+
+// card is a post's approval card (DESIGN.md, Article), named by its anchor for a link to reach it: a slip with a look
+// of its own, its words its text, its alt text the figure's name; its head, its rows, the checkbox where it has one
+// and its foot, each under a hairline of the stylesheet's; its caption under it, where it has one. Its buttons are
+// words, not controls: a card in a post asks nothing of a reader.
+templ (writer PageWriter) card(shown document.Card) {
+	<figure id={ shown.Live.Name } class="card" aria-label={ shown.Alt }>
+		<div class="card-slip">
+			<div class="card-head">
+				<span class="card-domain">{ shown.Domain }</span>
+				@writer.cardSignature(shown.Signature)
+			</div>
+			<div class="card-rows">
+				if shown.Item != "" || shown.Amount != "" {
+					<p class="card-row">
+						<span>{ shown.Item }</span>
+						<span class="card-amount">{ shown.Amount }</span>
+					</p>
+				}
+				<p class="card-row">
+					<span class="card-label">{ writer.frame.Words.CardPayee }</span>
+					<span class="card-value">
+						{ shown.Payee }
+						if shown.Note != "" {
+							<span class="card-note">{ shown.Note }</span>
+						}
+					</span>
+				</p>
+			</div>
+			if shown.Tick != "" {
+				<p class="card-tick">
+					<span class={ "card-box", templ.KV("card-box-ticked", shown.Ticked) } aria-hidden="true"></span>
+					<span>{ shown.Tick }</span>
+				</p>
+			}
+			@writer.cardFoot(shown.Foot)
+		</div>
+		if shown.Caption != "" {
+			<figcaption>{ shown.Caption }</figcaption>
+		}
+	</figure>
+}
+
+// cardSignature is what a card says of its domain's signature, at the head's right: a mark in the colour of what it
+// says and its words, or the words alone, grey, for a domain that signs nothing.
+templ (writer PageWriter) cardSignature(state document.SignatureState) {
+	switch state {
+		case document.SignatureOK:
+			<span class="card-mark">
+				<span class="card-mark-ok" aria-hidden="true">{ look.DoneMark }</span>
+				{ writer.frame.Words.CardSignature }
+			</span>
+		case document.SignatureFailed:
+			<span class="card-mark">
+				<span class="card-mark-bad" aria-hidden="true">{ look.FailedMark }</span>
+				{ writer.frame.Words.CardSignatureFailed }
+			</span>
+		case document.SignatureNone:
+			<span class="card-mark">{ writer.frame.Words.CardNoSignature }</span>
+	}
+}
+
+// cardFoot is what a card shows at its foot: the buttons it offers, in the author's order, or the line saying what a
+// human did and when; nothing where it shows none.
+templ (writer PageWriter) cardFoot(foot document.CardFoot) {
+	switch shown := foot.(type) {
+		case document.CardActions:
+			<div class="card-actions">
+				for _, action := range shown.Actions {
+					@writer.cardAction(action)
+				}
+			</div>
+		case document.CardOutcome:
+			<p class="card-outcome">
+				@writer.cardOutcomeWords(shown.Kind)
+				if shown.At != "" {
+					<span class="card-at">{ shown.At }</span>
+				}
+			</p>
+	}
+}
+
+// cardAction is a button a card offers, a word the stylesheet draws as one: declining outlined, confirming filled.
+templ (writer PageWriter) cardAction(action document.CardAction) {
+	switch action {
+		case document.ActionConfirm:
+			<span class="card-button card-button-primary">{ writer.frame.Words.CardConfirm }</span>
+		case document.ActionDecline:
+			<span class="card-button card-button-quiet">{ writer.frame.Words.CardDecline }</span>
+	}
+}
+
+// cardOutcomeWords are what a human did with a card: a mark in the colour of it, then the word for it.
+templ (writer PageWriter) cardOutcomeWords(kind document.OutcomeKind) {
+	switch kind {
+		case document.OutcomeConfirmed:
+			<span>
+				<span class="card-mark-ok" aria-hidden="true">{ look.DoneMark }</span>
+				<span class="card-outcome-words">{ writer.frame.Words.CardConfirmed }</span>
+			</span>
+		case document.OutcomeDeclined:
+			<span>
+				<span class="card-mark-bad" aria-hidden="true">{ look.FailedMark }</span>
+				<span class="card-outcome-words">{ writer.frame.Words.CardDeclined }</span>
+			</span>
+	}
+}

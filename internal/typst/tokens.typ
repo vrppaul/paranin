@@ -60,6 +60,24 @@
   code_inserted: "#0e7a00",
   // a line a diff takes away
   code_deleted: "#d10d38",
+  // the ground of an approval card, and the check's colour inside a ticked box
+  card_paper: "#ffffff",
+  // the words of an approval card
+  card_ink: "#111113",
+  // what an approval card's words say less of, its payee's label and note, its mark of no signature
+  card_grey: "#6e6e76",
+  // the hairline between the parts of an approval card, and its own edge
+  card_line: "#e8e8ec",
+  // the outline of an approval card's checkbox and of its declining button
+  card_border: "#d6d6dc",
+  // what an approval card says holds, a signature that matches and a payment let go
+  card_ok: "#1f9d55",
+  // what an approval card says does not hold, a signature that fails and a payment stopped
+  card_bad: "#d13b3b",
+  // the ground of an approval card's confirming button
+  card_primary: "#111113",
+  // the words of an approval card's confirming button
+  card_on_primary: "#ffffff",
   // a result worth seeing first, the accent laid over the page
   tint: "#f1dad0",
   // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
@@ -135,6 +153,24 @@
   code_inserted: "#a6da95",
   // a line a diff takes away
   code_deleted: "#ed8796",
+  // the ground of an approval card, and the check's colour inside a ticked box
+  card_paper: "#1c1c21",
+  // the words of an approval card
+  card_ink: "#f2f2f5",
+  // what an approval card's words say less of, its payee's label and note, its mark of no signature
+  card_grey: "#9a9aa3",
+  // the hairline between the parts of an approval card, and its own edge
+  card_line: "#2c2c33",
+  // the outline of an approval card's checkbox and of its declining button
+  card_border: "#3a3a42",
+  // what an approval card says holds, a signature that matches and a payment let go
+  card_ok: "#3ccf6a",
+  // what an approval card says does not hold, a signature that fails and a payment stopped
+  card_bad: "#f26b6b",
+  // the ground of an approval card's confirming button
+  card_primary: "#f2f2f5",
+  // the words of an approval card's confirming button
+  card_on_primary: "#111113",
   // a result worth seeing first, the accent laid over the page
   tint: "#524449",
   // the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off
@@ -211,4 +247,32 @@
   hairline: 0.0625,
   // how thick a link's underline is under the pointer, two hairlines, and the line under the letters typed on the command line's menu and under a search's matches
   underline_hover: 0.125,
+  // how wide an approval card is at every width of the screen, as a phone's payment sheet is
+  card_width: 22.5,
+  // the corner of an approval card
+  card_corner: 0.75,
+  // the air above an approval card's domain
+  card_pad_top: 1.125,
+  // the air either side of an approval card's parts, and under its last
+  card_pad_across: 1.25,
+  // the air above and below each part of an approval card, over and under its hairlines
+  card_space: 0.875,
+  // the gap between the rows of an approval card
+  card_space_small: 0.5,
+  // the gap between the two sides of an approval card's row
+  card_gap: 1,
+  // the gap between an approval card's checkbox and its words, and between its buttons
+  card_inline: 0.625,
+  // the air between an approval card's payee and the note under it
+  card_note_gap: 0.125,
+  // how tall an approval card's button is
+  card_button_height: 2.375,
+  // the corner of an approval card's button
+  card_button_corner: 0.5625,
+  // the square of an approval card's checkbox
+  card_box: 1,
+  // the corner of an approval card's checkbox
+  card_box_corner: 0.25,
+  // how thick the outline of an approval card's checkbox is
+  card_box_border: 0.09375,
 )

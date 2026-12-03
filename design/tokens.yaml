@@ -243,6 +243,53 @@ colours:
     dark: red
     basic: 1
     least_contrast: {ratio: 4.5, over: [sunk]}
+  # The approval card's own palette, neutral: white paper, dark ink, one green and one red, in the dark theme a tone
+  # lighter than the page. A card is a figure of another system's making, not the page's (DESIGN.md, Article)
+  - name: card_paper
+    about: the ground of an approval card, and the check's colour inside a ticked box
+    light: "#ffffff"
+    dark: "#1c1c21"
+    basic: own
+  - name: card_ink
+    about: the words of an approval card
+    light: "#111113"
+    dark: "#f2f2f5"
+    basic: own
+  - name: card_grey
+    about: what an approval card's words say less of, its payee's label and note, its mark of no signature
+    light: "#6e6e76"
+    dark: "#9a9aa3"
+    basic: own
+  - name: card_line
+    about: the hairline between the parts of an approval card, and its own edge
+    light: "#e8e8ec"
+    dark: "#2c2c33"
+    basic: own
+  - name: card_border
+    about: the outline of an approval card's checkbox and of its declining button
+    light: "#d6d6dc"
+    dark: "#3a3a42"
+    basic: own
+  - name: card_ok
+    about: what an approval card says holds, a signature that matches and a payment let go
+    light: "#1f9d55"
+    dark: "#3ccf6a"
+    basic: own
+  - name: card_bad
+    about: what an approval card says does not hold, a signature that fails and a payment stopped
+    light: "#d13b3b"
+    dark: "#f26b6b"
+    basic: own
+  - name: card_primary
+    about: the ground of an approval card's confirming button
+    light: "#111113"
+    dark: "#f2f2f5"
+    basic: own
+  - name: card_on_primary
+    about: the words of an approval card's confirming button
+    light: "#ffffff"
+    dark: "#111113"
+    basic: own
 
 blends:
   - name: tint
@@ -625,6 +672,49 @@ lengths:
   - name: status_ring
     about: how thick the ring before a status not looking is drawn round the dot's letter, a share of the text's size, as the drawn marks' stroke is 1.5 of their 16 units
     em: 0.09375
+  # The approval card's measures, the card's own, as its look is (DESIGN.md, Article)
+  - name: card_width
+    about: how wide an approval card is at every width of the screen, as a phone's payment sheet is
+    rem: 22.5
+  - name: card_corner
+    about: the corner of an approval card
+    rem: 0.75
+  - name: card_pad_top
+    about: the air above an approval card's domain
+    rem: 1.125
+  - name: card_pad_across
+    about: the air either side of an approval card's parts, and under its last
+    rem: 1.25
+  - name: card_space
+    about: the air above and below each part of an approval card, over and under its hairlines
+    rem: 0.875
+  - name: card_space_small
+    about: the gap between the rows of an approval card
+    rem: 0.5
+  - name: card_gap
+    about: the gap between the two sides of an approval card's row
+    rem: 1
+  - name: card_inline
+    about: the gap between an approval card's checkbox and its words, and between its buttons
+    rem: 0.625
+  - name: card_note_gap
+    about: the air between an approval card's payee and the note under it
+    rem: 0.125
+  - name: card_button_height
+    about: how tall an approval card's button is
+    rem: 2.375
+  - name: card_button_corner
+    about: the corner of an approval card's button
+    rem: 0.5625
+  - name: card_box
+    about: the square of an approval card's checkbox
+    rem: 1
+  - name: card_box_corner
+    about: the corner of an approval card's checkbox
+    rem: 0.25
+  - name: card_box_border
+    about: how thick the outline of an approval card's checkbox is
+    rem: 0.09375
 
 times:
   - name: blink

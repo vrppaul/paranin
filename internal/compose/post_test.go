@@ -104,6 +104,15 @@ func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 			},
 		},
 		{
+			name: "a heading takes its name before the headings it holds, in reading order",
+			body: "## Why\n\n### Why\n\nInside.",
+			want: []document.Block{
+				document.Section{Title: textSpans("Why"), Name: "why", Blocks: []document.Block{
+					document.Section{Title: textSpans("Why"), Name: "why-2", Blocks: []document.Block{paragraphOf(document.Text{Text: "Inside."})}},
+				}},
+			},
+		},
+		{
 			name: "a list nested in an item",
 			body: "- one\n- two\n  - inner",
 			want: []document.Block{document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{

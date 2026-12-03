@@ -146,8 +146,10 @@ func (reader bodyReader) nested(nodes []ast.Node, level int) ([]document.Block, 
 			return blocks, nodes
 		case isHeading:
 			title := reader.spans(heading)
+			// the heading takes its anchor before what it holds, so anchors are counted in reading order
+			name := reader.anchors.headingAnchor(title)
 			inside, rest := reader.nested(nodes[1:], heading.Level)
-			blocks = append(blocks, document.Section{Title: title, Name: reader.anchors.headingAnchor(title), Blocks: inside})
+			blocks = append(blocks, document.Section{Title: title, Name: name, Blocks: inside})
 			nodes = rest
 		default:
 			if block, isBlock := reader.block(nodes[0]); isBlock {

@@ -962,6 +962,7 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 	const roomyListWidth = 120
 	snapshot := fixtures.LoadedContent(test)
 	drawn := sessionDrawing(snapshot, false)
+	readPost := fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""})
 	cases := []struct {
 		name  string
 		shown document.Document
@@ -994,10 +995,9 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 			model: New(HoldingsOf(drawn), sessionOf("blog", narrowWidth, tallHeight)), byForm: []string{"blog"},
 		},
 		{
-			name: "a post", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}),
-			model: New(HoldingsOf(drawn), sessionOf("blog/1", commonWidth, tallHeight)),
-			// a card's alt text stands in for it where a face draws none; a quote's rest stands folded away as it opens
-			byForm: []string{"A card asking for four dollars for a year of margins, from a payee never paid before.", "One reading against two, the second answering what the first left in the margin.", "And folds the rest away, until a second look."},
+			name: "a post", shown: readPost, model: New(HoldingsOf(drawn), sessionOf("blog/1", commonWidth, tallHeight)),
+			// the alt texts of what the page draws, a card and a comparison; a quote's rest stands folded away as it opens
+			byForm: append(fixtures.DrawnAltTexts(readPost.Blocks), "And folds the rest away, until a second look."),
 		},
 	}
 	for _, testCase := range cases {

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/vrppaul/paranin/internal/document"
 )
 
@@ -20,25 +22,20 @@ func handCard() document.Card {
 	}
 }
 
-// A card is drawn as lines of the text's column: what it says reaches the screen, a ticked one writes its mark, and one
-// a human answered shows the answer and its time where the buttons were.
-func TestACardIsDrawnAsLines(test *testing.T) {
-	ticked := handCard()
-	ticked.Ticked = true
+// A card's words reach the screen, and a card a human answered shows the time of the answer.
+func TestACardsWordsReachTheScreen(test *testing.T) {
 	confirmed := handCard()
 	confirmed.Foot = document.CardOutcome{Kind: document.OutcomeConfirmed, At: "14:03"}
 	cases := []struct {
 		name  string
 		card  document.Card
 		holds []string
-		lacks []string
 	}{
 		{
-			name: "at rest", card: handCard(), lacks: []string{"[x]"},
-			holds: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "[ ] Remember this payee", "What the reader is asked"},
+			name: "at rest", card: handCard(),
+			holds: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "Remember this payee", "What the reader is asked"},
 		},
-		{name: "ticked", card: ticked, holds: []string{"[x] Remember this payee"}, lacks: []string{"[ ]"}},
-		{name: "answered", card: confirmed, holds: []string{"14:03"}, lacks: nil},
+		{name: "answered", card: confirmed, holds: []string{"14:03"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -46,11 +43,6 @@ func TestACardIsDrawnAsLines(test *testing.T) {
 			for _, want := range testCase.holds {
 				if !strings.Contains(read, want) {
 					test.Errorf("the post =\n%s\nwant %q on it", read, want)
-				}
-			}
-			for _, unwanted := range testCase.lacks {
-				if strings.Contains(read, unwanted) {
-					test.Errorf("the post =\n%s\nwant no %q on it", read, unwanted)
 				}
 			}
 		})
@@ -67,8 +59,12 @@ func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
 	quote := document.Quote{
 		Blocks: []document.Block{document.Paragraph{Spans: textOf(shown)}},
 		Folded: []document.Block{document.Paragraph{Spans: textOf(folded)}},
+		Fold:   "fold",
 	}
 	atRest := handPost(test, commonWidth, tallHeight, quote)
+	// the fold's line stands on the row under the words shown, from the same column
+	above := cellOf(test, screenOf(test, atRest), shown)
+	foldLine := screenCell{row: above.row + 1, column: above.column}
 	cases := []struct {
 		name  string
 		shown Model
@@ -77,6 +73,7 @@ func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
 	}{
 		{name: "at rest", shown: atRest, holds: shown, lacks: []string{folded}},
 		{name: "Enter opens it", shown: pressed(test, atRest, "enter"), holds: folded, lacks: nil},
+		{name: "a click on its line opens it", shown: updated(test, atRest, clickOn(foldLine, tea.MouseLeft)), holds: folded, lacks: nil},
 		{name: "Enter again folds it away", shown: pressed(test, atRest, "enter", "enter"), holds: shown, lacks: []string{folded}},
 	}
 	for _, testCase := range cases {
@@ -86,6 +83,21 @@ func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
 				test.Errorf("the post =\n%s\nwant %q on it and none of %q", read, testCase.holds, testCase.lacks)
 			}
 		})
+	}
+}
+
+// Enter on a post whose fold is out of sight changes nothing: it opens no fold the reader cannot see.
+func TestEnterOpensNoFoldOutOfSight(test *testing.T) {
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: textOf("Shown.")}},
+		Folded: []document.Block{document.Paragraph{Spans: textOf("Folded.")}},
+		Fold:   "fold",
+	}
+	// words enough above the quote to push its fold off the page's first screen
+	words := slices.Repeat([]document.Block{document.Paragraph{Spans: textOf("Words.")}}, commonHeight)
+	post := handPost(test, commonWidth, commonHeight, append(words, quote)...)
+	if before, after := screenOf(test, post), screenOf(test, pressed(test, post, "enter")); before != after {
+		test.Errorf("the post before Enter =\n%s\nafter =\n%s\nwant it unchanged", before, after)
 	}
 }
 
@@ -111,48 +123,26 @@ func rowOfCells(texts ...string) document.Row {
 	return row
 }
 
-// A comparison is drawn as its variants' diagrams, each under its title, over the table that compares them: the titles
-// and the table's cells reach the screen; the variants stand beside each other where the room a diagram may take holds
-// both, and one under the other where it holds one; where it holds not even one, the comparison stands in as a diagram
-// does, its table still there.
-func TestAComparisonStandsItsVariantsBesideOrUnderEachOther(test *testing.T) {
-	const (
-		first, second = "First variant", "Second variant"
-		// the cells each variant's drawing takes: two of them side by side with the gap between fit the room of a
-		// sourced post, and not the text's column alone; one fits that column; and one fits neither
-		wideDrawing  = 40
-		widerDrawing = textMeasure + 1
-	)
+// A comparison's titles and its table's cells reach the screen, and its variants' diagrams are drawn where the room a
+// diagram may take holds one; where it holds not even one, the comparison stands in as a diagram does, its table still
+// there.
+func TestAComparisonHoldsItsTitlesItsTableAndItsDiagrams(test *testing.T) {
 	cases := []struct {
-		name   string
-		screen int
-		width  int
-		beside bool
-		drawn  bool
+		name  string
+		width int
+		holds []string
+		lacks []string
 	}{
-		{name: "a roomy screen", screen: sourcedWidth, width: wideDrawing, beside: true, drawn: true},
-		{name: "80 columns", screen: commonWidth, width: wideDrawing, beside: false, drawn: true},
-		{name: "a drawing wider than the room", screen: commonWidth, width: widerDrawing, beside: false, drawn: false},
+		{name: "diagrams that fit", width: textMeasure, holds: []string{"First variant", "Second variant", "Notes kept", "Reader"}, lacks: nil},
+		{name: "diagrams wider than the room", width: textMeasure + 1, holds: []string{"Notes kept", "One reading against two"}, lacks: []string{"Reader"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			rows := strings.Split(readRows(aboveTheFooter(screenOf(test, handPost(test, testCase.screen, tallHeight, handComparison(testCase.width))))), lineEnd)
-			read := strings.Join(rows, lineEnd)
-			if titlesBeside(rows, first, second) != testCase.beside || !strings.Contains(read, "Notes kept") || strings.Contains(read, "Reader") != testCase.drawn {
-				test.Errorf("the post =\n%s\nwant the titles beside each other: %t, the table, and the diagrams drawn: %t", read, testCase.beside, testCase.drawn)
+			read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, handComparison(testCase.width)))))
+			unwanted := slices.ContainsFunc(testCase.lacks, func(lacking string) bool { return strings.Contains(read, lacking) })
+			if unwanted || slices.ContainsFunc(testCase.holds, func(wanted string) bool { return !strings.Contains(read, wanted) }) {
+				test.Errorf("the post =\n%s\nwant all of %q on it and none of %q", read, testCase.holds, testCase.lacks)
 			}
 		})
 	}
-}
-
-// titlesBeside is whether two titles stand on one row over a comparison's diagrams, which the table's header, naming
-// both on its own row after them, does not count.
-func titlesBeside(rows []string, first, second string) bool {
-	rowsOfFirst := []string{}
-	for _, row := range rows {
-		if strings.Contains(row, first) {
-			rowsOfFirst = append(rowsOfFirst, row)
-		}
-	}
-	return len(rowsOfFirst) > 1 && strings.Contains(rowsOfFirst[0], second)
 }

@@ -93,9 +93,11 @@ const (
 	kindWaitingButton
 	// kindAskedMark is the mark before a question the form asks and before the line its answer is typed on
 	kindAskedMark
-	// kindDoneMark is the tick before a thing done: a question answered, a letter sent
+	// kindDoneMark is the tick before a thing done: a question answered, a letter sent, and a card's, before a signature
+	// that holds and a payment let go
 	kindDoneMark
-	// kindError is words that say what went wrong and what to do: a problem of an answer, a letter not sent
+	// kindError is words that say what went wrong and what to do: a problem of an answer, a letter not sent; and the
+	// cross a card shows before a signature that fails and a payment stopped
 	kindError
 	// kindSuggestion is the address the form offers in place of one that looks mistyped, which the reader takes
 	kindSuggestion

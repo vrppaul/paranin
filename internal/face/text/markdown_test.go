@@ -19,25 +19,19 @@ import (
 )
 
 // format is one format this package writes, the function that writes it in a language's manual words, and how a
-// reader finds a phrase in it; and the phrases it shows by their form, not as text: the alt text of a card and of a
-// comparison, which stands in for what it draws.
+// reader finds a phrase in it; and the phrases of a document it shows by their form, not as text: the alt text of a
+// card and of a comparison, where the format draws them.
 type format struct {
 	format routes.Format
 	write  func(document.Document, routes.Site, words.Words) string
 	holds  func(text, phrase string) bool
-	byForm []string
+	byForm func(document.Document) []string
 }
 
 func formats() []format {
 	return []format{
-		{format: routes.FormatMarkdown, write: Markdown, holds: strings.Contains, byForm: nil},
-		{
-			format: routes.FormatManual, write: Manual, holds: manualHolds,
-			byForm: []string{
-				"A card asking for four dollars for a year of margins, from a payee never paid before.",
-				"One reading against two, the second answering what the first left in the margin.",
-			},
-		},
+		{format: routes.FormatMarkdown, write: Markdown, holds: strings.Contains, byForm: func(document.Document) []string { return nil }},
+		{format: routes.FormatManual, write: Manual, holds: manualHolds, byForm: func(composed document.Document) []string { return fixtures.DrawnAltTexts(composed.Blocks) }},
 	}
 }
 
@@ -185,7 +179,7 @@ func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 		for _, page := range pages {
 			text := written.write(page.document, site, page.siteWords)
 			for _, phrase := range document.Phrases(page.document) {
-				if !written.holds(text, phrase) && !slices.Contains(written.byForm, phrase) {
+				if !written.holds(text, phrase) && !slices.Contains(written.byForm(page.document), phrase) {
 					test.Errorf("the %s of %+v holds no %q", routes.Path(page.document.Head.Page, written.format), page.document.Head.Page, phrase)
 				}
 			}

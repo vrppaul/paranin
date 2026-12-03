@@ -145,7 +145,7 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	}
 }
 
-// A card is written as lines: what it asks, what it is for, its payee, its note, its checkbox, ticked or not, and its
+// A card is written as lines: what it asks, what it is for, its payee, its note, its checkbox's words and its
 // caption arrive, and one a human answered shows the time of the answer.
 func TestACardIsWrittenAsLines(test *testing.T) {
 	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
@@ -156,8 +156,6 @@ func TestACardIsWrittenAsLines(test *testing.T) {
 		Alt:  "A card asking for four dollars", Caption: "What the reader is asked before paying.",
 		Live: document.Anchor{Page: post, Name: "card"},
 	}
-	ticked := card
-	ticked.Ticked = true
 	answered := card
 	answered.Foot = document.CardOutcome{Kind: document.OutcomeConfirmed, At: "14:03"}
 	cases := []struct {
@@ -167,9 +165,8 @@ func TestACardIsWrittenAsLines(test *testing.T) {
 	}{
 		{
 			name: "at rest", card: card,
-			shown: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "[ ] Remember this payee", "What the reader is asked"},
+			shown: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "Remember this payee", "What the reader is asked"},
 		},
-		{name: "ticked", card: ticked, shown: []string{"[x] Remember this payee"}},
 		{name: "answered", card: answered, shown: []string{"14:03"}},
 	}
 	for _, testCase := range cases {

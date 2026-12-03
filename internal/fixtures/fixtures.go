@@ -217,6 +217,24 @@ func TabPhrases(composed document.Document) []string {
 	return document.Phrases(document.Document{Head: composed.Head, Blocks: blocks})
 }
 
+// DrawnAltTexts are the alt texts of the cards and comparisons among blocks, those of sections too, which a face that
+// draws them leaves out, since what it draws stands for them.
+func DrawnAltTexts(blocks []document.Block) []string {
+	texts := []string{}
+	for _, block := range blocks {
+		if section, isSection := block.(document.Section); isSection {
+			texts = append(texts, DrawnAltTexts(section.Blocks)...)
+		}
+		if card, isCard := block.(document.Card); isCard {
+			texts = append(texts, card.Alt)
+		}
+		if compare, isCompare := block.(document.Compare); isCompare {
+			texts = append(texts, compare.Alt)
+		}
+	}
+	return texts
+}
+
 // DocumentOf is the document among documents that is a page, or the test's end where none is.
 func DocumentOf(test *testing.T, documents []document.Document, page document.Page) document.Document {
 	test.Helper()

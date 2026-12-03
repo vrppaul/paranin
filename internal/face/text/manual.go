@@ -321,14 +321,9 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		// The post's page runs the live widget.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Card:
-		// A card stands in as a widget does, until the manual draws it.
-		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+		return writer.card(indent, typed)
 	case document.Compare:
-		// A comparison's diagrams are drawn in a later step: its alt text, its table and its caption stand in until then.
-		return slices.Concat(
-			standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), ""), []string{""}, writer.table(indent, typed.Table),
-			paragraph(indent, 0, fieldWords(typed.Caption)),
-		)
+		return writer.compare(indent, typed)
 	case document.Diagram:
 		// A wrapped picture is no picture: a diagram wider than the page stands in as a widget does.
 		if typed.Width > pageWidth-indent {
@@ -618,7 +613,22 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 	return lines
 }
 
-// quote writes a quote's blocks behind a bar.
+// compare writes a comparison: its variants' diagrams in box marks one under another, each under its title, then its
+// table and its caption; where the widest diagram is wider than the page, since a wrapped picture is no picture, its
+// alt text and the address of the post's page stand in for the diagrams.
+func (writer manualWriter) compare(indent int, compare document.Compare) []string {
+	lines := standIn(indent, compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), "")
+	if compare.Width <= pageWidth-indent {
+		lines = []string{}
+		for _, variant := range compare.Variants {
+			lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, variant.Drawing), []string{""})
+		}
+		lines = lines[:len(lines)-1]
+	}
+	return slices.Concat(lines, []string{""}, writer.table(indent, compare.Table), paragraph(indent, 0, fieldWords(compare.Caption)))
+}
+
+// quote writes a quote's blocks behind a bar; one that folds is written whole, the manual having no fold.
 func (writer manualWriter) quote(indent int, quote document.Quote) []string {
 	inner := trimBlank(writer.blocks(slices.Concat(quote.Blocks, quote.Folded), indent+quoteIndent))
 	bar := strings.Repeat(space, indent) + quoteBar

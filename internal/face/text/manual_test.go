@@ -144,3 +144,104 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 		})
 	}
 }
+
+// A card is written as lines: what it asks, what it is for, its payee, its note, its checkbox, ticked or not, and its
+// caption arrive, and one a human answered shows the time of the answer.
+func TestACardIsWrittenAsLines(test *testing.T) {
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	card := document.Card{
+		Domain: "notes.example.test", Signature: document.SignatureOK, Item: "A year of margins", Amount: "4.00 USD",
+		Payee: "Margins Ltd", Note: "new, never paid before", Tick: "Remember this payee", Ticked: false,
+		Foot: document.CardActions{Actions: []document.CardAction{document.ActionConfirm, document.ActionDecline}},
+		Alt:  "A card asking for four dollars", Caption: "What the reader is asked before paying.",
+		Live: document.Anchor{Page: post, Name: "card"},
+	}
+	ticked := card
+	ticked.Ticked = true
+	answered := card
+	answered.Foot = document.CardOutcome{Kind: document.OutcomeConfirmed, At: "14:03"}
+	cases := []struct {
+		name  string
+		card  document.Card
+		shown []string
+	}{
+		{
+			name: "at rest", card: card,
+			shown: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "[ ] Remember this payee", "What the reader is asked"},
+		},
+		{name: "ticked", card: ticked, shown: []string{"[x] Remember this payee"}},
+		{name: "answered", card: answered, shown: []string{"14:03"}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{testCase.card}}
+			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			for _, shown := range testCase.shown {
+				if !strings.Contains(got, shown) {
+					test.Errorf("Manual = %q, want %q in it", got, shown)
+				}
+			}
+		})
+	}
+}
+
+// A quote folded at its ellipsis is written whole in the manual, which has no fold to open.
+func TestTheManualWritesAFoldedQuoteWhole(test *testing.T) {
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "What a reader sees first."}}}},
+		Folded: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "What waits behind the fold."}}}},
+	}
+	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{quote}}
+	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	for _, shown := range []string{"What a reader sees first.", "What waits behind the fold."} {
+		if !strings.Contains(got, shown) {
+			test.Errorf("Manual = %q, want %q in it", got, shown)
+		}
+	}
+}
+
+// A comparison is written as its variants' diagrams one under another, each under its title, then its table, where the
+// widest diagram fits the page; where it is wider, its alt text and the address of the post's page stand in for the
+// diagrams, and the table is still written.
+func TestAComparisonIsWrittenWhereThePageHoldsItsDiagrams(test *testing.T) {
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	cases := []struct {
+		name  string
+		width int
+		shown []string
+	}{
+		{name: "diagrams that fit", width: manualDiagramWidth, shown: []string{"First variant", "Reader", "a note", "Notes kept"}},
+		{
+			name: "diagrams wider than the page", width: pageWidth + 1,
+			shown: []string{"One reading against two", "https://example.test/blog/reading-slowly#compare", "Notes kept"},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			drawing := document.Drawing{
+				Participants: []document.Participant{
+					{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8}, {ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
+				},
+				Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
+				Width:    testCase.width,
+			}
+			compare := document.Compare{
+				Alt: "One reading against two", Caption: "One reading, or two.",
+				Variants: []document.Variant{{Title: "First variant", Drawing: drawing}, {Title: "Second variant", Drawing: drawing}},
+				Table: document.Table{
+					Header: document.Row{Cells: []document.Cell{{Spans: nil}, {Spans: []document.Span{document.Text{Text: "First variant"}}}, {Spans: []document.Span{document.Text{Text: "Second variant"}}}}},
+					Rows:   []document.Row{{Cells: []document.Cell{{Spans: []document.Span{document.Text{Text: "Notes kept"}}}, {Spans: []document.Span{document.Text{Text: "Few"}}}, {Spans: []document.Span{document.Text{Text: "Most"}}}}}},
+				},
+				Width: testCase.width, Live: document.Anchor{Page: post, Name: "compare"},
+			}
+			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{compare}}
+			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			for _, shown := range testCase.shown {
+				if !strings.Contains(got, shown) {
+					test.Errorf("Manual = %q, want %q in it", got, shown)
+				}
+			}
+		})
+	}
+}

@@ -23,8 +23,8 @@ type Compare struct {
 
 // Variant is one way of the comparison: its title, which the table's header repeats, and its diagram.
 type Variant struct {
-	Title   string
-	Diagram Diagram
+	Title string
+	Drawing
 }
 
 // KindCompare is the kind of a comparison's node in a post's tree.
@@ -136,31 +136,31 @@ func (reading *blockReading) variants(mapping *yaml.Node) []Variant {
 func (reading *blockReading) variant(item *yaml.Node) Variant {
 	if item.Kind != yaml.MappingNode {
 		reading.faults.add(item.Line, FaultMisshapen, blockMappingKeyProblem, reading.block, variantWord)
-		return Variant{Title: "", Diagram: emptyDiagram()}
+		return Variant{Title: "", Drawing: emptyDrawing()}
 	}
 	reading.refuseUnknownKeys(item, variantKeys())
-	return Variant{Title: reading.requiredLine(item, titleKey, item.Line), Diagram: reading.diagram(item)}
+	return Variant{Title: reading.requiredLine(item, titleKey, item.Line), Drawing: reading.drawing(item)}
 }
 
-// diagram is the sequence diagram a variant writes, as a mermaid block's body is, one literal block of YAML, so its
+// drawing is the sequence diagram a variant writes, as a mermaid block's body is, one literal block of YAML, so its
 // lines stay lines. Each fault of its reading stands at the line the post writes it on, counted from the line its
 // scalar opens on.
-func (reading *blockReading) diagram(variant *yaml.Node) Diagram {
+func (reading *blockReading) drawing(variant *yaml.Node) Drawing {
 	written, isWritten := valueOf(variant, diagramKey)
 	switch {
 	case !isWritten:
 		reading.faults.add(variant.Line, FaultEmpty, blockKeyMissingProblem, reading.block, diagramKey)
-		return emptyDiagram()
+		return emptyDrawing()
 	case written.Kind != yaml.ScalarNode || written.Style&yaml.LiteralStyle == 0:
 		reading.faults.add(written.Line, FaultMisshapen, variantDiagramProblem)
-		return emptyDiagram()
+		return emptyDrawing()
 	}
-	sequence := newSequenceReading()
+	sequence := newSequenceReading(true)
 	sequence.read([]byte(written.Value))
 	for _, fault := range sequence.faults {
 		reading.faults = append(reading.faults, readingFault{offset: written.Line + fault.offset, kind: fault.kind, problem: fault.problem})
 	}
-	return sequence.diagram
+	return sequence.diagram.Drawing
 }
 
 // Table is the table a comparison compares by, the one child of its node; nil where its reading found none.

@@ -30,15 +30,17 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 				"    Gateway->>Gateway: thinks\n",
 			want: Diagram{
 				Alt: "The agent asks the wrapper, which asks the gateway.", Caption: "An agent asks",
-				Participants: []Participant{
-					{ID: "Wrapper", Name: "Our wrapper", Ours: true},
-					{ID: "Agent", Name: "Agent", Ours: false},
-					{ID: "Gateway", Name: "Gateway", Ours: false},
-				},
-				Messages: []Message{
-					{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
-					{From: "Wrapper", To: "Gateway", Label: "may it? Yes: it may", New: true},
-					{From: "Gateway", To: "Gateway", Label: "thinks", New: false},
+				Drawing: Drawing{
+					Participants: []Participant{
+						{ID: "Wrapper", Name: "Our wrapper", Ours: true},
+						{ID: "Agent", Name: "Agent", Ours: false},
+						{ID: "Gateway", Name: "Gateway", Ours: false},
+					},
+					Messages: []Message{
+						{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
+						{From: "Wrapper", To: "Gateway", Label: "may it? Yes: it may", New: true},
+						{From: "Gateway", To: "Gateway", Label: "thinks", New: false},
+					},
 				},
 			},
 		},
@@ -47,10 +49,12 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 			body: "sequenceDiagram\naccDescr: Two talk.\nМира Ли->>Bob:\nBob->>Мира Ли: hi\n",
 			want: Diagram{
 				Alt: "Two talk.", Caption: "",
-				Participants: []Participant{{ID: "Мира Ли", Name: "Мира Ли", Ours: false}, {ID: "Bob", Name: "Bob", Ours: false}},
-				Messages: []Message{
-					{From: "Мира Ли", To: "Bob", Label: "", New: false},
-					{From: "Bob", To: "Мира Ли", Label: "hi", New: false},
+				Drawing: Drawing{
+					Participants: []Participant{{ID: "Мира Ли", Name: "Мира Ли", Ours: false}, {ID: "Bob", Name: "Bob", Ours: false}},
+					Messages: []Message{
+						{From: "Мира Ли", To: "Bob", Label: "", New: false},
+						{From: "Bob", To: "Мира Ли", Label: "hi", New: false},
+					},
 				},
 			},
 		},

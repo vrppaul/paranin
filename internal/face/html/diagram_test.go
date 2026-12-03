@@ -14,13 +14,15 @@ import (
 func TestAPostsDiagramIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 	diagram := document.Diagram{
 		Alt: "The reader asks the page", Caption: "",
-		Participants: []document.Participant{
-			{ID: "Reader", Name: "Reader", Ours: true, Column: 4, Box: 8},
-			{ID: "Page", Name: "The page", Ours: false, Column: 16, Box: 10},
+		Drawing: document.Drawing{
+			Participants: []document.Participant{
+				{ID: "Reader", Name: "Reader", Ours: true, Column: 4, Box: 8},
+				{ID: "Page", Name: "The page", Ours: false, Column: 16, Box: 10},
+			},
+			Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: true, LabelColumn: 6}},
+			Width:    22,
 		},
-		Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: true, LabelColumn: 6}},
-		Width:    22,
-		Live:     document.Anchor{Page: document.PostPage("second"), Name: "diagram"},
+		Live: document.Anchor{Page: document.PostPage("second"), Name: "diagram"},
 	}
 	root := parsedPage(test, postOf(test, fixtureWriter(test), seriesPost(diagram), nil))
 	heard := elementsWhere(root, func(node *xhtml.Node) bool {

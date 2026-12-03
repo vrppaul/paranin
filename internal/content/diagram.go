@@ -17,7 +17,13 @@ type Diagram struct {
 	// Alt is the words that stand for the diagram wherever it is not drawn, its accDescr
 	Alt string
 	// Caption is the line under the diagram, its accTitle; none where it writes none
-	Caption      string
+	Caption string
+	Drawing
+}
+
+// Drawing is what a sequence diagram draws: its participants in their order across, and what they say in their order
+// down.
+type Drawing struct {
 	Participants []Participant
 	Messages     []Message
 }
@@ -129,7 +135,7 @@ func (diagramReading) Transform(tree *ast.Document, reader text.Reader, _ parser
 
 // readDiagram reads a diagram's fenced block into its node at the block's place.
 func readDiagram(source []byte, fence *ast.FencedCodeBlock) *DiagramNode {
-	reading := newSequenceReading()
+	reading := newSequenceReading(false)
 	reading.read(fencedBody(source, fence.Lines()))
 	node := &DiagramNode{BaseBlock: ast.BaseBlock{}, Diagram: reading.diagram, faults: reading.faults}
 	node.SetPos(fence.Pos())
@@ -154,6 +160,8 @@ type sequenceReading struct {
 	diagram Diagram
 	// known are the ids of the participants declared so far, by a line or by a message
 	known map[string]bool
+	// drawingOnly is whether the body is a variant's, which holds participants and messages alone
+	drawingOnly bool
 	// headed is whether the body has opened with sequenceDiagram
 	headed bool
 	// written are the keywords of the alt text and the caption written already, each of which a diagram writes once
@@ -163,17 +171,18 @@ type sequenceReading struct {
 	faults readingFaults
 }
 
-// emptyDiagram is a diagram that says nothing yet.
-func emptyDiagram() Diagram {
-	return Diagram{Alt: "", Caption: "", Participants: []Participant{}, Messages: []Message{}}
+// emptyDrawing is a drawing that says nothing yet.
+func emptyDrawing() Drawing {
+	return Drawing{Participants: []Participant{}, Messages: []Message{}}
 }
 
 // newSequenceReading is a reading that has read nothing yet, which a diagram's body, a mermaid block's or a
-// comparison's variant's, is read by.
-func newSequenceReading() *sequenceReading {
+// comparison's variant's, is read by; a variant's body holds a drawing alone, its title and the comparison's alt text
+// standing for its caption and its alt text.
+func newSequenceReading(drawingOnly bool) *sequenceReading {
 	return &sequenceReading{
-		diagram: emptyDiagram(),
-		known:   map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
+		diagram: Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, drawingOnly: drawingOnly,
+		known: map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
 	}
 }
 
@@ -202,7 +211,7 @@ func (reading *sequenceReading) read(body []byte) {
 	switch {
 	case !reading.headed:
 		reading.faults.add(fenceOffset, FaultNotASequence, diagramEmptyProblem)
-	case !reading.written[altKeyword]:
+	case !reading.written[altKeyword] && !reading.drawingOnly:
 		reading.faults.add(fenceOffset, FaultNoAlt, diagramAltProblem)
 	}
 }
@@ -237,6 +246,9 @@ func (reading *sequenceReading) readStatement(line diagramLine) {
 	caption, isCaption := strings.CutPrefix(line.words, captionKeyword)
 	declared, isDeclared := strings.CutPrefix(line.words, participantKeyword)
 	switch {
+	case (isAlt || isCaption) && reading.drawingOnly:
+		reading.takeMarks(noDirective)
+		reading.faults.add(line.offset, FaultUnknownDiagramLine, variantKeywordProblem, line.words)
 	case isAlt:
 		reading.takeMarks(noDirective)
 		reading.diagram.Alt = reading.keywordLine(line.offset, altKeyword, alt)

@@ -90,6 +90,7 @@ const (
 	blockMappingKeyProblem     = "is a %s's %s that is no mapping"
 	cardTruthProblem           = "is a card's " + tickedKey + " that is neither true nor false"
 	cardTickedProblem          = "is a card's " + tickedKey + " with no " + tickKey + ", the checkbox it ticks"
+	variantKeywordProblem      = "%q is a title or an alt text in a variant's diagram, which holds participants and messages alone: the variant's " + titleKey + " and the comparison's " + altKey + " name it"
 	fewVariantsProblem         = "is a %s block of fewer than %d variants, which compare with nothing"
 	variantDiagramProblem      = "is a variant's " + diagramKey + " that is no literal block: " + diagramKey + ": |, then the lines of a sequenceDiagram under it"
 	compareTableProblem        = "is a compare block not followed by the table of its variants: a table whose header has a cell, then each variant's title in order"

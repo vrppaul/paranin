@@ -13,8 +13,8 @@ import (
 const (
 	compareAltLine     = "alt: Two ways to ask.\n"
 	compareCaptionLine = "caption: Before and after.\n"
-	compareBefore      = "  - title: Before\n    diagram: |\n      sequenceDiagram\n        accDescr: Asking before.\n        A->>B: ask\n"
-	compareAfter       = "  - title: After\n    diagram: |\n      sequenceDiagram\n      accDescr: Asking after.\n      A->>B: ask\n"
+	compareBefore      = "  - title: Before\n    diagram: |\n      sequenceDiagram\n        A->>B: ask\n"
+	compareAfter       = "  - title: After\n    diagram: |\n      sequenceDiagram\n      A->>B: ask\n"
 	compareVariants    = "variants:\n" + compareBefore + compareAfter
 	compareTable       = "\n\n| | **Before** | After |\n| --- | --- | --- |\n| Cost | High | Low |"
 	compareBody        = compareAltLine + compareVariants
@@ -37,24 +37,13 @@ func TestACompareBlockReadsAsItsVariantsAndTheirDiagrams(test *testing.T) {
 	if kinds := kindsOf(node)[1:3]; !slices.Equal(kinds, []ast.NodeKind{extensionast.KindTable, extensionast.KindTableHeader}) {
 		test.Errorf("the comparison holds the kinds %v first, want its table", kinds)
 	}
+	drawing := Drawing{
+		Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages:     []Message{{From: "A", To: "B", Label: "ask", New: false}},
+	}
 	want := Compare{
 		Alt: "Two ways to ask.", Caption: "Before and after.",
-		Variants: []Variant{
-			{
-				Title: "Before",
-				Diagram: Diagram{
-					Alt: "Asking before.", Caption: "", Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-					Messages: []Message{{From: "A", To: "B", Label: "ask", New: false}},
-				},
-			},
-			{
-				Title: "After",
-				Diagram: Diagram{
-					Alt: "Asking after.", Caption: "", Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-					Messages: []Message{{From: "A", To: "B", Label: "ask", New: false}},
-				},
-			},
-		},
+		Variants: []Variant{{Title: "Before", Drawing: drawing}, {Title: "After", Drawing: drawing}},
 	}
 	if !reflect.DeepEqual(node.Compare, want) {
 		test.Errorf("the compare block reads as\n%+v\nwant\n%+v", node.Compare, want)
@@ -69,21 +58,22 @@ func TestACompareBlockWithAFaultIsRefusedAtItsLine(test *testing.T) {
 		replacement string
 		want        placedFault
 	}{
-		{name: "a line of a diagram of no form", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: |\n      sequenceDiagram\n      accDescr: Asking after.\n      Note over A: hi\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 24, kind: FaultUnknownDiagramLine}},
-		{name: "a diagram with no alt text", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: |\n      sequenceDiagram\n      A->>B: ask\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 21, kind: FaultNoAlt}},
+		{name: "a line of a diagram of no form", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: |\n      sequenceDiagram\n      Note over A: hi\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 22, kind: FaultUnknownDiagramLine}},
+		{name: "a diagram holding an alt text of its own", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: |\n      sequenceDiagram\n      accDescr: Asking.\n      A->>B: ask\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 22, kind: FaultUnknownDiagramLine}},
+		{name: "a diagram holding a caption of its own", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: |\n      sequenceDiagram\n      accTitle: After\n      A->>B: ask\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 22, kind: FaultUnknownDiagramLine}},
 		{name: "a body that is no YAML", replacement: "```compare\nalt: [a\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotYAML}},
 		{name: "an empty body", replacement: "```compare\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAMapping}},
-		{name: "a key no comparison has", replacement: "```compare\n" + compareBody + "price: 4\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 25, kind: FaultMisshapen}},
+		{name: "a key no comparison has", replacement: "```compare\n" + compareBody + "price: 4\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 23, kind: FaultMisshapen}},
 		{name: "no alt text", replacement: "```compare\n" + compareVariants + "```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoAlt}},
-		{name: "a caption of two lines", replacement: "```compare\n" + compareBody + "caption: \"One\\ntwo.\"\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 25, kind: FaultNotOneLine}},
+		{name: "a caption of two lines", replacement: "```compare\n" + compareBody + "caption: \"One\\ntwo.\"\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 23, kind: FaultNotOneLine}},
 		{name: "no variants", replacement: "```compare\n" + compareAltLine + "```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultEmpty}},
 		{name: "variants that are no list", replacement: "```compare\n" + compareAltLine + "variants: two\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisshapen}},
 		{name: "one variant", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 15, kind: FaultMisshapen}},
-		{name: "a variant that is no mapping", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - After\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 20, kind: FaultMisshapen}},
-		{name: "a key no variant has", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    mood: calm\n    diagram: |\n      sequenceDiagram\n      accDescr: x.\n      A->>B: ask\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 21, kind: FaultMisshapen}},
-		{name: "a variant with no title", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - diagram: |\n      sequenceDiagram\n      accDescr: x.\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 20, kind: FaultEmpty}},
-		{name: "a variant with no diagram", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 20, kind: FaultEmpty}},
-		{name: "a diagram written on one line", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: \"sequenceDiagram\"\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 21, kind: FaultMisshapen}},
+		{name: "a variant that is no mapping", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - After\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 19, kind: FaultMisshapen}},
+		{name: "a key no variant has", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    mood: calm\n    diagram: |\n      sequenceDiagram\n      A->>B: ask\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 20, kind: FaultMisshapen}},
+		{name: "a variant with no title", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - diagram: |\n      sequenceDiagram\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 19, kind: FaultEmpty}},
+		{name: "a variant with no diagram", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 19, kind: FaultEmpty}},
+		{name: "a diagram written on one line", replacement: "```compare\n" + compareAltLine + "variants:\n" + compareBefore + "  - title: After\n    diagram: \"sequenceDiagram\"\n```" + compareTable, want: placedFault{file: samplePostFile, field: "", line: 20, kind: FaultMisshapen}},
 		{name: "no table after the block", replacement: "```compare\n" + compareBody + "```\n\nAfter it.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoComparison}},
 		{name: "a table whose header names other variants", replacement: "```compare\n" + compareBody + "```\n\n| | Before | Later |\n| --- | --- | --- |\n| Cost | High | Low |", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoComparison}},
 		{name: "a table whose header lacks a variant", replacement: "```compare\n" + compareBody + "```\n\n| | Before |\n| --- | --- |\n| Cost | High |", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoComparison}},

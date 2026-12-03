@@ -13,23 +13,22 @@ const boxHalves = 2
 // anchor: its caption's slug, as a heading's title's, or the word for a diagram where it has none, counted where an
 // earlier heading, widget or diagram took it.
 func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
-	return composedDiagram(diagram, reader.anchorFor(diagram.Caption, diagramAnchor))
-}
-
-// composedDiagram is a diagram laid out on a grid of its own, at an anchor.
-func composedDiagram(diagram content.Diagram, live document.Anchor) document.Diagram {
-	participants, messages := participantsOf(diagram), messagesOf(diagram)
 	return document.Diagram{
-		Alt: diagram.Alt, Caption: diagram.Caption, Participants: participants, Messages: messages,
-		Width: layOut(participants, messages), Live: live,
+		Alt: diagram.Alt, Caption: diagram.Caption, Drawing: laidDrawing(diagram.Drawing), Live: reader.anchorFor(diagram.Caption, diagramAnchor),
 	}
 }
 
-// participantsOf are the participants of a diagram, in their order across, each in a box as wide as its name, not yet
+// laidDrawing is a drawing laid out on a grid of its own.
+func laidDrawing(drawing content.Drawing) document.Drawing {
+	participants, messages := participantsOf(drawing), messagesOf(drawing)
+	return document.Drawing{Participants: participants, Messages: messages, Width: layOut(participants, messages)}
+}
+
+// participantsOf are the participants of a drawing, in their order across, each in a box as wide as its name, not yet
 // at a column.
-func participantsOf(diagram content.Diagram) []document.Participant {
-	participants := make([]document.Participant, 0, len(diagram.Participants))
-	for _, participant := range diagram.Participants {
+func participantsOf(drawing content.Drawing) []document.Participant {
+	participants := make([]document.Participant, 0, len(drawing.Participants))
+	for _, participant := range drawing.Participants {
 		participants = append(participants, document.Participant{
 			ID: participant.ID, Name: participant.Name, Ours: participant.Ours, Column: 0, Box: boxWidth(participant.Name),
 		})
@@ -37,10 +36,10 @@ func participantsOf(diagram content.Diagram) []document.Participant {
 	return participants
 }
 
-// messagesOf are the messages of a diagram, in their order down, none yet at a column.
-func messagesOf(diagram content.Diagram) []document.Message {
-	messages := make([]document.Message, 0, len(diagram.Messages))
-	for _, message := range diagram.Messages {
+// messagesOf are the messages of a drawing, in their order down, none yet at a column.
+func messagesOf(drawing content.Drawing) []document.Message {
+	messages := make([]document.Message, 0, len(drawing.Messages))
+	for _, message := range drawing.Messages {
 		messages = append(messages, document.Message{From: message.From, To: message.To, Label: message.Label, New: message.New, LabelColumn: 0})
 	}
 	return messages

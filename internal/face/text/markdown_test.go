@@ -274,18 +274,20 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 	diagram := document.Diagram{
 		Alt: "The agent asks the wrapper, which asks Mira.", Caption: "Asking",
 		// markdown writes no layout, so the diagram written lays out none
-		Participants: []document.Participant{
-			{ID: "Wrapper", Name: "Our wrapper", Ours: true, Column: 0, Box: 0},
-			{ID: "Agent", Name: "Agent", Ours: false, Column: 0, Box: 0},
-			{ID: "Мира Ли", Name: "Мира Ли", Ours: false, Column: 0, Box: 0},
+		Drawing: document.Drawing{
+			Participants: []document.Participant{
+				{ID: "Wrapper", Name: "Our wrapper", Ours: true, Column: 0, Box: 0},
+				{ID: "Agent", Name: "Agent", Ours: false, Column: 0, Box: 0},
+				{ID: "Мира Ли", Name: "Мира Ли", Ours: false, Column: 0, Box: 0},
+			},
+			Messages: []document.Message{
+				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, LabelColumn: 0},
+				{From: "Wrapper", To: "Wrapper", Label: "", New: true, LabelColumn: 0},
+				{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true, LabelColumn: 0},
+			},
+			Width: 0,
 		},
-		Messages: []document.Message{
-			{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, LabelColumn: 0},
-			{From: "Wrapper", To: "Wrapper", Label: "", New: true, LabelColumn: 0},
-			{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true, LabelColumn: 0},
-		},
-		Width: 0,
-		Live:  document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
+		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
 	}
 	tree := parsedMarkdown(markdownOf(test, diagram))
 	fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
@@ -344,13 +346,10 @@ func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
 
 // A comparison is written as a mermaid block for each variant, its title its caption, and the table after them.
 func TestAComparisonIsWrittenAsADiagramForEachVariantAndItsTable(test *testing.T) {
-	diagram := document.Diagram{
-		Alt: "Asking.", Caption: "", Participants: []document.Participant{{ID: "A", Name: "A", Ours: false, Column: 0, Box: 0}},
-		Messages: nil, Width: 0, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: ""},
-	}
+	drawing := document.Drawing{Participants: []document.Participant{{ID: "A", Name: "A", Ours: false, Column: 0, Box: 0}}, Messages: nil, Width: 0}
 	table := document.Table{Header: document.Row{Cells: []document.Cell{cellOf(""), cellOf("One"), cellOf("Two")}}, Rows: []document.Row{{Cells: []document.Cell{cellOf("Cost"), cellOf("High"), cellOf("Low")}}}}
 	compare := document.Compare{
-		Alt: "Two ways.", Caption: "", Variants: []document.Variant{{Title: "One", Diagram: diagram}, {Title: "Two", Diagram: diagram}},
+		Alt: "Two ways.", Caption: "", Variants: []document.Variant{{Title: "One", Drawing: drawing}, {Title: "Two", Drawing: drawing}},
 		Table: table, Width: 0, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "compare"},
 	}
 	kinds := []ast.NodeKind{}

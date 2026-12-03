@@ -7,9 +7,9 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// compare is a comparison of the body, its table read from the node's child as a table of the body is, and the post's
-// page at its anchor: its caption's slug, or the word for a comparison where it has none, counted where an earlier
-// heading, widget or block took it.
+// compare is a comparison of the body, its table read from the node's as a table of the body is, and the post's page at
+// its anchor: its caption's slug, or the word for a comparison where it has none, counted where an earlier heading,
+// widget or block took it.
 func (reader bodyReader) compare(node *content.CompareNode) document.Compare {
 	compare := node.Compare
 	variants, width := laidVariants(compare.Variants)
@@ -19,34 +19,28 @@ func (reader bodyReader) compare(node *content.CompareNode) document.Compare {
 	}
 }
 
-// laidVariants are the variants of a comparison with their diagrams laid out, and the cells the comparison takes
-// across.
-// Variants whose participants are the same, by id and name in the same order, share one grid, so each participant
-// stands at the same column in every variant and every variant is as wide as the comparison; any others are laid out
-// each alone, the comparison as wide as the widest.
+// laidVariants are the variants of a comparison with their drawings laid out, and the cells the comparison takes
+// across. Variants whose participants are the same, by id and name in the same order, share one grid, so each
+// participant stands at the same column in every variant and every variant is as wide as the comparison; any others are
+// laid out each alone, the comparison as wide as the widest.
 func laidVariants(variants []content.Variant) ([]document.Variant, int) {
 	if sharesParticipants(variants) {
 		return sharedVariants(variants)
 	}
 	laid, width := make([]document.Variant, 0, len(variants)), 0
 	for _, variant := range variants {
-		diagram := composedDiagram(variant.Diagram, noAnchor())
-		laid = append(laid, document.Variant{Title: variant.Title, Diagram: diagram})
-		width = max(width, diagram.Width)
+		drawing := laidDrawing(variant.Drawing)
+		laid = append(laid, document.Variant{Title: variant.Title, Drawing: drawing})
+		width = max(width, drawing.Width)
 	}
 	return laid, width
 }
 
-// noAnchor is the anchor of a diagram a comparison holds, whose own page-level anchor is the comparison's.
-func noAnchor() document.Anchor {
-	return document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}
-}
-
 // sharesParticipants is whether every variant has the participants of the first, by id and name, in its order.
 func sharesParticipants(variants []content.Variant) bool {
-	first := variants[0].Diagram.Participants
+	first := variants[0].Participants
 	for _, variant := range variants[1:] {
-		if !slices.EqualFunc(first, variant.Diagram.Participants, isSameParticipant) {
+		if !slices.EqualFunc(first, variant.Participants, isSameParticipant) {
 			return false
 		}
 	}
@@ -61,23 +55,21 @@ func isSameParticipant(left, right content.Participant) bool {
 // sharedVariants lays the variants out on one grid: one set of columns, each gap as wide as the widest label any
 // variant sends across it.
 func sharedVariants(variants []content.Variant) ([]document.Variant, int) {
-	grid := participantsOf(variants[0].Diagram)
+	grid := participantsOf(variants[0].Drawing)
 	messageLists := make([][]document.Message, 0, len(variants))
 	for _, variant := range variants {
-		messageLists = append(messageLists, messagesOf(variant.Diagram))
+		messageLists = append(messageLists, messagesOf(variant.Drawing))
 	}
 	width := layOut(grid, messageLists...)
 	laid := make([]document.Variant, 0, len(variants))
 	for index, variant := range variants {
-		participants := participantsOf(variant.Diagram)
+		participants := participantsOf(variant.Drawing)
 		for place := range participants {
 			participants[place].Column = grid[place].Column
 		}
-		diagram := document.Diagram{
-			Alt: variant.Diagram.Alt, Caption: variant.Diagram.Caption, Participants: participants, Messages: messageLists[index],
-			Width: width, Live: noAnchor(),
-		}
-		laid = append(laid, document.Variant{Title: variant.Title, Diagram: diagram})
+		laid = append(laid, document.Variant{
+			Title: variant.Title, Drawing: document.Drawing{Participants: participants, Messages: messageLists[index], Width: width},
+		})
 	}
 	return laid, width
 }

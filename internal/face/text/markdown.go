@@ -611,9 +611,8 @@ func (writer markdownWriter) widget(widget document.Widget) string {
 func (writer markdownWriter) compare(chunks []string, compare document.Compare) []string {
 	chunks = appendLine(chunks, writer.captionedLink(compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), compare.Caption))
 	for _, variant := range compare.Variants {
-		titled := variant.Diagram
-		titled.Caption = variant.Title
-		chunks = appendChunk(chunks, codeBlock(mermaid(titled), diagramLanguage))
+		lines := append([]string{sequenceHeader, captionKeyword + variant.Title}, drawingLines(variant.Drawing)...)
+		chunks = appendChunk(chunks, codeBlock(strings.Join(lines, lineEnd), diagramLanguage))
 	}
 	return appendChunk(chunks, writer.table(compare.Table))
 }
@@ -626,19 +625,26 @@ func mermaid(diagram document.Diagram) string {
 		lines = append(lines, captionKeyword+diagram.Caption)
 	}
 	lines = append(lines, altKeyword+diagram.Alt)
-	for _, participant := range diagram.Participants {
+	return strings.Join(append(lines, drawingLines(diagram.Drawing)...), lineEnd)
+}
+
+// drawingLines write a drawing's participants, each declared in its place across, ours marked, then each message in
+// order, new marked.
+func drawingLines(drawing document.Drawing) []string {
+	lines := []string{}
+	for _, participant := range drawing.Participants {
 		if participant.Ours {
 			lines = append(lines, oursMark)
 		}
 		lines = append(lines, participantLine(participant))
 	}
-	for _, message := range diagram.Messages {
+	for _, message := range drawing.Messages {
 		if message.New {
 			lines = append(lines, newMark)
 		}
 		lines = append(lines, messageLine(message))
 	}
-	return strings.Join(lines, lineEnd)
+	return lines
 }
 
 // participantLine declares a participant by its id, with its name after where the two differ.

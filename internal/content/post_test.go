@@ -69,7 +69,7 @@ const sourceLine = "source: " + currentSource
 const (
 	translationFile = "posts/reading-slowly/post.ru.md"
 	russian         = "ru"
-	currentSource   = "en@6c820ee3dee5"
+	currentSource   = "en@be8d147c51c9"
 	revisionSource  = "en@52e9fe85faec"
 )
 
@@ -529,7 +529,7 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{
-			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "6c820ee3dee5",
+			name: "a translation's source of no hash", sample: sampleTranslation, file: translationFile, original: currentSource, replacement: "be8d147c51c9",
 			want: placedFault{file: translationFile, field: "source", line: 6, kind: FaultNotASource},
 		},
 		{name: "an original naming a source", sample: samplePost, file: samplePostFile, original: "id: 3", replacement: "id: 3\n" + sourceLine, want: placedFault{file: samplePostFile, field: "", line: 0, kind: FaultMisshapen}},

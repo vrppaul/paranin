@@ -288,16 +288,16 @@ func TestADiagramsBlockIsADiagramNamedForALink(test *testing.T) {
 	}
 	askingMessages := []document.Message{{From: "Agent", To: "Gateway", Label: "may it?", New: true, LabelColumn: 0}}
 	asking := document.Diagram{
-		Alt: "The agent asks.", Caption: "Asking", Participants: askingParticipants, Messages: askingMessages,
-		Width: layOut(askingParticipants, askingMessages), Live: document.Anchor{Page: page, Name: "asking"},
+		Alt: "The agent asks.", Caption: "Asking",
+		Drawing: document.Drawing{Participants: askingParticipants, Messages: askingMessages, Width: layOut(askingParticipants, askingMessages)}, Live: document.Anchor{Page: page, Name: "asking"},
 	}
 	answeringParticipants := []document.Participant{
 		{ID: "Gateway", Name: "Gateway", Ours: false, Column: 0, Box: boxWidth("Gateway")}, {ID: "Agent", Name: "Agent", Ours: false, Column: 0, Box: boxWidth("Agent")},
 	}
 	answeringMessages := []document.Message{{From: "Gateway", To: "Agent", Label: "yes", New: false, LabelColumn: 0}}
 	answering := document.Diagram{
-		Alt: "The gateway answers.", Caption: "", Participants: answeringParticipants, Messages: answeringMessages,
-		Width: layOut(answeringParticipants, answeringMessages), Live: document.Anchor{Page: page, Name: "diagram"},
+		Alt: "The gateway answers.", Caption: "",
+		Drawing: document.Drawing{Participants: answeringParticipants, Messages: answeringMessages, Width: layOut(answeringParticipants, answeringMessages)}, Live: document.Anchor{Page: page, Name: "diagram"},
 	}
 	answeringAgain := answering
 	answeringAgain.Live = document.Anchor{Page: page, Name: "diagram-2"}

@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -13,14 +14,18 @@ const longLabel = "a label far longer than any box"
 // A comparison of two variants whose diagrams are written under their titles, and the table that follows it
 func comparisonOf(firstDiagram, secondDiagram string) string {
 	return "```compare\nalt: Two ways.\ncaption: Ways\nvariants:\n" +
-		"  - title: First\n    diagram: |\n      sequenceDiagram\n      accDescr: First.\n" + indented(firstDiagram) +
-		"  - title: Second\n    diagram: |\n      sequenceDiagram\n      accDescr: Second.\n" + indented(secondDiagram) +
+		"  - title: First\n    diagram: |\n      sequenceDiagram\n" + indented(firstDiagram) +
+		"  - title: Second\n    diagram: |\n      sequenceDiagram\n" + indented(secondDiagram) +
 		"```\n\n| | First | Second |\n| --- | --- | --- |\n| Cost | High | Low |\n"
 }
 
-// indented is lines of a diagram as the block scalar of a variant holds them.
+// indented is lines of a diagram as the block scalar of a variant holds them: each under the scalar's own indent.
 func indented(lines string) string {
-	return "      " + lines + "\n"
+	var scalar strings.Builder
+	for _, line := range strings.Split(lines, "\n") {
+		scalar.WriteString("      " + line + "\n")
+	}
+	return scalar.String()
 }
 
 // composedComparison is the comparison a post of the body composes to, as its first block.
@@ -49,7 +54,7 @@ func TestAComparisonsBlockIsAComparisonNamedForALink(test *testing.T) {
 // wide as the comparison, the gaps as wide as the widest label any variant sends across them.
 func TestVariantsOfAlikeParticipantsShareOneGrid(test *testing.T) {
 	comparison := composedComparison(test, comparisonOf("A->>B: ask", "A->>B: "+longLabel))
-	first, second := comparison.Variants[0].Diagram, comparison.Variants[1].Diagram
+	first, second := comparison.Variants[0].Drawing, comparison.Variants[1].Drawing
 	for place := range first.Participants {
 		if first.Participants[place].Column != second.Participants[place].Column {
 			test.Errorf("participant %d stands at column %d in the first variant and %d in the second, want one",
@@ -67,7 +72,7 @@ func TestVariantsOfAlikeParticipantsShareOneGrid(test *testing.T) {
 // Variants whose participants differ are laid out each alone, the comparison as wide as the widest.
 func TestVariantsOfUnlikeParticipantsAreLaidOutAlone(test *testing.T) {
 	comparison := composedComparison(test, comparisonOf("A->>B: ask", "A->>C: "+longLabel))
-	first, second := comparison.Variants[0].Diagram, comparison.Variants[1].Diagram
+	first, second := comparison.Variants[0].Drawing, comparison.Variants[1].Drawing
 	if first.Width >= second.Width || comparison.Width != second.Width {
 		test.Errorf("the variants are %d and %d cells wide, the comparison %d, want each its own and the comparison the widest",
 			first.Width, second.Width, comparison.Width)

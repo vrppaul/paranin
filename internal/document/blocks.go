@@ -168,14 +168,20 @@ type Diagram struct {
 	Alt string
 	// Caption is the line under the diagram; none where it has none
 	Caption string
+	Drawing
+	// Live is the post's page at the diagram's anchor, which a face that draws no diagram leads to
+	Live Anchor
+}
+
+// Drawing is what a sequence diagram draws, laid out on a grid of cells: a diagram's, and a comparison's variant's,
+// which has no alt text, caption or anchor of its own.
+type Drawing struct {
 	// Participants are those who talk, in their order across
 	Participants []Participant
 	// Messages are what the participants say, in their order down
 	Messages []Message
-	// Width is the cells the whole diagram takes across on the grid it is laid out on, its margins among them
+	// Width is the cells the whole drawing takes across on the grid it is laid out on, its margins among them
 	Width int
-	// Live is the post's page at the diagram's anchor, which a face that draws no diagram leads to
-	Live Anchor
 }
 
 // Participant is one who talks in a diagram, laid out on the grid of cells once for every face, so the page's drawing
@@ -300,11 +306,10 @@ type Compare struct {
 	Live Anchor
 }
 
-// Variant is one way a comparison compares: its title, and its diagram, whose Live is none, since the comparison's
-// leads.
+// Variant is one way a comparison compares: its title, and its drawing, laid out on the grid the comparison shares.
 type Variant struct {
-	Title   string
-	Diagram Diagram
+	Title string
+	Drawing
 }
 
 // Facts is a list of labels and their values, of a kind a face finds them by, not by their place.

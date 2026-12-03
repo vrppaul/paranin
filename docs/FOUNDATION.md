@@ -521,9 +521,11 @@ content/posts/2026-11-page-cache/
    mapping inside (owner, 2026-12-03): `alt`, and `caption`, as a widget's,
    and `variants`, a list of two or more, each a `title`, one line, and a
    `diagram`, written under `diagram: |`, a literal block, as a mermaid
-   block's body is (not approved), read by the same rules, each with its
-   own `accDescr` (not approved), so a diagram's fault stands at the line
-   the post writes it on. The block is followed directly by the table it
+   block's body is (not approved), read by the same rules but for its
+   alt text and caption, which a variant's title and the comparison's `alt`
+   stand for, so a variant's diagram holds participants and messages alone
+   (not approved) and a fault of it stands at the line the post writes it
+   on. The block is followed directly by the table it
    compares with, whose header holds one cell more than the variants, the
    cells after the first reading as the variants' titles in order (not
    approved); the table becomes the comparison's own, a child of its node.

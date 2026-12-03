@@ -973,13 +973,15 @@ const handDiagramWidth = 19
 func handDiagram(width int) document.Diagram {
 	return document.Diagram{
 		Alt: "The reader asks the page", Caption: "",
-		Participants: []document.Participant{
-			{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8},
-			{ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
+		Drawing: document.Drawing{
+			Participants: []document.Participant{
+				{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8},
+				{ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
+			},
+			Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
+			Width:    width,
 		},
-		Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
-		Width:    width,
-		Live:     document.Anchor{Page: document.PostPage("reading-slowly"), Name: "diagram"},
+		Live: document.Anchor{Page: document.PostPage("reading-slowly"), Name: "diagram"},
 	}
 }
 

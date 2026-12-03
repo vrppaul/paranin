@@ -103,12 +103,10 @@ variants:
   - title: One reading
     diagram: |
       sequenceDiagram
-        accDescr: The reader asks the page once.
         Reader->>Page: read
   - title: Two readings
     diagram: |
       sequenceDiagram
-        accDescr: The reader asks the page twice.
         Reader->>Page: read
         Reader->>Page: read again
 ```

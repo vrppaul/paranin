@@ -174,9 +174,7 @@ colours:
     basic: 2
   # The kinds of word in code, each in the hue Catppuccin's own style guide gives it. In Latte each hue is darkened
   # along OKLCH lightness, its hue and chroma kept, just enough to read as small text on sunk, the code block's ground.
-  # A comment and punctuation are faint, what a reader may pass over; every other word the text's colour.
-  # A diff's two kinds share the hues of code_string and code_builtin on purpose, as the guide gives a diff green and
-  # red; they never stand beside those in one block, so they are not set apart in indexed_apart
+  # A comment and punctuation are faint, what a reader may pass over; every other word the text's colour
   - name: code_keyword
     about: a word of the language itself in code, as func and return
     light: "#8738ee"
@@ -226,6 +224,8 @@ colours:
     dark: maroon
     basic: 9
     least_contrast: {ratio: 4.5, over: [sunk]}
+  # A diff's two lines take the hues of a string and a builtin, which the guide gives a diff; tokens of their own,
+  # since a face paints a line by what it is, and apart from none in indexed_apart: a diff holds no string
   - name: code_inserted
     about: a line a diff adds
     light: "#0e7a00"

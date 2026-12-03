@@ -421,9 +421,9 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 		},
 		{
 			name: "a diff",
-			body: "```diff\n@@ -1 +1 @@\n-old\n+new\n same\n```",
+			body: "```diff\ndiff --git a/x b/x\n@@ -1 +1 @@\n-old\n+new\n same\n```",
 			want: document.CodeBlock{Language: "diff", Runs: []document.CodeRun{
-				{Kind: document.CodeComment, Text: "@@ -1 +1 @@\n"},
+				{Kind: document.CodeComment, Text: "diff --git a/x b/x\n@@ -1 +1 @@\n"},
 				{Kind: document.CodeDeleted, Text: "-old\n"},
 				{Kind: document.CodeInserted, Text: "+new\n"},
 				{Kind: document.CodePlain, Text: " same"},

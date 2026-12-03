@@ -200,7 +200,8 @@ func codeKinds() map[chroma.TokenType]document.CodeKind {
 		chroma.Comment:         document.CodeComment,
 		chroma.GenericInserted: document.CodeInserted,
 		chroma.GenericDeleted:  document.CodeDeleted,
-		// a diff's file and hunk header lines are for the reader, as a comment is
+		// a diff's diff, index and @@ lines say where a change stands, not what it is, and read muted as a comment does;
+		// chroma reads its --- and +++ lines as a line removed and one added
 		chroma.GenericHeading:    document.CodeComment,
 		chroma.GenericSubheading: document.CodeComment,
 	}

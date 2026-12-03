@@ -1,7 +1,6 @@
 package html
 
 import (
-	"slices"
 	"strconv"
 	"unicode"
 
@@ -239,7 +238,10 @@ func (drawing *article) block(block document.Block) templ.Component {
 		}
 		return postList(typed.Ordered, typed.Start, items)
 	case document.Quote:
-		return postQuote(drawing.blocks(slices.Concat(typed.Blocks, typed.Folded)))
+		if len(typed.Folded) == 0 {
+			return postQuote(drawing.blocks(typed.Blocks))
+		}
+		return drawing.writer.foldedQuote(drawing.blocks(typed.Blocks), drawing.blocks(typed.Folded))
 	case document.Pause:
 		return pause()
 	case document.Figure:

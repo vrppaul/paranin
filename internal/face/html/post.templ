@@ -457,6 +457,33 @@ templ postQuote(blocks []templ.Component) {
 	</blockquote>
 }
 
+// foldedQuote is words a post quotes that fold (DESIGN.md, Article): the part the quote shows, then a native details
+// the reader opens by the site's word for the whole quote, with no script. It holds every block of the quote, the
+// shown part marked, and the stylesheet hides the first copy of that part while the details stand open, so the whole
+// reads once with the part it showed marked.
+templ (writer PageWriter) foldedQuote(shown, folded []templ.Component) {
+	<blockquote>
+		<div class="quote-shown">
+			for _, block := range shown {
+				@block
+			}
+		</div>
+		<details class="quote-fold">
+			<summary>{ writer.frame.Words.QuoteWhole }</summary>
+			<div class="quote-whole">
+				<div class="quote-marked">
+					for _, block := range shown {
+						@block
+					}
+				</div>
+				for _, block := range folded {
+					@block
+				}
+			</div>
+		</details>
+	</blockquote>
+}
+
 // pause is a turn a post takes inside a part (DESIGN.md, Article): a rule, which a screen reader names a separator,
 // carrying the stars the stylesheet draws it as, since a rule holds no text.
 templ pause() {

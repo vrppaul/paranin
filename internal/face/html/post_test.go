@@ -833,3 +833,23 @@ func TestAComparisonGivesEachVariantsTitleAndEveryCriterionsCells(test *testing.
 		from += found + len(word)
 	}
 }
+
+// A quote that folds gives a reader the part it shows, then the site's word for opening the whole, then the part that
+// stands past the fold.
+func TestAFoldedQuoteGivesItsShownPartTheOpeningWordAndItsFoldedPart(test *testing.T) {
+	writer := fixtureWriter(test)
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: textOf("Shown words.")}},
+		Folded: []document.Block{document.Paragraph{Spans: textOf("Folded words.")}},
+	}
+	page := document.Document{Head: fixtures.HeadOf(document.PostPage("quoted"), nil), Blocks: []document.Block{quote}}
+	read := textContent(mainOf(test, postOf(test, writer, page, nil)))
+	from := 0
+	for _, word := range []string{"Shown words.", writer.frame.Words.QuoteWhole, "Folded words."} {
+		found := strings.Index(read[from:], word)
+		if found < 0 {
+			test.Fatalf("the quote gives a reader no %q after %q, in %q", word, read[:from], read)
+		}
+		from += found + len(word)
+	}
+}

@@ -624,7 +624,10 @@ A post's body, in the text's column.
 - A source: its number raised after the word, `caption` in `label`, no link; beside the text, at the line that first
   cites it, under a `quiet` hairline, its number in `label` and its words `source` in `muted`. On a phone none stands
   beside the text: the sources stand at its end, each once, under a `quiet` hairline, `small`.
-- A quote: a bar of `edge`, `underline_hover` wide, at its left; who said it under it, `small` in `muted`.
+- A quote: a bar of `edge`, `underline_hover` wide, at its left; who said it under it, `small` in `muted`. A quote that
+  folds shows its first part, then a line, `small` in `muted`, ▸ in `faint` before it, that opens the whole quote, ▾
+  once open, no script; under the pointer the line turns `text`, underlined in `accent`. Open, the whole stands where
+  the shown part stood, the part it showed on `tint` (owner, 2026-12-03).
 - A pause, a thematic break: three stars as a book sets them, `*   *   *`, in `faint` in the page's face, in the
   middle of the text's column, a row of air above and below on top of the row its block before keeps; no paragraph's
   number.

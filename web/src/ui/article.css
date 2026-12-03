@@ -156,6 +156,61 @@ ol.post-list .point-mark {
   margin-top: var(--row-half);
 }
 
+/* a quote that folds: the line that opens the whole quote under the part it shows, `muted` and small, a ▸ before it,
+ * a ▾ once open, `faint`, the words turning the text's colour under the pointer, underlined in the accent; open, the
+ * whole stands with the part it showed on the tint, and the first copy of that part is hidden. The quote's blocks
+ * stand half a row apart as a quote's own do */
+.quote-fold summary {
+  color: var(--muted);
+  cursor: pointer;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+  list-style: none;
+}
+
+.quote-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.quote-fold summary::before {
+  content: "▸ " / "";
+  color: var(--faint);
+}
+
+.quote-fold[open] summary::before {
+  content: "▾ " / "";
+}
+
+.quote-fold summary:hover {
+  color: var(--text);
+  text-decoration: underline var(--accent) var(--underline-hover);
+}
+
+.quote-shown,
+.quote-whole,
+.quote-marked {
+  display: grid;
+  gap: var(--row-half);
+}
+
+.quote-whole {
+  margin-top: var(--row-half);
+}
+
+.article blockquote :is(.quote-shown, .quote-whole, .quote-marked) p {
+  margin: 0;
+}
+
+.quote-marked {
+  justify-self: start;
+  background: var(--tint);
+}
+
+blockquote:has(.quote-fold[open]) .quote-shown {
+  display: none;
+}
+
 /* an item that opens with a block, a picture, code, a quote, a table or a list, stands the block on its mark's line,
  * as wide as the item, its top at the line's, so the mark stays in the line a point is copied with and hangs beside
  * the block's top; the space above it the item's own */

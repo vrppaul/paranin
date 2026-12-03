@@ -23,8 +23,13 @@
   border-top: var(--hairline) solid var(--quiet);
 }
 
-.table :is(td, th):not(:last-child) {
+.table-headerless :is(td, th):not(:last-child) {
   white-space: nowrap;
+}
+
+/* a table that names its columns fills the text's column and wraps every cell */
+.table-columns {
+  width: 100%;
 }
 
 .table :is(td, th):last-child {
@@ -39,10 +44,40 @@
   text-align: start;
 }
 
-/* on a phone a table that names no columns folds (DESIGN.md, Table), so a long first cell never pushes the last off
- * the screen. The last cell's track is flexible, so its words widen no column; the row carries the air, so the last
- * cell hugs the others */
+/* on a phone every table folds (DESIGN.md, Table). A table that names no columns lays its rows out as a grid, so a
+ * long first cell never pushes the last off the screen; the last cell's track is flexible, so its words widen no
+ * column, and the row carries the air, so the last cell hugs the others. A table that names its columns drops that
+ * row and stands each row's cells one under another, each under its column's name */
 @media (width < 53.75rem) {
+  .table-columns thead {
+    display: none;
+  }
+
+  .table-columns,
+  .table-columns tbody,
+  .table-columns tr,
+  .table-columns td {
+    display: block;
+  }
+
+  /* the row carries the air above its cells and each cell the air below it, so the last cell keeps its air under it */
+  .table-columns tr {
+    padding-top: calc(var(--row-half) / 2);
+  }
+
+  .table-columns td {
+    padding: 0 0 calc(var(--row-half) / 2);
+  }
+
+  .table-columns td::before {
+    content: attr(data-column);
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-caption-size);
+    line-height: var(--type-caption-line);
+    font-weight: var(--type-caption-weight);
+  }
+
   .table-headerless {
     display: grid;
     grid-template-columns: auto max-content minmax(0, 1fr);
@@ -68,5 +103,10 @@
 
   .table-headerless td:last-child {
     grid-column: 1 / -1;
+  }
+
+  /* the column's name says the cell's role, so the first cell is body weight like the rest */
+  .table-columns td:first-child {
+    font-weight: var(--type-body-weight);
   }
 }

@@ -513,15 +513,19 @@ content/posts/2026-11-page-cache/
    face writes the card back as its YAML block (not approved).
 6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what
    stands before it is shown, what stands after it stays folded until the
-   reader opens it (owner, 2026-12-03). The load reads the paragraph, a
-   block of the quote's own, into a fold's node, and refuses a second fold
-   in a quote, a fold that is the quote's first block, where nothing is
-   shown, and one that is its last, where nothing is folded; each at its
-   line (not approved). An ellipsis paragraph anywhere else is words.
-   `compose` turns the node into the quote's folded blocks.
+   reader opens it (owner, 2026-12-03). A second ellipsis in the quote ends
+   the fold, and what stands after it is shown again, as a quote's
+   attribution is (not approved); without a second the fold runs to the
+   quote's end. The load reads the paragraph, a block of the quote's own,
+   into a fold's node, and refuses a third fold in a quote, a second with
+   nothing between it and the first, a fold that is the quote's first
+   block, where nothing is shown, and one that is its last, where nothing
+   is folded or shown after it; each at its line (not approved). An
+   ellipsis paragraph anywhere else is words. `compose` turns the nodes
+   into the quote's blocks before the fold, its folded blocks and its tail.
 7. A comparison of variants is a fenced block ` ```compare ` with one YAML
    mapping inside (owner, 2026-12-03): `alt`, and `caption`, as a widget's,
-   and `variants`, a list of two or more, each a `title`, one line, and a
+   and `variants`, a list of two (not approved), each a `title`, one line, and a
    `diagram`, written under `diagram: |`, a literal block, as a mermaid
    block's body is (not approved), read by the same rules but for its
    alt text and caption, which a variant's title and the comparison's `alt`
@@ -531,8 +535,8 @@ content/posts/2026-11-page-cache/
    compares with, whose header holds one cell more than the variants, the
    cells after the first reading as the variants' titles in order (not
    approved); the table becomes the comparison's own, a child of its node.
-   The load refuses what a card's refuses of its keys, fewer than two
-   variants, a variant with no title or no diagram, a diagram written
+   The load refuses what a card's refuses of its keys, more or fewer than
+   two variants, a variant with no title or no diagram, a diagram written
    otherwise than as a literal block, and a block with no such table after
    it; each at its line, the last at the fence. `compose` turns the node,
    its table within, into a `Compare` block, its anchor its caption's slug,

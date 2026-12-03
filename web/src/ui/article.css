@@ -156,10 +156,10 @@ ol.post-list .point-mark {
   margin-top: var(--row-half);
 }
 
-/* a quote that folds: the line that opens the whole quote under the part it shows, `muted` and small, a ▸ before it,
- * a ▾ once open, `faint`, the words turning the text's colour under the pointer, underlined in the accent; open, the
- * whole stands with the part it showed on the tint, and the first copy of that part is hidden. The quote's blocks
- * stand half a row apart as a quote's own do */
+/* a quote that folds: the line that opens the whole quote under the part it shows, `muted` and small, a mark before it,
+ * `faint`, one for the quote shut and one for it open, the words turning the text's colour under the pointer,
+ * underlined in the accent; open, the whole stands with the part it showed marked, and the first copy of that part is
+ * hidden. The quote's blocks stand half a row apart as a quote's own do */
 .quote-fold summary {
   color: var(--muted);
   cursor: pointer;
@@ -173,13 +173,14 @@ ol.post-list .point-mark {
   display: none;
 }
 
-.quote-fold summary::before {
-  content: "▸ " / "";
+.quote-fold-mark {
+  margin-right: var(--cell);
   color: var(--faint);
 }
 
-.quote-fold[open] summary::before {
-  content: "▾ " / "";
+.quote-fold:not([open]) .quote-fold-open,
+.quote-fold[open] .quote-fold-shut {
+  display: none;
 }
 
 .quote-fold summary:hover {
@@ -188,8 +189,7 @@ ol.post-list .point-mark {
 }
 
 .quote-shown,
-.quote-whole,
-.quote-marked {
+.quote-whole {
   display: grid;
   gap: var(--row-half);
 }
@@ -198,13 +198,14 @@ ol.post-list .point-mark {
   margin-top: var(--row-half);
 }
 
-.article blockquote :is(.quote-shown, .quote-whole, .quote-marked) p {
+.article blockquote :is(.quote-shown, .quote-whole) p {
   margin: 0;
 }
 
-.quote-marked {
-  justify-self: start;
+/* the part the quote showed, marked in the open quote as a Highlight marks a result: its words alone, never the block */
+.quote-whole mark {
   background: var(--tint);
+  color: inherit;
 }
 
 blockquote:has(.quote-fold[open]) .quote-shown {

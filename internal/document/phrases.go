@@ -74,7 +74,7 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 		}
 		return phrases
 	case Quote:
-		return blockPhrases(blockPhrases(phrases, typed.Blocks), typed.Folded)
+		return blockPhrases(phrases, typed.Whole())
 	case Pause:
 		// a pause says nothing: each face draws its stars
 	case Figure:

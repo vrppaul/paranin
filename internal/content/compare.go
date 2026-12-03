@@ -49,12 +49,13 @@ func (node *CompareNode) Dump(source []byte, level int) {
 	ast.DumpHelper(node, source, level, nil, nil)
 }
 
-// The language a comparison's fenced block names, how a fault names a variant, and the fewest variants a comparison
-// holds, since one compares with nothing
+// The language a comparison's fenced block names, how a fault names a variant, and how many variants a comparison
+// holds, two: one compares with nothing, and the page draws two columns
 const (
 	compareLanguage = "compare"
 	variantWord     = "variant"
 	fewestVariants  = 2
+	mostVariants    = 2
 )
 
 // The keys of a comparison's body, and of each variant
@@ -112,7 +113,7 @@ func (reading *blockReading) compare(mapping *yaml.Node) Compare {
 	}
 }
 
-// variants are the ways a comparison compares, a list of at least two, in the order written.
+// variants are the ways a comparison compares, a list of two, in the order written.
 func (reading *blockReading) variants(mapping *yaml.Node) []Variant {
 	variants := []Variant{}
 	list, written := valueOf(mapping, variantsKey)
@@ -123,6 +124,8 @@ func (reading *blockReading) variants(mapping *yaml.Node) []Variant {
 	case list.Kind != yaml.SequenceNode:
 		reading.faults.add(list.Line, FaultMisshapen, blockListProblem, reading.block, variantsKey)
 		return variants
+	case len(list.Content) > mostVariants:
+		reading.faults.add(list.Line, FaultMisshapen, manyVariantsProblem, reading.block, mostVariants)
 	case len(list.Content) < fewestVariants:
 		reading.faults.add(list.Line, FaultMisshapen, fewVariantsProblem, reading.block, fewestVariants)
 	}

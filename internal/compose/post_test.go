@@ -197,13 +197,24 @@ func TestAQuoteIsSplitAtItsFold(test *testing.T) {
 			want: document.Quote{
 				Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}},
 				Folded: []document.Block{document.Paragraph{Spans: textSpans("Folded.")}, document.Paragraph{Spans: textSpans("More.")}},
+				Tail:   nil,
+				Fold:   "fold",
+			},
+		},
+		{
+			name: "a quote whose fold is closed",
+			body: "> Shown.\n>\n> …\n>\n> Folded.\n>\n> …\n>\n> Who said it.",
+			want: document.Quote{
+				Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}},
+				Folded: []document.Block{document.Paragraph{Spans: textSpans("Folded.")}},
+				Tail:   []document.Block{document.Paragraph{Spans: textSpans("Who said it.")}},
 				Fold:   "fold",
 			},
 		},
 		{
 			name: "a quote with no fold",
 			body: "> Shown.",
-			want: document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}}, Folded: nil, Fold: ""},
+			want: document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}}, Folded: nil, Tail: nil, Fold: ""},
 		},
 	}
 	for _, testCase := range cases {

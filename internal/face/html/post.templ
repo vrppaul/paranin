@@ -457,33 +457,6 @@ templ postQuote(blocks []templ.Component) {
 	</blockquote>
 }
 
-// foldedQuote is words a post quotes that fold (DESIGN.md, Article): the part the quote shows, then a native details
-// the reader opens by the site's word for the whole quote, with no script. It holds every block of the quote, the
-// shown part marked, and the stylesheet hides the first copy of that part while the details stand open, so the whole
-// reads once with the part it showed marked.
-templ (writer PageWriter) foldedQuote(shown, folded []templ.Component) {
-	<blockquote>
-		<div class="quote-shown">
-			for _, block := range shown {
-				@block
-			}
-		</div>
-		<details class="quote-fold">
-			<summary>{ writer.frame.Words.QuoteWhole }</summary>
-			<div class="quote-whole">
-				<div class="quote-marked">
-					for _, block := range shown {
-						@block
-					}
-				</div>
-				for _, block := range folded {
-					@block
-				}
-			</div>
-		</details>
-	</blockquote>
-}
-
 // pause is a turn a post takes inside a part (DESIGN.md, Article): a rule, which a screen reader names a separator,
 // carrying the stars the stylesheet draws it as, since a rule holds no text.
 templ pause() {
@@ -600,4 +573,46 @@ templ copyableCode(code document.CodeBlock, button compose.CopyButton) {
 			</code>
 		</pre>
 	</div>
+}
+
+// foldedQuote is words a post quotes that fold (DESIGN.md, Article): the part the quote shows, then a native details
+// the reader opens by the site's word for the whole quote, with no script, then what the quote shows again after its
+// fold, its attribution. The details hold the shown part marked, then the folded part, and the stylesheet hides the
+// first copy of the shown part while they stand open, so the whole reads once with the part it showed marked.
+templ (writer PageWriter) foldedQuote(parts foldedParts) {
+	<blockquote>
+		<div class="quote-shown">
+			for _, block := range parts.shown {
+				@block
+			}
+		</div>
+		<details class="quote-fold">
+			<summary>
+				<span class="quote-fold-mark quote-fold-shut" aria-hidden="true">{ look.QuoteShutMark }</span>
+				<span class="quote-fold-mark quote-fold-open" aria-hidden="true">{ look.QuoteOpenMark }</span>
+				{ writer.frame.Words.QuoteWhole }
+			</summary>
+			<div class="quote-whole">
+				for _, block := range parts.marked {
+					@block
+				}
+				for _, block := range parts.folded {
+					@block
+				}
+			</div>
+		</details>
+		for _, block := range parts.tail {
+			@block
+		}
+	</blockquote>
+}
+
+// markedParagraph is a paragraph of a quote's shown part where the whole stands open: its words marked, as a
+// Highlight marks a result, where the part stood.
+templ (writer PageWriter) markedParagraph(spans []document.Span) {
+	<p>
+		<mark>
+			@writer.spans(spans)
+		</mark>
+	</p>
 }

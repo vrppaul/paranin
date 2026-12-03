@@ -2,6 +2,7 @@ package document
 
 import (
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -128,14 +129,23 @@ type Item struct {
 }
 
 // Quote is blocks a post quotes from someone else. Where the quote folds, Blocks are what stands before the fold, which
-// a face shows, and Folded what stands after it, which a face that can folds until the reader opens it, and one that
-// cannot shows whole, after Blocks; Folded is none where the quote has no fold.
+// a face shows, Folded what stands in it, which a face that can folds until the reader opens it, and Tail what stands
+// after the fold's end, which a face shows again; a face that cannot fold shows the whole, Blocks, Folded, then Tail.
+// Folded is none where the quote has no fold, and Tail none where the fold runs to the quote's end.
 type Quote struct {
 	Blocks []Block
 	Folded []Block
+	Tail   []Block
 	// Fold names the fold among the post's anchors, which a face that lets the reader open it knows it by; none where
 	// the quote has no fold
 	Fold string
+}
+
+// Whole is every block of the quote in its order, the part a fold hides among them.
+//
+//wrapper:names the whole quote, which every face that cannot fold draws by, so none lists the three parts itself
+func (quote Quote) Whole() []Block {
+	return slices.Concat(quote.Blocks, quote.Folded, quote.Tail)
 }
 
 // Pause is a turn a post takes inside a part, which no heading names: a thematic break.
@@ -296,7 +306,7 @@ const (
 	OutcomeDeclined
 )
 
-// Compare is the sequence diagrams of two variants or more a post shows side by side, above the table that compares
+// Compare is the sequence diagrams of two variants a post shows side by side, above the table that compares
 // them: its alt text, which stands for it wherever it is not drawn, its caption, its variants, the table, and the
 // cells all of them take across on one grid, the width of the widest.
 type Compare struct {

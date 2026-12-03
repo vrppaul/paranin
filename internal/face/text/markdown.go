@@ -238,7 +238,7 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	case document.List:
 		return appendChunk(chunks, writer.list(typed, depth))
 	case document.Quote:
-		return appendChunk(chunks, quote(strings.Join(writer.blocks(nil, slices.Concat(typed.Blocks, typed.Folded), depth), blankLine)))
+		return appendChunk(chunks, quote(strings.Join(writer.blocks(nil, typed.Whole(), depth), blankLine)))
 	case document.Pause:
 		return appendChunk(chunks, breakMark)
 	case document.Figure:

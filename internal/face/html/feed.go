@@ -1,8 +1,6 @@
 package html
 
 import (
-	"slices"
-
 	"github.com/a-h/templ"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -60,7 +58,7 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		}
 		return feedList(typed.Ordered, typed.Start, items)
 	case document.Quote:
-		return postQuote(writer.blocks(slices.Concat(typed.Blocks, typed.Folded), depth))
+		return postQuote(writer.blocks(typed.Whole(), depth))
 	case document.Pause:
 		return feedPause()
 	case document.Figure:

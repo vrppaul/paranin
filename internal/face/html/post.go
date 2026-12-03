@@ -241,7 +241,7 @@ func (drawing *article) block(block document.Block) templ.Component {
 		if len(typed.Folded) == 0 {
 			return postQuote(drawing.blocks(typed.Blocks))
 		}
-		return drawing.writer.foldedQuote(drawing.blocks(typed.Blocks), drawing.blocks(typed.Folded))
+		return drawing.writer.foldedQuote(drawing.foldedPartsOf(typed))
 	case document.Pause:
 		return pause()
 	case document.Figure:
@@ -344,4 +344,28 @@ func (drawing *article) firstCited(block document.Block) []document.Note {
 		}
 	}
 	return notes
+}
+
+// foldedParts are what a folded quote draws: the part it shows, the same part as the open quote marks it, the part
+// folded, and the tail it shows again after the fold.
+type foldedParts struct {
+	shown  []templ.Component
+	marked []templ.Component
+	folded []templ.Component
+	tail   []templ.Component
+}
+
+// foldedPartsOf are a folded quote's parts, each block drawn once, so a block that counts or names itself does so once:
+// the marked copy of the shown part differs from it by its paragraphs alone, which carry their words in a mark.
+func (drawing *article) foldedPartsOf(quote document.Quote) foldedParts {
+	shown := drawing.blocks(quote.Blocks)
+	marked := make([]templ.Component, 0, len(shown))
+	for index, block := range quote.Blocks {
+		if paragraph, isParagraph := block.(document.Paragraph); isParagraph {
+			marked = append(marked, drawing.writer.markedParagraph(paragraph.Spans))
+			continue
+		}
+		marked = append(marked, shown[index])
+	}
+	return foldedParts{shown: shown, marked: marked, folded: drawing.blocks(quote.Folded), tail: drawing.blocks(quote.Tail)}
 }

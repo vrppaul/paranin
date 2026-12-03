@@ -463,7 +463,7 @@ and web routes.
     page alone would draw; and a picture, which no face could translate or
     read aloud;
   - a comparison, the
-    sequence diagrams of two variants or more side by side, a post shows
+    sequence diagrams of two variants side by side, a post shows
     as a block of its own (`docs/FOUNDATION.md` §5.4, Layout of a post):
     its alt text, its caption, and each variant's title and diagram. The
     diagram is read by the reading of a mermaid block, its faults at the
@@ -480,7 +480,9 @@ and web routes.
     reads as the post is parsed, by a transformer of goldmark's tree, into
     a node of a kind of its own that holds no words, which `PostKinds`
     names and `compose` walks. What stands before it in the quote is shown
-    and what stands after it is folded until the reader opens it. Way
+    and what stands after it is folded until the reader opens it, up to a
+    second such paragraph that ends the fold, after which the quote is
+    shown again (not approved). Way
     weighed: a flag on the quote kept beside its blocks, which a text face
     would have to find and skip;
   - the posts' (step 8): a list, in order from its first number or not,

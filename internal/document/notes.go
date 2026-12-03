@@ -36,8 +36,7 @@ func (gathering *noteGathering) block(block Block) {
 			gathering.blocks(item.Blocks)
 		}
 	case Quote:
-		gathering.blocks(typed.Blocks)
-		gathering.blocks(typed.Folded)
+		gathering.blocks(typed.Whole())
 	case Reference:
 		gathering.blocks(typed.Blocks())
 	case CodeBlock, Pause, Figure, Widget, Diagram, Card, Facts, Experience, Points, Side, Clip, ProjectList, Contents,

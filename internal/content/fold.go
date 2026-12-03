@@ -1,6 +1,7 @@
 package content
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -8,8 +9,9 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// FoldNode is where a quote folds (docs/FOUNDATION.md §5.4, Layout of a post): what stands before it in the quote is
-// shown, and what stands after it stays folded until the reader opens it. It holds no words of its own.
+// FoldNode is where a quote folds or closes its fold (docs/FOUNDATION.md §5.4, Layout of a post): what stands before
+// the first in the quote is shown, what stands between it and the second stays folded until the reader opens it, and
+// what stands after the second is shown again. It holds no words of its own.
 type FoldNode struct {
 	ast.BaseBlock
 }
@@ -66,26 +68,43 @@ func isEllipsis(paragraph *ast.Paragraph, source []byte) bool {
 	return written == ellipsisCharacter || written == ellipsisDots
 }
 
-// inspectFold holds a fold to a quote that shows a block before it and folds one after it, a block that stands in the
-// text, and to one fold: a second would leave what stands between the two to neither.
+// inspectFold holds a fold to a quote that shows a block before it and has a block after it. A quote folds once and may
+// close its fold once: the second fold ends it, with a block folded between the two and what follows shown again; a
+// third would end nothing. A fold that opens the quote, ends it, or closes a fold with nothing in it is refused too.
 func (checked *bodyInspection) inspectFold(fold *FoldNode) {
 	line := checked.lineOf(fold)
+	folds := foldsBefore(fold)
 	switch {
-	case !hasBlockToward(fold, ast.Node.PreviousSibling):
+	case folds == 0 && !hasBlockToward(fold, ast.Node.PreviousSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldFirstProblem)
 	case !hasBlockToward(fold, ast.Node.NextSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldLastProblem)
-	case followsFold(fold):
-		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldTwiceProblem)
+	case folds >= mostFolds:
+		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldThirdProblem)
+	case folds == 1 && closesEmptyFold(fold):
+		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldEmptyProblem)
 	}
 }
 
-// followsFold is whether a fold of a quote has another before it in the same quote.
-func followsFold(fold *FoldNode) bool {
+// mostFolds is how many folds a quote holds: the one that opens its fold and the one that closes it.
+const mostFolds = 2
+
+// foldsBefore is how many folds a fold's quote has before it.
+func foldsBefore(fold *FoldNode) int {
+	folds := 0
 	for sibling := fold.PreviousSibling(); sibling != nil; sibling = sibling.PreviousSibling() {
 		if sibling.Kind() == KindFold {
-			return true
+			folds++
 		}
 	}
-	return false
+	return folds
+}
+
+// closesEmptyFold is whether the block before a fold is a fold, so nothing stands between the two.
+func closesEmptyFold(fold *FoldNode) bool {
+	previous := fold.PreviousSibling()
+	for previous != nil && slices.Contains(placelessKinds(), previous.Kind()) {
+		previous = previous.PreviousSibling()
+	}
+	return previous != nil && previous.Kind() == KindFold
 }

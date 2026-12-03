@@ -146,17 +146,30 @@ func childrenOf(parent ast.Node) []ast.Node {
 	return children
 }
 
-// quote is a quote of the body: its blocks before its fold, and the blocks after it, which stay folded, and the fold's
-// name, counted as an anchor is; none of the two where it has no fold.
+// quote is a quote of the body: its blocks before its fold, those between the fold and the second fold that closes it,
+// which stay folded, those after the second, shown again, and the fold's name, counted as an anchor is; none of the
+// tail where the fold runs to the quote's end, and none of the last three where the quote has no fold.
 func (reader bodyReader) quote(quote ast.Node) document.Quote {
 	children := childrenOf(quote)
-	fold := slices.IndexFunc(children, func(child ast.Node) bool { return child.Kind() == content.KindFold })
+	fold := slices.IndexFunc(children, isFold)
 	if fold < 0 {
-		return document.Quote{Blocks: reader.blocksOf(children), Folded: nil, Fold: ""}
+		return document.Quote{Blocks: reader.blocksOf(children), Folded: nil, Tail: nil, Fold: ""}
 	}
 	// the fold takes its name before the blocks it holds, so names are counted in reading order
 	name := reader.anchors.given(foldAnchor)
-	return document.Quote{Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(children[fold+1:]), Fold: name}
+	after := children[fold+1:]
+	closing := slices.IndexFunc(after, isFold)
+	if closing < 0 {
+		return document.Quote{Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(after), Tail: nil, Fold: name}
+	}
+	return document.Quote{
+		Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(after[:closing]), Tail: reader.blocksOf(after[closing+1:]), Fold: name,
+	}
+}
+
+// isFold is whether a node is where a quote folds or closes its fold.
+func isFold(node ast.Node) bool {
+	return node.Kind() == content.KindFold
 }
 
 // nested are the blocks of nodes under a heading of a level, and the nodes after them: each heading deeper than the

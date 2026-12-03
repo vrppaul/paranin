@@ -633,7 +633,7 @@ func (writer manualWriter) compare(indent int, compare document.Compare) []strin
 
 // quote writes a quote's blocks behind a bar; one that folds is written whole, the manual having no fold.
 func (writer manualWriter) quote(indent int, quote document.Quote) []string {
-	inner := trimBlank(writer.blocks(slices.Concat(quote.Blocks, quote.Folded), indent+quoteIndent))
+	inner := trimBlank(writer.blocks(quote.Whole(), indent+quoteIndent))
 	bar := strings.Repeat(space, indent) + quoteBar
 	lines := make([]string, 0, len(inner))
 	for _, line := range inner {

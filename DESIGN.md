@@ -629,7 +629,8 @@ A post's body, in the text's column.
 - A quote: a bar of `edge`, `underline_hover` wide, at its left; who said it under it, `small` in `muted`. A quote that
   folds shows its first part, then a line, `small` in `muted`, ▸ in `faint` before it, that opens the whole quote, ▾
   once open, no script; under the pointer the line turns `text`, underlined in `accent`. Open, the whole stands where
-  the shown part stood, the part it showed on `tint` (owner, 2026-12-03).
+  the shown part stood, the words of the part it showed on `tint`, as a Highlight is (owner, 2026-12-03). What the
+  quote shows again after its fold, who said it, stays under the line shut and open (not approved).
 - A pause, a thematic break: three stars as a book sets them, `*   *   *`, in `faint` in the page's face, in the
   middle of the text's column, a row of air above and below on top of the row its block before keeps; no paragraph's
   number.

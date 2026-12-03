@@ -146,15 +146,17 @@ func childrenOf(parent ast.Node) []ast.Node {
 	return children
 }
 
-// quote is a quote of the body: its blocks before its fold, and the blocks after it, which stay folded; none where it
-// has no fold.
+// quote is a quote of the body: its blocks before its fold, and the blocks after it, which stay folded, and the fold's
+// name, counted as an anchor is; none of the two where it has no fold.
 func (reader bodyReader) quote(quote ast.Node) document.Quote {
 	children := childrenOf(quote)
 	fold := slices.IndexFunc(children, func(child ast.Node) bool { return child.Kind() == content.KindFold })
 	if fold < 0 {
-		return document.Quote{Blocks: reader.blocksOf(children), Folded: nil}
+		return document.Quote{Blocks: reader.blocksOf(children), Folded: nil, Fold: ""}
 	}
-	return document.Quote{Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(children[fold+1:])}
+	// the fold takes its name before the blocks it holds, so names are counted in reading order
+	name := reader.anchors.given(foldAnchor)
+	return document.Quote{Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(children[fold+1:]), Fold: name}
 }
 
 // nested are the blocks of nodes under a heading of a level, and the nodes after them: each heading deeper than the

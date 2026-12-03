@@ -19,10 +19,11 @@ const unnamedHeading = "heading"
 // The anchor a diagram with no caption asks for, whose caption's slug it asks for where it has one
 const diagramAnchor = "diagram"
 
-// The anchors a card and a comparison with no caption ask for
+// The anchors a card and a comparison with no caption ask for, and the name a quote's fold asks for
 const (
 	cardAnchor    = "card"
 	compareAnchor = "compare"
+	foldAnchor    = "fold"
 )
 
 // anchors are the anchors given so far on one page, to the headings, widgets and diagrams of one version of a post or

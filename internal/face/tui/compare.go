@@ -48,9 +48,9 @@ func besideWidth(compare document.Compare) int {
 	return len(compare.Variants)*variantWidth(compare) + (len(compare.Variants)-1)*compareGap
 }
 
-// drawnWidth is how many cells a comparison's drawings take across where they are drawn in a room, none where they
+// comparedWidth is how many cells a comparison's drawings take across where they are drawn in a room, none where they
 // stand in.
-func drawnWidth(compare document.Compare, room int) int {
+func comparedWidth(compare document.Compare, room int) int {
 	switch variantShapeOf(compare, room) {
 	case variantsBeside:
 		return besideWidth(compare)

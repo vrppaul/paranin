@@ -1025,14 +1025,16 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`.
 - A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
-  while it is in sight opens it, `▾` in its place and the folded blocks under it, and again shuts it; a post's keys
-  scroll as they do and walk no link. What the reader opened lasts as a role's fold does, till the session ends. The
-  manual writes the quote whole, with no fold.
+  opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it (not
+  approved); a post's keys scroll as they do and walk no link, so Enter takes the first fold whose line is in sight
+  (not approved), and the window of keys names it. What the reader opened lasts as a role's fold does, till the
+  session ends. The manual writes the quote whole, with no fold.
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
-  Article draws, its caption under it (owner, 2026-12-03). The diagrams stand side by side, a gap of four cells
-  between, where the room a diagram may take holds them; else one under the other, each under its title; and where
-  that room holds not even one, they stand in as a diagram does, the table still under them. The manual writes the
-  diagrams one under another with their titles, then the table, and stands in on the same rule.
+  Article draws (owner, 2026-12-03), its caption under the table (not approved). The diagrams stand side by side, a
+  gap of four cells between them (not approved), where the room a diagram may take holds them; else one under the
+  other, each under its title; and where that room holds not even one, they stand in as a diagram does, the table
+  still under them. The manual writes the diagrams one under another with their titles, then the table, and stands
+  in on the same rule.
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).
 - The key `s` switches the session, `[paran.in]` and `[blog]`, showing the other as the reader left it, as a click on

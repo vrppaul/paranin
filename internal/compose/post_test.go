@@ -197,12 +197,13 @@ func TestAQuoteIsSplitAtItsFold(test *testing.T) {
 			want: document.Quote{
 				Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}},
 				Folded: []document.Block{document.Paragraph{Spans: textSpans("Folded.")}, document.Paragraph{Spans: textSpans("More.")}},
+				Fold:   "fold",
 			},
 		},
 		{
 			name: "a quote with no fold",
 			body: "> Shown.",
-			want: document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}}, Folded: nil},
+			want: document.Quote{Blocks: []document.Block{document.Paragraph{Spans: textSpans("Shown.")}}, Folded: nil, Fold: ""},
 		},
 	}
 	for _, testCase := range cases {
@@ -213,6 +214,17 @@ func TestAQuoteIsSplitAtItsFold(test *testing.T) {
 				test.Errorf("the body %q composes to\n%#v\nwant\n%#v", testCase.body, got, want)
 			}
 		})
+	}
+}
+
+// Two quotes that fold in one post name their folds apart, so a face that opens a fold knows which it opens.
+func TestTwoFoldsOfAPostHaveTwoNames(test *testing.T) {
+	body := "> One.\n>\n> …\n>\n> More.\n\n> Two.\n>\n> …\n>\n> More."
+	snapshot := withSamplePost(test, samplePostFields+"status: published\n---\n"+body+"\n")
+	blocks := postNamed(test, SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Posts, samplePostSlug).Blocks
+	first, second := as[document.Quote](test, blocks[0]), as[document.Quote](test, blocks[1])
+	if first.Fold == "" || first.Fold == second.Fold {
+		test.Errorf("the folds of the body %q are named %q and %q, want two names, apart", body, first.Fold, second.Fold)
 	}
 }
 

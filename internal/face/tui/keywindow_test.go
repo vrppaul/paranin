@@ -7,9 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// The fewest rows a terminal has that shows the window of keys whole: its sixteen rows, the row above the page and
+// The fewest rows a terminal has that shows the window of keys whole: its seventeen rows, the row above the page and
 // the footer
-const keyWindowHeight = 18
+const keyWindowHeight = 19
 
 // Esc, the question mark and the space close the window and do nothing else; any other key closes it and does what
 // it does in normal mode.
@@ -40,7 +40,7 @@ func TestAKeyClosesTheWindowOfKeys(test *testing.T) {
 // goes on through it; where the window would stand taller or wider than the screen, the question mark opens nothing,
 // the command line says there is no room, as Neovim does, the keys stay in normal mode, and Esc takes the search
 // away. A phone's width is the window's own. So on a post beside the blog's list, a tab of no link, whose window is
-// fifteen rows tall.
+// sixteen rows tall, with the row for the fold it holds.
 func TestTheWindowOfKeysOpensOnlyWhole(test *testing.T) {
 	// what the search line says once n goes on to the second match of "the"
 	const secondMatch = "/the [2/"

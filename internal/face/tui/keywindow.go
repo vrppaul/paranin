@@ -32,12 +32,16 @@ func windowKeys() []string {
 // keyNotes are the rows of the window of keys on a tab, the keys of normal mode in the order a reader learns them: on
 // a tab with links j and k go from link to link, as the list's ways, tags and posts, and Enter follows one; the keys
 // between tabs only where more than one tab shows; the key that switches the session only where there is a session to
-// switch to; and what q does on the tab's page. The arrows, Home, End, Shift+Tab
-// and Ctrl+C, which only stand in for keys the window names, are left out.
+// switch to; and what q does on the tab's page. On a tab the keys scroll that holds a fold, Enter opens or shuts the
+// one in sight. The arrows, Home, End, Shift+Tab and Ctrl+C, which only stand in for keys the window names, are left
+// out.
 func (screen screen) keyNotes(place int, switchable bool) []hint {
 	moving := []hint{{key: downKey + space + upKey, does: "line down / up"}}
-	if len(screen.laid[place].links) > 0 {
+	switch {
+	case len(screen.laid[place].links) > 0:
 		moving = []hint{{key: downKey + space + upKey, does: "link after / before"}, {key: enterMark, does: "follow the link"}}
+	case len(screen.laid[place].folds) > 0:
+		moving = append(moving, hint{key: enterMark, does: "open / shut a fold"})
 	}
 	notes := append(moving, hint{key: topKey + topKey + space + bottomKey, does: "top / bottom"})
 	if lastTab := len(screen.tabs) - 1 + firstTabNumber; lastTab > firstTabNumber {

@@ -229,10 +229,9 @@ func roleKeyOf(role document.Entry) roleKey {
 	return roleKey{company: document.PlainText(role.Title), start: role.Period.Start}
 }
 
-// quoteKey is a quote that folds by its place: how many quotes that fold stand before it in its post, counting from
-// one.
+// quoteKey is a quote that folds by its fold's name in the document.
 type quoteKey struct {
-	place int
+	name string
 }
 
 func (roleKey) foldKey()  {}

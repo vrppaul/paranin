@@ -133,6 +133,9 @@ type Item struct {
 type Quote struct {
 	Blocks []Block
 	Folded []Block
+	// Fold names the fold among the post's anchors, which a face that lets the reader open it knows it by; none where
+	// the quote has no fold
+	Fold string
 }
 
 // Pause is a turn a post takes inside a part, which no heading names: a thematic break.

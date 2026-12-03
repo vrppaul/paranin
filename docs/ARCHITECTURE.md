@@ -446,10 +446,11 @@ and web routes.
     page's SVG and the TUI's box marks both draw from. It is worked out
     there since two faces share it and `compose` alone holds both `look`
     and `document`; the document holds no layout and no rule of it, since
-    a layout depends on the room, and the room is each face's. Ways weighed: a widget, which the
-    page alone would draw, the text faces losing it; and mermaid's library,
-    past a widget's bound in size, its inline styles against the page's
-    policy, and run by no face but the page;
+    a layout depends on the room, and the room is each face's. Ways
+    weighed: a widget, which the page alone would draw, the text faces
+    losing it; and mermaid's library, past a widget's bound in size, its
+    inline styles against the page's policy, and run by no face but the
+    page;
   - a card, the approval card a
     human sees before an agent's payment, a post shows as a block of its
     own (`docs/FOUNDATION.md` §5.4, Layout of a post): the domain asking

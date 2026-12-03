@@ -25,6 +25,13 @@ const longLabel = "a label far longer than any box"
 // A label of one word, wider than the rooms the tests wrap to
 const unbreakableLabel = "Unbreakable-word-of-forty-two-cells-long-here"
 
+// A name of one word of forty cells, which no wrapping narrows, and a label of several words that sets the width of the
+// gap it stands in, twenty-four cells
+const (
+	oneWordName  = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"
+	bindingLabel = "a binding label of words"
+)
+
 // A name of three words, which a narrow room wraps to a line each
 const longName = "Payment gateway service"
 
@@ -154,25 +161,84 @@ func TestALabelWhoseWidestLineTiesWithAWordEndsTheWrapping(test *testing.T) {
 	}
 }
 
-// A drawing no wider than its room is not wrapped, and where it is, only the text that sets its width wraps: a name
-// or a label that fits on one line and does not bind the width stays on it.
-func TestOnlyTheTextThatSetsTheWidthWraps(test *testing.T) {
+// A drawing that fits its room is not wrapped: no name takes a second row and no label a second line.
+func TestADrawingThatFitsItsRoomIsNotWrapped(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: longName, Ours: false}, {ID: "B", Name: "B", Ours: false}},
 		Messages: []document.Message{
 			{From: "A", To: "B", Label: longLabel, New: false}, {From: "B", To: "A", Label: "ok then", New: false},
 		},
 	}
-	whole := LayOut(drawing, spaciousRoom)
-	fitting := LayOut(drawing, whole.Width)
-	wrapped := LayOut(drawing, whole.Width-1)
-	if fitting.BoxRows != 1 || len(fitting.Messages[0].Lines) != 1 {
-		test.Errorf("a room of %d cells wraps the name on %d rows and the label on %d lines, want one each", whole.Width, fitting.BoxRows, len(fitting.Messages[0].Lines))
+	fitting := LayOut(drawing, LayOut(drawing, spaciousRoom).Width)
+	if fitting.BoxRows != 1 || len(fitting.Messages[0].Lines) != 1 || len(fitting.Messages[1].Lines) != 1 {
+		test.Errorf("the drawing wraps its name on %d rows and its labels on %d and %d lines, want one each",
+			fitting.BoxRows, len(fitting.Messages[0].Lines), len(fitting.Messages[1].Lines))
 	}
-	if wrapped.BoxRows != 1 || len(wrapped.Messages[1].Lines) != 1 || len(wrapped.Messages[0].Lines) < 2 {
-		test.Errorf("a room a cell narrower wraps the name on %d rows, the short label on %d lines and the long on %d, want one, one and several",
-			wrapped.BoxRows, len(wrapped.Messages[1].Lines), len(wrapped.Messages[0].Lines))
+}
+
+// Where the widest label does not set the width, the label that does wraps and the widest stays on its line: the gap
+// between two boxes of a name of one long word is as wide as the boxes need, whatever its label.
+func TestALabelThatDoesNotSetTheWidthStaysOnItsLine(test *testing.T) {
+	drawing := gapsOfTwoKindsDrawing(bindingLabel)
+	room := LayOut(drawing, spaciousRoom).Width - 1
+	laid := LayOut(drawing, room)
+	widest, binding := laid.Messages[0], laid.Messages[1]
+	if laid.Width > room || len(widest.Lines) != 1 || len(binding.Lines) < 2 {
+		test.Errorf("the drawing is %d cells wide in a room of %d, its widest label on %d lines and the label that sets the width on %d, want it to fit, one and several",
+			laid.Width, room, len(widest.Lines), len(binding.Lines))
 	}
+}
+
+// Where two equal labels share a gap, so that wrapping one alone leaves the width, the grid is wrapped until it fits
+// and then every text takes back the lines the room can spare: no text stays wrapped that fits on fewer lines.
+func TestNoTextStaysWrappedThatFitsOnFewerLines(test *testing.T) {
+	drawing := gapsOfTwoKindsDrawing(bindingLabel)
+	drawing.Messages = append(drawing.Messages, document.Message{From: "C", To: "B", Label: bindingLabel, New: false})
+	room := LayOut(drawing, spaciousRoom).Width - 1
+	laid := LayOut(drawing, room)
+	if sparable := textsThatCouldTakeFewerLines(drawing, laid, room); laid.Width > room || len(sparable) != 0 {
+		test.Errorf("the drawing is %d cells wide in a room of %d, the texts %q wrapped though they fit on fewer lines, want it to fit and none",
+			laid.Width, room, sparable)
+	}
+}
+
+// gapsOfTwoKindsDrawing is a drawing of three participants and two labels: the first two have names of one long word,
+// so the gap between them is as wide as their boxes need, and the widest label stands there; the gap between the last
+// two is as wide as the label that stands there, the second.
+func gapsOfTwoKindsDrawing(binding string) document.Drawing {
+	return document.Drawing{
+		Participants: []document.Participant{
+			{ID: "A", Name: oneWordName, Ours: false}, {ID: "B", Name: oneWordName, Ours: false}, {ID: "C", Name: "C", Ours: false},
+		},
+		Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false}, {From: "B", To: "C", Label: binding, New: false}},
+	}
+}
+
+// textsThatCouldTakeFewerLines are the words of the texts of a drawing laid out that are wrapped and would still fit
+// the room on one line fewer, each tried alone with the rest as laid.
+func textsThatCouldTakeFewerLines(drawing document.Drawing, laid LaidDrawing, room int) []string {
+	plan := newWrapPlan(drawing.Participants, [][]document.Message{drawing.Messages})
+	for place, participant := range laid.Participants {
+		plan.names[place].lines = participant.Lines
+	}
+	for place, message := range laid.Messages {
+		plan.labels[0][place].lines = message.Lines
+	}
+	sparable := []string{}
+	for _, text := range plan.texts() {
+		wrapped := text.lines
+		for lineCount := len(wrapped) - 1; lineCount >= 1; lineCount-- {
+			text.lines = wrapWords(text.words, lineCount)
+			if len(text.lines) < len(wrapped) {
+				break
+			}
+		}
+		if len(text.lines) < len(wrapped) && plan.width() <= room {
+			sparable = append(sparable, text.words)
+		}
+		text.lines = wrapped
+	}
+	return sparable
 }
 
 // A label of one long word is never broken: it stays on one line and the drawing stays wider than its room.

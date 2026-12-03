@@ -669,7 +669,7 @@ A post's body, in the text's column.
   buttons in the author's order, `card_button_height` tall, `card_button_corner`, declining outlined in `card_border`,
   confirming filled in `card_primary`, one alone as wide as the card; or what a human did, ✓ or ✗ then its word, the
   time at the right in `card_grey`; or nothing. A card that is read is words, not controls, and its words are its
-  text, its alt text only the figure's name for a screen reader. Its caption under it as a picture's. The states are a signature that
+  text: no alt text is written beside them. Its caption under it as a picture's. The states are a signature that
   holds, a signature that fails, a domain that signs nothing, a payee seen before, a tick ticked, one button, a
   payment let go and a payment stopped.
 - A comparison: one panel, never a figure and a table apart (owner, 2026-12-03): on `sunk`, `radius`, padded `row_half`
@@ -678,8 +678,9 @@ A post's body, in the text's column.
   first row, their diagrams drawn as a diagram's on the second, then for each criterion its name across both columns,
   `caption` in `muted`, over a `hairline` of `edge`, and the cells of the variants under it. On a phone the columns
   stack: the first variant's title, its diagram and its criteria, each a name in `caption` `muted` over its value
-  under an `edge` hairline, then an `edge` hairline and the second variant's the same. Its words are its text, its
-  alt text only the figure's name for a screen reader; its caption under it as a picture's.
+  under an `edge` hairline, then an `edge` hairline and the second variant's the same. Its words are its text: no
+  alt text is written beside them, and its diagrams are hidden from a screen reader, which reads the titles and cells;
+  its caption under it as a picture's.
 - A widget: a window as tmux draws a popup, a `muted` hairline on the page's ground, `radius`; its name bold, `small`,
   set into its top edge at the left, `● live` at the right, the dot in `passed`, the word `muted`; live inside. A pick
   among a few is a Choice; an answer stands on `sunk`, its verdict in a state's colour, always with its words. Where

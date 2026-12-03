@@ -6,11 +6,11 @@ import (
 )
 
 // card is a post's approval card (DESIGN.md, Article), named by its anchor for a link to reach it: a slip with a look
-// of its own, its words its text, its alt text the figure's name; its head, its rows, the checkbox where it has one
+// of its own, its words its text, so it carries no alt text; its head, its rows, the checkbox where it has one
 // and its foot, each under a hairline of the stylesheet's; its caption under it, where it has one. Its buttons are
 // words, not controls: a card in a post asks nothing of a reader.
 templ (writer PageWriter) card(shown document.Card) {
-	<figure id={ shown.Live.Name } class="card" aria-label={ shown.Alt }>
+	<figure id={ shown.Live.Name } class="card">
 		<div class="card-slip">
 			<div class="card-head">
 				<span class="card-domain">{ shown.Domain }</span>

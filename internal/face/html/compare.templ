@@ -2,12 +2,13 @@ package html
 
 import "github.com/vrppaul/paranin/internal/document"
 
-// compare is a post's comparison (DESIGN.md, Article), named by its anchor for a link to reach it: one panel, its alt
-// text the figure's name. Its parts stand in the order the wide screen reads them, the variants' titles, their
-// diagrams, then each criterion, its name across every column and its cells under it; a phone's stylesheet stands them
-// variant by variant, each cell then naming its criterion by its data-name. Its caption under it, where it has one.
+// compare is a post's comparison (DESIGN.md, Article), named by its anchor for a link to reach it: one panel, its
+// words its text, so it carries no alt text; a screen reader reads its titles and its cells. Its parts stand in the
+// order the wide screen reads them, the variants' titles, their diagrams, then each criterion, its name across every
+// column and its cells under it; a phone's stylesheet stands them variant by variant, each cell then naming its
+// criterion by its data-name. Its caption under it, where it has one.
 templ (writer PageWriter) compare(shown document.Compare) {
-	<figure id={ shown.Live.Name } class="compare" aria-label={ shown.Alt }>
+	<figure id={ shown.Live.Name } class="compare">
 		<div class="compare-panel">
 			<div class="compare-grid">
 				for index, variant := range shown.Variants {
@@ -16,17 +17,17 @@ templ (writer PageWriter) compare(shown document.Compare) {
 				for index, variant := range shown.Variants {
 					<div class={ "compare-drawing", templ.KV("compare-later", index > 0) }>
 						{{ drawing := diagramDrawingOf(variant.Drawing) }}
-						<svg class="diagram-drawing" width={ drawing.width } height={ drawing.height }>
+						<svg class="diagram-drawing" aria-hidden="true" width={ drawing.width } height={ drawing.height }>
 							@diagramStrokes(drawing)
 						</svg>
 					</div>
 				}
 				for _, row := range shown.Table.Rows {
 					<div class="compare-name">
-						@writer.spans(criterionOf(row).Spans)
+						@writer.spans(row.Cells[0].Spans)
 					</div>
-					for index, cell := range valuesOf(row) {
-						<div class={ "compare-value", templ.KV("compare-later", index > 0) } data-name={ document.PlainText(criterionOf(row).Spans) }>
+					for index, cell := range row.Cells[1:] {
+						<div class={ "compare-value", templ.KV("compare-later", index > 0) } data-name={ document.PlainText(row.Cells[0].Spans) }>
 							@writer.spans(cell.Spans)
 						</div>
 					}

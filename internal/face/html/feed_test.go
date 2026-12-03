@@ -49,7 +49,7 @@ func TestAPostsBodyInAFeedCarriesNoPartOfThePage(test *testing.T) {
 func TestAPostsBodyInAFeedHoldsEveryPhraseAndEachNoteOnce(test *testing.T) {
 	post := fixturePost(test).Document
 	body := fixtureFeedBody(test)
-	written := document.Document{Head: fixtures.HeadOf(post.Head.Page, nil), Blocks: post.Blocks}
+	written := document.Document{Head: fixtures.HeadOf(post.Head.Page, nil), Blocks: feedBlocksOf(post.Blocks)}
 	for _, phrase := range document.Phrases(written) {
 		if !strings.Contains(body, stdhtml.EscapeString(phrase)) {
 			test.Errorf("the post's body in a feed %q holds no %q", body, phrase)
@@ -92,4 +92,22 @@ func pageOwnAttributesOf(root *xhtml.Node) []string {
 // fixtureFeedBody is the fixture post's body as a feed holds it.
 func fixtureFeedBody(test *testing.T) string {
 	return NewFeedWriter(fixtures.Site(fixtures.LoadedContent(test))).Body(fixturePost(test).Document)
+}
+
+// feedBlocksOf are blocks as a feed shows them: a card, which a feed draws by its alt text and its caption, as words
+// of those two, every other block as it is, a section's blocks so too.
+func feedBlocksOf(blocks []document.Block) []document.Block {
+	shown := make([]document.Block, 0, len(blocks))
+	for _, block := range blocks {
+		switch typed := block.(type) {
+		case document.Card:
+			shown = append(shown, document.Paragraph{Spans: textOf(typed.Alt)}, document.Paragraph{Spans: textOf(typed.Caption)})
+		case document.Section:
+			typed.Blocks = feedBlocksOf(typed.Blocks)
+			shown = append(shown, typed)
+		default:
+			shown = append(shown, block)
+		}
+	}
+	return shown
 }

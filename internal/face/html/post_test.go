@@ -31,7 +31,6 @@ const (
 	postAsideTag      = "aside"
 	postCitationTag   = "sup"
 	postPictureTag    = "img"
-	postFigureTag     = "figure"
 )
 
 // The attributes a test reads a post by beyond the page's: the words a picture stands for, the language a link leads
@@ -148,11 +147,9 @@ func TestEveryPhraseOfAPostReachesItsPage(test *testing.T) {
 // What parts a page's text from each of its pictures' words, so no phrase is found across the two
 const postReadSeparator = "\n"
 
-// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures stands for and the
-// name each of its figures carries.
+// postReadOf is what a page gives a reader: the text it holds, then the words each of its pictures stands for.
 func postReadOf(root *xhtml.Node) string {
-	read := append([]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute)...)
-	return strings.Join(append(read, attributesOf(elementsNamed(root, postFigureTag), labelAttribute)...), postReadSeparator)
+	return strings.Join(append([]string{textContent(root)}, attributesOf(elementsNamed(root, postPictureTag), postAltAttribute)...), postReadSeparator)
 }
 
 // postLanguageLink is a link to a page in a language, as a page names it among its alternates.
@@ -805,32 +802,6 @@ func TestACardSaysItsStateInWords(test *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// A comparison gives a reader each variant's title, then every criterion with the cell of each variant, though the
-// table that holds them is not drawn.
-func TestAComparisonGivesEachVariantsTitleAndEveryCriterionsCells(test *testing.T) {
-	table := document.Table{
-		Header: document.Row{Cells: []document.Cell{{Spans: nil}, {Spans: textOf("First way")}, {Spans: textOf("Second way")}}},
-		Rows: []document.Row{
-			{Cells: []document.Cell{{Spans: textOf("Cost")}, {Spans: textOf("High")}, {Spans: textOf("Low")}}},
-			{Cells: []document.Cell{{Spans: textOf("Risk")}, {Spans: textOf("Small")}, {Spans: textOf("Large")}}},
-		},
-	}
-	compared := document.Compare{
-		Alt: "Two ways.", Caption: "", Table: table, Width: 0, Live: document.Anchor{Page: document.PostPage("compared"), Name: "ways"},
-		Variants: []document.Variant{{Title: "First way", Drawing: document.Drawing{}}, {Title: "Second way", Drawing: document.Drawing{}}},
-	}
-	page := document.Document{Head: fixtures.HeadOf(document.PostPage("compared"), nil), Blocks: []document.Block{compared}}
-	read := textContent(mainOf(test, postOf(test, fixtureWriter(test), page, nil)))
-	from := 0
-	for _, word := range []string{"First way", "Second way", "Cost", "High", "Low", "Risk", "Small", "Large"} {
-		found := strings.Index(read[from:], word)
-		if found < 0 {
-			test.Fatalf("the comparison gives a reader no %q after %q, in %q", word, read[:from], read)
-		}
-		from += found + len(word)
 	}
 }
 

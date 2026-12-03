@@ -1014,6 +1014,25 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   that room stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is
   no picture (not approved). The manual writes the same rows as text, in its page's width, and stands in on the same
   rule.
+- A card is lines in the text's column, at its left, as wide as 38 cells and no wider than the column (owner,
+  2026-12-03): the domain bold with its signature at the right, `✓` in `passed` or `✗` in `error` then the signature's
+  words `muted`, or the words alone where the domain signs nothing; a `quiet` rule of `─` across the card; the item
+  with its amount bold at the right; a rule; the payee's label `muted` with the payee at the right and the note under
+  it, `muted`, at the right; a rule; the checkbox, `[ ]` or `[x]`, its brackets `muted`, its words going on under
+  themselves; a rule; and at the foot, at the right, the buttons in the author's order, Decline on the `quiet` ground
+  and Confirm on the accent, as the Form's Skip and Next, or what was done with it, `✓` or `✗` and its word, and the
+  time at the right, `muted`. A part the card leaves out leaves out its rule; the caption under it `muted` as a
+  picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`.
+- A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
+  the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
+  while it is in sight opens it, `▾` in its place and the folded blocks under it, and again shuts it; a post's keys
+  scroll as they do and walk no link. What the reader opened lasts as a role's fold does, till the session ends. The
+  manual writes the quote whole, with no fold.
+- A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
+  Article draws, its caption under it (owner, 2026-12-03). The diagrams stand side by side, a gap of four cells
+  between, where the room a diagram may take holds them; else one under the other, each under its title; and where
+  that room holds not even one, they stand in as a diagram does, the table still under them. The manual writes the
+  diagrams one under another with their titles, then the table, and stands in on the same rule.
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).
 - The key `s` switches the session, `[paran.in]` and `[blog]`, showing the other as the reader left it, as a click on

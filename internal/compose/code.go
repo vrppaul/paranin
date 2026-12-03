@@ -29,11 +29,11 @@ type Prepared struct {
 // Prepare reads a snapshot for every composition of it: the code of each post in every language and of each of its
 // revisions split into its kinds of word.
 func Prepare(snapshot *content.Snapshot) *Prepared {
-	codes := map[ast.Node]document.CodeBlock{}
+	codes, languages := map[ast.Node]document.CodeBlock{}, lexedLanguages()
 	for _, post := range allPosts(snapshot) {
-		splitCode(post.Body, codes)
+		splitCode(post.Body, languages, codes)
 		for _, revision := range post.Revisions {
-			splitCode(revision.Body, codes)
+			splitCode(revision.Body, languages, codes)
 		}
 	}
 	return &Prepared{snapshot: snapshot, codes: codes}
@@ -48,17 +48,20 @@ func allPosts(snapshot *content.Snapshot) []content.Post {
 	return posts
 }
 
-// splitCode splits the code of a body into its kinds of word, each block by its node among codes.
-func splitCode(body content.Markdown, codes map[ast.Node]document.CodeBlock) {
-	reader := codeReader{body: body, codes: codes}
+// splitCode splits the code of a body into its kinds of word by the lexers of languages, each block by its node among
+// codes.
+func splitCode(body content.Markdown, languages []lexedLanguage, codes map[ast.Node]document.CodeBlock) {
+	reader := codeReader{body: body, languages: languages, codes: codes}
 	// readCode returns no error, so the walk ends with none
 	_ = ast.Walk(body.Tree, reader.readCode)
 }
 
-// codeReader splits the code of a post's body into its kinds of word: the body, and the code split so far, by its node.
+// codeReader splits the code of a post's body into its kinds of word: the body, the languages it lexes, and the code
+// split so far, by its node.
 type codeReader struct {
-	body  content.Markdown
-	codes map[ast.Node]document.CodeBlock
+	body      content.Markdown
+	languages []lexedLanguage
+	codes     map[ast.Node]document.CodeBlock
 }
 
 // readCode splits a block of code the walk meets, in the language its author names, or in none where the code is
@@ -69,9 +72,9 @@ func (reader codeReader) readCode(node ast.Node, entering bool) (ast.WalkStatus,
 	}
 	switch typed := node.(type) {
 	case *ast.FencedCodeBlock:
-		reader.codes[node] = codeBlock(codeText(reader.body, typed.Lines()), reader.body.Language(typed))
+		reader.codes[node] = codeBlock(reader.languages, codeText(reader.body, typed.Lines()), reader.body.Language(typed))
 	case *ast.CodeBlock:
-		reader.codes[node] = codeBlock(codeText(reader.body, typed.Lines()), noLanguage)
+		reader.codes[node] = codeBlock(reader.languages, codeText(reader.body, typed.Lines()), noLanguage)
 	}
 	return ast.WalkContinue, nil
 }
@@ -86,28 +89,23 @@ func codeText(body content.Markdown, lines *text.Segments) string {
 	return strings.TrimSuffix(builder.String(), codeLineEnd)
 }
 
-// lexedLanguage is a language compose splits code into kinds of word in: chroma's lexer of it, by its name, and the
-// names a post's author writes the language by, in small letters.
+// lexedLanguage is a language compose splits code into kinds of word in: its lexer, chroma's by its name or one of our
+// own, nil where chroma has none by the name, and the names a post's author writes the language by, in small letters.
 type lexedLanguage struct {
-	lexer string
+	lexer chroma.Lexer
 	names []string
 }
 
 // codeBlock is code in runs of its kinds of word, as chroma's lexer of its language reads them; one plain run in a
-// language lexedLanguages names none of, or where its lexer fails, so the code is still shown whole.
-func codeBlock(text, language string) document.CodeBlock {
+// language the languages name none of, or where its lexer fails, so the code is still shown whole.
+func codeBlock(languages []lexedLanguage, text, language string) document.CodeBlock {
 	plain := document.CodeBlock{Language: language, Runs: []document.CodeRun{{Kind: document.CodePlain, Text: text}}}
 	named := strings.ToLower(language)
-	languages := lexedLanguages()
 	found := slices.IndexFunc(languages, func(lexed lexedLanguage) bool { return slices.Contains(lexed.names, named) })
-	if found < 0 {
+	if found < 0 || languages[found].lexer == nil {
 		return plain
 	}
-	lexer := lexers.Get(languages[found].lexer)
-	if lexer == nil {
-		return plain
-	}
-	tokens, err := lexer.Tokenise(nil, text)
+	tokens, err := languages[found].lexer.Tokenise(nil, text)
 	if err != nil {
 		return plain
 	}
@@ -125,28 +123,32 @@ func codeBlock(text, language string) document.CodeBlock {
 
 // lexedLanguages are the languages a post's code is split into kinds of word in. Any other stays plain: a page is
 // drawn on the first request after a snapshot, so a lexer that never ends would hang its readers, and only lexers a
-// test runs on code of their language are trusted.
+// test runs on code of their language are trusted. Each lexer is got once, as the languages are read, and the lexer of
+// our own built, since building one compiles its rules.
 func lexedLanguages() []lexedLanguage {
 	return []lexedLanguage{
-		{lexer: "Go", names: []string{"go"}},
-		{lexer: "Bash", names: []string{"sh", "bash", "shell"}},
-		{lexer: "Bash Session", names: []string{"console", "shell-session"}},
-		{lexer: "YAML", names: []string{"yaml", "yml"}},
-		{lexer: "JSON", names: []string{"json"}},
-		{lexer: "TOML", names: []string{"toml"}},
-		{lexer: "Python", names: []string{"python", "py"}},
-		{lexer: "Rust", names: []string{"rust", "rs"}},
-		{lexer: "TypeScript", names: []string{"typescript", "ts"}},
-		{lexer: "JavaScript", names: []string{"javascript", "js"}},
-		{lexer: "SQL", names: []string{"sql"}},
-		{lexer: "Docker", names: []string{"dockerfile"}},
-		{lexer: "Makefile", names: []string{"makefile", "make"}},
-		{lexer: "HTML", names: []string{"html"}},
-		{lexer: "CSS", names: []string{"css"}},
-		{lexer: "C", names: []string{"c"}},
-		{lexer: "Diff", names: []string{"diff", "patch"}},
+		{lexer: lexers.Get("Go"), names: []string{"go"}},
+		{lexer: lexers.Get("Bash"), names: []string{"sh", "bash", "shell"}},
+		{lexer: lexers.Get("Bash Session"), names: []string{"console", "shell-session"}},
+		{lexer: lexers.Get("YAML"), names: []string{"yaml", "yml"}},
+		{lexer: lexers.Get("JSON"), names: []string{"json"}},
+		{lexer: lexers.Get("TOML"), names: []string{"toml"}},
+		{lexer: lexers.Get("Python"), names: []string{"python", "py"}},
+		{lexer: lexers.Get("Rust"), names: []string{"rust", "rs"}},
+		{lexer: lexers.Get("TypeScript"), names: []string{"typescript", "ts"}},
+		{lexer: lexers.Get("JavaScript"), names: []string{"javascript", "js"}},
+		{lexer: lexers.Get("SQL"), names: []string{"sql"}},
+		{lexer: lexers.Get("Docker"), names: []string{"dockerfile"}},
+		{lexer: lexers.Get("Makefile"), names: []string{"makefile", "make"}},
+		{lexer: lexers.Get("HTML"), names: []string{"html"}},
+		{lexer: lexers.Get("CSS"), names: []string{"css"}},
+		{lexer: lexers.Get("C"), names: []string{"c"}},
+		{lexer: lexers.Get("Diff"), names: []string{"diff", "patch"}},
+		// the wire between an agent and a gateway, which a post about one shows
+		{lexer: lexers.Get("HTTP"), names: []string{"http"}},
+		{lexer: logLexer(), names: []string{"log"}},
 		// a widget's own language, which a post about one shows
-		{lexer: "Svelte", names: []string{"svelte"}},
+		{lexer: lexers.Get("Svelte"), names: []string{"svelte"}},
 	}
 }
 

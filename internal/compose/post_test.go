@@ -466,6 +466,22 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 			}},
 		},
 		{
+			name: "a log, its time a number, its arrow and tree punctuation, what follows an arrow a string",
+			body: "```log\n12:04 agent asks\n├─ gateway → may it?\n└─ at 12:05\n```",
+			want: document.CodeBlock{Language: "log", Runs: []document.CodeRun{
+				{Kind: document.CodeNumber, Text: "12:04"},
+				{Kind: document.CodePlain, Text: " agent asks\n"},
+				{Kind: document.CodePunctuation, Text: "├─"},
+				{Kind: document.CodePlain, Text: " gateway "},
+				{Kind: document.CodePunctuation, Text: "→"},
+				{Kind: document.CodePlain, Text: " "},
+				{Kind: document.CodeString, Text: "may it?"},
+				{Kind: document.CodePlain, Text: "\n"},
+				{Kind: document.CodePunctuation, Text: "└─"},
+				{Kind: document.CodePlain, Text: " at 12:05"},
+			}},
+		},
+		{
 			name: "a Rust constant",
 			body: "```Rust\nconst MAX: u32 = 2;\n```",
 			want: document.CodeBlock{Language: "Rust", Runs: []document.CodeRun{
@@ -553,6 +569,8 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 		{language: "c", code: `int main(void) { return 0; } // é`},
 		{language: "diff", code: "-é\n+é"},
 		{language: "patch", code: "-é\n+é"},
+		{language: "http", code: "GET /é HTTP/1.1\nHost: é\n\né"},
+		{language: "log", code: "12:04 é\n├─ é → é"},
 		{language: "svelte", code: `<script>let title = "é"</script>`},
 	}
 	languages := []string{}

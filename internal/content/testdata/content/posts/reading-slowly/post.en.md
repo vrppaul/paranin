@@ -77,6 +77,46 @@ alt: The same two readers a week later, the slow one still keeping its notes.
 pace: slow
 ```
 
+> A slow reader keeps the first lines.
+>
+> …
+>
+> And folds the rest away, until a second look.
+
+```card
+domain: notes.example.test
+signature: ok
+item: A year of margins
+amount: 4.00 USD
+payee: Margins Ltd
+note: new, never paid before
+tick: Remember this payee
+actions: [confirm, decline]
+alt: A card asking for four dollars for a year of margins, from a payee never paid before.
+caption: What the reader is asked before paying.
+```
+
+```compare
+alt: One reading against two, the second answering what the first left in the margin.
+caption: One reading, or two.
+variants:
+  - title: One reading
+    diagram: |
+      sequenceDiagram
+        accDescr: The reader asks the page once.
+        Reader->>Page: read
+  - title: Two readings
+    diagram: |
+      sequenceDiagram
+        accDescr: The reader asks the page twice.
+        Reader->>Page: read
+        Reader->>Page: read again
+```
+
+| | One reading | Two readings |
+| --- | --- | --- |
+| Notes kept | Few | **Most** |
+
 ***
 
 What stays is what was argued with.

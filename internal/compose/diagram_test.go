@@ -141,6 +141,40 @@ func TestTheWidestLabelWrapsFirstAndTheDrawingFitsItsRoom(test *testing.T) {
 	}
 }
 
+// A label whose widest line ties with a word that cannot be wrapped narrower, as «ab cd»/«efghi» does, is laid out all
+// the same: the drawing stays wider than its room and the layout returns.
+func TestALabelWhoseWidestLineTiesWithAWordEndsTheWrapping(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: "ab cd efghi", New: false}},
+	}
+	const room = 1
+	if laid := LayOut(drawing, room); laid.Width <= room {
+		test.Errorf("the drawing is %d cells wide, want it wider than %d, a word of the label being wider", laid.Width, room)
+	}
+}
+
+// A drawing no wider than its room is not wrapped, and where it is, only the text that sets its width wraps: a name
+// or a label that fits on one line and does not bind the width stays on it.
+func TestOnlyTheTextThatSetsTheWidthWraps(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: longName, Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages: []document.Message{
+			{From: "A", To: "B", Label: longLabel, New: false}, {From: "B", To: "A", Label: "ok then", New: false},
+		},
+	}
+	whole := LayOut(drawing, spaciousRoom)
+	fitting := LayOut(drawing, whole.Width)
+	wrapped := LayOut(drawing, whole.Width-1)
+	if fitting.BoxRows != 1 || len(fitting.Messages[0].Lines) != 1 {
+		test.Errorf("a room of %d cells wraps the name on %d rows and the label on %d lines, want one each", whole.Width, fitting.BoxRows, len(fitting.Messages[0].Lines))
+	}
+	if wrapped.BoxRows != 1 || len(wrapped.Messages[1].Lines) != 1 || len(wrapped.Messages[0].Lines) < 2 {
+		test.Errorf("a room a cell narrower wraps the name on %d rows, the short label on %d lines and the long on %d, want one, one and several",
+			wrapped.BoxRows, len(wrapped.Messages[1].Lines), len(wrapped.Messages[0].Lines))
+	}
+}
+
 // A label of one long word is never broken: it stays on one line and the drawing stays wider than its room.
 func TestAWordIsNeverBroken(test *testing.T) {
 	drawing := document.Drawing{

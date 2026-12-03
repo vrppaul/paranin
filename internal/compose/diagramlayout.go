@@ -93,29 +93,35 @@ func isSameParticipant(left, right document.Participant) bool {
 	return left.ID == right.ID && left.Name == right.Name
 }
 
-// layOutGrid lays several lists of messages out over one list of participants, one drawing each, sharing the grid:
-// while it is wider than the room, the widest text that can be wrapped narrower takes one line more, and the grid is
-// laid out again; until it fits, or no text can be narrowed.
+// layOutGrid lays several lists of messages out over one list of participants, one drawing each, sharing the grid,
+// wrapped as little as the room asks: while the grid is wider than the room, a text is narrowed; then every text takes
+// back the lines the room can spare. A grid no wrapping brings into the room is laid out as narrow as it gets.
 func layOutGrid(participants []document.Participant, messageLists [][]document.Message, room int) []LaidDrawing {
 	plan := newWrapPlan(participants, messageLists)
-	for {
-		laid := plan.layOut(participants, messageLists)
-		if laid[0].Width <= room || !plan.narrowWidest() {
-			return laid
+	for plan.width() > room {
+		if !plan.narrowOne() {
+			return plan.layOut()
 		}
 	}
+	plan.relax(room)
+	return plan.layOut()
 }
 
 // wrapPlan is how every name and label of a grid is wrapped, the names by their participant's place across and the
-// labels by their message's place in its list.
+// labels by their message's place in its list, over the participants and messages they belong to.
 type wrapPlan struct {
-	names  []wrappedText
-	labels [][]wrappedText
+	participants []document.Participant
+	messageLists [][]document.Message
+	names        []wrappedText
+	labels       [][]wrappedText
 }
 
 // newWrapPlan is a plan that wraps nothing: each text on one line.
 func newWrapPlan(participants []document.Participant, messageLists [][]document.Message) wrapPlan {
-	plan := wrapPlan{names: make([]wrappedText, 0, len(participants)), labels: make([][]wrappedText, 0, len(messageLists))}
+	plan := wrapPlan{
+		participants: participants, messageLists: messageLists,
+		names: make([]wrappedText, 0, len(participants)), labels: make([][]wrappedText, 0, len(messageLists)),
+	}
 	for _, participant := range participants {
 		plan.names = append(plan.names, unwrapped(participant.Name))
 	}
@@ -129,24 +135,69 @@ func newWrapPlan(participants []document.Participant, messageLists [][]document.
 	return plan
 }
 
-// narrowWidest wraps the widest text whose widest line holds more than one word to one line more than it has, the
-// first of them where two are as wide, and is whether any could be.
-func (plan *wrapPlan) narrowWidest() bool {
-	var widest *wrappedText
-	for _, text := range plan.texts() {
-		if text.canNarrow() && (widest == nil || widestCells(text.lines) > widestCells(widest.lines)) {
-			widest = text
-		}
-	}
-	if widest == nil {
+// narrowOne narrows one text by one step, and is whether any could be: the widest text whose narrowing makes the grid
+// narrower, tried one by one; where none does alone, as two equal labels in one gap hold it together, the widest
+// anyway, for relax to take back what the room did not need. It ends: a text narrows only as far as its longest word.
+func (plan *wrapPlan) narrowOne() bool {
+	candidates := plan.narrowable()
+	if len(candidates) == 0 {
 		return false
 	}
-	*widest = widest.narrowed()
+	before := plan.width()
+	for _, text := range candidates {
+		previous := *text
+		*text = previous.narrowed()
+		if plan.width() < before {
+			return true
+		}
+		*text = previous
+	}
+	*candidates[0] = candidates[0].narrowed()
 	return true
 }
 
-// texts are the plan's texts, the names then each list's labels, as pointers into the plan, so that narrowWidest
-// changes the one it picks in place.
+// narrowable are the texts that can be narrowed, the widest first, the first in the plan's order where two are as wide.
+func (plan *wrapPlan) narrowable() []*wrappedText {
+	candidates := []*wrappedText{}
+	for _, text := range plan.texts() {
+		if text.canNarrow() {
+			candidates = append(candidates, text)
+		}
+	}
+	slices.SortStableFunc(candidates, func(left, right *wrappedText) int { return widestCells(right.lines) - widestCells(left.lines) })
+	return candidates
+}
+
+// relax gives each wrapped text back one line at a time while the grid stays within the room, until none can take one.
+func (plan *wrapPlan) relax(room int) {
+	for changed := true; changed; {
+		changed = false
+		for _, text := range plan.texts() {
+			changed = plan.takeBackLine(text, room) || changed
+		}
+	}
+}
+
+// takeBackLine wraps a text to fewer lines and is whether it did, where the grid stays within the room.
+func (plan *wrapPlan) takeBackLine(text *wrappedText, room int) bool {
+	previous := *text
+	for lineCount := len(previous.lines) - 1; lineCount >= 1; lineCount-- {
+		lines := wrapWords(previous.words, lineCount)
+		if len(lines) >= len(previous.lines) {
+			continue
+		}
+		text.lines = lines
+		if plan.width() <= room {
+			return true
+		}
+		*text = previous
+		return false
+	}
+	return false
+}
+
+// texts are the plan's texts, the names then each list's labels, as pointers into the plan, so that a step changes the
+// one it picks in place.
 func (plan *wrapPlan) texts() []*wrappedText {
 	texts := make([]*wrappedText, 0, len(plan.names))
 	for place := range plan.names {
@@ -160,16 +211,21 @@ func (plan *wrapPlan) texts() []*wrappedText {
 	return texts
 }
 
+// width is the cells the grid takes as the plan wraps it.
+func (plan *wrapPlan) width() int {
+	return plan.layOut()[0].Width
+}
+
 // layOut lays the grid out as the plan wraps it: one drawing for each list of messages, all on the same columns.
-func (plan *wrapPlan) layOut(participants []document.Participant, messageLists [][]document.Message) []LaidDrawing {
-	laidParticipants, boxRows := make([]LaidParticipant, 0, len(participants)), 1
-	for place, participant := range participants {
+func (plan *wrapPlan) layOut() []LaidDrawing {
+	laidParticipants, boxRows := make([]LaidParticipant, 0, len(plan.participants)), 1
+	for place, participant := range plan.participants {
 		lines := plan.names[place].lines
 		laidParticipants = append(laidParticipants, LaidParticipant{Participant: participant, Column: 0, Box: boxWidth(lines), Lines: lines})
 		boxRows = max(boxRows, len(lines))
 	}
-	laidLists := make([][]LaidMessage, 0, len(messageLists))
-	for list, messages := range messageLists {
+	laidLists := make([][]LaidMessage, 0, len(plan.messageLists))
+	for list, messages := range plan.messageLists {
 		laidMessages := make([]LaidMessage, 0, len(messages))
 		for place, message := range messages {
 			laidMessages = append(laidMessages, LaidMessage{Message: message, LabelColumn: 0, Lines: plan.labels[list][place].lines})
@@ -302,14 +358,15 @@ func unwrapped(words string) wrappedText {
 	return wrappedText{words: words, lines: []string{words}}
 }
 
-// canNarrow is whether its widest line holds more than one word, so that wrapping it again makes it narrower.
+// canNarrow is whether its widest line is wider than its longest word, so that wrapping it to more lines makes it
+// narrower; a line of one word, or a tie of it with a line of several, cannot.
 func (text wrappedText) canNarrow() bool {
-	widest := slices.MaxFunc(text.lines, func(left, right string) int { return look.CellsOf(left) - look.CellsOf(right) })
-	return len(strings.Fields(widest)) > 1
+	return widestCells(text.lines) > longestWordCells(text.words)
 }
 
-// narrowed is the text wrapped to as few more lines as make its widest line narrower. It ends: once the balanced width
-// falls to its longest word, every line is that wide at most, and a text that can narrow has a line wider than that.
+// narrowed is the text wrapped to as few more lines as make its widest line narrower. It ends: with a line for each
+// cell of the words the balanced width is one cell, the target is the longest word's, every line is that wide at most,
+// and a text that can narrow is wider than that.
 func (text wrappedText) narrowed() wrappedText {
 	widest := widestCells(text.lines)
 	for lineCount := len(text.lines) + 1; ; lineCount++ {
@@ -323,13 +380,9 @@ func (text wrappedText) narrowed() wrappedText {
 // wrapWords wraps words to lines of a balanced width, the cells of the whole shared among the lines asked for, widened
 // to the longest word where a word is wider; each line takes as many words as fit, and none is broken.
 func wrapWords(words string, lineCount int) []string {
-	fields := strings.Fields(words)
-	target := ceilingQuotient(look.CellsOf(words), lineCount)
-	for _, field := range fields {
-		target = max(target, look.CellsOf(field))
-	}
+	target := max(ceilingQuotient(look.CellsOf(words), lineCount), longestWordCells(words))
 	lines, line, lineCells := []string{}, "", 0
-	for _, field := range fields {
+	for field := range strings.FieldsSeq(words) {
 		fieldCells := look.CellsOf(field)
 		switch {
 		case line == "":
@@ -342,6 +395,15 @@ func wrapWords(words string, lineCount int) []string {
 		}
 	}
 	return append(lines, line)
+}
+
+// longestWordCells is how many cells the longest word of words takes.
+func longestWordCells(words string) int {
+	longest := 0
+	for word := range strings.FieldsSeq(words) {
+		longest = max(longest, look.CellsOf(word))
+	}
+	return longest
 }
 
 // widestCells is how many cells the widest of lines takes.

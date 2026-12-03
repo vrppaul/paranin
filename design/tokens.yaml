@@ -492,6 +492,10 @@ lengths:
     about: how wide a post's Outline stands beside its text, from the wide screen on
     cells: 22
     terminal: true
+  - name: card
+    about: the most cells an approval card takes across in a terminal and in the manual, where the text's column holds them
+    cells: 38
+    terminal: true
   - name: group_name
     about: how wide the column of the groups' names stands on the blog's list, a year's or a series' of a few words
     cells: 24

@@ -617,15 +617,18 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 // table and its caption; where the widest diagram is wider than the page, since a wrapped picture is no picture, its
 // alt text and the address of the post's page stand in for the diagrams.
 func (writer manualWriter) compare(indent int, compare document.Compare) []string {
-	lines := standIn(indent, compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), "")
-	if compare.Width <= pageWidth-indent {
-		lines = []string{}
-		for _, variant := range compare.Variants {
-			lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, variant.Drawing), []string{""})
-		}
-		lines = lines[:len(lines)-1]
+	under := slices.Concat([]string{""}, writer.table(indent, compare.Table), paragraph(indent, 0, fieldWords(compare.Caption)))
+	if compare.Width > pageWidth-indent {
+		return slices.Concat(standIn(indent, compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), ""), under)
 	}
-	return slices.Concat(lines, []string{""}, writer.table(indent, compare.Table), paragraph(indent, 0, fieldWords(compare.Caption)))
+	lines := []string{}
+	for place, variant := range compare.Variants {
+		if place > 0 {
+			lines = append(lines, "")
+		}
+		lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, variant.Drawing))
+	}
+	return slices.Concat(lines, under)
 }
 
 // quote writes a quote's blocks behind a bar; one that folds is written whole, the manual having no fold.

@@ -19,6 +19,8 @@ const (
 	Aside = 30
 	// Rail is how wide a post's Outline stands beside its text, from the wide screen on
 	Rail = 22
+	// Card is the most cells an approval card takes across in a terminal and in the manual, where the text's column holds them
+	Card = 38
 	// TabStop is how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight
 	TabStop = 4
 	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram

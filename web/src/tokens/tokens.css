@@ -210,6 +210,8 @@
   --aside: 30ch;
   /* how wide a post's Outline stands beside its text, from the wide screen on */
   --rail: 22ch;
+  /* the most cells an approval card takes across in a terminal and in the manual, where the text's column holds them */
+  --card: 38ch;
   /* how wide the column of the groups' names stands on the blog's list, a year's or a series' of a few words */
   --group-name: 24ch;
   /* how wide the column of the groups' names stands below the wide screen's width */

@@ -7,15 +7,12 @@ import (
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// cardMeasure is the most cells an approval card takes across (DESIGN.md, The TUI), where the text's column holds them.
-const cardMeasure = 38
-
 // card lays out an approval card from a column as lines of the text's column (DESIGN.md, The TUI): who asks and the
 // state of the domain's signature, what the payment is for and its amount, the payee and its note, the checkbox and
 // the foot, each part under a quiet rule across the card; its caption under it, muted, as a picture's.
 func (layout layout) card(card document.Card, column int) []line {
 	inside := layout
-	inside.width = min(cardMeasure, layout.width-column)
+	inside.width = min(look.Card, layout.width-column)
 	parts := [][]line{inside.cardHead(card)}
 	if card.Item != "" || card.Amount != "" {
 		parts = append(parts, inside.pairedRows(textWords(card.Item, kindText), textWords(card.Amount, kindStrong)))

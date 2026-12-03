@@ -8,10 +8,9 @@ import (
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// How a card is written in the manual (DESIGN.md, The TUI): the most cells it takes across, and the marks round a
+// How a card is written in the manual (DESIGN.md, The TUI): the marks round a
 // button's words.
 const (
-	cardMeasure  = 38
 	buttonOpens  = "[ "
 	buttonCloses = " ]"
 	buttonsJoint = "  "
@@ -21,7 +20,7 @@ const (
 // and the state of the domain's signature, what the payment is for and its amount, the payee and its note, the
 // checkbox and the foot, each part under a rule across the card; its caption under it.
 func (writer manualWriter) card(indent int, card document.Card) []string {
-	width := min(cardMeasure, pageWidth-indent)
+	width := min(look.Card, pageWidth-indent)
 	parts := [][]string{pairedLines(card.Domain, writer.signatureText(card.Signature), width)}
 	if card.Item != "" || card.Amount != "" {
 		parts = append(parts, pairedLines(card.Item, card.Amount, width))
@@ -127,17 +126,33 @@ func (writer manualWriter) outcomeText(kind document.OutcomeKind) string {
 	return ""
 }
 
-// pairedLines are a text at the left of a row and a text at its right; where both do not fit one row of a width, the
-// right one stands under the left, at the right.
+// pairedLines are a text at the left of a row and a text at its right, level with the left one's first line; where the
+// right one leaves less room than the left one's widest word, it stands under the left one, at the right. The terminal
+// lays a row out the same way.
 func pairedLines(left, right string, width int) []string {
+	leftWords := fieldWords(left)
 	if right == "" {
-		return wrap(fieldWords(left), width)
+		return wrap(leftWords, width)
 	}
-	room := width - textWidth(left) - textWidth(right)
-	if room >= columnGap {
-		return []string{left + strings.Repeat(space, room) + right}
+	room := width - textWidth(right) - columnGap
+	if len(leftWords) == 0 {
+		return []string{rightAligned(right, width)}
 	}
-	return slices.Concat(wrap(fieldWords(left), width), []string{rightAligned(right, width)})
+	if room < widestWord(leftWords) {
+		return slices.Concat(wrap(leftWords, width), []string{rightAligned(right, width)})
+	}
+	lines := wrap(leftWords, room)
+	lines[0] += strings.Repeat(space, width-textWidth(lines[0])-textWidth(right)) + right
+	return lines
+}
+
+// widestWord is how many cells the widest of words takes.
+func widestWord(words []manualWord) int {
+	widest := 0
+	for _, written := range words {
+		widest = max(widest, textWidth(written.text()))
+	}
+	return widest
 }
 
 // rightAligned is a line standing at the right edge of a width.

@@ -241,6 +241,24 @@ func textsThatCouldTakeFewerLines(drawing document.Drawing, laid LaidDrawing, ro
 	return sparable
 }
 
+// Where no room fits a drawing, a label that does not set its width stands on one line, wrapped for nothing: a word
+// wider than the room sets the width, and the label beside it is not wrapped.
+func TestALabelBesideAWordNoRoomFitsStandsOnOneLine(test *testing.T) {
+	const beside = "a label that does not set the width"
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages: []document.Message{
+			{From: "A", To: "B", Label: unbreakableLabel, New: false}, {From: "B", To: "A", Label: beside, New: false},
+		},
+	}
+	const room = 20
+	laid := LayOut(drawing, room)
+	if laid.Width <= room || len(laid.Messages[1].Lines) != 1 {
+		test.Errorf("the drawing is %d cells wide in a room of %d, the label beside the word on %d lines, want it wider and the label on one",
+			laid.Width, room, len(laid.Messages[1].Lines))
+	}
+}
+
 // A label of one long word is never broken: it stays on one line and the drawing stays wider than its room.
 func TestAWordIsNeverBroken(test *testing.T) {
 	drawing := document.Drawing{

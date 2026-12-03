@@ -94,16 +94,18 @@ func isSameParticipant(left, right document.Participant) bool {
 }
 
 // layOutGrid lays several lists of messages out over one list of participants, one drawing each, sharing the grid,
-// wrapped as little as the room asks: while the grid is wider than the room, a text is narrowed; then every text takes
-// back the lines the room can spare. A grid no wrapping brings into the room is laid out as narrow as it gets.
+// wrapped as little as the room asks: texts are narrowed, the widest first, while the grid is wider than the room or
+// until none can be; then every text takes back the lines that leave the grid within the room, or, where no wrapping
+// brought it there, no wider than the narrowest width reached, so a text that does not hold that width stands on one
+// line.
 func layOutGrid(participants []document.Participant, messageLists [][]document.Message, room int) []LaidDrawing {
 	plan := newWrapPlan(participants, messageLists)
 	for plan.width() > room {
 		if !plan.narrowOne() {
-			return plan.layOut()
+			break
 		}
 	}
-	plan.relax(room)
+	plan.relax(max(room, plan.width()))
 	return plan.layOut()
 }
 
@@ -135,51 +137,35 @@ func newWrapPlan(participants []document.Participant, messageLists [][]document.
 	return plan
 }
 
-// narrowOne narrows one text by one step, and is whether any could be: the widest text whose narrowing makes the grid
-// narrower, tried one by one; where none does alone, as two equal labels in one gap hold it together, the widest
-// anyway, for relax to take back what the room did not need. It ends: a text narrows only as far as its longest word.
+// narrowOne narrows the widest text that can narrow by one step, the first in the plan's order where two are as wide,
+// and is whether there was one. It ends: a text narrows only as far as its longest word.
 func (plan *wrapPlan) narrowOne() bool {
-	candidates := plan.narrowable()
-	if len(candidates) == 0 {
+	var widest *wrappedText
+	for _, text := range plan.texts() {
+		if text.canNarrow() && (widest == nil || widestCells(text.lines) > widestCells(widest.lines)) {
+			widest = text
+		}
+	}
+	if widest == nil {
 		return false
 	}
-	before := plan.width()
-	for _, text := range candidates {
-		previous := *text
-		*text = previous.narrowed()
-		if plan.width() < before {
-			return true
-		}
-		*text = previous
-	}
-	*candidates[0] = candidates[0].narrowed()
+	*widest = widest.narrowed()
 	return true
 }
 
-// narrowable are the texts that can be narrowed, the widest first, the first in the plan's order where two are as wide.
-func (plan *wrapPlan) narrowable() []*wrappedText {
-	candidates := []*wrappedText{}
-	for _, text := range plan.texts() {
-		if text.canNarrow() {
-			candidates = append(candidates, text)
-		}
-	}
-	slices.SortStableFunc(candidates, func(left, right *wrappedText) int { return widestCells(right.lines) - widestCells(left.lines) })
-	return candidates
-}
-
-// relax gives each wrapped text back one line at a time while the grid stays within the room, until none can take one.
-func (plan *wrapPlan) relax(room int) {
+// relax gives each wrapped text back one line at a time while the grid stays within a bound of cells, until none can
+// take one.
+func (plan *wrapPlan) relax(bound int) {
 	for changed := true; changed; {
 		changed = false
 		for _, text := range plan.texts() {
-			changed = plan.takeBackLine(text, room) || changed
+			changed = plan.takeBackLine(text, bound) || changed
 		}
 	}
 }
 
-// takeBackLine wraps a text to fewer lines and is whether it did, where the grid stays within the room.
-func (plan *wrapPlan) takeBackLine(text *wrappedText, room int) bool {
+// takeBackLine wraps a text to fewer lines and is whether it did, where the grid stays within a bound of cells.
+func (plan *wrapPlan) takeBackLine(text *wrappedText, bound int) bool {
 	previous := *text
 	for lineCount := len(previous.lines) - 1; lineCount >= 1; lineCount-- {
 		lines := wrapWords(previous.words, lineCount)
@@ -187,7 +173,7 @@ func (plan *wrapPlan) takeBackLine(text *wrappedText, room int) bool {
 			continue
 		}
 		text.lines = lines
-		if plan.width() <= room {
+		if plan.width() <= bound {
 			return true
 		}
 		*text = previous

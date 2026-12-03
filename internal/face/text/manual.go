@@ -334,7 +334,7 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		if typed.Width > pageWidth-indent {
 			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 		}
-		return append(diagramLines(indent, typed), paragraph(indent, 0, fieldWords(typed.Caption))...)
+		return append(diagramLines(indent, typed.Drawing), paragraph(indent, 0, fieldWords(typed.Caption))...)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:
@@ -764,11 +764,11 @@ func codeLines(indent int, code string) []string {
 	return lines
 }
 
-// diagramLines writes a diagram in its box marks, a line of plain text for each row, from an indent, as code is: each
+// diagramLines writes a drawing in its box marks, a line of plain text for each row, from an indent, as code is: each
 // cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
-func diagramLines(indent int, diagram document.Diagram) []string {
+func diagramLines(indent int, drawing document.Drawing) []string {
 	lines := []string{}
-	for _, row := range compose.DiagramMarks(diagram) {
+	for _, row := range compose.DiagramMarks(drawing) {
 		var builder strings.Builder
 		for _, mark := range row {
 			builder.WriteString(mark.Glyph)

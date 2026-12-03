@@ -88,3 +88,71 @@ func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
 		})
 	}
 }
+
+// handComparison is a comparison a test builds by hand: two variants of one drawing a width given across, and the table
+// that compares them, whose header names them.
+func handComparison(width int) document.Compare {
+	drawing := handDiagram(width).Drawing
+	return document.Compare{
+		Alt: "One reading against two", Caption: "One reading, or two.",
+		Variants: []document.Variant{{Title: "First variant", Drawing: drawing}, {Title: "Second variant", Drawing: drawing}},
+		Table:    document.Table{Header: rowOfCells("", "First variant", "Second variant"), Rows: []document.Row{rowOfCells("Notes kept", "Few", "Most")}},
+		Width:    width,
+		Live:     document.Anchor{Page: document.PostPage("reading-slowly"), Name: "compare"},
+	}
+}
+
+// rowOfCells is a table's row of cells that hold words.
+func rowOfCells(texts ...string) document.Row {
+	row := document.Row{Cells: nil}
+	for _, text := range texts {
+		row.Cells = append(row.Cells, document.Cell{Spans: textOf(text)})
+	}
+	return row
+}
+
+// A comparison is drawn as its variants' diagrams, each under its title, over the table that compares them: the titles
+// and the table's cells reach the screen; the variants stand beside each other where the room a diagram may take holds
+// both, and one under the other where it holds one; where it holds not even one, the comparison stands in as a diagram
+// does, its table still there.
+func TestAComparisonStandsItsVariantsBesideOrUnderEachOther(test *testing.T) {
+	const (
+		first, second = "First variant", "Second variant"
+		// the cells each variant's drawing takes: two of them side by side with the gap between fit the room of a
+		// sourced post, and not the text's column alone; one fits that column; and one fits neither
+		wideDrawing  = 40
+		widerDrawing = textMeasure + 1
+	)
+	cases := []struct {
+		name   string
+		screen int
+		width  int
+		beside bool
+		drawn  bool
+	}{
+		{name: "a roomy screen", screen: sourcedWidth, width: wideDrawing, beside: true, drawn: true},
+		{name: "80 columns", screen: commonWidth, width: wideDrawing, beside: false, drawn: true},
+		{name: "a drawing wider than the room", screen: commonWidth, width: widerDrawing, beside: false, drawn: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			rows := strings.Split(readRows(aboveTheFooter(screenOf(test, handPost(test, testCase.screen, tallHeight, handComparison(testCase.width))))), lineEnd)
+			read := strings.Join(rows, lineEnd)
+			if titlesBeside(rows, first, second) != testCase.beside || !strings.Contains(read, "Notes kept") || strings.Contains(read, "Reader") != testCase.drawn {
+				test.Errorf("the post =\n%s\nwant the titles beside each other: %t, the table, and the diagrams drawn: %t", read, testCase.beside, testCase.drawn)
+			}
+		})
+	}
+}
+
+// titlesBeside is whether two titles stand on one row over a comparison's diagrams, which the table's header, naming
+// both on its own row after them, does not count.
+func titlesBeside(rows []string, first, second string) bool {
+	rowsOfFirst := []string{}
+	for _, row := range rows {
+		if strings.Contains(row, first) {
+			rowsOfFirst = append(rowsOfFirst, row)
+		}
+	}
+	return len(rowsOfFirst) > 1 && strings.Contains(rowsOfFirst[0], second)
+}

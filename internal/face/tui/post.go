@@ -304,7 +304,7 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 		section, isSection := block.(document.Section)
 		if !isSection {
 			laid := writing.block(block, textColumn, true)
-			if diagram, isDiagram := block.(document.Diagram); isDiagram && writing.reachesPastText(diagram) {
+			if writing.drawnWidth(block) > writing.layout.width-textColumn {
 				writing.reaching = append(writing.reaching, rowSpan{start: stackedFrom(from, lines), rows: len(laid)})
 			}
 			lines = stacked(lines, laid)
@@ -318,10 +318,16 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 	return lines
 }
 
-// reachesPastText is whether a diagram is drawn wider than the text's column, into the sources' room: wider than the
-// text, within the room it may take.
-func (writing *article) reachesPastText(diagram document.Diagram) bool {
-	return diagram.Width > writing.layout.width-textColumn && diagram.Width <= writing.drawingRoom
+// drawnWidth is how many cells a block draws diagrams across in the room a drawing may take, none where it draws none
+// or stands in for them: a diagram wider than the room, whose wrapped picture is no picture.
+func (writing *article) drawnWidth(block document.Block) int {
+	if diagram, isDiagram := block.(document.Diagram); isDiagram && diagram.Width <= writing.drawingRoom {
+		return diagram.Width
+	}
+	if compare, isCompare := block.(document.Compare); isCompare {
+		return drawnWidth(compare, writing.drawingRoom)
+	}
+	return 0
 }
 
 // stackedFrom is the line of the post that lines stacked under others, which start at a line, start at.
@@ -378,8 +384,7 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 	case document.Card:
 		return layout.card(typed, column)
 	case document.Compare:
-		// the TUI draws a comparison's diagrams in a later step: its alt text, its table and its caption stand in until then
-		return slices.Concat(layout.standIn(typed.Live, typed.Alt, column), layout.articleTable(typed.Table, column), layout.fill(textWords(typed.Caption, kindMuted), column))
+		return writing.compare(typed, column)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
@@ -499,11 +504,16 @@ func (layout layout) captionedStandIn(target document.Target, alt, caption strin
 // diagram lays out a diagram from a column in box marks (DESIGN.md, The TUI), each row of its marks a line, each run of
 // marks of one kind a run of the kind the paint colours it by; its caption under it, muted, as a picture's.
 func (layout layout) diagram(diagram document.Diagram, column int) []line {
+	return append(layout.drawingLines(diagram.Drawing, column), layout.fill(textWords(diagram.Caption, kindMuted), column)...)
+}
+
+// drawingLines are a drawing from a column in box marks, each row of its marks a line.
+func (layout layout) drawingLines(drawing document.Drawing, column int) []line {
 	lines := []line{}
-	for _, row := range compose.DiagramMarks(diagram) {
+	for _, row := range compose.DiagramMarks(drawing) {
 		lines = append(lines, append(line{gapRun(column)}, diagramRuns(row)...))
 	}
-	return append(lines, layout.fill(textWords(diagram.Caption, kindMuted), column)...)
+	return lines
 }
 
 // diagramRuns are a row of a diagram's marks as runs, the marks of one kind joined into one; a cell a wide glyph covers

@@ -13,8 +13,8 @@ const boxMarkRows = 3
 
 // A message to itself takes three rows of marks, its label and its loop out and back, where another takes two.
 func TestAMessageToItselfTakesThreeRows(test *testing.T) {
-	across := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>B: there\n"))
-	itself := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>A: here\n"))
+	across := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>B: there\n").Drawing)
+	itself := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>A: here\n").Drawing)
 	if len(itself)-len(across) != 1 {
 		test.Errorf("a message to itself takes %d rows and one across %d, want one more", len(itself), len(across))
 	}
@@ -35,7 +35,7 @@ func TestAnArrowEndsInItsHeadAtTheReceiver(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nparticipant B\n"+testCase.message+"\n")
-			arrowRow := DiagramMarks(diagram)[boxMarkRows+1]
+			arrowRow := DiagramMarks(diagram.Drawing)[boxMarkRows+1]
 			head, tail := arrowRow[diagram.Participants[testCase.receiver].Column], arrowRow[diagram.Participants[testCase.sender].Column]
 			if head.Glyph != testCase.head || head.Kind != MarkArrow || tail.Kind != MarkArrow {
 				test.Errorf("the arrow of %q holds %q at the receiver and %v at the sender, want its head %q and the arrow's kind at both",
@@ -70,7 +70,7 @@ func TestALabelStandsAtItsColumn(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nparticipant B\nA->>B: "+testCase.label+"\n")
-			labelRow, start := DiagramMarks(diagram)[boxMarkRows], diagram.Messages[0].LabelColumn
+			labelRow, start := DiagramMarks(diagram.Drawing)[boxMarkRows], diagram.Messages[0].LabelColumn
 			got := labelRow[start : start+len(testCase.want)]
 			if !slices.Equal(got, testCase.want) {
 				test.Errorf("the label %q stands as %+v, want %+v", testCase.label, got, testCase.want)
@@ -92,7 +92,7 @@ func TestALabelAtTheRightEdgeStaysWithinItsRow(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nA->>A: "+testCase.label+"\n")
-			for index, row := range DiagramMarks(diagram) {
+			for index, row := range DiagramMarks(diagram.Drawing) {
 				var drawn strings.Builder
 				for _, mark := range row {
 					drawn.WriteString(mark.Glyph)
@@ -109,7 +109,7 @@ func TestALabelAtTheRightEdgeStaysWithinItsRow(test *testing.T) {
 // marks ours.
 func TestNewAndOursReachTheirMarks(test *testing.T) {
 	diagram := laidDiagram(test, "%% ours\nparticipant A\nparticipant B\n%% new\nA->>B: there\n")
-	rows := DiagramMarks(diagram)
+	rows := DiagramMarks(diagram.Drawing)
 	box := rows[0][diagram.Participants[0].Column]
 	label, arrow := rows[boxMarkRows][diagram.Messages[0].LabelColumn], rows[boxMarkRows+1][diagram.Participants[1].Column]
 	if !box.Ours || !label.New || !arrow.New {

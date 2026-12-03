@@ -997,7 +997,7 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 			name: "a post", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}),
 			model: New(HoldingsOf(drawn), sessionOf("blog/1", commonWidth, tallHeight)),
 			// a card's alt text stands in for it where a face draws none; a quote's rest stands folded away as it opens
-			byForm: []string{"A card asking for four dollars for a year of margins, from a payee never paid before.", "And folds the rest away, until a second look."},
+			byForm: []string{"A card asking for four dollars for a year of margins, from a payee never paid before.", "One reading against two, the second answering what the first left in the margin.", "And folds the rest away, until a second look."},
 		},
 	}
 	for _, testCase := range cases {

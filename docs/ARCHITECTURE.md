@@ -461,6 +461,14 @@ and web routes.
     draws it with are in the catalogue. Ways weighed: a widget, which the
     page alone would draw; and a picture, which no face could translate or
     read aloud;
+  - a fold (amended 2026-12-03, with the fold), the place where a quote
+    folds: a paragraph of an ellipsis alone in a quote, which `content`
+    reads as the post is parsed, by a transformer of goldmark's tree, into
+    a node of a kind of its own that holds no words, which `PostKinds`
+    names and `compose` walks. What stands before it in the quote is shown
+    and what stands after it is folded until the reader opens it. Way
+    weighed: a flag on the quote kept beside its blocks, which a text face
+    would have to find and skip;
   - the posts' (step 8): a list, in order from its first number or not,
     whose items hold blocks; a quote, holding blocks; code with its
     language, its text in runs of the kinds of word (below); a pause, a

@@ -508,6 +508,14 @@ content/posts/2026-11-page-cache/
    `tick`, `outcome` beside `actions`, and a card inside a quote, a list's
    item or a footnote; each at its line. `compose` turns the node into a
    `Card` block.
+6. A quote folds at a paragraph of an ellipsis alone, `…` or `...`: what
+   stands before it is shown, what stands after it stays folded until the
+   reader opens it (owner, 2026-12-03). The load reads the paragraph, a
+   block of the quote's own, into a fold's node, and refuses a second fold
+   in a quote, a fold that is the quote's first block, where nothing is
+   shown, and one that is its last, where nothing is folded; each at its
+   line. An ellipsis paragraph anywhere else is words. `compose` walks the
+   node into the quote's fold.
 
 #### Front matter (Proposed)
 

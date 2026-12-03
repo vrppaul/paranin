@@ -70,7 +70,7 @@ const (
 	FaultRawHTML               FaultKind = "raw-html"                // raw HTML in a post
 	FaultTitleLevel            FaultKind = "title-level"             // a heading of the title's level
 	FaultSkippedLevel          FaultKind = "skipped-level"           // a heading that skips a level
-	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a diagram, a card, a picture or a pause where it may not stand
+	FaultMisplacedBlock        FaultKind = "misplaced-block"         // a heading, a widget, a diagram, a card, a fold, a picture or a pause where it may not stand
 	FaultMisplacedCitation     FaultKind = "misplaced-citation"      // a footnote cited where no note stands beside it
 	FaultNotAWidgetName        FaultKind = "not-a-widget-name"       // a widget's name that names no component
 	FaultNotAMapping           FaultKind = "not-a-mapping"           // a block's body that is no one mapping

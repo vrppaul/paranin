@@ -135,7 +135,7 @@ func (diagramReading) Transform(tree *ast.Document, reader text.Reader, _ parser
 
 // readDiagram reads a diagram's fenced block into its node at the block's place.
 func readDiagram(source []byte, fence *ast.FencedCodeBlock) *DiagramNode {
-	reading := newSequenceReading(false)
+	reading := newSequenceReading(mermaidBlock)
 	reading.read(fencedBody(source, fence.Lines()))
 	node := &DiagramNode{BaseBlock: ast.BaseBlock{}, Diagram: reading.diagram, faults: reading.faults}
 	node.SetPos(fence.Pos())
@@ -160,8 +160,8 @@ type sequenceReading struct {
 	diagram Diagram
 	// known are the ids of the participants declared so far, by a line or by a message
 	known map[string]bool
-	// drawingOnly is whether the body is a variant's, which holds participants and messages alone
-	drawingOnly bool
+	// kind is what the body is of, which sets the lines it takes
+	kind sequenceKind
 	// headed is whether the body has opened with sequenceDiagram
 	headed bool
 	// written are the keywords of the alt text and the caption written already, each of which a diagram writes once
@@ -176,12 +176,22 @@ func emptyDrawing() Drawing {
 	return Drawing{Participants: []Participant{}, Messages: []Message{}}
 }
 
+// sequenceKind is what a body of mermaid's sequenceDiagram is the body of.
+type sequenceKind int
+
+const (
+	// mermaidBlock is a block of its own, which requires alt text and takes a caption
+	mermaidBlock sequenceKind = iota
+	// comparisonVariant is a variant of a comparison, which refuses both: its title and the comparison's alt text name it
+	comparisonVariant
+)
+
 // newSequenceReading is a reading that has read nothing yet, which a diagram's body, a mermaid block's or a
 // comparison's variant's, is read by; a variant's body holds a drawing alone, its title and the comparison's alt text
 // standing for its caption and its alt text.
-func newSequenceReading(drawingOnly bool) *sequenceReading {
+func newSequenceReading(kind sequenceKind) *sequenceReading {
 	return &sequenceReading{
-		diagram: Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, drawingOnly: drawingOnly,
+		diagram: Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, kind: kind,
 		known: map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
 	}
 }
@@ -211,7 +221,7 @@ func (reading *sequenceReading) read(body []byte) {
 	switch {
 	case !reading.headed:
 		reading.faults.add(fenceOffset, FaultNotASequence, diagramEmptyProblem)
-	case !reading.written[altKeyword] && !reading.drawingOnly:
+	case !reading.written[altKeyword] && reading.kind != comparisonVariant:
 		reading.faults.add(fenceOffset, FaultNoAlt, diagramAltProblem)
 	}
 }
@@ -246,7 +256,7 @@ func (reading *sequenceReading) readStatement(line diagramLine) {
 	caption, isCaption := strings.CutPrefix(line.words, captionKeyword)
 	declared, isDeclared := strings.CutPrefix(line.words, participantKeyword)
 	switch {
-	case (isAlt || isCaption) && reading.drawingOnly:
+	case (isAlt || isCaption) && reading.kind == comparisonVariant:
 		reading.takeMarks(noDirective)
 		reading.faults.add(line.offset, FaultUnknownDiagramLine, variantKeywordProblem, line.words)
 	case isAlt:

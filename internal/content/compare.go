@@ -155,7 +155,7 @@ func (reading *blockReading) drawing(variant *yaml.Node) Drawing {
 		reading.faults.add(written.Line, FaultMisshapen, variantDiagramProblem)
 		return emptyDrawing()
 	}
-	sequence := newSequenceReading(true)
+	sequence := newSequenceReading(comparisonVariant)
 	sequence.read([]byte(written.Value))
 	for _, fault := range sequence.faults {
 		reading.faults = append(reading.faults, readingFault{offset: written.Line + fault.offset, kind: fault.kind, problem: fault.problem})

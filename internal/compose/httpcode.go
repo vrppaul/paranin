@@ -13,12 +13,8 @@ const (
 	contentTypeHeader = "content-type"
 )
 
-// What ends a message's head, a blank line, as the lines of a message end: by a line feed, or by a carriage return
-// and a line feed
-const (
-	lineFeedBlank       = "\n\n"
-	carriageReturnBlank = "\r\n\r\n"
-)
+// What ends a message's head: a blank line, which a post's text writes with line feeds alone
+const headEnd = "\n\n"
 
 // What a header's value holds after the type of its body: parameters, after a semicolon
 const mimeParameterMark = ";"
@@ -33,10 +29,10 @@ func bodyLanguages() map[string]string {
 // header, a line's end, and any other words
 const (
 	httpRequestPattern = `^([A-Z]+)( +)(\S+)( +)(HTTP/[\d.]+)`
-	httpStatusPattern  = `^(HTTP/[\d.]+)( +)(\d{3})( *)([^\r\n]*)`
-	httpHeaderPattern  = `^([^\s:][^:\r\n]*)(:)( *)([^\r\n]*)`
-	httpLineEndPattern = `\r?\n`
-	httpRestPattern    = `[^\r\n]+`
+	httpStatusPattern  = `^(HTTP/[\d.]+)( +)(\d{3})( *)([^\n]*)`
+	httpHeaderPattern  = `^([^\s:][^:\n]*)(:)( *)([^\n]*)`
+	httpLineEndPattern = `\n`
+	httpRestPattern    = `[^\n]+`
 )
 
 // httpLexing splits an HTTP message: its head by a lexer of ours, its body by the language its Content-Type names.
@@ -90,13 +86,11 @@ func (lexing httpLexing) tokens(text string, languages []lexedLanguage) ([]chrom
 
 // splitAtBlankLine parts a message into its head, the blank line that ends it with it, and its body.
 func splitAtBlankLine(text string) (string, string) {
-	end := len(text)
-	for _, blank := range []string{lineFeedBlank, carriageReturnBlank} {
-		if at := strings.Index(text, blank); at >= 0 && at+len(blank) < end {
-			end = at + len(blank)
-		}
+	head, body, hasBody := strings.Cut(text, headEnd)
+	if !hasBody {
+		return text, ""
 	}
-	return text[:end], text[end:]
+	return head + headEnd, body
 }
 
 // contentTypeOf is the MIME type a head's Content-Type header names, in small letters, its parameters left out; none

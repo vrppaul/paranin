@@ -99,10 +99,12 @@ templ feedPause() {
 }
 
 // feedStandIn is a post's widget, diagram or card in a feed, which runs no island and draws no diagram: its alt text
-// as a link to the post's page at it, by its whole address, its caption under it where it has one, as a picture's.
+// as a link to the post's page at it, by its whole address, what it holds, its caption under it where it has one, as
+// a picture's.
 templ (writer FeedWriter) feedStandIn(live document.Anchor, alt, caption string) {
 	<figure>
 		<p><a href={ writer.addressOf(live, routes.FormatChosen) }>{ alt }</a></p>
+		{ children... }
 		if caption != "" {
 			<figcaption>{ caption }</figcaption>
 		}
@@ -112,13 +114,9 @@ templ (writer FeedWriter) feedStandIn(live document.Anchor, alt, caption string)
 // feedCompare is a post's comparison in a feed, which draws no diagram: its alt text as a link to the post's page
 // at it, by its whole address, the table that compares its variants, its caption under it where it has one.
 templ (writer FeedWriter) feedCompare(shown document.Compare) {
-	<figure>
-		<p><a href={ writer.addressOf(shown.Live, routes.FormatChosen) }>{ shown.Alt }</a></p>
+	@writer.feedStandIn(shown.Live, shown.Alt, shown.Caption) {
 		@writer.feedTable(shown.Table)
-		if shown.Caption != "" {
-			<figcaption>{ shown.Caption }</figcaption>
-		}
-	</figure>
+	}
 }
 
 // feedFigure is a post's picture in a feed, by its whole address and its size, its caption under it where it has one.

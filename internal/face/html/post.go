@@ -247,12 +247,11 @@ func (drawing *article) block(block document.Block) templ.Component {
 	case document.Widget:
 		return drawing.writer.widget(typed)
 	case document.Diagram:
-		return diagram(typed, diagramDrawingOf(typed))
+		return diagram(typed, diagramDrawingOf(typed.Drawing))
 	case document.Card:
 		return drawing.writer.card(typed)
 	case document.Compare:
-		// the page draws a comparison's diagrams in a later step: its alt text and its table stand in until then
-		return drawing.writer.compareStandIn(typed)
+		return drawing.writer.compare(typed)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// a post's body nests its headings into sections, which parts draws, and holds none of the résumé's blocks nor

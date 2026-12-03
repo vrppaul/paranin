@@ -1,0 +1,107 @@
+/* a comparison (DESIGN.md, Article): one panel on the ground a shade below the page, padded and rounded as a block of
+ * code, in the small text its drawings' ems are written in; from the wide screen on it takes the text's and the
+ * sources' columns too, as a diagram does, since nothing stands beside it */
+.compare {
+  min-width: 0;
+}
+
+@media (width >= 80rem) {
+  .post .article .compare {
+    grid-column: text-start / aside-end;
+  }
+}
+
+.compare-panel {
+  padding: var(--row-half) var(--cell-2);
+  border-radius: var(--radius);
+  background: var(--sunk);
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
+}
+
+/* two columns the variants stand in, a hairline of the edge between them the whole panel long: the titles bold on the
+ * first row, the diagrams on the second, then for each criterion its name across both columns, muted, over a hairline
+ * of the edge, and its two cells */
+.compare-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: var(--cell-3);
+  align-items: start;
+}
+
+.compare-grid::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 50%;
+  border-right: var(--hairline) solid var(--edge);
+}
+
+.compare-grid > * {
+  min-width: 0;
+  padding: calc(var(--row-half) / 2) 0;
+}
+
+.compare-title {
+  font-weight: var(--type-strong-weight);
+}
+
+.compare-drawing {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: var(--row-half);
+}
+
+.compare-name {
+  grid-column: 1 / -1;
+  padding: calc(var(--row-half) / 2) 0 0;
+  border-top: var(--hairline) solid var(--edge);
+  color: var(--muted);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-caption-weight);
+  line-height: var(--type-caption-line);
+}
+
+/* on a phone the variants stand one under another, each its title, its diagram and its criteria as a name over a
+ * value, an edge hairline between two variants: the later variant's parts take the later place in the order, and the
+ * parts keep their own order within it. The names across both columns are gone, each value naming its criterion */
+@media (width < 53.75rem) {
+  .compare-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .compare-grid::before,
+  .compare-name {
+    display: none;
+  }
+
+  .compare-later {
+    order: 1;
+  }
+
+  .compare-title.compare-later {
+    margin-top: var(--row);
+    border-top: var(--hairline) solid var(--edge);
+    padding-top: var(--row-half);
+  }
+
+  .compare-value {
+    border-top: var(--hairline) solid var(--edge);
+  }
+
+  .compare-value::before {
+    content: attr(data-name);
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-caption-size);
+    font-weight: var(--type-caption-weight);
+    line-height: var(--type-caption-line);
+  }
+}

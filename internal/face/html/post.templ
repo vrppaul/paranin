@@ -510,57 +510,43 @@ templ (writer PageWriter) widget(shown document.Widget) {
 	</figure>
 }
 
-// standIn is a post's card or comparison until the page draws it: its alt text, named by its anchor for a link to
-// reach it, what it holds between them and its caption, its caption under it where it has one.
-templ standIn(live document.Anchor, alt, caption string) {
-	<figure id={ live.Name }>
-		<p>{ alt }</p>
-		{ children... }
-		if caption != "" {
-			<figcaption>{ caption }</figcaption>
-		}
-	</figure>
-}
-
-// compareStandIn is a post's comparison until the page draws its diagrams: its alt text, named by its anchor for a
-// link to reach it, the table that compares its variants, its caption under it where it has one.
-templ (writer PageWriter) compareStandIn(shown document.Compare) {
-	@standIn(shown.Live, shown.Alt, shown.Caption) {
-		@writer.table(shown.Table)
-	}
-}
-
 // diagram is a post's diagram (DESIGN.md, Article), named by its anchor for a link to reach it: an SVG on the cell
 // grid its layout gives, which a screen reader hears as one picture by its alt text, scrolling inside its ground where
-// it is wider than its column; its lifelines first, so the boxes stand over them, then the boxes and their names, then
-// each message, its label over its arrow, marked where it is new; its caption under it, where it has one.
+// it is wider than its column; its caption under it, where it has one.
 templ diagram(shown document.Diagram, drawing diagramDrawing) {
 	<figure id={ shown.Live.Name } class="diagram">
 		<div class="diagram-scroll">
 			<svg class="diagram-drawing" role="img" aria-label={ shown.Alt } width={ drawing.width } height={ drawing.height }>
-				for _, lifeline := range drawing.lifelines {
-					@diagramLine(diagramLifelineClass, lifeline)
-				}
-				for _, box := range drawing.boxes {
-					<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ diagramTop } width={ box.width } height={ drawing.boxHeight }></rect>
-					<text class="diagram-name" x={ box.nameAcross } y={ drawing.nameDown }>{ box.name }</text>
-				}
-				for _, message := range drawing.messages {
-					<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>
-						<text class="diagram-label" x={ message.labelAcross } y={ message.labelDown }>{ message.label }</text>
-						for _, stroke := range message.shaft {
-							@diagramLine(diagramArrowClass, stroke)
-						}
-						@diagramLine(diagramHeadClass, message.head.upper)
-						@diagramLine(diagramHeadClass, message.head.lower)
-					</g>
-				}
+				@diagramStrokes(drawing)
 			</svg>
 		</div>
 		if shown.Caption != "" {
 			<figcaption>{ shown.Caption }</figcaption>
 		}
 	</figure>
+}
+
+// diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its lifelines
+// first, so the boxes stand over them, then the boxes and their names, then each message, its label over its arrow,
+// marked where it is new.
+templ diagramStrokes(drawing diagramDrawing) {
+	for _, lifeline := range drawing.lifelines {
+		@diagramLine(diagramLifelineClass, lifeline)
+	}
+	for _, box := range drawing.boxes {
+		<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ diagramTop } width={ box.width } height={ drawing.boxHeight }></rect>
+		<text class="diagram-name" x={ box.nameAcross } y={ drawing.nameDown }>{ box.name }</text>
+	}
+	for _, message := range drawing.messages {
+		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>
+			<text class="diagram-label" x={ message.labelAcross } y={ message.labelDown }>{ message.label }</text>
+			for _, stroke := range message.shaft {
+				@diagramLine(diagramArrowClass, stroke)
+			}
+			@diagramLine(diagramHeadClass, message.head.upper)
+			@diagramLine(diagramHeadClass, message.head.lower)
+		</g>
+	}
 }
 
 // diagramLine is a straight stroke of a diagram, of a class the stylesheet colours: a lifeline, an arrow's line, or a

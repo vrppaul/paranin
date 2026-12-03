@@ -1,0 +1,40 @@
+package html
+
+import "github.com/vrppaul/paranin/internal/document"
+
+// compare is a post's comparison (DESIGN.md, Article), named by its anchor for a link to reach it: one panel, its alt
+// text the figure's name. Its parts stand in the order the wide screen reads them, the variants' titles, their
+// diagrams, then each criterion, its name across every column and its cells under it; a phone's stylesheet stands them
+// variant by variant, each cell then naming its criterion by its data-name. Its caption under it, where it has one.
+templ (writer PageWriter) compare(shown document.Compare) {
+	<figure id={ shown.Live.Name } class="compare" aria-label={ shown.Alt }>
+		<div class="compare-panel">
+			<div class="compare-grid">
+				for index, variant := range shown.Variants {
+					<div class={ "compare-title", templ.KV("compare-later", index > 0) }>{ variant.Title }</div>
+				}
+				for index, variant := range shown.Variants {
+					<div class={ "compare-drawing", templ.KV("compare-later", index > 0) }>
+						{{ drawing := diagramDrawingOf(variant.Drawing) }}
+						<svg class="diagram-drawing" width={ drawing.width } height={ drawing.height }>
+							@diagramStrokes(drawing)
+						</svg>
+					</div>
+				}
+				for _, row := range shown.Table.Rows {
+					<div class="compare-name">
+						@writer.spans(criterionOf(row).Spans)
+					</div>
+					for index, cell := range valuesOf(row) {
+						<div class={ "compare-value", templ.KV("compare-later", index > 0) } data-name={ document.PlainText(criterionOf(row).Spans) }>
+							@writer.spans(cell.Spans)
+						</div>
+					}
+				}
+			</div>
+		</div>
+		if shown.Caption != "" {
+			<figcaption>{ shown.Caption }</figcaption>
+		}
+	</figure>
+}

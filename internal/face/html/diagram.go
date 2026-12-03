@@ -94,16 +94,17 @@ type drawnMessage struct {
 	isNew       bool
 }
 
-// diagramDrawingOf is a diagram as the page draws it, every place in ems from its layout's cells and rows.
-func diagramDrawingOf(diagram document.Diagram) diagramDrawing {
-	height := rowsDown(float64(framingRows + rowsPerMessage*len(diagram.Messages)))
+// diagramDrawingOf is a drawing as the page draws it, a diagram's or a comparison's variant's, every place in
+// ems from its layout's cells and rows.
+func diagramDrawingOf(layout document.Drawing) diagramDrawing {
+	height := rowsDown(float64(framingRows + rowsPerMessage*len(layout.Messages)))
 	drawing := diagramDrawing{
-		width: lengthInEms(cellsAcross(float64(diagram.Width))), height: lengthInEms(height),
+		width: lengthInEms(cellsAcross(float64(layout.Width))), height: lengthInEms(height),
 		boxHeight: lengthInEms(rowsDown(boxRows)), nameDown: lengthInEms(rowsDown(rowCentre)),
 		boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: []drawnMessage{},
 	}
 	columns := map[string]int{}
-	for _, participant := range diagram.Participants {
+	for _, participant := range layout.Participants {
 		columns[participant.ID] = participant.Column
 		left := participant.Column - participant.Box/boxHalves
 		drawing.boxes = append(drawing.boxes, drawnBox{
@@ -113,7 +114,7 @@ func diagramDrawingOf(diagram document.Diagram) diagramDrawing {
 		lifeline := cellsAcross(float64(participant.Column) + cellMiddle)
 		drawing.lifelines = append(drawing.lifelines, lineOf(lifeline, rowsDown(boxRows), lifeline, height))
 	}
-	for index, message := range diagram.Messages {
+	for index, message := range layout.Messages {
 		drawing.messages = append(drawing.messages, drawnMessageOf(message, index, columns[message.From], columns[message.To]))
 	}
 	return drawing

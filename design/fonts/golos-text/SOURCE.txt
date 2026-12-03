@@ -1,0 +1,8 @@
+Golos Text, as Google Fonts serves it, under the OFL beside it:
+https://github.com/google/fonts/tree/2441095a0a400b0e55902565efb75344ffe8cfca/ofl/golostext
+sha256 7beaf350d662e9304e61f0781d90ff340ed013c04b2e56607a160db444be2a4c of GolosText[wght].ttf, byte for byte.
+
+The woff2 here are its weights 400, 500 and 600, made with fonttools 4.68.0 from that file: each weight is
+`fonttools varLib.instancer GolosText[wght].ttf wght=<weight> --update-name-table`, then cut by
+`pyftsubset --unicodes=U+0020-007E,U+00A0-00FF,U+0400-04FF,U+2010-2027,U+2030-203A,U+20AC,U+2116,U+2190-2193,U+2212,U+00D7
+--layout-features=* --name-IDs=* --flavor=woff2`: Latin, Cyrillic and the punctuation and signs a card's words use.

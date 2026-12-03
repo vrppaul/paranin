@@ -80,6 +80,8 @@
   --face: "JetBrains Mono", ui-monospace, "SFMono-Regular", "menlo", monospace;
   /* the face an article's words are read in, proportional where it may be, then the page's own face */
   --reading-face: "iA Writer Duo S", "JetBrains Mono", ui-monospace, monospace;
+  /* the face an approval card is drawn in, a sans-serif of its own, since the card is a figure with a look of its own, not the page's */
+  --card-face: "Golos Text", system-ui, "-apple-system", "Segoe UI", "Roboto", sans-serif;
   /* the text read, every page's own: its size */
   --type-body-size: 1rem;
   /* the text read, every page's own: its line's height */
@@ -170,6 +172,36 @@
   --type-source-line: 1.25rem;
   /* a source beside an article's text, small, on a line short enough to read as one note: its weight */
   --type-source-weight: 400;
+  /* the words of an approval card, its rows' and the amount's, which takes the strong weight: its size */
+  --type-card-text-size: 0.875rem;
+  /* the words of an approval card, its rows' and the amount's, which takes the strong weight: its line's height */
+  --type-card-text-line: 1.26875rem;
+  /* the words of an approval card, its rows' and the amount's, which takes the strong weight: its weight */
+  --type-card-text-weight: 400;
+  /* the domain an approval card names, in the card's strong weight, which its amount and its marks take too: its size */
+  --type-card-strong-size: 0.9375rem;
+  /* the domain an approval card names, in the card's strong weight, which its amount and its marks take too: its line's height */
+  --type-card-strong-line: 1.359375rem;
+  /* the domain an approval card names, in the card's strong weight, which its amount and its marks take too: its weight */
+  --type-card-strong-weight: 600;
+  /* the small words of an approval card, its signature's mark, its checkbox's line and its outcome's: its size */
+  --type-card-mark-size: 0.8125rem;
+  /* the small words of an approval card, its signature's mark, its checkbox's line and its outcome's: its line's height */
+  --type-card-mark-line: 1.178125rem;
+  /* the small words of an approval card, its signature's mark, its checkbox's line and its outcome's: its weight */
+  --type-card-mark-weight: 400;
+  /* the note under an approval card's payee: its size */
+  --type-card-note-size: 0.78125rem;
+  /* the note under an approval card's payee: its line's height */
+  --type-card-note-line: 1.1328125rem;
+  /* the note under an approval card's payee: its weight */
+  --type-card-note-weight: 400;
+  /* the words of an approval card's buttons, and of its outcome, a weight between the text's and the strong: its size */
+  --type-card-button-size: 0.875rem;
+  /* the words of an approval card's buttons, and of its outcome, a weight between the text's and the strong: its line's height */
+  --type-card-button-line: 1.26875rem;
+  /* the words of an approval card's buttons, and of its outcome, a weight between the text's and the strong: its weight */
+  --type-card-button-weight: 500;
   /* how wide a focus ring is, and how far it stands from what it rings; twice it, the room under the foot line */
   --focus-width: 0.125rem;
   /* a cell of the author's name in block letters at its natural size, which shrinks to its column */
@@ -329,5 +361,26 @@
   src: url("../../../design/fonts/ia-writer-duo/iAWriterDuoS-Italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Golos Text";
+  src: url("../../../design/fonts/golos-text/GolosText-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Golos Text";
+  src: url("../../../design/fonts/golos-text/GolosText-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Golos Text";
+  src: url("../../../design/fonts/golos-text/GolosText-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
   font-display: swap;
 }

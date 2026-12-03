@@ -653,16 +653,17 @@ A post's body, in the text's column.
   kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`.
 - A diagram: an SVG in `face` at `small`, on the grid of cells its layout gives for the text's column, its labels and
   names wrapped by words to fit it, never a word broken, sized in ems so it grows with the reader's text. The
-  participants as boxes on its first rows, as many as their longest name has lines, their names bold, each box on
-  `background` in a `hairline` of `edge`, `radius`; the one that is ours in `accent`, `underline_hover` thick. A
-  lifeline in `quiet` from each box down to the foot. Each message on a row for each line of its label, then one for its
-  arrow: its label `small` in `text`, two cells past the lesser of its lifelines, and under it its arrow, a `hairline`
-  of `edge` from the sender's lifeline to the receiver's, with an open head of two strokes as the site's marks are
-  drawn; a message to itself a loop out of its lifeline and back. A message new in this picture: its line and head in
-  `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded `row_half` and `cell_2` as a block of
-  code, as wide as it is, no bar and no words over it; its caption under it as a picture's. A diagram stands across the
-  text's and the sources' columns from the wide screen on, as wide as it is; on a phone, and wherever it is still too
-  wide even wrapped, it scrolls inside itself. A screen reader hears it once, by its alt text (owner, 2026-12-03).
+  participants as boxes on its first rows, as many as their longest name has lines, their names bold and their lines
+  centred in the boxes' rows, each box on `background` in a `hairline` of `edge`, `radius`; the one that is ours in
+  `accent`, `underline_hover` thick. A lifeline in `quiet` from each box down to the foot. Each message on a row for
+  each line of its label, then one for its arrow: its label `small` in `text`, two cells past the lesser of its
+  lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
+  head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
+  new in this picture: its line and head in `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded
+  `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
+  picture's. A diagram stands across the text's and the sources' columns from the wide screen on, as wide as it is; on
+  a phone, and wherever it is still too wide even wrapped, it scrolls inside itself. A screen reader hears it once, by
+  its alt text (owner, 2026-12-03).
 - A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
   site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
   `card_corner`, `card_width` wide at every width of the screen and never wider than the column, no phone variant;
@@ -1047,9 +1048,10 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   lifeline `│` leaving its bottom and running to the foot; each message a row for each line of its label, then its
   arrow's from the sender's lifeline to the receiver's, `├───▶` or `◀───┤`, over the lifelines it crosses; a message to
   itself its label's rows, then `├──┐` out and `◀──┘` back. A label and a name wrap by words to the room, never a word
-  broken. A name bold in `text`, a label in `text`; no frame, no bar, the caption under it `muted` as a picture's. A
-  message new in its picture, its arrow in `accent` and its label in `accent_text`, and the box of the participant that
-  is ours in `accent`, each underlined too with sixteen colours or none. A diagram wider than the text's column takes
+  broken, and a name's lines stand centred in the boxes' rows, in whole rows. A name bold in `text`, a label in `text`;
+  no frame, no bar, the caption under it `muted` as a picture's. A message new in its picture, its arrow in `accent`
+  and its label in `accent_text`, and the box of the participant that is ours in `accent`, each underlined too with
+  sixteen colours or none. A diagram wider than the text's column takes
   the room the page gives it, from the text's left edge to the sources' right edge where they stand beside the text,
   starting a blank row below the last row a source beside the text above takes, the sources' column empty beside its
   own rows; the text's column alone where the sources stand at the text's end. One wider than that room even wrapped

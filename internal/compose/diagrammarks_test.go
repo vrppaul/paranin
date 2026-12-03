@@ -132,18 +132,32 @@ func TestAMessageTakesARowForEachLineOfItsLabelAndItsArrow(test *testing.T) {
 	}
 }
 
-// A wrapped name makes every box as many rows tall as its lines, the names from the first row between the sides.
-func TestAWrappedNameTakesARowForEachLineBetweenTheBoxesSides(test *testing.T) {
+// The rows of marks a drawing of no message takes besides its boxes' name rows: the boxes' top and bottom, and the row
+// of lifelines at the foot
+const boxFrameRows = 3
+
+// A room no drawing of the names of three words is narrow enough to fit, so each word takes a line
+const narrowestRoom = 1
+
+// A wrapped name makes every box as many rows tall as the longest name has lines, and a shorter name stands centred in
+// them, in whole rows.
+func TestAWrappedNameTakesARowForEachLineAndAShorterOneStandsCentred(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "G", Name: longName, Ours: false}, {ID: "B", Name: "Bank", Ours: false}},
 		Messages:     nil,
 	}
-	laid := LayOut(drawing, 30)
+	laid := LayOut(drawing, narrowestRoom)
 	rows := DiagramMarks(laid)
 	bank := laid.Participants[1]
-	for rowIndex := 1; rowIndex <= laid.BoxRows; rowIndex++ {
-		if side := rows[rowIndex][leftEdge(bank)]; side.Glyph != look.BoxDown {
-			test.Errorf("the box of Bank holds %q at the left of its row %d, want its side %q", side.Glyph, rowIndex, look.BoxDown)
+	centredRow := 1 + (laid.BoxRows-1)/2
+	namedRows := []int{}
+	for rowIndex, row := range rows {
+		if row[bank.Column].Kind == MarkName {
+			namedRows = append(namedRows, rowIndex)
 		}
+	}
+	if laid.BoxRows != len(strings.Fields(longName)) || len(rows) != laid.BoxRows+boxFrameRows || !slices.Equal(namedRows, []int{centredRow}) {
+		test.Errorf("the box rows are %d in %d rows, the name of Bank on rows %v, want one row for each word of %q, %d rows in all and Bank on row %d",
+			laid.BoxRows, len(rows), namedRows, longName, len(strings.Fields(longName))+boxFrameRows, centredRow)
 	}
 }

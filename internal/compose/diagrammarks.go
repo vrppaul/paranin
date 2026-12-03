@@ -50,6 +50,10 @@ const (
 	boxLastCellOffset = 1
 )
 
+// A name shorter than its box's rows stands in them with half the rows it leaves above it and half below, whole rows,
+// the odd one below
+const nameCentreHalves = 2
+
 // DiagramMarks is a drawing, a diagram's or a comparison's variant's, drawn in box marks on its layout, row by row, as
 // a terminal draws it: the participants' boxes on a top row, the rows their names take and a bottom row; each message
 // on a row for each line of its label then its arrow's row, or two where it goes to itself, its loop out and back; and
@@ -72,8 +76,8 @@ func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 }
 
 // boxMarkRowsOf are the rows of the participants' boxes: each box's top, a row for each line the longest name takes,
-// where each name's lines stand between its sides from the first, and each box's bottom, which its lifeline leaves at
-// its column.
+// where each name's lines stand between its sides, centred in those rows, and each box's bottom, which its lifeline
+// leaves at its column.
 func boxMarkRowsOf(laid LaidDrawing) []DiagramMarkRow {
 	top, bottom := blankRow(laid.Width), blankRow(laid.Width)
 	middles := make([]DiagramMarkRow, 0, laid.BoxRows)
@@ -87,11 +91,12 @@ func boxMarkRowsOf(laid LaidDrawing) []DiagramMarkRow {
 		drawAcross(top, left, right, mark, look.BoxTopLeft, look.BoxAcross, look.BoxTopRight)
 		drawAcross(bottom, left, right, mark, look.BoxBottomLeft, look.BoxAcross, look.BoxBottomRight)
 		bottom[participant.Column] = withGlyph(mark, look.BoxLifelineTee)
-		for rowIndex, middle := range middles {
+		for _, middle := range middles {
 			middle[left], middle[right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
-			if rowIndex < len(participant.Lines) {
-				writeLetters(middle, left+boxLastCellOffset, participant.Lines[rowIndex], DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
-			}
+		}
+		firstRow := (laid.BoxRows - len(participant.Lines)) / nameCentreHalves
+		for lineIndex, line := range participant.Lines {
+			writeLetters(middles[firstRow+lineIndex], left+boxLastCellOffset, line, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
 		}
 	}
 	return slices.Concat([]DiagramMarkRow{top}, middles, []DiagramMarkRow{bottom})

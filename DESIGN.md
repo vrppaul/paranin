@@ -651,16 +651,17 @@ A post's body, in the text's column.
   `text`.
 - A picture: a block of its own in the text's column, as wide as its file and never wider than the column, its shape
   kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`.
-- A diagram: an SVG in `face` at `small`, on the grid of cells its layout gives, sized in ems so it grows with the
-  reader's text. The participants as boxes on its first row, their names bold, each box on `background` in a
-  `hairline` of `edge`, `radius`; the one that is ours in `accent`, `underline_hover` thick. A lifeline in `quiet` from
-  each box down to the foot. Each message on two rows: its label `small` in `text`, two cells past the lesser of its
-  lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
+- A diagram: an SVG in `face` at `small`, on the grid of cells its layout gives for the text's column, its labels and
+  names wrapped by words to fit it, never a word broken, sized in ems so it grows with the reader's text. The
+  participants as boxes on its first rows, as many as their longest name has lines, their names bold, each box on
+  `background` in a `hairline` of `edge`, `radius`; the one that is ours in `accent`, `underline_hover` thick. A
+  lifeline in `quiet` from each box down to the foot. Each message on a row for each line of its label, then one for its
+  arrow: its label `small` in `text`, two cells past the lesser of its lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
   head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
   new in this picture: its line and head in `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded
   `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
   picture's. A diagram stands across the text's and the sources' columns from the wide screen on, as wide as it is; on
-  a phone, and wherever it is still too wide, it scrolls inside itself. A screen reader hears it once, by its alt text
+  a phone, and wherever it is still too wide wrapped, it scrolls inside itself. A screen reader hears it once, by its alt text
   (owner, 2026-12-03).
 - A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
   site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
@@ -681,7 +682,8 @@ A post's body, in the text's column.
 - A comparison: one panel, never a figure and a table apart (owner, 2026-12-03): on `sunk`, `radius`, padded `row_half`
   and `cell_2` as a block of code, in `small`, across the text's and the sources' columns from the wide screen on. Two
   columns with a `hairline` of `edge` between them the panel's whole length: the variants' titles `strong` on the
-  first row, their diagrams drawn as a diagram's on the second, then for each criterion its name across both columns,
+  first row, their diagrams drawn as a diagram's on the second, each laid out for half the room, the labels of the two
+  wrapped together on one grid, then for each criterion its name across both columns,
   `caption` in `muted`, over a `hairline` of `edge`, and the cells of the variants under it. On a phone the columns
   stack: the first variant's title, its diagram and its criteria, each a name in `caption` `muted` over its value
   under an `edge` hairline, then an `edge` hairline and the second variant's the same. Its words are its text: no
@@ -1041,16 +1043,17 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   the picture, and its caption in `muted`, as the page sets it.
 - A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
 - A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
-  participant a box of three rows, `┌─┐`, `│name│`, `└─┬─┘`, its lifeline `│` leaving its bottom and running to the
-  foot; each message two rows, its label on the first, its arrow on the second from the sender's lifeline to the
-  receiver's, `├───▶` or `◀───┤`, over the lifelines it crosses; a message to itself three rows, its label, then `├──┐`
-  out and `◀──┘` back. A name bold in `text`, a label in `text`; no frame, no bar, the caption under it `muted` as a
+  participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its
+  lifeline `│` leaving its bottom and running to the foot; each message a row for each line of its label, then its
+  arrow's from the sender's lifeline to the receiver's, `├───▶` or `◀───┤`, over the lifelines it crosses; a message to
+  itself its label's rows, then `├──┐` out and `◀──┘` back. A label and a name wrap by words to the room, never a word
+  broken. A name bold in `text`, a label in `text`; no frame, no bar, the caption under it `muted` as a
   picture's. A message new in its picture, its arrow in `accent` and its label in `accent_text`, and the box of the
   participant that is ours in `accent`, each underlined too with sixteen colours or none. A diagram wider than
   the text's column takes the room the page gives it, from the text's left edge to the sources' right edge where they
   stand beside the text, starting a blank row below the last row a source beside the text above takes, the sources'
   column empty beside its own rows; the text's column alone where the sources stand at the text's end. One wider than
-  that room stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is
+  that room even wrapped stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is
   no picture. The manual writes the same rows as text, in its page's width, and stands in on the same
   rule.
 - A card is lines in the text's column, at its left, as wide as 38 cells and no wider than the column (owner,
@@ -1069,9 +1072,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   keys names it. What the reader opened lasts as a role's fold does, till the session ends. The manual writes the quote whole, with no fold.
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
   Article draws (owner, 2026-12-03), its caption under the table. The diagrams stand side by side, a
-  gap of four cells between them, where the room a diagram may take holds them; else one under the
-  other, each under its title; and where that room holds not even one, they stand in as a diagram does, the table
-  still under them. The manual writes the diagrams one under another with their titles, then the table, and stands
+  gap of four cells between them, each wrapped to its share of the room a diagram may take, where that holds them;
+  else one under the other, each wrapped to the whole room, under its title; and where that room holds not even one
+  wrapped, they stand in as a diagram does, the table still under them. The manual writes the diagrams one under another with their titles, then the table, and stands
   in on the same rule.
 - A digit chooses its tab at once; no key takes a count before it, as the page's vim keys take none (owner,
   2026-11-23).

@@ -186,30 +186,22 @@ type Diagram struct {
 	Live Anchor
 }
 
-// Drawing is what a sequence diagram draws, laid out on a grid of cells: a diagram's, and a comparison's variant's,
-// which has no alt text, caption or anchor of its own.
+// Drawing is what a sequence diagram says: a diagram's, and a comparison's variant's, which has no alt text, caption
+// or anchor of its own. Each face lays it out for the room it has, by compose.
 type Drawing struct {
 	// Participants are those who talk, in their order across
 	Participants []Participant
 	// Messages are what the participants say, in their order down
 	Messages []Message
-	// Width is the cells the whole drawing takes across on the grid it is laid out on, its margins among them
-	Width int
 }
 
-// Participant is one who talks in a diagram, laid out on the grid of cells once for every face, so the page's drawing
-// and the terminal's stand each box at the same cell.
+// Participant is one who talks in a diagram.
 type Participant struct {
 	// ID is what the diagram's messages name the participant by
 	ID   string
 	Name string
 	// Ours is whether the participant is the post's author's own part, which a face sets apart
 	Ours bool
-	// Column is the cell its lifeline stands at. Its box, Box cells wide, takes the cells from Column − ⌊Box/2⌋ to
-	// Column − ⌊Box/2⌋ + Box − 1, which every face places it by
-	Column int
-	// Box is how many cells its box takes across, its name and the padding either side
-	Box int
 }
 
 // Message is what one participant of a diagram says to another, or to itself.
@@ -220,8 +212,6 @@ type Message struct {
 	Label string
 	// New is whether the message is what this diagram adds to the one before it, which a face sets apart
 	New bool
-	// LabelColumn is the cell its label starts at on the diagram's grid
-	LabelColumn int
 }
 
 // Card is the approval card a human sees before an agent's payment, a post shows as a block of its own: who asks and
@@ -307,19 +297,17 @@ const (
 )
 
 // Compare is the sequence diagrams of two variants a post shows side by side, above the table that compares
-// them: its alt text, which stands for it wherever it is not drawn, its caption, its variants, the table, and the
-// cells all of them take across on one grid, the width of the widest.
+// them: its alt text, which stands for it wherever it is not drawn, its caption, its variants and the table.
 type Compare struct {
 	Alt      string
 	Caption  string
 	Variants []Variant
 	Table    Table
-	Width    int
 	// Live is the post's page at the comparison's anchor, which a face that draws no comparison leads to
 	Live Anchor
 }
 
-// Variant is one way a comparison compares: its title, and its drawing, laid out on the grid the comparison shares.
+// Variant is one way a comparison compares: its title and its drawing.
 type Variant struct {
 	Title string
 	Drawing

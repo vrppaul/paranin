@@ -137,7 +137,6 @@ func handComparison(width int) document.Compare {
 		Alt: "One reading against two", Caption: "One reading, or two.",
 		Variants: []document.Variant{{Title: "First variant", Drawing: drawing}, {Title: "Second variant", Drawing: drawing}},
 		Table:    document.Table{Header: rowOfCells("", "First variant", "Second variant"), Rows: []document.Row{rowOfCells("Notes kept", "Few", "Most")}},
-		Width:    width,
 		Live:     document.Anchor{Page: document.PostPage("reading-slowly"), Name: "compare"},
 	}
 }

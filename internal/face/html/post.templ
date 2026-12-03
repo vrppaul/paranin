@@ -511,8 +511,8 @@ templ (writer PageWriter) widget(shown document.Widget) {
 }
 
 // diagram is a post's diagram (DESIGN.md, Article), named by its anchor for a link to reach it: an SVG on the cell
-// grid its layout gives, which a screen reader hears as one picture by its alt text, scrolling inside its ground where
-// it is wider than its column; its caption under it, where it has one.
+// grid its layout for the column gives, which a screen reader hears as one picture by its alt text, scrolling inside
+// its ground where it is wider than its column even wrapped; its caption under it, where it has one.
 templ diagram(shown document.Diagram, drawing diagramDrawing) {
 	<figure id={ shown.Live.Name } class="diagram">
 		<div class="diagram-scroll">
@@ -535,11 +535,19 @@ templ diagramStrokes(drawing diagramDrawing) {
 	}
 	for _, box := range drawing.boxes {
 		<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ diagramTop } width={ box.width } height={ drawing.boxHeight }></rect>
-		<text class="diagram-name" x={ box.nameAcross } y={ drawing.nameDown }>{ box.name }</text>
+		<text class="diagram-name">
+			for _, line := range box.name {
+				<tspan x={ line.across } y={ line.down }>{ line.words }</tspan>
+			}
+		</text>
 	}
 	for _, message := range drawing.messages {
 		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>
-			<text class="diagram-label" x={ message.labelAcross } y={ message.labelDown }>{ message.label }</text>
+			<text class="diagram-label">
+				for _, line := range message.label {
+					<tspan x={ line.across } y={ line.down }>{ line.words }</tspan>
+				}
+			</text>
 			for _, stroke := range message.shaft {
 				@diagramLine(diagramArrowClass, stroke)
 			}

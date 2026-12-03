@@ -46,24 +46,19 @@ func TestADiagramIsWrittenWhereThePageHoldsTheDiagram(test *testing.T) {
 	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
 	cases := []struct {
 		name  string
-		width int
+		label string
 		shown []string
 	}{
-		{name: "a diagram that fits", width: manualDiagramWidth, shown: []string{"Reader", "a note"}},
-		{name: "a diagram wider than the page", width: pageWidth + 1, shown: []string{"The reader asks", "https://example.test/blog/reading-slowly#diagram"}},
+		{name: "a diagram that fits", label: "a note", shown: []string{"Reader", "a note"}},
+		{name: "a label of words wider than the page, wrapped", label: strings.Repeat("a note ", pageWidth), shown: []string{"Reader", "a note"}},
+		{name: "a label of one word wider than the page", label: unbreakableLabel(), shown: []string{"The reader asks", "https://example.test/blog/reading-slowly#diagram"}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := document.Diagram{
 				Alt: "The reader asks the page", Caption: "",
-				Drawing: document.Drawing{
-					Participants: []document.Participant{
-						{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8}, {ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
-					},
-					Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
-					Width:    testCase.width,
-				},
-				Live: document.Anchor{Page: post, Name: "diagram"},
+				Drawing: handDrawing(testCase.label),
+				Live:    document.Anchor{Page: post, Name: "diagram"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{diagram}}
 			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
@@ -76,8 +71,18 @@ func TestADiagramIsWrittenWhereThePageHoldsTheDiagram(test *testing.T) {
 	}
 }
 
-// The cells a hand-made diagram's layout takes across, two participants and one message
-const manualDiagramWidth = 19
+// unbreakableLabel is a label of one word wider than the manual's page, which no wrapping breaks.
+func unbreakableLabel() string {
+	return strings.Repeat("n", pageWidth+1)
+}
+
+// handDrawing is a drawing of two participants and a message between them, the label given.
+func handDrawing(label string) document.Drawing {
+	return document.Drawing{
+		Participants: []document.Participant{{ID: "Reader", Name: "Reader", Ours: false}, {ID: "Page", Name: "Page", Ours: false}},
+		Messages:     []document.Message{{From: "Reader", To: "Page", Label: label, New: false}},
+	}
+}
 
 // outsideLink is a link of the words to an address outside the site.
 func outsideLink(words, address string) document.Link {
@@ -205,24 +210,18 @@ func TestAComparisonIsWrittenWhereThePageHoldsItsDiagrams(test *testing.T) {
 	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
 	cases := []struct {
 		name  string
-		width int
+		label string
 		shown []string
 	}{
-		{name: "diagrams that fit", width: manualDiagramWidth, shown: []string{"First variant", "Reader", "a note", "Notes kept"}},
+		{name: "diagrams that fit", label: "a note", shown: []string{"First variant", "Reader", "a note", "Notes kept"}},
 		{
-			name: "diagrams wider than the page", width: pageWidth + 1,
+			name: "diagrams wider than the page even wrapped", label: unbreakableLabel(),
 			shown: []string{"One reading against two", "https://example.test/blog/reading-slowly#compare", "Notes kept"},
 		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			drawing := document.Drawing{
-				Participants: []document.Participant{
-					{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8}, {ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
-				},
-				Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
-				Width:    testCase.width,
-			}
+			drawing := handDrawing(testCase.label)
 			compare := document.Compare{
 				Alt: "One reading against two", Caption: "One reading, or two.",
 				Variants: []document.Variant{{Title: "First variant", Drawing: drawing}, {Title: "Second variant", Drawing: drawing}},
@@ -230,7 +229,7 @@ func TestAComparisonIsWrittenWhereThePageHoldsItsDiagrams(test *testing.T) {
 					Header: document.Row{Cells: []document.Cell{{Spans: nil}, {Spans: []document.Span{document.Text{Text: "First variant"}}}, {Spans: []document.Span{document.Text{Text: "Second variant"}}}}},
 					Rows:   []document.Row{{Cells: []document.Cell{{Spans: []document.Span{document.Text{Text: "Notes kept"}}}, {Spans: []document.Span{document.Text{Text: "Few"}}}, {Spans: []document.Span{document.Text{Text: "Most"}}}}}},
 				},
-				Width: testCase.width, Live: document.Anchor{Page: post, Name: "compare"},
+				Live: document.Anchor{Page: post, Name: "compare"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{compare}}
 			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))

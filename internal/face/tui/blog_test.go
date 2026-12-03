@@ -914,6 +914,15 @@ func TestADiagramIsDrawnWhereItsRoomHoldsTheDiagram(test *testing.T) {
 	}
 }
 
+// A diagram wider than the terminal is drawn wrapped, its label on several lines, not stood in for by its alt text.
+func TestADiagramWiderThanTheTerminalIsDrawnWrapped(test *testing.T) {
+	label := strings.TrimSpace(strings.Repeat("a word of the label ", commonWidth))
+	read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, handLabelledDiagram(label)))))
+	if !strings.Contains(read, "Reader") || strings.Contains(read, "The reader asks") {
+		test.Errorf("the post =\n%s\nwant the diagram's box marks on it, not its alt text", read)
+	}
+}
+
 // A diagram that reaches into the sources' column starts below the last row the notes beside the text above it take,
 // so the notes hanging beside the paragraph above end before the drawing begins: above the row over the boxes' names.
 func TestNotesBesideTheTextEndAboveAWideDiagram(test *testing.T) {
@@ -965,21 +974,26 @@ func citing(notes int) document.Paragraph {
 	return document.Paragraph{Spans: spans}
 }
 
-// The cells a hand-made diagram's layout takes across, two participants and one message
-const handDiagramWidth = 19
+// The cells a hand-made diagram takes across, besides the cells its one-word label takes: the margins, the boxes of
+// Reader and Page, the air between them and the label's offset and air
+const (
+	handDiagramOverhead = 13
+	handDiagramWidth    = 19
+)
 
-// handDiagram is a diagram laid out by hand, as compose lays one out: two participants and a message between them,
-// at a width given, which says whether it fits a column.
+// handDiagram is a diagram of two participants and a message between them whose label is one word, which no wrapping
+// breaks, so that the diagram takes the width given across: it says whether the diagram fits a column.
 func handDiagram(width int) document.Diagram {
+	return handLabelledDiagram(strings.Repeat("n", width-handDiagramOverhead))
+}
+
+// handLabelledDiagram is a diagram of two participants and a message between them, the label given.
+func handLabelledDiagram(label string) document.Diagram {
 	return document.Diagram{
 		Alt: "The reader asks the page", Caption: "",
 		Drawing: document.Drawing{
-			Participants: []document.Participant{
-				{ID: "Reader", Name: "Reader", Ours: false, Column: 4, Box: 8},
-				{ID: "Page", Name: "Page", Ours: false, Column: 14, Box: 6},
-			},
-			Messages: []document.Message{{From: "Reader", To: "Page", Label: "a note", New: false, LabelColumn: 6}},
-			Width:    width,
+			Participants: []document.Participant{{ID: "Reader", Name: "Reader", Ours: false}, {ID: "Page", Name: "Page", Ours: false}},
+			Messages:     []document.Message{{From: "Reader", To: "Page", Label: label, New: false}},
 		},
 		Live: document.Anchor{Page: document.PostPage("reading-slowly"), Name: "diagram"},
 	}

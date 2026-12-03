@@ -16,6 +16,18 @@ const threeParticipants = "participant A\nparticipant B\nparticipant C\n"
 // Two cells: a label or a loop ends at least as far before the next lifeline
 const labelAir = 2
 
+// A room no drawing of these tests is wider than, so none is wrapped
+const spaciousRoom = 1000
+
+// A label far longer than the box of the participant it leaves, which widens the gap it spans
+const longLabel = "a label far longer than any box"
+
+// A label of one word, wider than the rooms the tests wrap to
+const unbreakableLabel = "Unbreakable-word-of-forty-two-cells-long-here"
+
+// A name of three words, which a narrow room wraps to a line each
+const longName = "Payment gateway service"
+
 // Between any two neighbouring boxes of a diagram stand the cells of air its tokens give, whatever their widths.
 func TestNeighbouringBoxesKeepTheirAirBetweenThem(test *testing.T) {
 	participants := laidDiagram(test, boxesOfBothWidths).Participants
@@ -51,18 +63,17 @@ func TestADiagramKeepsItsMarginAtBothEdges(test *testing.T) {
 // A message's label ends at least two cells before the lifeline after it: the receiver's for a label spanning two
 // gaps, the right neighbour's for a message a middle participant sends itself, which pushes that neighbour.
 func TestALabelEndsTwoCellsBeforeTheNextLifeline(test *testing.T) {
-	const label = "a label far longer than any box"
 	cases := []struct {
 		name    string
 		message string
 	}{
-		{name: "a label spanning two gaps", message: "A->>C: " + label},
-		{name: "a message a middle participant sends itself", message: "B->>B: " + label},
+		{name: "a label spanning two gaps", message: "A->>C: " + longLabel},
+		{name: "a message a middle participant sends itself", message: "B->>B: " + longLabel},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, threeParticipants+testCase.message+"\n")
-			labelEnd := diagram.Messages[0].LabelColumn + look.CellsOf(label) - 1
+			labelEnd := diagram.Messages[0].LabelColumn + look.CellsOf(longLabel) - 1
 			if air := diagram.Participants[2].Column - labelEnd - 1; air < labelAir {
 				test.Errorf("the label of %q ends %d cells before the last lifeline, want %d at least", testCase.message, air, labelAir)
 			}
@@ -76,10 +87,10 @@ func TestALoopTurnsTwoCellsBeforeWhatFollowsTheLoop(test *testing.T) {
 	cases := []struct {
 		name    string
 		message string
-		follows func(document.Diagram) int
+		follows func(LaidDrawing) int
 	}{
-		{name: "a middle participant's", message: "B->>B: ok", follows: func(diagram document.Diagram) int { return diagram.Participants[2].Column }},
-		{name: "the last participant's", message: "C->>C: ok", follows: func(diagram document.Diagram) int { return diagram.Width - look.DiagramMargin }},
+		{name: "a middle participant's", message: "B->>B: ok", follows: func(diagram LaidDrawing) int { return diagram.Participants[2].Column }},
+		{name: "the last participant's", message: "C->>C: ok", follows: func(diagram LaidDrawing) int { return diagram.Width - look.DiagramMargin }},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -111,8 +122,88 @@ func TestAWideGlyphCountsTwoCells(test *testing.T) {
 	}
 }
 
-// laidDiagram is the diagram a post of the participants and messages written composes to, as its only block.
-func laidDiagram(test *testing.T, written string) document.Diagram {
+// Where a drawing is wider than its room, the widest label wraps first, by words, and the drawing then fits: a label
+// that is narrow already stays on its line.
+func TestTheWidestLabelWrapsFirstAndTheDrawingFitsItsRoom(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages: []document.Message{
+			{From: "A", To: "B", Label: "ask", New: false}, {From: "B", To: "A", Label: longLabel, New: false},
+		},
+	}
+	room := LayOut(drawing, spaciousRoom).Width - 1
+	laid := LayOut(drawing, room)
+	if laid.Width > room {
+		test.Errorf("the drawing is %d cells wide, want %d at most", laid.Width, room)
+	}
+	if len(laid.Messages[0].Lines) != 1 || len(laid.Messages[1].Lines) < 2 {
+		test.Errorf("the labels take %d and %d lines, want the narrow one on one and the wide one on more", len(laid.Messages[0].Lines), len(laid.Messages[1].Lines))
+	}
+}
+
+// A label of one long word is never broken: it stays on one line and the drawing stays wider than its room.
+func TestAWordIsNeverBroken(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: unbreakableLabel, New: false}},
+	}
+	const room = 20
+	laid := LayOut(drawing, room)
+	if len(laid.Messages[0].Lines) != 1 || laid.Messages[0].Lines[0] != unbreakableLabel || laid.Width <= room {
+		test.Errorf("the label lies on %q in a drawing %d cells wide, want it whole on one line in one wider than %d", laid.Messages[0].Lines, laid.Width, room)
+	}
+}
+
+// A name wraps like a label, and every box is as tall as the tallest name, a shorter name on its first lines.
+func TestAWrappedNameMakesEveryBoxAsTall(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "G", Name: longName, Ours: false}, {ID: "B", Name: "Bank", Ours: false}},
+		Messages:     nil,
+	}
+	const room = 30
+	laid := LayOut(drawing, room)
+	if len(laid.Participants[0].Lines) < 2 || laid.BoxRows != len(laid.Participants[0].Lines) || len(laid.Participants[1].Lines) != 1 || laid.Width > room {
+		test.Errorf("the names take %d and %d lines in %d box rows and %d cells, want the first on several, every box as tall, within %d",
+			len(laid.Participants[0].Lines), len(laid.Participants[1].Lines), laid.BoxRows, laid.Width, room)
+	}
+}
+
+// Variants of alike participants wrap together on one grid: each participant keeps one column in every variant, every
+// variant is as wide as the grid, and a label of the one variant wraps to the room of the comparison's one variant.
+func TestVariantsOfAlikeParticipantsWrapTogetherOnOneGrid(test *testing.T) {
+	participants := []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}}
+	variants := []document.Variant{
+		{Title: "First", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: "ask", New: false}}}},
+		{Title: "Second", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false}}}},
+	}
+	_, spacious := LayOutVariants(variants, spaciousRoom)
+	room := spacious - 1
+	laid, width := LayOutVariants(variants, room)
+	first, second := laid[0], laid[1]
+	for place := range first.Participants {
+		if first.Participants[place].Column != second.Participants[place].Column {
+			test.Errorf("participant %d stands at column %d in the first variant and %d in the second, want one",
+				place, first.Participants[place].Column, second.Participants[place].Column)
+		}
+	}
+	if first.Width != width || second.Width != width || width > room || len(second.Messages[0].Lines) < 2 {
+		test.Errorf("the variants are %d and %d cells wide, the comparison %d, the second's label on %d lines, want all alike, within %d, and the label wrapped",
+			first.Width, second.Width, width, len(second.Messages[0].Lines), room)
+	}
+}
+
+// Variants whose participants differ are laid out each alone, the comparison as wide as the widest.
+func TestVariantsOfUnlikeParticipantsAreLaidOutAlone(test *testing.T) {
+	comparison := composedComparison(test, comparisonOf("A->>B: ask", "A->>C: "+longLabel))
+	laid, width := LayOutVariants(comparison.Variants, spaciousRoom)
+	if laid[0].Width >= laid[1].Width || width != laid[1].Width {
+		test.Errorf("the variants are %d and %d cells wide, the comparison %d, want each its own and the comparison the widest",
+			laid[0].Width, laid[1].Width, width)
+	}
+}
+
+// composedDiagram is the diagram a post of the participants and messages written composes to, as its only block.
+func composedDiagram(test *testing.T, written string) document.Diagram {
 	test.Helper()
 	body := "```mermaid\nsequenceDiagram\naccDescr: The diagram laid out.\n" + written + "```\n"
 	blocks := postNamed(test, SiteOf(Prepare(withSamplePost(test, samplePostFields+"status: published\n---\n"+body)), publicOnTheDay()).Own.Posts, samplePostSlug).Blocks
@@ -123,12 +214,19 @@ func laidDiagram(test *testing.T, written string) document.Diagram {
 	return diagram
 }
 
+// laidDiagram is the diagram a post of the participants and messages written composes to, laid out in a room that
+// wraps nothing.
+func laidDiagram(test *testing.T, written string) LaidDrawing {
+	test.Helper()
+	return LayOut(composedDiagram(test, written).Drawing, spaciousRoom)
+}
+
 // leftEdge is the first cell of a participant's box, as the layout places a box.
-func leftEdge(participant document.Participant) int {
+func leftEdge(participant LaidParticipant) int {
 	return participant.Column - participant.Box/boxHalves
 }
 
 // rightEdge is the last cell of a participant's box.
-func rightEdge(participant document.Participant) int {
+func rightEdge(participant LaidParticipant) int {
 	return leftEdge(participant) + participant.Box - 1
 }

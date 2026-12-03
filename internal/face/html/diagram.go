@@ -4,22 +4,23 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/look"
 )
 
 // How a diagram stands on its rows (DESIGN.md, Article), counted in rows from its top, as the owner's storyboard stands
-// it: the boxes on the first, a row tall; each message two rows below the one before, its label centred a row clear of
-// the boxes for the first and its arrow a row under its label; and the rows the height counts besides the messages',
-// the boxes' and the row of air under the last arrow. They count rows, not sizes: a row's size is the tokens'
+// it: the boxes on as many rows as their longest name has lines; the first label centred a row clear of them; each
+// label's lines one row under another, its arrow a row under the last of them, and the next message's first line a
+// row under its arrow, or, under the last arrow, a row of air. They count rows, not sizes: a row's size is the tokens'
 const (
-	boxRows        = 1
-	rowCentre      = 0.5
-	rowsPerMessage = 2
-	labelRowOffset = boxRows + 1
-	arrowRowOffset = labelRowOffset + 1
-	framingRows    = boxRows + 1
+	rowCentre       = 0.5
+	rowsBeforeLabel = 1
+	rowsToArrow     = 1
+	rowsAfterArrow  = 1
 )
+
+// A block of rows centred in a taller one has half the difference above it, and half below
+const centredHalves = 2
 
 // Which way an arrow comes to its head, right or left
 const (
@@ -47,26 +48,38 @@ const (
 // with the text the reader set: to a thousandth, under a fiftieth of a pixel at the small text's size
 const precisionInEms = 1000
 
+// How many variants of a comparison stand side by side on the page, and the cells one of them has: the room of a
+// diagram less the panel's column gap, shared among them
+const (
+	comparisonVariantsAbreast = 2
+	comparisonVariantRoom     = (look.ColumnInSmallCells - look.Cell3) / comparisonVariantsAbreast
+)
+
 // diagramDrawing is a diagram as the page draws it on the grid its layout gives: its size, and what it draws.
 type diagramDrawing struct {
 	width  string
 	height string
-	// boxHeight is how tall every box is, a row, and nameDown where every name is centred, the middle of that row
+	// boxHeight is how tall every box is: the rows of the longest name
 	boxHeight string
-	nameDown  string
 	boxes     []drawnBox
 	lifelines []drawnLine
 	messages  []drawnMessage
 }
 
-// drawnBox is a participant's box: where it starts and how wide it is, where its name starts, the name, and whether the
-// participant is ours.
+// drawnBox is a participant's box: where it starts and how wide it is, its name's lines, and whether the participant
+// is ours.
 type drawnBox struct {
-	left       string
-	width      string
-	nameAcross string
-	name       string
-	ours       bool
+	left  string
+	width string
+	name  []drawnText
+	ours  bool
+}
+
+// drawnText is a line of words and where it starts: its left edge across and its middle down.
+type drawnText struct {
+	words  string
+	across string
+	down   string
 }
 
 // drawnLine is a straight stroke from one point to another.
@@ -83,64 +96,91 @@ type drawnHead struct {
 	lower drawnLine
 }
 
-// drawnMessage is a message: its label and where it stands, its arrow's strokes, a line or a loop of three, its head,
-// and whether it is new in this picture.
+// drawnMessage is a message: its label's lines, its arrow's strokes, a line or a loop of three, its head, and whether
+// it is new in this picture.
 type drawnMessage struct {
-	label       string
-	labelAcross string
-	labelDown   string
-	shaft       []drawnLine
-	head        drawnHead
-	isNew       bool
+	label []drawnText
+	shaft []drawnLine
+	head  drawnHead
+	isNew bool
 }
 
-// diagramDrawingOf is a drawing as the page draws it, a diagram's or a comparison's variant's, every place in
+// diagramDrawingOf is a laid out drawing as the page draws it, a diagram's or a comparison's variant's, every place in
 // ems from its layout's cells and rows.
-func diagramDrawingOf(layout document.Drawing) diagramDrawing {
-	height := rowsDown(float64(framingRows + rowsPerMessage*len(layout.Messages)))
-	drawing := diagramDrawing{
-		width: lengthInEms(cellsAcross(float64(layout.Width))), height: lengthInEms(height),
-		boxHeight: lengthInEms(rowsDown(boxRows)), nameDown: lengthInEms(rowsDown(rowCentre)),
-		boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: []drawnMessage{},
-	}
+func diagramDrawingOf(laid compose.LaidDrawing) diagramDrawing {
 	columns := map[string]int{}
-	for _, participant := range layout.Participants {
+	for _, participant := range laid.Participants {
 		columns[participant.ID] = participant.Column
-		left := participant.Column - participant.Box/boxHalves
-		drawing.boxes = append(drawing.boxes, drawnBox{
-			left: lengthInEms(cellsAcross(float64(left))), width: lengthInEms(cellsAcross(float64(participant.Box))),
-			nameAcross: lengthInEms(cellsAcross(float64(left + look.DiagramBoxPadding))), name: participant.Name, ours: participant.Ours,
-		})
-		lifeline := cellsAcross(float64(participant.Column) + cellMiddle)
-		drawing.lifelines = append(drawing.lifelines, lineOf(lifeline, rowsDown(boxRows), lifeline, height))
 	}
-	for index, message := range layout.Messages {
-		drawing.messages = append(drawing.messages, drawnMessageOf(message, index, columns[message.From], columns[message.To]))
+	messages, endRow := drawnMessagesOf(laid, columns)
+	height, boxBottom := rowsDown(endRow), rowsDown(float64(laid.BoxRows))
+	drawing := diagramDrawing{
+		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(height), boxHeight: lengthInEms(boxBottom),
+		boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: messages,
+	}
+	for _, participant := range laid.Participants {
+		drawing.boxes = append(drawing.boxes, drawnBoxOf(participant, laid.BoxRows))
+		lifeline := cellsAcross(float64(participant.Column) + cellMiddle)
+		drawing.lifelines = append(drawing.lifelines, lineOf(lifeline, boxBottom, lifeline, height))
 	}
 	return drawing
 }
 
-// drawnMessageOf is a message as the page draws it, by its place among the diagram's messages and the columns of its
-// two participants' lifelines: its label on its first row, and on its second an arrow from the sender's lifeline to the
+// drawnBoxOf is a participant's box in a row of boxes a number of rows tall: its name's lines one under another, at
+// the left of the box inside its padding, as a block centred in the rows.
+func drawnBoxOf(participant compose.LaidParticipant, boxRows int) drawnBox {
+	left := participant.Column - participant.Box/boxHalves
+	nameAcross := cellsAcross(float64(left + look.DiagramBoxPadding))
+	firstRow := float64(boxRows-len(participant.Lines))/centredHalves + rowCentre
+	return drawnBox{
+		left: lengthInEms(cellsAcross(float64(left))), width: lengthInEms(cellsAcross(float64(participant.Box))),
+		name: drawnLinesOf(participant.Lines, nameAcross, firstRow), ours: participant.Ours,
+	}
+}
+
+// drawnLinesOf are lines of words, one row under another, from a middle row, each at the same place across.
+func drawnLinesOf(lines []string, across, firstRow float64) []drawnText {
+	drawn := make([]drawnText, 0, len(lines))
+	for index, words := range lines {
+		drawn = append(drawn, drawnText{words: words, across: lengthInEms(across), down: lengthInEms(rowsDown(firstRow + float64(index)))})
+	}
+	return drawn
+}
+
+// drawnMessagesOf are the messages of a drawing as the page draws them, by the columns of its participants' lifelines,
+// each under the one before, and the row where a next message would start, which is the drawing's height: the row of
+// air under the last arrow.
+func drawnMessagesOf(laid compose.LaidDrawing, columns map[string]int) ([]drawnMessage, float64) {
+	messages := make([]drawnMessage, 0, len(laid.Messages))
+	labelRow := float64(laid.BoxRows + rowsBeforeLabel)
+	for _, message := range laid.Messages {
+		arrowRow := labelRow + float64(len(message.Lines)-1+rowsToArrow)
+		messages = append(messages, drawnMessageOf(message, labelRow, arrowRow, columns[message.From], columns[message.To]))
+		labelRow = arrowRow + rowsAfterArrow
+	}
+	return messages, labelRow
+}
+
+// drawnMessageOf is a message as the page draws it, by the rows its label's first line and its arrow stand on and the
+// columns of its two participants' lifelines: its label's lines, and an arrow from the sender's lifeline to the
 // receiver's, or a loop out of the sender's and back.
-func drawnMessageOf(message document.Message, index, fromColumn, toColumn int) drawnMessage {
-	arrowRow := rowsDown(arrowRowOffset + float64(rowsPerMessage*index))
+func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fromColumn, toColumn int) drawnMessage {
+	arrow := rowsDown(arrowRow)
 	from, to := cellsAcross(float64(fromColumn)+cellMiddle), cellsAcross(float64(toColumn)+cellMiddle)
 	drawn := drawnMessage{
-		label: message.Label, labelAcross: lengthInEms(cellsAcross(float64(message.LabelColumn))),
-		labelDown: lengthInEms(rowsDown(labelRowOffset + float64(rowsPerMessage*index))),
-		shaft:     []drawnLine{lineOf(from, arrowRow, to, arrowRow)}, head: headOf(to, arrowRow, rightward), isNew: message.New,
+		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow),
+		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, rightward), isNew: message.New,
 	}
 	switch {
 	case message.From == message.To:
-		loopTop, loopBottom := arrowRow-look.RowHalfInSmall, arrowRow+look.RowHalfInSmall
+		loopTop, loopBottom := arrow-look.RowHalfInSmall, arrow+look.RowHalfInSmall
 		loopEnd := cellsAcross(float64(message.LabelColumn + look.DiagramSelfRoom))
 		drawn.shaft = []drawnLine{
 			lineOf(from, loopTop, loopEnd, loopTop), lineOf(loopEnd, loopTop, loopEnd, loopBottom), lineOf(loopEnd, loopBottom, to, loopBottom),
 		}
 		drawn.head = headOf(to, loopBottom, leftward)
 	case to < from:
-		drawn.head = headOf(to, arrowRow, leftward)
+		drawn.head = headOf(to, arrow, leftward)
 	}
 	return drawn
 }

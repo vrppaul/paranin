@@ -482,7 +482,10 @@ content/posts/2026-11-page-cache/
    each at its line. `compose` turns the node into a `Diagram` block, its
    anchor its caption's slug, `diagram` where it has none,
    counted as a heading's; the markdown face writes the diagram back as
-   mermaid from that block.
+   mermaid from that block. The block holds no layout: each face asks
+   `compose` to lay the diagram out in the room it has, which wraps a
+   label or a name by its words, never breaking one, until the diagram
+   fits (owner, 2026-12-03).
    Not mermaid's library: its size is past a widget's bound, its inline
    styles against the page's policy, and no face but the page could run
    it.
@@ -542,10 +545,11 @@ content/posts/2026-11-page-cache/
    otherwise than as a literal block, and a block with no such table after
    it; each at its line, the last at the fence. `compose` turns the node,
    its table within, into a `Compare` block, its anchor its caption's slug,
-   `compare` where it has none, counted as a heading's. It
-   lays the variants out on one grid where their participants have the same
-   ids and names in the same order, so each stands at one column in every
-   variant, and each alone where they differ.
+   `compare` where it has none, counted as a heading's. A face lays the
+   variants out, in the room of one variant, on one grid where their
+   participants have the same ids and names in the same order, so each
+   stands at one column in every variant and the labels wrap together, and
+   each alone where they differ.
 
 #### Front matter (Proposed)
 

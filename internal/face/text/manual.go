@@ -325,11 +325,12 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Compare:
 		return writer.compare(indent, typed)
 	case document.Diagram:
-		// A wrapped picture is no picture: a diagram wider than the page stands in as a widget does.
-		if typed.Width > pageWidth-indent {
+		// A diagram wider than the page, its labels wrapped, stands in as a widget does: a wrapped picture is no picture.
+		laid := compose.LayOut(typed.Drawing, pageWidth-indent)
+		if laid.Width > pageWidth-indent {
 			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 		}
-		return append(diagramLines(indent, typed.Drawing), paragraph(indent, 0, fieldWords(typed.Caption))...)
+		return append(diagramLines(indent, laid), paragraph(indent, 0, fieldWords(typed.Caption))...)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:
@@ -614,11 +615,13 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 }
 
 // compare writes a comparison: its variants' diagrams in box marks one under another, each under its title, then its
-// table and its caption; where the widest diagram is wider than the page, since a wrapped picture is no picture, its
-// alt text and the address of the post's page stand in for the diagrams.
+// table and its caption, each laid out for the page's whole width, the manual standing none beside another; where the
+// widest diagram is wider than the page even wrapped, since a wrapped picture is no picture, its alt text and the
+// address of the post's page stand in for the diagrams.
 func (writer manualWriter) compare(indent int, compare document.Compare) []string {
 	under := slices.Concat([]string{""}, writer.table(indent, compare.Table), paragraph(indent, 0, fieldWords(compare.Caption)))
-	if compare.Width > pageWidth-indent {
+	laid, width := compose.LayOutVariants(compare.Variants, pageWidth-indent)
+	if width > pageWidth-indent {
 		return slices.Concat(standIn(indent, compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), ""), under)
 	}
 	lines := []string{}
@@ -626,7 +629,7 @@ func (writer manualWriter) compare(indent int, compare document.Compare) []strin
 		if place > 0 {
 			lines = append(lines, "")
 		}
-		lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, variant.Drawing))
+		lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, laid[place]))
 	}
 	return slices.Concat(lines, under)
 }
@@ -777,9 +780,9 @@ func codeLines(indent int, code string) []string {
 	return lines
 }
 
-// diagramLines writes a drawing in its box marks, a line of plain text for each row, from an indent, as code is: each
-// cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
-func diagramLines(indent int, drawing document.Drawing) []string {
+// diagramLines writes a laid out drawing in its box marks, a line of plain text for each row, from an indent, as code
+// is: each cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
+func diagramLines(indent int, drawing compose.LaidDrawing) []string {
 	lines := []string{}
 	for _, row := range compose.DiagramMarks(drawing) {
 		var builder strings.Builder

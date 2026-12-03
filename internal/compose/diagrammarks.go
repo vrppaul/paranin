@@ -1,7 +1,8 @@
 package compose
 
 import (
-	"github.com/vrppaul/paranin/internal/document"
+	"slices"
+
 	"github.com/vrppaul/paranin/internal/look"
 )
 
@@ -50,50 +51,61 @@ const (
 )
 
 // DiagramMarks is a drawing, a diagram's or a comparison's variant's, drawn in box marks on its layout, row by row, as
-// a terminal draws it: the participants' boxes on three rows, each message on two, its label then its arrow, or on
-// three where it goes to itself, its label then its loop out and back; and a row of lifelines at the foot. A wide
-// glyph takes two cells, the second covered.
-func DiagramMarks(drawing document.Drawing) []DiagramMarkRow {
+// a terminal draws it: the participants' boxes on a top row, the rows their names take and a bottom row; each message
+// on a row for each line of its label then its arrow's row, or two where it goes to itself, its loop out and back; and
+// a row of lifelines at the foot. A wide glyph takes two cells, the second covered.
+func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 	columns := map[string]int{}
-	for _, participant := range drawing.Participants {
+	for _, participant := range laid.Participants {
 		columns[participant.ID] = participant.Column
 	}
-	rows := boxMarkRowsOf(drawing)
-	for _, message := range drawing.Messages {
-		label := lifelineRow(drawing)
-		writeLetters(label, message.LabelColumn, message.Label, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: message.New, Ours: false})
-		rows = append(rows, label)
-		rows = append(rows, arrowRows(drawing, message, columns[message.From], columns[message.To])...)
+	rows := boxMarkRowsOf(laid)
+	for _, message := range laid.Messages {
+		for _, line := range message.Lines {
+			label := lifelineRow(laid)
+			writeLetters(label, message.LabelColumn, line, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: message.New, Ours: false})
+			rows = append(rows, label)
+		}
+		rows = append(rows, arrowRows(laid, message, columns[message.From], columns[message.To])...)
 	}
-	return append(rows, lifelineRow(drawing))
+	return append(rows, lifelineRow(laid))
 }
 
-// boxMarkRowsOf are the three rows of the participants' boxes: each box's top, its name between its sides, and its
-// bottom, which its lifeline leaves at its column.
-func boxMarkRowsOf(drawing document.Drawing) []DiagramMarkRow {
-	top, middle, bottom := blankRow(drawing.Width), blankRow(drawing.Width), blankRow(drawing.Width)
-	for _, participant := range drawing.Participants {
+// boxMarkRowsOf are the rows of the participants' boxes: each box's top, a row for each line the longest name takes,
+// where each name's lines stand between its sides from the first, and each box's bottom, which its lifeline leaves at
+// its column.
+func boxMarkRowsOf(laid LaidDrawing) []DiagramMarkRow {
+	top, bottom := blankRow(laid.Width), blankRow(laid.Width)
+	middles := make([]DiagramMarkRow, 0, laid.BoxRows)
+	for range laid.BoxRows {
+		middles = append(middles, blankRow(laid.Width))
+	}
+	for _, participant := range laid.Participants {
 		left := participant.Column - leftReach(participant.Box)
 		right := left + participant.Box - boxLastCellOffset
 		mark := DiagramMark{Glyph: blankGlyph, Kind: MarkBox, New: false, Ours: participant.Ours}
 		drawAcross(top, left, right, mark, look.BoxTopLeft, look.BoxAcross, look.BoxTopRight)
 		drawAcross(bottom, left, right, mark, look.BoxBottomLeft, look.BoxAcross, look.BoxBottomRight)
 		bottom[participant.Column] = withGlyph(mark, look.BoxLifelineTee)
-		middle[left], middle[right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
-		writeLetters(middle, left+boxLastCellOffset, participant.Name, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
+		for rowIndex, middle := range middles {
+			middle[left], middle[right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
+			if rowIndex < len(participant.Lines) {
+				writeLetters(middle, left+boxLastCellOffset, participant.Lines[rowIndex], DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
+			}
+		}
 	}
-	return []DiagramMarkRow{top, middle, bottom}
+	return slices.Concat([]DiagramMarkRow{top}, middles, []DiagramMarkRow{bottom})
 }
 
 // arrowRows are the rows of a message's arrow, by its two participants' columns: one from the sender's lifeline to the
 // receiver's, leaving the one by its tee and coming to the other's in its head, over every lifeline between; or, for a
 // message to itself, two of a loop out of its lifeline to as far past its label's start as the token says and back.
-func arrowRows(drawing document.Drawing, message document.Message, from, to int) []DiagramMarkRow {
+func arrowRows(laid LaidDrawing, message LaidMessage, from, to int) []DiagramMarkRow {
 	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkArrow, New: message.New, Ours: false}
-	arrow := lifelineRow(drawing)
+	arrow := lifelineRow(laid)
 	switch {
 	case from == to:
-		back, loopEnd := lifelineRow(drawing), message.LabelColumn+look.DiagramSelfRoom
+		back, loopEnd := lifelineRow(laid), message.LabelColumn+look.DiagramSelfRoom
 		drawAcross(arrow, from, loopEnd, mark, look.ArrowLeavesRight, look.BoxAcross, look.BoxTopRight)
 		drawAcross(back, from, loopEnd, mark, look.ArrowHeadLeft, look.BoxAcross, look.BoxBottomRight)
 		return []DiagramMarkRow{arrow, back}
@@ -133,9 +145,9 @@ func writeLetters(row DiagramMarkRow, start int, words string, mark DiagramMark)
 }
 
 // lifelineRow is a row of a drawing's lifelines alone, each at its participant's column.
-func lifelineRow(drawing document.Drawing) DiagramMarkRow {
-	row := blankRow(drawing.Width)
-	for _, participant := range drawing.Participants {
+func lifelineRow(laid LaidDrawing) DiagramMarkRow {
+	row := blankRow(laid.Width)
+	for _, participant := range laid.Participants {
 		row[participant.Column] = DiagramMark{Glyph: look.BoxDown, Kind: MarkLifeline, New: false, Ours: false}
 	}
 	return row

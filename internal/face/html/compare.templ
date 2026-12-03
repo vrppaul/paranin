@@ -1,6 +1,9 @@
 package html
 
-import "github.com/vrppaul/paranin/internal/document"
+import (
+	"github.com/vrppaul/paranin/internal/compose"
+	"github.com/vrppaul/paranin/internal/document"
+)
 
 // compare is a post's comparison (DESIGN.md, Article), named by its anchor for a link to reach it: one panel, its
 // words its text, so it carries no alt text; a screen reader reads its titles and its cells. Its parts stand in the
@@ -14,9 +17,10 @@ templ (writer PageWriter) compare(shown document.Compare) {
 				for index, variant := range shown.Variants {
 					<div class={ "compare-title", templ.KV("compare-later", index > 0) }>{ variant.Title }</div>
 				}
-				for index, variant := range shown.Variants {
+				{{ laidVariants, _ := compose.LayOutVariants(shown.Variants, comparisonVariantRoom) }}
+				for index, laid := range laidVariants {
 					<div class={ "compare-drawing", templ.KV("compare-later", index > 0) }>
-						{{ drawing := diagramDrawingOf(variant.Drawing) }}
+						{{ drawing := diagramDrawingOf(laid) }}
 						<svg class="diagram-drawing" aria-hidden="true" width={ drawing.width } height={ drawing.height }>
 							@diagramStrokes(drawing)
 						</svg>

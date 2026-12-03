@@ -301,10 +301,10 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 		section, isSection := block.(document.Section)
 		if !isSection {
 			laid := writing.block(block, textColumn, true)
-			if writing.drawnWidth(block) > writing.layout.width-textColumn {
-				writing.reaching = append(writing.reaching, rowSpan{start: stackedFrom(from, lines), rows: len(laid)})
+			if laid.drawnWidth > writing.layout.width-textColumn {
+				writing.reaching = append(writing.reaching, rowSpan{start: stackedFrom(from, lines), rows: len(laid.lines)})
 			}
-			lines = stacked(lines, laid)
+			lines = stacked(lines, laid.lines)
 			continue
 		}
 		start := stackedFrom(from, lines)
@@ -315,16 +315,16 @@ func (writing *article) body(blocks []document.Block, from int) []line {
 	return lines
 }
 
-// drawnWidth is how many cells a block draws diagrams across in the room a drawing may take, none where it draws none
-// or stands in for them: a diagram wider than the room, whose wrapped picture is no picture.
-func (writing *article) drawnWidth(block document.Block) int {
-	if diagram, isDiagram := block.(document.Diagram); isDiagram && diagram.Width <= writing.drawingRoom {
-		return diagram.Width
-	}
-	if compare, isCompare := block.(document.Compare); isCompare {
-		return comparedWidth(compare, writing.drawingRoom)
-	}
-	return 0
+// laidBlock is a block of a post laid out: its lines, and how many cells it draws diagrams across, none where it draws
+// none or stands in for them.
+type laidBlock struct {
+	lines      []line
+	drawnWidth int
+}
+
+// undrawn is a block of lines that draws no diagram.
+func undrawn(lines []line) laidBlock {
+	return laidBlock{lines: lines, drawnWidth: 0}
 }
 
 // stackedFrom is the line of the post that lines stacked under others, which start at a line, start at.
@@ -339,14 +339,27 @@ func stackedFrom(from int, above []line) int {
 func (writing *article) blocks(blocks []document.Block, column int) []line {
 	lines := []line{}
 	for _, block := range blocks {
-		lines = stacked(lines, writing.block(block, column, false))
+		lines = stacked(lines, writing.block(block, column, false).lines)
 	}
 	return lines
 }
 
-// block lays out a block of a post that is no section from a column (DESIGN.md, Article): a paragraph numbered where
-// it is numbered, a table, code in a frame, a list, a quote, a pause, a picture and a widget in a frame.
-func (writing *article) block(block document.Block, column int, numbered bool) []line {
+// block lays out a block of a post that is no section from a column (DESIGN.md, Article), and the cells it draws
+// diagrams across: a diagram or a comparison is laid out for the room a drawing may take, once, and drawn or stood in
+// by what that gives; any other block draws none.
+func (writing *article) block(block document.Block, column int, numbered bool) laidBlock {
+	if diagram, isDiagram := block.(document.Diagram); isDiagram {
+		return writing.diagram(diagram, column)
+	}
+	if compare, isCompare := block.(document.Compare); isCompare {
+		return writing.compare(compare, column)
+	}
+	return undrawn(writing.textBlock(block, column, numbered))
+}
+
+// textBlock lays out a block of a post that draws no diagram from a column: a paragraph numbered where it is numbered,
+// a table, code in a frame, a list, a quote, a pause, a picture, a widget and a card in a frame.
+func (writing *article) textBlock(block document.Block, column int, numbered bool) []line {
 	layout := writing.layout
 	switch typed := block.(type) {
 	case document.Paragraph:
@@ -372,22 +385,27 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 		return layout.captionedStandIn(typed.Picture, typed.Alt, typed.Caption, column)
 	case document.Widget:
 		return layout.widget(typed, column)
-	case document.Diagram:
-		if typed.Width > writing.drawingRoom {
-			// a wrapped picture is no picture: a diagram wider than its room stands in as a picture does
-			return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
-		}
-		return layout.diagram(typed, column)
 	case document.Card:
 		return layout.card(typed, column)
-	case document.Compare:
-		return writing.compare(typed, column)
+	case document.Diagram, document.Compare:
+		// block draws them, with the cells they take
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
 		// body holds none of the résumé's blocks, a project's nor the blog's list
 	}
 	return nil
+}
+
+// diagram lays out a post's diagram from a column for the room a drawing may take: in box marks where it fits, and
+// the cells it takes; else, since a wrapped picture is no picture, as a picture stands in, where it is wider than its
+// room even wrapped.
+func (writing *article) diagram(diagram document.Diagram, column int) laidBlock {
+	laid := compose.LayOut(diagram.Drawing, writing.drawingRoom)
+	if laid.Width > writing.drawingRoom {
+		return undrawn(writing.layout.captionedStandIn(diagram.Live, diagram.Alt, diagram.Caption, column))
+	}
+	return laidBlock{lines: writing.layout.diagram(laid, diagram.Caption, column), drawnWidth: laid.Width}
 }
 
 // articleTable lays out a table of a post from a column, its header over its rows.
@@ -439,7 +457,7 @@ func (writing *article) item(item document.Item, lead line, column int) []line {
 	inside.layout.width = writing.layout.width - column
 	laid := []line{}
 	for _, block := range item.Blocks {
-		laid = append(laid, inside.block(block, 0, false)...)
+		laid = append(laid, inside.block(block, 0, false).lines...)
 	}
 	if len(laid) == 0 {
 		return []line{lead}
@@ -499,14 +517,14 @@ func (layout layout) captionedStandIn(target document.Target, alt, caption strin
 	return append(layout.standIn(target, alt, column), layout.fill(textWords(caption, kindMuted), column)...)
 }
 
-// diagram lays out a diagram from a column in box marks (DESIGN.md, The TUI), each row of its marks a line, each run of
-// marks of one kind a run of the kind the paint colours it by; its caption under it, muted, as a picture's.
-func (layout layout) diagram(diagram document.Diagram, column int) []line {
-	return append(layout.drawingLines(diagram.Drawing, column), layout.fill(textWords(diagram.Caption, kindMuted), column)...)
+// diagram lays out a laid out diagram from a column in box marks (DESIGN.md, The TUI), each row of its marks a line,
+// each run of marks of one kind a run of the kind the paint colours it by; its caption under it, muted, as a picture's.
+func (layout layout) diagram(drawing compose.LaidDrawing, caption string, column int) []line {
+	return append(layout.drawingLines(drawing, column), layout.fill(textWords(caption, kindMuted), column)...)
 }
 
-// drawingLines are a drawing from a column in box marks, each row of its marks a line.
-func (layout layout) drawingLines(drawing document.Drawing, column int) []line {
+// drawingLines are a laid out drawing from a column in box marks, each row of its marks a line.
+func (layout layout) drawingLines(drawing compose.LaidDrawing, column int) []line {
 	lines := []line{}
 	for _, row := range compose.DiagramMarks(drawing) {
 		lines = append(lines, append(line{gapRun(column)}, diagramRuns(row)...))

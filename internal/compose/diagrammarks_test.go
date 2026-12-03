@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 )
 
@@ -13,8 +14,8 @@ const boxMarkRows = 3
 
 // A message to itself takes three rows of marks, its label and its loop out and back, where another takes two.
 func TestAMessageToItselfTakesThreeRows(test *testing.T) {
-	across := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>B: there\n").Drawing)
-	itself := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>A: here\n").Drawing)
+	across := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>B: there\n"))
+	itself := DiagramMarks(laidDiagram(test, "participant A\nparticipant B\nA->>A: here\n"))
 	if len(itself)-len(across) != 1 {
 		test.Errorf("a message to itself takes %d rows and one across %d, want one more", len(itself), len(across))
 	}
@@ -35,7 +36,7 @@ func TestAnArrowEndsInItsHeadAtTheReceiver(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nparticipant B\n"+testCase.message+"\n")
-			arrowRow := DiagramMarks(diagram.Drawing)[boxMarkRows+1]
+			arrowRow := DiagramMarks(diagram)[boxMarkRows+1]
 			head, tail := arrowRow[diagram.Participants[testCase.receiver].Column], arrowRow[diagram.Participants[testCase.sender].Column]
 			if head.Glyph != testCase.head || head.Kind != MarkArrow || tail.Kind != MarkArrow {
 				test.Errorf("the arrow of %q holds %q at the receiver and %v at the sender, want its head %q and the arrow's kind at both",
@@ -70,7 +71,7 @@ func TestALabelStandsAtItsColumn(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nparticipant B\nA->>B: "+testCase.label+"\n")
-			labelRow, start := DiagramMarks(diagram.Drawing)[boxMarkRows], diagram.Messages[0].LabelColumn
+			labelRow, start := DiagramMarks(diagram)[boxMarkRows], diagram.Messages[0].LabelColumn
 			got := labelRow[start : start+len(testCase.want)]
 			if !slices.Equal(got, testCase.want) {
 				test.Errorf("the label %q stands as %+v, want %+v", testCase.label, got, testCase.want)
@@ -92,7 +93,7 @@ func TestALabelAtTheRightEdgeStaysWithinItsRow(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			diagram := laidDiagram(test, "participant A\nA->>A: "+testCase.label+"\n")
-			for index, row := range DiagramMarks(diagram.Drawing) {
+			for index, row := range DiagramMarks(diagram) {
 				var drawn strings.Builder
 				for _, mark := range row {
 					drawn.WriteString(mark.Glyph)
@@ -109,10 +110,40 @@ func TestALabelAtTheRightEdgeStaysWithinItsRow(test *testing.T) {
 // marks ours.
 func TestNewAndOursReachTheirMarks(test *testing.T) {
 	diagram := laidDiagram(test, "%% ours\nparticipant A\nparticipant B\n%% new\nA->>B: there\n")
-	rows := DiagramMarks(diagram.Drawing)
+	rows := DiagramMarks(diagram)
 	box := rows[0][diagram.Participants[0].Column]
 	label, arrow := rows[boxMarkRows][diagram.Messages[0].LabelColumn], rows[boxMarkRows+1][diagram.Participants[1].Column]
 	if !box.Ours || !label.New || !arrow.New {
 		test.Errorf("the box's top is ours: %t, the label new: %t, the arrow new: %t, want all three", box.Ours, label.New, arrow.New)
+	}
+}
+
+// A message takes a row for each line of its label, then its arrow's row.
+func TestAMessageTakesARowForEachLineOfItsLabelAndItsArrow(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: longLabel, New: false}},
+	}
+	whole := LayOut(drawing, spaciousRoom)
+	wrapped := LayOut(drawing, whole.Width-1)
+	lines := len(wrapped.Messages[0].Lines)
+	if lines < 2 || len(DiagramMarks(wrapped))-len(DiagramMarks(whole)) != lines-1 {
+		test.Errorf("the label takes %d lines and the drawing %d rows against %d unwrapped, want it %d rows more", lines, len(DiagramMarks(wrapped)), len(DiagramMarks(whole)), lines-1)
+	}
+}
+
+// A wrapped name makes every box as many rows tall as its lines, the names from the first row between the sides.
+func TestAWrappedNameTakesARowForEachLineBetweenTheBoxesSides(test *testing.T) {
+	drawing := document.Drawing{
+		Participants: []document.Participant{{ID: "G", Name: longName, Ours: false}, {ID: "B", Name: "Bank", Ours: false}},
+		Messages:     nil,
+	}
+	laid := LayOut(drawing, 30)
+	rows := DiagramMarks(laid)
+	bank := laid.Participants[1]
+	for rowIndex := 1; rowIndex <= laid.BoxRows; rowIndex++ {
+		if side := rows[rowIndex][leftEdge(bank)]; side.Glyph != look.BoxDown {
+			test.Errorf("the box of Bank holds %q at the left of its row %d, want its side %q", side.Glyph, rowIndex, look.BoxDown)
+		}
 	}
 }

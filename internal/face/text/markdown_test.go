@@ -273,19 +273,17 @@ const (
 func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T) {
 	diagram := document.Diagram{
 		Alt: "The agent asks the wrapper, which asks Mira.", Caption: "Asking",
-		// markdown writes no layout, so the diagram written lays out none
 		Drawing: document.Drawing{
 			Participants: []document.Participant{
-				{ID: "Wrapper", Name: "Our wrapper", Ours: true, Column: 0, Box: 0},
-				{ID: "Agent", Name: "Agent", Ours: false, Column: 0, Box: 0},
-				{ID: "Мира Ли", Name: "Мира Ли", Ours: false, Column: 0, Box: 0},
+				{ID: "Wrapper", Name: "Our wrapper", Ours: true},
+				{ID: "Agent", Name: "Agent", Ours: false},
+				{ID: "Мира Ли", Name: "Мира Ли", Ours: false},
 			},
 			Messages: []document.Message{
-				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, LabelColumn: 0},
-				{From: "Wrapper", To: "Wrapper", Label: "", New: true, LabelColumn: 0},
-				{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true, LabelColumn: 0},
+				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
+				{From: "Wrapper", To: "Wrapper", Label: "", New: true},
+				{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true},
 			},
-			Width: 0,
 		},
 		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
 	}
@@ -303,8 +301,8 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 	if !isDiagram {
 		test.Fatalf("the block written, %q, reads back as %#v, want a diagram", block, composed.Blocks)
 	}
-	if got := withoutLayout(read); !reflect.DeepEqual(got, diagram) {
-		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, got, diagram)
+	if !reflect.DeepEqual(read, diagram) {
+		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, read, diagram)
 	}
 }
 
@@ -346,11 +344,11 @@ func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
 
 // A comparison is written as a mermaid block for each variant, its title its caption, and the table after them.
 func TestAComparisonIsWrittenAsADiagramForEachVariantAndItsTable(test *testing.T) {
-	drawing := document.Drawing{Participants: []document.Participant{{ID: "A", Name: "A", Ours: false, Column: 0, Box: 0}}, Messages: nil, Width: 0}
+	drawing := document.Drawing{Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}}, Messages: nil}
 	table := document.Table{Header: document.Row{Cells: []document.Cell{cellOf(""), cellOf("One"), cellOf("Two")}}, Rows: []document.Row{{Cells: []document.Cell{cellOf("Cost"), cellOf("High"), cellOf("Low")}}}}
 	compare := document.Compare{
 		Alt: "Two ways.", Caption: "", Variants: []document.Variant{{Title: "One", Drawing: drawing}, {Title: "Two", Drawing: drawing}},
-		Table: table, Width: 0, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "compare"},
+		Table: table, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "compare"},
 	}
 	kinds := []ast.NodeKind{}
 	for child := parsedMarkdown(markdownOf(test, compare)).root.FirstChild(); child != nil; child = child.NextSibling() {
@@ -370,21 +368,6 @@ func TestAFoldedQuoteIsWrittenWhole(test *testing.T) {
 	if got, want := parsedMarkdown(markdownOf(test, quote)).words(), "Shown.\nFolded.\n"; !strings.HasSuffix(got, want) {
 		test.Errorf("the quote reads as %q, want it to end with %q", got, want)
 	}
-}
-
-// withoutLayout is a diagram with its cells taken away: the layout is compose's, which its own tests hold, and
-// markdown carries the rest.
-func withoutLayout(diagram document.Diagram) document.Diagram {
-	participants := slices.Clone(diagram.Participants)
-	for index := range participants {
-		participants[index].Column, participants[index].Box = 0, 0
-	}
-	messages := slices.Clone(diagram.Messages)
-	for index := range messages {
-		messages[index].LabelColumn = 0
-	}
-	diagram.Participants, diagram.Messages, diagram.Width = participants, messages, 0
-	return diagram
 }
 
 // A list in order is numbered from its start, one to an item.

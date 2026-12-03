@@ -41,6 +41,16 @@ gradient:
   from: accent
   to: text
   tones: 3
+page_colours:
+  - name: slip
+    about: the ground of a slip, the page's alone
+    light: "#ffffff"
+    dark: "#202020"
+  - name: slip_grey
+    about: what a slip says less of
+    light: "#757575"
+    dark: "#999999"
+    least_contrast: {ratio: 4.5, over: [slip]}
 page_blends:
   - name: glow
     about: the tint under the pointer
@@ -321,6 +331,29 @@ func TestAToneOfTheGradientWithAHueIsNeverPickedAsAGrey(test *testing.T) {
 func TestABlendOfThePageAloneIsNoColourOfATerminal(test *testing.T) {
 	if shade, isShaded := shadesOf(test, fixtureTokens)["glow"]; isShaded {
 		test.Errorf("the palette holds the page's blend glow: %+v", shade)
+	}
+}
+
+// A colour the page alone draws is a custom property of the page and no colour of a terminal's.
+func TestAColourOfThePageAloneIsNoColourOfATerminal(test *testing.T) {
+	const pageProperty = "--slip:"
+	read, err := readTokens([]byte(fixtureTokens))
+	if err != nil {
+		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
+	}
+	if written := string(stylesheet(read)); !strings.Contains(written, pageProperty) {
+		test.Errorf("the stylesheet = %q, want %q", written, pageProperty)
+	}
+	if shade, isShaded := shadesOf(test, fixtureTokens)["slip"]; isShaded {
+		test.Errorf("the palette holds the page's colour slip: %+v", shade)
+	}
+}
+
+// A colour the page alone draws is held to its least contrast as a terminal's is.
+func TestAColourOfThePageAloneUnderItsLeastContrastIsRefused(test *testing.T) {
+	written := strings.Replace(fixtureTokens, `light: "#757575"`, `light: "#aaaaaa"`, 1)
+	if _, err := readTokens([]byte(written)); !errors.Is(err, errUnderContrast) {
+		test.Errorf("readTokens(a page colour under its least contrast) = %v, want %v", err, errUnderContrast)
 	}
 }
 

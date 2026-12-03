@@ -65,6 +65,7 @@ type tokensFile struct {
 	Background   backgroundToken                `yaml:"background"`
 	Colours      []colourToken                  `yaml:"colours"`
 	Blends       []blendToken                   `yaml:"blends"`
+	PageColours  []pageColourToken              `yaml:"page_colours"`
 	Gradient     gradientToken                  `yaml:"gradient"`
 	IndexedApart []apartToken                   `yaml:"indexed_apart"`
 	PageBlends   []laidBlendToken               `yaml:"page_blends"`
@@ -226,29 +227,24 @@ func readTokens(data []byte) (tokens, error) {
 	if err != nil {
 		return tokens{}, err
 	}
-	if err := checkContrasts(contrastedOf(colours, mixes), background); err != nil {
+	pageColours, err := readEach(written.PageColours, named, func(token pageColourToken, named map[string]bool) (readPageColour, error) {
+		return readPageColourToken(token, known, named)
+	})
+	if err != nil {
+		return tokens{}, err
+	}
+	if err := checkContrasts(contrastedOf(colours, mixes, pageColours), background); err != nil {
 		return tokens{}, err
 	}
 	terminal, err := readTerminalColours(written, colours, named)
 	if err != nil {
 		return tokens{}, err
 	}
-	// the page lays a blend of its own ground too, a scrim, which no terminal draws
-	laidByThePage := maps.Clone(coloursByName)
-	laidByThePage[backgroundName] = background
-	pageBlends, err := readEach(written.PageBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
-		return readLaidBlendToken(token, laidByThePage, named)
-	})
+	pageBlends, printBlends, err := readLaidBlends(written, coloursByName, background, named)
 	if err != nil {
 		return tokens{}, err
 	}
-	printBlends, err := readEach(written.PrintBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
-		return readLaidBlendToken(token, coloursByName, named)
-	})
-	if err != nil {
-		return tokens{}, err
-	}
-	page, err := readPageTokens(written, mixes, pageBlends, named)
+	page, err := readPageTokens(written, pageColours, mixes, pageBlends, named)
 	if err != nil {
 		return tokens{}, err
 	}
@@ -256,6 +252,26 @@ func readTokens(data []byte) (tokens, error) {
 		background: background, backgroundAbout: written.Background.About, colours: colours, blends: terminal.blends,
 		gradient: gradient, apart: terminal.apart, page: page, printBlends: printBlends,
 	}, nil
+}
+
+// readLaidBlends reads the blends no terminal draws: the page's, which may lay the page's own ground too, as a scrim
+// does, and print's.
+func readLaidBlends(written tokensFile, colours colourValues, background themedValue[color.RGBA], named map[string]bool) ([]readLaidBlend, []readLaidBlend, error) {
+	laidByThePage := maps.Clone(colours)
+	laidByThePage[backgroundName] = background
+	pageBlends, err := readEach(written.PageBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
+		return readLaidBlendToken(token, laidByThePage, named)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	printBlends, err := readEach(written.PrintBlends, named, func(token laidBlendToken, named map[string]bool) (readLaidBlend, error) {
+		return readLaidBlendToken(token, colours, named)
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return pageBlends, printBlends, nil
 }
 
 // readGradientAndMixes reads the gradient, then the mixes, each of which may start from or go toward an end of the

@@ -126,7 +126,7 @@ other size: a control that seems to need one is the wrong control.
   for the corner crosses and for what lies over the page, a tooltip, a toast and a pick's window. A pane or a tile
   that leads nowhere is framed in `quiet` at half its strength (`quiet_half`).
 - An approval card keeps a neutral palette of its own, the `card_` colours, outside Catppuccin: white paper and dark
-  ink, greys, one green and one red; in the dark theme the paper is a tone lighter than the page (owner, 2026-12-03).
+  ink, greys, one green and one red; in the dark theme the paper is a tone darker than the page (owner, 2026-12-03).
 - `scrim` fades the page behind a dialog towards its own ground: Latte's and Macchiato's background at 85%.
 
 ## Type
@@ -152,6 +152,11 @@ other size: a control that seems to need one is the wrong control.
 | `title_text_mid` | `design/tokens.yaml` | `design/tokens.yaml` | a group's title on the blog's list below `wide` |
 | `reading` | `design/tokens.yaml` | `design/tokens.yaml` | an article's words, in `reading_face`, on a line of its own taller than a row |
 | `source` | `design/tokens.yaml` | `design/tokens.yaml` | a source beside an article's text, `caption`'s size on a line short enough to read as one note |
+| `card_text` | `design/tokens.yaml` | `design/tokens.yaml` | the words of an approval card, in `card_face`; its amount takes the weight of `card_strong` |
+| `card_strong` | `design/tokens.yaml` | `design/tokens.yaml` | the domain an approval card names, and the weight of its amount and its marks |
+| `card_mark` | `design/tokens.yaml` | `design/tokens.yaml` | an approval card's signature mark, its checkbox's line and its outcome's |
+| `card_note` | `design/tokens.yaml` | `design/tokens.yaml` | the note under an approval card's payee |
+| `card_button` | `design/tokens.yaml` | `design/tokens.yaml` | the words of an approval card's buttons and of its outcome |
 
 - The page's one `h1`, a tab's title among them, is block letters; a post's title is its page's `h1` in
   `title_text`, since a sentence in block letters would not fit; another page's `h2` is `heading`; every heading
@@ -443,7 +448,7 @@ hairline; numbers line up (`tabular-nums`). No stripes. A table in a post stands
 `quiet` does not (owner, 2026-12-03). A post's table may name its columns: it fills the text's
 column and wraps its cells, the naming row drawn as the table's first, in `strong`. On a phone it folds: each row's
 cells stand one under another, each under its column's name in `caption` `muted`, a cell left empty with no name
-over it, rows set apart by the `quiet` hairline, the naming row gone (owner, 2026-12-03). A table that names no
+over it, rows set apart by the same hairline, `edge` in a post, and no rule over the first row, the naming row gone (owner, 2026-12-03). A table that names no
 columns keeps each cell but the last to one line, so on a narrow screen it scrolls inside itself; on a phone it
 folds: each row's last cell stands under the others across its width, and its first cell may wrap, so it fits rather
 than scroll. Whatever scrolls inside itself, a table, a code block, shows a thin scrollbar.
@@ -660,10 +665,10 @@ A post's body, in the text's column.
 - A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
   site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
   `card_corner`, `card_width` wide at every width of the screen and never wider than the column, no phone variant;
-  its palette is the `card_` colours, white paper and dark ink, one green and one red, in the dark theme a tone
-  lighter than the page. The head: the domain `card_strong`, at its right the signature's mark, `card_mark`, ✓ in
+  its palette is the `card_` colours, white paper and dark ink, one green and one red, in the dark theme the paper a tone
+  darker than the page. The head: the domain `card_strong`, at its right the signature's mark, `card_mark`, ✓ in
   `card_ok` then its words, ✗ in `card_bad` then its words, or the words alone in `card_grey` where the domain signs
-  nothing. Under a hairline the rows: the item at the left and the amount `card_strong` at the right, the payee's
+  nothing. Under a hairline the rows: the item at the left and the amount at the right in `card_text` at the strong weight, the payee's
   label `card_grey` and never wrapping, the payee at the right with its note under it, `card_note` in `card_grey`;
   long words wrap inside themselves. Under a hairline the checkbox where the card has one, a drawn square, ticked
   filled with `card_ink` and a check in `card_paper`, its words `card_mark`. Under a last hairline the foot: the

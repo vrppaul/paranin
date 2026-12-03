@@ -21,9 +21,9 @@
 # index in a theme: of two that fall to one, the first keeps it and the next takes the nearest index no colour of its
 # group has.
 #
-# The page's blends, the mixes, the faces, the text styles, the lengths, the times and the layers after the colours are
-# the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom properties of
-# tokens.css and nothing of internal/look, but a length in cells or in a grid's whole shares marked `terminal`, which a
+# The page's own colours, its blends, the mixes, the faces, the text styles, the lengths, the times and the layers
+# after the colours are the page's alone, since a terminal has a face, a size and a grid of its own: each becomes custom
+# properties of tokens.css and nothing of internal/look, but a length in cells or in a grid's whole shares marked `terminal`, which a
 # terminal lays out by too, and internal/look carries as a number of cells or of shares. A share of the screen's height is in whole percent from its top, a
 # line a script and a terminal measure by and no stylesheet lays out by: it becomes a constant of internal/look and of
 # the page's script, and no custom property. A drawing's cell is a length in whole cells a drawing on the cell grid
@@ -243,53 +243,6 @@ colours:
     dark: red
     basic: 1
     least_contrast: {ratio: 4.5, over: [sunk]}
-  # The approval card's own palette, neutral: white paper, dark ink, one green and one red, in the dark theme a tone
-  # lighter than the page. A card is a figure of another system's making, not the page's (DESIGN.md, Article)
-  - name: card_paper
-    about: the ground of an approval card, and the check's colour inside a ticked box
-    light: "#ffffff"
-    dark: "#1c1c21"
-    basic: own
-  - name: card_ink
-    about: the words of an approval card
-    light: "#111113"
-    dark: "#f2f2f5"
-    basic: own
-  - name: card_grey
-    about: what an approval card's words say less of, its payee's label and note, its mark of no signature
-    light: "#6e6e76"
-    dark: "#9a9aa3"
-    basic: own
-  - name: card_line
-    about: the hairline between the parts of an approval card, and its own edge
-    light: "#e8e8ec"
-    dark: "#2c2c33"
-    basic: own
-  - name: card_border
-    about: the outline of an approval card's checkbox and of its declining button
-    light: "#d6d6dc"
-    dark: "#3a3a42"
-    basic: own
-  - name: card_ok
-    about: what an approval card says holds, a signature that matches and a payment let go
-    light: "#1f9d55"
-    dark: "#3ccf6a"
-    basic: own
-  - name: card_bad
-    about: what an approval card says does not hold, a signature that fails and a payment stopped
-    light: "#d13b3b"
-    dark: "#f26b6b"
-    basic: own
-  - name: card_primary
-    about: the ground of an approval card's confirming button
-    light: "#111113"
-    dark: "#f2f2f5"
-    basic: own
-  - name: card_on_primary
-    about: the words of an approval card's confirming button
-    light: "#ffffff"
-    dark: "#111113"
-    basic: own
 
 blends:
   - name: tint
@@ -325,6 +278,49 @@ indexed_apart:
   - about: what says something went wrong and the accent small text takes, two reds whose least contrasts would move
       both to one index in Latte, the red nearest each to the eye
     colours: [error, accent_text]
+
+# The colours only the page draws, as blends are: no terminal, no print and no Typst template takes them, so they have
+# no basic fallback. The approval card's own palette, neutral: white paper, dark ink, one green and one red, in the
+# dark theme a tone darker than the page. A card is a figure with a look of its own, not the page's (DESIGN.md, Article)
+page_colours:
+  - name: card_paper
+    about: the ground of an approval card, and the check's colour inside a ticked box
+    light: "#ffffff"
+    dark: "#1c1c21"
+  - name: card_ink
+    about: the words of an approval card
+    light: "#111113"
+    dark: "#f2f2f5"
+  - name: card_grey
+    about: what an approval card's words say less of, its payee's label and note, its mark of no signature
+    light: "#6e6e76"
+    dark: "#9a9aa3"
+    # small text, which WCAG asks to read at 4.5:1: the payee's label and note on the card's paper
+    least_contrast: {ratio: 4.5, over: [card_paper]}
+  - name: card_line
+    about: the hairline between the parts of an approval card, and its own edge
+    light: "#e8e8ec"
+    dark: "#2c2c33"
+  - name: card_border
+    about: the outline of an approval card's checkbox and of its declining button
+    light: "#d6d6dc"
+    dark: "#3a3a42"
+  - name: card_ok
+    about: what an approval card says holds, a signature that matches and a payment let go
+    light: "#1f9d55"
+    dark: "#3ccf6a"
+  - name: card_bad
+    about: what an approval card says does not hold, a signature that fails and a payment stopped
+    light: "#d13b3b"
+    dark: "#f26b6b"
+  - name: card_primary
+    about: the ground of an approval card's confirming button
+    light: "#111113"
+    dark: "#f2f2f5"
+  - name: card_on_primary
+    about: the words of an approval card's confirming button
+    light: "#ffffff"
+    dark: "#111113"
 
 page_blends:
   - name: tint_strong

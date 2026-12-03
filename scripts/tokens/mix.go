@@ -50,14 +50,17 @@ func readMixToken(token mixToken, colours colourValues, named map[string]bool) (
 	return readMix{name: token.Name, about: token.About, values: values, leastContrast: least}, nil
 }
 
-// contrastedOf returns the colours and mixes to check for contrast, each a ground for the others.
-func contrastedOf(colours []readColour, mixes []readMix) []contrasted {
-	all := make([]contrasted, 0, len(colours)+len(mixes))
+// contrastedOf returns the colours, mixes and page colours to check for contrast, each a ground for the others.
+func contrastedOf(colours []readColour, mixes []readMix, pageColours []readPageColour) []contrasted {
+	all := make([]contrasted, 0, len(colours)+len(mixes)+len(pageColours))
 	for _, colour := range colours {
 		all = append(all, contrasted{name: colour.name, values: colour.values, leastContrast: colour.leastContrast})
 	}
 	for _, mix := range mixes {
 		all = append(all, contrasted{name: mix.name, values: mix.values, leastContrast: mix.leastContrast})
+	}
+	for _, colour := range pageColours {
+		all = append(all, contrasted{name: colour.name, values: colour.values, leastContrast: colour.leastContrast})
 	}
 	return all
 }

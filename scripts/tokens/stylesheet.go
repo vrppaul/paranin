@@ -51,12 +51,7 @@ func stylesheet(read tokens) []byte {
 	writeColours(&builder, read)
 	builder.WriteString(ruleClosing)
 	builder.WriteString(pageOpening)
-	for _, mix := range read.page.mixes {
-		writeProperty(&builder, mix.name, mix.about, fmt.Sprintf(bothThemes, hexColour(mix.values.Light), hexColour(mix.values.Dark)))
-	}
-	for _, blend := range read.page.blends {
-		writeProperty(&builder, blend.name, blend.about, laidInBothThemes(blend.over, blend.strengths))
-	}
+	writePageColours(&builder, read.page)
 	for _, face := range read.page.faces {
 		writeProperty(&builder, face.name, face.about, familyList(face.families))
 	}
@@ -121,4 +116,17 @@ func laidColour(colour color.RGBA, strength float64) string {
 // page; it serves both a blend a terminal draws too and a page-only one.
 func laidInBothThemes(over themedValue[color.RGBA], strengths themedValue[float64]) string {
 	return fmt.Sprintf(bothThemes, laidColour(over.Light, strengths.Light), laidColour(over.Dark, strengths.Dark))
+}
+
+// writePageColours writes the colours only the page draws: its own colours, its mixes, then its blends.
+func writePageColours(builder *strings.Builder, page pageTokens) {
+	for _, colour := range page.colours {
+		writeProperty(builder, colour.name, colour.about, fmt.Sprintf(bothThemes, hexColour(colour.values.Light), hexColour(colour.values.Dark)))
+	}
+	for _, mix := range page.mixes {
+		writeProperty(builder, mix.name, mix.about, fmt.Sprintf(bothThemes, hexColour(mix.values.Light), hexColour(mix.values.Dark)))
+	}
+	for _, blend := range page.blends {
+		writeProperty(builder, blend.name, blend.about, laidInBothThemes(blend.over, blend.strengths))
+	}
 }

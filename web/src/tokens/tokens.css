@@ -55,6 +55,19 @@
   --code-inserted: light-dark(#0e7a00, #a6da95);
   /* a line a diff takes away */
   --code-deleted: light-dark(#d10d38, #ed8796);
+  /* a result worth seeing first, the accent laid over the page */
+  --tint: light-dark(#fe640b29, #f5a97f38);
+  /* the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off */
+  --quiet-half: light-dark(#ccd0da80, #363a4f80);
+  /* the start of the gradient of the author's name and of the titles in block letters */
+  --gradient-start: light-dark(#fe640b, #f5a97f);
+  /* the end of the gradient of the author's name and of the titles in block letters */
+  --gradient-end: light-dark(#8230e7, #c6a0f6);
+}
+
+/* What the page alone reads: the colours it mixes, its faces, its text styles, the lengths it lays out by, its times,
+ * the counts it lays side by side, and its layers */
+:root {
   /* the ground of an approval card, and the check's colour inside a ticked box */
   --card-paper: light-dark(#ffffff, #1c1c21);
   /* the words of an approval card */
@@ -73,19 +86,6 @@
   --card-primary: light-dark(#111113, #f2f2f5);
   /* the words of an approval card's confirming button */
   --card-on-primary: light-dark(#ffffff, #111113);
-  /* a result worth seeing first, the accent laid over the page */
-  --tint: light-dark(#fe640b29, #f5a97f38);
-  /* the frame of a pane that leads nowhere, the quiet rule at half its strength, so it reads as off */
-  --quiet-half: light-dark(#ccd0da80, #363a4f80);
-  /* the start of the gradient of the author's name and of the titles in block letters */
-  --gradient-start: light-dark(#fe640b, #f5a97f);
-  /* the end of the gradient of the author's name and of the titles in block letters */
-  --gradient-end: light-dark(#8230e7, #c6a0f6);
-}
-
-/* What the page alone reads: the colours it mixes, its faces, its text styles, the lengths it lays out by, its times,
- * the counts it lays side by side, and its layers */
-:root {
   /* the start of a title set in text, the gradient's start a fifth toward the text, so it reads apart from block letters */
   --title-soft-start: light-dark(#da601e, #ecb197);
   /* the end of a title set in text, the gradient's end a fifth toward the text */

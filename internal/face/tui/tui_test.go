@@ -996,8 +996,8 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 		},
 		{
 			name: "a post", shown: readPost, model: New(HoldingsOf(drawn), sessionOf("blog/1", commonWidth, tallHeight)),
-			// the alt texts of what the page draws, a card and a comparison; a quote's rest stands folded away as it opens
-			byForm: append(fixtures.DrawnAltTexts(readPost.Blocks), "And folds the rest away, until a second look."),
+			// a quote's rest stands folded away as it opens
+			byForm: []string{"And folds the rest away, until a second look."},
 		},
 	}
 	for _, testCase := range cases {

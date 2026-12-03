@@ -35,7 +35,11 @@ templ (writer PageWriter) card(shown document.Card) {
 			</div>
 			if shown.Tick != "" {
 				<p class="card-tick">
-					<span class={ "card-box", templ.KV("card-box-ticked", shown.Ticked) } aria-hidden="true"></span>
+					<span class={ "card-box", templ.KV("card-box-ticked", shown.Ticked) } aria-hidden="true">
+						if shown.Ticked {
+							{ look.DoneMark }
+						}
+					</span>
 					<span>{ shown.Tick }</span>
 				</p>
 			}

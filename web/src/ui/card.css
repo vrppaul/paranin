@@ -55,11 +55,12 @@
   white-space: nowrap;
 }
 
-/* a tick or a cross, bold, in the colour of what it says: a signature that holds or a payment let go, one that fails or
- * was stopped */
+/* a tick or a cross, bold, in the page's face, which draws them where the card's does not, in the colour of what it
+ * says: a signature that holds or a payment let go, one that fails or was stopped */
 .card-mark-ok,
 .card-mark-bad {
   margin-right: var(--nudge);
+  font-family: var(--face);
   font-weight: var(--type-card-strong-weight);
 }
 
@@ -147,14 +148,11 @@
 }
 
 .card-box-ticked {
+  font-family: var(--face);
   border-color: var(--card-ink);
   background: var(--card-ink);
   color: var(--card-paper);
   font-weight: var(--type-card-strong-weight);
-}
-
-.card-box-ticked::after {
-  content: "✓" / "";
 }
 
 /* the foot's buttons, in the author's order, each as wide as the others, one alone the card's whole width: declining

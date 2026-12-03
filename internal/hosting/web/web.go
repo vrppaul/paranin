@@ -765,7 +765,7 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	for _, older := range blog.Versions {
 		served.serveLater(laterPageOf(older.Document, writer, func() string { return pageWriter.Post(older.Document, older.Kind, nil) }))
 	}
-	bodies := html.NewFeedWriter(writer.site)
+	bodies := html.NewFeedWriter(writer.site, blog.Frame.Words)
 	for _, composedFeed := range blog.Feeds {
 		served.fixed[routes.FeedPath(composedFeed.Target)] = drawnOnceAs(routes.FeedType, feed.Atom(composedFeed, writer.site, bodies))
 	}

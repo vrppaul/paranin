@@ -82,6 +82,10 @@ pace: slow
 > …
 >
 > And folds the rest away, until a second look.
+>
+> …
+>
+> Mira Example, on reading slowly.
 
 ```card
 domain: notes.example.test

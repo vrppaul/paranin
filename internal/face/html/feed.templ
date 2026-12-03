@@ -72,6 +72,17 @@ templ feedCode(code string) {
 	<pre><code>{ code }</code></pre>
 }
 
+// feedCard is a post's card in a feed, which has no stylesheet to draw one by: the lines it is written as, as they are,
+// in preformatted text as code is, its caption under it where it has one.
+templ (writer FeedWriter) feedCard(shown document.Card) {
+	<figure>
+		<pre>{ writer.cardText(shown) }</pre>
+		if shown.Caption != "" {
+			<figcaption>{ shown.Caption }</figcaption>
+		}
+	</figure>
+}
+
 // feedList is a post's list in a feed, its items drawn, numbered from its start or not.
 templ feedList(ordered bool, start int, items []templ.Component) {
 	if ordered {
@@ -98,7 +109,7 @@ templ feedPause() {
 	<hr/>
 }
 
-// feedStandIn is a post's widget, diagram or card in a feed, which runs no island and draws no diagram: its alt text
+// feedStandIn is a post's widget or diagram in a feed, which runs no island and draws no diagram: its alt text
 // as a link to the post's page at it, by its whole address, what it holds, its caption under it where it has one, as
 // a picture's.
 templ (writer FeedWriter) feedStandIn(live document.Anchor, alt, caption string) {

@@ -462,7 +462,7 @@ func (writing *article) quote(quote document.Quote, column int) []line {
 	if len(quote.Folded) > 0 {
 		inner = append(inner, inside.foldedQuote(quote)...)
 	}
-	inner = append(inner, inside.blocks(quote.Tail, 0)...)
+	inner = stacked(inner, inside.blocks(quote.Tail, 0))
 	lines := []line{}
 	for _, shown := range inner {
 		lines = append(lines, slices.Concat(bar, shown))

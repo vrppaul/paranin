@@ -86,6 +86,34 @@ func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
 	}
 }
 
+// What a quote shows again after its fold, its attribution, stands on the screen shut and open, and open it stands on
+// a row after the part that stood folded.
+func TestAQuotesTailStandsAfterItsFoldShutAndOpen(test *testing.T) {
+	const (
+		shown  = "What a reader sees first."
+		folded = "What waits behind the fold."
+		tail   = "Who said it."
+	)
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: textOf(shown)}},
+		Folded: []document.Block{document.Paragraph{Spans: textOf(folded)}},
+		Tail:   []document.Block{document.Paragraph{Spans: textOf(tail)}},
+		Fold:   "fold",
+	}
+	atRest := handPost(test, commonWidth, tallHeight, quote)
+	opened := pressed(test, atRest, "enter")
+	if read := readRows(aboveTheFooter(screenOf(test, atRest))); !strings.Contains(read, tail) {
+		test.Errorf("the shut quote's post =\n%s\nwant %q on it", read, tail)
+	}
+	screen := screenOf(test, opened)
+	if read := readRows(aboveTheFooter(screen)); !strings.Contains(read, tail) || !strings.Contains(read, folded) {
+		test.Fatalf("the open quote's post =\n%s\nwant %q and %q on it", read, folded, tail)
+	}
+	if foldedRow, tailRow := cellOf(test, screen, folded).row, cellOf(test, screen, tail).row; tailRow <= foldedRow {
+		test.Errorf("the tail stands on row %d, the folded part on row %d: want the tail after it", tailRow, foldedRow)
+	}
+}
+
 // Enter on a post whose fold is out of sight changes nothing: it opens no fold the reader cannot see.
 func TestEnterOpensNoFoldOutOfSight(test *testing.T) {
 	quote := document.Quote{

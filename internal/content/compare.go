@@ -52,10 +52,9 @@ func (node *CompareNode) Dump(source []byte, level int) {
 // The language a comparison's fenced block names, how a fault names a variant, and how many variants a comparison
 // holds, two: one compares with nothing, and the page draws two columns
 const (
-	compareLanguage = "compare"
-	variantWord     = "variant"
-	fewestVariants  = 2
-	mostVariants    = 2
+	compareLanguage  = "compare"
+	variantWord      = "variant"
+	comparedVariants = 2
 )
 
 // The keys of a comparison's body, and of each variant
@@ -124,10 +123,8 @@ func (reading *blockReading) variants(mapping *yaml.Node) []Variant {
 	case list.Kind != yaml.SequenceNode:
 		reading.faults.add(list.Line, FaultMisshapen, blockListProblem, reading.block, variantsKey)
 		return variants
-	case len(list.Content) > mostVariants:
-		reading.faults.add(list.Line, FaultMisshapen, manyVariantsProblem, reading.block, mostVariants)
-	case len(list.Content) < fewestVariants:
-		reading.faults.add(list.Line, FaultMisshapen, fewVariantsProblem, reading.block, fewestVariants)
+	case len(list.Content) != comparedVariants:
+		reading.faults.add(list.Line, FaultMisshapen, variantCountProblem, reading.block, comparedVariants)
 	}
 	for _, item := range list.Content {
 		variants = append(variants, reading.variant(item))

@@ -77,6 +77,8 @@ func (checked *bodyInspection) inspectFold(fold *FoldNode) {
 	switch {
 	case folds == 0 && !hasBlockToward(fold, ast.Node.PreviousSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldFirstProblem)
+	case folds > 0 && !hasBlockToward(fold, ast.Node.NextSibling):
+		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldClosingLastProblem)
 	case !hasBlockToward(fold, ast.Node.NextSibling):
 		checked.inspection.addAtLine(line, FaultMisplacedBlock, foldLastProblem)
 	case folds >= mostFolds:

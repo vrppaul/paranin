@@ -1,10 +1,15 @@
 package html
 
 import (
+	"strings"
+
 	"github.com/a-h/templ"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/look"
 	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/words"
 )
 
 // FeedWriter writes a post's body as a feed reader shows it, inside a feed (docs/WEB.md, "What each format holds"):
@@ -15,11 +20,13 @@ import (
 // stylesheet shows one of.
 type FeedWriter struct {
 	spanWriter
+	siteWords words.Words
 }
 
-// NewFeedWriter writes the bodies of a site's posts, at the whole addresses the site writes.
-func NewFeedWriter(site routes.Site) FeedWriter {
-	return FeedWriter{spanWriter: spanWriter{addressOf: site.Address}}
+// NewFeedWriter writes the bodies of a site's posts, at the whole addresses the site writes, in the words of their
+// language, which a card's lines are written in.
+func NewFeedWriter(site routes.Site, siteWords words.Words) FeedWriter {
+	return FeedWriter{spanWriter: spanWriter{addressOf: site.Address}, siteWords: siteWords}
 }
 
 // Body is a post's body as a feed holds it: its blocks, then every note its lines cite.
@@ -68,8 +75,7 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 	case document.Diagram:
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Card:
-		// a feed draws no card, which its entry's page does: the alt text stands in
-		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+		return writer.feedCard(typed)
 	case document.Compare:
 		// a feed draws a comparison's table, and its diagrams never: its entry's page draws them
 		return writer.feedCompare(typed)
@@ -79,4 +85,13 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		// a post's body holds none of the résumé's blocks, a project's, the index's or the list's
 	}
 	return templ.NopComponent
+}
+
+// cardLineBreak parts the lines a card is written as in a feed's block of preformatted text.
+const cardLineBreak = "\n"
+
+// cardText is a card as a feed shows it: the lines compose writes it as, as wide as a card takes in a terminal, each
+// on a line of its own.
+func (writer FeedWriter) cardText(card document.Card) string {
+	return strings.Join(compose.CardLines(card, writer.siteWords, look.Card), cardLineBreak)
 }

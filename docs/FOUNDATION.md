@@ -502,9 +502,10 @@ content/posts/2026-11-page-cache/
    writes it; the card's foot is one of the two, or nothing where it
    writes neither; `alt`, which the markdown face writes back and no face
    draws, since every face draws the card's words, a feed's as plain lines
-   `compose` writes, as the manual's are (not approved); and `caption`. `domain`, `signature`, `payee` and `alt` are
-   required (not approved); every value but the lists and the outcome is
-   one line of words. The load refuses a body that is no one mapping, a key
+   `compose` writes, as the manual's are (not approved); and `caption`.
+   `domain`, `signature`, `payee` and `alt` are required (not approved);
+   every value but the lists and the outcome is one line of words. The
+   load refuses a body that is no one mapping, a key
    no card takes, a value of another shape than its key's, a required key
    missing, a choice outside its choices, an action twice, `ticked` with no
    `tick`, `outcome` beside `actions`, an empty `actions`, and a card

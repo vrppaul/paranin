@@ -48,10 +48,13 @@ const (
 // with the text the reader set: to a thousandth, under a fiftieth of a pixel at the small text's size
 const precisionInEms = 1000
 
+// The sides of the ground a drawing stands on, left and right, each padded by the stylesheet (article.css), a diagram's
+// and a comparison's panel's alike
+const groundSides = 2
+
 // diagramRoom is the cells a diagram's drawing has on the page: the article's column in cells of the small text, less
-// the padding of the ground it stands on, which the stylesheet gives each side (article.css), a diagram's and a
-// comparison's panel's alike
-const diagramRoom = look.ColumnInSmallCells - 2*look.Cell2
+// the padding of both sides of the ground it stands on
+const diagramRoom = look.ColumnInSmallCells - groundSides*look.Cell2
 
 // variantRoomOf is the cells each of a comparison's variants has on the page, standing side by side: the room of a
 // drawing less the panel's column gap between each two, shared among them.

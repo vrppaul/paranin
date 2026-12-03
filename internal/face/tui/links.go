@@ -9,7 +9,7 @@ import (
 )
 
 // linkAction is what a link a key goes to does on Enter: open a page of the site, open or shut a role's description
-// under its fold, or open the form, as the primary button does. A run of no link does nothing, nil.
+// or a quote's rest under its fold, or open the form, as the primary button does. A run of no link does nothing, nil.
 //
 //sumtype:decl
 type linkAction interface {
@@ -21,9 +21,10 @@ type openingPage struct {
 	page document.Page
 }
 
-// togglingFold opens a role's description where it stands folded, and folds it where it stands open.
+// togglingFold opens a fold, a role's description or a quote's rest, where it stands folded, and folds it where it
+// stands open.
 type togglingFold struct {
-	role roleKey
+	fold foldKey
 }
 
 // openingForm opens the form a reader writes to the author in.
@@ -465,20 +466,42 @@ func (screen screen) scrollShowing(place int, link laidLink) int {
 }
 
 // following is the screen as Enter leaves it, and what the link the keys stand on does, for the root to do: on a tab
-// with links, that link brought in sight where it is out of it, and what it does once it is; nothing on another tab.
+// with links, that link brought in sight where it is out of it, and what it does once it is; on a tab the keys scroll,
+// the first fold whose line shows, none where none does.
 func (screen screen) following() (screen, linkAction) {
 	pointed := screen.pointedLink(screen.chosen)
 	switch {
 	case !screen.walksLinks():
-		return screen, nil
+		return screen, screen.foldInSight()
 	case !screen.inSight(screen.chosen, pointed):
 		return screen.broughtInSight(), nil
 	}
 	return screen, pointed.action
 }
 
+// foldInSight is what the first fold of the chosen tab whose line shows does, nothing where none shows.
+func (screen screen) foldInSight() linkAction {
+	for _, fold := range screen.laid[screen.chosen].folds {
+		if screen.inSight(screen.chosen, fold) {
+			return fold.action
+		}
+	}
+	return nil
+}
+
+// foldAt is what the fold of the chosen tab a spot lies on does, nothing where it lies on none.
+func (screen screen) foldAt(at spot) linkAction {
+	folds := screen.laid[screen.chosen].folds
+	found := slices.IndexFunc(folds, func(fold laidLink) bool { return fold.holds(at) })
+	if found < 0 {
+		return nil
+	}
+	return folds[found].action
+}
+
 // clickedOn is the screen after a click on a row and a column of the screen, and what Enter on the link there does:
-// on a tab with links, the link there stood on, as j and k stand on it, and followed; nothing anywhere else.
+// on a tab with links, the link there stood on, as j and k stand on it, and followed; on a tab the keys scroll, a
+// fold's line there opened or shut; nothing anywhere else.
 func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction) {
 	row := screenRow - screen.frame.pageTop()
 	if row < 0 || row >= screen.frame.rows {
@@ -487,7 +510,7 @@ func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction)
 	at := spot{line: screen.chosenScroll() + row, column: screenColumn - screen.frame.left}
 	found := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.holds(at) })
 	if found < 0 {
-		return screen, nil
+		return screen, screen.foldAt(at)
 	}
 	if found != screen.linkStoodOn(screen.chosen) {
 		screen = screen.choseLink(found)
@@ -508,7 +531,7 @@ func (model Model) followed(action linkAction) Model {
 	case openingPage:
 		return model.showing(action.page)
 	case togglingFold:
-		return model.toggled(action.role)
+		return model.toggled(action.fold)
 	case openingForm:
 		return model.formOpened()
 	}

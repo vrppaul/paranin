@@ -233,11 +233,11 @@ func (model Model) modeSettled() Model {
 	return model
 }
 
-// toggled is the model with a role's description on the chosen tab opened where it stood folded and folded where it
-// stood open.
-func (model Model) toggled(role roleKey) Model {
+// toggled is the model with a fold on the chosen tab, a role's description or a quote's rest, opened where it stood
+// folded and folded where it stood open.
+func (model Model) toggled(fold foldKey) Model {
 	page := model.screen.chosenTab().page
-	model.reading = model.reading.withUnfolded(page, model.reading.unfolded[page].toggled(role))
+	model.reading = model.reading.withUnfolded(page, model.reading.unfolded[page].toggled(fold))
 	return model.withScreen(model.screen.withChosenRelaid(model.screenInputs()))
 }
 

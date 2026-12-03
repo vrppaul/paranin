@@ -186,7 +186,12 @@ func (layout layout) foldLine(role document.Entry) []line {
 	if layout.unfolded[key] {
 		mark, words = look.FoldOpenMark, layout.siteFrame.Words.Hide
 	}
-	toggle := togglingFold{role: key}
+	return layout.toggleLine(togglingFold{fold: key}, mark, words)
+}
+
+// toggleLine is the line a fold opens or shuts by: its mark, then its words, bold, one link that does what the toggle
+// says, going on under itself in from the words.
+func (layout layout) toggleLine(toggle togglingFold, mark, words string) []line {
 	lead := line{gapRun(0), linkRun(mark, kindFoldMark, toggle), linkRun(strings.Repeat(space, bulletHang-textWidth(mark)), kindText, toggle)}
 	return layout.continued(lead, layout.formWords([]document.Span{document.Text{Text: words}}, linkRun("", kindStrong, toggle)), bulletHang)
 }
@@ -206,8 +211,14 @@ func (layout layout) description(role document.Entry) []line {
 	return lines
 }
 
-// roleKey is a role by what it is, its company and the month it started, which its fold is known by across layouts
-// and the session.
+// foldKey is a fold by what it is, which it is known by across layouts and the session: a role's, or a quote's.
+//
+//sumtype:decl
+type foldKey interface {
+	foldKey()
+}
+
+// roleKey is a role by what it is, its company and the month it started.
 type roleKey struct {
 	company string
 	start   document.KnownMonth
@@ -218,21 +229,30 @@ func roleKeyOf(role document.Entry) roleKey {
 	return roleKey{company: document.PlainText(role.Title), start: role.Period.Start}
 }
 
-// roleSet is roles whose description the reader opened on a page; a role it holds none of stands folded.
-type roleSet map[roleKey]bool
+// quoteKey is a quote that folds by its place: how many quotes that fold stand before it in its post, counting from
+// one.
+type quoteKey struct {
+	place int
+}
 
-// toggled is the set with a role opened where it stood folded and folded where it stood open, the set it was left as
+func (roleKey) foldKey()  {}
+func (quoteKey) foldKey() {}
+
+// foldSet is the folds the reader opened on a page; a fold it holds none of stands folded.
+type foldSet map[foldKey]bool
+
+// toggled is the set with a fold opened where it stood folded and folded where it stood open, the set it was left as
 // it is.
-func (roles roleSet) toggled(role roleKey) roleSet {
-	toggled := maps.Clone(roles)
+func (folds foldSet) toggled(fold foldKey) foldSet {
+	toggled := maps.Clone(folds)
 	if toggled == nil {
-		toggled = roleSet{}
+		toggled = foldSet{}
 	}
-	if toggled[role] {
-		delete(toggled, role)
+	if toggled[fold] {
+		delete(toggled, fold)
 		return toggled
 	}
-	toggled[role] = true
+	toggled[fold] = true
 	return toggled
 }
 

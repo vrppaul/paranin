@@ -66,6 +66,9 @@ type laidTab struct {
 	outline laidOutline
 	// margin are the marks the lines hang in the page's margin, the experience's career's bar
 	margin []marginMark
+	// folds are the lines that open or shut a fold on a tab the keys scroll, a post's: Enter on one in sight, or a
+	// click, does what the line says, as the keys that walk links do on a tab with links
+	folds []laidLink
 }
 
 // overLines are the spans of a tab's lines what stays in sight may stand over: each group's of the blog's list, and
@@ -184,8 +187,8 @@ type layout struct {
 	pageRows int
 	// today is the day a role still held runs to on the career's line
 	today time.Time
-	// unfolded are the roles whose description the reader opened on the page laid out
-	unfolded roleSet
+	// unfolded are the roles whose description and the quotes whose rest the reader opened on the page laid out
+	unfolded foldSet
 }
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then
@@ -216,7 +219,7 @@ func (layout layout) tab(shown tab) laidTab {
 // linesAlone is a tab laid out in lines, with no link, no group of the blog's list, no named section and no mark in
 // the margin.
 func linesAlone(lines []line) laidTab {
-	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil}
+	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil, folds: nil}
 }
 
 // stacked is lines above others, a blank row between the two where both hold lines.

@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -51,6 +52,38 @@ func TestACardIsDrawnAsLines(test *testing.T) {
 				if strings.Contains(read, unwanted) {
 					test.Errorf("the post =\n%s\nwant no %q on it", read, unwanted)
 				}
+			}
+		})
+	}
+}
+
+// A quote folded at its ellipsis shows what stands before the fold: Enter on the fold's line shows what stood folded,
+// and Enter again folds it away.
+func TestAQuotesFoldOpensAndShutsItsRest(test *testing.T) {
+	const (
+		shown  = "What a reader sees first."
+		folded = "What waits behind the fold."
+	)
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: textOf(shown)}},
+		Folded: []document.Block{document.Paragraph{Spans: textOf(folded)}},
+	}
+	atRest := handPost(test, commonWidth, tallHeight, quote)
+	cases := []struct {
+		name  string
+		shown Model
+		holds string
+		lacks []string
+	}{
+		{name: "at rest", shown: atRest, holds: shown, lacks: []string{folded}},
+		{name: "Enter opens it", shown: pressed(test, atRest, "enter"), holds: folded, lacks: nil},
+		{name: "Enter again folds it away", shown: pressed(test, atRest, "enter", "enter"), holds: shown, lacks: []string{folded}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			read := readRows(aboveTheFooter(screenOf(test, testCase.shown)))
+			if !strings.Contains(read, testCase.holds) || slices.ContainsFunc(testCase.lacks, func(unwanted string) bool { return strings.Contains(read, unwanted) }) {
+				test.Errorf("the post =\n%s\nwant %q on it and none of %q", read, testCase.holds, testCase.lacks)
 			}
 		})
 	}

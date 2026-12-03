@@ -109,7 +109,7 @@ type screenInputs struct {
 	site     routes.Site
 	frames   map[string]compose.Frame
 	today    time.Time
-	unfolded map[document.Page]roleSet
+	unfolded map[document.Page]foldSet
 	widest   int
 	sessions []compose.Session
 	// switchable is whether the session not shown holds a page the key that switches the session could show
@@ -211,11 +211,13 @@ func (screen screen) placeOf(wanted tab) int {
 	})
 }
 
-// withChosenRelaid is the screen with the chosen tab laid out and painted anew, as a role's fold opened or shut
-// leaves it, the keys on the link they stood on, held as a link a key stood on.
+// withChosenRelaid is the screen with the chosen tab laid out and painted anew, as a fold opened or shut leaves it, on
+// a tab with links the keys on the link they stood on, held as a link a key stood on.
 func (screen screen) withChosenRelaid(given screenInputs) screen {
 	position := screen.positions[screen.chosen]
-	position.link = chosenLinkOf(screen.laid[screen.chosen].links, position.linkPlace)
+	if screen.walksLinks() {
+		position.link = chosenLinkOf(screen.laid[screen.chosen].links, position.linkPlace)
+	}
 	screen = screen.withTabLaidOut(screen.chosen, given).withPosition(screen.chosen, position)
 	screen = screen.withLinksPlaced().clamped()
 	drawn := screen.drawn.tabs[screen.chosen]

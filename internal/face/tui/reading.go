@@ -21,9 +21,9 @@ type reading struct {
 	// left is where the reader stood in each page not shown, as they left it: put back as a page leaves the screen and
 	// taken out as it comes back, so the screen alone says where they stand in a page shown
 	left map[document.Page]readerPlace
-	// unfolded are the roles whose description the reader opened, by the page they stand on, kept till the session
-	// ends
-	unfolded map[document.Page]roleSet
+	// unfolded are the roles whose description and the quotes whose rest the reader opened, by the page they stand on,
+	// kept till the session ends
+	unfolded map[document.Page]foldSet
 	// viewing is the view each tab shows, by the page of the tab alone, a tab it names none of shown whole
 	viewing map[document.Page]document.Page
 }
@@ -63,7 +63,7 @@ func openingReading(today time.Time) reading {
 		blog:     blogSession{list: document.PageOf(document.PageBlog), post: document.PageOf(document.PageNone), atPost: false},
 		inBlog:   false,
 		left:     map[document.Page]readerPlace{},
-		unfolded: map[document.Page]roleSet{},
+		unfolded: map[document.Page]foldSet{},
 		viewing:  map[document.Page]document.Page{},
 	}
 }
@@ -106,10 +106,10 @@ func (reading reading) withoutLeft(page document.Page) reading {
 	return reading
 }
 
-// withUnfolded is the reading with the roles whose description the reader opened on a page.
-func (reading reading) withUnfolded(page document.Page, roles roleSet) reading {
+// withUnfolded is the reading with the folds the reader opened on a page.
+func (reading reading) withUnfolded(page document.Page, folds foldSet) reading {
 	reading.unfolded = maps.Clone(reading.unfolded)
-	reading.unfolded[page] = roles
+	reading.unfolded[page] = folds
 	return reading
 }
 

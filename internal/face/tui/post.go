@@ -133,7 +133,7 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
 	head := slices.Concat(headed.postHead(post.Head, kind, shape), make([]line, partRows))
-	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
+	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil, foldedQuotes: new(int)}
 	if shape.sourcesBeside() {
 		body.drawingRoom += sourcesGap + look.Aside
 	}
@@ -152,13 +152,25 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 	footed.width = width - shape.articleStart()
 	lines = slices.Concat(lines, make([]line, partRows), shiftedLines(footed.panes(kind.Place, shape.sourcesBeside()), shape.articleStart()))
 	shift := (layout.width - width) / sides
-	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil}
+	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil, folds: nil}
+	laid.folds = foldLinks(laid.lines)
 	if shape == outlinedPost {
 		outlined := layout
 		outlined.width = marginHang + look.Rail
 		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(post.Blocks, body.headings, len(head), bodyEnd)
 	}
 	return laid
+}
+
+// foldLinks are the lines among lines that open or shut a fold, in reading order.
+func foldLinks(lines []line) []laidLink {
+	folds := []laidLink{}
+	for _, link := range wordLinks(lines) {
+		if _, isFold := link.action.(togglingFold); isFold {
+			folds = append(folds, link)
+		}
+	}
+	return folds
 }
 
 // shiftedLines are lines standing a number of columns further in.
@@ -272,6 +284,9 @@ type article struct {
 	// reaching are the rows of the drawings laid out so far that reach past the text's column, which no source stands
 	// beside
 	reaching []rowSpan
+	// foldedQuotes is how many quotes that fold the layout has met so far, which names each by its place; one count
+	// for the whole post, shared by the articles a list's item and a quote lay out inside it
+	foldedQuotes *int
 }
 
 // rowSpan is a run of a post's lines: the line it starts at, and how many it takes.
@@ -418,7 +433,7 @@ func (writing *article) list(list document.List, column int) []line {
 // a picture's alt text, a code frame's top, a quote's or a table's first line, or a list's first mark; the lines after
 // it standing in at the column; the mark alone where it holds no block.
 func (writing *article) item(item document.Item, lead line, column int) []line {
-	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column, reaching: nil}
+	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column, reaching: nil, foldedQuotes: writing.foldedQuotes}
 	inside.layout.width = writing.layout.width - column
 	laid := []line{}
 	for _, block := range item.Blocks {
@@ -434,16 +449,38 @@ func (writing *article) item(item document.Item, lead line, column int) []line {
 	return lines
 }
 
-// quote lays out a quote from a column: its blocks, none numbered, each line after a bar as the page draws it.
+// quote lays out a quote from a column: its blocks, none numbered, each line after a bar as the page draws it; where it
+// folds, the blocks before the fold, then the line that opens the rest, which stands under it while the reader holds
+// it open (DESIGN.md, The TUI).
 func (writing *article) quote(quote document.Quote, column int) []line {
-	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column - quoteRoom, reaching: nil}
+	inside := article{layout: writing.layout, paragraphs: 0, headings: nil, drawingRoom: writing.layout.width - column - quoteRoom, reaching: nil, foldedQuotes: writing.foldedQuotes}
 	inside.layout.width = writing.layout.width - column - quoteRoom
 	bar := line{gapRun(column), plainRun(quoteBar, kindQuoteBar), gapRun(quoteRoom - textWidth(quoteBar))}
+	inner := inside.blocks(quote.Blocks, 0)
+	if len(quote.Folded) > 0 {
+		inner = append(inner, inside.foldedQuote(quote.Folded)...)
+	}
 	lines := []line{}
-	for _, shown := range inside.blocks(slices.Concat(quote.Blocks, quote.Folded), 0) {
+	for _, shown := range inner {
 		lines = append(lines, slices.Concat(bar, shown))
 	}
 	return lines
+}
+
+// foldedQuote lays out what a quote holds after its fold: the line that opens it, and under that line, while the
+// reader holds it open, its blocks.
+func (writing *article) foldedQuote(folded []document.Block) []line {
+	*writing.foldedQuotes++
+	key := quoteKey{place: *writing.foldedQuotes}
+	mark, open := look.QuoteShutMark, writing.layout.unfolded[key]
+	if open {
+		mark = look.QuoteOpenMark
+	}
+	fold := writing.layout.toggleLine(togglingFold{fold: key}, mark, writing.layout.siteFrame.Words.QuoteWhole)
+	if !open {
+		return fold
+	}
+	return stacked(fold, writing.blocks(folded, 0))
 }
 
 // pause lays out a pause (DESIGN.md, Article): three stars faint in the middle of the text's column, a row of air more

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/yuin/goldmark/ast"
+	extensionast "github.com/yuin/goldmark/extension/ast"
 
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
@@ -302,6 +303,73 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 	}
 	if got := withoutLayout(read); !reflect.DeepEqual(got, diagram) {
 		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, got, diagram)
+	}
+}
+
+// A card is written as the YAML of a card block that the post's format reads back as the same card, whatever marks its
+// words hold.
+func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
+	page := document.PostPage(writtenBackSlug)
+	card := document.Card{
+		Domain: "shop.example", Signature: document.SignatureFailed, Item: "Shoes: a pair", Amount: "0.50 USD", Payee: "Shop Ltd",
+		Note: "new, never paid before", Tick: "Remember this payee", Ticked: true, Foot: nil, Alt: "A card asking for a payment.",
+		Caption: "Asking", Live: document.Anchor{Page: page, Name: "asking"},
+	}
+	withActions, withOutcome := card, card
+	withActions.Foot = document.CardActions{List: []document.CardAction{document.ActionDecline, document.ActionConfirm}}
+	withOutcome.Foot = document.CardOutcome{Kind: document.OutcomeConfirmed, At: "12:04"}
+	cases := []struct {
+		name string
+		card document.Card
+	}{{name: "no foot", card: card}, {name: "its actions", card: withActions}, {name: "its outcome", card: withOutcome}}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			written := testCase.card
+			tree := parsedMarkdown(markdownOf(test, written))
+			fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
+			if !isFenced {
+				test.Fatalf("the card reads as a %v, want a fenced block", tree.root.LastChild().Kind())
+			}
+			block := "```" + string(fenced.Language(tree.source)) + "\n" + string(fenced.Lines().Value(tree.source)) + "```\n"
+			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+			fixtures.WriteIn(test, folder, writtenBackFile, writtenBackPost+block)
+			site := compose.SiteOf(compose.Prepare(fixtures.LoadedFrom(test, folder)), compose.Audience{At: fixturesite.Day(), Drafts: false})
+			composed := fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), page)
+			if !reflect.DeepEqual(composed.Blocks, []document.Block{written}) {
+				test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, composed.Blocks, written)
+			}
+		})
+	}
+}
+
+// A comparison is written as a mermaid block for each variant, its title its caption, and the table after them.
+func TestAComparisonIsWrittenAsADiagramForEachVariantAndItsTable(test *testing.T) {
+	diagram := document.Diagram{
+		Alt: "Asking.", Caption: "", Participants: []document.Participant{{ID: "A", Name: "A", Ours: false, Column: 0, Box: 0}},
+		Messages: nil, Width: 0, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: ""},
+	}
+	table := document.Table{Header: document.Row{Cells: []document.Cell{cellOf(""), cellOf("One"), cellOf("Two")}}, Rows: []document.Row{{Cells: []document.Cell{cellOf("Cost"), cellOf("High"), cellOf("Low")}}}}
+	compare := document.Compare{
+		Alt: "Two ways.", Caption: "", Variants: []document.Variant{{Title: "One", Diagram: diagram}, {Title: "Two", Diagram: diagram}},
+		Table: table, Width: 0, Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "compare"},
+	}
+	kinds := []ast.NodeKind{}
+	for child := parsedMarkdown(markdownOf(test, compare)).root.FirstChild(); child != nil; child = child.NextSibling() {
+		kinds = append(kinds, child.Kind())
+	}
+	if got := kinds[len(kinds)-3:]; !slices.Equal(got, []ast.NodeKind{ast.KindFencedCodeBlock, ast.KindFencedCodeBlock, extensionast.KindTable}) {
+		test.Errorf("the comparison written ends in the blocks %v, want a mermaid block for each variant, then the table", got)
+	}
+}
+
+// A quote with a fold is written whole, the blocks after the fold with the rest.
+func TestAFoldedQuoteIsWrittenWhole(test *testing.T) {
+	quote := document.Quote{
+		Blocks: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "Shown."}}}},
+		Folded: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "Folded."}}}},
+	}
+	if got, want := parsedMarkdown(markdownOf(test, quote)).words(), "Shown.\nFolded.\n"; !strings.HasSuffix(got, want) {
+		test.Errorf("the quote reads as %q, want it to end with %q", got, want)
 	}
 }
 

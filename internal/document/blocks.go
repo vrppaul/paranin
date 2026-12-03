@@ -127,9 +127,12 @@ type Item struct {
 	Blocks []Block
 }
 
-// Quote is blocks a post quotes from someone else.
+// Quote is blocks a post quotes from someone else. Where the quote folds, Blocks are what stands before the fold, which
+// a face shows, and Folded what stands after it, which a face that can folds until the reader opens it, and one that
+// cannot shows whole, after Blocks; Folded is none where the quote has no fold.
 type Quote struct {
 	Blocks []Block
+	Folded []Block
 }
 
 // Pause is a turn a post takes inside a part, which no heading names: a thematic break.
@@ -200,6 +203,108 @@ type Message struct {
 	New bool
 	// LabelColumn is the cell its label starts at on the diagram's grid
 	LabelColumn int
+}
+
+// Card is the approval card a human sees before an agent's payment, a post shows as a block of its own: who asks and
+// the state of the domain's signature, what the payment is for, its amount and its payee, a checkbox, what the card
+// shows at its foot, and its alt text, which stands for it wherever it is not drawn.
+type Card struct {
+	// Domain is who asks for the payment
+	Domain    string
+	Signature SignatureState
+	// Item is what the payment is for; none where the card names none
+	Item string
+	// Amount is written as the author writes it; none where the card shows none
+	Amount string
+	Payee  string
+	// Note stands under the payee; none where the card has none
+	Note string
+	// Tick is a checkbox's words, none where the card has no checkbox, and Ticked whether it is ticked
+	Tick   string
+	Ticked bool
+	// Foot is what the card shows at its foot; nil where it shows nothing there
+	Foot    CardFoot
+	Alt     string
+	Caption string
+	// Live is the post's page at the card's anchor, which a face that draws no card leads to
+	Live Anchor
+}
+
+// SignatureState is the state of the domain's signature a card shows.
+type SignatureState int
+
+const (
+	// The zero state names none
+	_ SignatureState = iota
+	// SignatureOK is a signature that holds
+	SignatureOK
+	// SignatureFailed is a signature that does not match the domain
+	SignatureFailed
+	// SignatureNone is a domain that signs nothing
+	SignatureNone
+)
+
+// CardFoot is what a card shows at its foot, one of its kinds.
+//
+//sumtype:decl
+type CardFoot interface {
+	cardFoot()
+}
+
+// CardActions are the buttons a card offers, in the author's order.
+type CardActions struct {
+	List []CardAction
+}
+
+// CardAction is a button a card offers.
+type CardAction int
+
+const (
+	// The zero action names none
+	_ CardAction = iota
+	// ActionConfirm lets the payment go
+	ActionConfirm
+	// ActionDecline stops it
+	ActionDecline
+)
+
+// CardOutcome is what a human did with a card, and when, as the author writes the time; none where the card writes
+// none.
+type CardOutcome struct {
+	Kind OutcomeKind
+	At   string
+}
+
+// OutcomeKind is what a human did with a card.
+type OutcomeKind int
+
+const (
+	// The zero kind names none
+	_ OutcomeKind = iota
+	// OutcomeConfirmed is a payment let go
+	OutcomeConfirmed
+	// OutcomeDeclined is a payment stopped
+	OutcomeDeclined
+)
+
+// Compare is the sequence diagrams of two variants or more a post shows side by side, above the table that compares
+// them: its alt text, which stands for it wherever it is not drawn, its caption, its variants, the table, and the
+// cells all of them take across on one grid, the width of the widest.
+type Compare struct {
+	Alt      string
+	Caption  string
+	Variants []Variant
+	Table    Table
+	Width    int
+	// Live is the post's page at the comparison's anchor, which a face that draws no comparison leads to
+	Live Anchor
+}
+
+// Variant is one way a comparison compares: its title, and its diagram, whose Live is none, since the comparison's
+// leads.
+type Variant struct {
+	Title   string
+	Diagram Diagram
 }
 
 // Facts is a list of labels and their values, of a kind a face finds them by, not by their place.
@@ -413,6 +518,8 @@ func (Pause) block()       {}
 func (Figure) block()      {}
 func (Widget) block()      {}
 func (Diagram) block()     {}
+func (Card) block()        {}
+func (Compare) block()     {}
 func (Facts) block()       {}
 func (Experience) block()  {}
 func (Points) block()      {}
@@ -421,3 +528,6 @@ func (Clip) block()        {}
 func (Reference) block()   {}
 func (ProjectList) block() {}
 func (Contents) block()    {}
+
+func (CardActions) cardFoot() {}
+func (CardOutcome) cardFoot() {}

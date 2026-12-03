@@ -28,23 +28,31 @@ func (gathering *noteGathering) block(block Block) {
 	case Paragraph:
 		gathering.spans(typed.Spans)
 	case Table:
-		for _, row := range append([]Row{typed.Header}, typed.Rows...) {
-			for _, cell := range row.Cells {
-				gathering.spans(cell.Spans)
-			}
-		}
+		gathering.table(typed)
+	case Compare:
+		gathering.table(typed.Table)
 	case List:
 		for _, item := range typed.Items {
 			gathering.blocks(item.Blocks)
 		}
 	case Quote:
 		gathering.blocks(typed.Blocks)
+		gathering.blocks(typed.Folded)
 	case Reference:
 		gathering.blocks(typed.Blocks())
-	case CodeBlock, Pause, Figure, Widget, Diagram, Facts, Experience, Points, Side, Clip, ProjectList, Contents,
+	case CodeBlock, Pause, Figure, Widget, Diagram, Card, Facts, Experience, Points, Side, Clip, ProjectList, Contents,
 		Posts:
 		// a post's body alone cites notes, and it is made of none of these but code, pauses, figures, widgets and
 		// diagrams, which hold no spans
+	}
+}
+
+// table gathers the notes the cells of a table cite, its header's first.
+func (gathering *noteGathering) table(table Table) {
+	for _, row := range append([]Row{table.Header}, table.Rows...) {
+		for _, cell := range row.Cells {
+			gathering.spans(cell.Spans)
+		}
 	}
 }
 

@@ -1,8 +1,6 @@
 package compose
 
 import (
-	"cmp"
-
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
@@ -15,32 +13,49 @@ const boxHalves = 2
 // anchor: its caption's slug, as a heading's title's, or the word for a diagram where it has none, counted where an
 // earlier heading, widget or diagram took it.
 func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
+	return composedDiagram(diagram, reader.anchorFor(diagram.Caption, diagramAnchor))
+}
+
+// composedDiagram is a diagram laid out on a grid of its own, at an anchor.
+func composedDiagram(diagram content.Diagram, live document.Anchor) document.Diagram {
+	participants, messages := participantsOf(diagram), messagesOf(diagram)
+	return document.Diagram{
+		Alt: diagram.Alt, Caption: diagram.Caption, Participants: participants, Messages: messages,
+		Width: layOut(participants, messages), Live: live,
+	}
+}
+
+// participantsOf are the participants of a diagram, in their order across, each in a box as wide as its name, not yet
+// at a column.
+func participantsOf(diagram content.Diagram) []document.Participant {
 	participants := make([]document.Participant, 0, len(diagram.Participants))
 	for _, participant := range diagram.Participants {
 		participants = append(participants, document.Participant{
 			ID: participant.ID, Name: participant.Name, Ours: participant.Ours, Column: 0, Box: boxWidth(participant.Name),
 		})
 	}
+	return participants
+}
+
+// messagesOf are the messages of a diagram, in their order down, none yet at a column.
+func messagesOf(diagram content.Diagram) []document.Message {
 	messages := make([]document.Message, 0, len(diagram.Messages))
 	for _, message := range diagram.Messages {
 		messages = append(messages, document.Message{From: message.From, To: message.To, Label: message.Label, New: message.New, LabelColumn: 0})
 	}
-	return document.Diagram{
-		Alt: diagram.Alt, Caption: diagram.Caption, Participants: participants, Messages: messages,
-		Width: layOut(participants, messages),
-		Live:  document.Anchor{Page: reader.page, Name: reader.anchors.given(cmp.Or(document.SlugOf(diagram.Caption), diagramAnchor))},
-	}
+	return messages
 }
 
 // layOut lays a diagram out in cells, setting each participant's column and each message's label's, and is its width:
 // the first lifeline its box's left reach and the margin from the edge, each next one its gap after the one before;
 // each label its offset past the lesser lifeline of its message; and the width past the last lifeline as far as its
-// box or a message it sends itself reaches, then the margin. A diagram of no participant takes no cells.
-func layOut(participants []document.Participant, messages []document.Message) int {
+// box or a message it sends itself reaches, then the margin. A diagram of no participant takes no cells. Several lists
+// of messages over the one list of participants share the grid, each gap as wide as the widest of them needs.
+func layOut(participants []document.Participant, messageLists ...[]document.Message) int {
 	if len(participants) == 0 {
 		return 0
 	}
-	gaps := diagramGaps(participants, messages)
+	gaps := diagramGaps(participants, messageLists)
 	columns := map[string]int{}
 	column := leftReach(participants[0].Box) + look.DiagramMargin
 	for place := range participants {
@@ -50,18 +65,20 @@ func layOut(participants []document.Participant, messages []document.Message) in
 		participants[place].Column = column
 		columns[participants[place].ID] = column
 	}
-	for index, message := range messages {
-		messages[index].LabelColumn = min(columns[message.From], columns[message.To]) + look.DiagramLabelOffset
+	for _, messages := range messageLists {
+		for index, message := range messages {
+			messages[index].LabelColumn = min(columns[message.From], columns[message.To]) + look.DiagramLabelOffset
+		}
 	}
 	last := participants[len(participants)-1]
-	return column + max(rightReach(last.Box)+1, selfRoom(messages, last.ID)) + look.DiagramMargin
+	return column + max(rightReach(last.Box)+1, selfRoom(messageLists, last.ID)) + look.DiagramMargin
 }
 
 // diagramGaps are the cells from each lifeline to the next, by the participant's place across: as far as its box
 // reaches right, then the air between two boxes, then as far as the next box reaches left; and at least the room each
 // label in the gap needs, a spanning label's room shared evenly among the gaps it spans, and the room of a message to
 // itself in the gap right of its lifeline.
-func diagramGaps(participants []document.Participant, messages []document.Message) []int {
+func diagramGaps(participants []document.Participant, messageLists [][]document.Message) []int {
 	places := map[string]int{}
 	gaps := make([]int, 0, len(participants)-1)
 	for place, participant := range participants {
@@ -70,6 +87,16 @@ func diagramGaps(participants []document.Participant, messages []document.Messag
 			gaps = append(gaps, rightReach(participants[place-1].Box)+1+look.DiagramBoxAir+leftReach(participant.Box))
 		}
 	}
+	for _, messages := range messageLists {
+		widenGaps(gaps, places, messages)
+	}
+	return gaps
+}
+
+// widenGaps widens each gap of a diagram to the room the messages need, by the places of the participants they name:
+// a spanning label's room is shared evenly among the gaps it spans, and a message to itself takes the gap right of its
+// lifeline.
+func widenGaps(gaps []int, places map[string]int, messages []document.Message) {
 	for _, message := range messages {
 		first, past := min(places[message.From], places[message.To]), max(places[message.From], places[message.To])
 		switch {
@@ -84,16 +111,17 @@ func diagramGaps(participants []document.Participant, messages []document.Messag
 			gaps[first] = max(gaps[first], loopRoom(message))
 		}
 	}
-	return gaps
 }
 
-// selfRoom is the cells right of a participant's lifeline, by its id, the widest message it sends itself needs; none
-// where it sends itself none.
-func selfRoom(messages []document.Message, id string) int {
+// selfRoom is the cells right of a participant's lifeline, by its id, the widest message it sends itself needs, in any
+// of the lists; none where it sends itself none.
+func selfRoom(messageLists [][]document.Message, id string) int {
 	room := 0
-	for _, message := range messages {
-		if message.From == id && message.To == id {
-			room = max(room, loopRoom(message))
+	for _, messages := range messageLists {
+		for _, message := range messages {
+			if message.From == id && message.To == id {
+				room = max(room, loopRoom(message))
+			}
 		}
 	}
 	return room

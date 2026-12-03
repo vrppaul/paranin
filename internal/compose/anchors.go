@@ -19,6 +19,12 @@ const unnamedHeading = "heading"
 // The anchor a diagram with no caption asks for, whose caption's slug it asks for where it has one
 const diagramAnchor = "diagram"
 
+// The anchors a card and a comparison with no caption ask for
+const (
+	cardAnchor    = "card"
+	compareAnchor = "compare"
+)
+
 // anchors are the anchors given so far on one page, to the headings, widgets and diagrams of one version of a post or
 // to the sections of a project's page, so no two share one.
 type anchors map[string]bool
@@ -32,6 +38,12 @@ func (taken anchors) given(asked string) string {
 	}
 	taken[anchor] = true
 	return anchor
+}
+
+// anchorFor is the post's page at the anchor a block asks for by its caption's slug, or by a word where it has no
+// caption, counted where an earlier heading, widget or block took it.
+func (reader bodyReader) anchorFor(caption, word string) document.Anchor {
+	return document.Anchor{Page: reader.page, Name: reader.anchors.given(cmp.Or(document.SlugOf(caption), word))}
 }
 
 // headingAnchor is the anchor a heading of a title is given: its title's slug, or the word for a heading where the

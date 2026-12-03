@@ -510,6 +510,17 @@ templ (writer PageWriter) widget(shown document.Widget) {
 	</figure>
 }
 
+// standIn is a post's card or comparison until the page draws it: its alt text, named by its anchor for a link to
+// reach it, its caption under it where it has one.
+templ standIn(live document.Anchor, alt, caption string) {
+	<figure id={ live.Name }>
+		<p>{ alt }</p>
+		if caption != "" {
+			<figcaption>{ caption }</figcaption>
+		}
+	</figure>
+}
+
 // diagram is a post's diagram (DESIGN.md, Article), named by its anchor for a link to reach it: an SVG on the cell
 // grid its layout gives, which a screen reader hears as one picture by its alt text, scrolling inside its ground where
 // it is wider than its column; its lifelines first, so the boxes stand over them, then the boxes and their names, then

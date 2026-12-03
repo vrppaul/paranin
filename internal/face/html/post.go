@@ -1,6 +1,7 @@
 package html
 
 import (
+	"slices"
 	"strconv"
 	"unicode"
 
@@ -238,7 +239,7 @@ func (drawing *article) block(block document.Block) templ.Component {
 		}
 		return postList(typed.Ordered, typed.Start, items)
 	case document.Quote:
-		return postQuote(drawing.blocks(typed.Blocks))
+		return postQuote(drawing.blocks(slices.Concat(typed.Blocks, typed.Folded)))
 	case document.Pause:
 		return pause()
 	case document.Figure:
@@ -247,6 +248,12 @@ func (drawing *article) block(block document.Block) templ.Component {
 		return drawing.writer.widget(typed)
 	case document.Diagram:
 		return diagram(typed, diagramDrawingOf(typed))
+	case document.Card:
+		// the page draws a card in a later step: its alt text stands in until then
+		return standIn(typed.Live, typed.Alt, typed.Caption)
+	case document.Compare:
+		// the page draws a comparison in a later step: its alt text stands in until then
+		return standIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// a post's body nests its headings into sections, which parts draws, and holds none of the résumé's blocks nor

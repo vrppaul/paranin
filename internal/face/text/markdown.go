@@ -38,6 +38,9 @@ const (
 	shortestFence = 3
 )
 
+// The fence's language of a card, which the post's format reads as the approval card its YAML describes
+const cardLanguage = "card"
+
 // How a diagram is written in mermaid's sequenceDiagram, which GitHub, and any reader of markdown that can, draws: the
 // fence's language, the line the diagram opens with, its caption and alt text after their keywords, a participant
 // declared, with what comes before its name, a message's arrow between its participants and the mark before its label,
@@ -235,7 +238,7 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	case document.List:
 		return appendChunk(chunks, writer.list(typed, depth))
 	case document.Quote:
-		return appendChunk(chunks, quote(strings.Join(writer.blocks(nil, typed.Blocks, depth), blankLine)))
+		return appendChunk(chunks, quote(strings.Join(writer.blocks(nil, slices.Concat(typed.Blocks, typed.Folded), depth), blankLine)))
 	case document.Pause:
 		return appendChunk(chunks, breakMark)
 	case document.Figure:
@@ -244,6 +247,10 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 		return appendChunk(chunks, writer.widget(typed))
 	case document.Diagram:
 		return appendChunk(chunks, codeBlock(mermaid(typed), diagramLanguage))
+	case document.Card:
+		return appendChunk(chunks, codeBlock(cardYAML(typed), cardLanguage))
+	case document.Compare:
+		return writer.compare(chunks, typed)
 	case document.Facts:
 		return writer.factsBlock(chunks, typed)
 	case document.Experience:
@@ -597,6 +604,18 @@ func (writer markdownWriter) figure(figure document.Figure) string {
 // widget writes a captioned link to the post's page, which runs the live widget.
 func (writer markdownWriter) widget(widget document.Widget) string {
 	return writer.captionedLink(widget.Alt, writer.site.Address(widget.Live, routes.FormatChosen), widget.Caption)
+}
+
+// compare writes a comparison as a captioned link to the post's page, then each variant's diagram as mermaid, its title
+// as its caption, then the table that compares them.
+func (writer markdownWriter) compare(chunks []string, compare document.Compare) []string {
+	chunks = appendLine(chunks, writer.captionedLink(compare.Alt, writer.site.Address(compare.Live, routes.FormatChosen), compare.Caption))
+	for _, variant := range compare.Variants {
+		titled := variant.Diagram
+		titled.Caption = variant.Title
+		chunks = appendChunk(chunks, codeBlock(mermaid(titled), diagramLanguage))
+	}
+	return appendChunk(chunks, writer.table(compare.Table))
 }
 
 // mermaid writes a diagram as mermaid's sequenceDiagram: its caption, where it has one, and its alt text; each

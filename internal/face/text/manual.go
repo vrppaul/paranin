@@ -320,6 +320,12 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Widget:
 		// The post's page runs the live widget.
 		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+	case document.Card:
+		// A card stands in as a widget does, until the manual draws it.
+		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+	case document.Compare:
+		// A comparison stands in as a widget does, until the manual draws it.
+		return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 	case document.Diagram:
 		// A wrapped picture is no picture: a diagram wider than the page stands in as a widget does.
 		if typed.Width > pageWidth-indent {
@@ -611,7 +617,7 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 
 // quote writes a quote's blocks behind a bar.
 func (writer manualWriter) quote(indent int, quote document.Quote) []string {
-	inner := trimBlank(writer.blocks(quote.Blocks, indent+quoteIndent))
+	inner := trimBlank(writer.blocks(slices.Concat(quote.Blocks, quote.Folded), indent+quoteIndent))
 	bar := strings.Repeat(space, indent) + quoteBar
 	lines := make([]string, 0, len(inner))
 	for _, line := range inner {

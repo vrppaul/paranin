@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -127,12 +128,33 @@ func (reader bodyReader) readNote(node ast.Node, entering bool) (ast.WalkStatus,
 
 // containedBlocks are the blocks a node holds: the body's, a quote's, a list item's.
 func (reader bodyReader) containedBlocks(parent ast.Node) []document.Block {
-	nodes := []ast.Node{}
-	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
-		nodes = append(nodes, child)
-	}
+	return reader.blocksOf(childrenOf(parent))
+}
+
+// blocksOf are the blocks of nodes that stand at the body's level.
+func (reader bodyReader) blocksOf(nodes []ast.Node) []document.Block {
 	blocks, _ := reader.nested(nodes, bodyLevel)
 	return blocks
+}
+
+// childrenOf are the nodes a node holds, in order.
+func childrenOf(parent ast.Node) []ast.Node {
+	children := []ast.Node{}
+	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
+		children = append(children, child)
+	}
+	return children
+}
+
+// quote is a quote of the body: its blocks before its fold, and the blocks after it, which stay folded; none where it
+// has no fold.
+func (reader bodyReader) quote(quote ast.Node) document.Quote {
+	children := childrenOf(quote)
+	fold := slices.IndexFunc(children, func(child ast.Node) bool { return child.Kind() == content.KindFold })
+	if fold < 0 {
+		return document.Quote{Blocks: reader.blocksOf(children), Folded: nil}
+	}
+	return document.Quote{Blocks: reader.blocksOf(children[:fold]), Folded: reader.blocksOf(children[fold+1:])}
 }
 
 // nested are the blocks of nodes under a heading of a level, and the nodes after them: each heading deeper than the
@@ -179,8 +201,12 @@ func (reader bodyReader) block(node ast.Node) (document.Block, bool) {
 		return reader.widget(typed.Widget), true
 	case *content.DiagramNode:
 		return reader.diagram(typed.Diagram), true
+	case *content.CardNode:
+		return reader.card(typed.Card), true
+	case *content.CompareNode:
+		return reader.compare(typed), true
 	case *ast.Blockquote:
-		return document.Quote{Blocks: reader.containedBlocks(node)}, true
+		return reader.quote(node), true
 	case *ast.ThematicBreak:
 		return document.Pause{}, true
 	case *ast.List:

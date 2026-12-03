@@ -360,6 +360,12 @@ func (writing *article) block(block document.Block, column int, numbered bool) [
 			return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
 		}
 		return layout.diagram(typed, column)
+	case document.Card:
+		// the TUI draws a card in a later step: it stands in as a picture does until then
+		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
+	case document.Compare:
+		// the TUI draws a comparison in a later step: it stands in as a picture does until then
+		return layout.captionedStandIn(typed.Live, typed.Alt, typed.Caption, column)
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
 		// body lays out the body's sections, and the load refuses a heading inside a list's item or a quote; a post's
@@ -430,7 +436,7 @@ func (writing *article) quote(quote document.Quote, column int) []line {
 	inside.layout.width = writing.layout.width - column - quoteRoom
 	bar := line{gapRun(column), plainRun(quoteBar, kindQuoteBar), gapRun(quoteRoom - textWidth(quoteBar))}
 	lines := []line{}
-	for _, shown := range inside.blocks(quote.Blocks, 0) {
+	for _, shown := range inside.blocks(slices.Concat(quote.Blocks, quote.Folded), 0) {
 		lines = append(lines, slices.Concat(bar, shown))
 	}
 	return lines

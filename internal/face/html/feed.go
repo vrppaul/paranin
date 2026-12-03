@@ -1,6 +1,8 @@
 package html
 
 import (
+	"slices"
+
 	"github.com/a-h/templ"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -58,7 +60,7 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		}
 		return feedList(typed.Ordered, typed.Start, items)
 	case document.Quote:
-		return postQuote(writer.blocks(typed.Blocks, depth))
+		return postQuote(writer.blocks(slices.Concat(typed.Blocks, typed.Folded), depth))
 	case document.Pause:
 		return feedPause()
 	case document.Figure:
@@ -66,6 +68,12 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 	case document.Widget:
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Diagram:
+		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+	case document.Card:
+		// a feed draws no card, which its entry's page does: the alt text stands in
+		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+	case document.Compare:
+		// a feed draws no comparison, which its entry's page does: the alt text stands in
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.Reference,
 		document.ProjectList,

@@ -39,7 +39,7 @@ func TestACompareBlockReadsAsItsVariantsAndTheirDiagrams(test *testing.T) {
 	}
 	drawing := Drawing{
 		Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-		Messages:     []Message{{From: "A", To: "B", Label: "ask", New: false}},
+		Messages:     []Message{{From: "A", To: "B", Label: "ask", New: false, Refused: false}},
 	}
 	want := Compare{
 		Alt: "Two ways to ask.", Caption: "Before and after.",

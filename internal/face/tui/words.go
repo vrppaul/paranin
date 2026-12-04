@@ -113,6 +113,8 @@ const (
 	// arrow new in its picture; and kindDiagramNewLabel a new message's label, small text in the accent's colour
 	kindDiagramAccent
 	kindDiagramNewLabel
+	// kindDiagramRefused is the arrow and the label of a refused message, in the error's colour
+	kindDiagramRefused
 	// kindCodeKeyword to kindCodeDeleted are the kinds of word in a post's code that stand in colours of their own
 	// (document.CodeKind); a comment, punctuation and any other word read as muted, faint and text
 	kindCodeKeyword

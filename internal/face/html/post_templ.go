@@ -3378,7 +3378,7 @@ func drawnWords(class string, lines []drawnText) templ.Component {
 
 // diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its lifelines
 // first, so the boxes stand over them, then the boxes and their names, then each message, its label over its arrow,
-// marked where it is new.
+// marked where it is new or refused.
 func diagramStrokes(drawing diagramDrawing) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -3417,7 +3417,7 @@ func diagramStrokes(drawing diagramDrawing) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var158 = []any{"diagram-message", templ.KV("diagram-new", message.isNew)}
+				var templ_7745c5c3_Var158 = []any{"diagram-message", templ.KV("diagram-new", message.isNew), templ.KV("diagram-refused", message.isRefused)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var158...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err

@@ -212,6 +212,8 @@ type Message struct {
 	Label string
 	// New is whether the message is what this diagram adds to the one before it, which a face sets apart
 	New bool
+	// Refused is whether the message is a refusal, which a face sets apart in the colour of what went wrong
+	Refused bool
 }
 
 // Chart is a chart of parts and what passes between them a post shows as a block of its own: its parts in a chain, in

@@ -280,9 +280,9 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 				{ID: "Мира Ли", Name: "Мира Ли", Ours: false},
 			},
 			Messages: []document.Message{
-				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
-				{From: "Wrapper", To: "Wrapper", Label: "", New: true},
-				{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true},
+				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, Refused: false},
+				{From: "Wrapper", To: "Wrapper", Label: "", New: true, Refused: false},
+				{From: "Wrapper", To: "Мира Ли", Label: "may it? Yes: it may", New: true, Refused: true},
 			},
 		},
 		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},

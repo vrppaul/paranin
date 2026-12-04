@@ -26,13 +26,14 @@ const (
 )
 
 // DiagramMark is a cell of a diagram drawn in box marks: its glyph, a grapheme cluster as a terminal draws it in one
-// place, what it shows, whether it is of a message new in its picture, and whether it is of the box of the participant
-// that is ours.
+// place, what it shows, whether it is of a message new in its picture or of one that is a refusal, and whether it is of
+// the box of the participant that is ours.
 type DiagramMark struct {
-	Glyph string
-	Kind  DiagramMarkKind
-	New   bool
-	Ours  bool
+	Glyph   string
+	Kind    DiagramMarkKind
+	New     bool
+	Refused bool
+	Ours    bool
 }
 
 // DiagramMarkRow is a row of a diagram's cells, as wide as its layout.
@@ -81,7 +82,7 @@ func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 	for _, message := range laid.Messages {
 		for _, line := range message.Lines {
 			label := lifelineRow(laid)
-			writeLetters(label, message.LabelColumn, line, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: message.New, Ours: false})
+			writeLetters(label, message.LabelColumn, line, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: message.New, Refused: message.Refused, Ours: false})
 			rows = append(rows, label)
 		}
 		rows = append(rows, arrowRows(laid, message, columns[message.From], columns[message.To])...)
@@ -114,13 +115,13 @@ func drawBox(rows []DiagramMarkRow, box GridBox, ours bool, nameAt GridCell, lin
 		rows[row][left], rows[row][right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
 	}
 	for index, line := range lines {
-		writeLetters(rows[nameAt.Row+index], nameAt.Column, line, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
+		writeLetters(rows[nameAt.Row+index], nameAt.Column, line, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Refused: false, Ours: false})
 	}
 }
 
 // boxMark is a mark of a box, of the participant or the part that is ours where it is.
 func boxMark(ours bool) DiagramMark {
-	return DiagramMark{Glyph: blankGlyph, Kind: MarkBox, New: false, Ours: ours}
+	return DiagramMark{Glyph: blankGlyph, Kind: MarkBox, New: false, Refused: false, Ours: ours}
 }
 
 // blankRows are rows of cells nothing is drawn in, as many as asked.
@@ -136,7 +137,7 @@ func blankRows(width, count int) []DiagramMarkRow {
 // receiver's, leaving the one by its tee and coming to the other's in its head, over every lifeline between; or, for a
 // message to itself, two of a loop out of its lifeline to as far past its label's start as the token says and back.
 func arrowRows(laid LaidDrawing, message LaidMessage, from, to int) []DiagramMarkRow {
-	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkArrow, New: message.New, Ours: false}
+	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkArrow, New: message.New, Refused: message.Refused, Ours: false}
 	arrow := lifelineRow(laid)
 	switch {
 	case from == to:
@@ -183,7 +184,7 @@ func writeLetters(row DiagramMarkRow, start int, words string, mark DiagramMark)
 func lifelineRow(laid LaidDrawing) DiagramMarkRow {
 	row := blankRow(laid.Width)
 	for _, participant := range laid.Participants {
-		row[participant.Column] = DiagramMark{Glyph: look.BoxDown, Kind: MarkLifeline, New: false, Ours: false}
+		row[participant.Column] = DiagramMark{Glyph: look.BoxDown, Kind: MarkLifeline, New: false, Refused: false, Ours: false}
 	}
 	return row
 }
@@ -192,7 +193,7 @@ func lifelineRow(laid LaidDrawing) DiagramMarkRow {
 func blankRow(width int) DiagramMarkRow {
 	row := make(DiagramMarkRow, width)
 	for cell := range row {
-		row[cell] = DiagramMark{Glyph: blankGlyph, Kind: MarkBlank, New: false, Ours: false}
+		row[cell] = DiagramMark{Glyph: blankGlyph, Kind: MarkBlank, New: false, Refused: false, Ours: false}
 	}
 	return row
 }

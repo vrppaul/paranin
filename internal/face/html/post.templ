@@ -572,7 +572,7 @@ templ drawnWords(class string, lines []drawnText) {
 
 // diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its lifelines
 // first, so the boxes stand over them, then the boxes and their names, then each message, its label over its arrow,
-// marked where it is new.
+// marked where it is new or refused.
 templ diagramStrokes(drawing diagramDrawing) {
 	for _, lifeline := range drawing.lifelines {
 		@diagramLine(diagramLifelineClass, lifeline)
@@ -581,7 +581,7 @@ templ diagramStrokes(drawing diagramDrawing) {
 		@drawingBox(box)
 	}
 	for _, message := range drawing.messages {
-		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>
+		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew), templ.KV("diagram-refused", message.isRefused) }>
 			@drawnWords(diagramLabelClass, message.label)
 			for _, stroke := range message.shaft {
 				@diagramLine(diagramArrowClass, stroke)

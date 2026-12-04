@@ -43,6 +43,8 @@ type Message struct {
 	Label string
 	// New is whether the message is what this diagram adds to the one before it, marked by %% new before its line
 	New bool
+	// Refused is whether the message is a refusal, marked by %% refused before its line
+	Refused bool
 }
 
 // KindDiagram is the kind of a diagram's node in a post's tree.
@@ -177,9 +179,9 @@ func (reading *sequenceReading) readStatement(line mermaidLine) {
 	case reading.refusesMarks(line, line.words, lineMarks):
 		reading.marks = nil
 	case isDeclared:
-		reading.declare(line, declared, reading.takeMarks(oursDirective))
+		reading.declare(line, declared, reading.takeMarks(oursDirective)[oursDirective])
 	default:
-		reading.readMessage(line, reading.takeMarks(newDirective))
+		reading.readMessage(line, reading.takeMarks(newDirective, refusedDirective))
 	}
 }
 
@@ -206,8 +208,9 @@ func (reading *sequenceReading) declare(line mermaidLine, declared string, ours 
 }
 
 // readMessage reads a line as a message, from one participant to another or to itself, by the one arrow the site
-// draws, its label after the colon: a participant it names first is declared by it, as mermaid does.
-func (reading *sequenceReading) readMessage(line mermaidLine, isNew bool) {
+// draws, its label after the colon: a participant it names first is declared by it, as mermaid does. The directives
+// that marked its line are the ones taken, by their word.
+func (reading *sequenceReading) readMessage(line mermaidLine, marked map[string]bool) {
 	head, label, isLabelled := strings.Cut(line.words, labelMark)
 	from, to, isDrawn := strings.Cut(head, drawnArrow)
 	from, to = strings.TrimSpace(from), strings.TrimSpace(to)
@@ -221,7 +224,7 @@ func (reading *sequenceReading) readMessage(line mermaidLine, isNew bool) {
 	default:
 		reading.declareByUse(from)
 		reading.declareByUse(to)
-		reading.diagram.Messages = append(reading.diagram.Messages, Message{From: from, To: to, Label: strings.TrimSpace(label), New: isNew})
+		reading.diagram.Messages = append(reading.diagram.Messages, Message{From: from, To: to, Label: strings.TrimSpace(label), New: marked[newDirective], Refused: marked[refusedDirective]})
 	}
 }
 

@@ -55,7 +55,8 @@
 }
 
 /* a message: its label in the text's colour, centred on its row; its arrow a hairline of the edge, its open head drawn
- * as the site's marks are; a message new in this picture in the accent, its label in the accent's text */
+ * as the site's marks are; a message new in this picture in the accent, its label in the accent's text, a refusal in the
+ * error's colour */
 .diagram-label {
   fill: var(--text);
   dominant-baseline: central;
@@ -81,4 +82,13 @@
 
 .diagram-new .diagram-label {
   fill: var(--accent-text);
+}
+
+/* a refusal, new or not, in the error's colour, which reads as small text as it is: after the new rules, so it wins */
+.diagram-refused :is(.diagram-arrow, .diagram-head) {
+  stroke: var(--error);
+}
+
+.diagram-refused .diagram-label {
+  fill: var(--error);
 }

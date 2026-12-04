@@ -108,13 +108,14 @@ type drawnHead struct {
 	lower drawnLine
 }
 
-// drawnMessage is a message: its label's lines, its arrow's strokes, a line or a loop of three, its head, and whether
-// it is new in this picture.
+// drawnMessage is a message: its label's lines, its arrow's strokes, a line or a loop of three, its head, whether it is
+// new in this picture, and whether it is a refusal.
 type drawnMessage struct {
-	label []drawnText
-	shaft []drawnLine
-	head  drawnHead
-	isNew bool
+	label     []drawnText
+	shaft     []drawnLine
+	head      drawnHead
+	isNew     bool
+	isRefused bool
 }
 
 // diagramDrawingOf is a laid out drawing as the page draws it, a diagram's or a comparison's variant's, every place in
@@ -183,6 +184,7 @@ func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fro
 	drawn := drawnMessage{
 		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow),
 		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, compose.Direction{Across: rightward, Down: level}), isNew: message.New,
+		isRefused: message.Refused,
 	}
 	switch {
 	case message.From == message.To:

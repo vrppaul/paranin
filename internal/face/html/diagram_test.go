@@ -46,7 +46,7 @@ func diagramOf(participant document.Participant, label string) document.Diagram 
 		Alt: "The reader asks the page", Caption: "",
 		Drawing: document.Drawing{
 			Participants: []document.Participant{participant, {ID: "Page", Name: "The page", Ours: false}},
-			Messages:     []document.Message{{From: participant.ID, To: "Page", Label: label, New: true}},
+			Messages:     []document.Message{{From: participant.ID, To: "Page", Label: label, New: true, Refused: false}},
 		},
 		Live: document.Anchor{Page: document.PostPage("second"), Name: "diagram"},
 	}

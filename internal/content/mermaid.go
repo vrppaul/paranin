@@ -26,10 +26,11 @@ const (
 )
 
 // The comments that mark the line after them: a diagram's message as new in it, the owner's device for what it adds to
-// the one before; a diagram's participant or a chart's part as the post's author's own
+// the one before, or as a refusal; a diagram's participant or a chart's part as the post's author's own
 const (
-	newDirective  = "new"
-	oursDirective = "ours"
+	newDirective     = "new"
+	refusedDirective = "refused"
+	oursDirective    = "ours"
 	// noDirective is what a line no directive marks takes
 	noDirective = ""
 )
@@ -150,7 +151,7 @@ func saidLines(body []byte) []mermaidLine {
 // readComment keeps a directive waiting for the line it marks; any other comment says nothing to the site.
 func (reading *mermaidLines) readComment(line mermaidLine) {
 	directive := strings.TrimSpace(strings.TrimPrefix(line.words, commentMark))
-	if directive == newDirective || directive == oursDirective {
+	if slices.Contains([]string{newDirective, refusedDirective, oursDirective}, directive) {
 		reading.marks = append(reading.marks, directiveMark{line: line, directive: directive})
 	}
 }
@@ -175,19 +176,19 @@ func (reading *mermaidLines) refusesKeyword(line mermaidLine, id string) bool {
 	return true
 }
 
-// takeMarks takes the directives waiting for a line, and says whether one of them is the directive a line of its kind
-// takes; each other, a second of that directive among them, marks nothing, a fault at its own line.
-func (reading *mermaidLines) takeMarks(taken string) bool {
-	marked := false
+// takeMarks takes the directives waiting for a line, and says which of them are among the directives a line of its kind
+// accepts; each other, a second of one directive among them, marks nothing, a fault at its own line.
+func (reading *mermaidLines) takeMarks(accepted ...string) map[string]bool {
+	taken := map[string]bool{}
 	for _, mark := range reading.marks {
-		if mark.directive == taken && !marked {
-			marked = true
+		if slices.Contains(accepted, mark.directive) && !taken[mark.directive] {
+			taken[mark.directive] = true
 			continue
 		}
 		reading.faults.add(mark.line.offset, FaultIdleMark, reading.idleProblem, mark.line.words)
 	}
 	reading.marks = nil
-	return marked
+	return taken
 }
 
 // keywordLine is the words a line of the alt text or the caption writes after its keyword, held to a colon and one line

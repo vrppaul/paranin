@@ -670,7 +670,8 @@ A post's body, in the text's column.
   each line of its label, then one for its arrow: its label `small` in `text`, two cells past the lesser of its
   lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
   head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
-  new in this picture: its line and head in `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded
+  new in this picture: its line and head in `accent`, its label in `accent_text`; a refusal, new or not, its line, head
+  and label in `error` (owner, 2026-12-04). The whole on `sunk`, `radius`, padded
   `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
   picture's. A diagram stands across the text's and the sources' columns above a phone, as wide as it is, so the room
   it is laid out for, the column at its full width, is there while the grid squeezes the column (owner, 2026-12-04);
@@ -1071,7 +1072,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   in `text`, a label in `text`;
   no frame, no bar, the caption under it `muted` as a picture's. A message new in its picture, its arrow in `accent`
   and its label in `accent_text`, and the box of the participant that is ours in `accent`, each underlined too with
-  sixteen colours or none. A diagram wider than the text's column takes
+  sixteen colours or none; a refused message's arrow and label in `error` (owner, 2026-12-04). A diagram wider than the text's column takes
   the room the page gives it, from the text's left edge to the sources' right edge where they stand beside the text,
   starting a blank row below the last row a source beside the text above takes, the sources' column empty beside its
   own rows; the text's column alone where the sources stand at the text's end. One wider than that room even wrapped

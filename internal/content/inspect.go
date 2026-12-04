@@ -116,7 +116,7 @@ const (
 	mermaidWrittenTwiceProblem = "writes the %s's %s a second time"
 	mermaidKeywordProblem      = "%q names a participant or a part by %q, which mermaid reads as a word of its own: write it in another case, or another word"
 	participantTwiceProblem    = "%q is a participant of the diagram already: a participant line comes before the first message naming it"
-	diagramIdleMarkProblem     = "%q marks nothing: " + newDirective + " marks the message after it, " + oursDirective + " the participant line after it, each once"
+	diagramIdleMarkProblem     = "%q marks nothing: " + newDirective + " and " + refusedDirective + " mark the message after it, " + oursDirective + " the participant line after it, each once"
 	diagramCharacterProblem    = "%q holds %q, which mermaid reads as a mark of its own, never as words"
 	diagramConfigProblem       = "%q is mermaid's configuration, which the site does not read"
 	participantWordsProblem    = "%q names a participant by an id of more than one word before as, which mermaid does not read: one word, then as and its name"

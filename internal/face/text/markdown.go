@@ -56,6 +56,7 @@ const (
 	drawnArrow         = "->>"
 	labelMark          = ":"
 	newMark            = "%% new"
+	refusedMark        = "%% refused"
 	oursMark           = "%% ours"
 )
 
@@ -631,7 +632,7 @@ func (writer markdownWriter) compare(chunks []string, compare document.Compare) 
 }
 
 // mermaid writes a diagram as mermaid's sequenceDiagram: its head; each participant declared in its place across, ours
-// marked; then each message in order, new marked.
+// marked; then each message in order, new or refused marked.
 func mermaid(diagram document.Diagram) string {
 	lines := mermaidHead(sequenceHeader, diagram.Caption, diagram.Alt)
 	return strings.Join(append(lines, drawingLines(diagram.Drawing)...), lineEnd)
@@ -668,7 +669,7 @@ func mermaidHead(header, caption, alt string) []string {
 }
 
 // drawingLines write a drawing's participants, each declared in its place across, ours marked, then each message in
-// order, new marked.
+// order, new or refused marked.
 func drawingLines(drawing document.Drawing) []string {
 	lines := []string{}
 	for _, participant := range drawing.Participants {
@@ -680,6 +681,9 @@ func drawingLines(drawing document.Drawing) []string {
 	for _, message := range drawing.Messages {
 		if message.New {
 			lines = append(lines, newMark)
+		}
+		if message.Refused {
+			lines = append(lines, refusedMark)
 		}
 		lines = append(lines, messageLine(message))
 	}

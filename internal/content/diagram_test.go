@@ -7,7 +7,7 @@ import (
 
 // A mermaid block reads as a sequence diagram: its alt text and caption, its participants in their order across,
 // declared or first named by a message, each with its id, its name and whether it is ours, and its messages in order,
-// each from and to its participants' ids, with its label and whether it is new.
+// each from and to its participants' ids, with its label and whether it is new and whether it is refused.
 func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 	cases := []struct {
 		name string
@@ -37,9 +37,24 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 						{ID: "Gateway", Name: "Gateway", Ours: false},
 					},
 					Messages: []Message{
-						{From: "Agent", To: "Wrapper", Label: "run a tool", New: false},
-						{From: "Wrapper", To: "Gateway", Label: "may it? Yes: it may", New: true},
-						{From: "Gateway", To: "Gateway", Label: "thinks", New: false},
+						{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, Refused: false},
+						{From: "Wrapper", To: "Gateway", Label: "may it? Yes: it may", New: true, Refused: false},
+						{From: "Gateway", To: "Gateway", Label: "thinks", New: false, Refused: false},
+					},
+				},
+			},
+		},
+		{
+			name: "a refused message, one new too",
+			body: "sequenceDiagram\naccDescr: Two talk.\n%% refused\nA->>B: no\n%% new\n%% refused\nB->>A: no again\nA->>B: ok\n",
+			want: Diagram{
+				Alt: "Two talk.", Caption: "",
+				Drawing: Drawing{
+					Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+					Messages: []Message{
+						{From: "A", To: "B", Label: "no", New: false, Refused: true},
+						{From: "B", To: "A", Label: "no again", New: true, Refused: true},
+						{From: "A", To: "B", Label: "ok", New: false, Refused: false},
 					},
 				},
 			},
@@ -52,8 +67,8 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 				Drawing: Drawing{
 					Participants: []Participant{{ID: "Мира Ли", Name: "Мира Ли", Ours: false}, {ID: "Bob", Name: "Bob", Ours: false}},
 					Messages: []Message{
-						{From: "Мира Ли", To: "Bob", Label: "", New: false},
-						{From: "Bob", To: "Мира Ли", Label: "hi", New: false},
+						{From: "Мира Ли", To: "Bob", Label: "", New: false, Refused: false},
+						{From: "Bob", To: "Мира Ли", Label: "hi", New: false, Refused: false},
 					},
 				},
 			},

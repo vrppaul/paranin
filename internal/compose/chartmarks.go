@@ -16,7 +16,7 @@ func ChartMarks(laid LaidChart) []DiagramMarkRow {
 	for _, edge := range laid.Edges {
 		drawStroke(rows, edge.Path)
 		for index, line := range edge.Lines {
-			writeLetters(rows[edge.LabelAt.Row+index], edge.LabelAt.Column, line, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: false, Ours: false})
+			writeLetters(rows[edge.LabelAt.Row+index], edge.LabelAt.Column, line, DiagramMark{Glyph: blankGlyph, Kind: MarkLabel, New: false, Refused: false, Ours: false})
 		}
 	}
 	return rows
@@ -26,7 +26,7 @@ func ChartMarks(laid LaidChart) []DiagramMarkRow {
 // between the cells it turns at, a corner at each turn, and its head in the cell before the box's edge it reaches,
 // which it leaves as the box drew it.
 func drawStroke(rows []DiagramMarkRow, path []GridCell) {
-	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkArrow, New: false, Ours: false}
+	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkArrow, New: false, Refused: false, Ours: false}
 	for index := 1; index < len(path); index++ {
 		from, to := path[index-1], path[index]
 		direction := DirectionBetween(from, to)

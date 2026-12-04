@@ -80,7 +80,7 @@ func unbreakableLabel() string {
 func handDrawing(label string) document.Drawing {
 	return document.Drawing{
 		Participants: []document.Participant{{ID: "Reader", Name: "Reader", Ours: false}, {ID: "Page", Name: "Page", Ours: false}},
-		Messages:     []document.Message{{From: "Reader", To: "Page", Label: label, New: false}},
+		Messages:     []document.Message{{From: "Reader", To: "Page", Label: label, New: false, Refused: false}},
 	}
 }
 

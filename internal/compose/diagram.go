@@ -23,7 +23,7 @@ func drawingOf(drawing content.Drawing) document.Drawing {
 	}
 	messages := make([]document.Message, 0, len(drawing.Messages))
 	for _, message := range drawing.Messages {
-		messages = append(messages, document.Message{From: message.From, To: message.To, Label: message.Label, New: message.New})
+		messages = append(messages, document.Message{From: message.From, To: message.To, Label: message.Label, New: message.New, Refused: message.Refused})
 	}
 	return document.Drawing{Participants: participants, Messages: messages}
 }

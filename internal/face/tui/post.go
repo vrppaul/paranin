@@ -551,16 +551,23 @@ func diagramRuns(row compose.DiagramMarkRow) line {
 }
 
 // diagramKindOf is the kind a diagram's mark is painted as: its marks muted, those of the box that is ours and of a new
-// message's arrow in the accent; a name bold, a label in the text's colour, a new one's in the accent.
+// message's arrow in the accent; a name bold, a label in the text's colour, a new one's in the accent. A refused
+// message's arrow and label are in the error's colour, new or not.
 func diagramKindOf(mark compose.DiagramMark) kind {
 	switch mark.Kind {
 	case compose.MarkBox:
 		return accentWhere(mark.Ours)
 	case compose.MarkArrow:
+		if mark.Refused {
+			return kindDiagramRefused
+		}
 		return accentWhere(mark.New)
 	case compose.MarkName:
 		return kindStrong
 	case compose.MarkLabel:
+		if mark.Refused {
+			return kindDiagramRefused
+		}
 		if mark.New {
 			return kindDiagramNewLabel
 		}

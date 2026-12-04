@@ -469,7 +469,8 @@ content/posts/2026-11-page-cache/
    and required, which stands for the diagram wherever it
    is not drawn; `accTitle: words`, its caption; and `%%` comments, of
    which `%% new` marks the message after it as what this diagram adds to
-   the one before, and `%% ours` the participant after it as the author's
+   the one before, `%% refused` the message after it as a refusal (owner,
+   2026-12-04), and `%% ours` the participant after it as the author's
    own (owner, 2026-12-03). It refuses a block that opens with no
    `sequenceDiagram`, every other line (a note, a loop, activation,
    another arrow, `accDescr {`, mermaid's `%%{` configuration), a `;` or a
@@ -477,7 +478,7 @@ content/posts/2026-11-page-cache/
    rest of their line whole, since mermaid reads either elsewhere as the
    line's end and a comment or a character's code, an id holding a mark
    mermaid reads as its own (`+ ( ) / \ < = > ,`), a participant declared
-   twice, a `%% new` or `%% ours` before no line of its kind or after
+   twice, a `%% new`, `%% refused` or `%% ours` before no line of its kind or after
    another, and a diagram inside a quote, a list's item or a footnote;
    each at its line. `compose` turns the node into a `Diagram` block, its
    anchor its caption's slug, `diagram` where it has none,

@@ -140,7 +140,7 @@ func TestTheWidestLabelWrapsFirstAndTheDrawingFitsItsRoom(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
 		Messages: []document.Message{
-			{From: "A", To: "B", Label: "ask", New: false}, {From: "B", To: "A", Label: longLabel, New: false},
+			{From: "A", To: "B", Label: "ask", New: false, Refused: false}, {From: "B", To: "A", Label: longLabel, New: false, Refused: false},
 		},
 	}
 	room := LayOut(drawing, spaciousRoom).Width - 1
@@ -158,7 +158,7 @@ func TestTheWidestLabelWrapsFirstAndTheDrawingFitsItsRoom(test *testing.T) {
 func TestALabelWhoseWidestLineTiesWithAWordEndsTheWrapping(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-		Messages:     []document.Message{{From: "A", To: "B", Label: "ab cd efghi", New: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: "ab cd efghi", New: false, Refused: false}},
 	}
 	const room = 1
 	if laid := LayOut(drawing, room); laid.Width <= room {
@@ -171,7 +171,7 @@ func TestADrawingThatFitsItsRoomIsNotWrapped(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: longName, Ours: false}, {ID: "B", Name: "B", Ours: false}},
 		Messages: []document.Message{
-			{From: "A", To: "B", Label: longLabel, New: false}, {From: "B", To: "A", Label: "ok then", New: false},
+			{From: "A", To: "B", Label: longLabel, New: false, Refused: false}, {From: "B", To: "A", Label: "ok then", New: false, Refused: false},
 		},
 	}
 	fitting := LayOut(drawing, LayOut(drawing, spaciousRoom).Width)
@@ -198,7 +198,7 @@ func TestALabelThatDoesNotSetTheWidthStaysOnItsLine(test *testing.T) {
 // and then every text takes back the lines the room can spare: no text stays wrapped that fits on fewer lines.
 func TestNoTextStaysWrappedThatFitsOnFewerLines(test *testing.T) {
 	drawing := gapsOfTwoKindsDrawing(bindingLabel)
-	drawing.Messages = append(drawing.Messages, document.Message{From: "C", To: "B", Label: bindingLabel, New: false})
+	drawing.Messages = append(drawing.Messages, document.Message{From: "C", To: "B", Label: bindingLabel, New: false, Refused: false})
 	room := LayOut(drawing, spaciousRoom).Width - 1
 	laid := LayOut(drawing, room)
 	if sparable := textsThatCouldTakeFewerLines(drawing, laid, room); laid.Width > room || len(sparable) != 0 {
@@ -215,7 +215,7 @@ func gapsOfTwoKindsDrawing(binding string) document.Drawing {
 		Participants: []document.Participant{
 			{ID: "A", Name: oneWordName, Ours: false}, {ID: "B", Name: oneWordName, Ours: false}, {ID: "C", Name: "C", Ours: false},
 		},
-		Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false}, {From: "B", To: "C", Label: binding, New: false}},
+		Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false, Refused: false}, {From: "B", To: "C", Label: binding, New: false, Refused: false}},
 	}
 }
 
@@ -253,7 +253,7 @@ func TestALabelBesideAWordNoRoomFitsStandsOnOneLine(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
 		Messages: []document.Message{
-			{From: "A", To: "B", Label: unbreakableLabel, New: false}, {From: "B", To: "A", Label: beside, New: false},
+			{From: "A", To: "B", Label: unbreakableLabel, New: false, Refused: false}, {From: "B", To: "A", Label: beside, New: false, Refused: false},
 		},
 	}
 	const room = 20
@@ -268,7 +268,7 @@ func TestALabelBesideAWordNoRoomFitsStandsOnOneLine(test *testing.T) {
 func TestAWordIsNeverBroken(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-		Messages:     []document.Message{{From: "A", To: "B", Label: unbreakableLabel, New: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: unbreakableLabel, New: false, Refused: false}},
 	}
 	const room = 20
 	laid := LayOut(drawing, room)
@@ -332,7 +332,7 @@ func TestAWordSplitsAfterItsRunsOfSlashes(test *testing.T) {
 func drawingOfLabel(label string) document.Drawing {
 	return document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-		Messages:     []document.Message{{From: "A", To: "B", Label: label, New: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: label, New: false, Refused: false}},
 	}
 }
 
@@ -364,8 +364,8 @@ func TestAWrappedNameMakesEveryBoxAsTall(test *testing.T) {
 func TestVariantsOfAlikeParticipantsWrapTogetherOnOneGrid(test *testing.T) {
 	participants := []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}}
 	variants := []document.Variant{
-		{Title: "First", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: "ask", New: false}}}},
-		{Title: "Second", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false}}}},
+		{Title: "First", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: "ask", New: false, Refused: false}}}},
+		{Title: "Second", Drawing: document.Drawing{Participants: participants, Messages: []document.Message{{From: "A", To: "B", Label: longLabel, New: false, Refused: false}}}},
 	}
 	_, spacious := LayOutVariants(variants, spaciousRoom)
 	room := spacious - 1

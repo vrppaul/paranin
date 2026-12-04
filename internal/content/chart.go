@@ -148,7 +148,7 @@ func (reading *chartReading) readStatement(line mermaidLine) {
 		reading.takeMarks(noDirective)
 		reading.readEdge(line)
 	default:
-		reading.declare(line, reading.takeMarks(oursDirective))
+		reading.declare(line, reading.takeMarks(oursDirective)[oursDirective])
 	}
 }
 

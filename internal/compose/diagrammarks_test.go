@@ -59,13 +59,13 @@ func TestALabelStandsAtItsColumn(test *testing.T) {
 		want  []DiagramMark
 	}{
 		{name: "a wide letter", label: "日x", want: []DiagramMark{
-			{Glyph: "日", Kind: MarkLabel, New: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+			{Glyph: "日", Kind: MarkLabel, New: false, Refused: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Refused: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Refused: false, Ours: false},
 		}},
 		{name: "a letter with a combining accent", label: accented + "x", want: []DiagramMark{
-			{Glyph: accented, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+			{Glyph: accented, Kind: MarkLabel, New: false, Refused: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Refused: false, Ours: false},
 		}},
 		{name: "an emoji of several joined", label: joined + "x", want: []DiagramMark{
-			{Glyph: joined, Kind: MarkLabel, New: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Ours: false},
+			{Glyph: joined, Kind: MarkLabel, New: false, Refused: false, Ours: false}, {Glyph: coveredGlyph, Kind: MarkLabel, New: false, Refused: false, Ours: false}, {Glyph: "x", Kind: MarkLabel, New: false, Refused: false, Ours: false},
 		}},
 	}
 	for _, testCase := range cases {
@@ -118,11 +118,23 @@ func TestNewAndOursReachTheirMarks(test *testing.T) {
 	}
 }
 
+// A refused message marks its label and its arrow refused, and the message after it is not.
+func TestRefusedReachesItsMarks(test *testing.T) {
+	diagram := laidDiagram(test, "participant A\nparticipant B\n%% refused\nA->>B: no\nB->>A: yes\n")
+	rows := DiagramMarks(diagram)
+	refusedLabel, refusedArrow := rows[boxMarkRows][diagram.Messages[0].LabelColumn], rows[boxMarkRows+1][diagram.Participants[1].Column]
+	otherLabel, otherArrow := rows[boxMarkRows+2][diagram.Messages[1].LabelColumn], rows[boxMarkRows+3][diagram.Participants[0].Column]
+	if !refusedLabel.Refused || !refusedArrow.Refused || otherLabel.Refused || otherArrow.Refused {
+		test.Errorf("the refused label: %t, its arrow: %t, the next label: %t, its arrow: %t, want true, true, false, false",
+			refusedLabel.Refused, refusedArrow.Refused, otherLabel.Refused, otherArrow.Refused)
+	}
+}
+
 // A message takes a row for each line of its label, then its arrow's row.
 func TestAMessageTakesARowForEachLineOfItsLabelAndItsArrow(test *testing.T) {
 	drawing := document.Drawing{
 		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
-		Messages:     []document.Message{{From: "A", To: "B", Label: longLabel, New: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: longLabel, New: false, Refused: false}},
 	}
 	whole := LayOut(drawing, spaciousRoom)
 	wrapped := LayOut(drawing, whole.Width-1)

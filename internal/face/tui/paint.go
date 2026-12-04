@@ -160,6 +160,8 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 			// terminal shows few colours, which may show no accent apart from the marks round it
 			kindDiagramAccent:   plain.Foreground(colour(look.ColourAccent)).Underline(fewColours),
 			kindDiagramNewLabel: plain.Foreground(colour(look.ColourAccentText)).Underline(fewColours),
+			// a refusal in the error's colour, underlined where the terminal shows few colours, as the new ones are
+			kindDiagramRefused: plain.Foreground(colour(look.ColourError)).Underline(fewColours),
 			// each kind of word in code in its own hue (DESIGN.md, Article)
 			kindCodeKeyword:  plain.Foreground(colour(look.ColourCodeKeyword)),
 			kindCodeString:   plain.Foreground(colour(look.ColourCodeString)),
@@ -240,7 +242,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindStatusOpen, kindStatusClosed, kindButton,
-		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindSuggestion, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindDiagramAccent, kindDiagramNewLabel, kindCodeKeyword, kindCodeString, kindCodeNumber,
+		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindSuggestion, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindDiagramAccent, kindDiagramNewLabel, kindDiagramRefused, kindCodeKeyword, kindCodeString, kindCodeNumber,
 		kindCodeFunction, kindCodeType, kindCodeBuiltin, kindCodeOperator, kindCodeVariable,
 		kindCodeInserted, kindCodeDeleted:
 	}

@@ -342,7 +342,7 @@ func TestADiagramsBlockIsADiagramNamedForALink(test *testing.T) {
 		Alt: "The agent asks.", Caption: "Asking",
 		Drawing: document.Drawing{
 			Participants: []document.Participant{{ID: "Agent", Name: "Agent", Ours: true}, {ID: "Gateway", Name: "Gateway", Ours: false}},
-			Messages:     []document.Message{{From: "Agent", To: "Gateway", Label: "may it?", New: true}},
+			Messages:     []document.Message{{From: "Agent", To: "Gateway", Label: "may it?", New: true, Refused: false}},
 		},
 		Live: document.Anchor{Page: page, Name: "asking"},
 	}
@@ -350,7 +350,7 @@ func TestADiagramsBlockIsADiagramNamedForALink(test *testing.T) {
 		Alt: "The gateway answers.", Caption: "",
 		Drawing: document.Drawing{
 			Participants: []document.Participant{{ID: "Gateway", Name: "Gateway", Ours: false}, {ID: "Agent", Name: "Agent", Ours: false}},
-			Messages:     []document.Message{{From: "Gateway", To: "Agent", Label: "yes", New: false}},
+			Messages:     []document.Message{{From: "Gateway", To: "Agent", Label: "yes", New: false, Refused: false}},
 		},
 		Live: document.Anchor{Page: page, Name: "diagram"},
 	}

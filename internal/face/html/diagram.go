@@ -30,15 +30,17 @@ const (
 )
 
 // The classes the stylesheet sets a diagram's or a chart's strokes and words by: a lifeline, an arrow's line, a stroke
-// of its head, a name and a label; and the top of a diagram's boxes, the drawing's own
+// of its head, a name and a label
 const (
 	diagramLifelineClass = "diagram-lifeline"
 	diagramArrowClass    = "diagram-arrow"
 	diagramHeadClass     = "diagram-head"
 	diagramNameClass     = "diagram-name"
 	diagramLabelClass    = "diagram-label"
-	diagramTop           = "0"
 )
+
+// A diagram's boxes stand at its top
+const diagramTop = 0
 
 // A lifeline stands in the middle of its cell; a box's lifeline cuts it into two halves, the left one rounded down, as
 // the layout places a box
@@ -67,22 +69,22 @@ func variantRoomOf(variantCount int) int {
 
 // diagramDrawing is a diagram as the page draws it on the grid its layout gives: its size, and what it draws.
 type diagramDrawing struct {
-	width  string
-	height string
-	// boxHeight is how tall every box is: the rows of the longest name
-	boxHeight string
+	width     string
+	height    string
 	boxes     []drawnBox
 	lifelines []drawnLine
 	messages  []drawnMessage
 }
 
-// drawnBox is a participant's box: where it starts and how wide it is, its name's lines, and whether the participant
-// is ours.
+// drawnBox is a participant's box of a diagram or a part's of a chart: where it starts across and down and how wide and
+// tall it is, its name's lines, and whether the participant or the part is ours.
 type drawnBox struct {
-	left  string
-	width string
-	name  []drawnText
-	ours  bool
+	left   string
+	top    string
+	width  string
+	height string
+	name   []drawnText
+	ours   bool
 }
 
 // drawnText is a line of words and where it starts: its left edge across and its middle down.
@@ -125,7 +127,7 @@ func diagramDrawingOf(laid compose.LaidDrawing) diagramDrawing {
 	messages, endRow := drawnMessagesOf(laid, columns)
 	height, boxBottom := rowsDown(endRow), rowsDown(float64(laid.BoxRows))
 	drawing := diagramDrawing{
-		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(height), boxHeight: lengthInEms(boxBottom),
+		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(height),
 		boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: messages,
 	}
 	for _, participant := range laid.Participants {
@@ -143,7 +145,8 @@ func drawnBoxOf(participant compose.LaidParticipant, boxRows int) drawnBox {
 	nameAcross := cellsAcross(float64(left + look.DiagramBoxPadding))
 	firstRow := float64(boxRows-len(participant.Lines))/centredHalves + rowCentre
 	return drawnBox{
-		left: lengthInEms(cellsAcross(float64(left))), width: lengthInEms(cellsAcross(float64(participant.Box))),
+		left: lengthInEms(cellsAcross(float64(left))), top: lengthInEms(rowsDown(diagramTop)),
+		width: lengthInEms(cellsAcross(float64(participant.Box))), height: lengthInEms(rowsDown(float64(boxRows))),
 		name: drawnLinesOf(participant.Lines, nameAcross, firstRow), ours: participant.Ours,
 	}
 }
@@ -179,7 +182,7 @@ func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fro
 	from, to := cellsAcross(float64(fromColumn)+cellMiddle), cellsAcross(float64(toColumn)+cellMiddle)
 	drawn := drawnMessage{
 		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow),
-		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, compose.Step{Across: rightward, Down: level}), isNew: message.New,
+		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, compose.Direction{Across: rightward, Down: level}), isNew: message.New,
 	}
 	switch {
 	case message.From == message.To:
@@ -188,16 +191,16 @@ func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fro
 		drawn.shaft = []drawnLine{
 			lineOf(from, loopTop, loopEnd, loopTop), lineOf(loopEnd, loopTop, loopEnd, loopBottom), lineOf(loopEnd, loopBottom, to, loopBottom),
 		}
-		drawn.head = headOf(to, loopBottom, compose.Step{Across: leftward, Down: level})
+		drawn.head = headOf(to, loopBottom, compose.Direction{Across: leftward, Down: level})
 	case to < from:
-		drawn.head = headOf(to, arrow, compose.Step{Across: leftward, Down: level})
+		drawn.head = headOf(to, arrow, compose.Direction{Across: leftward, Down: level})
 	}
 	return drawn
 }
 
 // headOf is an open head with its tip at a place, in ems, the arrow coming to it going one way, across or down: its
 // strokes reach back a cell's width and spread as far as its token says either side of the arrow.
-func headOf(tipAcross, tipDown float64, way compose.Step) drawnHead {
+func headOf(tipAcross, tipDown float64, way compose.Direction) drawnHead {
 	across, down := float64(way.Across), float64(way.Down)
 	backAcross, backDown := tipAcross-across*cellsAcross(look.Cell), tipDown-down*cellsAcross(look.Cell)
 	// the strokes spread at a right angle to the arrow: down either side of one across, across either side of one down

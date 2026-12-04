@@ -79,6 +79,7 @@ const (
 	FaultNotAChain             FaultKind = "not-a-chain"             // a chart's edge that is no step of its chain: to the next part, to itself, or the one return from the last to the first
 	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
 	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
+	FaultMermaidKeyword        FaultKind = "mermaid-keyword"         // an id of a diagram or a chart mermaid reads as a word of its own
 	FaultNoComparison          FaultKind = "no-comparison"           // a compare block not followed by the table of its variants
 	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram, a chart, a card or a comparison with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark

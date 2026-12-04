@@ -23,7 +23,7 @@ const (
 	Card = 38
 	// TabStop is how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight
 	TabStop = 4
-	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram
+	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram, and of a part's in a chart
 	DiagramBoxPadding = 1
 	// DiagramMargin is the air between a diagram's or a chart's edge and its outermost box, label or stroke
 	DiagramMargin = 1
@@ -35,16 +35,14 @@ const (
 	DiagramLabelAir = 2
 	// DiagramSelfRoom is how far past its label's start a message to itself loops out of its lifeline in a diagram, where its loop turns back
 	DiagramSelfRoom = 4
-	// ChartBoxPadding is the air either side of a part's name inside its box in a chart, within the box's edge
-	ChartBoxPadding = 1
 	// ChartLabelAir is the air between a label and the stroke it goes with in a chart, and after a loop's label before the next box
 	ChartLabelAir = 1
-	// ChartHeadRoom is the cells an arrow across takes past its label's end in a chart, a cell of air and its head
-	ChartHeadRoom = 2
-	// ChartPortInset is how far in from its box's left edge in a chart the first stroke leaves or enters the box's bottom, past its corner and a cell of its edge
-	ChartPortInset = 2
-	// ChartPortGap is how far apart two strokes leave or enter the bottom of one box in a chart, a loop's two legs, or the return's leg and a loop's
-	ChartPortGap = 4
-	// ChartLoopReach is how far a loop reaches out of its box's right side in a chart whose parts stand one under another, where it turns back
-	ChartLoopReach = 3
+	// ChartHeadAir is the air between a label's end and the head of the arrow under it in a chart
+	ChartHeadAir = 1
+	// ChartPortAir is the air between a box's corner in a chart and the first stroke that leaves or enters the box's bottom
+	ChartPortAir = 1
+	// ChartLegAir is the air between two strokes that leave or enter the bottom of one box in a chart, a loop's two legs, or the return's leg and a loop's
+	ChartLegAir = 3
+	// ChartLoopReach is how far a loop's line runs out of its box's right side in a chart whose parts stand one under another, before it turns back
+	ChartLoopReach = 2
 )

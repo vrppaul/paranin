@@ -1,8 +1,7 @@
 package compose
 
 import (
-	"slices"
-
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 )
 
@@ -39,16 +38,31 @@ type DiagramMark struct {
 // DiagramMarkRow is a row of a diagram's cells, as wide as its layout.
 type DiagramMarkRow []DiagramMark
 
+// MarkedDrawing is a diagram or a chart laid out for a room as a terminal draws it: the cells it takes across, wider
+// than the room where no wrapping brought it there, and its box marks.
+type MarkedDrawing struct {
+	Width int
+	Marks []DiagramMarkRow
+}
+
+// MarkedDiagram is a diagram's drawing laid out for a room in box marks.
+func MarkedDiagram(drawing document.Drawing, room int) MarkedDrawing {
+	laid := LayOut(drawing, room)
+	return MarkedDrawing{Width: laid.Width, Marks: DiagramMarks(laid)}
+}
+
+// MarkedChart is a chart laid out for a room in box marks.
+func MarkedChart(chart document.Chart, room int) MarkedDrawing {
+	laid := LayOutChart(chart, room)
+	return MarkedDrawing{Width: laid.Width, Marks: ChartMarks(laid)}
+}
+
 // coveredGlyph is the glyph of a cell a wide glyph before it covers: none, so a face writing a row's glyphs one after
 // another writes the wide one in its cells
 const coveredGlyph = ""
 
-// What a cell nothing is drawn in holds; and how far a box's last cell stands before the cell its width reaches, and
-// its name after its first: its side's one cell
-const (
-	blankGlyph        = " "
-	boxLastCellOffset = 1
-)
+// What a cell nothing is drawn in holds
+const blankGlyph = " "
 
 // A name shorter than its box's rows stands in them with half the rows it leaves above it and half below, whole rows,
 // the odd one below; in a chart's box, wider than its name, the same across, the odd cell after it
@@ -79,27 +93,43 @@ func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 // where each name's lines stand between its sides, centred in those rows, and each box's bottom, which its lifeline
 // leaves at its column.
 func boxMarkRowsOf(laid LaidDrawing) []DiagramMarkRow {
-	top, bottom := blankRow(laid.Width), blankRow(laid.Width)
-	middles := make([]DiagramMarkRow, 0, laid.BoxRows)
-	for range laid.BoxRows {
-		middles = append(middles, blankRow(laid.Width))
-	}
+	rows := blankRows(laid.Width, laid.BoxRows+boxSides*boxEdgeCells)
 	for _, participant := range laid.Participants {
-		left := participant.Column - leftReach(participant.Box)
-		right := left + participant.Box - boxLastCellOffset
-		mark := DiagramMark{Glyph: blankGlyph, Kind: MarkBox, New: false, Ours: participant.Ours}
-		drawAcross(top, left, right, mark, look.BoxTopLeft, look.BoxAcross, look.BoxTopRight)
-		drawAcross(bottom, left, right, mark, look.BoxBottomLeft, look.BoxAcross, look.BoxBottomRight)
-		bottom[participant.Column] = withGlyph(mark, look.BoxLifelineTee)
-		for _, middle := range middles {
-			middle[left], middle[right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
-		}
-		firstRow := (laid.BoxRows - len(participant.Lines)) / nameCentreHalves
-		for lineIndex, line := range participant.Lines {
-			writeLetters(middles[firstRow+lineIndex], left+boxLastCellOffset, line, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
-		}
+		box := GridBox{Left: participant.Column - leftReach(participant.Box), Top: 0, Width: participant.Box, Height: len(rows)}
+		nameRow := boxEdgeCells + (laid.BoxRows-len(participant.Lines))/nameCentreHalves
+		drawBox(rows, box, participant.Ours, GridCell{Column: box.Left + boxEdgeCells, Row: nameRow}, participant.Lines)
+		rows[len(rows)-boxEdgeCells][participant.Column] = withGlyph(boxMark(participant.Ours), look.BoxLifelineTee)
 	}
-	return slices.Concat([]DiagramMarkRow{top}, middles, []DiagramMarkRow{bottom})
+	return rows
+}
+
+// drawBox draws a box of a diagram or a chart, its top and bottom edges across and its sides down, the one that is ours
+// marked so, and its name's lines inside it, one under another from a cell.
+func drawBox(rows []DiagramMarkRow, box GridBox, ours bool, nameAt GridCell, lines []string) {
+	mark := boxMark(ours)
+	left, right, bottom := box.Left, box.Left+box.Width-boxEdgeCells, box.Top+box.Height-boxEdgeCells
+	drawAcross(rows[box.Top], left, right, mark, look.BoxTopLeft, look.BoxAcross, look.BoxTopRight)
+	drawAcross(rows[bottom], left, right, mark, look.BoxBottomLeft, look.BoxAcross, look.BoxBottomRight)
+	for row := box.Top + boxEdgeCells; row < bottom; row++ {
+		rows[row][left], rows[row][right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
+	}
+	for index, line := range lines {
+		writeLetters(rows[nameAt.Row+index], nameAt.Column, line, DiagramMark{Glyph: blankGlyph, Kind: MarkName, New: false, Ours: false})
+	}
+}
+
+// boxMark is a mark of a box, of the participant or the part that is ours where it is.
+func boxMark(ours bool) DiagramMark {
+	return DiagramMark{Glyph: blankGlyph, Kind: MarkBox, New: false, Ours: ours}
+}
+
+// blankRows are rows of cells nothing is drawn in, as many as asked.
+func blankRows(width, count int) []DiagramMarkRow {
+	rows := make([]DiagramMarkRow, 0, count)
+	for range count {
+		rows = append(rows, blankRow(width))
+	}
+	return rows
 }
 
 // arrowRows are the rows of a message's arrow, by its two participants' columns: one from the sender's lifeline to the

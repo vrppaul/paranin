@@ -433,7 +433,7 @@ func feedPause() templ.Component {
 	})
 }
 
-// feedStandIn is a post's widget or diagram in a feed, which runs no island and draws no diagram: its alt text
+// feedStandIn is a post's widget, diagram or chart in a feed, which runs no island and draws nothing: its alt text
 // as a link to the post's page at it, by its whole address, what it holds, its caption under it where it has one, as
 // a picture's.
 func (writer FeedWriter) feedStandIn(live document.Anchor, alt, caption string) templ.Component {

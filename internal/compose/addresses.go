@@ -34,7 +34,7 @@ const (
 	laterProblem      = "%q leads to a post that comes out only at %s, after the post linking it"
 	noPageProblem     = "%q leads to no page the site serves: a link inside it is a page's path from the root, as /blog/<slug>"
 	noSectionsProblem = "%q names a section of %q, which has none: link to the page alone"
-	noSectionProblem  = "%q names no section, widget or diagram of %q, whose anchors are %s"
+	noSectionProblem  = "%q names no section, widget, diagram, chart, card or comparison of %q, whose anchors are %s"
 	anchorJoint       = ", "
 )
 

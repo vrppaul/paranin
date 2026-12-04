@@ -302,10 +302,10 @@ func TestAChartIsWrittenAsMermaidThatReadsBackAsTheSameChart(test *testing.T) {
 			{ID: "R", Name: "Resource", Ours: false}, {ID: "A", Name: "Agent", Ours: true}, {ID: "M", Name: "Money: the account", Ours: false},
 		},
 		Edges: []document.ChartEdge{
-			{From: "R", To: "A", Label: "402: /reports/2026-q3, 0.50 USD"},
-			{From: "A", To: "A", Label: "needed?"},
-			{From: "A", To: "M", Label: ""},
-			{From: "M", To: "R", Label: "payment"},
+			{From: "R", To: "A", Label: "402: /reports/2026-q3, 0.50 USD", Kind: document.ChartStep},
+			{From: "A", To: "A", Label: "needed?", Kind: document.ChartLoop},
+			{From: "A", To: "M", Label: "", Kind: document.ChartStep},
+			{From: "M", To: "R", Label: "payment", Kind: document.ChartReturn},
 		},
 		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "paying"},
 	}

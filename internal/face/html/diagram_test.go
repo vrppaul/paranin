@@ -58,7 +58,9 @@ func chartOf() document.Chart {
 		Alt: "The reader asks the page, which answers", Caption: "",
 		Parts: []document.ChartPart{{ID: "Reader", Name: "Reader", Ours: true}, {ID: "Page", Name: "The page", Ours: false}},
 		Edges: []document.ChartEdge{
-			{From: "Reader", To: "Page", Label: "asks"}, {From: "Page", To: "Page", Label: "thinks"}, {From: "Page", To: "Reader", Label: "answers"},
+			{From: "Reader", To: "Page", Label: "asks", Kind: document.ChartStep},
+			{From: "Page", To: "Page", Label: "thinks", Kind: document.ChartLoop},
+			{From: "Page", To: "Reader", Label: "answers", Kind: document.ChartReturn},
 		},
 		Live: document.Anchor{Page: document.PostPage("second"), Name: "chart"},
 	}

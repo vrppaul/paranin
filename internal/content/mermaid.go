@@ -2,6 +2,7 @@ package content
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 
 	"github.com/yuin/goldmark/ast"
@@ -36,6 +37,12 @@ const (
 // What mermaid reads as a mark of its own wherever a line holds it: a semicolon ends the line, a hash opens a comment
 // or a character's code
 const lineMarks = ";#"
+
+// mermaidKeywords are the words mermaid reads as its own where an id stands, so an id of one breaks its drawing: the
+// end of a block, a group's opening, a style, a class, a click's action and a direction.
+func mermaidKeywords() []string {
+	return []string{"end", "subgraph", "style", "linkStyle", "classDef", "class", "click", "direction"}
+}
 
 // mermaidReading reads each fenced block of a post's tree whose language is mermaid as the post is parsed, into a
 // chart's node where its first line that is no comment opens a chart, and a diagram's node otherwise, so nothing
@@ -72,35 +79,24 @@ func opensChart(body []byte) bool {
 	return false
 }
 
-// diagramLine is a line of a mermaid body that says something: its line counted from the block's fence, and its
+// mermaidLine is a line of a mermaid body that says something: its line counted from the block's fence, and its
 // words, trimmed of the indent mermaid lets a line take.
-type diagramLine struct {
+type mermaidLine struct {
 	offset int
 	words  string
 }
 
 // directiveMark is a directive waiting for the line it marks: the comment's line, and the directive it writes.
 type directiveMark struct {
-	line      diagramLine
+	line      mermaidLine
 	directive string
 }
 
-// The format of a problem a reading holds worded already, which names no value
-const wordedProblem = "%s"
-
-// opening is the line a mermaid body of a kind opens with, and the faults of a body that opens otherwise: one at the
-// line it opens with, and one at the fence where it holds no line.
-type opening struct {
-	header        string
-	otherProblem  string
-	noLineProblem string
-}
-
-// mermaidLines is what reading a mermaid body holds, whatever its kind: how it opens, whether it has opened, the
-// keywords of the alt text and the caption written already, each of which it writes once, the directives waiting for
-// the line they mark, the fault of one that marks nothing, and the faults found.
+// mermaidLines is what reading a mermaid body holds, whatever its kind: the word a fault names it by, whether it has
+// opened, the keywords of the alt text and the caption written already, each of which it writes once, the directives
+// waiting for the line they mark, the fault of one that marks nothing, and the faults found.
 type mermaidLines struct {
-	opening     opening
+	noun        string
 	headed      bool
 	written     map[string]bool
 	marks       []directiveMark
@@ -108,26 +104,25 @@ type mermaidLines struct {
 	faults      readingFaults
 }
 
-// newMermaidLines is a reading of a body that opens as given, whose idle directives are faulted by the problem given,
-// that has read nothing yet.
-func newMermaidLines(opening opening, idleProblem string) mermaidLines {
-	return mermaidLines{opening: opening, headed: false, written: map[string]bool{}, marks: nil, idleProblem: idleProblem, faults: nil}
+// newMermaidLines is a reading of a body a fault names by the word given, whose idle directives are faulted by the
+// problem given, that has read nothing yet.
+func newMermaidLines(noun, idleProblem string) mermaidLines {
+	return mermaidLines{noun: noun, headed: false, written: map[string]bool{}, marks: nil, idleProblem: idleProblem, faults: nil}
 }
 
 // readLines reads a mermaid body: a comment wherever it stands, mermaid's configuration refused; the header before any
-// other line, where a body that opens otherwise is read no further, being some other kind; then each line, handed to
-// the reader of the body's kind. Every directive left waiting at the end marks nothing, and a body of no line is a
-// fault at its fence.
-func (reading *mermaidLines) readLines(body []byte, readStatement func(diagramLine)) {
+// other line; then each line, handed to the reader of the body's kind. Every directive left waiting at the end marks
+// nothing. It is the line the body opens with, and whether that is no header, where the body is read no further, being
+// some other kind.
+func (reading *mermaidLines) readLines(body []byte, header string, readStatement func(mermaidLine)) (mermaidLine, bool) {
 	for _, line := range saidLines(body) {
 		switch {
 		case strings.HasPrefix(line.words, configMark):
 			reading.faults.add(line.offset, FaultUnknownDiagramLine, diagramConfigProblem, line.words)
 		case strings.HasPrefix(line.words, commentMark):
 			reading.readComment(line)
-		case !reading.headed && line.words != reading.opening.header:
-			reading.faults.add(line.offset, FaultUnknownDiagram, reading.opening.otherProblem, line.words)
-			return
+		case !reading.headed && line.words != header:
+			return line, true
 		case !reading.headed:
 			reading.takeMarks(noDirective)
 			reading.headed = true
@@ -136,26 +131,24 @@ func (reading *mermaidLines) readLines(body []byte, readStatement func(diagramLi
 		}
 	}
 	reading.takeMarks(noDirective)
-	if !reading.headed {
-		reading.faults.add(fenceOffset, FaultUnknownDiagram, wordedProblem, reading.opening.noLineProblem)
-	}
+	return mermaidLine{offset: fenceOffset, words: ""}, false
 }
 
 // saidLines are the lines of a mermaid body that say something, each trimmed, a blank line left out.
-func saidLines(body []byte) []diagramLine {
-	lines := []diagramLine{}
+func saidLines(body []byte) []mermaidLine {
+	lines := []mermaidLine{}
 	offset := fenceOffset
 	for written := range bytes.Lines(body) {
 		offset++
 		if words := strings.TrimSpace(string(written)); words != "" {
-			lines = append(lines, diagramLine{offset: offset, words: words})
+			lines = append(lines, mermaidLine{offset: offset, words: words})
 		}
 	}
 	return lines
 }
 
 // readComment keeps a directive waiting for the line it marks; any other comment says nothing to the site.
-func (reading *mermaidLines) readComment(line diagramLine) {
+func (reading *mermaidLines) readComment(line mermaidLine) {
 	directive := strings.TrimSpace(strings.TrimPrefix(line.words, commentMark))
 	if directive == newDirective || directive == oursDirective {
 		reading.marks = append(reading.marks, directiveMark{line: line, directive: directive})
@@ -164,12 +157,21 @@ func (reading *mermaidLines) readComment(line diagramLine) {
 
 // refusesMarks is whether words of a line hold one of the marks mermaid reads as its own, and writes the fault of the
 // first where they do.
-func (reading *mermaidLines) refusesMarks(line diagramLine, words, marks string) bool {
+func (reading *mermaidLines) refusesMarks(line mermaidLine, words, marks string) bool {
 	at := strings.IndexAny(words, marks)
 	if at < 0 {
 		return false
 	}
 	reading.faults.add(line.offset, FaultMermaidCharacter, diagramCharacterProblem, line.words, words[at:at+1])
+	return true
+}
+
+// refusesKeyword is whether an id of a line is a word mermaid reads as its own, and writes its fault where it is.
+func (reading *mermaidLines) refusesKeyword(line mermaidLine, id string) bool {
+	if !slices.Contains(mermaidKeywords(), id) {
+		return false
+	}
+	reading.faults.add(line.offset, FaultMermaidKeyword, mermaidKeywordProblem, line.words, id)
 	return true
 }
 
@@ -195,10 +197,17 @@ func (reading *mermaidLines) keywordLine(offset int, keyword, afterKeyword strin
 	words = strings.TrimSpace(words)
 	switch {
 	case !isOneLine || words == "":
-		reading.faults.add(offset, FaultNotOneLine, diagramOneLineProblem, keyword)
+		reading.faults.add(offset, FaultNotOneLine, mermaidOneLineProblem, reading.noun, keyword)
 	case reading.written[keyword]:
-		reading.faults.add(offset, FaultNamedTwice, diagramWrittenTwiceProblem, keyword)
+		reading.faults.add(offset, FaultNamedTwice, mermaidWrittenTwiceProblem, reading.noun, keyword)
 	}
 	reading.written[keyword] = true
 	return words
+}
+
+// requireAlt holds a body that opened as its kind to its alt text, a fault at its fence where it has none.
+func (reading *mermaidLines) requireAlt() {
+	if reading.headed && !reading.written[altKeyword] {
+		reading.faults.add(fenceOffset, FaultNoAlt, mermaidAltProblem, reading.noun)
+	}
 }

@@ -547,13 +547,18 @@ templ chart(shown document.Chart, drawing chartDrawing) {
 			@diagramLine(diagramHeadClass, edge.head.lower)
 		}
 		for _, box := range drawing.boxes {
-			<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ box.top } width={ box.width } height={ box.height }></rect>
-			@drawnWords(diagramNameClass, box.name)
+			@drawingBox(box)
 		}
 		for _, edge := range drawing.edges {
 			@drawnWords(diagramLabelClass, edge.label)
 		}
 	}
+}
+
+// drawingBox is a box of a diagram or a chart, the one that is ours set apart, and its name in it.
+templ drawingBox(box drawnBox) {
+	<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ box.top } width={ box.width } height={ box.height }></rect>
+	@drawnWords(diagramNameClass, box.name)
 }
 
 // drawnWords are lines of words of a drawing, of a class the stylesheet sets them by: a name or a label.
@@ -573,8 +578,7 @@ templ diagramStrokes(drawing diagramDrawing) {
 		@diagramLine(diagramLifelineClass, lifeline)
 	}
 	for _, box := range drawing.boxes {
-		<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ diagramTop } width={ box.width } height={ drawing.boxHeight }></rect>
-		@drawnWords(diagramNameClass, box.name)
+		@drawingBox(box)
 	}
 	for _, message := range drawing.messages {
 		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>

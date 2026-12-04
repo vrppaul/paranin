@@ -215,8 +215,8 @@ type Message struct {
 }
 
 // Chart is a chart of parts and what passes between them a post shows as a block of its own: its parts in a chain, in
-// their order, each edge joining a part to the next, a part to itself, or, once, the last part back to the first, as
-// the content's check holds them. Each face lays it out for the room it has, by compose.
+// their order, each edge joining a part to the next, a part to itself, or, once, the last part back to the first, the
+// step it is told by its kind. Each face lays it out for the room it has, by compose.
 type Chart struct {
 	// Alt is the words that stand for the chart wherever it is not drawn: a feed, a screen reader
 	Alt string
@@ -245,7 +245,22 @@ type ChartEdge struct {
 	To   string
 	// Label is what passes; none where the arrow has none
 	Label string
+	Kind  ChartEdgeKind
 }
+
+// ChartEdgeKind is the step of a chart's chain an edge is, by the places of its parts along it.
+type ChartEdgeKind int
+
+const (
+	// The zero kind names none
+	_ ChartEdgeKind = iota
+	// ChartStep goes from a part to the next
+	ChartStep
+	// ChartLoop goes from a part to itself
+	ChartLoop
+	// ChartReturn goes from the last part back to the first
+	ChartReturn
+)
 
 // Card is the approval card a human sees before an agent's payment, a post shows as a block of its own: who asks and
 // the state of the domain's signature, what the payment is for, its amount and its payee, a checkbox, what the card

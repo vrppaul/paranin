@@ -349,10 +349,10 @@ func (writing *article) blocks(blocks []document.Block, column int) []line {
 // stood in by what that gives; any other block draws none.
 func (writing *article) block(block document.Block, column int, numbered bool) laidBlock {
 	if diagram, isDiagram := block.(document.Diagram); isDiagram {
-		return writing.diagram(diagram, column)
+		return writing.drawnOrStoodIn(compose.MarkedDiagram(diagram.Drawing, writing.drawingRoom), diagram.Live, diagram.Alt, diagram.Caption, column)
 	}
 	if chart, isChart := block.(document.Chart); isChart {
-		return writing.chart(chart, column)
+		return writing.drawnOrStoodIn(compose.MarkedChart(chart, writing.drawingRoom), chart.Live, chart.Alt, chart.Caption, column)
 	}
 	if compare, isCompare := block.(document.Compare); isCompare {
 		return writing.compare(compare, column)
@@ -400,25 +400,14 @@ func (writing *article) textBlock(block document.Block, column int, numbered boo
 	return nil
 }
 
-// diagram lays out a post's diagram from a column for the room a drawing may take: in box marks where it fits, and
-// the cells it takes; else, since a wrapped picture is no picture, as a picture stands in, where it is wider than its
-// room even wrapped.
-func (writing *article) diagram(diagram document.Diagram, column int) laidBlock {
-	laid := compose.LayOut(diagram.Drawing, writing.drawingRoom)
-	if laid.Width > writing.drawingRoom {
-		return undrawn(writing.layout.captionedStandIn(diagram.Live, diagram.Alt, diagram.Caption, column))
+// drawnOrStoodIn lays out a diagram or a chart, laid out for the room a drawing may take, from a column: in its box
+// marks where it fits that room, and the cells it takes; else, since a wrapped picture is no picture, as a picture
+// stands in, by the post's page at it, its alt text and its caption.
+func (writing *article) drawnOrStoodIn(marked compose.MarkedDrawing, live document.Anchor, alt, caption string, column int) laidBlock {
+	if marked.Width > writing.drawingRoom {
+		return undrawn(writing.layout.captionedStandIn(live, alt, caption, column))
 	}
-	return laidBlock{lines: writing.layout.drawn(compose.DiagramMarks(laid), diagram.Caption, column), drawnWidth: laid.Width}
-}
-
-// chart lays out a post's chart from a column for the room a drawing may take, as a diagram: in box marks where it
-// fits, in a row or one part under another, and the cells it takes; else as a picture stands in.
-func (writing *article) chart(chart document.Chart, column int) laidBlock {
-	laid := compose.LayOutChart(chart, writing.drawingRoom)
-	if laid.Width > writing.drawingRoom {
-		return undrawn(writing.layout.captionedStandIn(chart.Live, chart.Alt, chart.Caption, column))
-	}
-	return laidBlock{lines: writing.layout.drawn(compose.ChartMarks(laid), chart.Caption, column), drawnWidth: laid.Width}
+	return laidBlock{lines: writing.layout.drawn(marked.Marks, caption, column), drawnWidth: marked.Width}
 }
 
 // articleTable lays out a table of a post from a column, its header over its rows.

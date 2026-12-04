@@ -325,19 +325,9 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 	case document.Compare:
 		return writer.compare(indent, typed)
 	case document.Diagram:
-		// A diagram wider than the page, its labels wrapped, stands in as a widget does: a wrapped picture is no picture.
-		laid := compose.LayOut(typed.Drawing, pageWidth-indent)
-		if laid.Width > pageWidth-indent {
-			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
-		}
-		return append(markLines(indent, compose.DiagramMarks(laid)), paragraph(indent, 0, fieldWords(typed.Caption))...)
+		return writer.drawnOrStoodIn(indent, compose.MarkedDiagram(typed.Drawing, pageWidth-indent), typed.Live, typed.Alt, typed.Caption)
 	case document.Chart:
-		// A chart wider than the page even in a column stands in as a diagram does.
-		laid := compose.LayOutChart(typed, pageWidth-indent)
-		if laid.Width > pageWidth-indent {
-			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
-		}
-		return append(markLines(indent, compose.ChartMarks(laid)), paragraph(indent, 0, fieldWords(typed.Caption))...)
+		return writer.drawnOrStoodIn(indent, compose.MarkedChart(typed, pageWidth-indent), typed.Live, typed.Alt, typed.Caption)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:
@@ -619,6 +609,16 @@ func (writer manualWriter) itemBlocks(blocks []document.Block, indent int) []str
 		lines = append(lines, writer.block(block, indent)...)
 	}
 	return lines
+}
+
+// drawnOrStoodIn writes a diagram or a chart, laid out for the page's width, in its box marks where it fits the page,
+// its caption under it; else, since a wrapped picture is no picture, its alt text, the address of the post's page at
+// it, and its caption stand in for it, as a widget's do.
+func (writer manualWriter) drawnOrStoodIn(indent int, marked compose.MarkedDrawing, live document.Anchor, alt, caption string) []string {
+	if marked.Width > pageWidth-indent {
+		return standIn(indent, alt, writer.site.Address(live, routes.FormatChosen), caption)
+	}
+	return append(markLines(indent, marked.Marks), paragraph(indent, 0, fieldWords(caption))...)
 }
 
 // compare writes a comparison: its variants' diagrams in box marks one under another, each under its title, then its

@@ -959,7 +959,9 @@ func handChart(label string) document.Chart {
 		Alt: handChartAlt, Caption: "",
 		Parts: []document.ChartPart{{ID: "Reader", Name: "Reader", Ours: true}, {ID: "Page", Name: "Page", Ours: false}},
 		Edges: []document.ChartEdge{
-			{From: "Reader", To: "Page", Label: label}, {From: "Page", To: "Page", Label: "thinks"}, {From: "Page", To: "Reader", Label: "answers"},
+			{From: "Reader", To: "Page", Label: label, Kind: document.ChartStep},
+			{From: "Page", To: "Page", Label: "thinks", Kind: document.ChartLoop},
+			{From: "Page", To: "Reader", Label: "answers", Kind: document.ChartReturn},
 		},
 		Live: document.Anchor{Page: document.PostPage("reading-slowly"), Name: "chart"},
 	}

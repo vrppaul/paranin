@@ -16,8 +16,6 @@ type LaidChart struct {
 	Edges  []LaidEdge
 	Width  int
 	Height int
-	// Stacked is whether the parts stand one under another, the arrows down between them, the room holding no row
-	Stacked bool
 }
 
 // GridCell is a cell of a drawing's grid: its column across and its row down, each counted from nought.
@@ -54,23 +52,41 @@ type LaidEdge struct {
 	Lines   []string
 }
 
-// Step is the way a stroke goes from one cell of its path towards the next: a cell across, right or left, or a row
+// Direction is the way a stroke goes from one cell of its path towards the next: a cell across, right or left, or a row
 // down, down or up.
-type Step struct {
+type Direction struct {
 	Across int
 	Down   int
 }
 
-// StepBetween is the way a stroke goes from one cell of its path towards the next, straight across or down.
-func StepBetween(from, to GridCell) Step {
-	return Step{Across: cmp.Compare(to.Column, from.Column), Down: cmp.Compare(to.Row, from.Row)}
+// DirectionBetween is the way a stroke goes from one cell of its path towards the next, straight across or down.
+func DirectionBetween(from, to GridCell) Direction {
+	return Direction{Across: cmp.Compare(to.Column, from.Column), Down: cmp.Compare(to.Row, from.Row)}
 }
 
-// A box's edge takes a cell on either side across and a row on either side down, so its sides take two of each
+// A box's edge takes a cell on either side across and a row on either side down, so its sides take two of each; its
+// corner is a cell of its edge
 const (
 	boxEdgeCells = 1
 	boxSides     = 2
 )
+
+// A stroke's glyphs each take a cell: an arrow's head, a leg leaving or entering a box, and the turn of a loop
+const (
+	headCells = 1
+	legCells  = 1
+	turnCells = 1
+)
+
+// Where the first stroke leaves or enters the bottom of a box, its corner and the air past it in from its left edge;
+// and how far apart two strokes do, a leg's cell and the air between them
+const (
+	portInset = boxEdgeCells + look.ChartPortAir
+	portGap   = legCells + look.ChartLegAir
+)
+
+// The cells an arrow across takes past its label's end: the air, then its head
+const headRoom = look.ChartHeadAir + headCells
 
 // The rows a loop takes, out and back: under its box in a row, its legs and its turn; beside it in a column, the two
 // rows of its box it leaves and comes back by
@@ -91,18 +107,6 @@ const returnLaneCells = 2
 // The strokes that leave or enter the top or the bottom of a box in a column, at its inset: the arrows down
 const columnPorts = 1
 
-// edgeKind is the step of the chain an edge is, by its parts' places along it.
-type edgeKind int
-
-const (
-	// stepEdge goes from a part to the next
-	stepEdge edgeKind = iota
-	// loopEdge goes from a part to itself
-	loopEdge
-	// returnEdge goes from the last part back to the first
-	returnEdge
-)
-
 // The place among a chart's edges of none
 const noEdge = -1
 
@@ -120,7 +124,7 @@ func LayOutChart(chart document.Chart, room int) LaidChart {
 }
 
 // chartPlan is how a chart's names and labels are wrapped and whether its parts stand one under another, over the
-// parts and edges they belong to, each edge known by the step of the chain it is.
+// parts and edges they belong to.
 type chartPlan struct {
 	stacked bool
 	parts   []plannedPart
@@ -138,18 +142,17 @@ type plannedPart struct {
 	step int
 }
 
-// plannedEdge is an edge, the step of the chain it is, the places along the chain of the parts it leaves and reaches,
-// and its label as the plan wraps it.
+// plannedEdge is an edge, the places along the chain of the parts it leaves and reaches, and its label as the plan
+// wraps it.
 type plannedEdge struct {
 	edge  document.ChartEdge
-	kind  edgeKind
 	from  int
 	to    int
 	label wrappedText
 }
 
-// newChartPlan is a plan that wraps nothing, each text on one line, its parts in a row or one under another: each edge
-// a loop where it joins a part to itself, a step where it joins a part to the next, and otherwise the return.
+// newChartPlan is a plan that wraps nothing, each text on one line, its parts in a row or one under another, each part
+// knowing the places among the edges of its loop and its step, and the plan the return's.
 func newChartPlan(chart document.Chart, stacked bool) chartPlan {
 	plan := chartPlan{stacked: stacked, parts: make([]plannedPart, 0, len(chart.Parts)), edges: make([]plannedEdge, 0, len(chart.Edges)), back: noEdge}
 	places := map[string]int{}
@@ -157,20 +160,23 @@ func newChartPlan(chart document.Chart, stacked bool) chartPlan {
 		places[part.ID] = place
 		plan.parts = append(plan.parts, plannedPart{part: part, name: unwrapped(part.Name), loop: noEdge, step: noEdge})
 	}
-	for place, edge := range chart.Edges {
-		from, to := places[edge.From], places[edge.To]
-		planned := plannedEdge{edge: edge, kind: returnEdge, from: from, to: to, label: unwrapped(edge.Label)}
-		// the content's check holds every edge to these three, so one that joins no part to itself or to the next is the
-		// return
-		switch to {
-		case from:
-			planned.kind, plan.parts[from].loop = loopEdge, place
-		case from + 1:
-			planned.kind, plan.parts[from].step = stepEdge, place
-		default:
+	for _, edge := range chart.Edges {
+		from, knowsFrom := places[edge.From]
+		to, knowsTo := places[edge.To]
+		if !knowsFrom || !knowsTo {
+			// the load refuses an edge naming a part no line declared, so none is left out here
+			continue
+		}
+		place := len(plan.edges)
+		switch edge.Kind {
+		case document.ChartStep:
+			plan.parts[from].step = place
+		case document.ChartLoop:
+			plan.parts[from].loop = place
+		case document.ChartReturn:
 			plan.back = place
 		}
-		plan.edges = append(plan.edges, planned)
+		plan.edges = append(plan.edges, plannedEdge{edge: edge, from: from, to: to, label: unwrapped(edge.Label)})
 	}
 	return plan
 }
@@ -196,7 +202,7 @@ func (plan *chartPlan) width() int {
 // layOut lays the chart out as the plan wraps it, in a row or one under another; a chart of no part takes no cells.
 func (plan *chartPlan) layOut() LaidChart {
 	if len(plan.parts) == 0 {
-		return LaidChart{Parts: nil, Edges: nil, Width: 0, Height: 0, Stacked: plan.stacked}
+		return LaidChart{Parts: nil, Edges: nil, Width: 0, Height: 0}
 	}
 	if plan.stacked {
 		return plan.layOutColumn()
@@ -232,17 +238,17 @@ func (plan *chartPlan) layOutRow() LaidChart {
 	edges := make([]LaidEdge, 0, len(plan.edges))
 	for _, planned := range plan.edges {
 		from, to := parts[planned.from].Box, parts[planned.to].Box
-		switch planned.kind {
-		case stepEdge:
+		switch planned.edge.Kind {
+		case document.ChartStep:
 			edges = append(edges, rowStep(planned, from, to, top+arrowOffset))
-		case loopEdge:
+		case document.ChartLoop:
 			edges = append(edges, rowLoop(planned, plan.portsOf(planned.from, from), bottom))
-		case returnEdge:
+		case document.ChartReturn:
 			outLeg, inLeg := plan.portsOf(planned.from, from).returnLeg, plan.portsOf(planned.to, to).returnLeg
 			edges = append(edges, rowReturn(planned, outLeg, inLeg, bottom, bottom+returnLegRows+underRows))
 		}
 	}
-	return laidChartOf(parts, edges, false)
+	return laidChartOf(parts, edges)
 }
 
 // bottomPorts are the columns at which strokes leave or enter the bottom of a box in a row: the return's leg, on the
@@ -257,12 +263,12 @@ type bottomPorts struct {
 // portsOf are the columns at which strokes leave or enter the bottom of a part's box in a row, by its place along the
 // chain.
 func (plan *chartPlan) portsOf(place int, box GridBox) bottomPorts {
-	first := box.Left + look.ChartPortInset
+	first := box.Left + portInset
 	loopOut := first
 	if plan.holdsReturnLeg(place) {
-		loopOut += look.ChartPortGap
+		loopOut += portGap
 	}
-	return bottomPorts{returnLeg: first, loopOut: loopOut, loopBack: loopOut + look.ChartPortGap}
+	return bottomPorts{returnLeg: first, loopOut: loopOut, loopBack: loopOut + portGap}
 }
 
 // holdsReturnLeg is whether a part's box holds a leg of the return, by its place along the chain: the first's and the
@@ -289,12 +295,12 @@ func (plan *chartPlan) portCount(place int) int {
 // box reaches past it, then the air before the next box.
 func (plan *chartPlan) gapAfter(place int, box GridBox) int {
 	planned := plan.parts[place]
-	gap := look.ChartLabelAir + look.ChartHeadRoom
+	gap := look.ChartLabelAir + headRoom
 	if planned.step != noEdge {
 		gap += widestCells(plan.edges[planned.step].label.lines)
 	}
 	if planned.loop != noEdge {
-		labelEnd := plan.portsOf(place, box).loopBack + 1 + look.ChartLabelAir + widestCells(plan.edges[planned.loop].label.lines)
+		labelEnd := plan.portsOf(place, box).loopBack + legCells + look.ChartLabelAir + widestCells(plan.edges[planned.loop].label.lines)
 		gap = max(gap, labelEnd-(box.Left+box.Width)+look.ChartLabelAir)
 	}
 	return gap
@@ -306,7 +312,7 @@ func rowStep(planned plannedEdge, from, to GridBox, arrowRow int) LaidEdge {
 	leaves := GridCell{Column: from.Left + from.Width - boxEdgeCells, Row: arrowRow}
 	return LaidEdge{
 		ChartEdge: planned.edge, Path: []GridCell{leaves, {Column: to.Left, Row: arrowRow}},
-		LabelAt: GridCell{Column: leaves.Column + 1 + look.ChartLabelAir, Row: arrowRow - len(planned.label.lines)}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: leaves.Column + boxEdgeCells + look.ChartLabelAir, Row: arrowRow - len(planned.label.lines)}, Lines: planned.label.lines,
 	}
 }
 
@@ -319,7 +325,7 @@ func rowLoop(planned plannedEdge, ports bottomPorts, bottom int) LaidEdge {
 		Path: []GridCell{
 			{Column: ports.loopOut, Row: bottom}, {Column: ports.loopOut, Row: turn}, {Column: ports.loopBack, Row: turn}, {Column: ports.loopBack, Row: bottom},
 		},
-		LabelAt: GridCell{Column: ports.loopBack + 1 + look.ChartLabelAir, Row: bottom + 1}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: ports.loopBack + legCells + look.ChartLabelAir, Row: bottom + 1}, Lines: planned.label.lines,
 	}
 }
 
@@ -332,7 +338,7 @@ func rowReturn(planned plannedEdge, outLeg, inLeg, bottom, backRow int) LaidEdge
 		Path: []GridCell{
 			{Column: outLeg, Row: bottom}, {Column: outLeg, Row: backRow}, {Column: inLeg, Row: backRow}, {Column: inLeg, Row: bottom},
 		},
-		LabelAt: GridCell{Column: inLeg + 1 + look.ChartLabelAir, Row: backRow + 1}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: inLeg + legCells + look.ChartLabelAir, Row: backRow + 1}, Lines: planned.label.lines,
 	}
 }
 
@@ -346,7 +352,7 @@ func (plan *chartPlan) layOutColumn() LaidChart {
 	if plan.back != noEdge {
 		left += returnLaneCells
 	}
-	arrowColumn := left + look.ChartPortInset
+	arrowColumn := left + portInset
 	parts := make([]LaidPart, 0, len(plan.parts))
 	top := 0
 	for _, planned := range plan.parts {
@@ -365,16 +371,16 @@ func (plan *chartPlan) layOutColumn() LaidChart {
 	edges := make([]LaidEdge, 0, len(plan.edges))
 	for _, planned := range plan.edges {
 		from, to := parts[planned.from].Box, parts[planned.to].Box
-		switch planned.kind {
-		case stepEdge:
+		switch planned.edge.Kind {
+		case document.ChartStep:
 			edges = append(edges, columnStep(planned, arrowColumn, from, to))
-		case loopEdge:
+		case document.ChartLoop:
 			edges = append(edges, columnLoop(planned, from))
-		case returnEdge:
+		case document.ChartReturn:
 			edges = append(edges, columnReturn(planned, arrowColumn, from, to))
 		}
 	}
-	return laidChartOf(parts, edges, true)
+	return laidChartOf(parts, edges)
 }
 
 // columnStep is a step in a column: an arrow down the arrows' column from the bottom edge of the box it leaves to the
@@ -383,7 +389,7 @@ func columnStep(planned plannedEdge, arrowColumn int, from, to GridBox) LaidEdge
 	leaves := GridCell{Column: arrowColumn, Row: from.Top + from.Height - boxEdgeCells}
 	return LaidEdge{
 		ChartEdge: planned.edge, Path: []GridCell{leaves, {Column: arrowColumn, Row: to.Top}},
-		LabelAt: GridCell{Column: arrowColumn + 1 + look.ChartLabelAir, Row: leaves.Row + 1}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: arrowColumn + legCells + look.ChartLabelAir, Row: leaves.Row + 1}, Lines: planned.label.lines,
 	}
 }
 
@@ -391,13 +397,13 @@ func columnStep(planned plannedEdge, arrowColumn int, from, to GridBox) LaidEdge
 // turn, down a row and back into the side, its label beside its turn.
 func columnLoop(planned plannedEdge, box GridBox) LaidEdge {
 	side, out := box.Left+box.Width-boxEdgeCells, box.Top+boxEdgeCells
-	turn := side + look.ChartLoopReach
+	turn := side + look.ChartLoopReach + turnCells
 	return LaidEdge{
 		ChartEdge: planned.edge,
 		Path: []GridCell{
 			{Column: side, Row: out}, {Column: turn, Row: out}, {Column: turn, Row: out + 1}, {Column: side, Row: out + 1},
 		},
-		LabelAt: GridCell{Column: turn + 1 + look.ChartLabelAir, Row: out}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: turn + turnCells + look.ChartLabelAir, Row: out}, Lines: planned.label.lines,
 	}
 }
 
@@ -411,7 +417,7 @@ func columnReturn(planned plannedEdge, arrowColumn int, from, to GridBox) LaidEd
 		Path: []GridCell{
 			leaves, {Column: arrowColumn, Row: turn}, {Column: lane, Row: turn}, {Column: lane, Row: enters}, {Column: to.Left, Row: enters},
 		},
-		LabelAt: GridCell{Column: arrowColumn + 1 + look.ChartLabelAir, Row: leaves.Row + 1}, Lines: planned.label.lines,
+		LabelAt: GridCell{Column: arrowColumn + legCells + look.ChartLabelAir, Row: leaves.Row + 1}, Lines: planned.label.lines,
 	}
 }
 
@@ -428,16 +434,16 @@ func laidPartIn(planned plannedPart, box GridBox) LaidPart {
 // chartBoxWidth is the cells a part's box takes across: its edges, its padding and its widest line of the name, or as
 // many as hold the strokes that leave or enter its bottom, each end inset and each a gap past the one before.
 func chartBoxWidth(lines []string, ports int) int {
-	width := boxEdgeCells + look.ChartBoxPadding + widestCells(lines) + look.ChartBoxPadding + boxEdgeCells
+	width := boxEdgeCells + look.DiagramBoxPadding + widestCells(lines) + look.DiagramBoxPadding + boxEdgeCells
 	if ports == 0 {
 		return width
 	}
-	return max(width, look.ChartPortInset+(ports-1)*look.ChartPortGap+1+look.ChartPortInset)
+	return max(width, portInset+(ports-1)*portGap+legCells+portInset)
 }
 
 // laidChartOf is a chart of its parts and edges laid out, as wide as its furthest box, stroke or label reaches, then
 // the margin, and as tall as its lowest reaches.
-func laidChartOf(parts []LaidPart, edges []LaidEdge, stacked bool) LaidChart {
+func laidChartOf(parts []LaidPart, edges []LaidEdge) LaidChart {
 	width, height := 0, 0
 	for _, part := range parts {
 		width, height = max(width, part.Box.Left+part.Box.Width), max(height, part.Box.Top+part.Box.Height)
@@ -449,5 +455,5 @@ func laidChartOf(parts []LaidPart, edges []LaidEdge, stacked bool) LaidChart {
 			width, height = max(width, cell.Column+1), max(height, cell.Row+1)
 		}
 	}
-	return LaidChart{Parts: parts, Edges: edges, Width: width + look.DiagramMargin, Height: height, Stacked: stacked}
+	return LaidChart{Parts: parts, Edges: edges, Width: width + look.DiagramMargin, Height: height}
 }

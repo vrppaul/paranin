@@ -20,15 +20,8 @@ const columnRoom = 50
 // return drawn from the last part to the first.
 func TestAChartStandsInARowWhereTheRoomHoldsTheRow(test *testing.T) {
 	laid := LayOutChart(composedChart(test, paymentChart), spaciousRoom)
-	if laid.Stacked {
-		test.Fatalf("the chart is stacked in a room of %d cells, want a row", spaciousRoom)
-	}
-	for place := 1; place < len(laid.Parts); place++ {
-		before, after := laid.Parts[place-1].Box, laid.Parts[place].Box
-		if after.Top != before.Top || after.Left < before.Left+before.Width {
-			test.Errorf("part %d's box stands at row %d from cell %d, part %d's at row %d from cell %d to %d; want one row, in order",
-				place, after.Top, after.Left, place-1, before.Top, before.Left, before.Left+before.Width-1)
-		}
+	if !standInARow(laid.Parts) {
+		test.Errorf("the parts' boxes stand at %+v, want them on one row, left to right in their order", boxesOf(laid.Parts))
 	}
 	if !slices.ContainsFunc(laid.Edges, func(edge LaidEdge) bool { return edge.From == "M" && edge.To == "R" && len(edge.Path) > 1 }) {
 		test.Errorf("the chart's edges are %+v, want the return from M to R drawn among them", laid.Edges)
@@ -39,27 +32,65 @@ func TestAChartStandsInARowWhereTheRoomHoldsTheRow(test *testing.T) {
 // before.
 func TestAChartStandsInAColumnWhereTheRowDoesNotFit(test *testing.T) {
 	laid := LayOutChart(composedChart(test, paymentChart), columnRoom)
-	if !laid.Stacked || laid.Width > columnRoom {
-		test.Fatalf("the chart is stacked: %t and %d cells wide, want stacked within %d", laid.Stacked, laid.Width, columnRoom)
-	}
-	for place := 1; place < len(laid.Parts); place++ {
-		above, below := laid.Parts[place-1].Box, laid.Parts[place].Box
-		if below.Top < above.Top+above.Height {
-			test.Errorf("part %d's box starts at row %d, inside part %d's, which ends at row %d", place, below.Top, place-1, above.Top+above.Height-1)
-		}
+	if !standInAColumn(laid.Parts) || laid.Width > columnRoom {
+		test.Errorf("the parts' boxes stand at %+v in a chart %d cells wide, want each under the one before, within %d", boxesOf(laid.Parts), laid.Width, columnRoom)
 	}
 }
 
-// Where the row of parts is wider than its room, its labels wrap, the widest first, and the row then fits.
+// Where the row of parts is wider than its room, its labels wrap, the widest first, and the row then fits; a row
+// exactly as wide as its room fits it, and stands as it is.
 func TestARowWrapsItsLabelsToFitItsRoom(test *testing.T) {
 	chart := composedChart(test, paymentChart)
-	room := LayOutChart(chart, spaciousRoom).Width - 1
-	laid := LayOutChart(chart, room)
-	wrapped := slices.ContainsFunc(laid.Edges, func(edge LaidEdge) bool { return len(edge.Lines) > 1 })
-	if laid.Stacked || laid.Width > room || !wrapped {
-		test.Errorf("the chart is stacked: %t, %d cells wide in a room of %d, a label wrapped: %t; want a row within the room, a label wrapped",
-			laid.Stacked, laid.Width, room, wrapped)
+	unwrapped := LayOutChart(chart, spaciousRoom).Width
+	cases := []struct {
+		name    string
+		room    int
+		wrapped bool
+	}{
+		{name: "a room a cell narrower than the row", room: unwrapped - 1, wrapped: true},
+		{name: "a room as wide as the row", room: unwrapped, wrapped: false},
 	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			laid := LayOutChart(chart, testCase.room)
+			wrapped := slices.ContainsFunc(laid.Edges, func(edge LaidEdge) bool { return len(edge.Lines) > 1 })
+			if !standInARow(laid.Parts) || laid.Width > testCase.room || wrapped != testCase.wrapped {
+				test.Errorf("the parts' boxes stand at %+v in a chart %d cells wide in a room of %d, a label wrapped: %t; want a row within the room, a label wrapped: %t",
+					boxesOf(laid.Parts), laid.Width, testCase.room, wrapped, testCase.wrapped)
+			}
+		})
+	}
+}
+
+// standInARow is whether parts' boxes stand on one row, each right of the one before.
+func standInARow(parts []LaidPart) bool {
+	for place := 1; place < len(parts); place++ {
+		before, after := parts[place-1].Box, parts[place].Box
+		if after.Top != before.Top || after.Left < before.Left+before.Width {
+			return false
+		}
+	}
+	return true
+}
+
+// standInAColumn is whether parts' boxes stand one under another, each below the one before.
+func standInAColumn(parts []LaidPart) bool {
+	for place := 1; place < len(parts); place++ {
+		above, below := parts[place-1].Box, parts[place].Box
+		if below.Top < above.Top+above.Height {
+			return false
+		}
+	}
+	return true
+}
+
+// boxesOf are the boxes of parts, in their order.
+func boxesOf(parts []LaidPart) []GridBox {
+	boxes := make([]GridBox, 0, len(parts))
+	for _, part := range parts {
+		boxes = append(boxes, part.Box)
+	}
+	return boxes
 }
 
 // composedChart is the chart a post of the parts and edges written composes to, as its only block.

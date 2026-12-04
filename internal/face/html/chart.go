@@ -11,19 +11,8 @@ const lastCellOffset = 1
 type chartDrawing struct {
 	width  string
 	height string
-	boxes  []drawnChartBox
+	boxes  []drawnBox
 	edges  []drawnEdge
-}
-
-// drawnChartBox is a part's box: where it starts across and down and how wide and tall it is, its name's lines, and
-// whether the part is ours.
-type drawnChartBox struct {
-	left   string
-	top    string
-	width  string
-	height string
-	name   []drawnText
-	ours   bool
 }
 
 // drawnEdge is an edge: its stroke's lines, its head, and its label's lines.
@@ -39,10 +28,10 @@ type drawnEdge struct {
 func chartDrawingOf(laid compose.LaidChart) chartDrawing {
 	drawing := chartDrawing{
 		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(rowsDown(float64(laid.Height))),
-		boxes: make([]drawnChartBox, 0, len(laid.Parts)), edges: make([]drawnEdge, 0, len(laid.Edges)),
+		boxes: make([]drawnBox, 0, len(laid.Parts)), edges: make([]drawnEdge, 0, len(laid.Edges)),
 	}
 	for _, part := range laid.Parts {
-		drawing.boxes = append(drawing.boxes, drawnChartBoxOf(part))
+		drawing.boxes = append(drawing.boxes, drawnPartBoxOf(part))
 	}
 	for _, edge := range laid.Edges {
 		drawing.edges = append(drawing.edges, drawnEdgeOf(edge))
@@ -50,13 +39,13 @@ func chartDrawingOf(laid compose.LaidChart) chartDrawing {
 	return drawing
 }
 
-// drawnChartBoxOf is a part's box from the middle of its first cell to the middle of its last, across and down, and
-// its name's lines one under another.
-func drawnChartBoxOf(part compose.LaidPart) drawnChartBox {
+// drawnPartBoxOf is a part's box from the middle of its first cell to the middle of its last, across and down, and its
+// name's lines one under another.
+func drawnPartBoxOf(part compose.LaidPart) drawnBox {
 	box := part.Box
 	left, top := cellsAcross(float64(box.Left)+cellMiddle), rowsDown(float64(box.Top)+rowCentre)
 	right, bottom := cellsAcross(float64(box.Left+box.Width-lastCellOffset)+cellMiddle), rowsDown(float64(box.Top+box.Height-lastCellOffset)+rowCentre)
-	return drawnChartBox{
+	return drawnBox{
 		left: lengthInEms(left), top: lengthInEms(top), width: lengthInEms(right - left), height: lengthInEms(bottom - top),
 		name: drawnLinesOf(part.Lines, cellsAcross(float64(part.NameAt.Column)), float64(part.NameAt.Row)+rowCentre), ours: part.Ours,
 	}
@@ -71,7 +60,7 @@ func drawnEdgeOf(edge compose.LaidEdge) drawnEdge {
 		shaft = append(shaft, lineOf(cellMiddleAcross(from), cellMiddleDown(from), cellMiddleAcross(to), cellMiddleDown(to)))
 	}
 	last := len(edge.Path) - 1
-	tip, way := edge.Path[last], compose.StepBetween(edge.Path[last-1], edge.Path[last])
+	tip, way := edge.Path[last], compose.DirectionBetween(edge.Path[last-1], edge.Path[last])
 	return drawnEdge{
 		shaft: shaft, head: headOf(cellMiddleAcross(tip), cellMiddleDown(tip), way),
 		label: drawnLinesOf(edge.Lines, cellsAcross(float64(edge.LabelAt.Column)), float64(edge.LabelAt.Row)+rowCentre),

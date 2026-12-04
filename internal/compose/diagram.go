@@ -6,7 +6,8 @@ import (
 )
 
 // diagram is a diagram of the body, and the post's page at its anchor: its caption's slug, as a heading's title's, or
-// the word for a diagram where it has none, counted where an earlier heading, widget or diagram took it.
+// the word for a diagram where it has none, counted where an earlier heading, widget, diagram, chart, card or
+// comparison took it.
 func (reader bodyReader) diagram(diagram content.Diagram) document.Diagram {
 	return document.Diagram{
 		Alt: diagram.Alt, Caption: diagram.Caption, Drawing: drawingOf(diagram.Drawing), Live: reader.anchorFor(diagram.Caption, diagramAnchor),

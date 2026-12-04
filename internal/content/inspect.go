@@ -111,9 +111,10 @@ const (
 	diagramLineProblem         = "%q is no line a diagram draws: participant <id>, participant <id> as <name>, <from>" + drawnArrow +
 		"<to>: <label>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
 	diagramArrowProblem        = "%q draws its message by another arrow than " + drawnArrow + ", the one arrow the site draws"
-	diagramAltProblem          = "is a diagram with no " + altKeyword + ": <words>, which stand for it wherever it is not drawn: a feed, a screen reader"
-	diagramOneLineProblem      = "is a diagram's %s that is no one line of words after its colon"
-	diagramWrittenTwiceProblem = "writes the diagram's %s a second time"
+	mermaidAltProblem          = "is a %s with no " + altKeyword + ": <words>, which stand for it wherever it is not drawn: a feed, a screen reader"
+	mermaidOneLineProblem      = "is a %s's %s that is no one line of words after its colon"
+	mermaidWrittenTwiceProblem = "writes the %s's %s a second time"
+	mermaidKeywordProblem      = "%q names a participant or a part by %q, which mermaid reads as a word of its own: write it in another case, or another word"
 	participantTwiceProblem    = "%q is a participant of the diagram already: a participant line comes before the first message naming it"
 	diagramIdleMarkProblem     = "%q marks nothing: " + newDirective + " marks the message after it, " + oursDirective + " the participant line after it, each once"
 	diagramCharacterProblem    = "%q holds %q, which mermaid reads as a mark of its own, never as words"

@@ -36,7 +36,23 @@ type ChartEdge struct {
 	To   string
 	// Label is what passes, written between the arrow's bars; none where the arrow has none
 	Label string
+	// Kind is the step of the chain the edge is, which the reading sets as it holds the edge to the chain
+	Kind ChartEdgeKind
 }
+
+// ChartEdgeKind is the step of a chart's chain an edge is, by the places of its parts along it.
+type ChartEdgeKind int
+
+const (
+	// The zero kind names none
+	_ ChartEdgeKind = iota
+	// ChartStep goes from a part to the next
+	ChartStep
+	// ChartLoop goes from a part to itself
+	ChartLoop
+	// ChartReturn goes from the last part back to the first
+	ChartReturn
+)
 
 // KindChart is the kind of a chart's node in a post's tree.
 var KindChart = ast.NewNodeKind("Chart") //nolint:gochecknoglobals // goldmark names a kind once, by a count it keeps, as its own extensions do
@@ -79,31 +95,27 @@ const chartTextMarks = `[](){}|"`
 // What mermaid lets an id hold besides letters and digits
 const idJoiner = '_'
 
-// chartOpening is how a chart's body opens, with flowchart LR, which the faults of a mermaid block that opens otherwise
-// name.
-func chartOpening() opening {
-	return opening{header: chartHeader, otherProblem: mermaidOpeningProblem, noLineProblem: mermaidEmptyProblem}
-}
-
-// readChart reads a mermaid block's body into a chart's node.
+// readChart reads a mermaid block's body into a chart's node. The block reads as a chart only where it opens with
+// flowchart LR, so the line it opens with is the header and the reading never stops short of it.
 func readChart(body []byte) *ChartNode {
 	reading := chartReading{
-		mermaidLines: newMermaidLines(chartOpening(), chartIdleMarkProblem),
+		mermaidLines: newMermaidLines(chartWord, chartIdleMarkProblem),
 		chart:        Chart{Alt: "", Caption: "", Parts: []ChartPart{}, Edges: []ChartEdge{}},
 		places:       map[string]int{}, drawn: []placedEdge{},
 	}
-	reading.readLines(body, reading.readStatement)
-	if reading.headed && !reading.written[altKeyword] {
-		reading.faults.add(fenceOffset, FaultNoAlt, diagramAltProblem)
-	}
+	reading.readLines(body, chartHeader, reading.readStatement)
+	reading.requireAlt()
 	reading.chainEdges()
 	return &ChartNode{BaseBlock: ast.BaseBlock{}, Chart: reading.chart, faults: reading.faults}
 }
 
-// placedEdge is an edge as its line wrote it, waiting for the chain to be known whole: its line, and the edge.
+// placedEdge is an edge as its line wrote it, waiting for the chain to be known whole to know the step it is: its line,
+// the ids of its parts and its label.
 type placedEdge struct {
-	line diagramLine
-	edge ChartEdge
+	line  mermaidLine
+	from  string
+	to    string
+	label string
 }
 
 // chartReading reads a chart's body line by line, holding what it has read so far.
@@ -120,7 +132,7 @@ type chartReading struct {
 // or an edge, which any other line fails to be. The alt text and the caption take the rest of their line whole, as
 // mermaid reads them; any other line holding a mark mermaid reads otherwise is refused whatever its form, and the
 // directives waiting for it go with it unfaulted, since each did stand before a line.
-func (reading *chartReading) readStatement(line diagramLine) {
+func (reading *chartReading) readStatement(line mermaidLine) {
 	alt, isAlt := strings.CutPrefix(line.words, altKeyword)
 	caption, isCaption := strings.CutPrefix(line.words, captionKeyword)
 	switch {
@@ -142,14 +154,14 @@ func (reading *chartReading) readStatement(line diagramLine) {
 
 // declare takes a part into the chart's next place along the chain, by its id and the name between its brackets; a
 // part declared already is a fault.
-func (reading *chartReading) declare(line diagramLine, ours bool) {
+func (reading *chartReading) declare(line mermaidLine, ours bool) {
 	id, rest, isNamed := strings.Cut(line.words, nameOpens)
 	name, isClosed := strings.CutSuffix(rest, nameCloses)
 	name = strings.TrimSpace(name)
 	switch {
 	case !isNamed || !isClosed || !isChartID(id) || name == "":
 		reading.faults.add(line.offset, FaultUnknownDiagramLine, chartLineProblem, line.words)
-	case reading.refusesMarks(line, name, chartTextMarks):
+	case reading.refusesMarks(line, name, chartTextMarks), reading.refusesKeyword(line, id):
 	case reading.isDeclared(id):
 		reading.faults.add(line.offset, FaultNamedTwice, partTwiceProblem, id)
 	default:
@@ -160,7 +172,7 @@ func (reading *chartReading) declare(line diagramLine, ours bool) {
 
 // readEdge reads a line as an edge from one part to another or to itself by the one arrow the site draws, its label
 // between bars after the arrow where it has one; each part it names is declared before it.
-func (reading *chartReading) readEdge(line diagramLine) {
+func (reading *chartReading) readEdge(line mermaidLine) {
 	from, rest, _ := strings.Cut(line.words, chartArrow)
 	from, rest = strings.TrimSpace(from), strings.TrimSpace(rest)
 	label, to, isLabelled := "", rest, false
@@ -177,7 +189,7 @@ func (reading *chartReading) readEdge(line diagramLine) {
 	case !reading.isDeclared(to):
 		reading.faults.add(line.offset, FaultNamesNothing, undeclaredPartProblem, line.words, to)
 	default:
-		reading.drawn = append(reading.drawn, placedEdge{line: line, edge: ChartEdge{From: from, To: to, Label: label}})
+		reading.drawn = append(reading.drawn, placedEdge{line: line, from: from, to: to, label: label})
 	}
 }
 
@@ -193,24 +205,38 @@ type edgeEnds struct {
 	to   int
 }
 
-// chainEdges takes into the chart, in their order, the edges the chain draws, by their parts' places along it: a step
-// from a part to the next, a loop on a part, and the return from the last part to the first, each once, since the chart
-// draws one arrow between two parts. Any other edge is a fault at its line.
+// chainEdges takes into the chart, in their order, the edges the chain draws, each with the step of the chain it is,
+// once, since the chart draws one arrow between two parts. Any other edge is a fault at its line.
 func (reading *chartReading) chainEdges() {
 	last := len(reading.chart.Parts) - 1
 	joined := map[edgeEnds]bool{}
 	for _, placed := range reading.drawn {
-		ends := edgeEnds{from: reading.places[placed.edge.From], to: reading.places[placed.edge.To]}
+		ends := edgeEnds{from: reading.places[placed.from], to: reading.places[placed.to]}
+		kind, isStep := chainStep(ends, last)
 		switch {
-		case ends.to != ends.from+1 && ends.to != ends.from && (ends.from != last || ends.to != 0):
+		case !isStep:
 			reading.faults.add(placed.line.offset, FaultNotAChain, chainProblem, placed.line.words)
 		case joined[ends]:
 			reading.faults.add(placed.line.offset, FaultNotAChain, joinedTwiceProblem, placed.line.words)
 		default:
 			joined[ends] = true
-			reading.chart.Edges = append(reading.chart.Edges, placed.edge)
+			reading.chart.Edges = append(reading.chart.Edges, ChartEdge{From: placed.from, To: placed.to, Label: placed.label, Kind: kind})
 		}
 	}
+}
+
+// chainStep is the step of the chain an edge is, by the places of its parts and the last part's: a loop on a part, a
+// step to the next, or the return from the last to the first; and whether it is one of them.
+func chainStep(ends edgeEnds, last int) (ChartEdgeKind, bool) {
+	switch {
+	case ends.to == ends.from:
+		return ChartLoop, true
+	case ends.to == ends.from+1:
+		return ChartStep, true
+	case ends.from == last && ends.to == 0:
+		return ChartReturn, true
+	}
+	return ChartStep, false
 }
 
 // isChartID is whether words name a part as mermaid reads an id: letters, digits and the joiner, one word of them.

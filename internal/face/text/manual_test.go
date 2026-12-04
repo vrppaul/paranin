@@ -101,8 +101,11 @@ func TestAChartIsWrittenWhereThePageHoldsTheChart(test *testing.T) {
 			chart := document.Chart{
 				Alt: "The reader asks the page, which answers", Caption: "",
 				Parts: []document.ChartPart{{ID: "Reader", Name: "Reader", Ours: false}, {ID: "Page", Name: "The page", Ours: false}},
-				Edges: []document.ChartEdge{{From: "Reader", To: "Page", Label: testCase.label}, {From: "Page", To: "Reader", Label: "answers"}},
-				Live:  document.Anchor{Page: post, Name: "chart"},
+				Edges: []document.ChartEdge{
+					{From: "Reader", To: "Page", Label: testCase.label, Kind: document.ChartStep},
+					{From: "Page", To: "Reader", Label: "answers", Kind: document.ChartReturn},
+				},
+				Live: document.Anchor{Page: post, Name: "chart"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{chart}}
 			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))

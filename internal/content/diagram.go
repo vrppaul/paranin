@@ -127,33 +127,32 @@ const (
 	comparisonVariant
 )
 
-// opening is how a body of the kind opens: with sequenceDiagram, where a mermaid block may open with a chart's header
-// too, which the faults of one that opens otherwise name.
-func (kind sequenceKind) opening() opening {
-	switch kind {
-	case mermaidBlock:
-		return opening{header: sequenceHeader, otherProblem: mermaidOpeningProblem, noLineProblem: mermaidEmptyProblem}
-	case comparisonVariant:
-	}
-	return opening{header: sequenceHeader, otherProblem: diagramSequenceProblem, noLineProblem: diagramEmptyProblem}
-}
-
 // newSequenceReading is a reading that has read nothing yet, which a diagram's body, a mermaid block's or a
 // comparison's variant's, is read by; a variant's body holds a drawing alone, its title and the comparison's alt text
 // standing for its caption and its alt text.
 func newSequenceReading(kind sequenceKind) *sequenceReading {
 	return &sequenceReading{
-		mermaidLines: newMermaidLines(kind.opening(), diagramIdleMarkProblem),
+		mermaidLines: newMermaidLines(diagramWord, diagramIdleMarkProblem),
 		diagram:      Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, kind: kind, known: map[string]bool{},
 	}
 }
 
-// read reads a diagram's body line by line, and a diagram of a block that opened as one with no alt text is a fault at
-// its fence.
+// read reads a diagram's body line by line. A body that opens with no sequenceDiagram is a fault at that line, which
+// names a chart's header too where a mermaid block may open with it; one of no line is a fault at its fence; and a
+// mermaid block's diagram with no alt text is one too.
 func (reading *sequenceReading) read(body []byte) {
-	reading.readLines(body, reading.readStatement)
-	if reading.headed && !reading.written[altKeyword] && reading.kind != comparisonVariant {
-		reading.faults.add(fenceOffset, FaultNoAlt, diagramAltProblem)
+	opening, opensOtherwise := reading.readLines(body, sequenceHeader, reading.readStatement)
+	switch {
+	case opensOtherwise && reading.kind == comparisonVariant:
+		reading.faults.add(opening.offset, FaultUnknownDiagram, diagramSequenceProblem, opening.words)
+	case opensOtherwise:
+		reading.faults.add(opening.offset, FaultUnknownDiagram, mermaidOpeningProblem, opening.words)
+	case !reading.headed && reading.kind == comparisonVariant:
+		reading.faults.add(fenceOffset, FaultUnknownDiagram, diagramEmptyProblem)
+	case !reading.headed:
+		reading.faults.add(fenceOffset, FaultUnknownDiagram, mermaidEmptyProblem)
+	case reading.kind == mermaidBlock:
+		reading.requireAlt()
 	}
 }
 
@@ -161,7 +160,7 @@ func (reading *sequenceReading) read(body []byte) {
 // declared, or a message, which any other line fails to be. The alt text and the caption take the rest of their line
 // whole, as mermaid reads them; any other line holding a mark mermaid reads otherwise is refused whatever its form, and
 // the directives waiting for it go with it unfaulted, since each did stand before a line.
-func (reading *sequenceReading) readStatement(line diagramLine) {
+func (reading *sequenceReading) readStatement(line mermaidLine) {
 	alt, isAlt := strings.CutPrefix(line.words, altKeyword)
 	caption, isCaption := strings.CutPrefix(line.words, captionKeyword)
 	declared, isDeclared := strings.CutPrefix(line.words, participantKeyword)
@@ -187,14 +186,14 @@ func (reading *sequenceReading) readStatement(line diagramLine) {
 // declare takes a participant into the diagram in its place across, by its id and the name it is drawn by, the id
 // where it gives none. An id that a name follows is one word, as mermaid reads it; a participant a line or a message
 // declared already is a fault.
-func (reading *sequenceReading) declare(line diagramLine, declared string, ours bool) {
+func (reading *sequenceReading) declare(line mermaidLine, declared string, ours bool) {
 	id, name, isNamed := strings.Cut(declared, nameJoint)
 	id, name = strings.TrimSpace(id), strings.TrimSpace(name)
 	if !isNamed {
 		name = id
 	}
 	switch {
-	case reading.refusesMarks(line, id, idMarks):
+	case reading.refusesMarks(line, id, idMarks), reading.refusesKeyword(line, id):
 	case isNamed && strings.ContainsFunc(id, unicode.IsSpace):
 		reading.faults.add(line.offset, FaultMermaidCharacter, participantWordsProblem, line.words)
 	case !isParticipantID(id) || name == "":
@@ -208,7 +207,7 @@ func (reading *sequenceReading) declare(line diagramLine, declared string, ours 
 
 // readMessage reads a line as a message, from one participant to another or to itself, by the one arrow the site
 // draws, its label after the colon: a participant it names first is declared by it, as mermaid does.
-func (reading *sequenceReading) readMessage(line diagramLine, isNew bool) {
+func (reading *sequenceReading) readMessage(line mermaidLine, isNew bool) {
 	head, label, isLabelled := strings.Cut(line.words, labelMark)
 	from, to, isDrawn := strings.Cut(head, drawnArrow)
 	from, to = strings.TrimSpace(from), strings.TrimSpace(to)
@@ -218,6 +217,7 @@ func (reading *sequenceReading) readMessage(line diagramLine, isNew bool) {
 	case reading.refusesMarks(line, from, idMarks), reading.refusesMarks(line, to, idMarks):
 	case !isDrawn || !isLabelled || !isParticipantID(from) || !isParticipantID(to):
 		reading.faults.add(line.offset, FaultUnknownDiagramLine, diagramLineProblem, line.words)
+	case reading.refusesKeyword(line, from), reading.refusesKeyword(line, to):
 	default:
 		reading.declareByUse(from)
 		reading.declareByUse(to)

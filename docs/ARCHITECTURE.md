@@ -456,9 +456,11 @@ and web routes.
     written in mermaid's `flowchart LR` (`docs/FOUNDATION.md` §5.4): its
     alt text, its caption, its parts in their order along a chain, each
     with its id, its name and whether it is the author's own, its edges,
-    each from and to a part by its id, with its label, and the post's page
-    at its anchor. `content` reads a mermaid block into a chart's node or a
-    diagram's by the line it opens with, holding the edges to the chain;
+    each from and to a part by its id, with its label and the step of the
+    chain it is, and the post's page at its anchor. `content` reads a
+    mermaid block into a chart's node or a diagram's by the line it opens
+    with, holding the edges to the chain and telling each its step, which
+    `compose` lays out by and never works out again;
     the markdown face writes the chart back as mermaid. The block holds
     facts alone, and `compose` lays it out as it does a diagram, by the
     same wrapping, in a row where the room holds it and in a column where

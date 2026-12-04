@@ -11,8 +11,8 @@ const chainOfThree = "flowchart LR\naccDescr: A chain.\nA[A]\nB[B]\nC[C]\n"
 
 // A mermaid block that opens with flowchart LR reads as a chart: its alt text and caption, its parts in the order
 // declared, each with its id, its name and whether it is ours, and its edges in order, each from and to its parts' ids,
-// with its label, none where it has none: a step to the next part, a loop on a part and the return from the last to the
-// first.
+// with its label, none where it has none, and the step of the chain it is: a step to the next part, a loop on a part
+// and the return from the last to the first.
 func TestAMermaidFlowchartReadsAsAChart(test *testing.T) {
 	body := "flowchart LR\n" +
 		"    accTitle: Who pays\n" +
@@ -33,10 +33,10 @@ func TestAMermaidFlowchartReadsAsAChart(test *testing.T) {
 			{ID: "P", Name: "Permission: the human or the rules", Ours: true},
 		},
 		Edges: []ChartEdge{
-			{From: "R", To: "A", Label: "402: /reports/2026-q3, 0.50 USD"},
-			{From: "A", To: "A", Label: "needed? worth it?"},
-			{From: "A", To: "P", Label: ""},
-			{From: "P", To: "R", Label: "payment"},
+			{From: "R", To: "A", Label: "402: /reports/2026-q3, 0.50 USD", Kind: ChartStep},
+			{From: "A", To: "A", Label: "needed? worth it?", Kind: ChartLoop},
+			{From: "A", To: "P", Label: "", Kind: ChartStep},
+			{From: "P", To: "R", Label: "payment", Kind: ChartReturn},
 		},
 	}
 	written := sampleWith(test, samplePost, "Its text.", "```mermaid\n"+body+"```")

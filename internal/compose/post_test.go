@@ -573,12 +573,14 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 			}},
 		},
 		{
-			name: "a session, the human's words a keyword, a tool call's name a function and its argument a string, a result a comment",
-			body: "```session\n❯ make a detailed analysis\n\n⏺ Fetch(https://data.example.com/markets?from=2006)\n  ⎿ 403 Forbidden: subscribe\n\n⏺ The data is paid: $12. Human, pay.\n```",
+			name: "a session, the human's words a keyword, a status line a comment, a tool call's name a function and its argument a string, a result a comment",
+			body: "```session\n❯ make a detailed analysis\n✻ Thinking…\n\n⏺ Fetch(https://data.example.com/markets?from=2006)\n  ⎿ 403 Forbidden: subscribe\n\n⏺ The data is paid: $12. Human, pay.\n```",
 			want: document.CodeBlock{Language: "session", Runs: []document.CodeRun{
 				{Kind: document.CodePunctuation, Text: "❯"},
 				{Kind: document.CodePlain, Text: " "},
 				{Kind: document.CodeKeyword, Text: "make a detailed analysis"},
+				{Kind: document.CodePlain, Text: "\n"},
+				{Kind: document.CodeComment, Text: "✻ Thinking…"},
 				{Kind: document.CodePlain, Text: "\n\n"},
 				{Kind: document.CodePunctuation, Text: "⏺"},
 				{Kind: document.CodePlain, Text: " "},

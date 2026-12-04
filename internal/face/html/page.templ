@@ -959,15 +959,26 @@ templ (writer PageWriter) table(table document.Table) {
 	</div>
 }
 
-// codeBlock is text shown as it is, line for line, scrolling sideways rather than wrapping (DESIGN.md, Code).
+// codeBlock is text shown as it is, line for line, each line going on under itself where it is wider than the block
+// (DESIGN.md, Code).
 templ codeBlock(runs []document.CodeRun) {
 	<pre class="code-block">
-		@codeRuns(runs)
+		@codeText(runs)
 	</pre>
 }
 
-// codeRuns are code's runs as they are, each of a kind the stylesheet colours in a span its class names, the rest as
-// text: no space stands between two, since each run is drawn through a template of its own.
+// codeText is code a line to an element, which the stylesheet indents where the line goes on under itself. The text
+// of the elements is the code's own, line ends and all.
+templ codeText(runs []document.CodeRun) {
+	for _, line := range codeLines(runs) {
+		<span class={ codeLineClass }>
+			@codeRuns(line)
+		</span>
+	}
+}
+
+// codeRuns are one line of code's runs as they are, each of a kind the stylesheet colours in a span its class names,
+// the rest as text: no space stands between two, since each run is drawn through a template of its own.
 templ codeRuns(runs []document.CodeRun) {
 	for _, run := range runs {
 		if class, coloured := codeClass(run.Kind); coloured {

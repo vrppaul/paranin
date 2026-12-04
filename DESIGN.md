@@ -453,13 +453,15 @@ cells stand one under another, each under its column's name in `caption` `muted`
 over it, rows set apart by the same hairline, `edge` in a post, and no rule over the first row, the naming row gone (owner, 2026-12-03). A table that names no
 columns keeps each cell but the last to one line, so on a narrow screen it scrolls inside itself; on a phone it
 folds: each row's last cell stands under the others across its width, and its first cell may wrap, so it fits rather
-than scroll. Whatever scrolls inside itself, a table, a code block, shows a thin scrollbar.
+than scroll. Whatever scrolls inside itself, a table, shows a thin scrollbar.
 
 ### Code
 
-In a line, Code on a `sunk` ground; on lines of its own, a block padded `row_half` and `cell_2`, `radius`, scrolling
-sideways inside itself, never wrapping, a tab's stops `tab_stop` apart, as an editor sets them, not the browser's
-eight cells; the manual writes a tab as the spaces to the same stops.
+In a line, Code on a `sunk` ground; on lines of its own, a block padded `row_half` and `cell_2`, `radius`. A line
+wider than the block goes on under itself, never scrolling and never cut: it breaks between its words, a word alone
+wider than the row breaks inside itself, and each row after its first stands a tab stop in, not the Command's two
+cells, so a tab on any row keeps the editor's stops (owner, 2026-12-04). A tab's stops are `tab_stop` apart, as an
+editor sets them, not the browser's eight cells; the manual writes a tab as the spaces to the same stops.
 
 ### Contents and PageHead
 

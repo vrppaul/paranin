@@ -1,9 +1,18 @@
-/* text on lines of its own (DESIGN.md, Code): scrolling sideways inside itself, on the block ground (article.css),
- * never wrapping, a tab's stops as an editor sets them */
+/* text on lines of its own (DESIGN.md, Code), on the block ground (article.css), a tab's stops as an editor sets them */
 .code-block {
-  overflow-x: auto;
-  scrollbar-width: thin;
   tab-size: var(--tab-stop);
+}
+
+/* a line goes on under itself where it is wider than the block, each row after its first a tab stop in. The browser
+ * counts a tab's stops from the block's edge, not from the row's start, so the command's two cells would put every
+ * tab of a first row two cells off; a whole stop keeps them. Its line end stays a character of the text but draws no
+ * row, and a word wider than the block breaks inside itself rather than scroll */
+.code-line {
+  display: block;
+  padding-left: var(--tab-stop);
+  text-indent: calc(-1 * var(--tab-stop));
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 /* each kind of word in code in its own colour (DESIGN.md, Article); a comment muted, words a reader reads, at the

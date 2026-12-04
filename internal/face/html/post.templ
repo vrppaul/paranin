@@ -565,8 +565,8 @@ templ diagramLine(class string, stroke drawnLine) {
 
 // copyableCode is a post's code on lines of its own (DESIGN.md, Article and Code): first its bar, which the stylesheet
 // sets at its top right, the language it is written in, where its author names one, and the button that copies it,
-// hidden until the site's script shows it; then the code as it is, line for line, scrolling sideways rather than
-// wrapping. The toast says what was copied.
+// hidden until the site's script shows it; then the code as it is, line for line, each line going on under itself
+// where it is wider than the block. The toast says what was copied.
 templ copyableCode(code document.CodeBlock, button compose.CopyButton) {
 	<div class="code" data-part={ codePart }>
 		<p class="code-bar">
@@ -577,7 +577,7 @@ templ copyableCode(code document.CodeBlock, button compose.CopyButton) {
 		</p>
 		<pre class="code-block">
 			<code data-part={ codeWordsPart }>
-				@codeRuns(code.Runs)
+				@codeText(code.Runs)
 			</code>
 		</pre>
 	</div>

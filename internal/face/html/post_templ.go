@@ -3426,8 +3426,8 @@ func diagramLine(class string, stroke drawnLine) templ.Component {
 
 // copyableCode is a post's code on lines of its own (DESIGN.md, Article and Code): first its bar, which the stylesheet
 // sets at its top right, the language it is written in, where its author names one, and the button that copies it,
-// hidden until the site's script shows it; then the code as it is, line for line, scrolling sideways rather than
-// wrapping. The toast says what was copied.
+// hidden until the site's script shows it; then the code as it is, line for line, each line going on under itself
+// where it is wider than the block. The toast says what was copied.
 func copyableCode(code document.CodeBlock, button compose.CopyButton) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -3563,7 +3563,7 @@ func copyableCode(code document.CodeBlock, button compose.CopyButton) templ.Comp
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = codeRuns(code.Runs).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = codeText(code.Runs).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

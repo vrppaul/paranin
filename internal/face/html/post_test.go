@@ -825,3 +825,54 @@ func TestAFoldedQuoteGivesItsShownPartTheOpeningWordAndItsFoldedPart(test *testi
 		from += found + len(word)
 	}
 }
+
+// A post's code is drawn a line to an element, whatever the runs it comes in, and its text stays what a copy gives.
+func TestAPostsCodeIsDrawnALineToAnElementAndCopiesWhole(test *testing.T) {
+	cases := []struct {
+		name  string
+		runs  []document.CodeRun
+		lines []string
+	}{
+		{
+			name: "a run spanning a line end",
+			runs: []document.CodeRun{
+				{Kind: document.CodeKeyword, Text: "first\nsecond\n"},
+				{Kind: document.CodePlain, Text: "third\n"},
+			},
+			lines: []string{"first\n", "second\n", "third\n"},
+		},
+		{
+			name:  "a last line with no line end",
+			runs:  []document.CodeRun{{Kind: document.CodePlain, Text: "first\nsecond"}},
+			lines: []string{"first\n", "second"},
+		},
+		{
+			name:  "an empty line",
+			runs:  []document.CodeRun{{Kind: document.CodePlain, Text: "first\n\nthird\n"}},
+			lines: []string{"first\n", "\n", "third\n"},
+		},
+		{
+			name: "runs that share a line",
+			runs: []document.CodeRun{
+				{Kind: document.CodeKeyword, Text: "func"},
+				{Kind: document.CodePlain, Text: " main()\n"},
+			},
+			lines: []string{"func main()\n"},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			code := document.CodeBlock{Language: "", Runs: testCase.runs}
+			page := document.Document{Head: fixtures.HeadOf(document.PostPage("coded"), nil), Blocks: []document.Block{code}}
+			root := mainOf(test, postOf(test, fixtureWriter(test), page, nil))
+			words := soleElement(test, partsNamed(root, codeWordsPart), codeWordsPart)
+			if got := textContent(words); got != code.Text() {
+				test.Errorf("the code reads %q, want %q", got, code.Text())
+			}
+			lines := elementsWhere(words, func(node *xhtml.Node) bool { return attributeOf(node, classAttribute) == codeLineClass })
+			if got := textsOf(lines); !slices.Equal(got, testCase.lines) {
+				test.Errorf("the code's lines are %q, want %q", got, testCase.lines)
+			}
+		})
+	}
+}

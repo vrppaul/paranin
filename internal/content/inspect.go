@@ -109,7 +109,13 @@ const (
 	diagramEmptyProblem        = "is a variant's diagram with no line: a sequence diagram opens with " + sequenceHeader
 	chartLineProblem           = "%q is no line a chart draws: <id>" + nameOpens + "<name>" + nameCloses + ", <from> " + chartArrow + " <to>, <from> " + chartArrow + labelBar + "<label>" + labelBar + " <to>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
 	diagramLineProblem         = "%q is no line a diagram draws: participant <id>, participant <id> as <name>, <from>" + drawnArrow +
-		"<to>: <label>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
+		"<to>: <label>, " + boxKeyword + " <name> and " + boxEnd + " round participant lines, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
+	inBoxProblem               = "%q stands inside the box %q, which holds participant lines alone: close the box with " + boxEnd + " before it"
+	unclosedBoxProblem         = "is the box %q, which no " + boxEnd + " closes: a line of " + boxEnd + " follows its participant lines"
+	strayEndProblem            = "%q closes no box: a box opens with " + boxKeyword + " <name> before its participant lines"
+	emptyBoxProblem            = "is the box %q, which holds no participant: participant lines stand between " + boxKeyword + " and " + boxEnd
+	namelessBoxProblem         = "%q opens a box of no name: " + boxKeyword + " <name>, which the box's frame shows"
+	boxColourProblem           = "%q opens its box's name with %q, which mermaid reads as the box's colour: write " + boxKeyword + " " + transparentColour + " <name>, a colour that is none"
 	diagramArrowProblem        = "%q draws its message by another arrow than " + drawnArrow + ", the one arrow the site draws"
 	mermaidAltProblem          = "is a %s with no " + altKeyword + ": <words>, which stand for it wherever it is not drawn: a feed, a screen reader"
 	mermaidOneLineProblem      = "is a %s's %s that is no one line of words after its colon"

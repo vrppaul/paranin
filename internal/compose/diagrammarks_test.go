@@ -173,3 +173,25 @@ func TestAWrappedNameTakesARowForEachLineAndAShorterOneStandsCentred(test *testi
 			laid.BoxRows, len(rows), namedRows, longName, len(strings.Fields(longName))+boxFrameRows, centredRow)
 	}
 }
+
+// A box's frame takes a row above the participants' boxes, its name standing in it from its column, and a row under
+// them, which every lifeline runs through.
+func TestTheFrameOfABoxTakesARowAboveTheParticipantsAndOneUnderThem(test *testing.T) {
+	boxed := laidDiagram(test, boxedBetween)
+	unboxed := laidDiagram(test, "participant Before\nparticipant LLM\nparticipant Wrapper\nparticipant After\n")
+	rows, plainRows := DiagramMarks(boxed), DiagramMarks(unboxed)
+	frame := boxed.Frames[0]
+	var name strings.Builder
+	for _, mark := range rows[0][frame.NameColumn : frame.NameColumn+look.CellsOf(frame.Name)] {
+		name.WriteString(mark.Glyph)
+	}
+	underBoxes := rows[boxed.FrameRows+boxMarkRows]
+	atLifelines := []DiagramMarkKind{}
+	for _, participant := range boxed.Participants {
+		atLifelines = append(atLifelines, underBoxes[participant.Column].Kind)
+	}
+	if len(rows)-len(plainRows) != 2 || name.String() != frame.Name || slices.Contains(atLifelines, MarkBlank) {
+		test.Errorf("the frame takes %d rows more, writes %q in its top row, and the row under the boxes holds %v at the lifelines, want 2, %q and no blank",
+			len(rows)-len(plainRows), name.String(), atLifelines, frame.Name)
+	}
+}

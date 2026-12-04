@@ -430,7 +430,9 @@ and web routes.
     diagram a post shows as a block of its own, written in mermaid's
     `sequenceDiagram` (`docs/FOUNDATION.md` §5.4, Layout of a post): its
     alt text, its caption, its participants in their order across, each
-    with its id, its name and whether it is the author's own, its messages
+    with its id, its name and whether it is the author's own, its boxes,
+    mermaid's `box`, each with its name and its first and last participant
+    by id, its messages
     in order, each from and to a participant by its id, with its label and
     whether it is new, and the post's page at its anchor, which a face
     that draws no diagram leads to. The markdown face writes it back as

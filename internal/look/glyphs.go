@@ -35,23 +35,25 @@ const (
 )
 
 // The box marks a diagram is drawn in on a terminal and in the manual (DESIGN.md, The TUI): a participant's box, its
-// corners, its edges across and down and the tee its lifeline leaves its bottom by; a lifeline; and a message's
-// arrow, its line, the tees it leaves its sender's lifeline by going right and going left, and its heads, a loop to
-// itself turning back by the box's right corners. A chart's arrow leaves its part's box by a tee of its edge, by a side
-// or the bottom, turns by a box's corners, and arrives going down and up as well
+// corners, its edges across and down and the tee its lifeline leaves its bottom by; a lifeline; a frame's bottom edge,
+// which a lifeline crosses by ┼; and a message's arrow, its line, the tees it leaves its sender's lifeline by going
+// right and going left, and its heads, a loop to itself turning back by the box's right corners. A chart's arrow leaves
+// its part's box by a tee of its edge, by a side or the bottom, turns by a box's corners, and arrives going down and up
+// as well
 const (
-	BoxTopLeft       = "┌"
-	BoxTopRight      = "┐"
-	BoxBottomLeft    = "└"
-	BoxBottomRight   = "┘"
-	BoxAcross        = "─"
-	BoxDown          = "│"
-	BoxLifelineTee   = "┬"
-	ArrowLeavesRight = "├"
-	ArrowLeavesLeft  = "┤"
-	ArrowLeavesDown  = "┬"
-	ArrowHeadRight   = "▶"
-	ArrowHeadLeft    = "◀"
-	ArrowHeadDown    = "▼"
-	ArrowHeadUp      = "▲"
+	BoxTopLeft         = "┌"
+	BoxTopRight        = "┐"
+	BoxBottomLeft      = "└"
+	BoxBottomRight     = "┘"
+	BoxAcross          = "─"
+	BoxDown            = "│"
+	BoxLifelineTee     = "┬"
+	BoxLifelineCrosses = "┼"
+	ArrowLeavesRight   = "├"
+	ArrowLeavesLeft    = "┤"
+	ArrowLeavesDown    = "┬"
+	ArrowHeadRight     = "▶"
+	ArrowHeadLeft      = "◀"
+	ArrowHeadDown      = "▼"
+	ArrowHeadUp        = "▲"
 )

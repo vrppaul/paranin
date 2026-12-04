@@ -81,6 +81,8 @@ const (
 	FaultOtherArrow            FaultKind = "other-arrow"             // a diagram's message drawn by an arrow other than ->>
 	FaultMermaidCharacter      FaultKind = "mermaid-character"       // a character of a diagram's line mermaid reads as a mark, not a word
 	FaultMermaidKeyword        FaultKind = "mermaid-keyword"         // an id of a diagram or a chart mermaid reads as a word of its own
+	FaultInBox                 FaultKind = "in-box"                  // a line inside a diagram's box that declares no participant: a message, a title, an alt text, another box
+	FaultUnmatchedBox          FaultKind = "unmatched-box"           // a diagram's box no end closes, or an end that closes no box
 	FaultNoComparison          FaultKind = "no-comparison"           // a compare block not followed by the table of its variants
 	FaultNoAlt                 FaultKind = "no-alt"                  // a picture, a widget, a diagram, a chart, a card or a comparison with no alt text
 	FaultMarkInAlt             FaultKind = "mark-in-alt"             // alt text holding a mark

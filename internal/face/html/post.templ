@@ -570,10 +570,21 @@ templ drawnWords(class string, lines []drawnText) {
 	</text>
 }
 
-// diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its lifelines
-// first, so the boxes stand over them, then the boxes and their names, then each message, its label over its arrow,
-// marked where it is new or refused.
+// diagramFrame is a box's frame round the boxes of its participants, its name set into its top edge on a ground that
+// hides the edge behind the name.
+templ diagramFrame(frame drawnFrame) {
+	<rect class="diagram-frame" x={ frame.edge.left } y={ frame.edge.top } width={ frame.edge.width } height={ frame.edge.height }></rect>
+	<rect class="diagram-frame-ground" x={ frame.ground.left } y={ frame.ground.top } width={ frame.ground.width } height={ frame.ground.height }></rect>
+	@drawnWords(diagramFrameNameClass, []drawnText{frame.name})
+}
+
+// diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its boxes' frames
+// first, then its lifelines, which run through a frame's bottom edge, so the boxes stand over them, then the boxes and
+// their names, then each message, its label over its arrow, marked where it is new or refused.
 templ diagramStrokes(drawing diagramDrawing) {
+	for _, frame := range drawing.frames {
+		@diagramFrame(frame)
+	}
 	for _, lifeline := range drawing.lifelines {
 		@diagramLine(diagramLifelineClass, lifeline)
 	}

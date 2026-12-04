@@ -36,6 +36,7 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 						{ID: "Agent", Name: "Agent", Ours: false},
 						{ID: "Gateway", Name: "Gateway", Ours: false},
 					},
+					Boxes: []Box{},
 					Messages: []Message{
 						{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, Refused: false},
 						{From: "Wrapper", To: "Gateway", Label: "may it? Yes: it may", New: true, Refused: false},
@@ -51,10 +52,61 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 				Alt: "Two talk.", Caption: "",
 				Drawing: Drawing{
 					Participants: []Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+					Boxes:        []Box{},
 					Messages: []Message{
 						{From: "A", To: "B", Label: "no", New: false, Refused: true},
 						{From: "B", To: "A", Label: "no again", New: true, Refused: true},
 						{From: "A", To: "B", Label: "ok", New: false, Refused: false},
+					},
+				},
+			},
+		},
+		{
+			name: "boxes by their first and last participants, ours among them, transparent dropped, as a word and as the run " +
+				"a mark ends, a later colour's word kept, two of one name, one declared by use in none",
+			body: "sequenceDiagram\n" +
+				"    accDescr: The agent asks the bank.\n" +
+				"    box Агент\n" +
+				"        participant LLM\n" +
+				"        %% ours\n" +
+				"        participant Wrapper as Обёртка\n" +
+				"    end\n" +
+				"    box transparent Aqua side\n" +
+				"        participant Gateway\n" +
+				"    end\n" +
+				"    box Team Red\n" +
+				"        participant Bank\n" +
+				"    end\n" +
+				"    box Агент\n" +
+				"        participant Second\n" +
+				"    end\n" +
+				"    box transparent-ish x\n" +
+				"        participant Ish\n" +
+				"    end\n" +
+				"    LLM->>Wrapper: run\n" +
+				"    Wrapper->>Shop: pay\n",
+			want: Diagram{
+				Alt: "The agent asks the bank.", Caption: "",
+				Drawing: Drawing{
+					Participants: []Participant{
+						{ID: "LLM", Name: "LLM", Ours: false},
+						{ID: "Wrapper", Name: "Обёртка", Ours: true},
+						{ID: "Gateway", Name: "Gateway", Ours: false},
+						{ID: "Bank", Name: "Bank", Ours: false},
+						{ID: "Second", Name: "Second", Ours: false},
+						{ID: "Ish", Name: "Ish", Ours: false},
+						{ID: "Shop", Name: "Shop", Ours: false},
+					},
+					Boxes: []Box{
+						{Name: "Агент", First: "LLM", Last: "Wrapper"},
+						{Name: "Aqua side", First: "Gateway", Last: "Gateway"},
+						{Name: "Team Red", First: "Bank", Last: "Bank"},
+						{Name: "Агент", First: "Second", Last: "Second"},
+						{Name: "-ish x", First: "Ish", Last: "Ish"},
+					},
+					Messages: []Message{
+						{From: "LLM", To: "Wrapper", Label: "run", New: false, Refused: false},
+						{From: "Wrapper", To: "Shop", Label: "pay", New: false, Refused: false},
 					},
 				},
 			},
@@ -66,6 +118,7 @@ func TestAMermaidBlockReadsAsASequenceDiagram(test *testing.T) {
 				Alt: "Two talk.", Caption: "",
 				Drawing: Drawing{
 					Participants: []Participant{{ID: "Мира Ли", Name: "Мира Ли", Ours: false}, {ID: "Bob", Name: "Bob", Ours: false}},
+					Boxes:        []Box{},
 					Messages: []Message{
 						{From: "Мира Ли", To: "Bob", Label: "", New: false, Refused: false},
 						{From: "Bob", To: "Мира Ли", Label: "hi", New: false, Refused: false},

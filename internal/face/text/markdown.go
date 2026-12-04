@@ -43,8 +43,10 @@ const cardLanguage = "card"
 
 // How a diagram is written in mermaid's sequenceDiagram, which GitHub, and any reader of markdown that can, draws: the
 // fence's language, the line the diagram opens with, its caption and alt text after their keywords, a participant
-// declared, with what comes before its name, a message's arrow between its participants and the mark before its label,
-// and the comments that mark a message new and a participant ours. They are this face's own words for the format, as
+// declared, with what comes before its name, a box round some participants, its name after the keyword and
+// transparent, mermaid's colour that is none, so a name that opens with a colour's word reads back whole, its end, and
+// the indent of its lines inside it, a message's arrow between its participants and the mark before its label, and the
+// comments that mark a message new and a participant ours. They are this face's own words for the format, as
 // content's reading has its own: a face reads no part of content.
 const (
 	diagramLanguage    = "mermaid"
@@ -53,6 +55,9 @@ const (
 	altKeyword         = "accDescr: "
 	participantKeyword = "participant "
 	participantName    = " as "
+	boxKeyword         = "box transparent "
+	boxEnd             = "end"
+	boxIndent          = "    "
 	drawnArrow         = "->>"
 	labelMark          = ":"
 	newMark            = "%% new"
@@ -668,16 +673,9 @@ func mermaidHead(header, caption, alt string) []string {
 	return append(lines, altKeyword+alt)
 }
 
-// drawingLines write a drawing's participants, each declared in its place across, ours marked, then each message in
-// order, new or refused marked.
+// drawingLines write a drawing's participants, then each message in order, new or refused marked.
 func drawingLines(drawing document.Drawing) []string {
-	lines := []string{}
-	for _, participant := range drawing.Participants {
-		if participant.Ours {
-			lines = append(lines, oursMark)
-		}
-		lines = append(lines, participantLine(participant))
-	}
+	lines := participantLines(drawing.Participants, drawing.Boxes)
 	for _, message := range drawing.Messages {
 		if message.New {
 			lines = append(lines, newMark)
@@ -686,6 +684,30 @@ func drawingLines(drawing document.Drawing) []string {
 			lines = append(lines, refusedMark)
 		}
 		lines = append(lines, messageLine(message))
+	}
+	return lines
+}
+
+// participantLines declare participants, each in its place across, ours marked; a box opened before the participant
+// that is its first and closed after the one that is its last, the lines between indented.
+func participantLines(participants []document.Participant, boxes []document.Box) []string {
+	// the names of the boxes by the ids of the participants that open them, and the ids of those that close them
+	opening, closing := map[string]string{}, map[string]bool{}
+	for _, box := range boxes {
+		opening[box.First], closing[box.Last] = box.Name, true
+	}
+	lines, indent := []string{}, ""
+	for _, participant := range participants {
+		if name, opens := opening[participant.ID]; opens {
+			lines, indent = append(lines, boxKeyword+name), boxIndent
+		}
+		if participant.Ours {
+			lines = append(lines, indent+oursMark)
+		}
+		lines = append(lines, indent+participantLine(participant))
+		if closing[participant.ID] {
+			lines, indent = append(lines, boxEnd), ""
+		}
 	}
 	return lines
 }

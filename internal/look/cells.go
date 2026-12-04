@@ -35,6 +35,12 @@ const (
 	DiagramLabelAir = 2
 	// DiagramSelfRoom is how far past its label's start a message to itself loops out of its lifeline in a diagram, where its loop turns back
 	DiagramSelfRoom = 4
+	// DiagramFramePadding is the air between a box's frame in a diagram and the boxes of the participants it holds
+	DiagramFramePadding = 1
+	// DiagramFrameNameLead is how far a box's frame's top edge runs from its corner in a diagram before the air of the name set into it
+	DiagramFrameNameLead = 1
+	// DiagramFrameNameAir is the air either side of a box's name set into its frame's top edge in a diagram, where the edge stops
+	DiagramFrameNameAir = 1
 	// ChartLabelAir is the air between a label and the stroke it goes with in a chart, and after a loop's label before the next box
 	ChartLabelAir = 1
 	// ChartHeadAir is the air between a label's end and the head of the arrow under it in a chart

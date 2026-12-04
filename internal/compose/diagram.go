@@ -21,9 +21,13 @@ func drawingOf(drawing content.Drawing) document.Drawing {
 	for _, participant := range drawing.Participants {
 		participants = append(participants, document.Participant{ID: participant.ID, Name: participant.Name, Ours: participant.Ours})
 	}
+	boxes := make([]document.Box, 0, len(drawing.Boxes))
+	for _, box := range drawing.Boxes {
+		boxes = append(boxes, document.Box{Name: box.Name, First: box.First, Last: box.Last})
+	}
 	messages := make([]document.Message, 0, len(drawing.Messages))
 	for _, message := range drawing.Messages {
 		messages = append(messages, document.Message{From: message.From, To: message.To, Label: message.Label, New: message.New, Refused: message.Refused})
 	}
-	return document.Drawing{Participants: participants, Messages: messages}
+	return document.Drawing{Participants: participants, Boxes: boxes, Messages: messages}
 }

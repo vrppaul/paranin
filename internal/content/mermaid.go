@@ -45,6 +45,51 @@ func mermaidKeywords() []string {
 	return []string{"end", "subgraph", "style", "linkStyle", "classDef", "class", "click", "direction"}
 }
 
+// browserColours are the words a browser reads as a colour, in small letters, which mermaid asks it of the word that
+// stands first after a box's keyword (CSS.supports('color', word)) and reads as the box's colour where it is one: CSS
+// Color Level 4's 148 named colours, transparent and currentcolor, the keywords every CSS property takes, and its
+// system colours, the deprecated ones among them.
+func browserColours() []string {
+	return []string{
+		"transparent", "currentcolor",
+		"initial", "inherit", "unset", "revert", "revert-layer",
+		"accentcolor", "accentcolortext", "activetext", "buttonborder", "buttonface", "buttontext", "canvas", "canvastext",
+		"field", "fieldtext", "graytext", "highlight", "highlighttext", "linktext", "mark", "marktext", "selecteditem",
+		"selecteditemtext", "visitedtext",
+		"activeborder", "activecaption", "appworkspace", "background", "buttonhighlight", "buttonshadow", "captiontext",
+		"inactiveborder", "inactivecaption", "inactivecaptiontext", "infobackground", "infotext", "menu", "menutext",
+		"scrollbar", "threeddarkshadow", "threedface", "threedhighlight", "threedlightshadow", "threedshadow", "window",
+		"windowframe", "windowtext",
+		"aliceblue", "antiquewhite", "aqua", "aquamarine", "azure", "beige", "bisque", "black", "blanchedalmond", "blue",
+		"blueviolet", "brown", "burlywood", "cadetblue", "chartreuse", "chocolate", "coral", "cornflowerblue", "cornsilk",
+		"crimson", "cyan", "darkblue", "darkcyan", "darkgoldenrod", "darkgray", "darkgreen", "darkgrey", "darkkhaki",
+		"darkmagenta", "darkolivegreen", "darkorange", "darkorchid", "darkred", "darksalmon", "darkseagreen",
+		"darkslateblue", "darkslategray", "darkslategrey", "darkturquoise", "darkviolet", "deeppink", "deepskyblue",
+		"dimgray", "dimgrey", "dodgerblue", "firebrick", "floralwhite", "forestgreen", "fuchsia", "gainsboro",
+		"ghostwhite", "gold", "goldenrod", "gray", "green", "greenyellow", "grey", "honeydew", "hotpink", "indianred",
+		"indigo", "ivory", "khaki", "lavender", "lavenderblush", "lawngreen", "lemonchiffon", "lightblue", "lightcoral",
+		"lightcyan", "lightgoldenrodyellow", "lightgray", "lightgreen", "lightgrey", "lightpink", "lightsalmon",
+		"lightseagreen", "lightskyblue", "lightslategray", "lightslategrey", "lightsteelblue", "lightyellow", "lime",
+		"limegreen", "linen", "magenta", "maroon", "mediumaquamarine", "mediumblue", "mediumorchid", "mediumpurple",
+		"mediumseagreen", "mediumslateblue", "mediumspringgreen", "mediumturquoise", "mediumvioletred", "midnightblue",
+		"mintcream", "mistyrose", "moccasin", "navajowhite", "navy", "oldlace", "olive", "olivedrab", "orange",
+		"orangered", "orchid", "palegoldenrod", "palegreen", "paleturquoise", "palevioletred", "papayawhip", "peachpuff",
+		"peru", "pink", "plum", "powderblue", "purple", "rebeccapurple", "red", "rosybrown", "royalblue", "saddlebrown",
+		"salmon", "sandybrown", "seagreen", "seashell", "sienna", "silver", "skyblue", "slateblue", "slategray",
+		"slategrey", "snow", "springgreen", "steelblue", "tan", "teal", "thistle", "tomato", "turquoise", "violet",
+		"wheat", "white", "whitesmoke", "yellow", "yellowgreen",
+	}
+}
+
+// colourFunctions are the names of the colour functions mermaid reads as a box's colour where its words open with one,
+// in small letters, each opening its arguments with argumentsOpening.
+func colourFunctions() []string {
+	return []string{"rgb", "rgba", "hsl", "hsla"}
+}
+
+// The bracket a function's arguments open with, after its name
+const argumentsOpening = "("
+
 // mermaidReading reads each fenced block of a post's tree whose language is mermaid as the post is parsed, into a
 // chart's node where its first line that is no comment opens a chart, and a diagram's node otherwise, so nothing
 // changes the tree after the load: never a block of code, whatever its body holds.

@@ -19,8 +19,13 @@ func TestAPostsDrawingIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 		words []string
 	}{
 		{
-			name: "a diagram", block: diagramOf(document.Participant{ID: "Reader", Name: "Reader", Ours: true}, "a note"),
+			name: "a diagram", block: diagramOf(document.Participant{ID: "Reader", Name: "Reader", Ours: true}, []document.Box{}, "a note"),
 			alt: "The reader asks the page", words: []string{"Reader", "The page", "a note"},
+		},
+		{
+			name:  "a diagram of a box",
+			block: diagramOf(document.Participant{ID: "Reader", Name: "Reader", Ours: false}, []document.Box{{Name: "The reading side", First: "Reader", Last: "Reader"}}, "a note"),
+			alt:   "The reader asks the page", words: []string{"Reader", "The reading side", "The page", "a note"},
 		},
 		{name: "a chart", block: chartOf(), alt: "The reader asks the page, which answers", words: []string{"Reader", "The page", "asks", "thinks", "answers"}},
 	}
@@ -40,12 +45,14 @@ func TestAPostsDrawingIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 	}
 }
 
-// diagramOf is a diagram of one participant and a page, the participant saying a label to the page.
-func diagramOf(participant document.Participant, label string) document.Diagram {
+// diagramOf is a diagram of one participant and a page, the boxes given round them, the participant saying a label to
+// the page.
+func diagramOf(participant document.Participant, boxes []document.Box, label string) document.Diagram {
 	return document.Diagram{
 		Alt: "The reader asks the page", Caption: "",
 		Drawing: document.Drawing{
 			Participants: []document.Participant{participant, {ID: "Page", Name: "The page", Ours: false}},
+			Boxes:        boxes,
 			Messages:     []document.Message{{From: participant.ID, To: "Page", Label: label, New: true, Refused: false}},
 		},
 		Live: document.Anchor{Page: document.PostPage("second"), Name: "diagram"},

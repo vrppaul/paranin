@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"slices"
+
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 )
@@ -23,6 +25,8 @@ const (
 	MarkName
 	// MarkLabel is a letter of a message's or an edge's label
 	MarkLabel
+	// MarkFrame is a mark of a box's frame, or a letter of the box's name set into the frame's top edge
+	MarkFrame
 )
 
 // DiagramMark is a cell of a diagram drawn in box marks: its glyph, a grapheme cluster as a terminal draws it in one
@@ -70,9 +74,10 @@ const blankGlyph = " "
 const nameCentreHalves = 2
 
 // DiagramMarks is a drawing, a diagram's or a comparison's variant's, drawn in box marks on its layout, row by row, as
-// a terminal draws it: the participants' boxes on a top row, the rows their names take and a bottom row; each message
-// on a row for each line of its label then its arrow's row, or two where it goes to itself, its loop out and back; and
-// a row of lifelines at the foot. A wide glyph takes two cells, the second covered.
+// a terminal draws it: the participants' boxes on a top row, the rows their names take and a bottom row, inside the
+// frames of the drawing's boxes, where any, which take a row above them and one under them; each message on a row for
+// each line of its label then its arrow's row, or two where it goes to itself, its loop out and back; and a row of
+// lifelines at the foot. A wide glyph takes two cells, the second covered.
 func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 	columns := map[string]int{}
 	for _, participant := range laid.Participants {
@@ -92,16 +97,50 @@ func DiagramMarks(laid LaidDrawing) []DiagramMarkRow {
 
 // boxMarkRowsOf are the rows of the participants' boxes: each box's top, a row for each line the longest name takes,
 // where each name's lines stand between its sides, centred in those rows, and each box's bottom, which its lifeline
-// leaves at its column.
+// leaves at its column; round them, the frames of the drawing's boxes, the rows of a frame's top edge above them and of
+// its bottom edge under them, which the lifelines run through.
 func boxMarkRowsOf(laid LaidDrawing) []DiagramMarkRow {
-	rows := blankRows(laid.Width, laid.BoxRows+boxSides*boxEdgeCells)
+	boxHeight := laid.BoxRows + boxSides*boxEdgeCells
+	rows := blankRows(laid.Width, laid.FrameRows+boxHeight)
 	for _, participant := range laid.Participants {
-		box := GridBox{Left: participant.Column - leftReach(participant.Box), Top: 0, Width: participant.Box, Height: len(rows)}
-		nameRow := boxEdgeCells + (laid.BoxRows-len(participant.Lines))/nameCentreHalves
+		box := GridBox{Left: participant.Column - leftReach(participant.Box), Top: laid.FrameRows, Width: participant.Box, Height: boxHeight}
+		nameRow := box.Top + boxEdgeCells + (laid.BoxRows-len(participant.Lines))/nameCentreHalves
 		drawBox(rows, box, participant.Ours, GridCell{Column: box.Left + boxEdgeCells, Row: nameRow}, participant.Lines)
 		rows[len(rows)-boxEdgeCells][participant.Column] = withGlyph(boxMark(participant.Ours), look.BoxLifelineTee)
 	}
+	for range laid.FrameRows {
+		rows = append(rows, lifelineRow(laid))
+	}
+	for _, frame := range laid.Frames {
+		drawFrame(rows, frame, laid.Participants)
+	}
 	return rows
+}
+
+// drawFrame draws a box's frame from the first of the rows to the last, as a participant's box is drawn: its name set
+// into its top edge, the air either side of it left blank, and a cross on its bottom edge where the lifeline of each
+// participant from its first to its last runs through it.
+func drawFrame(rows []DiagramMarkRow, frame LaidFrame, participants []LaidParticipant) {
+	mark := DiagramMark{Glyph: blankGlyph, Kind: MarkFrame, New: false, Refused: false, Ours: false}
+	top, bottom, left, right := 0, len(rows)-boxEdgeCells, frame.Left, frame.Left+frame.Width-boxEdgeCells
+	drawAcross(rows[top], left, right, mark, look.BoxTopLeft, look.BoxAcross, look.BoxTopRight)
+	drawAcross(rows[bottom], left, right, mark, look.BoxBottomLeft, look.BoxAcross, look.BoxBottomRight)
+	for row := top + boxEdgeCells; row < bottom; row++ {
+		rows[row][left], rows[row][right] = withGlyph(mark, look.BoxDown), withGlyph(mark, look.BoxDown)
+	}
+	nameEnd := frame.NameColumn + look.CellsOf(frame.Name)
+	for cell := frame.NameColumn - look.DiagramFrameNameAir; cell < nameEnd+look.DiagramFrameNameAir; cell++ {
+		rows[top][cell] = blankMark()
+	}
+	writeLetters(rows[top], frame.NameColumn, frame.Name, mark)
+	for _, participant := range participants[placeAcross(participants, frame.First) : placeAcross(participants, frame.Last)+1] {
+		rows[bottom][participant.Column] = withGlyph(mark, look.BoxLifelineCrosses)
+	}
+}
+
+// placeAcross is the place across of the participant of an id.
+func placeAcross(participants []LaidParticipant, id string) int {
+	return slices.IndexFunc(participants, func(participant LaidParticipant) bool { return participant.ID == id })
 }
 
 // drawBox draws a box of a diagram or a chart, its top and bottom edges across and its sides down, the one that is ours
@@ -193,9 +232,14 @@ func lifelineRow(laid LaidDrawing) DiagramMarkRow {
 func blankRow(width int) DiagramMarkRow {
 	row := make(DiagramMarkRow, width)
 	for cell := range row {
-		row[cell] = DiagramMark{Glyph: blankGlyph, Kind: MarkBlank, New: false, Refused: false, Ours: false}
+		row[cell] = blankMark()
 	}
 	return row
+}
+
+// blankMark is a cell nothing is drawn in.
+func blankMark() DiagramMark {
+	return DiagramMark{Glyph: blankGlyph, Kind: MarkBlank, New: false, Refused: false, Ours: false}
 }
 
 // withGlyph is a mark with another glyph.

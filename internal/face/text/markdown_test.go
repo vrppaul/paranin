@@ -268,8 +268,8 @@ const (
 )
 
 // A diagram is written as mermaid that the post's format reads back as the same diagram, which GitHub and any reader
-// of markdown that can draw: its caption, alt text, participants with their ids, names and ours, and its messages,
-// new among them.
+// of markdown that can draw: its caption, alt text, participants with their ids, names and ours, its boxes, two side
+// by side, one named from a colour's word, and its messages, new among them.
 func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T) {
 	diagram := document.Diagram{
 		Alt: "The agent asks the wrapper, which asks Mira.", Caption: "Asking",
@@ -278,7 +278,9 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 				{ID: "Wrapper", Name: "Our wrapper", Ours: true},
 				{ID: "Agent", Name: "Agent", Ours: false},
 				{ID: "Мира Ли", Name: "Мира Ли", Ours: false},
+				{ID: "Bank", Name: "Bank", Ours: false},
 			},
+			Boxes: []document.Box{{Name: "Агент", First: "Wrapper", Last: "Agent"}, {Name: "Red side", First: "Мира Ли", Last: "Мира Ли"}},
 			Messages: []document.Message{
 				{From: "Agent", To: "Wrapper", Label: "run a tool", New: false, Refused: false},
 				{From: "Wrapper", To: "Wrapper", Label: "", New: true, Refused: false},

@@ -1,6 +1,7 @@
 package content
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -18,10 +19,11 @@ type Diagram struct {
 	Drawing
 }
 
-// Drawing is what a sequence diagram draws: its participants in their order across, and what they say in their order
-// down.
+// Drawing is what a sequence diagram draws: its participants in their order across, the boxes round some of them in
+// their order across, and what they say in their order down.
 type Drawing struct {
 	Participants []Participant
+	Boxes        []Box
 	Messages     []Message
 }
 
@@ -33,6 +35,14 @@ type Participant struct {
 	Name string
 	// Ours is whether the participant is the post's author's own part, marked by %% ours before its line
 	Ours bool
+}
+
+// Box is mermaid's box round the participants whose lines stand between its box and its end, which stand next to each
+// other across: its name, and the ids of the first and the last of them.
+type Box struct {
+	Name  string
+	First string
+	Last  string
 }
 
 // Message is what one participant of a diagram says to another, or to itself.
@@ -80,6 +90,32 @@ const (
 	drawnArrow         = "->>"
 )
 
+// How mermaid writes a box round some participants: the line that opens it, the keyword then the box's name, and the
+// line that closes it. Mermaid reads the leading run of ASCII letters, digits and underscores of the name, where the
+// browser reads it as a colour, as the box's colour, which the site draws none of, and transparent as a colour that
+// is none, which an author writes before a name opening with a colour's word
+const (
+	boxKeyword        = "box"
+	boxEnd            = "end"
+	transparentColour = "transparent"
+	// wordJoiner is the one character besides ASCII letters and digits mermaid reads inside a colour's word
+	wordJoiner = '_'
+)
+
+// boxReading is a box a diagram's reading stands inside: the line that opened it, and the box as read so far.
+type boxReading struct {
+	line mermaidLine
+	box  Box
+}
+
+// hold takes a participant into the box by its id: its last so far, and its first where it holds none yet.
+func (reading *boxReading) hold(id string) {
+	if reading.box.First == "" {
+		reading.box.First = id
+	}
+	reading.box.Last = id
+}
+
 // What mermaid reads as a mark of its own inside a participant's id: an activation's plus, the brackets and slashes of
 // its other shapes, an arrow's head and the comma of a list
 const idMarks = `+()/\<=>,`
@@ -112,11 +148,13 @@ type sequenceReading struct {
 	known map[string]bool
 	// kind is what the body is of, which sets the lines it takes
 	kind sequenceKind
+	// inBox is the box the lines read stand inside, none outside any
+	inBox *boxReading
 }
 
 // emptyDrawing is a drawing that says nothing yet.
 func emptyDrawing() Drawing {
-	return Drawing{Participants: []Participant{}, Messages: []Message{}}
+	return Drawing{Participants: []Participant{}, Boxes: []Box{}, Messages: []Message{}}
 }
 
 // sequenceKind is what a body of mermaid's sequenceDiagram is the body of.
@@ -135,7 +173,10 @@ const (
 func newSequenceReading(kind sequenceKind) *sequenceReading {
 	return &sequenceReading{
 		mermaidLines: newMermaidLines(diagramWord, diagramIdleMarkProblem),
-		diagram:      Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, kind: kind, known: map[string]bool{},
+		diagram:      Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()},
+		known:        map[string]bool{},
+		kind:         kind,
+		inBox:        nil,
 	}
 }
 
@@ -144,6 +185,9 @@ func newSequenceReading(kind sequenceKind) *sequenceReading {
 // mermaid block's diagram with no alt text is one too.
 func (reading *sequenceReading) read(body []byte) {
 	opening, opensOtherwise := reading.readLines(body, sequenceHeader, reading.readStatement)
+	if reading.inBox != nil {
+		reading.faults.add(reading.inBox.line.offset, FaultUnmatchedBox, unclosedBoxProblem, reading.inBox.box.Name)
+	}
 	switch {
 	case opensOtherwise && reading.kind == comparisonVariant:
 		reading.faults.add(opening.offset, FaultUnknownDiagram, diagramSequenceProblem, opening.words)
@@ -158,15 +202,20 @@ func (reading *sequenceReading) read(body []byte) {
 	}
 }
 
-// readStatement reads a line of the diagram after sequenceDiagram by its form: its alt text, its caption, a participant
-// declared, or a message, which any other line fails to be. The alt text and the caption take the rest of their line
-// whole, as mermaid reads them; any other line holding a mark mermaid reads otherwise is refused whatever its form, and
-// the directives waiting for it go with it unfaulted, since each did stand before a line.
+// readStatement reads a line of the diagram after sequenceDiagram by its form: its alt text, its caption, a box opened
+// or closed, a participant declared, or a message, which any other line fails to be. Inside a box, mermaid reads
+// participant lines and the box's end alone. The alt text and the caption take the rest of their line whole, as mermaid
+// reads them; any other line holding a mark mermaid reads otherwise is refused whatever its form, and the directives
+// waiting for a refused line go with it unfaulted, since each did stand before a line.
 func (reading *sequenceReading) readStatement(line mermaidLine) {
 	alt, isAlt := strings.CutPrefix(line.words, altKeyword)
 	caption, isCaption := strings.CutPrefix(line.words, captionKeyword)
 	declared, isDeclared := strings.CutPrefix(line.words, participantKeyword)
+	boxName, opensBox := boxNameOf(line.words)
 	switch {
+	case reading.inBox != nil && !isDeclared && line.words != boxEnd:
+		reading.marks = nil
+		reading.faults.add(line.offset, FaultInBox, inBoxProblem, line.words, reading.inBox.box.Name)
 	case (isAlt || isCaption) && reading.kind == comparisonVariant:
 		reading.takeMarks(noDirective)
 		reading.faults.add(line.offset, FaultUnknownDiagramLine, variantKeywordProblem, line.words)
@@ -178,6 +227,12 @@ func (reading *sequenceReading) readStatement(line mermaidLine) {
 		reading.diagram.Caption = reading.keywordLine(line.offset, captionKeyword, caption)
 	case reading.refusesMarks(line, line.words, lineMarks):
 		reading.marks = nil
+	case opensBox:
+		reading.takeMarks(noDirective)
+		reading.openBox(line, boxName)
+	case line.words == boxEnd:
+		reading.takeMarks(noDirective)
+		reading.closeBox(line)
 	case isDeclared:
 		reading.declare(line, declared, reading.takeMarks(oursDirective)[oursDirective])
 	default:
@@ -185,9 +240,73 @@ func (reading *sequenceReading) readStatement(line mermaidLine) {
 	}
 }
 
+// boxNameOf is the name a line opening a box gives, the whole rest of the line after its keyword, and whether the line
+// opens a box: its first word is the keyword.
+func boxNameOf(words string) (string, bool) {
+	keyword, name, _ := strings.Cut(words, wordSpace)
+	return strings.TrimSpace(name), keyword == boxKeyword
+}
+
+// openBox opens a box round the participant lines after it, by the words after its keyword, a box inside a box refused
+// before it: transparent opening the words, as mermaid reads a colour's word, is its colour that is none, and the rest
+// is the name. A box of no name, or whose words open with any other colour mermaid reads, is a fault at its line, and
+// is opened all the same, so its end closes it.
+func (reading *sequenceReading) openBox(line mermaidLine, written string) {
+	candidate := colourCandidate(written)
+	dropsTransparent := strings.EqualFold(candidate, transparentColour)
+	name := written
+	if dropsTransparent {
+		name = strings.TrimSpace(written[len(candidate):])
+	}
+	switch {
+	case name == "":
+		reading.faults.add(line.offset, FaultEmpty, namelessBoxProblem, line.words)
+	case !dropsTransparent && readsAsColour(written, candidate):
+		reading.faults.add(line.offset, FaultMermaidKeyword, boxColourProblem, line.words, candidate)
+	}
+	reading.inBox = &boxReading{line: line, box: Box{Name: name, First: "", Last: ""}}
+}
+
+// colourCandidate is the word mermaid asks the browser whether it is a colour: the leading run of a box's words of
+// ASCII letters, digits and the joiner.
+func colourCandidate(words string) string {
+	end := strings.IndexFunc(words, func(letter rune) bool { return !isColourLetter(letter) })
+	if end < 0 {
+		return words
+	}
+	return words[:end]
+}
+
+// isColourLetter is whether a character may stand in the word mermaid asks the browser whether it is a colour.
+func isColourLetter(letter rune) bool {
+	return letter <= unicode.MaxASCII && (unicode.IsLetter(letter) || unicode.IsDigit(letter) || letter == wordJoiner)
+}
+
+// readsAsColour is whether mermaid reads a box's words as opening with a colour: their candidate word one the browser
+// reads as a colour, or the words opening with a colour function, in any case, as the browser reads either.
+func readsAsColour(words, candidate string) bool {
+	lowered := strings.ToLower(words)
+	return slices.Contains(browserColours(), strings.ToLower(candidate)) ||
+		slices.ContainsFunc(colourFunctions(), func(function string) bool { return strings.HasPrefix(lowered, function+argumentsOpening) })
+}
+
+// closeBox closes the box open, taking it into the diagram: an end with none open is a fault at its line, and a box
+// that holds no participant one at the line that opened it.
+func (reading *sequenceReading) closeBox(line mermaidLine) {
+	switch {
+	case reading.inBox == nil:
+		reading.faults.add(line.offset, FaultUnmatchedBox, strayEndProblem, line.words)
+	case reading.inBox.box.First == "":
+		reading.faults.add(reading.inBox.line.offset, FaultEmpty, emptyBoxProblem, reading.inBox.box.Name)
+	default:
+		reading.diagram.Boxes = append(reading.diagram.Boxes, reading.inBox.box)
+	}
+	reading.inBox = nil
+}
+
 // declare takes a participant into the diagram in its place across, by its id and the name it is drawn by, the id
-// where it gives none. An id that a name follows is one word, as mermaid reads it; a participant a line or a message
-// declared already is a fault.
+// where it gives none, and into the box its line stands in. An id that a name follows is one word, as mermaid reads
+// it; a participant a line or a message declared already is a fault.
 func (reading *sequenceReading) declare(line mermaidLine, declared string, ours bool) {
 	id, name, isNamed := strings.Cut(declared, nameJoint)
 	id, name = strings.TrimSpace(id), strings.TrimSpace(name)
@@ -204,6 +323,9 @@ func (reading *sequenceReading) declare(line mermaidLine, declared string, ours 
 		reading.faults.add(line.offset, FaultNamedTwice, participantTwiceProblem, id)
 	default:
 		reading.addParticipant(Participant{ID: id, Name: name, Ours: ours})
+		if reading.inBox != nil {
+			reading.inBox.hold(id)
+		}
 	}
 }
 
@@ -249,7 +371,7 @@ func joinsIDs(from, to string) bool {
 }
 
 // declareByUse declares a participant a message names, where no line declared it yet, drawn by its id, in the next
-// place across.
+// place across and in no box, since a message stands outside any.
 func (reading *sequenceReading) declareByUse(id string) {
 	if !reading.known[id] {
 		reading.addParticipant(Participant{ID: id, Name: id, Ours: false})

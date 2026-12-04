@@ -11,8 +11,12 @@ import (
 // How a diagram stands on its rows (DESIGN.md, Article), counted in rows from its top, as the owner's storyboard stands
 // it: the boxes on as many rows as their longest name has lines; the first label centred a row clear of them; each
 // label's lines one row under another, its arrow a row under the last of them, and the next message's first line a
-// row under its arrow, or, under the last arrow, a row of air. They count rows, not sizes: a row's size is the tokens'
+// row under its arrow, or, under the last arrow, a row of air. Where the diagram has a box, a row is added before the
+// storyboard's rows for its frame's top edge, its name on a ground of that row, and one after the participants' boxes
+// for its bottom edge. They count rows, not sizes: a row's size is the tokens'
 const (
+	frameTopRow     = 0
+	nameGroundRows  = 1
 	rowCentre       = 0.5
 	rowsBeforeLabel = 1
 	rowsToArrow     = 1
@@ -30,17 +34,15 @@ const (
 )
 
 // The classes the stylesheet sets a diagram's or a chart's strokes and words by: a lifeline, an arrow's line, a stroke
-// of its head, a name and a label
+// of its head, a name, a label and a box's name in its frame
 const (
-	diagramLifelineClass = "diagram-lifeline"
-	diagramArrowClass    = "diagram-arrow"
-	diagramHeadClass     = "diagram-head"
-	diagramNameClass     = "diagram-name"
-	diagramLabelClass    = "diagram-label"
+	diagramLifelineClass  = "diagram-lifeline"
+	diagramArrowClass     = "diagram-arrow"
+	diagramHeadClass      = "diagram-head"
+	diagramNameClass      = "diagram-name"
+	diagramLabelClass     = "diagram-label"
+	diagramFrameNameClass = "diagram-frame-name"
 )
-
-// A diagram's boxes stand at its top
-const diagramTop = 0
 
 // A lifeline stands in the middle of its cell; a box's lifeline cuts it into two halves, the left one rounded down, as
 // the layout places a box
@@ -71,9 +73,26 @@ func variantRoomOf(variantCount int) int {
 type diagramDrawing struct {
 	width     string
 	height    string
+	frames    []drawnFrame
 	boxes     []drawnBox
 	lifelines []drawnLine
 	messages  []drawnMessage
+}
+
+// drawnFrame is a box's frame round the boxes of its participants: its edge, the ground its name and the air either
+// side of it stand on, which hides the edge behind them, and its name.
+type drawnFrame struct {
+	edge   drawnRect
+	ground drawnRect
+	name   drawnText
+}
+
+// drawnRect is a rectangle: where it starts across and down, and how wide and tall it is.
+type drawnRect struct {
+	left   string
+	top    string
+	width  string
+	height string
 }
 
 // drawnBox is a participant's box of a diagram or a part's of a chart: where it starts across and down and how wide and
@@ -126,29 +145,52 @@ func diagramDrawingOf(laid compose.LaidDrawing) diagramDrawing {
 		columns[participant.ID] = participant.Column
 	}
 	messages, endRow := drawnMessagesOf(laid, columns)
-	height, boxBottom := rowsDown(endRow), rowsDown(float64(laid.BoxRows))
+	height, boxBottom := rowsDown(endRow), rowsDown(float64(laid.FrameRows+laid.BoxRows))
 	drawing := diagramDrawing{
 		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(height),
-		boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: messages,
+		frames: make([]drawnFrame, 0, len(laid.Frames)), boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: messages,
+	}
+	for _, frame := range laid.Frames {
+		drawing.frames = append(drawing.frames, drawnFrameOf(frame, laid.FrameRows+laid.BoxRows))
 	}
 	for _, participant := range laid.Participants {
-		drawing.boxes = append(drawing.boxes, drawnBoxOf(participant, laid.BoxRows))
+		drawing.boxes = append(drawing.boxes, drawnBoxOf(participant, laid.FrameRows, laid.BoxRows))
 		lifeline := cellsAcross(float64(participant.Column) + cellMiddle)
 		drawing.lifelines = append(drawing.lifelines, lineOf(lifeline, boxBottom, lifeline, height))
 	}
 	return drawing
 }
 
-// drawnBoxOf is a participant's box in a row of boxes a number of rows tall: its name's lines one under another, at
-// the left of the box inside its padding, as a block centred in the rows.
-func drawnBoxOf(participant compose.LaidParticipant, boxRows int) drawnBox {
+// drawnFrameOf is a box's frame, a number of rows from its top edge to its bottom edge, each edge in the middle of its
+// row as a terminal draws it in its cells: the top in the middle of the diagram's first row, the bottom in the middle
+// of the row under the participants' boxes; its name in its top edge, on a ground as wide as the name and its air
+// either side, the first row tall.
+func drawnFrameOf(frame compose.LaidFrame, edgeRows int) drawnFrame {
+	groundLeft := frame.NameColumn - look.DiagramFrameNameAir
+	groundWidth := look.DiagramFrameNameAir + look.CellsOf(frame.Name) + look.DiagramFrameNameAir
+	return drawnFrame{
+		edge: drawnRect{
+			left: lengthInEms(cellsAcross(float64(frame.Left))), top: lengthInEms(rowsDown(frameTopRow + rowCentre)),
+			width: lengthInEms(cellsAcross(float64(frame.Width))), height: lengthInEms(rowsDown(float64(edgeRows))),
+		},
+		ground: drawnRect{
+			left: lengthInEms(cellsAcross(float64(groundLeft))), top: lengthInEms(rowsDown(frameTopRow)),
+			width: lengthInEms(cellsAcross(float64(groundWidth))), height: lengthInEms(rowsDown(nameGroundRows)),
+		},
+		name: drawnText{words: frame.Name, across: lengthInEms(cellsAcross(float64(frame.NameColumn))), down: lengthInEms(rowsDown(frameTopRow + rowCentre))},
+	}
+}
+
+// drawnBoxOf is a participant's box in a row of boxes a number of rows tall, from a row down, under the frames' top
+// edges: its name's lines one under another, at the left of the box inside its padding, as a block centred in the rows.
+func drawnBoxOf(participant compose.LaidParticipant, top, boxRows int) drawnBox {
 	left := participant.Column - participant.Box/boxHalves
 	nameAcross := cellsAcross(float64(left + look.DiagramBoxPadding))
-	firstRow := float64(boxRows-len(participant.Lines))/centredHalves + rowCentre
+	firstNameRow := float64(top) + float64(boxRows-len(participant.Lines))/centredHalves + rowCentre
 	return drawnBox{
-		left: lengthInEms(cellsAcross(float64(left))), top: lengthInEms(rowsDown(diagramTop)),
+		left: lengthInEms(cellsAcross(float64(left))), top: lengthInEms(rowsDown(float64(top))),
 		width: lengthInEms(cellsAcross(float64(participant.Box))), height: lengthInEms(rowsDown(float64(boxRows))),
-		name: drawnLinesOf(participant.Lines, nameAcross, firstRow), ours: participant.Ours,
+		name: drawnLinesOf(participant.Lines, nameAcross, firstNameRow), ours: participant.Ours,
 	}
 }
 
@@ -166,7 +208,8 @@ func drawnLinesOf(lines []string, across, firstRow float64) []drawnText {
 // air under the last arrow.
 func drawnMessagesOf(laid compose.LaidDrawing, columns map[string]int) ([]drawnMessage, float64) {
 	messages := make([]drawnMessage, 0, len(laid.Messages))
-	labelRow := float64(laid.BoxRows + rowsBeforeLabel)
+	// the rows of the frames' top edges, of the boxes, and of the frames' bottom edges
+	labelRow := float64(laid.FrameRows + laid.BoxRows + laid.FrameRows + rowsBeforeLabel)
 	for _, message := range laid.Messages {
 		arrowRow := labelRow + float64(len(message.Lines)-1+rowsToArrow)
 		messages = append(messages, drawnMessageOf(message, labelRow, arrowRow, columns[message.From], columns[message.To]))

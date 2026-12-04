@@ -465,10 +465,16 @@ content/posts/2026-11-page-cache/
    the same way (owner, 2026-12-03), line by line, each trimmed of its
    indent: `sequenceDiagram` first; `participant Id` or
    `participant Id as Name`, an id that a name follows being one word,
-   in its place across; a message `From->>To: label`, to itself where both
-   are one, by `->>` alone, which declares a participant no line declared
-   before it, as mermaid does; `accDescr: words`, the alt text, one line
-   and required, which stands for the diagram wherever it
+   in its place across; `box Name` and `end` round participant lines,
+   which a face frames under the name, the rest of the `box` line; a name
+   that opens with a word mermaid reads as a colour, its leading run of
+   letters, digits and `_` a colour the browser knows, `transparent`
+   aside, is refused, and `box transparent Name` names a box whose name
+   opens with one; a
+   message `From->>To: label`, to itself where both are one, by `->>`
+   alone, which declares a participant no line declared before it, in no
+   box, as mermaid does; `accDescr: words`, the alt text, one line and
+   required, which stands for the diagram wherever it
    is not drawn; `accTitle: words`, its caption; and `%%` comments, of
    which `%% new` marks the message after it as what this diagram adds to
    the one before, `%% refused` the message after it as a refusal (owner,
@@ -480,8 +486,10 @@ content/posts/2026-11-page-cache/
    rest of their line whole, since mermaid reads either elsewhere as the
    line's end and a comment or a character's code, an id holding a mark
    mermaid reads as its own (`+ ( ) / \ < = > ,`), a participant declared
-   twice, a `%% new`, `%% refused` or `%% ours` before no line of its kind or after
-   another, and a diagram inside a quote, a list's item or a footnote;
+   twice, a line inside a box but a participant's, a box of no name or of
+   no participant, an `end` that closes no box and a box no `end` closes,
+   a `%% new`, `%% refused` or `%% ours` before no line of its kind or
+   after another, and a diagram inside a quote, a list's item or a footnote;
    each at its line. `compose` turns the node into a `Diagram` block, its
    anchor its caption's slug, `diagram` where it has none,
    counted as a heading's; the markdown face writes the diagram back as
@@ -561,9 +569,9 @@ content/posts/2026-11-page-cache/
    its table within, into a `Compare` block, its anchor its caption's slug,
    `compare` where it has none, counted as a heading's. A face lays the
    variants out, in the room of one variant, on one grid where their
-   participants have the same ids and names in the same order, so each
-   stands at one column in every variant and the labels wrap together, and
-   each alone where they differ.
+   participants and boxes have the same ids and names in the same order,
+   so each stands at one column in every variant and the labels wrap
+   together, and each alone where they differ.
 
 #### Front matter (Proposed)
 

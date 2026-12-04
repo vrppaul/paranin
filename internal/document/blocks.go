@@ -191,6 +191,8 @@ type Diagram struct {
 type Drawing struct {
 	// Participants are those who talk, in their order across
 	Participants []Participant
+	// Boxes are the boxes round some of the participants, in their order across
+	Boxes []Box
 	// Messages are what the participants say, in their order down
 	Messages []Message
 }
@@ -202,6 +204,14 @@ type Participant struct {
 	Name string
 	// Ours is whether the participant is the post's author's own part, which a face sets apart
 	Ours bool
+}
+
+// Box is a box round participants of a diagram that stand next to each other, which a face draws as a frame: its name,
+// and the ids of the first and the last participant it holds.
+type Box struct {
+	Name  string
+	First string
+	Last  string
 }
 
 // Message is what one participant of a diagram says to another, or to itself.

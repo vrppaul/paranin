@@ -222,7 +222,7 @@ func gapsOfTwoKindsDrawing(binding string) document.Drawing {
 // textsThatCouldTakeFewerLines are the texts of a drawing laid out, each as its lines read in one, that are wrapped and
 // would still fit the room on one line fewer, each tried alone with the rest as laid.
 func textsThatCouldTakeFewerLines(drawing document.Drawing, laid LaidDrawing, room int) []string {
-	plan := newWrapPlan(drawing.Participants, [][]document.Message{drawing.Messages})
+	plan := newWrapPlan(drawing.Participants, drawing.Boxes, [][]document.Message{drawing.Messages})
 	for place, participant := range laid.Participants {
 		plan.names[place].lines = participant.Lines
 	}
@@ -380,6 +380,82 @@ func TestVariantsOfAlikeParticipantsWrapTogetherOnOneGrid(test *testing.T) {
 	if first.Width != width || second.Width != width || width > room || len(second.Messages[0].Lines) < 2 {
 		test.Errorf("the variants are %d and %d cells wide, the comparison %d, the second's label on %d lines, want all alike, within %d, and the label wrapped",
 			first.Width, second.Width, width, len(second.Messages[0].Lines), room)
+	}
+}
+
+// Variants of alike participants in alike boxes share one grid, their boxes' frames standing alike in each.
+func TestVariantsOfAlikeBoxesShareTheirFrames(test *testing.T) {
+	const (
+		box  = "box Agent\nparticipant A\nparticipant B\nend\n"
+		name = "Agent"
+	)
+	comparison := composedComparison(test, comparisonOf(box+"A->>C: ask", box+"A->>C: "+longLabel))
+	laid, _ := LayOutVariants(comparison.Variants, spaciousRoom)
+	first, second := laid[0], laid[1]
+	if len(first.Frames) != 1 || first.Frames[0].Name != name || !slices.Equal(first.Frames, second.Frames) ||
+		first.Participants[2].Column != second.Participants[2].Column {
+		test.Errorf("the variants' frames are %+v and %+v, the last lifelines at %d and %d, want the one frame %q in both and one column",
+			first.Frames, second.Frames, first.Participants[2].Column, second.Participants[2].Column, name)
+	}
+}
+
+// Variants whose participants differ only in the box round them are laid out each alone, each with its own frames.
+func TestVariantsOfUnlikeBoxesAreLaidOutAlone(test *testing.T) {
+	comparison := composedComparison(test, comparisonOf("box Agent\nparticipant A\nend\nA->>B: ask", "A->>B: ask"))
+	laid, _ := LayOutVariants(comparison.Variants, spaciousRoom)
+	if len(laid[0].Frames) != 1 || len(laid[1].Frames) != 0 {
+		test.Errorf("the variants draw %d and %d frames, want the first's one and none in the second", len(laid[0].Frames), len(laid[1].Frames))
+	}
+}
+
+// The participants of a diagram, the middle two in a box, between two that stand in none
+const boxedBetween = "participant Before\nbox Agent\nparticipant LLM\nparticipant Wrapper\nend\nparticipant After\n"
+
+// A box's frame stands its padding round the boxes of its participants, and a participant's box beside it keeps the air
+// from the frame that it keeps from a box.
+func TestTheFrameOfABoxStandsRoundItsParticipantsAndKeepsItsNeighboursAir(test *testing.T) {
+	diagram := laidDiagram(test, boxedBetween)
+	if len(diagram.Frames) != 1 {
+		test.Fatalf("the diagram of %q draws %d frames, want one", boxedBetween, len(diagram.Frames))
+	}
+	frame, before, first, last, after := diagram.Frames[0], diagram.Participants[0], diagram.Participants[1], diagram.Participants[2], diagram.Participants[3]
+	frameRight := frame.Left + frame.Width - 1
+	paddingLeft, paddingRight := leftEdge(first)-frame.Left-1, frameRight-rightEdge(last)-1
+	airBefore, airAfter := frame.Left-rightEdge(before)-1, leftEdge(after)-frameRight-1
+	if frame.Name != "Agent" || paddingLeft != look.DiagramFramePadding || paddingRight != look.DiagramFramePadding ||
+		airBefore != look.DiagramBoxAir || airAfter != look.DiagramBoxAir {
+		test.Errorf("the frame %q pads its boxes by %d and %d cells and stands %d and %d from its neighbours, want %q, %d each side and %d each side",
+			frame.Name, paddingLeft, paddingRight, airBefore, airAfter, "Agent", look.DiagramFramePadding, look.DiagramBoxAir)
+	}
+}
+
+// Two boxes side by side, of one name, are two frames, each round its own participants, the air between them.
+func TestTwoBoxesOfOneNameSideBySideAreTwoFrames(test *testing.T) {
+	const twoAgents = "box Agent\nparticipant A\nend\nbox Agent\nparticipant B\nend\n"
+	diagram := laidDiagram(test, twoAgents)
+	if len(diagram.Frames) != 2 {
+		test.Fatalf("the diagram of %q draws %d frames, want two", twoAgents, len(diagram.Frames))
+	}
+	left, right := diagram.Frames[0], diagram.Frames[1]
+	if air := right.Left - (left.Left + left.Width); left.First != "A" || right.First != "B" || air != look.DiagramBoxAir {
+		test.Errorf("the frames hold %q and %q, %d cells apart, want A and B, %d apart", left.First, right.First, air, look.DiagramBoxAir)
+	}
+}
+
+// A box's name is never wrapped: where it is wider than the boxes of its participants, its frame widens to the right
+// to hold it whole in its top edge, clear of both corners by the edge's lead and the air, in the narrowest room too,
+// the frame keeping the diagram's margin and its right neighbour its air.
+func TestTheNameOfABoxWidensItsFrameAndIsNeverWrapped(test *testing.T) {
+	const name = "A box named by many words"
+	drawing := composedDiagram(test, "box "+name+"\nparticipant A\nend\nparticipant B\n").Drawing
+	diagram := LayOut(drawing, narrowestRoom)
+	frame, after := diagram.Frames[0], diagram.Participants[1]
+	frameRight, nameEnd := frame.Left+frame.Width-1, frame.NameColumn+look.CellsOf(name)-1
+	clearance := look.DiagramFrameNameLead + look.DiagramFrameNameAir
+	if frame.Left != look.DiagramMargin || frame.NameColumn-frame.Left-1 != clearance || frameRight-nameEnd-1 < clearance ||
+		leftEdge(after)-frameRight-1 != look.DiagramBoxAir {
+		test.Errorf("the frame stands from %d to %d, its name from %d to %d, its neighbour from %d, want it at the margin %d, the name %d clear of each corner, the neighbour %d past it",
+			frame.Left, frameRight, frame.NameColumn, nameEnd, leftEdge(after), look.DiagramMargin, clearance, look.DiagramBoxAir)
 	}
 }
 

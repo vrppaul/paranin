@@ -484,8 +484,8 @@ content/posts/2026-11-page-cache/
    counted as a heading's; the markdown face writes the diagram back as
    mermaid from that block. The block holds no layout: each face asks
    `compose` to lay the diagram out in the room it has, which wraps a
-   label or a name by its words, never breaking one, until the diagram
-   fits (owner, 2026-12-03).
+   label or a name by its words, never breaking one, and a path after
+   its slashes, until the diagram fits (owner, 2026-12-03 and 2026-12-04).
    Not mermaid's library: its size is past a widget's bound, its inline
    styles against the page's policy, and no face but the page could run
    it.

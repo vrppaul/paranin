@@ -1,6 +1,8 @@
 package compose
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -31,6 +33,9 @@ const (
 	oneWordName  = "abcdefghijklmnopqrstuvwxyzabcdefghijklmn"
 	bindingLabel = "a binding label of words"
 )
+
+// A label that is one URL of forty-four cells, which wraps only after its slashes
+const urlLabel = "http://169.254.169.254/latest/meta-data/iam/"
 
 // A name of three words, which a narrow room wraps to a line each
 const longName = "Payment gateway service"
@@ -214,8 +219,8 @@ func gapsOfTwoKindsDrawing(binding string) document.Drawing {
 	}
 }
 
-// textsThatCouldTakeFewerLines are the words of the texts of a drawing laid out that are wrapped and would still fit
-// the room on one line fewer, each tried alone with the rest as laid.
+// textsThatCouldTakeFewerLines are the texts of a drawing laid out, each as its lines read in one, that are wrapped and
+// would still fit the room on one line fewer, each tried alone with the rest as laid.
 func textsThatCouldTakeFewerLines(drawing document.Drawing, laid LaidDrawing, room int) []string {
 	plan := newWrapPlan(drawing.Participants, [][]document.Message{drawing.Messages})
 	for place, participant := range laid.Participants {
@@ -228,13 +233,13 @@ func textsThatCouldTakeFewerLines(drawing document.Drawing, laid LaidDrawing, ro
 	for _, text := range plan.texts() {
 		wrapped := text.lines
 		for lineCount := len(wrapped) - 1; lineCount >= 1; lineCount-- {
-			text.lines = wrapWords(text.words, lineCount)
+			text.lines = wrapPieces(text.pieces, lineCount)
 			if len(text.lines) < len(wrapped) {
 				break
 			}
 		}
 		if len(text.lines) < len(wrapped) && plan.width() <= room {
-			sparable = append(sparable, text.words)
+			sparable = append(sparable, strings.Join(wrapped, " "))
 		}
 		text.lines = wrapped
 	}
@@ -270,6 +275,74 @@ func TestAWordIsNeverBroken(test *testing.T) {
 	if len(laid.Messages[0].Lines) != 1 || laid.Messages[0].Lines[0] != unbreakableLabel || laid.Width <= room {
 		test.Errorf("the label lies on %q in a drawing %d cells wide, want it whole on one line in one wider than %d", laid.Messages[0].Lines, laid.Width, room)
 	}
+}
+
+// A label that is one URL, wider than its room, wraps after its slashes with nothing added at the break, and the
+// drawing then fits.
+func TestAPathBreaksAfterItsSlashesAndTheDrawingFits(test *testing.T) {
+	drawing := drawingOfLabel(urlLabel)
+	const room = 40
+	laid := LayOut(drawing, room)
+	lines := laid.Messages[0].Lines
+	if strings.Join(lines, "") != urlLabel || laid.Width > room || len(lines) < 2 {
+		test.Errorf("the label lies on %q in a drawing %d cells wide, want its pieces joined with nothing on several lines, within %d", lines, laid.Width, room)
+	}
+	for _, line := range lines[:len(lines)-1] {
+		if !strings.HasSuffix(line, "/") {
+			test.Errorf("the line %q of the label breaks away from a slash", line)
+		}
+	}
+}
+
+// A path whose pieces fit on one line stays on it, its pieces joined with nothing, its words with a space.
+func TestAPathThatFitsStaysOnOneLine(test *testing.T) {
+	const label = "GET /.well-known/payment-key"
+	laid := LayOut(drawingOfLabel(label), spaciousRoom)
+	if lines := laid.Messages[0].Lines; len(lines) != 1 || lines[0] != label {
+		test.Errorf("the label lies on %q, want %q on one line", lines, label)
+	}
+}
+
+// A text's pieces are its words, each further split after a run of slashes: a run stays with the piece before it, a
+// leading run with the piece after it, and a word with no slash is one piece.
+func TestAWordSplitsAfterItsRunsOfSlashes(test *testing.T) {
+	cases := []struct {
+		name  string
+		words string
+		want  []string
+	}{
+		{name: "a URL", words: urlLabel, want: []string{"http://", "169.254.169.254/", "latest/", "meta-data/", "iam/"}},
+		{name: "a rooted path", words: "/reports/2026-q3", want: []string{"/reports/", "2026-q3"}},
+		{name: "a verb and a hidden path", words: "GET /.well-known/payment-key", want: []string{"GET", "/.well-known/", "payment-key"}},
+		{name: "a word with no slash", words: "plain words", want: []string{"plain", "words"}},
+		{name: "a bare run of slashes", words: "a // b", want: []string{"a", "//", "b"}},
+		{name: "a word of slashes alone", words: "///", want: []string{"///"}},
+		{name: "a Cyrillic path", words: "ключ лежит тут: /ключи/облака", want: []string{"ключ", "лежит", "тут:", "/ключи/", "облака"}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := pieceTexts(piecesOf(testCase.words)); !slices.Equal(got, testCase.want) {
+				test.Errorf("the pieces of %q are %q, want %q", testCase.words, got, testCase.want)
+			}
+		})
+	}
+}
+
+// drawingOfLabel is a drawing of two participants and one message between them, of a label.
+func drawingOfLabel(label string) document.Drawing {
+	return document.Drawing{
+		Participants: []document.Participant{{ID: "A", Name: "A", Ours: false}, {ID: "B", Name: "B", Ours: false}},
+		Messages:     []document.Message{{From: "A", To: "B", Label: label, New: false}},
+	}
+}
+
+// pieceTexts are the texts of pieces, in order.
+func pieceTexts(pieces []piece) []string {
+	texts := make([]string, 0, len(pieces))
+	for _, next := range pieces {
+		texts = append(texts, next.text)
+	}
+	return texts
 }
 
 // A name wraps like a label, and every box is as tall as the tallest name, a shorter name on its first lines.

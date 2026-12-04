@@ -442,8 +442,9 @@ and web routes.
     cells and its measure of a text, the one the TUI's terminal library
     takes: each participant's lifeline column and box width, each message's
     label column, the diagram's width, and each name and label wrapped by
-    words, never a word broken, to the room the face gives, which the
-    page's SVG and the TUI's box marks both draw from. It is worked out
+    words, a path after its slashes, never a word broken, to the room the
+    face gives, which the page's SVG and the TUI's box marks both draw
+    from. It is worked out
     there since two faces share it and `compose` alone holds both `look`
     and `document`; the document holds no layout and no rule of it, since
     a layout depends on the room, and the room is each face's. Ways

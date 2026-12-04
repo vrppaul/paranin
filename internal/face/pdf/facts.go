@@ -119,7 +119,7 @@ func FactsOf(printedCV compose.Headed[document.HeadCV], frame compose.Frame, sit
 		case document.Section:
 			facts.Sections = append(facts.Sections, sectionOf(typed, site))
 		case document.Paragraph, document.Table, document.CodeBlock, document.Quote, document.Pause, document.Figure,
-			document.Widget, document.Diagram, document.Card, document.Compare, document.Side, document.Clip, document.Facts, document.Experience, document.Points,
+			document.Widget, document.Diagram, document.Chart, document.Card, document.Compare, document.Side, document.Clip, document.Facts, document.Experience, document.Points,
 			document.ProjectList, document.Reference, document.Contents, document.Posts:
 		}
 	}
@@ -179,7 +179,7 @@ func sectionOf(section document.Section, site routes.Site) Section {
 		case document.ProjectList:
 			shown.Projects = append(shown.Projects, projectsOf(typed, site)...)
 		case document.Section, document.Table, document.CodeBlock, document.List, document.Quote, document.Pause,
-			document.Figure, document.Widget, document.Diagram, document.Card, document.Compare, document.Clip, document.Facts, document.Points, document.Reference,
+			document.Figure, document.Widget, document.Diagram, document.Chart, document.Card, document.Compare, document.Clip, document.Facts, document.Points, document.Reference,
 			document.Contents, document.Posts:
 		}
 	}
@@ -198,7 +198,7 @@ func sideOf(beside Side, side document.Side) Side {
 		case document.Paragraph:
 			beside.Lines = append(beside.Lines, partLines(typed.Spans)...)
 		case document.Section, document.Table, document.CodeBlock, document.Quote, document.Pause, document.Figure,
-			document.Widget, document.Diagram, document.Card, document.Compare, document.Side, document.Clip, document.Facts, document.Experience, document.Points,
+			document.Widget, document.Diagram, document.Chart, document.Card, document.Compare, document.Side, document.Clip, document.Facts, document.Experience, document.Points,
 			document.ProjectList, document.Reference, document.Contents, document.Posts:
 		}
 	}

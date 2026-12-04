@@ -84,6 +84,37 @@ func handDrawing(label string) document.Drawing {
 	}
 }
 
+// A chart is written in its box marks, its parts' names and its labels among them, where it fits the manual's page;
+// where it is wider even in a column, its alt text and the address of the post's page stand in for it.
+func TestAChartIsWrittenWhereThePageHoldsTheChart(test *testing.T) {
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	cases := []struct {
+		name  string
+		label string
+		shown []string
+	}{
+		{name: "a chart that fits", label: "asks", shown: []string{"Reader", "The page", "asks", "answers"}},
+		{name: "a label of one word wider than the page", label: unbreakableLabel(), shown: []string{"The reader asks the page", "https://example.test/blog/reading-slowly#chart"}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			chart := document.Chart{
+				Alt: "The reader asks the page, which answers", Caption: "",
+				Parts: []document.ChartPart{{ID: "Reader", Name: "Reader", Ours: false}, {ID: "Page", Name: "The page", Ours: false}},
+				Edges: []document.ChartEdge{{From: "Reader", To: "Page", Label: testCase.label}, {From: "Page", To: "Reader", Label: "answers"}},
+				Live:  document.Anchor{Page: post, Name: "chart"},
+			}
+			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{chart}}
+			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			for _, shown := range testCase.shown {
+				if !strings.Contains(got, shown) {
+					test.Errorf("Manual = %q, want %q in it", got, shown)
+				}
+			}
+		})
+	}
+}
+
 // outsideLink is a link of the words to an address outside the site.
 func outsideLink(words, address string) document.Link {
 	return document.Link{Target: document.Address{URL: address}, Spans: []document.Span{document.Text{Text: words}}}

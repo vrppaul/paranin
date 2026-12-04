@@ -7,8 +7,8 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-// readingFault is a fault the reading of a block, a widget's, a diagram's, a card's or a comparison's, found: its line
-// counted from the block's fence, its kind, and what is wrong.
+// readingFault is a fault the reading of a block, a widget's, a diagram's, a chart's, a card's or a comparison's,
+// found: its line counted from the block's fence, its kind, and what is wrong.
 type readingFault struct {
 	offset  int
 	kind    FaultKind
@@ -32,6 +32,7 @@ const fenceOffset = 0
 const (
 	widgetWord  = "widget"
 	diagramWord = "diagram"
+	chartWord   = "chart"
 	cardWord    = "card"
 	compareWord = "comparison"
 )

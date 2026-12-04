@@ -214,6 +214,39 @@ type Message struct {
 	New bool
 }
 
+// Chart is a chart of parts and what passes between them a post shows as a block of its own: its parts in a chain, in
+// their order, each edge joining a part to the next, a part to itself, or, once, the last part back to the first, as
+// the content's check holds them. Each face lays it out for the room it has, by compose.
+type Chart struct {
+	// Alt is the words that stand for the chart wherever it is not drawn: a feed, a screen reader
+	Alt string
+	// Caption is the line under the chart; none where it has none
+	Caption string
+	Parts   []ChartPart
+	// Edges are what passes between the parts, in the order the author writes them
+	Edges []ChartEdge
+	// Live is the post's page at the chart's anchor, which a face that draws no chart leads to
+	Live Anchor
+}
+
+// ChartPart is one part of a chart, in its place along the chain.
+type ChartPart struct {
+	// ID is what the chart's edges name the part by
+	ID   string
+	Name string
+	// Ours is whether the part is the post's author's own, which a face sets apart
+	Ours bool
+}
+
+// ChartEdge is what passes from one part of a chart to another, or to itself.
+type ChartEdge struct {
+	// From and To are the ids of the parts the edge leaves and reaches
+	From string
+	To   string
+	// Label is what passes; none where the arrow has none
+	Label string
+}
+
 // Card is the approval card a human sees before an agent's payment, a post shows as a block of its own: who asks and
 // the state of the domain's signature, what the payment is for, its amount and its payee, a checkbox, what the card
 // shows at its foot, and its alt text, which stands for it wherever it is not drawn.
@@ -524,6 +557,7 @@ func (Pause) block()       {}
 func (Figure) block()      {}
 func (Widget) block()      {}
 func (Diagram) block()     {}
+func (Chart) block()       {}
 func (Card) block()        {}
 func (Compare) block()     {}
 func (Facts) block()       {}

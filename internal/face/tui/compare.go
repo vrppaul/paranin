@@ -99,5 +99,5 @@ func (layout layout) comparedVariants(compare document.Compare, laid laidCompari
 func (layout layout) variantLines(title string, drawing compose.LaidDrawing, width, column int) []line {
 	titled := layout
 	titled.width = column + width
-	return slices.Concat(titled.fill(textWords(title, kindStrong), column), layout.drawingLines(drawing, column))
+	return slices.Concat(titled.fill(textWords(title, kindStrong), column), markLines(compose.DiagramMarks(drawing), column))
 }

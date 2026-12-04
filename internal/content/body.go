@@ -147,6 +147,9 @@ func (checked *bodyInspection) inspectNode(node ast.Node) ast.WalkStatus {
 	case *DiagramNode:
 		// a diagram's body is mermaid, never code, so a tab there is refused as in the text
 		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, diagramWord)
+	case *ChartNode:
+		// a chart's body is mermaid, never code, so a tab there is refused as in the text
+		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, chartWord)
 	case *CardNode:
 		// a card's body is its keys, never code, so a tab there is refused as in the text
 		checked.inspectReadBlock(typed, checked.lineOf(typed), typed.faults, cardWord)

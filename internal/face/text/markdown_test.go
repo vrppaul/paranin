@@ -287,23 +287,47 @@ func TestADiagramIsWrittenAsMermaidThatReadsBackAsTheSameDiagram(test *testing.T
 		},
 		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "asking"},
 	}
-	tree := parsedMarkdown(markdownOf(test, diagram))
+	if block, read := readBack(test, diagram); !reflect.DeepEqual(read, []document.Block{diagram}) {
+		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, read, diagram)
+	}
+}
+
+// A chart is written as mermaid's flowchart that the post's format reads back as the same chart, which GitHub and any
+// reader of markdown that can draw: its caption, alt text, parts with their ids, names and ours, and its edges, with a
+// label and without, a loop and the return among them.
+func TestAChartIsWrittenAsMermaidThatReadsBackAsTheSameChart(test *testing.T) {
+	chart := document.Chart{
+		Alt: "The resource answers the agent, which pays.", Caption: "Paying",
+		Parts: []document.ChartPart{
+			{ID: "R", Name: "Resource", Ours: false}, {ID: "A", Name: "Agent", Ours: true}, {ID: "M", Name: "Money: the account", Ours: false},
+		},
+		Edges: []document.ChartEdge{
+			{From: "R", To: "A", Label: "402: /reports/2026-q3, 0.50 USD"},
+			{From: "A", To: "A", Label: "needed?"},
+			{From: "A", To: "M", Label: ""},
+			{From: "M", To: "R", Label: "payment"},
+		},
+		Live: document.Anchor{Page: document.PostPage(writtenBackSlug), Name: "paying"},
+	}
+	if block, read := readBack(test, chart); !reflect.DeepEqual(read, []document.Block{chart}) {
+		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, read, chart)
+	}
+}
+
+// readBack is a block written as markdown, its last fenced block as written, and the blocks a post of that fenced
+// block alone reads back as.
+func readBack(test *testing.T, written document.Block) (string, []document.Block) {
+	test.Helper()
+	tree := parsedMarkdown(markdownOf(test, written))
 	fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
 	if !isFenced {
-		test.Fatalf("the diagram reads as a %v, want a fenced block", tree.root.LastChild().Kind())
+		test.Fatalf("the block %+v reads as a %v, want a fenced block", written, tree.root.LastChild().Kind())
 	}
 	block := "```" + string(fenced.Language(tree.source)) + "\n" + string(fenced.Lines().Value(tree.source)) + "```\n"
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	fixtures.WriteIn(test, folder, writtenBackFile, writtenBackPost+block)
 	site := compose.SiteOf(compose.Prepare(fixtures.LoadedFrom(test, folder)), compose.Audience{At: fixturesite.Day(), Drafts: false})
-	composed := fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), diagram.Live.Page)
-	read, isDiagram := composed.Blocks[0].(document.Diagram)
-	if !isDiagram {
-		test.Fatalf("the block written, %q, reads back as %#v, want a diagram", block, composed.Blocks)
-	}
-	if !reflect.DeepEqual(read, diagram) {
-		test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, read, diagram)
-	}
+	return block, fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), document.PostPage(writtenBackSlug)).Blocks
 }
 
 // A card is written as the YAML of a card block that the post's format reads back as the same card, whatever marks its
@@ -324,19 +348,8 @@ func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
 	}{{name: "no foot", card: card}, {name: "its actions", card: withActions}, {name: "its outcome", card: withOutcome}}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			written := testCase.card
-			tree := parsedMarkdown(markdownOf(test, written))
-			fenced, isFenced := tree.root.LastChild().(*ast.FencedCodeBlock)
-			if !isFenced {
-				test.Fatalf("the card reads as a %v, want a fenced block", tree.root.LastChild().Kind())
-			}
-			block := "```" + string(fenced.Language(tree.source)) + "\n" + string(fenced.Lines().Value(tree.source)) + "```\n"
-			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-			fixtures.WriteIn(test, folder, writtenBackFile, writtenBackPost+block)
-			site := compose.SiteOf(compose.Prepare(fixtures.LoadedFrom(test, folder)), compose.Audience{At: fixturesite.Day(), Drafts: false})
-			composed := fixtures.DocumentOf(test, compose.DocumentsOf(site.Own.Posts), page)
-			if !reflect.DeepEqual(composed.Blocks, []document.Block{written}) {
-				test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, composed.Blocks, written)
+			if block, read := readBack(test, testCase.card); !reflect.DeepEqual(read, []document.Block{testCase.card}) {
+				test.Errorf("the block written, %q, reads back as\n%+v\nwant\n%+v", block, read, testCase.card)
 			}
 		})
 	}

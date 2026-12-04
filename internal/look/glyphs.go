@@ -37,7 +37,8 @@ const (
 // The box marks a diagram is drawn in on a terminal and in the manual (DESIGN.md, The TUI): a participant's box, its
 // corners, its edges across and down and the tee its lifeline leaves its bottom by; a lifeline; and a message's
 // arrow, its line, the tees it leaves its sender's lifeline by going right and going left, and its heads, a loop to
-// itself turning back by the box's right corners
+// itself turning back by the box's right corners. A chart's arrow leaves its part's box by a tee of its edge and turns
+// by a box's corners, so it leaves and arrives going down and up as well
 const (
 	BoxTopLeft       = "┌"
 	BoxTopRight      = "┐"
@@ -48,6 +49,10 @@ const (
 	BoxLifelineTee   = "┬"
 	ArrowLeavesRight = "├"
 	ArrowLeavesLeft  = "┤"
+	ArrowLeavesDown  = "┬"
+	ArrowLeavesUp    = "┴"
 	ArrowHeadRight   = "▶"
 	ArrowHeadLeft    = "◀"
+	ArrowHeadDown    = "▼"
+	ArrowHeadUp      = "▲"
 )

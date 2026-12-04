@@ -914,6 +914,57 @@ func TestADiagramIsDrawnWhereItsRoomHoldsTheDiagram(test *testing.T) {
 	}
 }
 
+// A chart is drawn in its box marks, each part's name and each label on the screen and not its alt text, on a terminal
+// of 80 cells and of 132, in a row or one under another; where its room holds it in neither, as with a label of one
+// word wider than the room, its alt text stands in for it.
+func TestAChartIsDrawnWhereItsRoomHoldsTheChart(test *testing.T) {
+	const (
+		narrowScreen = 80
+		roomyScreen  = 132
+	)
+	drawn := []string{"Reader", "Page", "asks", "thinks", "answers"}
+	cases := []struct {
+		name   string
+		screen int
+		label  string
+		shown  []string
+		lacks  string
+	}{
+		{name: "80 cells", screen: narrowScreen, label: "asks", shown: drawn, lacks: handChartAlt},
+		{name: "132 cells", screen: roomyScreen, label: "asks", shown: drawn, lacks: handChartAlt},
+		{name: "a label wider than the room", screen: narrowScreen, label: strings.Repeat("n", narrowScreen), shown: []string{handChartAlt}, lacks: "Reader"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			read := readRows(aboveTheFooter(screenOf(test, handPost(test, testCase.screen, tallHeight, handChart(testCase.label)))))
+			for _, shown := range testCase.shown {
+				if !strings.Contains(read, shown) {
+					test.Errorf("the post =\n%s\nwant %q on it", read, shown)
+				}
+			}
+			if strings.Contains(read, testCase.lacks) {
+				test.Errorf("the post =\n%s\nwant no %q on it", read, testCase.lacks)
+			}
+		})
+	}
+}
+
+// The alt text of a hand-made chart
+const handChartAlt = "The reader asks the page, which answers"
+
+// handChart is a chart of a reader and a page: the reader asks the page by the label given, the page thinks, and
+// answers the reader back.
+func handChart(label string) document.Chart {
+	return document.Chart{
+		Alt: handChartAlt, Caption: "",
+		Parts: []document.ChartPart{{ID: "Reader", Name: "Reader", Ours: true}, {ID: "Page", Name: "Page", Ours: false}},
+		Edges: []document.ChartEdge{
+			{From: "Reader", To: "Page", Label: label}, {From: "Page", To: "Page", Label: "thinks"}, {From: "Page", To: "Reader", Label: "answers"},
+		},
+		Live: document.Anchor{Page: document.PostPage("reading-slowly"), Name: "chart"},
+	}
+}
+
 // A diagram wider than the terminal is drawn wrapped, its label on several lines, not stood in for by its alt text.
 func TestADiagramWiderThanTheTerminalIsDrawnWrapped(test *testing.T) {
 	label := strings.TrimSpace(strings.Repeat("a word of the label ", commonWidth))

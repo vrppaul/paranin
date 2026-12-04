@@ -52,7 +52,7 @@ func postFormat() []parser.Option {
 		parser.WithParagraphTransformers(util.Prioritized(extension.NewTableParagraphTransformer(), tableParagraphPriority)),
 		parser.WithASTTransformers(util.Prioritized(extension.NewTableASTTransformer(), tableTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(widgetReading{name: regexp.MustCompile(widgetNamePattern)}, fencedBlockTreePriority)),
-		parser.WithASTTransformers(util.Prioritized(diagramReading{}, fencedBlockTreePriority)),
+		parser.WithASTTransformers(util.Prioritized(mermaidReading{}, fencedBlockTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(cardReading{}, fencedBlockTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(compareReading{}, fencedBlockTreePriority)),
 		parser.WithASTTransformers(util.Prioritized(foldReading{}, fencedBlockTreePriority)),
@@ -70,7 +70,7 @@ func PostKinds() []ast.NodeKind {
 		ast.KindText, ast.KindCodeSpan, ast.KindEmphasis, ast.KindLink, ast.KindAutoLink, ast.KindImage,
 		extensionast.KindTable, extensionast.KindTableHeader, extensionast.KindTableRow, extensionast.KindTableCell,
 		extensionast.KindFootnoteList, extensionast.KindFootnote, extensionast.KindFootnoteLink,
-		KindWidget, KindDiagram, KindCard, KindCompare, KindFold,
+		KindWidget, KindDiagram, KindChart, KindCard, KindCompare, KindFold,
 	}
 }
 

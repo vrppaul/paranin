@@ -345,11 +345,14 @@ func (writing *article) blocks(blocks []document.Block, column int) []line {
 }
 
 // block lays out a block of a post that is no section from a column (DESIGN.md, Article), and the cells it draws
-// diagrams across: a diagram or a comparison is laid out for the room a drawing may take, once, and drawn or stood in
-// by what that gives; any other block draws none.
+// diagrams across: a diagram, a chart or a comparison is laid out for the room a drawing may take, once, and drawn or
+// stood in by what that gives; any other block draws none.
 func (writing *article) block(block document.Block, column int, numbered bool) laidBlock {
 	if diagram, isDiagram := block.(document.Diagram); isDiagram {
 		return writing.diagram(diagram, column)
+	}
+	if chart, isChart := block.(document.Chart); isChart {
+		return writing.chart(chart, column)
 	}
 	if compare, isCompare := block.(document.Compare); isCompare {
 		return writing.compare(compare, column)
@@ -387,7 +390,7 @@ func (writing *article) textBlock(block document.Block, column int, numbered boo
 		return layout.widget(typed, column)
 	case document.Card:
 		return layout.card(typed, column)
-	case document.Diagram, document.Compare:
+	case document.Diagram, document.Chart, document.Compare:
 		// block draws them, with the cells they take
 	case document.Section, document.Facts, document.Experience, document.Points, document.Side, document.Clip,
 		document.Reference, document.ProjectList, document.Contents, document.Posts:
@@ -405,7 +408,17 @@ func (writing *article) diagram(diagram document.Diagram, column int) laidBlock 
 	if laid.Width > writing.drawingRoom {
 		return undrawn(writing.layout.captionedStandIn(diagram.Live, diagram.Alt, diagram.Caption, column))
 	}
-	return laidBlock{lines: writing.layout.diagram(laid, diagram.Caption, column), drawnWidth: laid.Width}
+	return laidBlock{lines: writing.layout.drawn(compose.DiagramMarks(laid), diagram.Caption, column), drawnWidth: laid.Width}
+}
+
+// chart lays out a post's chart from a column for the room a drawing may take, as a diagram: in box marks where it
+// fits, in a row or one part under another, and the cells it takes; else as a picture stands in.
+func (writing *article) chart(chart document.Chart, column int) laidBlock {
+	laid := compose.LayOutChart(chart, writing.drawingRoom)
+	if laid.Width > writing.drawingRoom {
+		return undrawn(writing.layout.captionedStandIn(chart.Live, chart.Alt, chart.Caption, column))
+	}
+	return laidBlock{lines: writing.layout.drawn(compose.ChartMarks(laid), chart.Caption, column), drawnWidth: laid.Width}
 }
 
 // articleTable lays out a table of a post from a column, its header over its rows.
@@ -511,22 +524,23 @@ func (layout layout) pause(column int) []line {
 	return slices.Concat(make([]line, pauseAir), []line{stars}, make([]line, pauseAir))
 }
 
-// captionedStandIn lays out a picture, or a diagram too wide to draw, from a column as a terminal, which draws neither,
-// shows it (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page sets it.
+// captionedStandIn lays out a picture, or a diagram or a chart too wide to draw, from a column as a terminal, which
+// draws none of them, shows it (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page
+// sets it.
 func (layout layout) captionedStandIn(target document.Target, alt, caption string, column int) []line {
 	return append(layout.standIn(target, alt, column), layout.fill(textWords(caption, kindMuted), column)...)
 }
 
-// diagram lays out a laid out diagram from a column in box marks (DESIGN.md, The TUI), each row of its marks a line,
+// drawn lays out a diagram's or a chart's box marks from a column (DESIGN.md, The TUI), each row of its marks a line,
 // each run of marks of one kind a run of the kind the paint colours it by; its caption under it, muted, as a picture's.
-func (layout layout) diagram(drawing compose.LaidDrawing, caption string, column int) []line {
-	return append(layout.drawingLines(drawing, column), layout.fill(textWords(caption, kindMuted), column)...)
+func (layout layout) drawn(rows []compose.DiagramMarkRow, caption string, column int) []line {
+	return append(markLines(rows, column), layout.fill(textWords(caption, kindMuted), column)...)
 }
 
-// drawingLines are a laid out drawing from a column in box marks, each row of its marks a line.
-func (layout layout) drawingLines(drawing compose.LaidDrawing, column int) []line {
+// markLines are a drawing's box marks from a column, each row of its marks a line.
+func markLines(rows []compose.DiagramMarkRow, column int) []line {
 	lines := []line{}
-	for _, row := range compose.DiagramMarks(drawing) {
+	for _, row := range rows {
 		lines = append(lines, append(line{gapRun(column)}, diagramRuns(row)...))
 	}
 	return lines

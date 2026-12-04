@@ -250,6 +250,8 @@ func (drawing *article) block(block document.Block) templ.Component {
 		return drawing.writer.widget(typed)
 	case document.Diagram:
 		return diagram(typed, diagramDrawingOf(compose.LayOut(typed.Drawing, diagramRoom)))
+	case document.Chart:
+		return chart(typed, chartDrawingOf(compose.LayOutChart(typed, diagramRoom)))
 	case document.Card:
 		return drawing.writer.card(typed)
 	case document.Compare:

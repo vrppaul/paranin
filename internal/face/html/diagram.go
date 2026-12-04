@@ -22,18 +22,21 @@ const (
 // A block of rows centred in a taller one has half the difference above it, and half below
 const centredHalves = 2
 
-// Which way an arrow comes to its head, right or left
+// Which way a diagram's arrow comes to its head, right or left, and that it goes no way down
 const (
 	rightward = 1
 	leftward  = -1
+	level     = 0
 )
 
-// The classes the stylesheet colours a diagram's strokes by: a lifeline, an arrow's line, a stroke of its head; and the
-// top of the boxes, the drawing's own
+// The classes the stylesheet sets a diagram's or a chart's strokes and words by: a lifeline, an arrow's line, a stroke
+// of its head, a name and a label; and the top of a diagram's boxes, the drawing's own
 const (
 	diagramLifelineClass = "diagram-lifeline"
 	diagramArrowClass    = "diagram-arrow"
 	diagramHeadClass     = "diagram-head"
+	diagramNameClass     = "diagram-name"
+	diagramLabelClass    = "diagram-label"
 	diagramTop           = "0"
 )
 
@@ -176,7 +179,7 @@ func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fro
 	from, to := cellsAcross(float64(fromColumn)+cellMiddle), cellsAcross(float64(toColumn)+cellMiddle)
 	drawn := drawnMessage{
 		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow),
-		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, rightward), isNew: message.New,
+		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, compose.Step{Across: rightward, Down: level}), isNew: message.New,
 	}
 	switch {
 	case message.From == message.To:
@@ -185,20 +188,23 @@ func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fro
 		drawn.shaft = []drawnLine{
 			lineOf(from, loopTop, loopEnd, loopTop), lineOf(loopEnd, loopTop, loopEnd, loopBottom), lineOf(loopEnd, loopBottom, to, loopBottom),
 		}
-		drawn.head = headOf(to, loopBottom, leftward)
+		drawn.head = headOf(to, loopBottom, compose.Step{Across: leftward, Down: level})
 	case to < from:
-		drawn.head = headOf(to, arrow, leftward)
+		drawn.head = headOf(to, arrow, compose.Step{Across: leftward, Down: level})
 	}
 	return drawn
 }
 
-// headOf is an open head with its tip at a place, in ems, the arrow coming to it going one way: its strokes reach back
-// a cell and spread as far as its token says either side.
-func headOf(tipAcross, tipDown, way float64) drawnHead {
-	backAcross := tipAcross - way*cellsAcross(look.Cell)
+// headOf is an open head with its tip at a place, in ems, the arrow coming to it going one way, across or down: its
+// strokes reach back a cell's width and spread as far as its token says either side of the arrow.
+func headOf(tipAcross, tipDown float64, way compose.Step) drawnHead {
+	across, down := float64(way.Across), float64(way.Down)
+	backAcross, backDown := tipAcross-across*cellsAcross(look.Cell), tipDown-down*cellsAcross(look.Cell)
+	// the strokes spread at a right angle to the arrow: down either side of one across, across either side of one down
+	spreadAcross, spreadDown := math.Abs(down)*look.DiagramHeadSpreadInSmall, math.Abs(across)*look.DiagramHeadSpreadInSmall
 	return drawnHead{
-		upper: lineOf(tipAcross, tipDown, backAcross, tipDown-look.DiagramHeadSpreadInSmall),
-		lower: lineOf(tipAcross, tipDown, backAcross, tipDown+look.DiagramHeadSpreadInSmall),
+		upper: lineOf(tipAcross, tipDown, backAcross-spreadAcross, backDown-spreadDown),
+		lower: lineOf(tipAcross, tipDown, backAcross+spreadAcross, backDown+spreadDown),
 	}
 }
 

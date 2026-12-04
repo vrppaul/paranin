@@ -739,7 +739,7 @@ drawing_cells:
     about: the air either side of a participant's name inside its box in a diagram
     cells: 1
   - name: diagram_margin
-    about: the air between a diagram's edge and its outermost box or label
+    about: the air between a diagram's or a chart's edge and its outermost box, label or stroke
     cells: 1
   - name: diagram_box_air
     about: the air between two neighbouring boxes of a diagram
@@ -753,6 +753,24 @@ drawing_cells:
   - name: diagram_self_room
     about: how far past its label's start a message to itself loops out of its lifeline in a diagram, where its loop turns back
     cells: 4
+  - name: chart_box_padding
+    about: the air either side of a part's name inside its box in a chart, within the box's edge
+    cells: 1
+  - name: chart_label_air
+    about: the air between a label and the stroke it goes with in a chart, and after a loop's label before the next box
+    cells: 1
+  - name: chart_head_room
+    about: the cells an arrow across takes past its label's end in a chart, a cell of air and its head
+    cells: 2
+  - name: chart_port_inset
+    about: how far in from its box's left edge in a chart the first stroke leaves or enters the box's bottom, past its corner and a cell of its edge
+    cells: 2
+  - name: chart_port_gap
+    about: how far apart two strokes leave or enter the bottom of one box in a chart, a loop's two legs, or the return's leg and a loop's
+    cells: 4
+  - name: chart_loop_reach
+    about: how far a loop reaches out of its box's right side in a chart whose parts stand one under another, where it turns back
+    cells: 3
 
 counts:
   - name: latest_posts

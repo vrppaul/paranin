@@ -236,7 +236,7 @@ func anchorsOf(documents []document.Document) map[document.Page][]string {
 }
 
 // anchorsAmong are the anchors among blocks a link may name, in reading order: each section's that has one, followed
-// by those inside it, and each widget's, diagram's, card's and comparison's.
+// by those inside it, and each widget's, diagram's, chart's, card's and comparison's.
 func anchorsAmong(blocks []document.Block) []string {
 	anchors := []string{}
 	for _, block := range blocks {
@@ -250,6 +250,8 @@ func anchorsAmong(blocks []document.Block) []string {
 			anchors = append(anchors, typed.Live.Name)
 		case document.Diagram:
 			anchors = append(anchors, typed.Live.Name)
+		case document.Chart:
+			anchors = append(anchors, typed.Live.Name)
 		case document.Card:
 			anchors = append(anchors, typed.Live.Name)
 		case document.Compare:
@@ -259,8 +261,8 @@ func anchorsAmong(blocks []document.Block) []string {
 		case document.Paragraph, document.Table, document.CodeBlock, document.List, document.Quote, document.Pause, document.Figure,
 			document.Facts, document.Experience, document.Points, document.Side, document.Clip, document.ProjectList,
 			document.Contents, document.Posts:
-			// a widget, a diagram, a card and a comparison stand as blocks of the post's own, never inside a quote or a
-			// list's item, and no other block takes an anchor
+			// a widget, a diagram, a chart, a card and a comparison stand as blocks of the post's own, never inside a
+			// quote or a list's item, and no other block takes an anchor
 		}
 	}
 	return anchors

@@ -103,8 +103,11 @@ const (
 	cardFootProblem            = "is a card that writes its " + actionsKey + " and its " + outcomeKey + ", of which it shows one at its foot"
 	cardNoActionsProblem       = "is a card's " + actionsKey + " of none: leave the key out where the card offers no button"
 	widgetValueProblem         = "%q is a value of a widget's props the page reads no exact value of: a number of no end, or a whole number past ±(2^53−1)"
-	diagramSequenceProblem     = "%q opens a mermaid block where " + sequenceHeader + " must: the site draws a sequence diagram alone"
-	diagramEmptyProblem        = "is a mermaid block with no line: a sequence diagram opens with " + sequenceHeader
+	mermaidOpeningProblem      = "%q opens a mermaid block where " + sequenceHeader + " or " + chartHeader + " must: the site draws a sequence diagram and a chart alone"
+	mermaidEmptyProblem        = "is a mermaid block with no line: a sequence diagram opens with " + sequenceHeader + ", a chart with " + chartHeader
+	diagramSequenceProblem     = "%q opens a variant's diagram where " + sequenceHeader + " must: a comparison compares sequence diagrams alone"
+	diagramEmptyProblem        = "is a variant's diagram with no line: a sequence diagram opens with " + sequenceHeader
+	chartLineProblem           = "%q is no line a chart draws: <id>" + nameOpens + "<name>" + nameCloses + ", <from> " + chartArrow + " <to>, <from> " + chartArrow + labelBar + "<label>" + labelBar + " <to>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
 	diagramLineProblem         = "%q is no line a diagram draws: participant <id>, participant <id> as <name>, <from>" + drawnArrow +
 		"<to>: <label>, " + captionKeyword + ": <words>, " + altKeyword + ": <words>, or a " + commentMark + " comment"
 	diagramArrowProblem        = "%q draws its message by another arrow than " + drawnArrow + ", the one arrow the site draws"
@@ -116,6 +119,11 @@ const (
 	diagramCharacterProblem    = "%q holds %q, which mermaid reads as a mark of its own, never as words"
 	diagramConfigProblem       = "%q is mermaid's configuration, which the site does not read"
 	participantWordsProblem    = "%q names a participant by an id of more than one word before as, which mermaid does not read: one word, then as and its name"
+	partTwiceProblem           = "%q is a part of the chart already"
+	undeclaredPartProblem      = "%q names %q, which no line declared before it: a part's line comes before the first edge naming it"
+	chainProblem               = "%q joins parts the chart does not join: it draws a chain, each part to the next in the order declared, a part to itself, and one return from the last part to the first"
+	joinedTwiceProblem         = "%q joins parts joined already: the chart draws one arrow between two parts"
+	chartIdleMarkProblem       = "%q marks nothing: " + oursDirective + " marks the part line after it, once"
 	uncitedProblem             = "%q is a footnote no reference cites"
 	unansweredProblem          = "%q cites no footnote"
 	noteFormProblem            = "%q is no one paragraph, which a note set beside the line it is cited on holds"

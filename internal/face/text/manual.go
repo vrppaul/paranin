@@ -330,7 +330,14 @@ func (writer manualWriter) block(block document.Block, indent int) []string {
 		if laid.Width > pageWidth-indent {
 			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
 		}
-		return append(diagramLines(indent, laid), paragraph(indent, 0, fieldWords(typed.Caption))...)
+		return append(markLines(indent, compose.DiagramMarks(laid)), paragraph(indent, 0, fieldWords(typed.Caption))...)
+	case document.Chart:
+		// A chart wider than the page even in a column stands in as a diagram does.
+		laid := compose.LayOutChart(typed, pageWidth-indent)
+		if laid.Width > pageWidth-indent {
+			return standIn(indent, typed.Alt, writer.site.Address(typed.Live, routes.FormatChosen), typed.Caption)
+		}
+		return append(markLines(indent, compose.ChartMarks(laid)), paragraph(indent, 0, fieldWords(typed.Caption))...)
 	case document.Facts:
 		return writer.pairs(indent, typed.List)
 	case document.Experience:
@@ -629,7 +636,7 @@ func (writer manualWriter) compare(indent int, compare document.Compare) []strin
 		if place > 0 {
 			lines = append(lines, "")
 		}
-		lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), diagramLines(indent, laid[place]))
+		lines = slices.Concat(lines, paragraph(indent, 0, fieldWords(variant.Title)), markLines(indent, compose.DiagramMarks(laid[place])))
 	}
 	return slices.Concat(lines, under)
 }
@@ -780,11 +787,11 @@ func codeLines(indent int, code string) []string {
 	return lines
 }
 
-// diagramLines writes a laid out drawing in its box marks, a line of plain text for each row, from an indent, as code
-// is: each cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
-func diagramLines(indent int, drawing compose.LaidDrawing) []string {
+// markLines writes a diagram's or a chart's box marks, a line of plain text for each row, from an indent, as code is:
+// each cell's glyph, a cell a wide glyph covers holding none, and no space at a line's end.
+func markLines(indent int, rows []compose.DiagramMarkRow) []string {
 	lines := []string{}
-	for _, row := range compose.DiagramMarks(drawing) {
+	for _, row := range rows {
 		var builder strings.Builder
 		for _, mark := range row {
 			builder.WriteString(mark.Glyph)

@@ -6,7 +6,7 @@ import (
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// DiagramMarkKind is what a cell of a diagram drawn in box marks shows, which each face colours its own way.
+// DiagramMarkKind is what a cell of a diagram or a chart drawn in box marks shows, which each face colours its own way.
 type DiagramMarkKind int
 
 const (
@@ -14,15 +14,15 @@ const (
 	_ DiagramMarkKind = iota
 	// MarkBlank is a cell nothing is drawn in
 	MarkBlank
-	// MarkBox is a mark of a participant's box
+	// MarkBox is a mark of a participant's or a part's box
 	MarkBox
 	// MarkLifeline is a mark of a lifeline running down from its box
 	MarkLifeline
-	// MarkArrow is a mark of a message's arrow, its head among them
+	// MarkArrow is a mark of a message's or an edge's arrow, its head among them
 	MarkArrow
-	// MarkName is a letter of a participant's name
+	// MarkName is a letter of a participant's or a part's name
 	MarkName
-	// MarkLabel is a letter of a message's label
+	// MarkLabel is a letter of a message's or an edge's label
 	MarkLabel
 )
 
@@ -51,7 +51,7 @@ const (
 )
 
 // A name shorter than its box's rows stands in them with half the rows it leaves above it and half below, whole rows,
-// the odd one below
+// the odd one below; in a chart's box, wider than its name, the same across, the odd cell after it
 const nameCentreHalves = 2
 
 // DiagramMarks is a drawing, a diagram's or a comparison's variant's, drawn in box marks on its layout, row by row, as

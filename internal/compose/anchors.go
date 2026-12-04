@@ -16,8 +16,11 @@ const (
 // The name of a heading whose title holds no letter or digit, which document.SlugOf makes none of
 const unnamedHeading = "heading"
 
-// The anchor a diagram with no caption asks for, whose caption's slug it asks for where it has one
-const diagramAnchor = "diagram"
+// The anchors a diagram and a chart with no caption ask for, each asking for its caption's slug where it has one
+const (
+	diagramAnchor = "diagram"
+	chartAnchor   = "chart"
+)
 
 // The anchors a card and a comparison with no caption ask for, and the name a quote's fold asks for
 const (

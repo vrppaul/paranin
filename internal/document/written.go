@@ -43,8 +43,8 @@ func writtenBlock(block Block) (Block, bool) {
 		}
 		typed.Sections = sections
 		return typed, true
-	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Diagram, Card, Compare, Side, Clip, ProjectList, Contents,
-		Posts:
+	case Paragraph, Table, CodeBlock, List, Quote, Pause, Figure, Widget, Diagram, Chart, Card, Compare, Side, Clip, ProjectList,
+		Contents, Posts:
 	}
 	return block, true
 }

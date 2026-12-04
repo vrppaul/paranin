@@ -1,13 +1,10 @@
 package content
 
 import (
-	"bytes"
 	"strings"
 	"unicode"
 
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/text"
 )
 
 // Diagram is a sequence diagram a post shows as a block of its own (docs/FOUNDATION.md §5.4, Layout of a post), read
@@ -70,39 +67,16 @@ func (node *DiagramNode) Dump(source []byte, level int) {
 	ast.DumpHelper(node, source, level, nil, nil)
 }
 
-// The language a diagram's fenced block names, and the line its body opens with, as mermaid writes them
-const (
-	diagramLanguage = "mermaid"
-	sequenceHeader  = "sequenceDiagram"
-)
+// The line a diagram's body opens with, as mermaid writes it
+const sequenceHeader = "sequenceDiagram"
 
-// How mermaid writes a diagram's lines: a comment, which mermaid and GitHub skip, and its configuration, which looks
-// like one; the alt text and the caption, each a keyword, then a colon and its words, where a brace would open
-// mermaid's form of many lines; a participant declared, with the name it is drawn by after the joint where it has one;
-// and a message, its two participants joined by the one arrow the site draws, its label after the colon
+// How mermaid writes a diagram's own lines: a participant declared, with the name it is drawn by after the joint where
+// it has one; and a message, its two participants joined by the one arrow the site draws, its label after the colon
 const (
-	commentMark        = "%%"
-	configMark         = "%%{"
-	altKeyword         = "accDescr"
-	captionKeyword     = "accTitle"
-	labelMark          = ":"
 	participantKeyword = "participant "
 	nameJoint          = " as "
 	drawnArrow         = "->>"
 )
-
-// The comments that mark the line after them: a message as new in this diagram, the owner's device for what it adds to
-// the one before; a participant as the post's author's own
-const (
-	newDirective  = "new"
-	oursDirective = "ours"
-	// noDirective is what a line no directive marks takes
-	noDirective = ""
-)
-
-// What mermaid reads as a mark of its own wherever a line holds it: a semicolon ends the line, a hash opens a comment
-// or a character's code
-const lineMarks = ";#"
 
 // What mermaid reads as a mark of its own inside a participant's id: an activation's plus, the brackets and slashes of
 // its other shapes, an arrow's head and the comma of a list
@@ -121,54 +95,21 @@ func otherArrowMarks() []string {
 // draws; idMarks holds the plus that starts one
 const deactivationMark = "-"
 
-// diagramReading reads each fenced block of a post's tree whose language is mermaid into a diagram's node as the post
-// is parsed, so nothing changes the tree after the load: never a block of code, whatever its body holds.
-type diagramReading struct{}
-
-// Transform implements parser.ASTTransformer: each diagram's fenced block, wherever it stands, becomes its node.
-func (diagramReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Context) {
-	written := Markdown{Source: reader.Source(), Tree: tree}
-	for _, fence := range fencesIn(written, tree, diagramLanguage) {
-		fence.Parent().ReplaceChild(fence.Parent(), fence, readDiagram(written.Source, fence))
-	}
-}
-
-// readDiagram reads a diagram's fenced block into its node at the block's place.
-func readDiagram(source []byte, fence *ast.FencedCodeBlock) *DiagramNode {
+// readDiagram reads a mermaid block's body into a diagram's node.
+func readDiagram(body []byte) *DiagramNode {
 	reading := newSequenceReading(mermaidBlock)
-	reading.read(fencedBody(source, fence.Lines()))
-	node := &DiagramNode{BaseBlock: ast.BaseBlock{}, Diagram: reading.diagram, faults: reading.faults}
-	node.SetPos(fence.Pos())
-	return node
-}
-
-// diagramLine is a line of a diagram's body that says something: its line counted from the block's fence, and its
-// words, trimmed of the indent mermaid lets a line take.
-type diagramLine struct {
-	offset int
-	words  string
-}
-
-// directiveMark is a directive waiting for the line it marks: the comment's line, and the directive it writes.
-type directiveMark struct {
-	line      diagramLine
-	directive string
+	reading.read(body)
+	return &DiagramNode{BaseBlock: ast.BaseBlock{}, Diagram: reading.diagram, faults: reading.faults}
 }
 
 // sequenceReading reads a diagram's body line by line, holding what it has read so far.
 type sequenceReading struct {
+	mermaidLines
 	diagram Diagram
 	// known are the ids of the participants declared so far, by a line or by a message
 	known map[string]bool
 	// kind is what the body is of, which sets the lines it takes
 	kind sequenceKind
-	// headed is whether the body has opened with sequenceDiagram
-	headed bool
-	// written are the keywords of the alt text and the caption written already, each of which a diagram writes once
-	written map[string]bool
-	// marks are the directives waiting for the line they mark
-	marks  []directiveMark
-	faults readingFaults
 }
 
 // emptyDrawing is a drawing that says nothing yet.
@@ -186,64 +127,33 @@ const (
 	comparisonVariant
 )
 
+// opening is how a body of the kind opens: with sequenceDiagram, where a mermaid block may open with a chart's header
+// too, which the faults of one that opens otherwise name.
+func (kind sequenceKind) opening() opening {
+	switch kind {
+	case mermaidBlock:
+		return opening{header: sequenceHeader, otherProblem: mermaidOpeningProblem, noLineProblem: mermaidEmptyProblem}
+	case comparisonVariant:
+	}
+	return opening{header: sequenceHeader, otherProblem: diagramSequenceProblem, noLineProblem: diagramEmptyProblem}
+}
+
 // newSequenceReading is a reading that has read nothing yet, which a diagram's body, a mermaid block's or a
 // comparison's variant's, is read by; a variant's body holds a drawing alone, its title and the comparison's alt text
 // standing for its caption and its alt text.
 func newSequenceReading(kind sequenceKind) *sequenceReading {
 	return &sequenceReading{
-		diagram: Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, kind: kind,
-		known: map[string]bool{}, headed: false, written: map[string]bool{}, marks: nil, faults: nil,
+		mermaidLines: newMermaidLines(kind.opening(), diagramIdleMarkProblem),
+		diagram:      Diagram{Alt: "", Caption: "", Drawing: emptyDrawing()}, kind: kind, known: map[string]bool{},
 	}
 }
 
-// read reads a diagram's body: a comment wherever it stands, mermaid's configuration refused; sequenceDiagram before
-// any other line, where a body that opens otherwise is read no further, being some other diagram; then each line by
-// its form. Every directive left waiting at the end marks nothing, and a diagram with no alt text is a fault at its
-// fence.
+// read reads a diagram's body line by line, and a diagram of a block that opened as one with no alt text is a fault at
+// its fence.
 func (reading *sequenceReading) read(body []byte) {
-	for _, line := range saidLines(body) {
-		switch {
-		case strings.HasPrefix(line.words, configMark):
-			reading.faults.add(line.offset, FaultUnknownDiagramLine, diagramConfigProblem, line.words)
-		case strings.HasPrefix(line.words, commentMark):
-			reading.readComment(line)
-		case !reading.headed && line.words != sequenceHeader:
-			reading.faults.add(line.offset, FaultNotASequence, diagramSequenceProblem, line.words)
-			return
-		case !reading.headed:
-			reading.takeMarks(noDirective)
-			reading.headed = true
-		default:
-			reading.readStatement(line)
-		}
-	}
-	reading.takeMarks(noDirective)
-	switch {
-	case !reading.headed:
-		reading.faults.add(fenceOffset, FaultNotASequence, diagramEmptyProblem)
-	case !reading.written[altKeyword] && reading.kind != comparisonVariant:
+	reading.readLines(body, reading.readStatement)
+	if reading.headed && !reading.written[altKeyword] && reading.kind != comparisonVariant {
 		reading.faults.add(fenceOffset, FaultNoAlt, diagramAltProblem)
-	}
-}
-
-// saidLines are the lines of a diagram's body that say something, each trimmed, a blank line left out.
-func saidLines(body []byte) []diagramLine {
-	lines := []diagramLine{}
-	offset := fenceOffset
-	for written := range bytes.Lines(body) {
-		offset++
-		if words := strings.TrimSpace(string(written)); words != "" {
-			lines = append(lines, diagramLine{offset: offset, words: words})
-		}
-	}
-	return lines
-}
-
-// readComment keeps a directive waiting for the line it marks; any other comment says nothing to the site.
-func (reading *sequenceReading) readComment(line diagramLine) {
-	directive := strings.TrimSpace(strings.TrimPrefix(line.words, commentMark))
-	if directive == newDirective || directive == oursDirective {
-		reading.marks = append(reading.marks, directiveMark{line: line, directive: directive})
 	}
 }
 
@@ -272,47 +182,6 @@ func (reading *sequenceReading) readStatement(line diagramLine) {
 	default:
 		reading.readMessage(line, reading.takeMarks(newDirective))
 	}
-}
-
-// refusesMarks is whether words of a line hold one of the marks mermaid reads as its own, and writes the fault of the
-// first where they do.
-func (reading *sequenceReading) refusesMarks(line diagramLine, words, marks string) bool {
-	at := strings.IndexAny(words, marks)
-	if at < 0 {
-		return false
-	}
-	reading.faults.add(line.offset, FaultMermaidCharacter, diagramCharacterProblem, line.words, words[at:at+1])
-	return true
-}
-
-// takeMarks takes the directives waiting for a line, and says whether one of them is the directive a line of its kind
-// takes; each other, a second of that directive among them, marks nothing, a fault at its own line.
-func (reading *sequenceReading) takeMarks(taken string) bool {
-	marked := false
-	for _, mark := range reading.marks {
-		if mark.directive == taken && !marked {
-			marked = true
-			continue
-		}
-		reading.faults.add(mark.line.offset, FaultIdleMark, diagramIdleMarkProblem, mark.line.words)
-	}
-	reading.marks = nil
-	return marked
-}
-
-// keywordLine is the words a line of the alt text or the caption writes after its keyword, held to a colon and one line
-// of words, written once.
-func (reading *sequenceReading) keywordLine(offset int, keyword, afterKeyword string) string {
-	words, isOneLine := strings.CutPrefix(strings.TrimSpace(afterKeyword), labelMark)
-	words = strings.TrimSpace(words)
-	switch {
-	case !isOneLine || words == "":
-		reading.faults.add(offset, FaultNotOneLine, diagramOneLineProblem, keyword)
-	case reading.written[keyword]:
-		reading.faults.add(offset, FaultNamedTwice, diagramWrittenTwiceProblem, keyword)
-	}
-	reading.written[keyword] = true
-	return words
 }
 
 // declare takes a participant into the diagram in its place across, by its id and the name it is drawn by, the id

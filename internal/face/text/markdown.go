@@ -59,6 +59,17 @@ const (
 	oursMark           = "%% ours"
 )
 
+// How a chart is written in mermaid's flowchart drawn left to right, in the same fence as a diagram, its caption, its
+// alt text and its parts ours marked as a diagram's: the line it opens with, a part's id then its name between
+// brackets, and an edge's arrow between its parts, its label between bars after the arrow where it has one
+const (
+	chartHeader = "flowchart LR"
+	nameOpens   = "["
+	nameCloses  = "]"
+	chartArrow  = "-->"
+	labelBar    = "|"
+)
+
 // A table with a header is written as GFM does: cells between bars, a rule under the header.
 const (
 	cellBar  = "|"
@@ -247,6 +258,8 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 		return appendChunk(chunks, writer.widget(typed))
 	case document.Diagram:
 		return appendChunk(chunks, codeBlock(mermaid(typed), diagramLanguage))
+	case document.Chart:
+		return appendChunk(chunks, codeBlock(flowchart(typed), diagramLanguage))
 	case document.Card:
 		return appendChunk(chunks, codeBlock(cardYAML(typed), cardLanguage))
 	case document.Compare:
@@ -617,15 +630,41 @@ func (writer markdownWriter) compare(chunks []string, compare document.Compare) 
 	return appendChunk(chunks, writer.table(compare.Table))
 }
 
-// mermaid writes a diagram as mermaid's sequenceDiagram: its caption, where it has one, and its alt text; each
-// participant declared in its place across, ours marked; then each message in order, new marked.
+// mermaid writes a diagram as mermaid's sequenceDiagram: its head; each participant declared in its place across, ours
+// marked; then each message in order, new marked.
 func mermaid(diagram document.Diagram) string {
-	lines := []string{sequenceHeader}
-	if diagram.Caption != "" {
-		lines = append(lines, captionKeyword+diagram.Caption)
-	}
-	lines = append(lines, altKeyword+diagram.Alt)
+	lines := mermaidHead(sequenceHeader, diagram.Caption, diagram.Alt)
 	return strings.Join(append(lines, drawingLines(diagram.Drawing)...), lineEnd)
+}
+
+// flowchart writes a chart as mermaid's flowchart drawn left to right: its head; each part declared in its place
+// along the chain, ours marked; then each edge in order, its label between bars where it has one.
+func flowchart(chart document.Chart) string {
+	lines := mermaidHead(chartHeader, chart.Caption, chart.Alt)
+	for _, part := range chart.Parts {
+		if part.Ours {
+			lines = append(lines, oursMark)
+		}
+		lines = append(lines, part.ID+nameOpens+part.Name+nameCloses)
+	}
+	for _, edge := range chart.Edges {
+		label := ""
+		if edge.Label != "" {
+			label = labelBar + edge.Label + labelBar
+		}
+		lines = append(lines, edge.From+space+chartArrow+label+space+edge.To)
+	}
+	return strings.Join(lines, lineEnd)
+}
+
+// mermaidHead is the lines a mermaid block opens with: the line that says its kind, its caption, where it has one, and
+// its alt text.
+func mermaidHead(header, caption, alt string) []string {
+	lines := []string{header}
+	if caption != "" {
+		lines = append(lines, captionKeyword+caption)
+	}
+	return append(lines, altKeyword+alt)
 }
 
 // drawingLines write a drawing's participants, each declared in its place across, ours marked, then each message in

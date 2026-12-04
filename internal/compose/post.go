@@ -216,6 +216,8 @@ func (reader bodyReader) block(node ast.Node) (document.Block, bool) {
 		return reader.widget(typed.Widget), true
 	case *content.DiagramNode:
 		return reader.diagram(typed.Diagram), true
+	case *content.ChartNode:
+		return reader.chart(typed.Chart), true
 	case *content.CardNode:
 		return reader.card(typed.Card), true
 	case *content.CompareNode:

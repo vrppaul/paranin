@@ -95,6 +95,9 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 		// a face that draws a diagram writes its names and labels, and one that draws none, a feed's or where it is too
 		// wide, its alt text in their place, so neither is every face's; its caption is
 		return textPhrase(phrases, typed.Caption)
+	case Chart:
+		// as a diagram's: its names and labels or its alt text, by the face, and its caption on every face
+		return textPhrase(phrases, typed.Caption)
 	case Facts:
 		return factPhrases(phrases, typed.List)
 	case Experience:

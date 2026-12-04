@@ -374,7 +374,8 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 		return layout.insetBy(indent).projectTiles(typed).standingIn(indent)
 	case document.Contents:
 		lines = layout.contents(typed, indent)
-	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Diagram, document.Card, document.Compare, document.Posts:
+	case document.List, document.Quote, document.Pause, document.Figure, document.Widget, document.Diagram, document.Chart, document.Card,
+		document.Compare, document.Posts:
 		// a post's and the blog's list's alone, which post.go and list.go lay out
 	}
 	return unlinked(lines)

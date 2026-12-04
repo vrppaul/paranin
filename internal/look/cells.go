@@ -25,7 +25,7 @@ const (
 	TabStop = 4
 	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram
 	DiagramBoxPadding = 1
-	// DiagramMargin is the air between a diagram's edge and its outermost box or label
+	// DiagramMargin is the air between a diagram's or a chart's edge and its outermost box, label or stroke
 	DiagramMargin = 1
 	// DiagramBoxAir is the air between two neighbouring boxes of a diagram
 	DiagramBoxAir = 2
@@ -35,4 +35,16 @@ const (
 	DiagramLabelAir = 2
 	// DiagramSelfRoom is how far past its label's start a message to itself loops out of its lifeline in a diagram, where its loop turns back
 	DiagramSelfRoom = 4
+	// ChartBoxPadding is the air either side of a part's name inside its box in a chart, within the box's edge
+	ChartBoxPadding = 1
+	// ChartLabelAir is the air between a label and the stroke it goes with in a chart, and after a loop's label before the next box
+	ChartLabelAir = 1
+	// ChartHeadRoom is the cells an arrow across takes past its label's end in a chart, a cell of air and its head
+	ChartHeadRoom = 2
+	// ChartPortInset is how far in from its box's left edge in a chart the first stroke leaves or enters the box's bottom, past its corner and a cell of its edge
+	ChartPortInset = 2
+	// ChartPortGap is how far apart two strokes leave or enter the bottom of one box in a chart, a loop's two legs, or the return's leg and a loop's
+	ChartPortGap = 4
+	// ChartLoopReach is how far a loop reaches out of its box's right side in a chart whose parts stand one under another, where it turns back
+	ChartLoopReach = 3
 )

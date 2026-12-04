@@ -510,20 +510,59 @@ templ (writer PageWriter) widget(shown document.Widget) {
 	</figure>
 }
 
-// diagram is a post's diagram (DESIGN.md, Article), named by its anchor for a link to reach it: an SVG on the cell
-// grid its layout for the column gives, which a screen reader hears as one picture by its alt text, scrolling inside
-// its ground where it is wider than its column even wrapped; its caption under it, where it has one.
-templ diagram(shown document.Diagram, drawing diagramDrawing) {
-	<figure id={ shown.Live.Name } class="diagram">
+// drawnFigure is a post's drawing, a diagram's or a chart's (DESIGN.md, Article), named by its anchor for a link to
+// reach it: an SVG of the size its layout for the column gives, holding what it draws, which a screen reader hears as
+// one picture by its alt text, scrolling inside its ground where it is wider than its column even wrapped; its caption
+// under it, where it has one.
+templ drawnFigure(live document.Anchor, alt, caption, width, height string) {
+	<figure id={ live.Name } class="diagram">
 		<div class="diagram-scroll">
-			<svg class="diagram-drawing" role="img" aria-label={ shown.Alt } width={ drawing.width } height={ drawing.height }>
-				@diagramStrokes(drawing)
+			<svg class="diagram-drawing" role="img" aria-label={ alt } width={ width } height={ height }>
+				{ children... }
 			</svg>
 		</div>
-		if shown.Caption != "" {
-			<figcaption>{ shown.Caption }</figcaption>
+		if caption != "" {
+			<figcaption>{ caption }</figcaption>
 		}
 	</figure>
+}
+
+// diagram is a post's diagram (DESIGN.md, Article), its strokes on the cell grid its layout gives.
+templ diagram(shown document.Diagram, drawing diagramDrawing) {
+	@drawnFigure(shown.Live, shown.Alt, shown.Caption, drawing.width, drawing.height) {
+		@diagramStrokes(drawing)
+	}
+}
+
+// chart is a post's chart (DESIGN.md, Article) on the cell grid its layout gives, drawn as a diagram is: its strokes
+// first, so a box's edge stands over where a stroke leaves it and a head reaches it, then the boxes and their names,
+// then the labels.
+templ chart(shown document.Chart, drawing chartDrawing) {
+	@drawnFigure(shown.Live, shown.Alt, shown.Caption, drawing.width, drawing.height) {
+		for _, edge := range drawing.edges {
+			for _, stroke := range edge.shaft {
+				@diagramLine(diagramArrowClass, stroke)
+			}
+			@diagramLine(diagramHeadClass, edge.head.upper)
+			@diagramLine(diagramHeadClass, edge.head.lower)
+		}
+		for _, box := range drawing.boxes {
+			<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ box.top } width={ box.width } height={ box.height }></rect>
+			@drawnWords(diagramNameClass, box.name)
+		}
+		for _, edge := range drawing.edges {
+			@drawnWords(diagramLabelClass, edge.label)
+		}
+	}
+}
+
+// drawnWords are lines of words of a drawing, of a class the stylesheet sets them by: a name or a label.
+templ drawnWords(class string, lines []drawnText) {
+	<text class={ class }>
+		for _, line := range lines {
+			<tspan x={ line.across } y={ line.down }>{ line.words }</tspan>
+		}
+	</text>
 }
 
 // diagramStrokes is what a diagram's SVG holds, a diagram's own and a comparison's variant's alike: its lifelines
@@ -535,19 +574,11 @@ templ diagramStrokes(drawing diagramDrawing) {
 	}
 	for _, box := range drawing.boxes {
 		<rect class={ "diagram-box", templ.KV("diagram-box-ours", box.ours) } x={ box.left } y={ diagramTop } width={ box.width } height={ drawing.boxHeight }></rect>
-		<text class="diagram-name">
-			for _, line := range box.name {
-				<tspan x={ line.across } y={ line.down }>{ line.words }</tspan>
-			}
-		</text>
+		@drawnWords(diagramNameClass, box.name)
 	}
 	for _, message := range drawing.messages {
 		<g class={ "diagram-message", templ.KV("diagram-new", message.isNew) }>
-			<text class="diagram-label">
-				for _, line := range message.label {
-					<tspan x={ line.across } y={ line.down }>{ line.words }</tspan>
-				}
-			</text>
+			@drawnWords(diagramLabelClass, message.label)
 			for _, stroke := range message.shaft {
 				@diagramLine(diagramArrowClass, stroke)
 			}

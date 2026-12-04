@@ -74,6 +74,8 @@ func (writer FeedWriter) block(block document.Block, depth int) templ.Component 
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Diagram:
 		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
+	case document.Chart:
+		return writer.feedStandIn(typed.Live, typed.Alt, typed.Caption)
 	case document.Card:
 		return writer.feedCard(typed)
 	case document.Compare:

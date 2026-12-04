@@ -573,6 +573,29 @@ func TestCodeIsSplitIntoItsKindsOfWord(test *testing.T) {
 			}},
 		},
 		{
+			name: "a session, the human's words a keyword, a tool call's name a function and its argument a string, a result a comment",
+			body: "```session\n❯ make a detailed analysis\n\n⏺ Fetch(https://data.example.com/markets?from=2006)\n  ⎿ 403 Forbidden: subscribe\n\n⏺ The data is paid: $12. Human, pay.\n```",
+			want: document.CodeBlock{Language: "session", Runs: []document.CodeRun{
+				{Kind: document.CodePunctuation, Text: "❯"},
+				{Kind: document.CodePlain, Text: " "},
+				{Kind: document.CodeKeyword, Text: "make a detailed analysis"},
+				{Kind: document.CodePlain, Text: "\n\n"},
+				{Kind: document.CodePunctuation, Text: "⏺"},
+				{Kind: document.CodePlain, Text: " "},
+				{Kind: document.CodeFunction, Text: "Fetch"},
+				{Kind: document.CodePunctuation, Text: "("},
+				{Kind: document.CodeString, Text: "https://data.example.com/markets?from=2006"},
+				{Kind: document.CodePunctuation, Text: ")"},
+				{Kind: document.CodePlain, Text: "\n  "},
+				{Kind: document.CodePunctuation, Text: "⎿"},
+				{Kind: document.CodePlain, Text: " "},
+				{Kind: document.CodeComment, Text: "403 Forbidden: subscribe"},
+				{Kind: document.CodePlain, Text: "\n\n"},
+				{Kind: document.CodePunctuation, Text: "⏺"},
+				{Kind: document.CodePlain, Text: " The data is paid: $12. Human, pay."},
+			}},
+		},
+		{
 			name: "a Rust constant",
 			body: "```Rust\nconst MAX: u32 = 2;\n```",
 			want: document.CodeBlock{Language: "Rust", Runs: []document.CodeRun{
@@ -662,6 +685,7 @@ func TestCodeRunsJoinToTheCodesTextWhole(test *testing.T) {
 		{language: "patch", code: "-é\n+é"},
 		{language: "http", code: "GET /é HTTP/1.1\nHost: é\n\né"},
 		{language: "log", code: "12:04 é\n├─ é → é"},
+		{language: "session", code: "❯ é $5\n\n⏺ Fetch(é)\n  ⎿ é\n\n⏺ é"},
 		{language: "svelte", code: `<script>let title = "é"</script>`},
 	}
 	languages := []string{}

@@ -191,6 +191,7 @@ func lexedLanguages() []lexedLanguage {
 		// the wire between an agent and a gateway, which a post about one shows
 		{names: []string{httpLanguage}, lexing: newHTTPLexing()},
 		{names: []string{logLanguage}, lexing: chromaLexing{lexer: logLexer()}},
+		{names: []string{sessionLanguage}, lexing: chromaLexing{lexer: sessionLexer()}},
 		// a widget's own language, which a post about one shows
 		chromaLanguage("Svelte", "svelte"),
 	}

@@ -78,7 +78,9 @@
 }
 
 /* a paragraph's number in the margin, faint, on its paragraph's first line, a link to it that turns the text's colour
- * under the pointer, underlined in the accent */
+ * under the pointer, underlined in the accent. Seen with the vim keys on, read off the switch's own box; without them
+ * only under the pointer, the keyboard or the address (DESIGN.md, Article). Unseen, its ink is transparent, not its
+ * visibility, so it stays a link the keyboard reaches and a screen reader hears */
 .article .paragraph-number {
   grid-column: number;
   justify-self: end;
@@ -87,11 +89,24 @@
   font-weight: var(--type-caption-weight);
   line-height: var(--type-reading-line);
   text-decoration: none;
+  transition: color var(--quick);
 }
 
 .article .paragraph-number:hover {
   color: var(--text);
   text-decoration: underline var(--accent) var(--underline-hover);
+}
+
+body:not(:has(.vim-keys-box:checked))
+  .article
+  .paragraph-number:not(:hover, :focus-visible, :has(+ p:hover), :has(+ p:target)) {
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .article .paragraph-number {
+    transition: none;
+  }
 }
 
 /* a citation of a note, its number raised after its word, and the note's number, in the label's blue, which numbers

@@ -28,7 +28,8 @@ each part with the tokens and the rules it draws by; `TODO.md` lists the parts s
   done, in the past: "Copied ssh paran.in".
 - An error says what to fix: "Write the whole address, as name@company.com." Never "Invalid input".
 - No small line over a heading, no numbered markers, no emoji, no "→" after a link. An article's paragraphs are
-  numbered, as places a reader links to, not as markers.
+  numbered, as places a reader links to, not as markers, and the numbers are seen only by a reader who goes by them
+  (Article).
 - Every fact comes from `content/profile.yaml`. A fact or a point that is only a gap still to fill (`[later]`) is left
   out of the web until the author fills it; a gap inside a sentence shows `faint`.
 - Dates are months, `MM/YYYY` (`08/2020`), with the machine's `YYYY-MM` in `<time datetime>`. A range joins two with an
@@ -361,8 +362,9 @@ in `muted`.
 `[ ] vim keys` at the foot line's end, before the ThemeSwitch: a checkbox as a terminal writes one, the brackets
 `muted`, the tick `x` bold in `text`, then its words; the whole label is the target. Under the pointer it turns `deep`
 as a window does; the keyboard's focus rings the label. Ticked, the keys of the CommandLine answer, on every page after
-too; unticked, a page has no keys of its own. The script shows it; without it, and on a phone, which has no keys, it
-is gone, and with it the keys, so none answers where the reader cannot untick them.
+too, and a post shows its paragraphs' numbers (Article); unticked, a page has no keys of its own. The script shows it;
+without it, and on a phone, which has no keys, it is gone, and with it the keys, so none answers where the reader
+cannot untick them.
 
 ### CommandLine
 
@@ -625,7 +627,10 @@ top has passed `reading_line`; none before the first has.
 A post's body, in the text's column.
 
 - Its words in `reading`; each paragraph numbered in the margin, `caption` in `faint`, the number a link to the
-  paragraph, under the pointer `text`, underlined in `accent`. Headings: `h2` in `heading` a row below the block
+  paragraph, under the pointer `text`, underlined in `accent`. The number is seen with the vim keys on. Without them
+  it keeps its column and is seen only while the pointer is on its paragraph or on it, the keyboard is on it, or the
+  address names its paragraph; it comes and goes in `quick`. On a phone, which has neither keys nor pointer, only the
+  keyboard or the address shows a number (owner, 2026-12-04). Headings: `h2` in `heading` a row below the block
   before it, `h3` in `strong` half a row below, since an article's blocks already stand a row apart. Code among the
   words stands at `code_in_words` of their size.
 - A source: its number raised after the word, `caption` in `label`, no link; beside the text, at the line that first

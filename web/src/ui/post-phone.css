@@ -8,6 +8,12 @@
       [text-end aside-end];
   }
 
+  /* a phone has no vim keys, though a tick kept from a wider screen may still stand in the hidden box, and no pointer,
+   * so a number is seen only on the paragraph the address names or under a keyboard */
+  .post .article .paragraph-number:not(:focus-visible, :has(+ p:target)) {
+    color: transparent;
+  }
+
   .post-head {
     row-gap: var(--row);
     padding-block: var(--row-2);

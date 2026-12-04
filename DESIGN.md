@@ -667,8 +667,9 @@ A post's body, in the text's column.
   head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
   new in this picture: its line and head in `accent`, its label in `accent_text`. The whole on `sunk`, `radius`, padded
   `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
-  picture's. A diagram stands across the text's and the sources' columns from the wide screen on, as wide as it is; on
-  a phone, and wherever it is still too wide even wrapped, it scrolls inside itself. A screen reader hears it once, by
+  picture's. A diagram stands across the text's and the sources' columns above a phone, as wide as it is, so the room
+  it is laid out for, the column at its full width, is there while the grid squeezes the column (owner, 2026-12-04);
+  on a phone, and wherever it is still too wide even wrapped, it scrolls inside itself. A screen reader hears it once, by
   its alt text (owner, 2026-12-03).
 - A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
   site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
@@ -687,7 +688,8 @@ A post's body, in the text's column.
   holds, a signature that fails, a domain that signs nothing, a payee seen before, a tick ticked, one button, a
   payment let go and a payment stopped.
 - A comparison: one panel, never a figure and a table apart (owner, 2026-12-03): on `sunk`, `radius`, padded `row_half`
-  and `cell_2` as a block of code, in `small`, across the text's and the sources' columns from the wide screen on. Two
+  and `cell_2` as a block of code, in `small`, across the text's and the sources' columns above a phone, as a diagram
+  (owner, 2026-12-04). Two
   columns with a `hairline` of `edge` between them the panel's whole length: the variants' titles `strong` on the
   first row, their diagrams drawn as a diagram's on the second, each laid out for half the room, the labels of the two
   wrapped together on one grid, then for each criterion its name across both columns, `caption` in `muted`, over a

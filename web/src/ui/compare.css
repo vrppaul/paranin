@@ -1,11 +1,11 @@
 /* a comparison (DESIGN.md, Article): one panel on the ground a shade below the page, padded and rounded as a block of
- * code, in the small text its drawings' ems are written in; from the wide screen on it takes the text's and the
- * sources' columns too, as a diagram does, since nothing stands beside it */
+ * code, in the small text its drawings' ems are written in; above a phone it takes the text's and the sources'
+ * columns too, as a diagram does, since nothing stands beside it */
 .compare {
   min-width: 0;
 }
 
-@media (width >= 80rem) {
+@media (width >= 53.75rem) {
   .post .article .compare {
     grid-column: text-start / aside-end;
   }

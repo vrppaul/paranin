@@ -1,6 +1,7 @@
 /* a diagram (DESIGN.md, Article): on the ground a shade below the page, padded and rounded as a block of code, as wide
- * as its drawing but never wider than its column, scrolling sideways inside it where the drawing is; from the wide screen on it may take
- * the sources' column too, since it cites no note and nothing stands beside it in its row */
+ * as its drawing but never wider than its room, scrolling sideways inside it where the drawing is; above a phone it
+ * takes the sources' column too, since it cites no note and nothing stands beside it in its row, which keeps it wider
+ * than the column its drawing is laid out for while the grid squeezes the column */
 .diagram {
   min-width: 0;
   max-width: 100%;
@@ -17,7 +18,7 @@
   scrollbar-width: thin;
 }
 
-@media (width >= 80rem) {
+@media (width >= 53.75rem) {
   .post .article .diagram {
     grid-column: text-start / aside-end;
   }

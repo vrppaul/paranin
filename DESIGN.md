@@ -241,8 +241,10 @@ other size: a control that seems to need one is the wrong control.
   before a tag (`faint`), `↑` before the way to a newer version (`accent`), `▾` after a pick that opens a window
   (`faint`), `▌` before the Outline's heading read (`accent`), `●` before `live` (`passed`) and `*   *   *` for a
   pause (`faint`).
-- Two drawn marks, SVGs in `currentColor`, `box` square, one stroke of 1.5 of its 16 units: the theme button's
-  half-filled circle and the dialog's close cross. The first screen's corner crosses are drawn the same way, a `cross`
+- Three drawn marks, `box` square, one stroke of 1.5 of its 16 units: two inline SVGs in `currentColor`, the theme
+  button's half-filled circle and the dialog's close cross; and the hook before a continued row of code, drawn in the
+  middle half of its box, a file the code's stylesheet lays as a mask in `edge`, since a pseudo-element holds no inline
+  SVG (owner, 2026-12-04). The first screen's corner crosses are drawn the same way, a `cross`
   square with two hairlines across it, the TUI's + on the page. A mark that needs drawing is drawn as these are, never
   taken from a set.
 
@@ -459,9 +461,10 @@ than scroll. Whatever scrolls inside itself, a table, shows a thin scrollbar.
 
 In a line, Code on a `sunk` ground; on lines of its own, a block padded `row_half` and `cell_2`, `radius`. A line
 wider than the block goes on under itself, never scrolling and never cut: it breaks between its words, a word alone
-wider than the row breaks inside itself, and each row after its first stands a tab stop in, not the Command's two
-cells, so a tab on any row keeps the editor's stops (owner, 2026-12-04). A tab's stops are `tab_stop` apart, as an
-editor sets them, not the browser's eight cells; the manual writes a tab as the spaces to the same stops.
+wider than the row breaks inside itself, and each row after its first stands two tab stops in, a whole number of them
+so a tab on any row keeps the editor's stops, and opens with a small hook in `edge` in its first two cells, drawn as
+the page's marks are, as the TUI's `↪ ` opens a continued row (owner, 2026-12-04). A tab's stops are `tab_stop`
+apart, as an editor sets them, not the browser's eight cells; the manual writes a tab as the spaces to the same stops.
 
 ### Contents and PageHead
 

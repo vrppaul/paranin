@@ -3,16 +3,34 @@
   tab-size: var(--tab-stop);
 }
 
-/* a line goes on under itself where it is wider than the block, each row after its first a tab stop in. The browser
- * counts a tab's stops from the block's edge, not from the row's start, so the command's two cells would put every
- * tab of a first row two cells off; a whole stop keeps them. Its line end stays a character of the text but draws no
- * row, and a word wider than the block breaks inside itself rather than scroll */
+/* a line goes on under itself where it is wider than the block, each row after its first two tab stops in. The browser
+ * counts a tab's stops from the block's edge, not from the row's start, so a first row keeps a tab's stops only where
+ * the indent is a whole number of them. Its line end stays a character of the text but draws no row, and a word wider
+ * than the block breaks inside itself rather than scroll */
 .code-line {
+  position: relative;
   display: block;
-  padding-left: var(--tab-stop);
-  text-indent: calc(-1 * var(--tab-stop));
+  padding-left: calc(2 * var(--tab-stop));
+  text-indent: calc(-2 * var(--tab-stop));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* the mark of a continued row, as the TUI's ↪ : a small hook in the edge's colour, quieter than a control's mark, in
+ * the row's first two cells, one to each row after the first. The box starts a row down and runs to the line's foot,
+ * so a line of one row has none, and the mask repeats one row's height down it; the file's own colour is ignored, the
+ * mask takes its alpha alone */
+.code-line::before {
+  content: "";
+  position: absolute;
+  top: var(--type-small-line);
+  bottom: 0;
+  left: 0;
+  width: var(--cell-2);
+  background-color: var(--edge);
+  mask-image: url("./marks/continued.svg");
+  mask-repeat: repeat-y;
+  mask-size: var(--cell-2) var(--type-small-line);
 }
 
 /* each kind of word in code in its own colour (DESIGN.md, Article); a comment muted, words a reader reads, at the

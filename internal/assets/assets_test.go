@@ -31,6 +31,7 @@ const (
 	styleType  = "text/css; charset=utf-8"
 	scriptType = "text/javascript; charset=utf-8"
 	fontType   = "font/woff2"
+	markType   = "image/svg+xml"
 )
 
 // Every file the manifest names, a chunk's script, the stylesheets it imports and a file a stylesheet loads, as the
@@ -48,6 +49,7 @@ func TestABuildServesEveryFileItsManifestNames(test *testing.T) {
 		"/assets/shared-fixture.css":      {ContentType: styleType, Body: []byte("p{margin:0}\n")},
 		"/assets/base-fixture.css":        {ContentType: styleType, Body: []byte("h1{margin:0}\n")},
 		"/assets/font-fixture.woff2":      {ContentType: fontType, Body: []byte("wOF2\n")},
+		"/assets/mark-fixture.svg":        {ContentType: markType, Body: []byte("<svg/>\n")},
 	}
 	if got := maps.Collect(build.Files()); !maps.EqualFunc(got, want, sameFile) {
 		test.Errorf("Files() = %q, want %q", got, want)

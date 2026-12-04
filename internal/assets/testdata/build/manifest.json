@@ -7,7 +7,11 @@
     "imports": ["_shared-fixture.js", "_base-fixture.js"],
     "dynamicImports": ["src/widgets/ReadingPace.svelte"],
     "css": ["assets/site-fixture.css"],
-    "assets": ["assets/font-fixture.woff2"]
+    "assets": ["assets/font-fixture.woff2", "assets/mark-fixture.svg"]
+  },
+  "src/ui/marks/mark.svg": {
+    "file": "assets/mark-fixture.svg",
+    "src": "src/ui/marks/mark.svg"
   },
   "../design/fonts/font-fixture.woff2": {
     "file": "assets/font-fixture.woff2",

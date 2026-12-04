@@ -298,7 +298,8 @@ func (reader bodyReader) spans(parent ast.Node) []document.Span {
 }
 
 // appendSpan adds the span an inline node is, of each inline kind content.PostKinds names: text as a reader reads
-// it, code, emphasis or strong text, a link and its target, and a citation of a footnote as the note itself.
+// it, code, emphasis or strong text, a term as a highlight, a link and its target, and a citation of a footnote as the
+// note itself.
 func (reader bodyReader) appendSpan(spans []document.Span, node ast.Node) []document.Span {
 	switch typed := node.(type) {
 	case *ast.Text:
@@ -310,6 +311,8 @@ func (reader bodyReader) appendSpan(spans []document.Span, node ast.Node) []docu
 			return append(spans, document.Strong{Spans: reader.spans(typed)})
 		}
 		return append(spans, document.Emphasis{Spans: reader.spans(typed)})
+	case *content.TermNode:
+		return append(spans, document.Highlight{Spans: reader.spans(typed)})
 	case *ast.Link:
 		return append(spans, document.Link{Target: reader.linkTarget(typed), Spans: reader.spans(typed)})
 	case *ast.AutoLink:

@@ -227,6 +227,12 @@ blockquote:has(.quote-fold[open]) .quote-shown {
   display: none;
 }
 
+/* a highlight in a post's text is a term where the post defines it (DESIGN.md, Article), bold as a word made strong;
+ * the part a folded quote showed, marked in the open quote, is no term and keeps the text's weight */
+.post .article mark:not(.quote-whole p > mark) {
+  font-weight: var(--type-strong-weight);
+}
+
 /* an item that opens with a block, a picture, code, a quote, a table or a list, stands the block on its mark's line,
  * as wide as the item, its top at the line's, so the mark stays in the line a point is copied with and hangs beside
  * the block's top; the space above it the item's own */

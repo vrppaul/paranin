@@ -53,6 +53,14 @@ func TestAPostsBodyBecomesItsBlocks(test *testing.T) {
 			)},
 		},
 		{
+			name: "a term where the post defines it",
+			body: "Call it a ==gateway==, or `a == b`.",
+			want: []document.Block{paragraphOf(
+				document.Text{Text: "Call it a "}, document.Highlight{Spans: textSpans("gateway")}, document.Text{Text: ", or "},
+				document.Code{Text: "a == b"}, document.Text{Text: "."},
+			)},
+		},
+		{
 			name: "code fenced with words after its language",
 			body: "```go title=\"main.go\"\nmain()\n```",
 			want: []document.Block{document.CodeBlock{Language: "go", Runs: []document.CodeRun{
@@ -786,6 +794,7 @@ func TestEveryKindAPostHoldsReachesItsDocument(test *testing.T) {
 		{kind: ast.KindLinkReferenceDefinition, body: "[defined][x]\n\n[x]: https://other.test", pictures: nil, phrase: "defined"},
 		{kind: ast.KindCodeSpan, body: "A `span`.", pictures: nil, phrase: "span"},
 		{kind: ast.KindEmphasis, body: "*stressed*", pictures: nil, phrase: "stressed"},
+		{kind: content.KindTerm, body: "A ==gateway==.", pictures: nil, phrase: "gateway"},
 		{kind: ast.KindLink, body: "[linked](https://other.test)", pictures: nil, phrase: "linked"},
 		{kind: ast.KindAutoLink, body: "<https://other.test>", pictures: nil, phrase: "https://other.test"},
 		{

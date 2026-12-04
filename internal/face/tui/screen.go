@@ -142,7 +142,7 @@ func openingScreen(width, height int) screen {
 func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
 	return layout{
 		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: given.today,
-		unfolded: given.unfolded[page],
+		unfolded: given.unfolded[page], highlightsAreTerms: false,
 	}
 }
 

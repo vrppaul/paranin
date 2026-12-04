@@ -1,0 +1,4 @@
+# Names another library spells as typos would not, which code here must call as they are written
+[default.extend-identifiers]
+# goldmark's text.Reader names the character before the place it reads so
+PrecendingCharacter = "PrecendingCharacter"

@@ -215,7 +215,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	reader := wordReader{site: layout.site, highlightsAreTerms: layout.highlightsAreTerms, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -234,11 +234,13 @@ func wordOf(text string, shown kind) word {
 	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
-// wordReader gathers words from spans read one by one: a word goes on until a space ends it.
+// wordReader gathers words from spans read one by one: a word goes on until a space ends it; a highlight's words
+// strong as well where its highlights are terms, as the layout it reads for says.
 type wordReader struct {
-	site    routes.Site
-	words   []word
-	current word
+	site               routes.Site
+	highlightsAreTerms bool
+	words              []word
+	current            word
 }
 
 // read takes spans in the form a run gives them, each kind of span changing a copy of it as the span stands for.
@@ -258,9 +260,7 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 		case document.Parts:
 			reader.parts(typed, form)
 		case document.Highlight:
-			highlighted := form
-			highlighted.highlighted = true
-			reader.read(typed.Spans, highlighted)
+			reader.read(typed.Spans, reader.highlighted(form))
 		case document.Link:
 			linked := form
 			linked.address = reader.site.Address(typed.Target, routes.FormatChosen)
@@ -298,6 +298,16 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			reader.end()
 		}
 	}
+}
+
+// highlighted is the form a highlight's words take: highlighted, and strong as well where the reader's highlights are
+// terms a post defines (DESIGN.md, Article).
+func (reader *wordReader) highlighted(form run) run {
+	form.highlighted = true
+	if reader.highlightsAreTerms {
+		form.kind = kindStrong
+	}
+	return form
 }
 
 // statusMark is the mark the author's status opens with, and its kind: a dot while he is open to offers, a ring while
@@ -346,7 +356,7 @@ func (reader *wordReader) keep(text string, form run) {
 func (reader *wordReader) parts(parts document.Parts, form run) {
 	groups := make([][]word, 0, len(parts.List))
 	for _, part := range parts.List {
-		inside := wordReader{site: reader.site, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+		inside := wordReader{site: reader.site, highlightsAreTerms: reader.highlightsAreTerms, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 		inside.read(part, form)
 		groups = append(groups, inside.done())
 	}

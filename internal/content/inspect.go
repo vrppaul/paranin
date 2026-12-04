@@ -127,6 +127,7 @@ const (
 	chartIdleMarkProblem       = "%q marks nothing: " + oursDirective + " marks the part line after it, once"
 	uncitedProblem             = "%q is a footnote no reference cites"
 	unansweredProblem          = "%q cites no footnote"
+	unpairedTermMarkProblem    = "%q opens or closes no term: a term is written ==its words==, no space inside the marks; == meant as text is written \\== or as code"
 	noteFormProblem            = "%q is no one paragraph, which a note set beside the line it is cited on holds"
 	noteCitingProblem          = "cites a footnote from inside a footnote, whose words stand beside the line alone"
 	noteHeadingProblem         = "cites a footnote from a heading, which names a part and is no line a source stands beside"

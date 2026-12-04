@@ -29,13 +29,17 @@ const (
 	// a footnote's definition is tried after every other block but a paragraph, its reference before a link
 	footnoteBlockPriority  = 999
 	footnoteInlinePriority = 101
+	// a term's mark takes the priority goldmark's strikethrough does; no other inline parser opens at =, so the order
+	// among them never meets it
+	termInlinePriority = 500
 	// a block of a fenced language and a quote's fold are read after the tables, which a comparison takes in
 	fencedBlockTreePriority = 100
 )
 
 // postFormat is how goldmark reads a post: CommonMark and, of GFM, its tables and footnotes alone, each widget's fenced
 // block read into a widget's node, each mermaid block into a diagram's and each card block into a card's,
-// each compare block into a comparison's and each ellipsis a quote holds alone into its fold.
+// each compare block into a comparison's, each ellipsis a quote holds alone into its fold, and each term between its
+// two marks into a term's.
 //
 // goldmark's root package would add the extensions itself, but it renders too, which no part under the faces does,
 // so the parser is put together from the parts the extensions' own Extend methods add. One is left out: the
@@ -48,6 +52,7 @@ func postFormat() []parser.Option {
 		parser.WithBlockParsers(util.Prioritized(extension.NewFootnoteBlockParser(), footnoteBlockPriority)),
 		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
 		parser.WithInlineParsers(util.Prioritized(extension.NewFootnoteParser(), footnoteInlinePriority)),
+		parser.WithInlineParsers(util.Prioritized(termReading{}, termInlinePriority)),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
 		parser.WithParagraphTransformers(util.Prioritized(extension.NewTableParagraphTransformer(), tableParagraphPriority)),
 		parser.WithASTTransformers(util.Prioritized(extension.NewTableASTTransformer(), tableTreePriority)),
@@ -67,7 +72,7 @@ func PostKinds() []ast.NodeKind {
 		ast.KindDocument, ast.KindParagraph, ast.KindTextBlock, ast.KindHeading, ast.KindFencedCodeBlock,
 		ast.KindCodeBlock, ast.KindBlockquote, ast.KindThematicBreak, ast.KindList, ast.KindListItem,
 		ast.KindLinkReferenceDefinition,
-		ast.KindText, ast.KindCodeSpan, ast.KindEmphasis, ast.KindLink, ast.KindAutoLink, ast.KindImage,
+		ast.KindText, ast.KindCodeSpan, ast.KindEmphasis, KindTerm, ast.KindLink, ast.KindAutoLink, ast.KindImage,
 		extensionast.KindTable, extensionast.KindTableHeader, extensionast.KindTableRow, extensionast.KindTableCell,
 		extensionast.KindFootnoteList, extensionast.KindFootnote, extensionast.KindFootnoteLink,
 		KindWidget, KindDiagram, KindChart, KindCard, KindCompare, KindFold,

@@ -67,6 +67,7 @@ const (
 	FaultTranslatedIntoEnglish FaultKind = "translated-into-english" // a series translated into its own language
 	FaultNoFrontMatter         FaultKind = "no-front-matter"         // a post that opens with no front matter
 	FaultUnclosedFrontMatter   FaultKind = "unclosed-front-matter"   // a post's front matter no line closes
+	FaultUnpairedTermMark      FaultKind = "unpaired-term-mark"      // a term's mark that pairs with no other
 	FaultRawHTML               FaultKind = "raw-html"                // raw HTML in a post
 	FaultTitleLevel            FaultKind = "title-level"             // a heading of the title's level
 	FaultSkippedLevel          FaultKind = "skipped-level"           // a heading that skips a level

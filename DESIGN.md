@@ -637,7 +637,8 @@ A post's body, in the text's column.
   address names its paragraph; it comes and goes in `quick`. On a phone, which has neither keys nor pointer, only the
   keyboard or the address shows a number (owner, 2026-12-04). Headings: `h2` in `heading` a row below the block
   before it, `h3` in `strong` half a row below, since an article's blocks already stand a row apart. Code among the
-  words stands at `code_in_words` of their size.
+  words stands at `code_in_words` of their size. A term where the post defines it is written as a Highlight and
+  drawn in bold (owner, 2026-12-04).
 - A source: its number raised after the word, `caption` in `label`, no link; beside the text, at the line that first
   cites it, under a `quiet` hairline, its number in `label` and its words `source` in `muted`. On a phone none stands
   beside the text: the sources stand at its end, each once, under a `quiet` hairline, `small`.
@@ -1016,6 +1017,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   `faint`, as Neovim's showbreak marks it. A command is a box in a `muted` hairline with its label in the top edge,
   `❯` in `prompt` before the command, as the page's Command; y copies it once a search has found it, as it copies any
   value.
+- A term where the post defines it is written as a Highlight and drawn in bold, as the page draws it (owner,
+  2026-12-04).
 - The blog is a session of its own. The footer opens with `[paran.in] [blog]`, the one shown in `host`, then its
   windows: on the blog `1:posts` and the post read, `2:own-way-to-pay*`. `:e blog` and `ssh blog@paran.in` open the
   list; `:e blog/12` and `ssh blog/12@paran.in` the post, the list in the first window; h and l go between the two;

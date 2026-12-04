@@ -264,7 +264,8 @@ func TestASeriesLoadsInEachLanguageWithItsPartsInOrder(test *testing.T) {
 	}
 }
 
-// A post is CommonMark with GFM's tables and footnotes, and nothing else of GFM: the rest reads as CommonMark does.
+// A post is CommonMark with GFM's tables and footnotes, and nothing else of GFM: the rest reads as CommonMark does. A
+// term between two == reads as one, and == inside code as code.
 func TestAPostsBodyReadsAsCommonMarkWithTablesAndFootnotes(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -279,6 +280,9 @@ func TestAPostsBodyReadsAsCommonMarkWithTablesAndFootnotes(test *testing.T) {
 		{name: "a strikethrough, as text", body: "~~Its~~ text.", kind: extensionast.KindStrikethrough, present: false},
 		{name: "a task, as an item", body: "- [ ] a task", kind: extensionast.KindTaskCheckBox, present: false},
 		{name: "dashes and quotes, as written", body: `Its -- "text".`, kind: ast.KindString, present: false},
+		{name: "a term", body: "Call it a ==gateway==.", kind: KindTerm, present: true},
+		{name: "a term in Cyrillic", body: "Назовём её ==шлюзом==.", kind: KindTerm, present: true},
+		{name: "a term's marks in a code span, as code", body: "Its `a ==b== c` text.", kind: KindTerm, present: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -295,9 +299,9 @@ func TestAPostsBodyReadsAsCommonMarkWithTablesAndFootnotes(test *testing.T) {
 	}
 }
 
-// The format lets a post through that holds a tab inside code, which gofmt writes, a reference to a footnote written
-// as code or escaped, front matter whose fences end as a file written on Windows ends its lines, and a pause inside a
-// part, in each of the marks CommonMark breaks a theme with.
+// The format lets a post through that holds a tab inside code, which gofmt writes, a reference to a footnote or a
+// term's mark written as code or escaped, front matter whose fences end as a file written on Windows ends its lines,
+// and a pause inside a part, in each of the marks CommonMark breaks a theme with.
 func TestAPostTheFormatAllowsLoads(test *testing.T) {
 	cases := []struct {
 		name        string
@@ -309,6 +313,9 @@ func TestAPostTheFormatAllowsLoads(test *testing.T) {
 		{name: "a tab in a code span", original: "Its text.", replacement: "Its `a\tb` text."},
 		{name: "a reference written as code", original: "Its text.", replacement: "Its `[^note]` text."},
 		{name: "a reference escaped", original: "Its text.", replacement: `Its \[^note] text.`},
+		{name: "a term's mark written as code", original: "Its text.", replacement: "Its `a == b` text."},
+		{name: "a term's mark escaped", original: "Its text.", replacement: `Its a \== b text.`},
+		{name: "a term inside strong text", original: "Its text.", replacement: "Its **==text==**."},
 		{name: "an opening fence with a carriage return", original: "---\nid: 3", replacement: "---\r\nid: 3"},
 		{name: "a closing fence with a carriage return", original: "---\nA paragraph.", replacement: "---\r\nA paragraph."},
 		{name: "a link to a mailbox", original: "Its text.", replacement: "Its [mail](mailto:mira@example.test)."},
@@ -483,6 +490,7 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a footnote no reference cites", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.\n\n[^note]: A note.", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultUncited}},
 		{name: "a reference to no footnote", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text[^note].", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnanswered}},
 		{name: "a reference to no footnote on a later line", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text,\nand [^note].", want: placedFault{file: samplePostFile, field: "", line: 13, kind: FaultUnanswered}},
+		{name: "a reference to no footnote after an escaped backslash", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: `Its text\\[^note].`, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnanswered}},
 		{name: "a table's row of more cells than its header", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "| A |\n| --- |\n| 1 | 2 |", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultExtraCells}},
 		{name: "a footnote of two paragraphs", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n[^note]: A note.\n\n    More of it.", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultNotOneParagraph}},
 		{name: "a footnote of a list", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n[^note]: - a point", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultNotOneParagraph}},
@@ -496,6 +504,11 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a pause at the body's end", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.\n\n***", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
 		{name: "a pause before the notes alone", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text.[^note]\n\n***\n\n[^note]: A note.", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
 		{name: "a pause before a link's definition alone", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text][x].\n\n***\n\n[x]: https://other.test", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisplacedBlock}},
+		{name: "a term's mark no other closes", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its ==text.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnpairedTermMark}},
+		{name: "a term's mark no other closes, on a later line", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text,\nand ==more.", want: placedFault{file: samplePostFile, field: "", line: 13, kind: FaultUnpairedTermMark}},
+		{name: "a term's closing mark after a space", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its ==text ==.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnpairedTermMark}},
+		{name: "a term's marks of three", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its ===text===.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnpairedTermMark}},
+		{name: "a term's mark after an escaped backslash", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: `Its \\==text.`, want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultUnpairedTermMark}},
 		{name: "a hard line break by a backslash", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text,\\\nand more.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultHardBreak}},
 		{name: "a hard line break by two spaces", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its text,  \nand more.", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultHardBreak}},
 		{name: "a link by a path from its page", sample: samplePost, file: samplePostFile, original: "Its text.", replacement: "Its [text](p/tidy-tool).", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNotAnAddress}},

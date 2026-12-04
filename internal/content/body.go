@@ -20,13 +20,32 @@ const (
 	deepestLevel = 6
 )
 
-// How a reference to a footnote is written, after no backslash, which would escape it; where goldmark finds no
-// definition for one it leaves it as text. Of a match's indices the second pair is the reference's
+// The marks goldmark leaves as plain text when they mark nothing: a reference to a footnote that no definition
+// answers, and a term's == that pairs with no other. A pattern finds a mark only after an even number of backslashes,
+// none included, since an odd number escapes it. The second pair of a match's indices is the mark's own
 const (
-	referencePattern = `(?:^|[^\\])(\[\^[^\]]+\])`
-	referenceStart   = 2
-	referenceEnd     = 3
+	referencePattern = `(?:^|[^\\])(?:\\\\)*(\[\^[^\]]+\])`
+	termMarkPattern  = `(?:^|[^\\])(?:\\\\)*(==)`
+	strayMarkStart   = 2
+	strayMarkEnd     = 3
 )
+
+// strayMark is a kind of mark goldmark left as plain text: the pattern that finds it in a run of text, and the fault
+// it is.
+type strayMark struct {
+	pattern *regexp.Regexp
+	kind    FaultKind
+	problem string
+}
+
+// strayMarks are the marks the check refuses in a run of text: a reference that cites no footnote, and a term's mark
+// that opens or closes no term.
+func strayMarks() []strayMark {
+	return []strayMark{
+		{pattern: regexp.MustCompile(referencePattern), kind: FaultUnanswered, problem: unansweredProblem},
+		{pattern: regexp.MustCompile(termMarkPattern), kind: FaultUnpairedTermMark, problem: unpairedTermMarkProblem},
+	}
+}
 
 // What may stand on a table row's line after its last cell: the spaces and the bar that close the row
 const rowEdges = " |"
@@ -57,7 +76,7 @@ type bodyInspection struct {
 	writtenBody
 	inspection   *inspection
 	headingLevel int
-	reference    *regexp.Regexp
+	strayMarks   []strayMark
 	code         []text.Segment
 	shown        shownBlocks
 	links        map[*ast.Link]WrittenLink
@@ -87,16 +106,17 @@ func (shown *shownBlocks) add(more shownBlocks) {
 // inspectBody finds in a post's body what the format refuses: a node of a kind no post holds (PostKinds), raw HTML
 // among them, a heading of the title's level or one that skips a level, a pause between no two of the post's own
 // blocks, a table's row of more cells than its header, a footnote no reference cites, one that is no one paragraph or
-// cites another, a reference to no footnote and one in a heading; what no face draws, a line broken hard, a link's
-// title and a picture that is no paragraph of its own; a link to neither the web, nor a path from the site's root, nor
-// a mailbox, and one to the site's own address; a picture with no alt text, or none of the post's folder; a widget, a
-// diagram, a card or a comparison that is no block of the post's own, or that its reading found faults in, a
-// comparison with no table of its variants after it among them; a fold that is the first or the last block of its
-// quote, or a second in it; and characters no value may hold, written or referenced. It hands back the pictures and
-// widgets the body shows and its links inside the site, which only the whole site can hold to a page.
+// cites another, a reference to no footnote and one in a heading; a term's mark that pairs with no other; what no face
+// draws, a line broken hard, a link's title and a picture that is no paragraph of its own; a link to neither the web,
+// nor a path from the site's root, nor a mailbox, and one to the site's own address; a picture with no alt text, or
+// none of the post's folder; a widget, a diagram, a card or a comparison that is no block of the post's own, or that
+// its reading found faults in, a comparison with no table of its variants after it among them; a fold that is the
+// first or the last block of its quote, or a second in it; and characters no value may hold, written or referenced. It
+// hands back the pictures and widgets the body shows and its links inside the site, which only the whole site can hold
+// to a page.
 func inspectBody(inspection *inspection, written writtenBody) (shownBlocks, map[*ast.Link]WrittenLink) {
 	checked := &bodyInspection{
-		writtenBody: written, inspection: inspection, headingLevel: titleLevel, reference: regexp.MustCompile(referencePattern),
+		writtenBody: written, inspection: inspection, headingLevel: titleLevel, strayMarks: strayMarks(),
 		code: nil, shown: noBlocksShown(), links: map[*ast.Link]WrittenLink{},
 	}
 	// visit returns no error, so the walk ends with none
@@ -113,10 +133,10 @@ func (checked *bodyInspection) visit(node ast.Node, entering bool) (ast.WalkStat
 		checked.refuseKind(node)
 		return ast.WalkSkipChildren, nil
 	}
-	// a node whose children the walk passes over holds code, where a reference stands as written
+	// the walk skips the children of a node that holds code, where a mark is plain text and no fault
 	status := checked.inspectNode(node)
 	if status == ast.WalkContinue {
-		checked.inspectReferences(node)
+		checked.inspectStrayMarks(node)
 	}
 	return status, nil
 }
@@ -352,9 +372,9 @@ func (checked *bodyInspection) addCodeSpan(span *ast.CodeSpan) {
 	}
 }
 
-// inspectReferences finds, in each run of a node's children that are text, a reference to a footnote that no
-// definition answers.
-func (checked *bodyInspection) inspectReferences(parent ast.Node) {
+// inspectStrayMarks finds, in each run of a node's children that are text, a mark goldmark left there as plain text: a
+// reference to a footnote that no definition answers, or a term's mark that pairs with no other.
+func (checked *bodyInspection) inspectStrayMarks(parent ast.Node) {
 	run := []*ast.Text{}
 	for child := parent.FirstChild(); child != nil; child = child.NextSibling() {
 		if written, isText := child.(*ast.Text); isText {
@@ -367,8 +387,9 @@ func (checked *bodyInspection) inspectReferences(parent ast.Node) {
 	checked.inspectRun(run)
 }
 
-// inspectRun finds a reference no definition answers in a run of text, read whole, since goldmark parts a run where
-// it tried a link, at the reference's bracket among others. The fault stands at the line of the text it starts in.
+// inspectRun finds each stray mark in a run of text. It reads the run whole, since goldmark splits the text wherever
+// it tried to read a mark: at a reference's bracket, at a term's ==, and elsewhere. The fault stands at the line of the
+// text node the mark starts in.
 func (checked *bodyInspection) inspectRun(run []*ast.Text) {
 	joined := []byte{}
 	starts := make([]int, 0, len(run))
@@ -376,9 +397,11 @@ func (checked *bodyInspection) inspectRun(run []*ast.Text) {
 		starts = append(starts, len(joined))
 		joined = append(joined, written.Segment.Value(checked.body.Source)...)
 	}
-	for _, match := range checked.reference.FindAllSubmatchIndex(joined, -1) {
-		after, _ := slices.BinarySearch(starts, match[referenceStart]+1)
-		checked.inspection.addAtLine(checked.lineOf(run[after-1]), FaultUnanswered, unansweredProblem, joined[match[referenceStart]:match[referenceEnd]])
+	for _, mark := range checked.strayMarks {
+		for _, match := range mark.pattern.FindAllSubmatchIndex(joined, -1) {
+			after, _ := slices.BinarySearch(starts, match[strayMarkStart]+1)
+			checked.inspection.addAtLine(checked.lineOf(run[after-1]), mark.kind, mark.problem, joined[match[strayMarkStart]:match[strayMarkEnd]])
+		}
 	}
 }
 

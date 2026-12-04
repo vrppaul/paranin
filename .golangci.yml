@@ -117,6 +117,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/letter\.Outcome$
         # the cards' FactsOf and postFacts
         - ^github\.com/vrppaul/paranin/internal/face/card\.Facts$
+        # goldmark's own interface, which its inline parser's Parse and its delimiters' OnMatch are typed to return
+        - ^github\.com/yuin/goldmark/ast\.Node$
         # Bubble Tea's own interface, which its Update and wish's session handler are typed to return
         - ^charm\.land/bubbletea/v2\.Model$
         # x/crypto's interface, which its NewChannel's Accept is typed to return

@@ -132,6 +132,7 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 	width := shape.width(layout.width)
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
+	numbered.highlightsAreTerms = true
 	head := slices.Concat(headed.postHead(post.Head, kind, shape), make([]line, partRows))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
 	if shape.sourcesBeside() {
@@ -140,7 +141,7 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 	lines := slices.Concat(head, shiftedLines(body.body(post.Blocks, len(head)), shape.articleStart()))
 	notes := document.NotesOf(post.Blocks)
 	if shape.sourcesBeside() {
-		sourced := layout
+		sourced := numbered
 		sourced.width = look.Aside
 		moved, beside := sourced.sourcesBeside(lines, len(head), notes, body.reaching, body.headings)
 		lines = besideLines(moved, shape.sourcesStart(), beside)

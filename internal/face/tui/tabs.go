@@ -189,6 +189,9 @@ type layout struct {
 	today time.Time
 	// unfolded are the roles whose description and the quotes whose rest the reader opened on the page laid out
 	unfolded foldSet
+	// highlightsAreTerms is whether a highlight among the words is a term where a post defines it, drawn strong as well:
+	// in a post's text and its sources (DESIGN.md, Article); elsewhere a highlight is a result worth seeing first
+	highlightsAreTerms bool
 }
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then

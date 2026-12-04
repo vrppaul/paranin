@@ -135,7 +135,7 @@ func (screen screen) formTextWidth() int {
 // line, which it leaves in sight, where it can.
 func (screen screen) formWindow(form letterForm, site routes.Site) paintedForm {
 	width := screen.formTextWidth()
-	laying := layout{site: site, siteFrame: *form.frame, width: width, pageRows: screen.frame.rows, today: time.Time{}, unfolded: nil}
+	laying := layout{site: site, siteFrame: *form.frame, width: width, pageRows: screen.frame.rows, today: time.Time{}, unfolded: nil, highlightsAreTerms: false}
 	room := screen.frame.height - screen.frame.above - footerRows - screen.frame.under - windowFrameRows
 	messageRows := wrappedRows(tabsAsSpaces(form.fields.Message), messageInside(width))
 	painted := screen.paint.formWindow(form.laidOut(laying, room, messageRows), form.frame.Words.ContactTitle, width+sides*formPadding)

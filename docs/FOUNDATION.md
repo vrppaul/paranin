@@ -357,7 +357,8 @@ A post is written once, in one format, and every face draws that same text:
 the web page, `.md`, the man page for `curl`, the feed and the SSH TUI.
 
 The format is CommonMark with GFM's tables and footnotes, YAML front matter,
-widget blocks and diagram blocks, and nothing else. `paranin check` refuses what falls
+widget blocks and diagram blocks, a term where the post defines it written
+`==term==`, and nothing else. `paranin check` refuses what falls
 outside it, raw HTML first of all: a terminal cannot draw it and the CSP
 would not run it. It refuses as well a heading of level 1, which the title
 is, a heading that skips a level or stands inside a quote or a list's item,
@@ -365,7 +366,8 @@ where it opens no part of the post, a pause (a thematic break) anywhere but
 between two of the post's own blocks, since it parts two runs of its text
 (inside a quote or a list, at the body's start or end, or with nothing
 after it but footnotes and links' definitions, it parts none), a footnote
-no reference cites and a reference to no footnote, and the characters the
+no reference cites and a reference to no footnote, a term's `==` that pairs
+with no other, outside code, and the characters the
 content refuses everywhere but a tab inside code, which a face expands as it draws the
 code, written or as a reference (`&#27;`); each fault at its file and line.
 A link leads to an absolute web address of another site, to `mailto:` a

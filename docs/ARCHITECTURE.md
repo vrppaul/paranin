@@ -216,7 +216,7 @@ and web routes.
   the posts' format as it owns the profile's. It decodes a post's front
   matter strictly, parses its body once with goldmark set up as the format
   of FOUNDATION §5.4 says, CommonMark with GFM's tables and footnotes
-  alone, and refuses what falls outside it, each fault at its file and
+  alone and the highlight, `==`, as its one inline extension, and refuses what falls outside it, each fault at its file and
   line. The snapshot keeps the body's source and goldmark's tree, which
   `compose` walks into blocks. The tree is read and never changed after
   the load, by no transformer, attribute or id set later, since every
@@ -708,7 +708,8 @@ and web routes.
   strong, a link, a highlight (`==result==`), a note and parts hold spans;
   text, code and a gap (`[text]`, still to fill) are leaves. A gap may sit
   inside a highlight, as the profile has it. The profile's marks and a post's
-  markdown become the same spans.
+  markdown become the same spans, and a post writes a highlight where it
+  defines a term.
 - **Parts** are words that stand as wholes one after another (`Parts`): the
   author's title, what a project is made of, what tells about it, a role's
   technologies. Each face writes them with its own mark between two, by one

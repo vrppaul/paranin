@@ -215,9 +215,9 @@ and web routes.
 - **A post is read once, by `content`** (amended 2026-11-22), which owns
   the posts' format as it owns the profile's. It decodes a post's front
   matter strictly, parses its body once with goldmark set up as the format
-  of FOUNDATION §5.4 says, CommonMark with GFM's tables and footnotes
-  alone and the highlight, `==`, as its one inline extension, and refuses what falls outside it, each fault at its file and
-  line. The snapshot keeps the body's source and goldmark's tree, which
+  of FOUNDATION §5.4 says, CommonMark with GFM's tables and footnotes and
+  one inline extension, the highlight between two `==`, and refuses what
+  falls outside it, each fault at its file and line. The snapshot keeps the body's source and goldmark's tree, which
   `compose` walks into blocks. The tree is read and never changed after
   the load, by no transformer, attribute or id set later, since every
   composition of a snapshot reads it, the check's and each one the store

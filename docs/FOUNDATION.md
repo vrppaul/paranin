@@ -489,6 +489,17 @@ content/posts/2026-11-page-cache/
    Not mermaid's library: its size is past a widget's bound, its inline
    styles against the page's policy, and no face but the page could run
    it.
+   A chart, which parts there are and what passes between them, is a
+   mermaid block that opens with `flowchart LR`, drawn by the site on
+   every face as the diagram is (owner, 2026-12-04): a part `Id[Name]`,
+   declared before an edge names it, `%% ours` marking it the author's
+   own; an edge `A -->|label| B`, or `A --> B` with no label. The parts
+   stand in a chain in their order: an edge joins a part to the next,
+   a part to itself, or, once, the last part back to the first, and
+   every other mermaid line is a fault at its line. `compose` lays it out
+   in a row, its labels on its arrows, where the room holds the row
+   wrapped, and one part under another where it does not (owner,
+   2026-12-04).
 5. A card, the approval card a human sees before an agent's payment, is a
    fenced block ` ```card ` with one YAML mapping inside, which every face
    draws (owner, 2026-12-03), in these states: at rest, ticked, a known

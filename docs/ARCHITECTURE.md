@@ -452,6 +452,18 @@ and web routes.
     losing it; and mermaid's library, past a widget's bound in size, its
     inline styles against the page's policy, and run by no face but the
     page;
+  - a chart, `Chart`, which parts there are and what passes between them,
+    written in mermaid's `flowchart LR` (`docs/FOUNDATION.md` §5.4): its
+    alt text, its caption, its parts in their order along a chain, each
+    with its id, its name and whether it is the author's own, its edges,
+    each from and to a part by its id, with its label, and the post's page
+    at its anchor. `content` reads a mermaid block into a chart's node or a
+    diagram's by the line it opens with, holding the edges to the chain;
+    the markdown face writes the chart back as mermaid. The block holds
+    facts alone, and `compose` lays it out as it does a diagram, by the
+    same wrapping, in a row where the room holds it and in a column where
+    not, each box, stroke and label on the cell grid both the page's SVG and
+    the TUI's box marks draw from;
   - a card, the approval card a
     human sees before an agent's payment, a post shows as a block of its
     own (`docs/FOUNDATION.md` §5.4, Layout of a post): the domain asking

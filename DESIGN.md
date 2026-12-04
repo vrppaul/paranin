@@ -676,6 +676,12 @@ A post's body, in the text's column.
   it is laid out for, the column at its full width, is there while the grid squeezes the column (owner, 2026-12-04);
   on a phone, and wherever it is still too wide even wrapped, it scrolls inside itself. A screen reader hears it once, by
   its alt text (owner, 2026-12-03).
+- A chart: drawn as a diagram is, on the same ground, its boxes, names, labels and arrows in the diagram's look, a
+  part that is ours in `accent`, no lifelines (not approved): its parts in a row, each step's arrow from a box's right
+  edge to the next box's left with its label over it, a loop under its box with its label beside it, the return from
+  the last box's bottom to the first's under them all with its label under it; where the row does not fit the column
+  even wrapped, the parts one under another, each arrow down with its label at its right, a loop out of the box's
+  right side, the return up the left.
 - A card: the approval card a human sees before an agent's payment, a figure with a look of its own, not the
   site's, at the owner's word (owner, 2026-12-03): a slip in `card_face` on `card_paper`, a `hairline` of `card_line`,
   `card_corner`, `card_width` wide at every width of the screen and never wider than the column, no phone variant;
@@ -1071,6 +1077,10 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   own rows; the text's column alone where the sources stand at the text's end. One wider than that room even wrapped
   stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is no picture.
   The manual writes the same rows as text, in its page's width, and stands in on the same rule.
+- A chart is drawn in the diagram's box marks, its colours and its rule for the room (not approved): each part a box
+  `┌─┐` `│ name │` `└─┘`; each arrow leaves its box by a tee, `├──▶` across or `┬` `│` `▼` down, a loop `┬` `└─┘` `▲`
+  under its box or `├─┐` `◀─┘` beside it, and the return `┬` down, `└──…──┘` back and `▲` up into the first box, or up
+  the left side and `┌▶` into it; the manual writes the same rows.
 - A card is lines in the text's column, at its left, as wide as 38 cells and no wider than the column (owner,
   2026-12-03): the domain bold with its signature at the right, `✓` in `passed` or `✗` in `error` then the signature's
   words `muted`, or the words alone where the domain signs nothing; a `quiet` rule of `─` across the card; the item

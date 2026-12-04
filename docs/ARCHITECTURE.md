@@ -713,9 +713,11 @@ and web routes.
   snapshot's posts are composed, at every load by `compose.Check`, in
   `paranin check` and on a reload, and again as the hosts draw the
   snapshot, and some never end on text they do not expect; code in any
-  other language, or in none, is one plain run. Two languages are split
+  other language, or in none, is one plain run. Three languages are split
   by lexers of our own: chroma has no lexer for a log (`log`: a time, an
-  arrow and a tree's marks), and its HTTP lexer hands a message's body to
+  arrow and a tree's marks) nor for an agent's session in a terminal
+  (`session`: the human's line after `❯`, the agent's turns and tool
+  calls after `⏺`, a call's result after `⎿`), and its HTTP lexer hands a message's body to
   any lexer chroma registers, past our table, so an HTTP message's head
   is read by ours and its body by the language its `Content-Type` names in
   the table. depguard keeps chroma out of every part but `compose`, and
@@ -724,7 +726,7 @@ and web routes.
   19.5 MB. Ways weighed: Shiki in the browser, which a reader without
   script, the manual and the TUI would never get; a lexer of our own for
   each language posts hold, a second highlighter to write and keep, taken
-  for `log` and `http` alone; chroma's own HTML, drawing in `compose` in
+  for `log`, `session` and `http` alone; chroma's own HTML, drawing in `compose` in
   colours outside the tokens.
 - **A footnote is a note where a line cites it** (amended 2026-11-22): a
   span holding its number, the order of the first citations, and its words,

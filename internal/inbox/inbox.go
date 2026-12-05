@@ -1,8 +1,8 @@
 // Package inbox takes the letters a hirer writes to the owner, on the web page or in the terminal, and sees each
-// delivered: it holds each client, each allocation of clients and everyone to a rate, keeps each letter a year, while
-// its journal has room, in a journal of the owner's alone, with the adapters that have still to deliver it and the
-// marks of those that have, and has the outbox deliver it, trying again until it is; a refusal no retry mends is logged
-// and left for the next start.
+// delivered: it holds each client and each allocation of clients to a rate and each wording to a cap, keeps each
+// letter a year, while its journal has room, in a journal of the owner's alone, with the adapters that have still to
+// deliver it and the marks of those that have, and has the outbox deliver it, trying again until it is; a refusal no
+// retry mends is logged and left for the next start.
 // What a letter holds and how it is checked is the letter package's. The reader is told a letter is sent once it is
 // kept, and never how its delivery goes.
 package inbox
@@ -10,6 +10,7 @@ package inbox
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -76,26 +77,29 @@ func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer let
 	return inbox.take(ctx, written, client)
 }
 
-// take keeps a letter Read made from a client, once the client is within its rate: sent where it is kept, not sent
-// otherwise, the fault under it logged. A letter the client had kept within the window is answered as sent, not kept
-// again; only a letter kept counts to the rate. The client and its allocation are those of the address the host
-// trusts, as the clients package names them.
+// take keeps a letter Read made from a client, once the client is within its rates and its wording within its cap:
+// sent where it is kept, not sent otherwise, the fault under it logged. A letter the client had kept within the window
+// is answered as sent, not kept again; only a letter kept counts to the rates. The client and its allocation are those
+// of the address the host trusts, as the clients package names them.
 func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address netip.Addr) letter.Outcome {
 	encoded, err := json.Marshal(incoming)
 	if err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.Any(keyError, err))
 		return letter.NotSent{Reason: letter.NotKept}
 	}
-	client, allocation := clients.BlockOf(address), clients.AllocationOf(address)
 	inbox.taking.Lock()
 	defer inbox.taking.Unlock()
 	now := time.Now()
+	recent := recentLetter{
+		client: clients.BlockOf(address), allocation: clients.AllocationOf(address), letterPrint: sha256.Sum256(encoded),
+		wordingPrint: sha256.Sum256([]byte(wordingOf(incoming.Message()))), keptAt: now,
+	}
 	inbox.recent.forget(now)
-	if inbox.recent.isResent(client, string(encoded)) {
+	if inbox.recent.isResent(recent) {
 		inbox.logger.InfoContext(ctx, "a letter sent again was answered as kept", slog.Int(keySize, sizeOf(incoming)))
 		return letter.Sent{Letter: incoming}
 	}
-	if inbox.recent.isFull(client, allocation) {
+	if inbox.recent.isFull(recent) {
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
 		return letter.NotSent{Reason: letter.TooMany}
 	}
@@ -104,7 +108,7 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.String(keyID, kept.ID), slog.Any(keyError, err))
 		return letter.NotSent{Reason: letter.NotKept}
 	}
-	inbox.recent.add(recentLetter{client: client, allocation: allocation, encoded: string(encoded), keptAt: now})
+	inbox.recent.add(recent)
 	inbox.logger.InfoContext(ctx, "a letter was kept",
 		slog.String(keyID, kept.ID), slog.String(keySource, string(incoming.Source())), slog.Int(keySize, sizeOf(incoming)))
 	return letter.Sent{Letter: incoming}

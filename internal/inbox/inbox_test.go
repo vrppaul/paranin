@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
@@ -716,10 +717,10 @@ func appendTo(test *testing.T, path string, line []byte) {
 	}
 }
 
-// A client writes five letters in ten minutes, the clients of one allocation fifteen together, and everyone fifty; an
-// IPv6 client is its /64; a client may write again once its letters are ten minutes old. A letter past a rate is told
-// as too many, and none is kept for it.
-func TestTheRatesHoldEachClientEachAllocationAndEveryone(test *testing.T) {
+// A client writes five letters in ten minutes and the clients of one allocation fifteen together, and no rate holds
+// everyone; an IPv6 client is its /64; a client may write again once its letters are ten minutes old. A letter past a
+// rate is told as too many, and none is kept for it.
+func TestTheRatesHoldEachClientAndEachAllocation(test *testing.T) {
 	cases := []struct {
 		name    string
 		earlier []string
@@ -739,8 +740,7 @@ func TestTheRatesHoldEachClientEachAllocationAndEveryone(test *testing.T) {
 		{name: "an IPv4 allocation's sixteenth", earlier: clientsOf(oneIPv4Allocation, 15), wait: 0, last: lastOfIPv4Allocation, want: false},
 		{name: "an IPv6 allocation's sixteenth", earlier: clientsOf(oneIPv6Allocation, 15), wait: 0, last: lastOfIPv6Allocation, want: false},
 		{name: "a first from another allocation", earlier: clientsOf(oneIPv6Allocation, 15), wait: 0, last: secondClient, want: true},
-		{name: "everyone's fiftieth", earlier: clientsOf(ownAllocations, 49), wait: 0, last: secondClient, want: true},
-		{name: "everyone's fifty-first", earlier: clientsOf(ownAllocations, 50), wait: 0, last: secondClient, want: false},
+		{name: "a fifty-first from as many allocations", earlier: clientsOf(ownAllocations, 50), wait: 0, last: secondClient, want: true},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -755,6 +755,64 @@ func TestTheRatesHoldEachClientEachAllocationAndEveryone(test *testing.T) {
 				got := inbox.Receive(context.Background(), fieldsNumbered(len(testCase.earlier)), offerOf(test), netip.MustParseAddr(testCase.last))
 				if isSent(got) != testCase.want || (!testCase.want && got != letter.Outcome(letter.NotSent{Reason: letter.TooMany})) {
 					test.Errorf("Receive from %s after %v = %+v; want it sent: %t, else too many", testCase.last, testCase.earlier, got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// The messages the cap on one wording is tested with: one wording, the same in other case and spaces, the same with
+// other punctuation, and another
+const (
+	oneWording            = "We have a role for you."
+	sameWordingOtherwise  = "  WE have a\n role   for YOU.  "
+	samePunctuatedAnother = "We have a role for you!"
+	otherWording          = "We have another role."
+)
+
+// The code points a test hides in a message: a space no one sees, and a Cyrillic а, which looks like a Latin a
+const (
+	zeroWidthSpace = 0x200B
+	cyrillicA      = 0x0430
+)
+
+// Letters of one wording, their letters and digits alone, are taken three in an hour from all clients together: the
+// fourth from any other client is told as too many, whatever its case, spaces, punctuation or characters no one sees,
+// a letter of other words is taken, and an hour on the wording is taken again. A letter that looks alike, a Cyrillic
+// а for a Latin a, is another wording, as the cap is built to stop a pasted flood alone.
+func TestTheCapHoldsLettersOfOneWording(test *testing.T) {
+	cases := []struct {
+		name string
+		wait time.Duration
+		last string
+		want bool
+	}{
+		{name: "a fourth of one wording", wait: 0, last: oneWording, want: false},
+		{name: "a fourth of one wording in other case and spaces", wait: 0, last: sameWordingOtherwise, want: false},
+		{name: "a fourth of one wording with other punctuation", wait: 0, last: samePunctuatedAnother, want: false},
+		{name: "a fourth of one wording with a space no one sees", wait: 0, last: oneWording + string(rune(zeroWidthSpace)), want: false},
+		{name: "a letter that looks alike", wait: 0, last: strings.Replace(oneWording, "a", string(rune(cyrillicA)), 1), want: true},
+		{name: "a letter of other words", wait: 0, last: otherWording, want: true},
+		{name: "a fourth of one wording an hour on", wait: identicalWindow, last: oneWording, want: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+				senders := clientsOf(ownAllocations, identicalLetters+1)
+				fields := fieldsOfARole()
+				fields.Message = oneWording
+				for _, sender := range senders[:identicalLetters] {
+					if got := inbox.Receive(context.Background(), fields, offerOf(test), netip.MustParseAddr(sender)); !isSent(got) {
+						test.Fatalf("Receive from %s = %+v, want it sent", sender, got)
+					}
+				}
+				time.Sleep(testCase.wait)
+				fields.Message = testCase.last
+				got := inbox.Receive(context.Background(), fields, offerOf(test), netip.MustParseAddr(senders[identicalLetters]))
+				if isSent(got) != testCase.want || (!testCase.want && got != letter.Outcome(letter.NotSent{Reason: letter.TooMany})) {
+					test.Errorf("Receive of %q after %d of %q = %+v; want it sent: %t, else too many", testCase.last,
+						identicalLetters, oneWording, got, testCase.want)
 				}
 			})
 		})

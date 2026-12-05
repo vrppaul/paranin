@@ -84,8 +84,8 @@ const (
 )
 
 // Where the site is served, and the SSH server's host key, unless the environment says otherwise; and over what.
-// The host key's file has sshd's name for one, in a folder only this program uses: wherever the server starts, no
-// personal key is found there, and no folder of anyone else's is closed to 0700 when the key is made.
+// The default host key's file has sshd's name for one, in a folder only this program uses: wherever the server starts,
+// no personal key is found there, and no folder of anyone else's is closed to 0700 when the key is made.
 const (
 	webAddressVariable = "PARANIN_HTTP_ADDR"
 	defaultWebAddress  = "localhost:8080"
@@ -377,11 +377,16 @@ func serve(asked servingAsked) int {
 		logger.Error("the proxy's trust is refused", errorKey, err)
 		return failed
 	}
+	hostKey, err := hostKeyOf()
+	if err != nil {
+		logger.Error("the host key is refused", errorKey, err)
+		return failed
+	}
 	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
 	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
-		HostKeyPath: fromEnvironment(hostKeyVariable, defaultHostKey), OpeningTimeout: openingTimeout,
-		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout, SessionCap: sessionCap, Letters: letters,
+		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
+		SessionCap: sessionCap, Letters: letters,
 	}
 	sshServer, err := ssh.New(store, logger, settings)
 	if err != nil {
@@ -456,6 +461,20 @@ func proxyTrustedOf() (bool, error) {
 	default:
 		return false, fmt.Errorf("%s is %q: set it to %q to trust the proxy, or leave it unset", trustProxyVariable, value, proxyTrusted)
 	}
+}
+
+// hostKeyOf is the path of the SSH server's host key: the one the environment names, which must be there, since a key
+// made in its place would meet every reader's client as a stranger's (SEC-10); else the default, made where missing, as
+// in development.
+func hostKeyOf() (string, error) {
+	path := os.Getenv(hostKeyVariable)
+	if path == "" {
+		return defaultHostKey, nil
+	}
+	if _, err := os.Stat(path); err != nil { //nolint:gosec // the host key's path its operator sets, as wish reads it next
+		return "", fmt.Errorf("%s names a host key that must be there: %w", hostKeyVariable, err)
+	}
+	return path, nil
 }
 
 // deliverLetters has an inbox deliver its letters until the context ends, logging a file it cannot read.

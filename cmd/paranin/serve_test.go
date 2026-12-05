@@ -278,6 +278,33 @@ func TestTheProxyIsTrustedByOneWordAlone(test *testing.T) {
 	}
 }
 
+// The SSH server's host key is the one the environment names, and a key it names that is not there refuses the site's
+// start, so no new key greets the readers; where it names none, the default.
+func TestAHostKeyNamedMustExist(test *testing.T) {
+	present, missing := filepath.Join(test.TempDir(), "host_key"), filepath.Join(test.TempDir(), "host_key")
+	if err := os.WriteFile(present, nil, 0o600); err != nil {
+		test.Fatalf("write %q: %v", present, err)
+	}
+	cases := []struct {
+		name      string
+		value     string
+		want      string
+		isRefused bool
+	}{
+		{name: "none named", value: "", want: defaultHostKey, isRefused: false},
+		{name: "one named and there", value: present, want: present, isRefused: false},
+		{name: "one named and missing", value: missing, want: "", isRefused: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			test.Setenv(hostKeyVariable, testCase.value)
+			if path, err := hostKeyOf(); path != testCase.want || (err != nil) != testCase.isRefused {
+				test.Errorf("hostKeyOf() with %q = %q, %v; want %q, refused: %t", testCase.value, path, err, testCase.want, testCase.isRefused)
+			}
+		})
+	}
+}
+
 // setInbox sets the environment an inbox is made from: a file of the test's own, and Telegram's two variables.
 func setInbox(test *testing.T, token, chat string) {
 	test.Setenv(messagesPathVariable, filepath.Join(test.TempDir(), "messages.jsonl"))

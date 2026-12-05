@@ -16,13 +16,6 @@ const (
 	rateWindow    = 10 * time.Minute
 )
 
-// How much of an address names one client: an IPv4 address whole, an IPv6 one by its /64, the block one subscriber
-// holds
-const (
-	ipv4ClientBits = 32
-	ipv6ClientBits = 64
-)
-
 // recentLetter is a letter kept within the window, by the client who wrote it.
 type recentLetter struct {
 	client  netip.Prefix
@@ -64,28 +57,4 @@ func (recent *recentLetters) isFull(client netip.Prefix) bool {
 // add takes in a letter a client had kept at a moment.
 func (recent *recentLetters) add(client netip.Prefix, encoded string, keptAt time.Time) {
 	recent.kept = append(recent.kept, recentLetter{client: client, encoded: encoded, keptAt: keptAt})
-}
-
-// RemoteClient is the address of the client a connection came from, by its remote address, host and port, as a host
-// is handed it; the unspecified address where it reads as none.
-func RemoteClient(remote string) netip.Addr {
-	connected, err := netip.ParseAddrPort(remote)
-	if err != nil {
-		return netip.IPv6Unspecified()
-	}
-	return connected.Addr().Unmap()
-}
-
-// clientOf is the block of addresses one client writes from; every address of no kind is one client.
-func clientOf(address netip.Addr) netip.Prefix {
-	address = address.Unmap()
-	bits := ipv6ClientBits
-	if address.Is4() {
-		bits = ipv4ClientBits
-	}
-	block, err := address.Prefix(bits)
-	if err != nil {
-		return netip.Prefix{}
-	}
-	return block
 }

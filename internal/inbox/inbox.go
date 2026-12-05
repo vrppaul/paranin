@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/clients"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/outbox"
 )
@@ -83,7 +84,7 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.Any(keyError, err))
 		return letter.NotSent{Reason: letter.NotKept}
 	}
-	client := clientOf(address)
+	client := clients.BlockOf(address)
 	inbox.taking.Lock()
 	defer inbox.taking.Unlock()
 	now := time.Now()

@@ -26,9 +26,9 @@ import (
 	"charm.land/wish/v2/activeterm"
 	"charm.land/wish/v2/bubbletea"
 
+	"github.com/vrppaul/paranin/internal/clients"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/face/tui"
-	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -150,7 +150,7 @@ func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.Program
 	terminal, _, _ := session.Pty()
 	opened := tui.Session{
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
-		Letters: opening.letters, Client: inbox.RemoteClient(session.RemoteAddr().String()),
+		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()),
 	}
 	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), remote: session.RemoteAddr().String()}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}

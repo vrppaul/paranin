@@ -258,6 +258,17 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: the write of a file whole stands on nothing of ours
+        # What counts as one client is shared by the inbox, which rates letters by it, and the SSH host, which caps
+        # connections by it, so it stands under both on nothing of ours
+        clients-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/clients/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/clients
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: who a client is stands on nothing of ours
         # Typst's run, at its pinned version and in the repository's faces, is shared by the faces that draw with it,
         # which may not build on each other, so it stands under them on nothing of ours: a face hands it a template and
         # its facts

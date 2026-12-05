@@ -888,8 +888,9 @@ and web routes.
   and reads a post's links inside the site back into targets; `outbox`, on
   the foot with `words`, on nothing of ours, which delivers what leaves the
   process, retrying a failed attempt until it takes or is refused for good,
-  over a store its caller owns; `inbox`, which keeps a letter in its file,
-  the one owner of what is pending, and has the outbox deliver it, on
+  over a store its caller owns; `inbox`, which keeps a letter in its
+  journal, each delivery a mark appended to it and the daily prune its one
+  rewrite, the one owner of what is pending, and has the outbox deliver it, on
   `letter` and `outbox`, beside `compose`, `routes` and the faces, which a
   host hands a way to it typed in `letter`; IndexNow's notifier,
   in `hosting`, on the same `outbox` with its submissions in memory, which a
@@ -1243,7 +1244,7 @@ internal/face/card/      # a page's card: its facts from the document, drawn by 
 internal/face/pdf/       # the CV as cv.pdf: its facts from the CV's document and the frame, printed by internal/typst on the template beside them
 internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
-internal/inbox/          # a letter kept in its file, then handed to the outbox for each adapter; a refusal no retry mends waits for the next start
+internal/inbox/          # a letter kept in its journal, then handed to the outbox for each adapter, each delivery a mark appended; a refusal no retry mends waits for the next start
 internal/outbox/         # delivery over a store the caller owns: a worker and a queue for each adapter, waits that grow, a refusal that stops
 internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and what was drawn as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
@@ -1284,7 +1285,7 @@ MVP reads from env with sane defaults (12-factor):
 | `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored); the default is made when missing, and a path set here that holds no key refuses the start |
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
-| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the file the letters written to the owner are kept in for a year, his alone (0600), each with the adapters still to deliver it |
+| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year, his alone (0600): a line for each letter with the adapters to deliver it, and a line for each delivery made |
 | `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write; unset or empty trusts no proxy, and any other value refuses to start |
 | `PARANIN_TELEGRAM_TOKEN` | unset | the token of the bot Telegram delivers each letter by; never logged; set with the chat or not at all (owner, 2026-11-29) |
 | `PARANIN_TELEGRAM_CHAT` | unset | the chat the bot writes each letter to; with neither set the letters are kept and delivered nowhere, which the log warns of (owner, 2026-11-29) |

@@ -182,7 +182,8 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
 - POST alone, its `Origin` checked; the body read through
   `io.LimitReader` to its bound, so the answers before the bound are kept
   where a body runs past it, each field bounded, parsed into a typed struct.
-- A rate for each client and one for all. Behind Cloudflare the client is
+- A rate for each client, one for each allocation of clients (an IPv4 /24,
+  an IPv6 /48) and one for all. Behind Cloudflare the client is
   `CF-Connecting-IP`, trusted only from Cloudflare's addresses, and the
   origin's HTTP open to them alone, since anyone can write
   `X-Forwarded-For`.
@@ -190,7 +191,9 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
   reaches a log or an error; a message goes to Telegram with no
   `parse_mode`.
 - The messages' file is 0600, outside the content folder and bounded in
-  size; the log says a message came, never what it says.
+  size, the marks of deliveries counted; it is a journal a delivery is
+  appended to, never rewritten but by the daily prune, so no mark waits on
+  its size. The log says a message came, never what it says.
 
 **Hosting**, beside SEC-8, SEC-10, SEC-11 and SEC-6, which holds before
 port 22 is opened.

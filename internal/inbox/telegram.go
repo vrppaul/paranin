@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/outbox"
@@ -272,13 +273,19 @@ func readsAsHeader(line string, labels []string) bool {
 	return slices.ContainsFunc(labels, func(label string) bool { return strings.HasPrefix(begun, label) })
 }
 
-// cutAt cuts a line where its UTF-16 units pass a room: the head that fits, and the rest.
+// cutAt cuts a line within a room of UTF-16 units: after the last space that fits it where there is one, so no word is
+// cut, else where the units pass the room. It gives back the head that fits, and the rest.
 func cutAt(line string, room int) (string, string) {
-	units := 0
+	units, afterSpace := 0, 0
 	for place, character := range line {
 		units += utf16.RuneLen(character)
-		if units > room {
+		switch {
+		case units > room && afterSpace > 0:
+			return line[:afterSpace], line[afterSpace:]
+		case units > room:
 			return line[:place], line[place:]
+		case unicode.IsSpace(character):
+			afterSpace = place + utf8.RuneLen(character)
 		}
 	}
 	return line, ""

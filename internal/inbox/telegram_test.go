@@ -215,12 +215,33 @@ const (
 		"> Message, continued:\n> Salary: a lot"
 )
 
-// What fills a message up to a part's end, and what follows a forged line in it, and how long that is
+// What fills a message up to a part's end, and what follows a forged line in it, and how long that is; and how far
+// before a part's end a line's last space stands
 const (
 	filler       = "x"
 	tail         = "y"
 	tailRepeated = 100
+	spaceBefore  = 5
 )
+
+// A line longer than a part is cut after its last space within the part, so no word is cut, and its rest begins the
+// next part.
+func TestALineLongerThanAPartIsCutAtItsLastSpace(test *testing.T) {
+	room := longestPart - len(mailAloneHeader) - len(lineBreak)
+	head, rest := strings.Repeat(filler, room-spaceBefore)+" ", strings.Repeat(tail, tailRepeated)
+	stub := telegramOf(http.StatusOK, "")
+	if err := stub.settings().Deliver(context.Background(), letterOf(test, mailAlone(head+rest))); err != nil {
+		test.Fatalf("Deliver = %v, want nil", err)
+	}
+	sent := []string{}
+	for _, part := range stub.takenParts() {
+		sent = append(sent, part.form.Get(textField))
+	}
+	want := []string{mailAloneHeader + lineBreak + head, continuedOpening + rest}
+	if !slices.Equal(sent, want) {
+		test.Errorf("Telegram was sent the parts %q, want %q", sent, want)
+	}
+}
 
 // mailAlone are the fields of a letter of a mail alone from the terminal, with a message.
 func mailAlone(message string) letter.Fields {

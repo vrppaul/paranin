@@ -16,13 +16,16 @@ import (
 	"github.com/vrppaul/paranin/internal/keepapi"
 )
 
-// How the health check is written: its command, then the part it checks, the site or the keep, its one word, as a
-// container's health check runs it in the container it checks, with the environment the part runs with
+// How the health check is written: its command, then the part it checks, its one word, run where the part runs, with
+// the environment the part runs with. The site is its web, which a container's health check asks, as the proxy routes
+// the web to a healthy container alone; the SSH server is checked apart, by a monitor, so a flood that fills its
+// openings never takes the web out of the proxy's routes; the keep is its socket.
 const (
 	healthCommand = "health"
 	healthWords   = 1
 	partPlace     = 0
 	sitePart      = "site"
+	sshPart       = "ssh"
 	keepPart      = "keep"
 )
 
@@ -54,6 +57,8 @@ func health(part string) int {
 	switch part {
 	case sitePart:
 		err = siteHealth(ctx)
+	case sshPart:
+		err = sshServerHealth(ctx)
 	case keepPart:
 		err = keepHealth(ctx)
 	default:
@@ -66,16 +71,18 @@ func health(part string) int {
 	return succeeded
 }
 
-// siteHealth is a fault where the site the environment names does not serve: its web answers no page at its root, or
-// its SSH server makes no handshake with the host key the environment names.
+// siteHealth is a fault where the web of the site the environment names answers no page at its root.
 func siteHealth(ctx context.Context) error {
 	webAddress, err := loopbackOf(fromEnvironment(webAddressVariable, defaultWebAddress))
 	if err != nil {
 		return err
 	}
-	if err := webHealth(ctx, webAddress); err != nil {
-		return err
-	}
+	return webHealth(ctx, webAddress)
+}
+
+// sshServerHealth is a fault where the site's SSH server the environment names makes no handshake with the host key
+// the environment names.
+func sshServerHealth(ctx context.Context) error {
 	sshAddress, err := loopbackOf(fromEnvironment(sshAddressVariable, defaultSSHAddress))
 	if err != nil {
 		return err

@@ -137,6 +137,30 @@ func TestTheSSHServerIsWellWithItsOwnHostKeyAlone(test *testing.T) {
 	}
 }
 
+// The site's health is its web's alone: a site whose web answers is well though its SSH server answers nothing, as a
+// flood that fills the SSH server's openings must not take the web out of the proxy's routes; the SSH server's own
+// check says it is down.
+func TestTheSitesHealthIsItsWebsAlone(test *testing.T) {
+	web := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) { writer.WriteHeader(http.StatusOK) }))
+	defer web.Close()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		test.Fatalf("listen: %v", err)
+	}
+	closed := listener.Addr().String()
+	_ = listener.Close()
+	keyPath, _ := hostKeyIn(test)
+	test.Setenv(webAddressVariable, web.Listener.Addr().String())
+	test.Setenv(sshAddressVariable, closed)
+	test.Setenv(hostKeyVariable, keyPath)
+	if err := siteHealth(context.Background()); err != nil {
+		test.Errorf("siteHealth with the web answering and SSH down = %v, want nil", err)
+	}
+	if err := sshServerHealth(context.Background()); err == nil {
+		test.Errorf("sshServerHealth with SSH down = nil, want a fault")
+	}
+}
+
 // The keep is well where it answers on the socket the environment names, and not where none is named or none answers.
 func TestTheKeepIsWellWhereTheKeepsSocketAnswers(test *testing.T) {
 	test.Setenv(keepSocketVariable, keepServing(test, filepath.Join(test.TempDir(), lettersName)))

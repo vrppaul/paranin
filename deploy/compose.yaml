@@ -55,7 +55,8 @@ services:
       # the sessions' cap is sized to about 1 GB at the largest terminal (sessionCap, cmd/paranin/main.go); the
       # collector works harder as the heap nears this, below the container's limit
       GOMEMLIMIT: 1280MiB
-    # the web answers its root, and the SSH server makes a handshake with the host key it is configured with
+    # the web answers its root: the proxy routes the web to a healthy container alone, so the SSH server, whose openings
+    # a flood may fill, is no part of it; a monitor checks it apart (paranin health ssh)
     healthcheck:
       <<: *health
       test: ["CMD", "/usr/local/bin/paranin", "health", "site"]

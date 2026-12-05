@@ -47,7 +47,7 @@ const (
 	reviseCommand = "revise"
 	usage         = "usage: paranin check <content folder> [<build folder> <drawn folder>] | " +
 		"paranin serve [--drafts] [--watch] <content folder> <build folder> <drawn folder> | paranin draw [--watch] <content folder> <drawn folder> | " +
-		"paranin revise [--language ru] <content folder> <slug> | paranin keep | paranin health site|keep | " +
+		"paranin revise [--language ru] <content folder> <slug> | paranin keep | paranin health site|ssh|keep | " +
 		"paranin publish <content folder> <published folder>"
 	commandArgument   = 1
 	wordsStart        = 2

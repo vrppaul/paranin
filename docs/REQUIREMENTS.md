@@ -134,7 +134,7 @@ bound's value and its reason are its constant's, named there.
 | **SEC-6** | *DoS* — connection floods | Per-IP concurrent-connection cap + global max sessions; connection rate limiting | Yes but the rate of connections, which the host's firewall is to bound (`TODO.md`): before its handshake a connection is refused past its client's open connections (`clientConnectionCap`) or those not yet in session (`clientOpeningCap`), past its allocation's open connections (`allocationConnectionCap`), and past those of every client not yet in session (`openingConnectionCap`, sized by the descriptors); as it starts its session, past the sessions open at once (`sessionCap`, `cmd/paranin/main.go`, sized by memory). A client and its allocation are as `internal/clients` names them. `internal/hosting/ssh/admission.go` | [v1] |
 | **SEC-7** | *DoS* — resource exhaustion (memory/goroutines) | Bound what each session takes: its terminal's size, one session a connection, its input's pace, the line typed, its environment; leave no goroutine once it closes | Yes: `widestTerminal`, `tallestTerminal`, `inputRate`, `inputBurst`, `colourVariables`, `longestColourValue` (`internal/hosting/ssh/channels.go`), `typedLimit` (`internal/face/tui/keys.go`), the goroutines in `internal/hosting/ssh/ssh_test.go`; ARCHITECTURE, Phase 1 | [v1] |
 | **SEC-8** | *Tampering/EoP* — host compromise blast radius | Run as **non-root**, least privilege; dedicated user; container/systemd sandboxing (`NoNewPrivileges`, read-only FS, etc.); host firewall | No: at deploy (`TODO.md`, hosting) | [v1] |
-| **SEC-9** | *Info disclosure* — leak host FS / env / secrets via UI | UI renders only `content`; never reflects server FS/env; no secrets in process env beyond what's needed | Yes: the server reads from its environment its addresses, the host key's path, the IndexNow key, the letters' file, whether to trust a proxy, and Telegram's bot's token and chat, the token the one secret, which no log or error writes (ARCHITECTURE, Configuration) | [v1] |
+| **SEC-9** | *Info disclosure* — leak host FS / env / secrets via UI | UI renders only `content`; never reflects server FS/env; no secrets in process env beyond what's needed | Yes: the server reads from its environment its addresses, the host key's path, the IndexNow key, the letters' file, whether to trust a proxy, Telegram's chat, and the path of the file that holds its bot's token, the one secret, which the environment never holds and no log or error writes (ARCHITECTURE, Configuration) | [v1] |
 | **SEC-10** | *Spoofing* — host-key churn erodes client trust (TOFU) | Persist a stable ed25519 host key on a fixed path; back it up; never commit it | Yes but the backup, which is deploy's (`TODO.md`): `PARANIN_SSH_HOST_KEY` (ARCHITECTURE, Configuration) | [v1] |
 | **SEC-11** | *DoS at network edge* — volumetric attacks on SSH port | Hetzner Cloud Firewall; `fail2ban`/throttling; note Cloudflare proxy does **not** cover plain SSH (see ARCHITECTURE) | No: at deploy (`TODO.md`, hosting) | [v1] |
 | **SEC-12** | *Tampering* — supply-chain / vulnerable deps | Pin versions; run `govulncheck` and dependency updates in CI | Yes but the updates, which come with the repository's remote (`TODO.md`): `go.mod`, `web/pnpm-lock.yaml`, `.github/workflows/gates.yml`, `.pre-commit-config.yaml` | [v1] |
@@ -187,9 +187,10 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
   `CF-Connecting-IP`, trusted only from Cloudflare's addresses, and the
   origin's HTTP open to them alone, since anyone can write
   `X-Forwarded-For`.
-- The Telegram token comes from the environment or a file and never
-  reaches a log or an error; a message goes to Telegram with no
-  `parse_mode`.
+- The Telegram token comes from a file the environment names, never from
+  the environment itself, and never reaches a log or an error; a message
+  goes to Telegram with no `parse_mode` and no link's preview, its
+  letter's words set apart from the header the code writes.
 - The messages' file is 0600, outside the content folder and bounded in
   size, the marks of deliveries counted; it is a journal a delivery is
   appended to, never rewritten but by the daily prune, so no mark waits on

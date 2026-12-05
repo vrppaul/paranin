@@ -169,6 +169,35 @@ func TestAPartGoesToTheChatThroughTheBot(test *testing.T) {
 	}
 }
 
+// linkedMessage is a message that holds a link, whose page Telegram would show a preview of.
+const linkedMessage = "Our offer: https://example.test/role"
+
+// linkPreview is the part of a sent part's preview options a test reads: whether Telegram may show a link's preview.
+type linkPreview struct {
+	IsDisabled bool `json:"is_disabled"`
+}
+
+// Every part sent asks Telegram to show no preview of a link, so no link a letter holds is fetched for the owner's
+// chat.
+func TestEveryPartAsksForNoLinkPreview(test *testing.T) {
+	stub := telegramOf(http.StatusOK, "")
+	fields := fieldsOfARole()
+	fields.Message = linkedMessage
+	if err := stub.settings().Deliver(context.Background(), letterOf(test, fields)); err != nil {
+		test.Fatalf("Deliver = %v, want nil", err)
+	}
+	parts := stub.takenParts()
+	for _, part := range parts {
+		var preview linkPreview
+		if err := json.Unmarshal([]byte(part.form.Get(linkPreviewField)), &preview); err != nil || !preview.IsDisabled {
+			test.Errorf("a part was sent with the preview options %q, %v; want previews disabled", part.form.Get(linkPreviewField), err)
+		}
+	}
+	if len(parts) == 0 {
+		test.Errorf("Telegram was sent no part, want some")
+	}
+}
+
 // The header a letter of a mail alone from the terminal is sent with, before its message; the line that opens each part
 // after the first; a line a message forges the header with, and how the owner reads it, quoted
 const (

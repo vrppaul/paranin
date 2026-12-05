@@ -24,14 +24,16 @@ const BotAPI = "https://api.telegram.org"
 
 // How a part of a letter is sent (core.telegram.org/bots/api#sendmessage): the path a bot's token follows and the
 // method's, and the form's fields. The text goes as plain text, with no parse_mode, so nothing a reader writes is
-// read as markup.
+// read as markup, and with no link's preview, so Telegram fetches no address a letter holds for the owner's chat.
 const (
-	botPath     = "/bot"
-	methodPath  = "/sendMessage"
-	chatField   = "chat_id"
-	textField   = "text"
-	contentType = "Content-Type"
-	formType    = "application/x-www-form-urlencoded"
+	botPath          = "/bot"
+	methodPath       = "/sendMessage"
+	chatField        = "chat_id"
+	textField        = "text"
+	linkPreviewField = "link_preview_options"
+	noLinkPreview    = `{"is_disabled":true}`
+	contentType      = "Content-Type"
+	formType         = "application/x-www-form-urlencoded"
 )
 
 // The longest text Telegram sends as one message, in the UTF-16 code units it counts characters in
@@ -295,7 +297,7 @@ func unitsOf(text string) int {
 func (telegram Telegram) send(ctx context.Context, part string) error {
 	answering, cancel := context.WithTimeout(ctx, answerTimeout)
 	defer cancel()
-	form := url.Values{chatField: {telegram.Chat}, textField: {part}}
+	form := url.Values{chatField: {telegram.Chat}, textField: {part}, linkPreviewField: {noLinkPreview}}
 	endpoint := telegram.Address + botPath + string(telegram.Token) + methodPath
 	request, err := http.NewRequestWithContext(answering, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {

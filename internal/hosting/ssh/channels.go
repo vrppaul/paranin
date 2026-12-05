@@ -4,18 +4,16 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"net"
 	"slices"
-	"sync"
-	"time"
 
 	charmssh "charm.land/ssh"
 	gossh "golang.org/x/crypto/ssh"
 	"golang.org/x/time/rate"
 )
 
-// The largest terminal a session is drawn for, in columns and rows. A cell costs about 240 bytes, so a session takes
-// about 20 MB at most, and a 4K screen at a common font fits. A larger terminal is drawn at this size, not refused.
+// The largest terminal a session is drawn for, in columns and rows. A cell costs about 240 bytes, so this size bounds
+// what a session costs, the cost the composition root sizes the sessions' cap by, and a 4K screen at a common font
+// fits. A larger terminal is drawn at this size, not refused.
 const (
 	widestTerminal  = 400
 	tallestTerminal = 150
@@ -67,34 +65,13 @@ type sizedPayload interface {
 // secondSessionRefusal is the reason the client is told for a second session.
 const secondSessionRefusal = "one session a connection"
 
-// connectionRefusal is the kind of refusal, as the log names it.
-type connectionRefusal string
+// sessionOpened is the context key that marks a connection as having opened its session's channel.
+type sessionOpened struct{}
 
-const (
-	// secondSessionRefused is a second session on a connection
-	secondSessionRefused connectionRefusal = "second_session"
-	// subsystemRefused is a subsystem a session asked for, which a kiosk serves none of
-	subsystemRefused connectionRefusal = "subsystem"
-	// openingTimedOut is a connection closed for starting no session within the opening limit
-	openingTimedOut connectionRefusal = "opening_timed_out"
-	// handshakeFailed is a connection whose handshake did not finish
-	handshakeFailed connectionRefusal = "handshake_failed"
-)
-
-// logRefusal logs a refused connection with its kind and client address.
-func logRefusal(logger *slog.Logger, remote net.Addr, kind connectionRefusal) {
-	logger.Warn("the server refused a connection", remoteKey, remote.String(), refusalKey, string(kind))
-}
-
-// The context keys that mark a connection as having opened its session's channel, and as having started the session.
-type (
-	sessionOpened  struct{}
-	sessionStarted struct{}
-)
-
-// sessionLimits are the limits on a connection's sessions.
+// sessionLimits are the limits on a connection's sessions; refusals log the second session refused.
 type sessionLimits struct {
-	logger *slog.Logger
+	logger   *slog.Logger
+	refusals *refusalTally
 }
 
 // apply limits a connection to one session and bounds the terminal size before charm.land/ssh, Bubble Tea or the TUI
@@ -110,7 +87,7 @@ func (limits sessionLimits) apply(server *charmssh.Server) error {
 func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.ServerConn, channel gossh.NewChannel, ctx charmssh.Context) {
 	if !isFirstSession(ctx) {
 		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
-		logRefusal(limits.logger, connection.RemoteAddr(), secondSessionRefused)
+		limits.refusals.log(connection.RemoteAddr(), secondSessionRefused)
 		return
 	}
 	session, end := context.WithCancel(ctx)
@@ -147,121 +124,6 @@ func isFirstSession(ctx charmssh.Context) bool {
 		return false
 	}
 	ctx.SetValue(sessionOpened{}, true)
-	return true
-}
-
-// openingLimit is how long a connection may take from connecting to starting its session. Past the handshake,
-// charm.land/ssh would hold a connection that starts none until it is idle too long.
-type openingLimit struct {
-	timeout  time.Duration
-	logger   *slog.Logger
-	openings *openings
-}
-
-// openingRecord is what the limit knows of one connection: whether charm.land/ssh has reported it closed, and whether
-// the limit closed it. Both change only under the lock of the openings that holds it.
-type openingRecord struct {
-	ended         bool
-	closedByLimit bool
-}
-
-// openings holds a record of each open connection by its client address, so the handshake the limit cut short is not
-// logged as a second refusal. A record lives until charm.land/ssh reports the connection closed, which comes
-// after the handshake's failure; the connection's context ends earlier or later, by how it closed.
-type openings struct {
-	lock    sync.Mutex
-	records map[string]*openingRecord
-}
-
-// register opens the record of a client's connection.
-func (opened *openings) register(client string) *openingRecord {
-	opened.lock.Lock()
-	defer opened.lock.Unlock()
-	record := &openingRecord{ended: false, closedByLimit: false}
-	opened.records[client] = record
-	return record
-}
-
-// closeByLimit marks a connection as closed by the limit and reports whether it did: one that has ended needs no close.
-func (opened *openings) closeByLimit(record *openingRecord) bool {
-	opened.lock.Lock()
-	defer opened.lock.Unlock()
-	if record.ended {
-		return false
-	}
-	record.closedByLimit = true
-	return true
-}
-
-// wasClosedByLimit reports whether the limit closed the client's connection.
-func (opened *openings) wasClosedByLimit(client string) bool {
-	opened.lock.Lock()
-	defer opened.lock.Unlock()
-	record, found := opened.records[client]
-	return found && record.closedByLimit
-}
-
-// end closes a client's record. A timer that fires later holds the record and sees it ended.
-func (opened *openings) end(client string) {
-	opened.lock.Lock()
-	defer opened.lock.Unlock()
-	if record, found := opened.records[client]; found {
-		record.ended = true
-		delete(opened.records, client)
-	}
-}
-
-// apply hooks the limit into the server from before the handshake, so it bounds the handshake too.
-func (limit openingLimit) apply(server *charmssh.Server) error {
-	server.ConnCallback = limit.watch
-	server.SessionRequestCallback = limit.markStarted
-	server.ConnectionFailedCallback = limit.failed
-	server.ConnectionCloseCallback = limit.end
-	return nil
-}
-
-// end closes a connection's record; charm.land/ssh reports a connection closed after its failure, if any.
-func (limit openingLimit) end(connection net.Conn) {
-	limit.openings.end(connection.RemoteAddr().String())
-}
-
-// failed logs a handshake that did not finish, unless the limit closed the connection and logged it.
-func (limit openingLimit) failed(connection net.Conn, _ error) {
-	if !limit.openings.wasClosedByLimit(connection.RemoteAddr().String()) {
-		logRefusal(limit.logger, connection.RemoteAddr(), handshakeFailed)
-	}
-}
-
-// watch closes a connection that has started no session within the limit.
-func (limit openingLimit) watch(ctx charmssh.Context, connection net.Conn) net.Conn {
-	record := limit.openings.register(connection.RemoteAddr().String())
-	timer := time.AfterFunc(limit.timeout, func() { limit.closeUnstarted(ctx, connection, record) })
-	// A timer left running would hold the connection for the whole limit, and a flood of short connections would add up.
-	context.AfterFunc(ctx, func() { timer.Stop() })
-	return connection
-}
-
-// closeUnstarted closes and logs a connection that has not started its session.
-func (limit openingLimit) closeUnstarted(ctx charmssh.Context, connection net.Conn, record *openingRecord) {
-	ctx.Lock()
-	defer ctx.Unlock()
-	if ctx.Value(sessionStarted{}) == nil && limit.openings.closeByLimit(record) {
-		_ = connection.Close()
-		logRefusal(limit.logger, connection.RemoteAddr(), openingTimedOut)
-	}
-}
-
-// markStarted marks a connection as having started its session and accepts the request; charm.land/ssh asks for each
-// request, which is the moment a session starts. It refuses a subsystem, as a kiosk serves none.
-func (limit openingLimit) markStarted(session charmssh.Session, requestType string) bool {
-	if requestType == subsystemRequestType {
-		logRefusal(limit.logger, session.RemoteAddr(), subsystemRefused)
-		return false
-	}
-	ctx := session.Context()
-	ctx.Lock()
-	defer ctx.Unlock()
-	ctx.SetValue(sessionStarted{}, true)
 	return true
 }
 

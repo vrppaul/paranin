@@ -166,6 +166,11 @@ const (
 	sessionMaxTimeout  = time.Hour
 )
 
+// The most SSH sessions open at once, all clients together (SEC-6). A session costs the process about 21 MB at the
+// largest terminal the server draws and about 5 MB at 80 by 24; a small host leaves about 1 GB to sessions, so 48 fit
+// even at the largest, and no flood of sessions takes the memory the web runs in.
+const sessionCap = 48
+
 // How often the watch looks at the release's folders: it takes a change once the change has held still for a look,
 // so a page rebuilt reaches the browser at most a second after the build's last write
 const lookInterval = 500 * time.Millisecond
@@ -376,7 +381,7 @@ func serve(asked servingAsked) int {
 	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
 		HostKeyPath: fromEnvironment(hostKeyVariable, defaultHostKey), OpeningTimeout: openingTimeout,
-		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout, Letters: letters,
+		IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout, SessionCap: sessionCap, Letters: letters,
 	}
 	sshServer, err := ssh.New(store, logger, settings)
 	if err != nil {

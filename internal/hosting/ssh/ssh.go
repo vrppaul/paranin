@@ -1,8 +1,9 @@
 // Package ssh serves the TUI over SSH as a kiosk, not a shell (docs/REQUIREMENTS.md): anyone may connect without a
 // key or a password (FR-1), a session with a terminal reads the site and opens on the blog page its user's name reaches
 // (D26), and nothing else is served (SEC-1, SEC-2). A session with no terminal is refused, a panic ends only its own
-// session, and limits on time and memory bound what a connection can cost (SEC-3 to SEC-7). Each session and refusal
-// is logged (SEC-13, SEC-15).
+// session, limits on time and memory bound what a connection can cost, and caps bound how many connections and
+// sessions are open (SEC-3 to SEC-7). Each session and refusal is logged, a client's flood of one kind of refusal as
+// one line an interval (SEC-13, SEC-15).
 //
 // A panic in the TUI is logged with its session and stack and passed up to Bubble Tea, which ends the session. The
 // server alone ends sessions: no session's program answers the server's signals, so a stop waits for the open ones.
@@ -16,7 +17,6 @@ import (
 	"net"
 	"runtime/debug"
 	"slices"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -39,8 +39,11 @@ const (
 	lastedKey = "lasted"
 	panicKey  = "panic"
 	stackKey  = "stack"
-	// refusalKey names the kind of refusal a connection met.
+	// refusalKey names the kind of refusal a connection met; clientKey and countKey the client block refusals of a kind
+	// came from, and how many an interval counted.
 	refusalKey = "refusal"
+	clientKey  = "client"
+	countKey   = "count"
 	// The counts of requests a session refused, by reason.
 	unreadableKey     = "unreadable"
 	unreadVariableKey = "unread_variable"
@@ -63,6 +66,9 @@ type Settings struct {
 	OpeningTimeout time.Duration
 	IdleTimeout    time.Duration
 	MaxTimeout     time.Duration
+	// SessionCap is the most sessions open at once, all clients together (SEC-6): a host sizes it by the memory it
+	// leaves them
+	SessionCap int
 	// Letters take the letters written in a session's form, the inbox the web's form writes to
 	Letters tui.LetterTaker
 }
@@ -88,14 +94,16 @@ type guard struct {
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
 	opening := sessions{logger: logger, drawn: release.Register(store, draw), letters: settings.Letters}
 	watching := guard{logger: logger}
+	refusals := newRefusalTally(logger)
+	life := connectionLife{openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), refusals: refusals}
 	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the refusal of a
 	// session with no terminal, the TUI.
 	server, err := wish.NewServer(
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
-		openingLimit{timeout: settings.OpeningTimeout, logger: logger, openings: &openings{lock: sync.Mutex{}, records: map[string]*openingRecord{}}}.apply,
-		sessionLimits{logger: logger}.apply,
+		life.apply,
+		sessionLimits{logger: logger, refusals: refusals}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),
 			activeterm.Middleware(),

@@ -76,8 +76,8 @@ func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer let
 
 // take keeps a letter Read made from a client, once the client is within its rate: sent where it is kept, not sent
 // otherwise, the fault under it logged. A letter the client had kept within the window is answered as sent, not kept
-// again; only a letter kept counts to the rate. The client is the address the host trusts; an IPv6 one counts by its
-// /64.
+// again; only a letter kept counts to the rate. The client is the block of the address the host trusts, as the
+// clients package names it.
 func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address netip.Addr) letter.Outcome {
 	encoded, err := json.Marshal(incoming)
 	if err != nil {

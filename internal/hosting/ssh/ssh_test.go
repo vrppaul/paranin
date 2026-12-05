@@ -54,6 +54,8 @@ const (
 	// loopbackClient is the address a test's client connects from; endOfTransmission is Ctrl+D as a terminal sends it.
 	loopbackClient    = "127.0.0.1"
 	endOfTransmission = "\x04"
+	// sessionsAtOnce is more sessions than a test opens at once.
+	sessionsAtOnce = 8
 )
 
 // commonTerminal is the size of a reader's terminal, well within the bound.
@@ -305,7 +307,7 @@ func TestASecondSessionOnAConnectionIsRefusedAndLogged(test *testing.T) {
 	if _, err := client.NewSession(); !errors.As(err, &refusal) || refusal.Reason != gossh.ResourceShortage {
 		test.Errorf("a second session on the connection = %v, want it refused for want of resources", err)
 	}
-	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String()}
+	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String(), client: "", count: 0}
 	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
 		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
 	}
@@ -316,7 +318,7 @@ func TestASecondSessionOnAConnectionIsRefusedAndLogged(test *testing.T) {
 func TestAClosedSessionLeavesNoGoroutineBehind(test *testing.T) {
 	server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
 	synctest.Test(test, func(test *testing.T) {
-		clientEnd, serverEnd := memoryConnections()
+		clientEnd, serverEnd := memoryConnections(memoryAddress)
 		go server.server.HandleConn(serverEnd)
 		client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 		output, _ := openTerminal(test, session, commonTerminal())
@@ -348,7 +350,7 @@ func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
 			records := make(chan slog.Record, logLines)
 			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
 			synctest.Test(test, func(test *testing.T) {
-				clientEnd, serverEnd := memoryConnections()
+				clientEnd, serverEnd := memoryConnections(memoryAddress)
 				go server.server.HandleConn(serverEnd)
 				opened := time.Now()
 				testCase.reaches(test, clientEnd)
@@ -359,7 +361,7 @@ func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
 			})
 			want := []loggedRefusal{}
 			for _, kind := range testCase.want {
-				want = append(want, loggedRefusal{kind: string(kind), remote: memoryAddress})
+				want = append(want, loggedRefusal{kind: string(kind), remote: memoryAddress, client: "", count: 0})
 			}
 			if logged := refusalsLogged(records); !slices.Equal(logged, want) {
 				test.Errorf("the log of a connection %s holds the refusals %+v, want %+v", testCase.name, logged, want)
@@ -401,7 +403,7 @@ func askingForASubsystem(test *testing.T, connection net.Conn) {
 func TestAConnectionEndsWithItsSession(test *testing.T) {
 	server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
 	synctest.Test(test, func(test *testing.T) {
-		clientEnd, serverEnd := memoryConnections()
+		clientEnd, serverEnd := memoryConnections(memoryAddress)
 		go server.server.HandleConn(serverEnd)
 		client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 		output, _ := openTerminal(test, session, commonTerminal())
@@ -443,7 +445,7 @@ func TestASessionIsClosedByItsIdleAndItsMaximumTimeout(test *testing.T) {
 			settings.IdleTimeout, settings.MaxTimeout = testCase.idle, testCase.maximum
 			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
 			synctest.Test(test, func(test *testing.T) {
-				clientEnd, serverEnd := memoryConnections()
+				clientEnd, serverEnd := memoryConnections(memoryAddress)
 				go server.server.HandleConn(serverEnd)
 				_, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 				output, _ := openTerminal(test, session, commonTerminal())
@@ -462,7 +464,7 @@ func TestASessionIsClosedByItsIdleAndItsMaximumTimeout(test *testing.T) {
 func TestASessionStartedInTimeOutlivesItsTimeToStart(test *testing.T) {
 	server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
 	synctest.Test(test, func(test *testing.T) {
-		clientEnd, serverEnd := memoryConnections()
+		clientEnd, serverEnd := memoryConnections(memoryAddress)
 		go server.server.HandleConn(serverEnd)
 		client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 		output, input := openTerminal(test, session, commonTerminal())
@@ -528,7 +530,7 @@ func TestInputReachesTheTUIAtAReadersPaceAndAPasteAtOnce(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			server := newServer(test, slog.New(slog.DiscardHandler), fixtureSettings(test), false)
 			synctest.Test(test, func(test *testing.T) {
-				clientEnd, serverEnd := memoryConnections()
+				clientEnd, serverEnd := memoryConnections(memoryAddress)
 				go server.server.HandleConn(serverEnd)
 				client, session := sessionOver(test, clientEnd, memoryAddress, "reader")
 				output, input := openTerminal(test, session, commonTerminal())
@@ -831,11 +833,12 @@ func listening(test *testing.T, server *Server) string {
 	return listener.Addr().String()
 }
 
-// fixtureSettings are the settings of a fixture server, with timeouts too long to end a test's session.
+// fixtureSettings are the settings of a fixture server, with timeouts too long to end a test's session and room for
+// more sessions than a test opens.
 func fixtureSettings(test *testing.T) Settings {
 	return Settings{
 		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
-		MaxTimeout: longTimeout,
+		MaxTimeout: longTimeout, SessionCap: sessionsAtOnce,
 	}
 }
 
@@ -973,17 +976,29 @@ func (search *attributeSearch) look(attribute slog.Attr) bool {
 	return !search.held
 }
 
-// loggedRefusal is a connection refusal as logged: its kind and the client's address.
+// loggedRefusal is a connection refusal as logged: its kind and the client's address, or, for the refusals of a kind
+// from one client counted within an interval, the client's block and their count.
 type loggedRefusal struct {
 	kind   string
 	remote string
+	client string
+	count  int64
 }
 
 // refusalOf returns the refusal a record logs, and whether it logs one.
 func refusalOf(record slog.Record) (loggedRefusal, bool) {
 	kind, refused := valueOf(record, refusalKey)
-	remote, _ := valueOf(record, remoteKey)
-	return loggedRefusal{kind: kind.String(), remote: remote.String()}, refused
+	logged := loggedRefusal{
+		kind: kind.String(), remote: textOf(record, remoteKey), client: textOf(record, clientKey), count: countOf(record, countKey),
+	}
+	return logged, refused
+}
+
+// textOf returns the text under a key in the record, or none.
+func textOf(record slog.Record, key string) string {
+	value, _ := valueOf(record, key)
+	text, _ := value.Any().(string)
+	return text
 }
 
 // refusalsLogged returns the refusals already logged, in order.

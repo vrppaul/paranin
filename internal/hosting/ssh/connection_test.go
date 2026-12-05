@@ -12,24 +12,26 @@ import (
 // write their version line and first packets at once, as SSH does.
 const chunksHeld = 64
 
-// The network name and the address of a connection in memory.
+// The network name of a connection in memory, and the address of its server's end, which is also the address of a
+// client that names none.
 const (
 	memoryNetwork = "memory"
 	memoryAddress = "memory"
 )
 
-// memoryConnections returns both ends of a connection in memory, so a synctest bubble sees the server's goroutines
-// blocked on a channel, which it does not for a socket.
-func memoryConnections() (*memoryConnection, *memoryConnection) {
+// memoryConnections returns both ends of a connection in memory from a client's address, so a synctest bubble sees
+// the server's goroutines blocked on a channel, which it does not for a socket.
+func memoryConnections(clientAddress string) (*memoryConnection, *memoryConnection) {
 	toServer, toClient := make(chan []byte, chunksHeld), make(chan []byte, chunksHeld)
 	clientEnd, serverEnd := newConnectionEnd(), newConnectionEnd()
+	clientEndpoint, serverEndpoint := memoryEndpoint{address: clientAddress}, memoryEndpoint{address: memoryAddress}
 	client := &memoryConnection{
 		incoming: toClient, outgoing: toServer, own: clientEnd, peer: serverEnd, unread: nil,
-		reading: newConnectionDeadline(), writing: newConnectionDeadline(),
+		reading: newConnectionDeadline(), writing: newConnectionDeadline(), local: clientEndpoint, remote: serverEndpoint,
 	}
 	server := &memoryConnection{
 		incoming: toServer, outgoing: toClient, own: serverEnd, peer: clientEnd, unread: nil,
-		reading: newConnectionDeadline(), writing: newConnectionDeadline(),
+		reading: newConnectionDeadline(), writing: newConnectionDeadline(), local: serverEndpoint, remote: clientEndpoint,
 	}
 	return client, server
 }
@@ -59,6 +61,8 @@ type memoryConnection struct {
 	unread  []byte
 	reading *connectionDeadline
 	writing *connectionDeadline
+	local   memoryEndpoint
+	remote  memoryEndpoint
 }
 
 func (connection *memoryConnection) Read(buffer []byte) (int, error) {
@@ -117,11 +121,11 @@ func (connection *memoryConnection) Close() error {
 }
 
 func (connection *memoryConnection) LocalAddr() net.Addr {
-	return memoryEndpoint{}
+	return connection.local
 }
 
 func (connection *memoryConnection) RemoteAddr() net.Addr {
-	return memoryEndpoint{}
+	return connection.remote
 }
 
 func (connection *memoryConnection) SetDeadline(moment time.Time) error {
@@ -192,9 +196,11 @@ func isClosed(channel <-chan struct{}) bool {
 	}
 }
 
-// memoryEndpoint is the address of either end of a connection in memory.
-type memoryEndpoint struct{}
+// memoryEndpoint is the address of one end of a connection in memory.
+type memoryEndpoint struct {
+	address string
+}
 
 func (memoryEndpoint) Network() string { return memoryNetwork }
 
-func (memoryEndpoint) String() string { return memoryAddress }
+func (endpoint memoryEndpoint) String() string { return endpoint.address }

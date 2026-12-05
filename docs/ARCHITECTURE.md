@@ -874,7 +874,9 @@ and web routes.
   each the first time a request asks for it, as it draws a filtered list.
 - **The layers**: `words`, the site's words as a typed value, and `atomicfile`,
   the write of a file whole that `content` and `assets` share, on nothing of
-  ours, under every other part; `typst`, Typst run on a face's template and
+  ours, under every other part; `clients`, what counts as one client and as
+  one allocation of clients, which the inbox rates letters by and the SSH
+  host caps connections by, on nothing of ours; `typst`, Typst run on a face's template and
   its facts, on nothing of ours, under the faces that draw with it and kept
   from every part that knows no face; `content`, on `words`, `document`, `look`
   and `assets` (the page's build) at the foot, side by side, a face reading
@@ -1248,6 +1250,7 @@ internal/release/        # the content, the build and what was drawn as one snap
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once; take a post's revision, the one writer of the format
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
+internal/clients/        # who a client is: the address a connection came from, the block of addresses that counts as one client, and the allocation that holds it
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
 internal/assets/         # the page's build and what Typst drew, the cards and the CV: each folder's manifest and files, read and checked; the drawn folder, the one writer of its format
@@ -1278,7 +1281,7 @@ MVP reads from env with sane defaults (12-factor):
 | Var | Default | Meaning |
 | --- | --- | --- |
 | `PARANIN_SSH_ADDR` | `localhost:23234` | SSH listen address |
-| `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored; made when missing) |
+| `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored); the default is made when missing, and a path set here that holds no key refuses the start |
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
 | `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the file the letters written to the owner are kept in for a year, his alone (0600), each with the adapters still to deliver it |

@@ -14,8 +14,9 @@ fault: no load, no scans of the host.
 ## What is in scope
 
 - The SSH face: anything that gets past the TUI to a shell, a file, another session, the host key, or that
-  holds the server's resources past the bounds of one session in `docs/REQUIREMENTS.md` §5.3. A flood of
-  connections is known: its caps, SEC-6, come with hosting.
+  holds the server's resources past the bounds of one session or the caps on connections and sessions in
+  `docs/REQUIREMENTS.md` §5.3. The server caps a flood of connections (SEC-6); their rate is bounded at the
+  host's firewall.
 - The web face: the answers by content type, the headers, anything that runs a script the page did not ship.
 - The content check: a value that passes `paranin check` and reaches a reader's terminal or browser as more
   than text.

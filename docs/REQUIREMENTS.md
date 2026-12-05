@@ -80,8 +80,8 @@ UI reachable over SSH. Success for Phase 1:
 
 ### 4.3 Availability
 - **NFR-5 [v1]** Single-host best-effort availability; a crash in one session
-  never takes down the server (panic isolation). Process is restarted by
-  systemd on failure.
+  never takes down the server (panic isolation). Each container is
+  restarted after every stop, however many (`deploy/compose.yaml`).
 
 ### 4.4 Usability & accessibility
 - **NFR-6 [v1]** Works across common SSH clients and terminals (incl. mobile
@@ -135,11 +135,11 @@ bound's value and its reason are its constant's, named there.
 | **SEC-5** | *DoS* — idle/slowloris connections hold resources | Close a connection that starts no session in time, its handshake counted, and a session idle too long or open too long | Yes: `openingTimeout`, `sessionIdleTimeout`, `sessionMaxTimeout` (`cmd/paranin/main.go`); ARCHITECTURE, Phase 1 | [MVP] |
 | **SEC-6** | *DoS* — connection floods | Per-IP concurrent-connection cap + global max sessions; connection rate limiting | Yes but the rate of connections, which the host's firewall is to bound (`TODO.md`): before its handshake a connection is refused past its client's open connections (`clientConnectionCap`) or those not yet in session (`clientOpeningCap`), past its allocation's open connections (`allocationConnectionCap`), and past those of every client not yet in session (`openingConnectionCap`, sized by the descriptors); as it starts its session, past the sessions open at once (`sessionCap`, `cmd/paranin/main.go`, sized by memory). A client and its allocation are as `internal/clients` names them. `internal/hosting/ssh/admission.go` | [v1] |
 | **SEC-7** | *DoS* — resource exhaustion (memory/goroutines) | Bound what each session takes: its terminal's size, one session a connection, its input's pace, the line typed, its environment; leave no goroutine once it closes | Yes: `widestTerminal`, `tallestTerminal`, `inputRate`, `inputBurst`, `colourVariables`, `longestColourValue` (`internal/hosting/ssh/channels.go`), `typedLimit` (`internal/face/tui/keys.go`), the goroutines in `internal/hosting/ssh/ssh_test.go`; ARCHITECTURE, Phase 1 | [v1] |
-| **SEC-8** | *Tampering/EoP* — host compromise blast radius | Run as **non-root**, least privilege; dedicated user; container/systemd sandboxing (`NoNewPrivileges`, read-only FS, etc.); host firewall | Yes but the deploy (`TODO.md`, hosting): the public site runs apart from the keep, which holds what is worth taking (SEC-17) | [v1] |
+| **SEC-8** | *Tampering/EoP* — host compromise blast radius | Run as **non-root**, least privilege; dedicated user; container/systemd sandboxing (`NoNewPrivileges`, read-only FS, etc.); host firewall | Yes but the host's firewall and gVisor's install, at hosting (`TODO.md`): the public site runs apart from the keep, which holds what is worth taking (SEC-17), each a container of its own non-root user with a read-only root, every capability dropped, `no-new-privileges`, bounds on memory, processes and files, under gVisor's `runsc`, on an image with no shell (`Dockerfile`, `deploy/compose.yaml`) | [v1] |
 | **SEC-9** | *Info disclosure* — leak host FS / env / secrets via UI | UI renders only `content`; never reflects server FS/env; no secrets in process env beyond what's needed | Yes: the server reads from its environment its addresses, the host key's path, the IndexNow key, the letters' file, whether to trust a proxy, Telegram's chat, the keep's socket, and the path of the file that holds its bot's token, the one secret, which the environment never holds and no log or error writes; where the keep's socket is named, the site reads neither the letters' file nor Telegram's (ARCHITECTURE, Configuration) | [v1] |
 | **SEC-10** | *Spoofing* — host-key churn erodes client trust (TOFU) | Persist a stable ed25519 host key on a fixed path; back it up; never commit it | Yes but the backup, which is deploy's (`TODO.md`): `PARANIN_SSH_HOST_KEY` (ARCHITECTURE, Configuration) | [v1] |
-| **SEC-11** | *DoS at network edge* — volumetric attacks on SSH port | Hetzner Cloud Firewall; `fail2ban`/throttling; note Cloudflare proxy does **not** cover plain SSH (see ARCHITECTURE) | No: at deploy (`TODO.md`, hosting) | [v1] |
-| **SEC-12** | *Tampering* — supply-chain / vulnerable deps | Pin versions; run `govulncheck` and dependency updates in CI | Yes but the updates, which come with the repository's remote (`TODO.md`): `go.mod`, `web/pnpm-lock.yaml`, `.github/workflows/gates.yml`, `.pre-commit-config.yaml` | [v1] |
+| **SEC-11** | *DoS at network edge* — volumetric attacks on SSH port | Hetzner Cloud Firewall; `fail2ban`/throttling; no proxy stands in front of plain SSH (ARCHITECTURE, Deployment) | No: at deploy (`TODO.md`, hosting) | [v1] |
+| **SEC-12** | *Tampering* — supply-chain / vulnerable deps | Pin versions; run `govulncheck` and dependency updates in CI | Yes but the updates, which come with the repository's remote (`TODO.md`): `go.mod`, `web/pnpm-lock.yaml`, `.github/workflows/gates.yml`, `.pre-commit-config.yaml`; the image's bases pinned by digest, the image signed by cosign with its SLSA provenance attested, and the host deploying only an image it verifies the workflow on main signed and attested, with no credential of the server in CI (`deploy/host`) | [v1] |
 | **SEC-13** | *Repudiation* — no audit trail for abuse | Structured logs of connects/disconnects/errors with timestamps (privacy-limited per NFR-13) | Yes: each session as it opens and closes, its refused requests once, and each connection refused with its kind: a second session, a subsystem, no session started in time, a handshake that failed, a cap passed, an address and port open already; the refusals of a kind from one client within an interval of its last line (`refusalLogInterval`) as one line naming the client with their count, and past the clients the log keeps a window for (`refusalSourcesTracked`), those of every other client together (`internal/hosting/ssh/ssh.go`, `channels.go`, `admission.go`) | [v1] |
 | **SEC-14** | *Tampering* — secrets leak via repo | No secrets in git; `.gitignore` covers keys/.env; config via env | Yes: `.gitignore`, and the `detect-private-key` hook (`.pre-commit-config.yaml`) | [MVP] |
 | **SEC-15** | *Tampering* — a client's text forges lines of the log | A client's text reaches the log quoted and cut short | Yes: `longestLoggedText` (`internal/hosting/ssh/ssh.go`), and slog's text handler (`cmd/paranin/main.go`) | [v1] |
@@ -189,11 +189,10 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
   /24, an IPv6 /48), and none for all, so a flood shuts out only its
   senders; a cap on letters of one wording from anyone, three an hour
   (owner, 2026-12-05), a wording its letters and digits alone, which stops
-  a pasted flood and not one of look-alike letters. Behind Cloudflare the
-  client is
-  `CF-Connecting-IP`, trusted only from Cloudflare's addresses, and the
-  origin's HTTP open to them alone, since anyone can write
-  `X-Forwarded-For`.
+  a pasted flood and not one of look-alike letters. Behind Traefik the
+  client is the address it names last in `X-Forwarded-For`, which anyone
+  else can write earlier in the header but not there, trusted as the web's
+  port is reached through Traefik alone (`PARANIN_TRUST_PROXY`).
 - The Telegram token comes from a file the environment names, never from
   the environment itself, and never reaches a log or an error; a message
   goes to Telegram with no `parse_mode` and no link's preview, its
@@ -209,23 +208,37 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
 
 **Hosting**, beside SEC-8, SEC-10, SEC-11 and SEC-6, which holds before
 port 22 is opened.
-- One process holds both faces, so what stops one stops both: systemd's
-  `MemoryMax`, `TasksMax` and `LimitNOFILE` bound it, and it restarts on
-  failure.
-- `ProtectSystem=strict`; `CAP_NET_BIND_SERVICE` for port 22, the host's own
-  `sshd` on another port behind the firewall.
-- The host key on a lasting volume, never in the image; the
-  `.dockerignore` leaves out `.paranin/`, `.ssh/`, `_old/` and `build/`.
-- Cloudflare ignores `Vary: Accept`: no "Cache Everything" on an address
-  whose format the `Accept` header chooses, or a browser gets the manual
-  cached for `curl`. HSTS at the edge.
-- The log is rotated.
+- Two containers of one image, the site and the keep (ADR-0006), each its
+  own non-root user, with a read-only root, every capability dropped,
+  `no-new-privileges` and a small noexec `/tmp`; memory, processes and open
+  files bounded for each, `GOMEMLIMIT` under the memory's bound, a health
+  check of each (`paranin health`), and each restarted after every stop
+  (`deploy/compose.yaml`). The compose file writes out the image's
+  repository, the runtime, the published port and the host's paths; its one
+  variable of the image is the digest.
+- The keep's memory holds the journal's index alone, never a letter's
+  words, so a full journal costs it no more than an empty one's bound.
+- The TUI listens on 2222 inside, published as 22, so no capability binds a
+  low port; the host's own `sshd` on another port behind the firewall.
+- The image holds the binary, the published content, the page's build, what
+  Typst drew and CA certificates on distroless's static image, no shell; the
+  `.dockerignore` lets in only what the build reads, never `.paranin/`,
+  `.ssh/`, `_old/`, `data/` or a post not committed, and the build leaves
+  every draft out of the content it holds (`paranin publish`).
+- The host key on a lasting volume, mounted read-only, never in the image;
+  the letters on a host folder of a noexec filesystem; the bot's token a
+  compose secret.
+- No cache stands in front of the site, so `Vary: Accept` holds and no
+  browser gets the manual cached for `curl`. HSTS on the https answers.
+- The log goes to standard output and error, and the host's journald keeps
+  and rotates it.
 
 ## 6. Constraints & assumptions
 - **C-1** Implementation language is Go (also a learning goal).
 - **C-2** Stack is Charm v2 (`charm.land/*`); see ADR-0001.
 - **C-3** Single developer; favor simplicity and incremental delivery.
-- **C-4** Hosting: Hetzner VPS; Cloudflare in front of the web face only.
+- **C-4** Hosting: one Hetzner VPS, Coolify deploying the site and the keep as two containers of one image;
+  Traefik, Coolify's proxy, ends TLS with Let's Encrypt; no Cloudflare (owner, 2026-12-05).
 - **A-1** Visitor volume is modest (personal site), but bursts/abuse are possible.
 
 ## 7. Open questions / decisions log

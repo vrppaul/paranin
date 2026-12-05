@@ -1200,9 +1200,9 @@ yield nothing, on one server (owner, 2026-12-05).
   question; an alert on a spike of them comes with hosting (`TODO.md`).
 - A letter written while the keep is down is not kept; its reader is told
   so and may send it again.
-- Between the socket's making and its chmod, its mode is the umask's: the
-  keep's folder of the socket, closed to anyone but its user and group,
-  covers that moment at deploy.
+- Between the socket's making and its chmod, its mode is the umask's; the
+  socket's folder, the keep's user's and the shared group's alone (0750,
+  Dockerfile), lets no other user reach it in that moment.
 - The keep gives up the addresses it held for IndexNow in memory when it
   stops, as the notifier did; a crawler finds the pages through the
   sitemap.
@@ -1349,6 +1349,8 @@ sessions on a stop.
 cmd/paranin/main.go      # check the content, serve it with the build and what was drawn (both servers, IndexNow, the signals, the stop), or revise a post
 cmd/paranin/draw.go      # draw the cards and the CV of the content with Typst, again as it changes under --watch, and hand them to assets to write
 cmd/paranin/keep.go      # run the keep (ADR-0006): the inbox, Telegram and IndexNow's pinger served on its socket; and which keep serve hands letters to
+cmd/paranin/health.go    # a container's health check: the site's web and SSH handshake, or the keep's socket
+cmd/paranin/publish.go   # copy the content a reader may read, every draft left out, which the image holds
 internal/hosting/reindex/ # each address that changes, as a reload takes or a post comes out, handed to a submitter: the pinger, or the keep's client
 internal/hosting/keep/   # the keep's socket, its mode and group, a stale one replaced, and the server of the private API on it, its bounds set
 internal/keepapi/        # the private API between the site and the keep: its paths, the site's client, the keep's handler
@@ -1391,6 +1393,10 @@ design/fonts/            # the faces, each under its own licence, as released: t
 design/tokens.yaml       # the design's colours, lengths in cells, shares of the screen's height and counts, which internal/look and the page's tokens are written from, and the page's mixes of the colours, faces, text styles, other lengths, times and layers, which only the page takes
 design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
+Dockerfile               # the one image the site and the keep run: the page, the drawings, the binary, on distroless static
+deploy/compose.yaml      # the site and the keep as Coolify deploys them: users, the socket's group, volumes, bounds, runtime, health
+deploy/compose.local.yaml # a local run of it: the image built here, runc, a port and folders of the developer's own
+deploy/host/             # the host's deploy: a timer that verifies main's newest image by cosign, then has Coolify deploy it
 ```
 
 Each part is held to its layer by depguard (`.golangci.yml`, `.claude/rules/go.md`).
@@ -1418,34 +1424,96 @@ variables: `paranin keep` reads them, and both read the IndexNow key
 
 No secrets in the repo. Future API keys (Phase 3+) come from env only.
 
-## Deployment architecture (Phase 1 → public)
+## Deployment architecture
 
 ```
-   ssh client ─────────────────────────────────▶  Hetzner VPS
-                  (DNS A record for paran.in)        └ paranin (systemd)
-                  Cloudflare "DNS only" for SSH         port 22 → TUI
-
-   browser ──▶ Cloudflare (proxy/CDN/DDoS) ──▶ Hetzner VPS  (Phase 2 web face)
+   ssh client ──TCP 22──────────────────────────▶ site  :2222  (the TUI)
+                                                    │ unix socket, its folder 0750
+   browser, curl ──80/443──▶ Traefik (Coolify) ──▶ site  :8080  (the web)
+                             ends TLS, Let's Encrypt  │
+                                                    keep  (no port: letters, token,
+                                                           Telegram, IndexNow)
 ```
 
-- **Host:** Hetzner VPS (small). App ships as a single static Go binary, run
-  under **systemd** (or a container). Host key persisted on a stable path.
-- **Cloudflare + the SSH caveat:** Cloudflare's standard proxy (orange cloud)
-  is **HTTP/HTTPS only** and will **not** proxy plain SSH on port 22. Options:
-  1. **DNS-only (grey cloud)** A record → straight to the Hetzner IP. Plain
-     `ssh paran.in` works, but Cloudflare's DDoS shield does **not** cover SSH
-     and the origin IP is exposed. ← simplest; relies on our own SSH hardening.
-  2. **Cloudflare Spectrum** — proxies raw TCP/SSH (DDoS-protected), but it's a
-     paid/Enterprise feature.
-  3. **Cloudflare Tunnel** — free, but clients must use `cloudflared`
-     (`ProxyCommand`), so it's not vanilla `ssh paran.in`.
-- **Decision deferred to deploy time.** Default expectation: **option 1** for
-  SSH (with strong host-level hardening — see REQUIREMENTS §5) and Cloudflare in
-  front of the **web** face only.
-- **Firewall:** Hetzner Cloud Firewall + host firewall (ufw/nftables); expose
-  only the SSH-TUI port and (later) 80/443. Consider moving the *admin* SSH (for
-  server management) to a non-standard port or key-only + allowlist, separate
-  from the public TUI port.
+One Hetzner VPS runs Coolify, which deploys `deploy/compose.yaml`: two
+containers of one image (ADR-0006), each its own non-root user, the
+socket's group the one both share. No Cloudflare stands in front (owner,
+2026-12-05): DNS names the server, Traefik, Coolify's proxy, ends TLS with
+Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
+
+- **The image** (`Dockerfile`): the page built at its lockfile's tools, the
+  cards and the CV drawn by Typst at its pin, a static binary at the
+  toolchain `go.mod` pins, and the release they make checked, all on
+  distroless's static image (Debian 13, `nonroot`): the binary, the
+  content, the page's build, what Typst drew, and CA certificates, with no
+  shell and no package manager. Every base is pinned by digest; distroless
+  is signed keylessly and verified so. The build reads the commit alone
+  (`.dockerignore`), and one commit builds one digest: `-trimpath`, no
+  build id, and every time stamp the commit's (`SOURCE_DATE_EPOCH`).
+  Distroless rather than Chainguard's static image, whose free tier offers
+  only its latest tag: distroless keeps a tag per Debian release, as free.
+  The content it holds is what `paranin publish` copies, every draft left
+  out (content's `Unpublished`), and the drawings and the release's check
+  are made of that, so a public image holds no post its author has not let
+  out.
+- **The compose file** writes out every value that bears on what runs or
+  where: the image's repository, the runtime, the published port and the
+  host's paths. Its one variable of the image is the digest,
+  `PARANIN_DIGEST`; the rest name no path and no power, the bot's chat and
+  the public IndexNow key. A hand on Coolify's variables so changes no
+  runtime, path or registry. A local run overrides the image, the runtime,
+  the port and the paths by `deploy/compose.local.yaml`, for development
+  and its checks alone.
+- **The site** serves the web on 8080, which Traefik alone reaches, by the
+  domain Coolify names with Redirect HTTP to HTTPS off: plain http answers
+  `curl` with the manual, and the site sends a browser to https itself
+  (WEB.md). It trusts Traefik's `X-Forwarded-For`. The TUI listens on 2222,
+  published as the host's 22; the host's own `sshd` moves to another port.
+  The host key is a volume mounted read-only, made once on the host; a key
+  missing refuses the start.
+- **The keep** publishes no port. It holds the letters on a host folder of
+  a noexec filesystem, a bind keeping the noexec a named volume's mount
+  cannot ask for; the bot's token comes as a compose secret, a file read
+  through `PARANIN_TELEGRAM_TOKEN_FILE`. Its memory is bounded by the
+  journal's index alone: the index holds each letter's facts and where its
+  line lies, never its words, which a worker reads from the journal for
+  each attempt, and a load and a compaction read and write the journal a
+  line at a time. With a full journal of 64 MB its heap stays near 12 MB,
+  so its bound is 64 MB.
+- **Both** run with a read-only root, every capability dropped,
+  `no-new-privileges`, a small noexec `/tmp`, bounds on memory, processes
+  and open files, `GOMEMLIMIT` under the memory's, and a restart after
+  every stop, however many. Their runtime is gVisor's `runsc`, whose
+  `--host-uds` lets the keep make its socket on the host and the site open
+  it (chunk C sets it in Docker's `daemon.json`). Each has a health check,
+  `paranin health site` or `keep`, run in its container: the site's web
+  answers its root and its SSH server makes a handshake with its own host
+  key, opening no session; the keep answers on its socket. They share a
+  network with IPv6, so a reader's IPv6 connection keeps its address where
+  Docker's proxy would hand it on as the gateway's. They log to standard
+  output and error.
+- **The pipeline** (`.github/workflows/gates.yml`, job `image`): built on
+  every run; on main, once the gates pass, pushed to GHCR with its SBOM and
+  SLSA provenance (v1, `mode=max`), signed by cosign keylessly with the
+  workflow's identity, its provenance attested by the same, and only then
+  tagged `main`. CI holds no credential of the server.
+- **The deploy** is the host's (`deploy/host`): a timer runs
+  `paranin-deploy`, which reads the digest GHCR names `main` by, verifies by
+  cosign that this repository's workflow on main signed the image and
+  attested its provenance, and only then sets `PARANIN_DIGEST` and asks for
+  a deploy by Coolify's API on the host, with a token root alone reads. A
+  verification or a deploy that fails deploys nothing and alerts: the
+  journal at err, and the owner on Telegram. Coolify's token never leaves
+  the server, so a hand on GitHub's secrets reaches no runtime, path or
+  host file.
+- **The host** (chunk C): the firewall opens 22, 80 and 443 alone and
+  keeps the site from reaching out, the gateway and Coolify among it; the
+  admin's `sshd` on another port; Docker's `userland-proxy` off, so a
+  connection to the published port keeps its source however it comes; the
+  letters' folder and the token's file made with their owners; the host
+  key made once and backed up (SEC-10); the deploy's units, its settings,
+  Coolify's token and cosign at its pin installed; journald keeping the
+  logs.
 
 ## Testing strategy
 

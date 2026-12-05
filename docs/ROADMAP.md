@@ -31,8 +31,9 @@ earlier one. The content, the one source of facts, is shared by all phases.
 - **M3 — Polish.** Theme, layout, responsive to window resize, help view.
 - **M4 — Hardening.** Idle/absolute timeouts, per-IP connection caps, panic
   recovery, rate limiting, structured logging. (See REQUIREMENTS §5.)
-- **M5 — Deploy.** Static binary → Docker → Hetzner VPS; DNS for `paran.in`
-  (SSH strategy per ARCHITECTURE), systemd unit, host-key persistence.
+- **M5 — Deploy.** Static binary → one image → Hetzner VPS, the site and the
+  keep as two containers Coolify deploys; DNS for `paran.in`, host-key
+  persistence (ARCHITECTURE, Deployment).
 
 The **MVP** delivered first covers M1 + M2 with the easy parts of M3 and the
 cheap parts of M4 (PTY required, panic recovery, timeouts).
@@ -42,7 +43,7 @@ cheap parts of M4 (PTY required, panic recovery, timeouts).
 - **Phase 2 — Web résumé (normies / vim modes).** One Go server renders the
   profile as HTML with a normies mode and a keyboard-driven vim mode, as
   markdown for agents, as a man page for `curl`, and as `cv.pdf`. Has a
-  contact form. Behind Cloudflare. Reuses `content`. Contract:
+  contact form. Behind Traefik. Reuses `content`. Contract:
   [WEB](WEB.md).
 - **Phase 3 — The brain.** LLM (Claude API) grounded in `content`, with
   guardrails (on-topic, no invented facts, not a free LLM proxy), rate/cost caps.

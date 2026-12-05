@@ -36,8 +36,8 @@ HTML, which every crawler not on it would miss. A client whose agent was changed
 
 The first version guessed every request's format from its agent and so split a cache by every browser's version
 (`docs/FOUNDATION.md` §3.1, 11). Here the agent is read only where `Accept` names no format, and the split costs
-nothing: every negotiated answer is `no-cache`, and no CDN caches an address whose format `Accept` chooses
-(`docs/REQUIREMENTS.md`, Cloudflare).
+nothing: every negotiated answer is `no-cache`, and no cache stands in front of the site (`docs/REQUIREMENTS.md`
+§5.5, Hosting).
 
 ## What every page indexed says
 

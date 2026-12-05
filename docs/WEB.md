@@ -64,6 +64,12 @@ lists the posts out in it alone, in its words; English, the site's own language,
 `HEAD` answers as `GET` does, without the body. A path with an empty segment or a dot segment (`//`, `/a/../b`) is
 redirected to its clean form by `net/http`.
 
+Behind the proxy the server trusts (`PARANIN_TRUST_PROXY`), a request for a page that came in by plain http, as the
+proxy's `X-Forwarded-Proto` says, is answered by the format it chooses: the page is a `301` to the same address on the
+site's own host by https, `Vary: Accept, User-Agent`; the manual and markdown are answered as by https, so the CV's
+`curl paran.in` reads the manual, as curl follows no redirect by itself. A server that trusts no proxy takes no word of
+the scheme.
+
 How long a cache keeps an answer:
 
 | Answer | `Cache-Control` |

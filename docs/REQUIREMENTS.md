@@ -182,8 +182,12 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
 - POST alone, its `Origin` checked; the body read through
   `io.LimitReader` to its bound, so the answers before the bound are kept
   where a body runs past it, each field bounded, parsed into a typed struct.
-- A rate for each client, one for each allocation of clients (an IPv4 /24,
-  an IPv6 /48) and one for all. Behind Cloudflare the client is
+- A rate for each client and one for each allocation of clients (an IPv4
+  /24, an IPv6 /48), and none for all, so a flood shuts out only its
+  senders; a cap on letters of one wording from anyone, three an hour
+  (owner, 2026-12-05), a wording its letters and digits alone, which stops
+  a pasted flood and not one of look-alike letters. Behind Cloudflare the
+  client is
   `CF-Connecting-IP`, trusted only from Cloudflare's addresses, and the
   origin's HTTP open to them alone, since anyone can write
   `X-Forwarded-For`.
@@ -192,9 +196,13 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
   goes to Telegram with no `parse_mode` and no link's preview, its
   letter's words set apart from the header the code writes.
 - The messages' file is 0600, outside the content folder and bounded in
-  size, the marks of deliveries counted; it is a journal a delivery is
-  appended to, never rewritten but by the daily prune, so no mark waits on
-  its size. The log says a message came, never what it says.
+  size, the marks of deliveries counted, and in letters, so its index in
+  memory stays small; full, it drops its oldest letters
+  an adapter delivered and none waits for, never one still to deliver
+  (owner, 2026-12-05), nor one no adapter ever delivered. It is a journal a
+  delivery is appended to, never rewritten but by a compaction, the daily
+  prune's or a full journal's, so no mark waits on its size. The log says a
+  message came, never what it says.
 
 **Hosting**, beside SEC-8, SEC-10, SEC-11 and SEC-6, which holds before
 port 22 is opened.

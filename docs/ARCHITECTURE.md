@@ -889,7 +889,7 @@ and web routes.
   the foot with `words`, on nothing of ours, which delivers what leaves the
   process, retrying a failed attempt until it takes or is refused for good,
   over a store its caller owns; `inbox`, which keeps a letter in its
-  journal, each delivery a mark appended to it and the daily prune its one
+  journal, each delivery a mark appended to it and a compaction its one
   rewrite, the one owner of what is pending, and has the outbox deliver it, on
   `letter` and `outbox`, beside `compose`, `routes` and the faces, which a
   host hands a way to it typed in `letter`; IndexNow's notifier,
@@ -1285,7 +1285,7 @@ MVP reads from env with sane defaults (12-factor):
 | `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored); the default is made when missing, and a path set here that holds no key refuses the start |
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
-| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year, his alone (0600): a line for each letter with the adapters to deliver it, and a line for each delivery made |
+| `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year while it has room, his alone (0600): a line for each letter with the adapters to deliver it and, once compacted, those that delivered it, and a line for each delivery made; full, its oldest letters an adapter delivered and none waits for go first, and a letter still to deliver never (owner, 2026-12-05), nor one no adapter delivered, as one kept while none ran |
 | `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write; unset or empty trusts no proxy, and any other value refuses to start |
 | `PARANIN_TELEGRAM_TOKEN_FILE` | unset | the file that holds the token of the bot Telegram delivers each letter by, read once at the start, the spaces and line ends round it cut, so no listing of the environment shows the token (systemd's `LoadCredential=`, a container's secret); a file that cannot be read or holds no token of Telegram's form refuses the start; the token never logged; set with the chat or not at all (owner, 2026-11-29) |
 | `PARANIN_TELEGRAM_CHAT` | unset | the chat the bot writes each letter to; with neither set the letters are kept and delivered nowhere, which the log warns of (owner, 2026-11-29) |

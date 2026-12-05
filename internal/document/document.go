@@ -125,7 +125,7 @@ func (repository Repository) Parts() (host, owner, name string, parted bool) {
 		return "", "", "", false
 	}
 	path := strings.Trim(parsed.Path, RepositoryPathMark)
-	owner, name, parted = cutLast(path, RepositoryPathMark)
+	owner, name, parted = strings.CutLast(path, RepositoryPathMark)
 	return parsed.Host, owner, name, parted
 }
 

@@ -170,16 +170,7 @@ const MailAt = "@"
 //
 //wrapper:names a mail's mailbox and host, which a face draws apart
 func (mail Mail) Parts() (box, host string, parted bool) {
-	return cutLast(mail.Address, MailAt)
-}
-
-// cutLast is a text cut at the last of a mark: what stands before it and what after; not cut where it holds none.
-func cutLast(text, mark string) (before, after string, cut bool) {
-	at := strings.LastIndex(text, mark)
-	if at < 0 {
-		return text, "", false
-	}
-	return text[:at], text[at+len(mark):], true
+	return strings.CutLast(mail.Address, MailAt)
 }
 
 // LinkOf is the link spans are, where they are one link alone, with no words beside it.

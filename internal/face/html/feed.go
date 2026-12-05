@@ -26,7 +26,7 @@ type FeedWriter struct {
 // NewFeedWriter writes the bodies of a site's posts, at the whole addresses the site writes, in the words of their
 // language, which a card's lines are written in.
 func NewFeedWriter(site routes.Site, siteWords words.Words) FeedWriter {
-	return FeedWriter{spanWriter: spanWriter{addressOf: site.Address}, siteWords: siteWords}
+	return FeedWriter{addressOf: site.Address, siteWords: siteWords}
 }
 
 // Body is a post's body as a feed holds it: its blocks, then every note its lines cite.

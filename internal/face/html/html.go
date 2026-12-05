@@ -373,7 +373,7 @@ func otherLocalesOf(languages []document.Language) []string {
 // card as the drawn folder's manifest has it, with the frame round each, on a day the host reads off its clock.
 func NewPageWriter(site routes.Site, build *assets.Build, cards *assets.Drawn, composed compose.Frame, today time.Time) PageWriter {
 	return PageWriter{
-		spanWriter: spanWriter{addressOf: routes.Reference}, cards: cards, frame: frameOf(site, build, composed), today: today,
+		addressOf: routes.Reference, cards: cards, frame: frameOf(site, build, composed), today: today,
 	}
 }
 

@@ -16,6 +16,8 @@ const (
 	belowName  = "below"
 	// askedMode is a mode no umask of a usual kind changes: the owner alone reads and writes
 	askedMode os.FileMode = 0o600
+	// widerMode lets anyone read and write
+	widerMode os.FileMode = 0o666
 )
 
 // openedRoot is the root of a folder of the test.
@@ -47,6 +49,25 @@ func TestAFileIsReplacedWholeWithNoLeftover(test *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(folder, Leftover(fileName))); !os.IsNotExist(err) {
 		test.Errorf("a leftover stands beside the file after the replace: %v, want none", err)
+	}
+}
+
+// A leftover a stopped write left with a wider mode passes none of it on: the file replaced has the mode asked.
+func TestALeftoversModeIsNotPassedOn(test *testing.T) {
+	root, folder := openedRoot(test)
+	leftover := filepath.Join(folder, Leftover(fileName))
+	if err := os.WriteFile(leftover, []byte(oldText), askedMode); err != nil {
+		test.Fatalf("write the leftover: %v", err)
+	}
+	// set after the write, so no umask narrows it
+	if err := os.Chmod(leftover, widerMode); err != nil {
+		test.Fatalf("widen the leftover's mode: %v", err)
+	}
+	if err := Replace(root, fileName, []byte(newText), askedMode); err != nil {
+		test.Fatalf("Replace = %v, want the file replaced", err)
+	}
+	if status, err := os.Stat(filepath.Join(folder, fileName)); err != nil || status.Mode().Perm() != askedMode {
+		test.Errorf("the file has the mode %v, %v; want %v", status, err, askedMode)
 	}
 }
 

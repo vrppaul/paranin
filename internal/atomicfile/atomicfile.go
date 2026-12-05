@@ -9,6 +9,7 @@ package atomicfile
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -25,15 +26,18 @@ const (
 // other's name and this ending.
 const leftoverEnding = ".replacing"
 
-// beingWritten is how a file written in place of another is opened beside it: to write, made new, or emptied where one
-// was left.
-const beingWritten = os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+// beingWritten is how a file written in place of another is opened beside it: to write, and made new by this open, so
+// it takes the mode asked and never that of a file a stopped write left there.
+const beingWritten = os.O_WRONLY | os.O_CREATE | os.O_EXCL
 
 // Replace writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it, and the
-// folder that holds the file kept on the disk, so the rename survives a crash. The one beside it is taken away where it
-// could not take the file's place.
+// folder that holds the file kept on the disk, so the rename survives a crash. A leftover beside it is removed first;
+// the one written is taken away where it could not take the file's place.
 func Replace(root *os.Root, name string, text []byte, mode os.FileMode) error {
 	beside := Leftover(name)
+	if err := root.Remove(beside); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("remove the leftover %q: %w", beside, err)
+	}
 	written, err := root.OpenFile(beside, beingWritten, mode)
 	if err != nil {
 		return fmt.Errorf("make %q: %w", beside, err)

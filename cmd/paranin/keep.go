@@ -21,10 +21,10 @@ import (
 	"github.com/vrppaul/paranin/internal/routes"
 )
 
-// How the keep is written: its command alone, as everything it is handed comes from the environment
+// How the keep is written: its command alone, no word after it, as everything it is handed comes from the environment
 const (
-	keepCommand   = "keep"
-	keepArguments = 2
+	keepCommand = "keep"
+	keepWords   = 0
 )
 
 // The socket the keep serves the site at, which the site reaches it by where set and keeps its letters in process

@@ -37,8 +37,9 @@ const (
 	usageMistaken = 2
 )
 
-// How the command is written: the program, the command, the content folder, and the build folder and the drawn folder
-// a site is served with
+// How the command is written: the program, the command, then the words the command reads, by their places among the
+// arguments; and how check is written after it, the content folder, and the build folder and the drawn folder a site
+// is served with, by the count of its words
 const (
 	checkCommand  = "check"
 	serveCommand  = "serve"
@@ -46,13 +47,12 @@ const (
 	reviseCommand = "revise"
 	usage         = "usage: paranin check <content folder> [<build folder> <drawn folder>] | " +
 		"paranin serve [--drafts] [--watch] <content folder> <build folder> <drawn folder> | paranin draw [--watch] <content folder> <drawn folder> | " +
-		"paranin revise [--language ru] <content folder> <slug> | paranin keep"
-	commandArgument      = 1
-	contentArgument      = 2
-	buildArgument        = 3
-	releaseDrawnArgument = 4
-	contentArguments     = 3
-	releaseArguments     = 5
+		"paranin revise [--language ru] <content folder> <slug> | paranin keep | paranin health site|keep | " +
+		"paranin publish <content folder> <published folder>"
+	commandArgument   = 1
+	wordsStart        = 2
+	checkContentWords = 1
+	checkReleaseWords = 3
 )
 
 // How revise names a post's translation, by the flag of its language; the original, in English, where none is asked
@@ -192,36 +192,84 @@ func main() {
 	os.Exit(run(os.Args))
 }
 
+// run runs the command the arguments name with the words written after it, and is what the program exits with.
 func run(arguments []string) int {
-	switch command := commandOf(arguments); {
-	case command == checkCommand && len(arguments) == contentArguments:
-		return check(arguments[contentArgument], os.Stderr)
-	case command == checkCommand && len(arguments) == releaseArguments:
-		folders := release.Folders{Content: arguments[contentArgument], Build: arguments[buildArgument], Drawn: arguments[releaseDrawnArgument]}
-		return checkRelease(folders, os.Stderr)
-	case command == serveCommand:
-		asked, isWritten := servingOf(arguments[contentArgument:])
-		if !isWritten {
-			return usageWrong()
-		}
-		return serve(asked)
-	case command == drawCommand:
-		asked, isWritten := drawingAskedOf(arguments[contentArgument:])
-		if !isWritten {
-			return usageWrong()
-		}
-		return draw(asked)
-	case command == reviseCommand:
-		asked, isWritten := postAskedOf(arguments[contentArgument:])
-		if !isWritten {
-			return usageWrong()
-		}
-		return revise(asked)
-	case command == keepCommand && len(arguments) == keepArguments:
-		return keep()
+	runCommand, isCommand := commands()[commandOf(arguments)]
+	if !isCommand {
+		return usageWrong()
+	}
+	return runCommand(arguments[wordsStart:])
+}
+
+// commands are the program's commands by their names, each run with the words written after its name.
+func commands() map[string]func(words []string) int {
+	return map[string]func(words []string) int{
+		checkCommand: checkWritten, serveCommand: serveWritten, drawCommand: drawWritten, reviseCommand: reviseWritten,
+		keepCommand: keepWritten, healthCommand: healthWritten, publishCommand: publishWritten,
+	}
+}
+
+// checkWritten checks the content folder, or the release's folders, its words name.
+func checkWritten(words []string) int {
+	switch len(words) {
+	case checkContentWords:
+		return check(words[contentPlace], os.Stderr)
+	case checkReleaseWords:
+		return checkRelease(release.Folders{Content: words[contentPlace], Build: words[buildPlace], Drawn: words[servedDrawnPlace]}, os.Stderr)
 	default:
 		return usageWrong()
 	}
+}
+
+// serveWritten serves what its words ask.
+func serveWritten(words []string) int {
+	asked, isWritten := servingOf(words)
+	if !isWritten {
+		return usageWrong()
+	}
+	return serve(asked)
+}
+
+// drawWritten draws what its words ask.
+func drawWritten(words []string) int {
+	asked, isWritten := drawingAskedOf(words)
+	if !isWritten {
+		return usageWrong()
+	}
+	return draw(asked)
+}
+
+// reviseWritten takes a revision of the post its words name.
+func reviseWritten(words []string) int {
+	asked, isWritten := postAskedOf(words)
+	if !isWritten {
+		return usageWrong()
+	}
+	return revise(asked)
+}
+
+// keepWritten runs the keep, which takes no words.
+func keepWritten(words []string) int {
+	if len(words) != keepWords {
+		return usageWrong()
+	}
+	return keep()
+}
+
+// healthWritten checks the part its word names.
+func healthWritten(words []string) int {
+	if len(words) != healthWords {
+		return usageWrong()
+	}
+	return health(words[partPlace])
+}
+
+// publishWritten publishes the content folder its words name into the folder they name.
+func publishWritten(words []string) int {
+	if len(words) != publishWords {
+		return usageWrong()
+	}
+	return publish(words[contentPlace], words[publishedPlace])
 }
 
 // usageWrong prints how the command is written, and is what the program exits with when it is written wrong.

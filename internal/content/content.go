@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -64,6 +65,27 @@ func (snapshot *Snapshot) TranslatedInto() []string {
 		tags = append(tags, edition.Words.Tag())
 	}
 	return tags
+}
+
+// Unpublished are the paths, in the content folder, of what no reader may ever read, as its author alone reads a draft
+// (D7): the folder of each post whose original is a draft, its translations, pictures and revisions within it, and the
+// file of each translation that is a draft of a post that is not. A post dated later is no draft: it comes out on its
+// moment.
+func (snapshot *Snapshot) Unpublished() []string {
+	drafts := []string{}
+	for _, post := range snapshot.Own.Posts {
+		if post.Status == StatusDraft {
+			drafts = append(drafts, path.Join(postsFolder, post.Slug))
+		}
+	}
+	for _, edition := range snapshot.Translations {
+		for _, post := range edition.Posts {
+			if post.Status == StatusDraft && !slices.Contains(drafts, path.Join(postsFolder, post.Slug)) {
+				drafts = append(drafts, textPath(post.Slug, post.Translation))
+			}
+		}
+	}
+	return drafts
 }
 
 // Post is the post of a slug in the language it is translated into, the original where it names none, if any.

@@ -1,11 +1,12 @@
 package inbox
 
 import (
-	"bytes"
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"math"
@@ -157,20 +158,21 @@ func (store *store) keep(ctx context.Context, kept keptLetter) error {
 	store.writing.Lock()
 	defer store.writing.Unlock()
 	// a journal that holds as many letters as it may is as full as one that holds as many bytes
+	var offset int64
 	err = errFull
 	if len(store.index.letters) < lettersHeld {
-		err = store.appendLine(line, fileBound)
+		offset, err = store.appendLine(line, fileBound)
 	}
 	if errors.Is(err, errFull) && store.compactionMakesRoom() {
 		if err := store.compactLocked(ctx, time.Time{}, roomBounds()); err != nil {
 			return err
 		}
-		err = store.appendLine(line, fileBound)
+		offset, err = store.appendLine(line, fileBound)
 	}
 	if err != nil {
 		return err
 	}
-	store.index.add(kept, len(line))
+	store.index.add(kept, offset, len(line))
 	return nil
 }
 
@@ -193,7 +195,7 @@ func (store *store) Delivered(_ context.Context, id, adapter string) error {
 	}
 	mark := deliveryMark{ID: id, Adapter: adapter}
 	line := markLineOf(mark)
-	if err := store.appendLine(line, unbounded); err != nil {
+	if _, err := store.appendLine(line, unbounded); err != nil {
 		return err
 	}
 	store.index.mark(mark, len(line))
@@ -206,31 +208,32 @@ func withoutAdapter(pending []string, adapter string) []string {
 }
 
 // appendLine appends a line to the journal, making it and its folder where there are none, where the journal stays
-// within a bound with the line in. The line is on the disk once it returns. The caller holds the lock.
-func (store *store) appendLine(line []byte, bound int64) error {
+// within a bound with the line in, and gives back where the line starts. The line is on the disk once it returns. The
+// caller holds the lock.
+func (store *store) appendLine(line []byte, bound int64) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(store.path), folderMode); err != nil {
-		return fmt.Errorf("make the letters' folder: %w", err)
+		return 0, fmt.Errorf("make the letters' folder: %w", err)
 	}
 	// read as well as appended to, so its last byte says whether its last line ends
 	file, err := os.OpenFile(store.path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
-		return fmt.Errorf("open the letters' journal: %w", err)
+		return 0, fmt.Errorf("open the letters' journal: %w", err)
 	}
-	wasEmpty, appendErr := appendWithin(file, line, bound)
+	offset, appendErr := appendWithin(file, line, bound)
 	if appendErr == nil {
 		// the reader is told a letter is sent once this returns, so the line is on the disk by then
 		appendErr = syncFile(file)
 	}
 	// a close may write the line appended, so a line is kept only once the file closes
 	if err := file.Close(); err != nil {
-		return errors.Join(appendErr, fmt.Errorf("close the letters' journal: %w", err))
+		return 0, errors.Join(appendErr, fmt.Errorf("close the letters' journal: %w", err))
 	}
-	if appendErr != nil || !wasEmpty {
-		return appendErr
+	if appendErr != nil || offset > 0 {
+		return offset, appendErr
 	}
 	// A journal empty before this line may be one this open made, whose entry the folder keeps on the disk only once
 	// synced; a journal that held a line stood in the folder before, so an append to it leaves the folder as it was.
-	return syncFolder(filepath.Dir(store.path))
+	return offset, syncFolder(filepath.Dir(store.path))
 }
 
 // syncFile makes a file's bytes durable.
@@ -271,27 +274,29 @@ func markLineOf(mark deliveryMark) []byte {
 }
 
 // appendWithin appends a line to a file opened to append to, where the file stays within a bound with it, on a line of
-// its own where a crash cut the last one short; it reports whether the file was empty before.
-func appendWithin(file *os.File, line []byte, bound int64) (bool, error) {
+// its own where a crash cut the last one short; it gives back where the line starts, 0 in a file empty before.
+func appendWithin(file *os.File, line []byte, bound int64) (int64, error) {
 	status, err := file.Stat()
 	if err != nil {
-		return false, fmt.Errorf("read the letters' journal's size: %w", err)
+		return 0, fmt.Errorf("read the letters' journal's size: %w", err)
 	}
-	size := status.Size()
-	isEnded, err := endsInLine(file, size)
+	offset := status.Size()
+	isEnded, err := endsInLine(file, offset)
 	if err != nil {
-		return false, err
+		return 0, err
 	}
+	written := line
 	if !isEnded {
-		line = slices.Concat([]byte{lineEnd}, line)
+		written = slices.Concat([]byte{lineEnd}, line)
+		offset++
 	}
-	if size+int64(len(line)) > bound {
-		return false, errFull
+	if status.Size()+int64(len(written)) > bound {
+		return 0, errFull
 	}
-	if _, err := file.Write(line); err != nil {
-		return false, fmt.Errorf("append to the letters' journal: %w", err)
+	if _, err := file.Write(written); err != nil {
+		return 0, fmt.Errorf("append to the letters' journal: %w", err)
 	}
-	return size == 0, nil
+	return offset, nil
 }
 
 // endsInLine is whether a file of a size is empty or ends its last line.
@@ -306,68 +311,118 @@ func endsInLine(file *os.File, size int64) (bool, error) {
 	return last[0] == lineEnd, nil
 }
 
-// read is what the journal holds, none where there is no journal; the caller holds the lock.
-func (store *store) read() ([]byte, error) {
-	journal, err := os.ReadFile(store.path)
+// openJournal opens the letters' journal to read, none where there is none; the caller holds the lock and closes it.
+func (store *store) openJournal() (*os.File, error) {
+	file, err := os.Open(store.path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the letters' journal: %w", err)
+		return nil, fmt.Errorf("open the letters' journal to read: %w", err)
 	}
-	return journal, nil
+	return file, nil
 }
 
-// replayedJournal is the journal as its replay reads it: its lines, the marks gone from them into their letters, and
-// the bytes the marks' lines took.
-type replayedJournal struct {
-	lines     []replayedLine
-	markBytes int64
+// scannedKind is the kind of a line of the journal, as a scan tells it.
+type scannedKind int
+
+// The kinds of a line: a letter's, a mark's, one a crash cut short that began as a mark's, and any other that does not
+// decode, a letter cut short among them
+const (
+	letterLine scannedKind = iota
+	markLine
+	cutMarkLine
+	unreadLine
+)
+
+// scannedLine is a line of the journal as a scan leaves it, its text left on the disk: where it starts, the bytes it
+// takes, its kind, and the id of the letter it holds.
+type scannedLine struct {
+	offset int64
+	length int
+	kind   scannedKind
+	id     string
 }
 
-// replayedLine is a line of the journal as its replay leaves it: a letter, with the marks of its deliveries taken out
-// of what it waits for and named among those that delivered it, or, with no letter, a line that does not decode, kept
-// as it reads. A letter no mark changed keeps its line.
-type replayedLine struct {
-	line     []byte
-	kept     *keptLetter
+// scannedLetter is a letter as a scan leaves it once every mark is read: what its line holds but its words, which stay
+// on the disk, with the marks of its deliveries taken out of what it waits for and named among those that delivered
+// it; and whether a mark changed it, so a compaction writes its line anew.
+type scannedLetter struct {
+	kept     keptLetter
 	isMarked bool
 }
 
-// replay reads the journal's lines in order, each mark taken out of what its letter waits for and gone from the lines;
-// a mark of no letter the journal holds is gone too. Each line that does not decode is logged and kept.
-func (store *store) replay(ctx context.Context, journal []byte) replayedJournal {
-	replayed := replayedJournal{lines: []replayedLine{}, markBytes: 0}
-	placeOf := map[string]int{}
-	for line := range bytes.Lines(journal) {
-		record, isDecoded := store.decode(ctx, line)
-		if !isDecoded {
-			replayed.lines = append(replayed.lines, replayedLine{line: line, kept: nil, isMarked: false})
-			continue
+// scannedJournal is the journal as one pass over its lines reads it, holding no more of it than the index does: its
+// lines' places and kinds, its letters by id, and the bytes the marks' lines take.
+type scannedJournal struct {
+	lines     []scannedLine
+	letters   map[string]*scannedLetter
+	markBytes int64
+}
+
+// scan reads the journal's lines in order, a line at a time: each letter held as scannedLetter holds it, each mark
+// taken out of what its letter waits for, a mark of no letter read before it doing nothing. Each line that does not
+// decode is logged.
+func (store *store) scan(ctx context.Context, journal *os.File) (scannedJournal, error) {
+	scanned := scannedJournal{lines: []scannedLine{}, letters: map[string]*scannedLetter{}, markBytes: 0}
+	reader := bufio.NewReader(journal)
+	var offset int64
+	for {
+		line, err := reader.ReadBytes(lineEnd)
+		if len(line) > 0 {
+			store.scanLine(ctx, &scanned, line, offset)
+			offset += int64(len(line))
 		}
-		switch recorded := record.(type) {
-		case keptLetter:
-			placeOf[recorded.ID] = len(replayed.lines)
-			replayed.lines = append(replayed.lines, replayedLine{line: line, kept: &recorded, isMarked: false})
-		case deliveryMark:
-			replayed.markBytes += int64(len(line))
-			if place, isHeld := placeOf[recorded.ID]; isHeld {
-				markReplayed(&replayed.lines[place], recorded)
-			}
+		if errors.Is(err, io.EOF) {
+			return scanned, nil
+		}
+		if err != nil {
+			return scanned, fmt.Errorf("read the letters' journal: %w", err)
 		}
 	}
-	return replayed
 }
 
-// markReplayed takes a delivery out of what its replayed letter waits for, and names its adapter among those that
+// scanLine takes one line of the journal, which starts at an offset, into what a scan has read.
+func (store *store) scanLine(ctx context.Context, scanned *scannedJournal, line []byte, offset int64) {
+	placed := scannedLine{offset: offset, length: len(line), kind: unreadLine, id: ""}
+	record, isDecoded := store.decode(ctx, line)
+	switch recorded := record.(type) {
+	case keptLetter:
+		placed.kind, placed.id = letterLine, recorded.ID
+		recorded.Letter = letter.Letter{}
+		scanned.letters[recorded.ID] = &scannedLetter{kept: recorded, isMarked: false}
+	case deliveryMark:
+		placed.kind = markLine
+		scanned.markBytes += int64(len(line))
+		if held, isHeld := scanned.letters[recorded.ID]; isHeld {
+			markScanned(held, recorded)
+		}
+	default:
+		if !isDecoded && strings.HasPrefix(string(line), markLineStart) {
+			placed.kind = cutMarkLine
+		}
+	}
+	scanned.lines = append(scanned.lines, placed)
+}
+
+// markScanned takes a delivery out of what a scanned letter waits for, and names its adapter among those that
 // delivered it.
-func markReplayed(marked *replayedLine, mark deliveryMark) {
-	marked.kept.Pending = withoutAdapter(marked.kept.Pending, mark.Adapter)
-	marked.kept.DeliveredBy = append(slices.Clone(marked.kept.DeliveredBy), mark.Adapter)
-	marked.isMarked = true
+func markScanned(held *scannedLetter, mark deliveryMark) {
+	held.kept.Pending = withoutAdapter(held.kept.Pending, mark.Adapter)
+	held.kept.DeliveredBy = append(slices.Clone(held.kept.DeliveredBy), mark.Adapter)
+	held.isMarked = true
 }
 
-// load replays the letters' journal once, at the start, into the store's index, and gives back the letters an adapter
+// readLineAt is a scanned line's text, read from the journal where the scan found it.
+func readLineAt(journal *os.File, line scannedLine) ([]byte, error) {
+	text := make([]byte, line.length)
+	if _, err := journal.ReadAt(text, line.offset); err != nil {
+		return nil, fmt.Errorf("read a line of the letters' journal: %w", err)
+	}
+	return text, nil
+}
+
+// load scans the letters' journal once, at the start, into the store's index, and gives back the letters an adapter
 // has still to deliver, in the journal's order. Each line that does not decode is logged, and all of them counted.
 func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	store.writing.Lock()
@@ -375,22 +430,25 @@ func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	if err := store.clearLeftover(); err != nil {
 		return nil, err
 	}
-	journal, err := store.read()
-	if err != nil {
+	journal, err := store.openJournal()
+	if err != nil || journal == nil {
+		return []keptLetter{}, err
+	}
+	scanned, scanErr := store.scan(ctx, journal)
+	if err := errors.Join(scanErr, journal.Close()); err != nil {
 		return nil, err
 	}
-	replayed := store.replay(ctx, journal)
 	pending := []keptLetter{}
 	undecoded := 0
-	for _, each := range replayed.lines {
+	for _, line := range scanned.lines {
 		switch {
-		case each.kept == nil:
+		case line.kind == cutMarkLine || line.kind == unreadLine:
 			undecoded++
-		case len(each.kept.Pending) > 0:
-			pending = append(pending, *each.kept)
+		case line.kind == letterLine && len(scanned.letters[line.id].kept.Pending) > 0:
+			pending = append(pending, scanned.letters[line.id].kept)
 		}
 	}
-	store.index = indexOfReplay(replayed)
+	store.index = indexOfScan(scanned)
 	if undecoded > 0 {
 		store.logger.ErrorContext(ctx, "lines of the letters' journal do not decode", slog.Int(keyCount, undecoded))
 	}
@@ -446,11 +504,39 @@ func (store *store) Pending(adapter string) []string {
 }
 
 // Find is the letter of an id that an adapter has still to deliver: the store's index owns what is pending, and a
-// worker asks it before each attempt. A letter that is gone, delivered, or none waits for no adapter.
+// worker asks it before each attempt, which reads the letter's line from the journal where the index says it lies. A
+// letter that is gone, delivered, or none waits for no adapter; one whose line cannot be read is logged, and found at
+// the next start.
 func (store *store) Find(id, adapter string) (letter.Letter, bool) {
 	store.writing.Lock()
 	defer store.writing.Unlock()
-	return store.index.find(id, adapter)
+	held, isWaiting := store.index.waitingLine(id, adapter)
+	if !isWaiting {
+		return letter.Letter{}, false
+	}
+	found, err := store.readLetter(held)
+	if err != nil {
+		store.logger.Error("a letter to deliver was not read from the journal", slog.String(keyID, id), slog.Any(keyError, err))
+		return letter.Letter{}, false
+	}
+	return found, true
+}
+
+// readLetter reads a letter from the journal where the index says its line lies.
+func (store *store) readLetter(held indexedLetter) (letter.Letter, error) {
+	journal, err := store.openJournal()
+	if err != nil || journal == nil {
+		return letter.Letter{}, errors.Join(err, fs.ErrNotExist)
+	}
+	text, readErr := readLineAt(journal, scannedLine{offset: held.offset, length: int(held.lineBytes), kind: letterLine, id: ""})
+	if err := errors.Join(readErr, journal.Close()); err != nil {
+		return letter.Letter{}, err
+	}
+	var kept keptLetter
+	if err := json.Unmarshal(text, &kept); err != nil {
+		return letter.Letter{}, fmt.Errorf("read a letter of the letters' journal: %w", err)
+	}
+	return kept.Letter, nil
 }
 
 // Refused leaves a letter an adapter refused for good pending in the journal, for the next start, when a mended
@@ -465,12 +551,18 @@ func (store *store) compact(ctx context.Context, since time.Time, bounds journal
 	return store.compactLocked(ctx, since, bounds)
 }
 
-// compactedEntry is a line of the journal as its compaction keeps it, its letter where it holds one, and whether a
-// compaction for room may drop it: its letter waits for no adapter and one has delivered it.
+// compactedEntry is a line of the journal as its compaction keeps it: where the scan found it, the letter it holds
+// where it holds one, and the bytes it takes in the compacted journal, a marked letter's as written anew.
 type compactedEntry struct {
-	line        []byte
-	kept        *keptLetter
-	isDroppable bool
+	line   scannedLine
+	held   *scannedLetter
+	length int
+}
+
+// isDroppable is whether a compaction for room may drop the entry: its letter waits for no adapter and one has
+// delivered it.
+func (entry compactedEntry) isDroppable() bool {
+	return entry.held != nil && len(entry.held.kept.Pending) == 0 && len(entry.held.kept.DeliveredBy) > 0
 }
 
 // compactLocked writes the journal anew with the letters that came at a moment or after, each with the adapters its
@@ -478,23 +570,33 @@ type compactedEntry struct {
 // the marks and the letters dropped took. Where the journal would still pass its bounds, its oldest droppable letters
 // go too, until it is within them; no letter still to deliver, or never delivered, goes. A line that reads as nothing
 // stays, since it may be a letter a crash cut short, which the owner reads, unless it began as a mark. Nothing is
-// written where no line changed. The index is built again from what the journal holds. The caller holds the lock.
+// written where no line changed. It reads and writes the journal a line at a time, so it holds no more of it than the
+// index does. The index is built again from what the journal holds. The caller holds the lock.
 func (store *store) compactLocked(ctx context.Context, since time.Time, bounds journalBounds) error {
-	journal, err := store.read()
+	journal, err := store.openJournal()
+	if err != nil || journal == nil {
+		store.index = newJournalIndex()
+		return err
+	}
+	compactErr := store.compactJournal(ctx, journal, since, bounds)
+	return errors.Join(compactErr, journal.Close())
+}
+
+// compactJournal compacts the journal open to read, as compactLocked says.
+func (store *store) compactJournal(ctx context.Context, journal *os.File, since time.Time, bounds journalBounds) error {
+	scanned, err := store.scan(ctx, journal)
 	if err != nil {
 		return err
 	}
-	entries, err := compactedEntries(store.replay(ctx, journal).lines, since)
+	entries, err := compactedEntries(journal, scanned, since)
 	if err != nil {
 		return err
 	}
 	staying, dropped := withinBounds(entries, bounds)
-	compacted := []byte{}
-	for _, entry := range staying {
-		compacted = append(compacted, entry.line...)
-	}
-	if !bytes.Equal(compacted, journal) {
-		if err := store.writeAnew(compacted); err != nil {
+	isChanged := len(staying) != len(scanned.lines) ||
+		slices.ContainsFunc(staying, func(entry compactedEntry) bool { return entry.held != nil && entry.held.isMarked })
+	if isChanged {
+		if err := store.writeAnew(journal, staying); err != nil {
 			return err
 		}
 	}
@@ -505,20 +607,55 @@ func (store *store) compactLocked(ctx context.Context, since time.Time, bounds j
 	return nil
 }
 
-// compactedEntries are the replayed lines a compaction keeps, as compactedLine leaves them.
-func compactedEntries(replayed []replayedLine, since time.Time) ([]compactedEntry, error) {
+// compactedEntries are the scanned lines a compaction keeps: none for a mark, nor for a letter that came before a
+// moment, nor for a mark a crash cut short, which holds nothing for the owner to read; every letter, and any other
+// line as it read, a letter cut short among them.
+func compactedEntries(journal *os.File, scanned scannedJournal, since time.Time) ([]compactedEntry, error) {
 	entries := []compactedEntry{}
-	for _, each := range replayed {
-		line, err := compactedLine(each, since)
-		if err != nil {
-			return nil, err
+	for _, line := range scanned.lines {
+		entry, isKept := keptEntryOf(scanned, line, since)
+		if !isKept {
+			continue
 		}
-		if line != nil {
-			isDroppable := each.kept != nil && len(each.kept.Pending) == 0 && len(each.kept.DeliveredBy) > 0
-			entries = append(entries, compactedEntry{line: line, kept: each.kept, isDroppable: isDroppable})
+		if entry.held != nil && entry.held.isMarked {
+			written, err := compactedText(journal, entry)
+			if err != nil {
+				return nil, err
+			}
+			entry.length = len(written)
 		}
+		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+// keptEntryOf is a scanned line as a compaction keeps it, at the length it read, and whether it keeps it.
+func keptEntryOf(scanned scannedJournal, line scannedLine, since time.Time) (compactedEntry, bool) {
+	entry := compactedEntry{line: line, held: nil, length: line.length}
+	switch line.kind {
+	case markLine, cutMarkLine:
+		return entry, false
+	case letterLine:
+		entry.held = scanned.letters[line.id]
+		return entry, !entry.held.kept.At.Before(since)
+	case unreadLine:
+	}
+	return entry, true
+}
+
+// compactedText is an entry's line as the compacted journal holds it: a marked letter's written anew with what it
+// waits for and who delivered it, any other as it read.
+func compactedText(journal *os.File, entry compactedEntry) ([]byte, error) {
+	text, err := readLineAt(journal, entry.line)
+	if err != nil || entry.held == nil || !entry.held.isMarked {
+		return text, err
+	}
+	var rewritten keptLetter
+	if err := json.Unmarshal(text, &rewritten); err != nil {
+		return nil, fmt.Errorf("read a letter of the letters' journal again: %w", err)
+	}
+	rewritten.Pending, rewritten.DeliveredBy = entry.held.kept.Pending, entry.held.kept.DeliveredBy
+	return lineOf(rewritten)
 }
 
 // withinBounds is the compacted journal's entries, the oldest droppable dropped until it is within bounds of bytes and
@@ -527,15 +664,15 @@ func withinBounds(entries []compactedEntry, bounds journalBounds) ([]compactedEn
 	var size int64
 	letters := 0
 	for _, entry := range entries {
-		size += int64(len(entry.line))
-		if entry.kept != nil {
+		size += int64(entry.length)
+		if entry.held != nil {
 			letters++
 		}
 	}
 	staying, dropped := []compactedEntry{}, 0
 	for _, entry := range entries {
-		if (size > bounds.bytes || letters > bounds.letters) && entry.isDroppable {
-			size -= int64(len(entry.line))
+		if (size > bounds.bytes || letters > bounds.letters) && entry.isDroppable() {
+			size -= int64(entry.length)
 			letters--
 			dropped++
 			continue
@@ -548,37 +685,48 @@ func withinBounds(entries []compactedEntry, bounds journalBounds) ([]compactedEn
 // indexOfCompacted is the index of a journal a compaction wrote: its letters' lines as written, and no mark.
 func indexOfCompacted(staying []compactedEntry) journalIndex {
 	index := newJournalIndex()
+	var offset int64
 	for _, entry := range staying {
-		if entry.kept != nil {
-			index.add(*entry.kept, len(entry.line))
+		if entry.held != nil {
+			index.add(entry.held.kept, offset, entry.length)
 		}
+		offset += int64(entry.length)
 	}
 	return index
 }
 
-// compactedLine is a replayed line as the compacted journal holds it: none for a letter that came before a moment, nor
-// for a mark a crash cut short, which holds nothing for the owner to read; a marked letter written anew with what it
-// waits for and who delivered it; and any other line as it read, a letter cut short among them.
-func compactedLine(replayed replayedLine, since time.Time) ([]byte, error) {
-	switch {
-	case replayed.kept != nil && replayed.kept.At.Before(since):
-		return nil, nil
-	case replayed.kept == nil && strings.HasPrefix(string(replayed.line), markLineStart):
-		return nil, nil
-	case replayed.isMarked:
-		return lineOf(*replayed.kept)
-	}
-	return replayed.line, nil
-}
-
-// writeAnew writes the letters' journal anew whole, so a crash leaves it as it was or as written.
-func (store *store) writeAnew(compacted []byte) error {
+// writeAnew writes the letters' journal anew whole from the entries that stay, a line at a time, read from the
+// journal open to read, so a crash leaves it as it was or as written.
+func (store *store) writeAnew(journal *os.File, staying []compactedEntry) error {
 	folder, err := os.OpenRoot(filepath.Dir(store.path))
 	if err != nil {
 		return fmt.Errorf("open the letters' folder to write the journal in: %w", err)
 	}
-	replaceErr := atomicfile.Replace(folder, filepath.Base(store.path), compacted, fileMode)
-	return errors.Join(replaceErr, folder.Close())
+	written, err := atomicfile.Create(folder, filepath.Base(store.path), fileMode)
+	if err != nil {
+		return errors.Join(err, folder.Close())
+	}
+	writeErr := writeEntries(written, journal, staying)
+	if writeErr != nil {
+		writeErr = errors.Join(writeErr, written.Abort())
+	} else {
+		writeErr = written.Commit()
+	}
+	return errors.Join(writeErr, folder.Close())
+}
+
+// writeEntries writes each entry's compacted line in turn.
+func writeEntries(written *atomicfile.Writer, journal *os.File, staying []compactedEntry) error {
+	for _, entry := range staying {
+		text, err := compactedText(journal, entry)
+		if err != nil {
+			return err
+		}
+		if _, err := written.Write(text); err != nil {
+			return fmt.Errorf("write the letters' journal anew: %w", err)
+		}
+	}
+	return nil
 }
 
 // clearLeftover removes the file a write of the letters' journal left beside it by stopping before its rename: the

@@ -6,7 +6,6 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"os"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -113,6 +112,6 @@ func sameIndex(first, second journalIndex) bool {
 
 // sameIndexedLetter is whether two letters of indexes are alike in every part.
 func sameIndexedLetter(first, second indexedLetter) bool {
-	return first.at.Equal(second.at) && first.lineBytes == second.lineBytes && slices.Equal(first.pending, second.pending) &&
-		first.isDelivered == second.isDelivered && reflect.DeepEqual(first.letter, second.letter)
+	return first.at.Equal(second.at) && first.offset == second.offset && first.lineBytes == second.lineBytes &&
+		slices.Equal(first.pending, second.pending) && first.isDelivered == second.isDelivered
 }

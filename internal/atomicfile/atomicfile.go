@@ -7,6 +7,7 @@
 package atomicfile
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -30,27 +31,72 @@ const leftoverEnding = ".replacing"
 // it takes the mode asked and never that of a file a stopped write left there.
 const beingWritten = os.O_WRONLY | os.O_CREATE | os.O_EXCL
 
-// Replace writes a file of a root in its place whole: beside it first, kept on the disk, then renamed over it, and the
-// folder that holds the file kept on the disk, so the rename survives a crash. A leftover beside it is removed first;
-// the one written is taken away where it could not take the file's place.
+// Replace writes a file of a root in its place whole, as a Writer does, from one text in memory.
 func Replace(root *os.Root, name string, text []byte, mode os.FileMode) error {
+	written, err := Create(root, name, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := written.Write(text); err != nil {
+		return errors.Join(err, written.Abort())
+	}
+	return written.Commit()
+}
+
+// Writer writes a file of a root in its place whole, a part at a time, so a text too long to hold in memory takes the
+// place of the file as Replace's does: beside it first, buffered, then kept on the disk, renamed over it, and the
+// folder that holds the file kept on the disk, so the rename survives a crash. Its writes go to the file beside alone;
+// Commit puts it in the file's place, and Abort takes it away. One goroutine writes it.
+type Writer struct {
+	root     *os.Root
+	name     string
+	file     *os.File
+	buffered *bufio.Writer
+}
+
+// Create opens a Writer of a file of a root, made new beside it in a mode; a leftover beside it is removed first.
+func Create(root *os.Root, name string, mode os.FileMode) (*Writer, error) {
 	beside := Leftover(name)
 	if err := root.Remove(beside); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("remove the leftover %q: %w", beside, err)
+		return nil, fmt.Errorf("remove the leftover %q: %w", beside, err)
 	}
-	written, err := root.OpenFile(beside, beingWritten, mode)
+	file, err := root.OpenFile(beside, beingWritten, mode)
 	if err != nil {
-		return fmt.Errorf("make %q: %w", beside, err)
+		return nil, fmt.Errorf("make %q: %w", beside, err)
 	}
-	_, err = written.Write(text)
-	err = errors.Join(err, written.Sync(), written.Close())
+	return &Writer{root: root, name: name, file: file, buffered: bufio.NewWriter(file)}, nil
+}
+
+// Write writes a part of the text after those before it.
+func (written *Writer) Write(part []byte) (int, error) {
+	count, err := written.buffered.Write(part)
+	if err != nil {
+		return count, fmt.Errorf("write %q: %w", Leftover(written.name), err)
+	}
+	return count, nil
+}
+
+// Commit puts the text written in the file's place: kept on the disk, renamed over the file, and the folder kept on
+// the disk. Where it cannot, the file beside is taken away and the file stays as it was.
+func (written *Writer) Commit() error {
+	beside := Leftover(written.name)
+	err := errors.Join(written.buffered.Flush(), written.file.Sync(), written.file.Close())
 	if err == nil {
-		err = root.Rename(beside, name)
+		err = written.root.Rename(beside, written.name)
 	}
 	if err != nil {
-		return fmt.Errorf("write %q in place of %q: %w", beside, name, errors.Join(err, root.Remove(beside)))
+		return fmt.Errorf("write %q in place of %q: %w", beside, written.name, errors.Join(err, written.root.Remove(beside)))
 	}
-	return syncFolder(root, path.Dir(name))
+	return syncFolder(written.root, path.Dir(written.name))
+}
+
+// Abort takes the file beside away, leaving the file as it was.
+func (written *Writer) Abort() error {
+	beside := Leftover(written.name)
+	if err := errors.Join(written.file.Close(), written.root.Remove(beside)); err != nil {
+		return fmt.Errorf("take %q away: %w", beside, err)
+	}
+	return nil
 }
 
 // syncFolder makes the entries of a folder of a root durable: a file renamed over another.

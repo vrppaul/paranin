@@ -109,3 +109,38 @@ func TestAFailedReplaceLeavesWhatStoodWholeAndNoLeftover(test *testing.T) {
 		test.Errorf("a leftover stands beside after the failed replace: %v, want none", err)
 	}
 }
+
+// A file written a part at a time stands as it was until the write is committed, which puts every part in its place,
+// in order, with no leftover; a write aborted leaves the file as it was and no leftover.
+func TestAFileWrittenInPartsTakesItsPlaceOnlyWhenCommitted(test *testing.T) {
+	for _, isCommitted := range []bool{true, false} {
+		root, folder := openedRoot(test)
+		path := filepath.Join(folder, fileName)
+		if err := os.WriteFile(path, []byte(oldText), FileMode); err != nil {
+			test.Fatalf("write the old file: %v", err)
+		}
+		written, err := Create(root, fileName, askedMode)
+		if err != nil {
+			test.Fatalf("Create = %v, want a writer", err)
+		}
+		for _, part := range []string{newText, insideText} {
+			if _, err := written.Write([]byte(part)); err != nil {
+				test.Fatalf("Write(%q) = %v", part, err)
+			}
+		}
+		meanwhile, _ := os.ReadFile(path)
+		want, end := oldText, written.Abort
+		if isCommitted {
+			want, end = newText+insideText, written.Commit
+		}
+		if err := end(); err != nil {
+			test.Fatalf("ending the write, committed %t = %v", isCommitted, err)
+		}
+		got, err := os.ReadFile(path)
+		_, leftoverErr := os.Stat(filepath.Join(folder, Leftover(fileName)))
+		if string(meanwhile) != oldText || string(got) != want || err != nil || !os.IsNotExist(leftoverErr) {
+			test.Errorf("committed %t: the file held %q while written and %q after, %v, a leftover %v; want %q, %q and none",
+				isCommitted, meanwhile, got, err, leftoverErr, oldText, want)
+		}
+	}
+}

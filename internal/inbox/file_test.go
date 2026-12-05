@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -184,6 +185,51 @@ func TestAPruneDropsATornMarkAndKeepsATornLetter(test *testing.T) {
 	want := slices.Concat(letterLine, []byte(tornLetter), []byte{lineEnd})
 	if after := readJournal(test, path); !bytes.Equal(after, want) {
 		test.Errorf("the prune left the journal %q, want %q", after, want)
+	}
+}
+
+// keptSaying is a letter of an id waiting for the first adapter, its message its own words, so a letter read back is
+// told from another.
+func keptSaying(test *testing.T, id, message string) keptLetter {
+	fields := fieldsOfARole()
+	fields.Message = message
+	return keptLetter{ID: id, At: time.Now(), Letter: letterOf(test, fields), Pending: []string{firstAdapter}, DeliveredBy: nil}
+}
+
+// findsAsKept fails the test where a store does not find a letter as it was kept, for the first adapter.
+func findsAsKept(test *testing.T, kept *store, letter keptLetter, when string) {
+	test.Helper()
+	if found, isFound := kept.Find(letter.ID, firstAdapter); !isFound || !reflect.DeepEqual(found, letter.Letter) {
+		test.Errorf("%s, Find(%s) = %+v, %t; want %+v", when, letter.ID, found, isFound, letter.Letter)
+	}
+}
+
+// A worker finds the letter it delivers as it was kept, read from the journal where its line lies: after a line a crash
+// cut short, which the next line is set apart from; after a compaction moves its line; and after a fresh load.
+func TestAWorkerFindsTheLetterAsKeptWhereverItsLineLies(test *testing.T) {
+	path := lettersPath(test)
+	if err := os.MkdirAll(filepath.Dir(path), folderMode); err != nil {
+		test.Fatalf("make the letters' folder: %v", err)
+	}
+	if err := os.WriteFile(path, []byte(tornLetter), fileMode); err != nil {
+		test.Fatalf("write a torn letter: %v", err)
+	}
+	kept := loaded(test, path)
+	first, second := keptSaying(test, firstLetter, "The first letter's words."), keptSaying(test, secondLetter, "The second's.")
+	keepAll(test, kept, first)
+	findsAsKept(test, kept, first, "after a torn line")
+	if fresh := loaded(test, path); !sameIndex(kept.index, fresh.index) {
+		test.Errorf("after a torn line the store's index is %+v, a load builds %+v", kept.index, fresh.index)
+	}
+	keepAll(test, kept, second)
+	markAll(test, kept, deliveryMark{ID: first.ID, Adapter: firstAdapter})
+	if err := kept.compact(context.Background(), time.Now().AddDate(-keptYears, 0, 0), noBounds()); err != nil {
+		test.Fatalf("compact = %v, want the journal written anew", err)
+	}
+	findsAsKept(test, kept, second, "after a compaction")
+	findsAsKept(test, loaded(test, path), second, "after a load")
+	if _, isFound := kept.Find(first.ID, firstAdapter); isFound {
+		test.Errorf("Find(%s) of a letter delivered found it, want none", first.ID)
 	}
 }
 

@@ -1,7 +1,8 @@
 // Package inbox takes the letters a hirer writes to the owner, on the web page or in the terminal, and sees each
-// delivered: it holds each client, each allocation of clients and everyone to a rate, keeps each letter a year in a
-// journal of the owner's alone, with the adapters that have still to deliver it and the marks of those that have, and
-// has the outbox deliver it, trying again until it is; a refusal no retry mends is logged and left for the next start.
+// delivered: it holds each client, each allocation of clients and everyone to a rate, keeps each letter a year, while
+// its journal has room, in a journal of the owner's alone, with the adapters that have still to deliver it and the
+// marks of those that have, and has the outbox deliver it, trying again until it is; a refusal no retry mends is logged
+// and left for the next start.
 // What a letter holds and how it is checked is the letter package's. The reader is told a letter is sent once it is
 // kept, and never how its delivery goes.
 package inbox
@@ -98,8 +99,8 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
 		return letter.NotSent{Reason: letter.TooMany}
 	}
-	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names)}
-	if err := inbox.keepAndQueue(kept); err != nil {
+	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names), DeliveredBy: nil}
+	if err := inbox.keepAndQueue(ctx, kept); err != nil {
 		inbox.logger.ErrorContext(ctx, notKeptLog, slog.String(keyID, kept.ID), slog.Any(keyError, err))
 		return letter.NotSent{Reason: letter.NotKept}
 	}
@@ -115,8 +116,8 @@ func sizeOf(written letter.Letter) int {
 }
 
 // keepAndQueue keeps a letter in the file and queues it for each adapter it waits for.
-func (inbox *Inbox) keepAndQueue(kept keptLetter) error {
-	if err := inbox.store.keep(kept); err != nil {
+func (inbox *Inbox) keepAndQueue(ctx context.Context, kept keptLetter) error {
+	if err := inbox.store.keep(ctx, kept); err != nil {
 		return err
 	}
 	inbox.outbox.Queue(kept.ID)
@@ -174,7 +175,7 @@ func (inbox *Inbox) pruneEachDay(ctx context.Context) {
 // prune drops from the journal each letter that came longer than a year ago, delivered or not, and folds the marks of
 // the rest into their letters. A fault is logged and the delivery goes on: the next day's prune tries again.
 func (inbox *Inbox) prune(ctx context.Context) {
-	if err := inbox.store.compact(ctx, time.Now().AddDate(-keptYears, 0, 0)); err != nil {
+	if err := inbox.store.compact(ctx, time.Now().AddDate(-keptYears, 0, 0), noBounds()); err != nil {
 		inbox.logger.ErrorContext(ctx, "the old letters were not dropped", slog.Any(keyError, err))
 	}
 }

@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -51,7 +53,7 @@ func keptAt(test *testing.T, id string, at time.Time, adapters ...string) keptLe
 // keepAll keeps each letter in a store, failing the test where one is not kept.
 func keepAll(test *testing.T, kept *store, letters ...keptLetter) {
 	for _, each := range letters {
-		if err := kept.keep(each); err != nil {
+		if err := kept.keep(context.Background(), each); err != nil {
 			test.Fatalf("keep %s = %v, want it kept", each.ID, err)
 		}
 	}
@@ -147,7 +149,7 @@ func TestAPruneKeepsTheLettersOfTheYearAndFoldsTheMarks(test *testing.T) {
 		deliveryMark{ID: firstLetter, Adapter: firstAdapter},
 		deliveryMark{ID: secondLetter, Adapter: firstAdapter})
 	before := readJournal(test, path)
-	if err := kept.compact(context.Background(), since); err != nil {
+	if err := kept.compact(context.Background(), since, noBounds()); err != nil {
 		test.Fatalf("compact = %v, want the journal written anew", err)
 	}
 	after := readJournal(test, path)
@@ -156,10 +158,12 @@ func TestAPruneKeepsTheLettersOfTheYearAndFoldsTheMarks(test *testing.T) {
 	for _, each := range written.letters {
 		ids = append(ids, each.ID)
 	}
+	deliveredByFirst := []string{firstAdapter}
 	if !slices.Equal(ids, []string{firstLetter, secondLetter}) || len(written.marks) != 0 || len(after) >= len(before) ||
-		!slices.Equal(written.letters[0].Pending, []string{secondAdapter}) || len(written.letters[1].Pending) != 0 {
-		test.Errorf("the prune turned the journal %q into %q; want the two letters of the year alone, one waiting for %q",
-			before, after, secondAdapter)
+		!slices.Equal(written.letters[0].Pending, []string{secondAdapter}) || len(written.letters[1].Pending) != 0 ||
+		!slices.Equal(written.letters[0].DeliveredBy, deliveredByFirst) || !slices.Equal(written.letters[1].DeliveredBy, deliveredByFirst) {
+		test.Errorf("the prune turned the journal %q into %q; want the two letters of the year alone, one waiting for %q, "+
+			"each delivered by %q", before, after, secondAdapter, firstAdapter)
 	}
 	if pending := kept.Pending(firstAdapter); len(pending) != 0 {
 		test.Errorf("after the prune %q wait for %q, want none", pending, firstAdapter)
@@ -174,7 +178,7 @@ func TestAPruneDropsATornMarkAndKeepsATornLetter(test *testing.T) {
 	keepAll(test, kept, keptAt(test, firstLetter, time.Now(), firstAdapter))
 	letterLine := readJournal(test, path)
 	appendTo(test, path, slices.Concat(tornMarkOf(firstLetter), []byte{lineEnd}, []byte(tornLetter), []byte{lineEnd}))
-	if err := kept.compact(context.Background(), time.Now().AddDate(-keptYears, 0, 0)); err != nil {
+	if err := kept.compact(context.Background(), time.Now().AddDate(-keptYears, 0, 0), noBounds()); err != nil {
 		test.Fatalf("compact = %v, want the journal written anew", err)
 	}
 	want := slices.Concat(letterLine, []byte(tornLetter), []byte{lineEnd})
@@ -228,7 +232,7 @@ func TestAFullJournalStillTakesEveryMarkOfItsLetters(test *testing.T) {
 	fillFileTo(test, path, fileBound-int64(lettersSize))
 	kept := newStore(path, slog.New(slog.DiscardHandler))
 	keepAll(test, kept, held...)
-	if err := kept.keep(keptAt(test, oldLetter, now, firstAdapter)); !errors.Is(err, errFull) {
+	if err := kept.keep(context.Background(), keptAt(test, oldLetter, now, firstAdapter)); !errors.Is(err, errFull) {
 		test.Fatalf("keep past the bound = %v, want %v", err, errFull)
 	}
 	for _, each := range held {
@@ -236,5 +240,192 @@ func TestAFullJournalStillTakesEveryMarkOfItsLetters(test *testing.T) {
 	}
 	if pending := slices.Concat(kept.Pending(firstAdapter), kept.Pending(secondAdapter)); len(pending) != 0 {
 		test.Errorf("after every mark %q are pending, want none", pending)
+	}
+}
+
+// How a test writes a letter's line straight into a journal: its id, what it still waits for as JSON, who delivered
+// it, and a message of as many bytes as asked, which no Read would take, so a few lines fill the journal; the ids of a
+// journal of many letters; how many fill it, each a twentieth of its bound; and the id of the letter kept on the full
+// journal
+const (
+	writtenLetterFormat = `{"id":%q,"at":"2026-12-05T10:00:00Z","letter":{"source":"web","mail":"jane@example.test","message":%q},"pending":%s%s}` + "\n"
+	waitingForFirst     = `["first"]`
+	waitingForNone      = `[]`
+	deliveredByFirst    = `,"delivered_by":["first"]`
+	deliveredByNone     = ""
+	manyLettersFormat   = "LETTER%02d"
+	lettersToFill       = 20
+	letterOfAFull       = "FULLJOURNALLETTER"
+)
+
+// writtenLetterLine is a letter's line as a test writes it straight into a journal, its message of a size.
+func writtenLetterLine(id, pending, deliveredBy string, messageBytes int) string {
+	return fmt.Sprintf(writtenLetterFormat, id, strings.Repeat(filler, messageBytes), pending, deliveredBy)
+}
+
+// loaded is a store of the journal at a path, the journal loaded.
+func loaded(test *testing.T, path string) *store {
+	kept := newStore(path, slog.New(slog.DiscardHandler))
+	if _, err := kept.load(context.Background()); err != nil {
+		test.Fatalf("load = %v, want the journal replayed", err)
+	}
+	return kept
+}
+
+// A letter kept on a full journal has room made for it: the oldest letters an adapter has delivered and none waits for
+// go, as many as leave the journal under its compacted bound, so one compaction makes room for many letters; a letter
+// still to deliver stays, however old.
+func TestAFullJournalDropsItsOldestDeliveredLetters(test *testing.T) {
+	folder := test.TempDir()
+	path := filepath.Join(folder, lettersFile)
+	journal := writtenLetterLine(firstLetter, waitingForFirst, deliveredByNone, 0)
+	ids := []string{firstLetter}
+	for number := range lettersToFill {
+		id := fmt.Sprintf(manyLettersFormat, number)
+		journal += writtenLetterLine(id, waitingForNone, deliveredByFirst, fileBound/lettersToFill)
+		ids = append(ids, id)
+	}
+	fixtures.WriteIn(test, folder, lettersFile, journal)
+	kept := loaded(test, path)
+	keepAll(test, kept, keptAt(test, letterOfAFull, time.Now(), firstAdapter))
+	written := journalOf(test, path)
+	keptIDs := []string{}
+	for _, each := range written.letters {
+		keptIDs = append(keptIDs, each.ID)
+	}
+	// a twentieth of the bound each, three of the oldest delivered take the journal under nine tenths of it
+	want := slices.Concat(ids[:1], ids[4:], []string{letterOfAFull})
+	if size := int64(len(readJournal(test, path))); !slices.Equal(keptIDs, want) || size > compactedBound+fileBound/lettersToFill {
+		test.Errorf("the full journal kept %q in %d bytes; want %q within %d", keptIDs, size, want, compactedBound)
+	}
+}
+
+// A full journal of letters still to deliver refuses a letter without being written anew while what has been delivered
+// would free too little, its marks appended and kept as they stand; once enough has been delivered, one compaction
+// drops what was, folds the marks, and makes room, every letter still to deliver kept.
+func TestAFullJournalCompactsOnceEnoughIsDelivered(test *testing.T) {
+	folder := test.TempDir()
+	path := filepath.Join(folder, lettersFile)
+	journal, ids := "", []string{}
+	for number := range lettersToFill {
+		id := fmt.Sprintf(manyLettersFormat, number)
+		journal += writtenLetterLine(id, waitingForFirst, deliveredByNone, fileBound/lettersToFill)
+		ids = append(ids, id)
+	}
+	fixtures.WriteIn(test, folder, lettersFile, journal)
+	kept := loaded(test, path)
+	firstMark := deliveryMark{ID: ids[0], Adapter: firstAdapter}
+	firstErr := kept.keep(context.Background(), keptAt(test, firstLetter, time.Now(), firstAdapter))
+	markAll(test, kept, firstMark)
+	secondErr := kept.keep(context.Background(), keptAt(test, secondLetter, time.Now(), firstAdapter))
+	afterTooLittle := readJournal(test, path)
+	// three of a twentieth of the bound each free more than the tenth a compaction for room asks
+	markAll(test, kept, deliveryMark{ID: ids[1], Adapter: firstAdapter}, deliveryMark{ID: ids[2], Adapter: firstAdapter})
+	thirdErr := kept.keep(context.Background(), keptAt(test, letterOfAFull, time.Now(), firstAdapter))
+	if !errors.Is(firstErr, errFull) || !errors.Is(secondErr, errFull) || string(afterTooLittle) != journal+string(markLineOf(firstMark)) {
+		test.Fatalf("keep on a full journal = %v, then after too little was delivered %v, the journal changed past its mark: %t; "+
+			"want %v twice and the journal as it stood", firstErr, secondErr, string(afterTooLittle) != journal+string(markLineOf(firstMark)), errFull)
+	}
+	written := journalOf(test, path)
+	keptIDs := []string{}
+	for _, each := range written.letters {
+		keptIDs = append(keptIDs, each.ID)
+	}
+	mustStay := append(slices.Clone(ids[3:]), letterOfAFull)
+	if thirdErr != nil || len(written.marks) != 0 || slices.ContainsFunc(mustStay, func(id string) bool { return !slices.Contains(keptIDs, id) }) {
+		test.Errorf("keep once enough was delivered = %v, the journal holding %q and %d marks; want it kept after every "+
+			"letter still to deliver, %q, and no mark", thirdErr, keptIDs, len(written.marks), ids[3:])
+	}
+}
+
+// A full journal of letters still to deliver drops none of them, and refuses the letter it has no room for.
+func TestAFullJournalOfLettersToDeliverRefusesALetter(test *testing.T) {
+	folder := test.TempDir()
+	path := filepath.Join(folder, lettersFile)
+	journal := writtenLetterLine(firstLetter, waitingForFirst, deliveredByNone, fileBound/2) +
+		writtenLetterLine(secondLetter, waitingForFirst, deliveredByNone, fileBound/2)
+	fixtures.WriteIn(test, folder, lettersFile, journal)
+	kept := loaded(test, path)
+	err := kept.keep(context.Background(), keptAt(test, letterOfAFull, time.Now(), firstAdapter))
+	if after := readJournal(test, path); !errors.Is(err, errFull) || string(after) != journal {
+		test.Errorf("keep on a journal full of letters to deliver = %v, the journal changed: %t; want %v and it unchanged",
+			err, string(after) != journal, errFull)
+	}
+}
+
+// A letter kept while no adapter ran waits for none, and none delivered it: a full journal never takes it for
+// delivered. Where a delivered letter makes room, the older letter no adapter delivered stays as the delivered one
+// goes; where none does, the letter there is no room for is refused.
+func TestAFullJournalDropsNoLetterNoAdapterDelivered(test *testing.T) {
+	cases := []struct {
+		name        string
+		second      string
+		wantRefused bool
+		wantIDs     []string
+	}{
+		{
+			name: "beside a delivered letter", second: deliveredByFirst, wantRefused: false,
+			wantIDs: []string{firstLetter, letterOfAFull},
+		},
+		{
+			name: "beside another none delivered", second: deliveredByNone, wantRefused: true,
+			wantIDs: []string{firstLetter, secondLetter},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := test.TempDir()
+			path := filepath.Join(folder, lettersFile)
+			journal := writtenLetterLine(firstLetter, waitingForNone, deliveredByNone, fileBound/2) +
+				writtenLetterLine(secondLetter, waitingForNone, testCase.second, fileBound/2)
+			fixtures.WriteIn(test, folder, lettersFile, journal)
+			kept := loaded(test, path)
+			err := kept.keep(context.Background(), keptAt(test, letterOfAFull, time.Now()))
+			keptIDs := []string{}
+			for _, each := range journalOf(test, path).letters {
+				keptIDs = append(keptIDs, each.ID)
+			}
+			if errors.Is(err, errFull) != testCase.wantRefused || !slices.Equal(keptIDs, testCase.wantIDs) {
+				test.Errorf("keep on a full journal = %v, which holds %q; want refused: %t, and %q", err, keptIDs,
+					testCase.wantRefused, testCase.wantIDs)
+			}
+		})
+	}
+}
+
+// countedLetterFormat is the id of a letter of a journal that holds as many letters as it may, by its place.
+const countedLetterFormat = "COUNTED%05d"
+
+// A journal that holds as many letters as it may, however few bytes, is full: a letter kept on it has room made by
+// dropping its oldest delivered letters down to nine tenths of the count, the rest kept in order; where every letter
+// still waits for an adapter, the letter is refused and the journal stays as it stood.
+func TestAJournalOfTheMostLettersIsFull(test *testing.T) {
+	cases := []struct {
+		name        string
+		pending     string
+		deliveredBy string
+		wantRefused bool
+		wantFirst   int
+	}{
+		{name: "of delivered letters", pending: waitingForNone, deliveredBy: deliveredByFirst, wantRefused: false, wantFirst: lettersHeld - compactedLetters},
+		{name: "of letters to deliver", pending: waitingForFirst, deliveredBy: deliveredByNone, wantRefused: true, wantFirst: 0},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := test.TempDir()
+			path := filepath.Join(folder, lettersFile)
+			var journal strings.Builder
+			for place := range lettersHeld {
+				journal.WriteString(writtenLetterLine(fmt.Sprintf(countedLetterFormat, place), testCase.pending, testCase.deliveredBy, 0))
+			}
+			fixtures.WriteIn(test, folder, lettersFile, journal.String())
+			kept := loaded(test, path)
+			err := kept.keep(context.Background(), keptAt(test, letterOfAFull, time.Now(), firstAdapter))
+			letters := journalOf(test, path).letters
+			if errors.Is(err, errFull) != testCase.wantRefused || letters[0].ID != fmt.Sprintf(countedLetterFormat, testCase.wantFirst) {
+				test.Errorf("keep on a journal of %d letters = %v, it then holding %d, the first %s; want refused: %t, the "+
+					"first of the place %d", lettersHeld, err, len(letters), letters[0].ID, testCase.wantRefused, testCase.wantFirst)
+			}
+		})
 	}
 }

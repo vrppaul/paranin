@@ -241,6 +241,45 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 	}
 }
 
+// A browser that came in by plain http, as the proxy the server trusts says, is sent for good to the same address on
+// the site's own host by https; a terminal's client reads the manual by plain http, as curl follows no redirect by
+// itself, and a server that trusts no proxy takes no word of the scheme.
+func TestABrowserByPlainHTTPIsSentToHTTPS(test *testing.T) {
+	trusting, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: true, Logger: slog.New(slog.DiscardHandler),
+	})
+	trustingNone := fixtureServer(test, fixtures.ContentFolder(test), false)
+	cases := []struct {
+		name      string
+		server    http.Handler
+		scheme    string
+		accept    string
+		userAgent string
+		status    int
+		location  string
+	}{
+		{name: "a browser by plain http", server: trusting, scheme: "http", accept: browserAccept, userAgent: "", status: http.StatusMovedPermanently, location: "https://example.test/blog?series=all"},
+		{name: "curl by plain http", server: trusting, scheme: "http", accept: "*/*", userAgent: curlAgent, status: http.StatusOK, location: ""},
+		{name: "markdown asked by plain http", server: trusting, scheme: "http", accept: "text/markdown", userAgent: "", status: http.StatusOK, location: ""},
+		{name: "a browser by https", server: trusting, scheme: "https", accept: browserAccept, userAgent: "", status: http.StatusOK, location: ""},
+		{name: "a browser, no proxy trusted", server: trustingNone, scheme: "http", accept: browserAccept, userAgent: "", status: http.StatusOK, location: ""},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, "/blog?series=all", nil)
+			request.Header.Set("Accept", testCase.accept)
+			request.Header.Set("User-Agent", testCase.userAgent)
+			request.Header.Set("X-Forwarded-Proto", testCase.scheme)
+			response := httptest.NewRecorder()
+			testCase.server.ServeHTTP(response, request)
+			if response.Code != testCase.status || response.Header().Get("Location") != testCase.location {
+				test.Errorf("GET by %s, Accept %q = %d to %q; want %d to %q", testCase.scheme, testCase.accept, response.Code,
+					response.Header().Get("Location"), testCase.status, testCase.location)
+			}
+		})
+	}
+}
+
 // Each format of a page names the address the page is known by, whole, so a search engine counts its markdown and
 // its manual as that page; the index, which is no page a person reads, names none, nor a filtered list, a part of the
 // list and no copy of it, nor an unlisted post, which no search engine indexes.

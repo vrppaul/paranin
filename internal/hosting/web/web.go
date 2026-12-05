@@ -143,6 +143,14 @@ const (
 	productEnd = "/"
 )
 
+// How the proxy in front says the scheme a request came in by, and the schemes: a browser that came in by plain http is
+// sent to https, while a terminal's client reads the manual by plain http, as curl follows no redirect by itself
+const (
+	forwardedProtoHeader = "X-Forwarded-Proto"
+	plainScheme          = "http"
+	secureAddressOpening = "https://"
+)
+
 // byFormat is a value for each format a reader may choose a page in at its own address.
 type byFormat[Value any] map[routes.Format]Value
 
@@ -409,6 +417,13 @@ func (server *Server) servePage(writer http.ResponseWriter, request *http.Reques
 		return
 	}
 	drawn := server.drawn.Current()
+	if server.readsThePageByPlainHTTP(request) {
+		// the answer hangs on what the request chooses, as the page's own does
+		writer.Header().Set(varyHeader, chosenBy)
+		secure := secureAddressOpening + drawn.site.Host() + request.URL.RequestURI()
+		http.Redirect(writer, request, secure, http.StatusMovedPermanently) //nolint:gosec // the site's own host, which no request names
+		return
+	}
 	if moved, isMoved := server.movedFrom(drawn, request.URL); isMoved {
 		writer.Header().Set(cacheControl, askEveryTime)
 		http.Redirect(writer, request, moved.location, moved.status)
@@ -416,6 +431,13 @@ func (server *Server) servePage(writer http.ResponseWriter, request *http.Reques
 	}
 	status, sent := drawn.served.answerTo(writer.Header(), request, drawn.filtered.Requested(path, request.URL.Query()), drawn.notFoundAt(path))
 	send(writer, request, status, sent)
+}
+
+// readsThePageByPlainHTTP is whether a request chooses the page, as a browser does, and came in by plain http, as the
+// proxy the server trusts says; a request of a server that trusts no proxy says nothing of its scheme that holds.
+func (server *Server) readsThePageByPlainHTTP(request *http.Request) bool {
+	return server.trustProxy && request.Header.Get(forwardedProtoHeader) == plainScheme &&
+		chosenFormat(request, negotiated(), ownFormatOf(request.UserAgent())) == routes.FormatChosen
 }
 
 // movedFrom is where an address sends its reader on to, where it does: a path the drawing moves, to its location; a

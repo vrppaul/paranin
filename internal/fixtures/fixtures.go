@@ -313,6 +313,25 @@ func Copy(test *testing.T, fixture string) string {
 	return folder
 }
 
+// The name of a test's unix socket and the pattern of its folder, short, as the system's folder for temporary files
+// is, where a test's own folder may pass the 108 bytes a unix socket's path may take
+const (
+	socketName          = "keep.sock"
+	socketFolderPattern = "socket"
+)
+
+// SocketIn is the path of a unix socket in a short folder of the test's own, gone when the test ends; no socket is
+// there yet.
+func SocketIn(test *testing.T) string {
+	test.Helper()
+	folder, err := os.MkdirTemp("", socketFolderPattern)
+	if err != nil {
+		test.Fatalf("make a folder for a socket: %v", err)
+	}
+	test.Cleanup(func() { _ = os.RemoveAll(folder) })
+	return filepath.Join(folder, socketName)
+}
+
 // ReplaceIn writes the first of a text in a file of a folder as another; the text must be there. The file is read
 // and written inside the folder, opened as a root, so no path leads out of it, and it is written at the time the
 // test's clock says, which a test in synctest's bubble sets, whatever the file system's own clock and its steps.

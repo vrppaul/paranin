@@ -16,7 +16,9 @@ type waiting struct {
 }
 
 // queue holds the items one adapter has to deliver, the one due first at the head. One worker takes from it; any
-// goroutine adds.
+// goroutine adds. An id is queued once: queued again, it keeps the later due time and the higher attempt of the two.
+// An id queued while the worker attempts it waits here, as the worker takes nothing else until the attempt ends, and
+// the retry a failure then queues joins it; so a retry keeps its wait whatever is queued in between.
 type queue struct {
 	mutex   sync.Mutex
 	waiting []waiting
@@ -28,12 +30,14 @@ func newQueue() *queue {
 	return &queue{mutex: sync.Mutex{}, waiting: nil, wake: make(chan struct{}, 1)}
 }
 
-// add queues an item after those due as early, unless its id is queued already.
+// add queues an item after those due as early; an id queued already keeps the later due time and the higher attempt
+// of the two.
 func (queue *queue) add(item waiting) {
 	queue.mutex.Lock()
 	defer queue.mutex.Unlock()
-	if slices.ContainsFunc(queue.waiting, func(queued waiting) bool { return queued.id == item.id }) {
-		return
+	if place := slices.IndexFunc(queue.waiting, func(queued waiting) bool { return queued.id == item.id }); place >= 0 {
+		item = laterOf(queue.waiting[place], item)
+		queue.waiting = slices.Delete(queue.waiting, place, place+1)
 	}
 	place, _ := slices.BinarySearchFunc(queue.waiting, item, dueBeforeOrWith)
 	queue.waiting = slices.Insert(queue.waiting, place, item)
@@ -41,6 +45,15 @@ func (queue *queue) add(item waiting) {
 	case queue.wake <- struct{}{}:
 	default:
 	}
+}
+
+// laterOf is one item queued twice: the later of its due times and the higher of its attempts.
+func laterOf(queued, added waiting) waiting {
+	if added.due.After(queued.due) {
+		queued.due = added.due
+	}
+	queued.attempt = max(queued.attempt, added.attempt)
+	return queued
 }
 
 // dueBeforeOrWith keeps items due together in the order they came.

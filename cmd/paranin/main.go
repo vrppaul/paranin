@@ -22,10 +22,11 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
-	"github.com/vrppaul/paranin/internal/hosting/indexnow"
+	"github.com/vrppaul/paranin/internal/hosting/reindex"
 	"github.com/vrppaul/paranin/internal/hosting/ssh"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/inbox"
+	"github.com/vrppaul/paranin/internal/indexnow"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -45,7 +46,7 @@ const (
 	reviseCommand = "revise"
 	usage         = "usage: paranin check <content folder> [<build folder> <drawn folder>] | " +
 		"paranin serve [--drafts] [--watch] <content folder> <build folder> <drawn folder> | paranin draw [--watch] <content folder> <drawn folder> | " +
-		"paranin revise [--language ru] <content folder> <slug>"
+		"paranin revise [--language ru] <content folder> <slug> | paranin keep"
 	commandArgument      = 1
 	contentArgument      = 2
 	buildArgument        = 3
@@ -110,6 +111,8 @@ const (
 	proxyTrusted              = "1"
 	// how the refusal names the one of Telegram's two variables set without the other
 	halfSetFormat = "%s is set without %s"
+	// how a refusal names the variable whose value it refuses, then why
+	variableFaultFormat = "%s: %w"
 	// how Telegram writes a bot's token: the bot's number, a colon, and its secret of letters, digits, _ and -
 	tokenForm = `^[0-9]+:[A-Za-z0-9_-]+$` //nolint:gosec // a pattern a token is held to, no token
 )
@@ -143,6 +146,12 @@ const (
 	// whether IndexNow is told what changed, and what delivers the letters
 	indexNowToldKey = "indexnow"
 	adaptersKey     = "adapters"
+)
+
+// What the log says of a part the site and the keep both make from the environment and cannot
+const (
+	inboxUnmade        = "the inbox cannot be made"
+	indexNowKeyRefused = "the IndexNow key is refused"
 )
 
 // How long the server waits on a slow reader, and on the requests in hand when it stops
@@ -208,6 +217,8 @@ func run(arguments []string) int {
 			return usageWrong()
 		}
 		return revise(asked)
+	case command == keepCommand && len(arguments) == keepArguments:
+		return keep()
 	default:
 		return usageWrong()
 	}
@@ -368,12 +379,14 @@ func serve(asked servingAsked) int {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	indexNowKey, err := indexNowKeyOf(asked.drafts)
 	if err != nil {
-		logger.Error("the IndexNow key is refused", errorKey, err)
+		logger.Error(indexNowKeyRefused, errorKey, err)
 		return failed
 	}
-	letters, err := inboxOf(logger)
+	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
+	store := release.NewStore(folders, asked.drafts)
+	keep, err := keepingOf(logger, indexNowKey, store)
 	if err != nil {
-		logger.Error("the inbox cannot be made", errorKey, err)
+		logger.Error("where the letters go is refused", errorKey, err)
 		return failed
 	}
 	trustsProxy, err := proxyTrustedOf()
@@ -386,22 +399,20 @@ func serve(asked servingAsked) int {
 		logger.Error("the host key is refused", errorKey, err)
 		return failed
 	}
-	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
-	store := release.NewStore(folders, asked.drafts)
 	settings := ssh.Settings{
 		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
-		SessionCap: sessionCap, Letters: letters,
+		SessionCap: sessionCap, Letters: keep.letters,
 	}
 	sshServer, err := ssh.New(store, logger, settings)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
 	}
-	webSettings := web.Settings{IndexNowKey: indexNowKey, Letters: letters, TrustProxy: trustsProxy, Logger: logger}
+	webSettings := web.Settings{IndexNowKey: indexNowKey, Letters: keep.letters, TrustProxy: trustsProxy, Logger: logger}
 	webServer := newServer(web.New(store, webSettings), logger)
-	var notifier *indexnow.Notifier
+	var notifier *reindex.Notifier
 	if indexNowKey != "" {
-		notifier = indexnow.New(store, logger, indexnow.Settings{Key: indexNowKey, Endpoint: indexNowEndpoint, Client: &http.Client{}})
+		notifier = reindex.New(store, logger, keep.changes)
 	}
 	if err := store.Open(); err != nil {
 		return refused(err, folders.Paths()...)
@@ -424,14 +435,14 @@ func serve(asked servingAsked) int {
 	}
 	signal.Notify(running.reloads, syscall.SIGHUP)
 	go store.Run(stopping, logger)
-	go deliverLetters(stopping, letters, logger)
+	keep.start(stopping)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
 	if notifier != nil {
 		go notifier.Run(stopping)
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, drawnKey, folders.Drawn,
-		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", adaptersKey, letters.Adapters())
+		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", keep.logged)
 	return running.answer(stopping)
 }
 
@@ -516,7 +527,7 @@ func indexNowKeyOf(drafts bool) (string, error) {
 		return "", nil
 	}
 	if err := indexnow.CheckKey(key); err != nil {
-		return "", fmt.Errorf("%s: %w", indexNowKeyVariable, err)
+		return "", fmt.Errorf(variableFaultFormat, indexNowKeyVariable, err)
 	}
 	return key, nil
 }
@@ -592,7 +603,7 @@ func (running serving) answer(stopping context.Context) int {
 		select {
 		case <-stopping.Done():
 			running.stopSignals()
-			return running.shutDown(stopping)
+			return shutDown(stopping, running.logger, running.servers)
 		case <-running.reloads:
 			running.reload()
 		case <-running.changes:
@@ -616,20 +627,20 @@ func (running serving) reload() {
 }
 
 // shutDown stops every server at once, so none takes new work while another finishes its own, and waits for
-// each to finish what it has in hand, or for the one wait for them all to run out. The stop has ended the context
-// it came from, so the wait keeps that context's values alone.
-func (running serving) shutDown(stopping context.Context) int {
-	running.logger.Info("stopping")
+// each to finish what it has in hand, or for the one wait for them all to run out: the site's or the keep's. The stop
+// has ended the context it came from, so the wait keeps that context's values alone.
+func shutDown(stopping context.Context, logger *slog.Logger, servers []server) int {
+	logger.Info("stopping")
 	waiting, cancel := context.WithTimeout(context.WithoutCancel(stopping), shutdownTimeout)
 	defer cancel()
-	faults := make(chan error, len(running.servers))
-	for _, stopped := range running.servers {
+	faults := make(chan error, len(servers))
+	for _, stopped := range servers {
 		go func() { faults <- stopped.Shutdown(waiting) }()
 	}
 	code := succeeded
-	for range running.servers {
+	for range servers {
 		if err := <-faults; err != nil {
-			running.logger.Error("a server did not stop cleanly", errorKey, err)
+			logger.Error("a server did not stop cleanly", errorKey, err)
 			code = failed
 		}
 	}

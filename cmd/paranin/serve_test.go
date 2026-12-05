@@ -15,7 +15,6 @@ import (
 	"testing/synctest"
 
 	"github.com/vrppaul/paranin/internal/fixtures"
-	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/release"
 )
@@ -176,26 +175,15 @@ const (
 	postedMail   = "mira@example.test"
 )
 
-// A letter posted to the site is kept in the file at the path the environment names, with no Telegram set.
+// A letter posted to a site that names no keep's socket is kept in process, in the file at the path the environment
+// names, with no Telegram set.
 func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 	path := filepath.Join(test.TempDir(), "letters", "messages.jsonl")
+	test.Setenv(keepSocketVariable, "")
 	test.Setenv(messagesPathVariable, path)
 	test.Setenv(telegramTokenFileVariable, "")
 	test.Setenv(telegramChatVariable, "")
-	logger := slog.New(slog.DiscardHandler)
-	letters, err := inboxOf(logger)
-	if err != nil {
-		test.Fatalf("inboxOf() = %v, want no error", err)
-	}
-	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
-	server := web.New(store, web.Settings{IndexNowKey: "", Letters: letters, TrustProxy: false, Logger: logger})
-	if err := store.Open(); err != nil {
-		test.Fatalf("Open(fixtures) = %v, want no error", err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "/contact", strings.NewReader(postedLetter))
-	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	response := httptest.NewRecorder()
-	server.ServeHTTP(response, request)
+	response := postLetter(siteKeepingAt(test), postedLetter, scriptAccepts)
 	kept, err := os.ReadFile(path)
 	if response.Code != http.StatusOK || err != nil || !strings.Contains(string(kept), postedMail) {
 		test.Errorf("a letter posted = %d, the file at %q holding %q (%v); want %d and the letter of %q", response.Code, path,

@@ -315,7 +315,36 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: what the HTTP adapters share stands on net/http alone
-        # What leaves the process is delivered by the outbox, which the inbox and IndexNow's notifier build on and
+        # IndexNow's pinger is handed the addresses that changed and sends them by the outbox, naming the site by the
+        # addresses routes writes: it reads no release, so the keep runs it with no site of its own. Its tests read the
+        # fixture site
+        indexnow-on-the-outbox:
+          list-mode: lax
+          files:
+            - "**/internal/indexnow/**"
+            - "!$test"
+          allow:
+            - github.com/vrppaul/paranin/internal/indexnow
+            - github.com/vrppaul/paranin/internal/outbox
+            - github.com/vrppaul/paranin/internal/routes
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: IndexNow's pinger stands on the outbox and routes alone; whoever holds the releases hands it what changed
+        # The private API between the site and the keep carries a letter and the changed addresses, so it stands on
+        # their models alone; the composition root hands its handler the keep's parts. Its tests run a real inbox
+        keepapi-on-the-letter:
+          list-mode: lax
+          files:
+            - "**/internal/keepapi/**"
+            - "!$test"
+          allow:
+            - github.com/vrppaul/paranin/internal/keepapi
+            - github.com/vrppaul/paranin/internal/letter
+            - github.com/vrppaul/paranin/internal/indexnow
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the private API stands on the models it carries; the composition root hands it the keep's parts
+        # What leaves the process is delivered by the outbox, which the inbox and IndexNow's pinger build on and
         # nothing of the foundation, a release or compose does
         nothing-below-builds-on-outbox:
           files:
@@ -330,7 +359,7 @@ linters:
             - "**/internal/release/**"
           deny:
             - pkg: github.com/vrppaul/paranin/internal/outbox
-              desc: the outbox is for what leaves the process; the inbox and the notifier build on it, never the other way
+              desc: the outbox is for what leaves the process; the inbox and the pinger build on it, never the other way
         # A release checks, composes and draws each snapshot for the hosts, so it builds on compose and routes; the
         # inbox stands beside it, and neither needs the other
         release-beside-the-inbox:
@@ -623,19 +652,34 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/hosting/
               desc: *host-alone
-        # IndexNow's notifier is the host that talks outward: it tells search engines the addresses of what compose
-        # makes, and serves and draws nothing
-        hosting-indexnow-alone:
+        # The notifier watches each release for the addresses a search engine should read again, which compose makes,
+        # and hands them to a submitter; it serves and draws nothing
+        hosting-reindex-alone:
           list-mode: lax
           files:
-            - "**/internal/hosting/indexnow/**"
+            - "**/internal/hosting/reindex/**"
           allow:
-            - github.com/vrppaul/paranin/internal/hosting/indexnow
+            - github.com/vrppaul/paranin/internal/hosting/reindex
           deny:
             - pkg: github.com/vrppaul/paranin/internal/hosting/
               desc: *host-alone
             - pkg: github.com/vrppaul/paranin/internal/face
               desc: IndexNow is told addresses, which routes writes; it draws no page
+        # The keep's host serves the private API on its socket, as many connections at once as the API's client opens,
+        # and reads no release and draws nothing. Its tests make their sockets by the fixtures
+        hosting-keep-alone:
+          list-mode: lax
+          files:
+            - "**/internal/hosting/keep/**"
+            - "!$test"
+          allow:
+            - github.com/vrppaul/paranin/internal/hosting/keep
+            - github.com/vrppaul/paranin/internal/keepapi
+          deny:
+            - pkg: github.com/vrppaul/paranin/internal/hosting/
+              desc: *host-alone
+            - pkg: github.com/vrppaul/paranin
+              desc: the keep's host serves the handler it is handed on its socket, and builds on the API's bounds alone
         knows-no-face:
           files:
             - "**/internal/content/**"

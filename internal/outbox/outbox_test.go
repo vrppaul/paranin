@@ -217,6 +217,44 @@ func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
 	})
 }
 
+// attemptLasts is how long a slow adapter takes over each attempt.
+const attemptLasts = time.Second
+
+// failsSlowly is the answer of an adapter that takes a while over each attempt, then fails it.
+func failsSlowly(attempt int) error {
+	time.Sleep(attemptLasts)
+	return fmt.Errorf("fails attempt %d", attempt)
+}
+
+// An item queued again while an attempt at it is under way, an attempt that then fails, is tried again only after the
+// wait the failure calls for, and the wait after the next failure doubles: queueing it never cuts a retry's wait short
+// nor counts its attempts from the start again.
+func TestAnItemQueuedDuringAFailingAttemptWaitsItsBackoff(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store := storeOf(map[string][]string{someItem: {firstAdapter}})
+		failing := adapterOf(firstAdapter, failsSlowly)
+		outbox := New(store, slog.New(slog.DiscardHandler), failing)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, outbox)
+		time.Sleep(attemptLasts / 2)
+		outbox.Queue(someItem)
+		// and again while the retry waits
+		time.Sleep(FirstWait / 2)
+		outbox.Queue(someItem)
+		time.Sleep(3*FirstWait + 2*attemptLasts)
+		stop()
+		<-ended
+		gaps := []time.Duration{}
+		attempts := failing.attemptTimes()
+		for place := 1; place < len(attempts); place++ {
+			gaps = append(gaps, attempts[place].Sub(attempts[place-1]))
+		}
+		if want := []time.Duration{attemptLasts + FirstWait, attemptLasts + 2*FirstWait}; !slices.Equal(gaps, want) {
+			test.Errorf("the gaps between attempts were %v, want %v: each attempt's length and the wait after it", gaps, want)
+		}
+	})
+}
+
 // An adapter that asks for a wait gets it, in place of the doubling wait.
 func TestAnAdapterSaysHowLongToWait(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {

@@ -69,18 +69,19 @@ const (
 	SourceTerminal Source = "terminal"
 )
 
-// Fields are what a face hands over of a letter, each as the reader wrote or chose it.
+// Fields are what a face hands over of a letter, each as the reader wrote or chose it, and as a host hands them to the
+// part that keeps letters, in JSON.
 type Fields struct {
-	Source Source
-	Mail   string
-	Name   string
-	About  string
+	Source Source `json:"source"`
+	Mail   string `json:"mail"`
+	Name   string `json:"name"`
+	About  string `json:"about"`
 	// Salary is the low end of the bracket chosen, in decimal digits, as the face offers each of contact.salary's
 	// brackets by its low end; empty where none is. A low end names a bracket whatever the profile adds or moves,
 	// where a place among them would name another once it did.
-	Salary   string
-	Currency string
-	Message  string
+	Salary   string `json:"salary"`
+	Currency string `json:"currency"`
+	Message  string `json:"message"`
 }
 
 // Field is the field of a letter a problem is with.
@@ -229,6 +230,15 @@ func (problem Problem) Kind() ProblemKind {
 	return ProblemKindMissing
 }
 
+// problemNameJoin joins a problem's field's name and its kind's into the problem's name.
+const problemNameJoin = "-"
+
+// Name is the problem's name, its field's and its kind's, as an outcome's JSON names it: one name each, as no two
+// problems are of one field and one kind.
+func (problem Problem) Name() string {
+	return problem.Field().Name() + problemNameJoin + string(problem.Kind())
+}
+
 // Problems are what is wrong with a letter, in the order of its fields; none where it reads.
 type Problems []Problem
 
@@ -268,17 +278,18 @@ func (NotSent) outcome() {}
 
 // Bracket is one step of the salary offered: a Salary's low and high ends, a zero high end being open as Salary says.
 type Bracket struct {
-	Low  int
-	High int
+	Low  int `json:"low"`
+	High int `json:"high"`
 }
 
-// Offer is what the form offers, which a letter is held to.
+// Offer is what the form offers, which a letter is held to, and which a host hands the part that keeps letters, in
+// JSON, with the letter.
 type Offer struct {
-	About       []string
-	SalaryAbout string
-	Brackets    []Bracket
-	Currencies  []string
-	Period      string
+	About       []string  `json:"about"`
+	SalaryAbout string    `json:"salaryAbout"`
+	Brackets    []Bracket `json:"brackets"`
+	Currencies  []string  `json:"currencies"`
+	Period      string    `json:"period"`
 }
 
 // OfferOf is what the profile's contact offers, the salary's range in steps.

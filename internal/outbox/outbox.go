@@ -64,7 +64,7 @@ func (outbox *Outbox[Payload]) Names() []string {
 }
 
 // Queue queues an item for every adapter. An adapter the item does not wait for skips it, and an id already queued is
-// not queued twice.
+// not queued twice: a retry waiting keeps its wait and its count of attempts.
 func (outbox *Outbox[Payload]) Queue(id string) {
 	for _, worker := range outbox.workers {
 		worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}})

@@ -670,7 +670,7 @@ A post's body, in the text's column.
   `accent`, `underline_hover` thick. The participants a box holds stand in a frame round their boxes (owner,
   2026-12-04): a `hairline` of `edge`, `radius`, no fill, from a row above them to a row under them, never down the
   messages; its name `small` in `muted` set into its top edge at the left, never wrapped, the frame as wide as the name
-  needs (not approved). A lifeline in `quiet` from each box down to the foot. Each message on a row for
+  needs (owner, 2026-12-05). A lifeline in `quiet` from each box down to the foot. Each message on a row for
   each line of its label, then one for its arrow: its label `small` in `text`, two cells past the lesser of its
   lifelines, and under it its arrow, a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open
   head of two strokes as the site's marks are drawn; a message to itself a loop out of its lifeline and back. A message
@@ -1073,7 +1073,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its
   lifeline `│` leaving its bottom and running to the foot; the participants a box holds in a frame round their boxes
   (owner, 2026-12-04), of the same marks, `┌─ name ─┐` on a row above them, its name set into it, and `└──┼──┘` on a
-  row under them, a lifeline crossing it, in `muted`, its name too (not approved); each message a row for each line of
+  row under them, a lifeline crossing it, in `muted`, its name too (owner, 2026-12-05); each message a row for each line of
   its label, then its arrow's from the sender's lifeline to the receiver's, `├───▶` or `◀───┤`, over the lifelines it
   crosses; a message to itself its label's rows, then `├──┐` out and `◀──┘` back. A label and a name wrap to the room by words, a path after
   its slashes too, never a word broken, and a name's lines stand centred in the boxes' rows, in whole rows. A name bold

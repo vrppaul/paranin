@@ -128,8 +128,8 @@ and has no card (owner, 2026-11-30).
 - **IndexNow** names each post to Bing, Yandex, Seznam and Naver as it comes out, which Google does not read, by a
   key file at the site's root (owner, 2026-11-24): built before hosting, it sends once the site is served with its key
   (`PARANIN_INDEXNOW_KEY`). It sends what changed since it last looked, as a reload takes or a post dated later comes
-  out; a start sends nothing, so a deploy announces nothing, and a post that came out while the site was down reaches
-  a search engine by the sitemap alone.
+  out; a start sends nothing, so a deploy announces nothing, and a post that came out while the site was down, or the
+  keep that sends for it (ARCHITECTURE, ADR-0006), reaches a search engine by the sitemap alone.
 
 ## Addresses
 

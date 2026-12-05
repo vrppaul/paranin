@@ -892,10 +892,13 @@ and web routes.
   journal, each delivery a mark appended to it and a compaction its one
   rewrite, the one owner of what is pending, and has the outbox deliver it, on
   `letter` and `outbox`, beside `compose`, `routes` and the faces, which a
-  host hands a way to it typed in `letter`; IndexNow's notifier,
-  in `hosting`, on the same `outbox` with its submissions in memory, which a
+  host hands a way to it typed in `letter`; `indexnow`, IndexNow's
+  pinger, on the same `outbox` and on `routes`, which names the site's
+  host and key file, with the addresses it holds in memory, which a
   restart loses, since a crawler finds the pages through the sitemap all the
-  same; the faces and `brain` side by side on
+  same; `keepapi`, the private API between the site and the keep
+  (ADR-0006), on `letter`, which it carries, and `indexnow`, whose
+  refusals it answers by; the faces and `brain` side by side on
   those, no face on another; `release`, which loads the content, the build
   and what Typst drew as one snapshot, checks it, composes it and runs the hosts'
   drawings over it, on `compose` and `routes`, beside the faces and the
@@ -1097,15 +1100,125 @@ description on request, and every page and post needs a card of its own.
 - Typst in every developer's setup, for the cards; a bump of it is looked
   at on the cards as on the PDF.
 
+## ADR-0006 — The public site and the keep
+
+**Status:** accepted (owner, 2026-12-05).
+
+### Context
+
+One process served the web, the SSH TUI and the contact form, and kept
+the letters' journal and the Telegram bot's token. A break-in through any
+reader's request reached every letter a hirer wrote and the token that
+writes to the owner. The owner wants a break-in to the public part to
+yield nothing, on one server (owner, 2026-12-05).
+
+### Decision
+
+- **Privilege separation**, as OpenSSH's privsep and qmail draw it: the
+  **site** (`paranin serve`) serves the web, the TUI and the form, holds no
+  letter and no token, and reaches nothing outside; the **keep**
+  (`paranin keep`) holds the journal and the token, takes no connection
+  from outside, and does all outbound work: Telegram and IndexNow. Both
+  run on one server, as two containers of one image.
+- **A private API** joins them: HTTP/1.1 and JSON over a unix socket, as
+  Docker's own API is, its paths versioned (`internal/keepapi`):
+  `POST /v1/letters` takes the fields, the offer and the client and
+  answers the letter's outcome as JSON of its kind;
+  `POST /v1/changed-addresses` takes the addresses alone a search engine
+  should read again; `GET /v1/health` answers that the keep serves. A body
+  is one JSON value, bounded, naming no field the API does not take. The
+  site's client and the keep's handler share the one definition, and the
+  most connections the client opens is the most the keep serves at once.
+- **The keep is the one authority on letters**: it reads each, holds it to
+  the rates and the cap on one wording, keeps and delivers it. The site
+  checks nothing it hands on.
+- **The socket** is made by the keep at `PARANIN_KEEP_SOCKET`, mode 0660,
+  in the group `PARANIN_KEEP_SOCKET_GROUP` names, the site's user's, so no
+  other user opens it (`internal/hosting/keep`). The keep refuses to
+  start where it cannot make it so, where another keep answers there, or
+  where something else stands there; a socket a stopped keep left is
+  replaced. The keep bounds each request's body, its times, and the
+  connections it serves at once.
+- **Which keep the site reaches is configuration**: with the socket named,
+  the client of the API; without, a keep in process, the inbox and the
+  pinger as before, so development and `paranin serve` alone work
+  unchanged. A keep on another server is a third kind: a client of the
+  same API over another transport, added by code. A site that names the
+  socket refuses to start where it is also handed a variable of the
+  keep's own, the letters' file or Telegram's, so no deploy leaves the
+  token where the site reads it.
+- **IndexNow** splits in two: `hosting/reindex` diffs the releases, which
+  the site holds, into the addresses that changed, and hands them to a
+  submitter; `internal/indexnow`, the pinger, sends them with retries.
+  The pinger names the site's host and key file itself, from the site it
+  is configured with: the keep's `PARANIN_SITE_ADDRESS`, or the release
+  the store serves where it runs in process. It refuses an address on
+  another host, or longer than an address may be (400), so a broken-in
+  site cannot spend the key on another host, and holds one set of
+  addresses, each once, at most IndexNow's 10,000 in one submission, past
+  which it refuses more (503) until IndexNow takes what it holds. The key
+  is public, served by the site at `/<key>.txt`, and both read it.
+- **Failures**: a keep that is down answers a letter as not kept and the
+  site serves on; the site starts without it and logs whether it answers,
+  as no dependency gates a start. A reply lost after the letter was kept
+  is mended by the reader's resend, which the inbox answers as sent and
+  keeps once. Both sides come from one image, so their versions never
+  skew; the versioned path is there for the day they might.
+
+### Rationale
+
+- What the public part holds is what a break-in takes: with no letter, no
+  token and no route outward, it takes the content, which is public.
+- A unix socket is reached only through the file system, so its mode and
+  group are the whole of its access control, checked by the kernel, with
+  no port to scan and no address to spoof.
+- HTTP and JSON over the socket are Go's own `net/http` and
+  `encoding/json`: no new dependency, and a body any tool can read.
+
+### Alternatives considered
+
+- **Two processes in one container**: one break-in to the container reaches
+  both, and the container's file system holds the journal. Rejected.
+- **TCP on the containers' own network**: an address any process in that
+  network reaches, so its access is a token's or a certificate's to hold.
+  Rejected.
+- **gRPC**: a schema compiler and a dependency for three calls a JSON body
+  carries. Rejected.
+- **Encrypting the journal alone**: the process that reads the letters holds
+  the key, so a break-in into it reads them all the same. Rejected.
+- **Two servers**: the cleanest separation, at twice the cost. Declined by
+  the owner (2026-12-05).
+
+### Consequences
+
+- The site holds nothing secret: its environment names the socket and the
+  IndexNow key, which is public. A break-in to the site can still send
+  letters through the keep, and names their client: the keep takes the
+  client on the site's word, so the rates by client and allocation do not
+  hold such letters, and only the cap on one wording does. Whether the
+  keep adds a ceiling on letters over the API is the owner's open
+  question; an alert on a spike of them comes with hosting (`TODO.md`).
+- A letter written while the keep is down is not kept; its reader is told
+  so and may send it again.
+- Between the socket's making and its chmod, its mode is the umask's: the
+  keep's folder of the socket, closed to anyone but its user and group,
+  covers that moment at deploy.
+- The keep gives up the addresses it held for IndexNow in memory when it
+  stops, as the notifier did; a crawler finds the pages through the
+  sitemap.
+- The keep is told the site's address by its own variable as well as the
+  site by its profile; the two must name one site, or IndexNow is told of
+  none of its addresses, each refused as of another host.
+
 ---
 
 ## System overview — one source, many faces
 
 ```
 cmd/paranin
-  hosting/web · hosting/ssh · hosting/indexnow
-    face/html · face/text · face/feed · face/tui · face/card · face/pdf · release · inbox
-      compose · routes
+  hosting/web · hosting/ssh · hosting/reindex · hosting/keep
+    face/html · face/text · face/feed · face/tui · face/card · face/pdf · release · inbox · keepapi
+      compose · routes · indexnow
         letter
           document · content · look · assets
             words · typst · outbox
@@ -1122,7 +1235,10 @@ each drawn by a face, so the hosts bring the faces and the release
 together. `face/pdf` prints the CV, which `hosting/web` serves at
 `/cv.pdf`. `inbox` stands beside the faces as well, on `letter`, which reads
 a letter against the content's offer, and `outbox`, which delivers it; a
-host hands it each letter written and draws what came of it. The parts still
+host hands it each letter written and draws what came of it. Run as the keep
+(ADR-0006), the inbox and IndexNow's pinger serve the site through `keepapi`
+on `hosting/keep`'s socket, and the site's hosts hand each letter and each set
+of changed addresses to the API's client in their place. The parts still
 to come land with their steps of [FOUNDATION](FOUNDATION.md) §8, where §5.2
 places them: the brain beside the faces.
 
@@ -1232,7 +1348,11 @@ sessions on a stop.
 ```
 cmd/paranin/main.go      # check the content, serve it with the build and what was drawn (both servers, IndexNow, the signals, the stop), or revise a post
 cmd/paranin/draw.go      # draw the cards and the CV of the content with Typst, again as it changes under --watch, and hand them to assets to write
-internal/hosting/indexnow/ # tells IndexNow each address that changes, as a reload takes or a post comes out, each submission retried by the outbox
+cmd/paranin/keep.go      # run the keep (ADR-0006): the inbox, Telegram and IndexNow's pinger served on its socket; and which keep serve hands letters to
+internal/hosting/reindex/ # each address that changes, as a reload takes or a post comes out, handed to a submitter: the pinger, or the keep's client
+internal/hosting/keep/   # the keep's socket, its mode and group, a stale one replaced, and the server of the private API on it, its bounds set
+internal/keepapi/        # the private API between the site and the keep: its paths, the site's client, the keep's handler
+internal/indexnow/       # IndexNow's key and its pinger: one set of the site's changed addresses, each once and bounded, sent and retried by the outbox
 internal/hosting/ssh/    # Wish server construction, middleware, security policy
 internal/hosting/web/    # HTTP: each page drawn once a snapshot, the format the reader's Accept ranks, else its agent (D21)
 internal/face/tui/       # Bubble Tea model: a buffer per document, its tabs laid out and painted
@@ -1277,10 +1397,16 @@ Each part is held to its layer by depguard (`.golangci.yml`, `.claude/rules/go.m
 
 ## Configuration
 
-MVP reads from env with sane defaults (12-factor):
+MVP reads from env with sane defaults (12-factor). With `PARANIN_KEEP_SOCKET`
+set, `paranin serve` refuses the letters' file and Telegram's two
+variables: `paranin keep` reads them, and both read the IndexNow key
+(ADR-0006).
 
 | Var | Default | Meaning |
 | --- | --- | --- |
+| `PARANIN_KEEP_SOCKET` | unset | the unix socket the keep serves the site at, and the site reaches it by; unset, `serve` keeps the letters and tells IndexNow in its own process, and `keep` refuses to start; a path where the keep cannot make the socket, or another keep answers, refuses the keep's start; set, `serve` refuses to start where `PARANIN_MESSAGES_PATH`, `PARANIN_TELEGRAM_TOKEN_FILE` or `PARANIN_TELEGRAM_CHAT` is set too |
+| `PARANIN_KEEP_SOCKET_GROUP` | the keep's own | the group the keep gives its socket to, by name or number as chown takes them: the site's user's, so it alone of the other users opens the socket (mode 0660); a group there is none of refuses the keep's start |
+| `PARANIN_SITE_ADDRESS` | unset | read by the keep alone: the address the site is served at, as its profile's `base_url` writes it, an origin of http or https; IndexNow is told the host and key file of it, and an address on another host is refused; with `PARANIN_INDEXNOW_KEY` set and this not, the keep refuses to start |
 | `PARANIN_SSH_ADDR` | `localhost:23234` | SSH listen address |
 | `PARANIN_SSH_HOST_KEY` | `.paranin/ssh_host_ed25519_key` | host key path (persisted, gitignored); the default is made when missing, and a path set here that holds no key refuses the start |
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |

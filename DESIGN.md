@@ -1103,7 +1103,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   time at the right, `muted`. A part the card leaves out leaves out its rule; the caption under it `muted` as a
   picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`. Where the
   card names the payee's place in the registry, a line under the signature's, at the right, holds its mark, `✓` or `✗`
-  and its words, drawn as the signature's are (not approved).
+  and its words, drawn as the signature's are (owner, 2026-12-05).
 - A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
   opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; a post's

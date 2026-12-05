@@ -184,12 +184,12 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	}
 }
 
-// A card is written as lines: what it asks, what it is for, its payee, its note, its checkbox's words and its
-// caption arrive, and one a human answered shows the time of the answer.
+// A card is written as lines: what it asks, the payee's place in the registry, what it is for, its payee, its note, its
+// checkbox's words and its caption arrive, and one a human answered shows the time of the answer.
 func TestACardIsWrittenAsLines(test *testing.T) {
 	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
 	card := document.Card{
-		Domain: "notes.example.test", Signature: document.SignatureOK, Item: "A year of margins", Amount: "4.00 USD",
+		Domain: "notes.example.test", Signature: document.SignatureOK, Registry: document.RegistryListed, Item: "A year of margins", Amount: "4.00 USD",
 		Payee: "Margins Ltd", Note: "new, never paid before", Tick: "Remember this payee", Ticked: false,
 		Foot: document.CardActions{Actions: []document.CardAction{document.ActionConfirm, document.ActionDecline}},
 		Alt:  "A card asking for four dollars", Caption: "What the reader is asked before paying.",
@@ -204,7 +204,10 @@ func TestACardIsWrittenAsLines(test *testing.T) {
 	}{
 		{
 			name: "at rest", card: card,
-			shown: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "Remember this payee", "What the reader is asked"},
+			shown: []string{
+				"notes.example.test", ownWords(test).CardRegistryListed, "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before",
+				"Remember this payee", "What the reader is asked",
+			},
 		},
 		{name: "answered", card: answered, shown: []string{"14:03"}},
 	}

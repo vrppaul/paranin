@@ -693,9 +693,12 @@ A post's body, in the text's column.
   its palette is the `card_` colours, white paper and dark ink, one green and one red, in the dark theme the paper a tone
   darker than the page. The head: the domain `card_strong`, at its right the signature's mark, `card_mark`, ✓ in
   `card_ok` then its words, ✗ in `card_bad` then its words, or the words alone in `card_grey` where the domain signs
-  nothing. Under a hairline the rows: the item at the left and the amount at the right in `card_text` at the strong weight, the payee's
-  label `card_grey` and never wrapping, the payee at the right with its note under it, `card_note` in `card_grey`;
-  long words wrap inside themselves. Under a hairline the checkbox where the card has one, a drawn square, ticked
+  nothing. Under the signature's mark, at the right, a second mark of the same size where the card names the payee's
+  place in the registry of trusted payees: a shield with a check in `card_ok` then "in the registry", or a shield with
+  a cross in `card_bad` then "not in the registry", the shield `card_shield` square (owner, 2026-12-05); the two marks
+  stand `card_note_gap` apart. Under a hairline the rows: the item at the left and the amount at the right in
+  `card_text` at the strong weight, the payee's label `card_grey` and never wrapping, the payee at the right with its
+  note under it, `card_note` in `card_grey`; long words wrap inside themselves. Under a hairline the checkbox where the card has one, a drawn square, ticked
   filled with `card_ink` and a check in `card_paper`, its words `card_mark`. Under a last hairline the foot: the
   buttons in the author's order, `card_button_height` tall, `card_button_corner`, declining outlined in `card_border`,
   confirming filled in `card_primary`, one alone as wide as the card; or what a human did, ✓ or ✗ then its word, the
@@ -1098,7 +1101,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   themselves; a rule; and at the foot, at the right, the buttons in the author's order, Decline on the `quiet` ground
   and Confirm on the accent, as the Form's Skip and Next, or what was done with it, `✓` or `✗` and its word, and the
   time at the right, `muted`. A part the card leaves out leaves out its rule; the caption under it `muted` as a
-  picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`.
+  picture's. The manual writes the same lines with no colour, the buttons as `[ Decline ]  [ Confirm ]`. Where the
+  card names the payee's place in the registry, a line under the signature's, at the right, holds its mark, `✓` or `✗`
+  and its words, drawn as the signature's are (not approved).
 - A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
   opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; a post's

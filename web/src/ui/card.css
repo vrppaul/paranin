@@ -31,14 +31,24 @@
   min-width: 0;
 }
 
-/* the head: the domain bold, at its right the signature's mark, which never breaks; a long domain wraps inside its
- * words, and the mark goes under it where the two do not fit */
+/* the head: the domain bold, at its right the marks, which never break; a long domain wraps inside its words, and the
+ * marks go under it where the two do not fit */
 .card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: var(--row-half);
+}
+
+/* the signature's mark, and under it the registry's where the card names one, rows of one height, each at the right
+ * edge, which the marks keep where the head wraps */
+.card-marks {
+  display: grid;
+  grid-auto-rows: 1fr;
+  justify-items: end;
+  gap: var(--card-note-gap);
+  margin-left: auto;
 }
 
 .card-domain {
@@ -70,6 +80,29 @@
 
 .card-mark-bad {
   color: var(--card-bad);
+}
+
+/* the shield before the registry's words, a mask of the mark's colour, so the stylesheet colours it: the file's own
+ * colour is ignored, the mask takes its alpha alone */
+.card-shield {
+  display: inline-block;
+  margin-right: var(--nudge);
+  width: var(--card-shield);
+  height: var(--card-shield);
+  vertical-align: middle;
+  background-color: currentcolor;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+.card-shield-check {
+  color: var(--card-ok);
+  mask-image: url("./marks/shield-check.svg");
+}
+
+.card-shield-cross {
+  color: var(--card-bad);
+  mask-image: url("./marks/shield-cross.svg");
 }
 
 /* the rows under the head's hairline: the item at the left and the amount bold at the right, the payee's label grey and

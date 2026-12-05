@@ -34,9 +34,24 @@ func (layout layout) card(card document.Card, column int) []line {
 	return append(shiftedLines(lines, column), layout.fill(textWords(card.Caption, kindMuted), column)...)
 }
 
-// cardHead is who asks, bold, and the state of the domain's signature at the right.
+// cardHead is who asks, bold, and at the right the state of the domain's signature, with under it the payee's place in
+// the registry where the card names one.
 func (layout layout) cardHead(card document.Card) []line {
-	return layout.pairedRows(textWords(card.Domain, kindStrong), layout.signatureWords(card.Signature))
+	return layout.pairedRows(textWords(card.Domain, kindStrong), layout.signatureWords(card.Signature), layout.registryWords(card.Registry))
+}
+
+// registryWords are the state of a payee's place in the registry: a mark of the colour of a thing passed or failed,
+// then its words muted; none where the card names no state.
+func (layout layout) registryWords(state document.RegistryState) []word {
+	words := layout.siteFrame.Words
+	switch state {
+	case document.RegistryListed:
+		return slices.Concat([]word{wordOf(look.DoneMark, kindDoneMark)}, textWords(words.CardRegistryListed, kindMuted))
+	case document.RegistryUnlisted:
+		return slices.Concat([]word{wordOf(look.FailedMark, kindError)}, textWords(words.CardRegistryUnlisted, kindMuted))
+	case document.RegistryNone:
+	}
+	return nil
 }
 
 // signatureWords are the state of a domain's signature: a mark of the colour of a thing passed or failed, then its
@@ -115,19 +130,35 @@ func (layout layout) cardOutcome(outcome document.CardOutcome) []line {
 	return layout.pairedRows(done, textWords(outcome.At, kindMuted))
 }
 
-// pairedRows are words at the left of a row and words at its right, the right ones level with the left's first line;
-// where the right ones leave less room than the left's widest word, they stand under the left ones, at the right.
-func (layout layout) pairedRows(left, right []word) []line {
+// pairedRows are words at the left of a row and the words at its right, each standing in lines of its own at the right
+// edge, the first level with the left's first line; none where the words are none. Where the widest leaves less room
+// than the left's widest word, they stand under the left ones.
+func (layout layout) pairedRows(left []word, rights ...[]word) []line {
+	right := []line{}
+	for _, shown := range rights {
+		right = append(right, layout.fill(shown, 0)...)
+	}
 	if len(right) == 0 {
 		return layout.fill(left, 0)
 	}
-	rightWidth := wordsWidth(right)
+	rightWidth := widestRun(right)
 	beside := layout
 	beside.width = layout.width - rightWidth - columnGap
 	if beside.width < widestWord(left) {
-		return append(layout.fill(left, 0), layout.rightAligned(layout.fill(right, 0))...)
+		return append(layout.fill(left, 0), layout.rightAligned(right)...)
 	}
-	return besideLines(beside.fill(left, 0), layout.width-rightWidth, layout.fill(right, 0))
+	column := layout
+	column.width = rightWidth
+	return besideLines(beside.fill(left, 0), layout.width-rightWidth, column.rightAligned(right))
+}
+
+// widestRun is how many columns the widest of lines takes.
+func widestRun(lines []line) int {
+	widest := 0
+	for _, shown := range lines {
+		widest = max(widest, runsWidth(shown))
+	}
+	return widest
 }
 
 // rightAligned are lines each standing at the right edge of the layout's width.

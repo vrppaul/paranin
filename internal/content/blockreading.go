@@ -163,6 +163,16 @@ func choiceOf[Choice ~string](reading *blockReading, value *yaml.Node, key strin
 	return Choice(written), true
 }
 
+// optionalChoiceOf is the choice a block's body writes under a key; none where it writes none or a fault stands.
+func optionalChoiceOf[Choice ~string](reading *blockReading, props *yaml.Node, key string, choices map[Choice]bool) Choice {
+	value, written := valueOf(props, key)
+	if !written {
+		return ""
+	}
+	choice, _ := choiceOf(reading, value, key, choices)
+	return choice
+}
+
 // requiredChoiceOf is the choice a block's body writes under a key; a fault at a line where it writes none. The choice
 // is the zero where a fault stands.
 func requiredChoiceOf[Choice ~string](reading *blockReading, props *yaml.Node, key string, choices map[Choice]bool, missingLine int) Choice {

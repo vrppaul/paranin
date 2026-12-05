@@ -14,7 +14,10 @@ templ (writer PageWriter) card(shown document.Card) {
 		<div class="card-slip">
 			<div class="card-head">
 				<span class="card-domain">{ shown.Domain }</span>
-				@writer.cardSignature(shown.Signature)
+				<div class="card-marks">
+					@writer.cardSignature(shown.Signature)
+					@writer.cardRegistry(shown.Registry)
+				</div>
 			</div>
 			<div class="card-rows">
 				if shown.Item != "" || shown.Amount != "" {
@@ -51,8 +54,8 @@ templ (writer PageWriter) card(shown document.Card) {
 	</figure>
 }
 
-// cardSignature is what a card says of its domain's signature, at the head's right: a mark in the colour of what it
-// says and its words, or the words alone, grey, for a domain that signs nothing.
+// cardSignature is what a card says of its domain's signature, the first mark of its head: a mark in the colour of
+// what it says and its words, or the words alone, grey, for a domain that signs nothing.
 templ (writer PageWriter) cardSignature(state document.SignatureState) {
 	switch state {
 		case document.SignatureOK:
@@ -67,6 +70,24 @@ templ (writer PageWriter) cardSignature(state document.SignatureState) {
 			</span>
 		case document.SignatureNone:
 			<span class="card-mark">{ writer.frame.Words.CardNoSignature }</span>
+	}
+}
+
+// cardRegistry is what a card says of its payee's place in the registry, under the signature's mark: a shield in the
+// colour of what it says and its words; nothing where the card names no state.
+templ (writer PageWriter) cardRegistry(state document.RegistryState) {
+	switch state {
+		case document.RegistryListed:
+			<span class="card-mark">
+				<span class="card-shield card-shield-check" aria-hidden="true"></span>
+				{ writer.frame.Words.CardRegistryListed }
+			</span>
+		case document.RegistryUnlisted:
+			<span class="card-mark">
+				<span class="card-shield card-shield-cross" aria-hidden="true"></span>
+				{ writer.frame.Words.CardRegistryUnlisted }
+			</span>
+		case document.RegistryNone:
 	}
 }
 

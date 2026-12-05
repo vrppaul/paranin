@@ -17,6 +17,7 @@ const cardIndent = 2
 type writtenCard struct {
 	Domain    string          `yaml:"domain"`
 	Signature string          `yaml:"signature"`
+	Registry  string          `yaml:"registry,omitempty"`
 	Item      string          `yaml:"item,omitempty"`
 	Amount    string          `yaml:"amount,omitempty"`
 	Payee     string          `yaml:"payee"`
@@ -42,6 +43,14 @@ func signatureWords() map[document.SignatureState]string {
 	}
 }
 
+// registryWords are the words the format writes each state of a payee's place in the registry by; a card that names no
+// state writes none.
+func registryWords() map[document.RegistryState]string {
+	return map[document.RegistryState]string{
+		document.RegistryListed: "listed", document.RegistryUnlisted: "unlisted", document.RegistryNone: "",
+	}
+}
+
 // actionWords are the words the format writes each button of a card by.
 func actionWords() map[document.CardAction]string {
 	return map[document.CardAction]string{document.ActionConfirm: "confirm", document.ActionDecline: "decline"}
@@ -55,7 +64,7 @@ func outcomeWords() map[document.OutcomeKind]string {
 // cardYAML writes a card as the YAML mapping of its fenced block, which the post's format reads back as the same card.
 func cardYAML(card document.Card) string {
 	written := writtenCard{
-		Domain: card.Domain, Signature: signatureWords()[card.Signature], Item: card.Item, Amount: card.Amount, Payee: card.Payee,
+		Domain: card.Domain, Signature: signatureWords()[card.Signature], Registry: registryWords()[card.Registry], Item: card.Item, Amount: card.Amount, Payee: card.Payee,
 		Note: card.Note, Tick: card.Tick, Ticked: card.Ticked, Actions: nil, Outcome: nil, Alt: card.Alt, Caption: card.Caption,
 	}
 	switch foot := card.Foot.(type) {

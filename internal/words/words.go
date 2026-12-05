@@ -123,16 +123,18 @@ type Words struct {
 	NewerVersion Phrase `yaml:"newer_version"`
 	Outdated     string `yaml:"outdated"`
 
-	// A post's approval card: the state of the domain's signature, each beside its mark; the payee's label; the
-	// buttons; and what is shown in their place once one was pressed.
-	CardSignature       string `yaml:"card_signature"`
-	CardSignatureFailed string `yaml:"card_signature_failed"`
-	CardNoSignature     string `yaml:"card_no_signature"`
-	CardPayee           string `yaml:"card_payee"`
-	CardConfirm         string `yaml:"card_confirm"`
-	CardDecline         string `yaml:"card_decline"`
-	CardConfirmed       string `yaml:"card_confirmed"`
-	CardDeclined        string `yaml:"card_declined"`
+	// A post's approval card: the state of the domain's signature and of the payee's place in the registry, each beside
+	// its mark; the payee's label; the buttons; and what is shown in their place once one was pressed.
+	CardSignature        string `yaml:"card_signature"`
+	CardSignatureFailed  string `yaml:"card_signature_failed"`
+	CardNoSignature      string `yaml:"card_no_signature"`
+	CardRegistryListed   string `yaml:"card_registry_listed"`
+	CardRegistryUnlisted string `yaml:"card_registry_unlisted"`
+	CardPayee            string `yaml:"card_payee"`
+	CardConfirm          string `yaml:"card_confirm"`
+	CardDecline          string `yaml:"card_decline"`
+	CardConfirmed        string `yaml:"card_confirmed"`
+	CardDeclined         string `yaml:"card_declined"`
 	// The line that opens a quote folded at its ellipsis, under the part it shows.
 	QuoteWhole string `yaml:"quote_whole"`
 

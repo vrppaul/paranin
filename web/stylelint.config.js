@@ -73,6 +73,8 @@ export default {
       // a grid's column takes the room the others leave: a fact's value beside its label, an entry's words beside its
       // dates; and a tile is never wider than its grid, however narrow the screen
       "/^grid-template-columns$/": ["fr", "%"],
+      // the rows of an approval card's two head marks are one height, whichever mark is taller
+      "/^grid-auto-rows$/": ["fr"],
       "/.*/": [],
     },
     // A media query holds a width alone, in rem, and only the page's widths, since a custom property cannot stand in

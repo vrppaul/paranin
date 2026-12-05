@@ -281,6 +281,8 @@ type Card struct {
 	// Domain is who asks for the payment
 	Domain    string
 	Signature SignatureState
+	// Registry is whether the payee stands in a registry of trusted payees; none where the card names no state
+	Registry RegistryState
 	// Item is what the payment is for; none where the card names none
 	Item string
 	// Amount is written as the author writes it; none where the card shows none
@@ -311,6 +313,18 @@ const (
 	SignatureFailed
 	// SignatureNone is a domain that signs nothing
 	SignatureNone
+)
+
+// RegistryState is whether the payee of a card stands in a registry of trusted payees.
+type RegistryState int
+
+const (
+	// RegistryNone is a card that names no state, which draws no mark
+	RegistryNone RegistryState = iota
+	// RegistryListed is a payee the registry holds
+	RegistryListed
+	// RegistryUnlisted is a payee the registry does not hold
+	RegistryUnlisted
 )
 
 // CardFoot is what a card shows at its foot, one of its kinds.

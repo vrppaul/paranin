@@ -16,6 +16,8 @@ type Card struct {
 	// Domain is who asks for the payment
 	Domain    string
 	Signature SignatureState
+	// Registry is whether the payee stands in a registry of trusted payees; none where the card names no state
+	Registry RegistryState
 	// Item is what the payment is for; none where the card names none
 	Item string
 	// Amount is written as the author writes it, 0.50 USD; none where the card shows none
@@ -70,6 +72,20 @@ const (
 // signatureStates are the states of a signature a card may show, each named once.
 func signatureStates() map[SignatureState]bool {
 	return map[SignatureState]bool{SignatureOK: true, SignatureFailed: true, SignatureNone: true}
+}
+
+// RegistryState is whether the payee of a card stands in a registry of trusted payees.
+type RegistryState string
+
+// The states of a payee's place in the registry; a card that says nothing of it holds the empty state
+const (
+	RegistryListed   RegistryState = "listed"
+	RegistryUnlisted RegistryState = "unlisted"
+)
+
+// registryStates are the states of the registry a card may name, each named once.
+func registryStates() map[RegistryState]bool {
+	return map[RegistryState]bool{RegistryListed: true, RegistryUnlisted: true}
 }
 
 // CardAction is a button a card offers.
@@ -129,6 +145,7 @@ const cardLanguage = "card"
 const (
 	domainKey    = "domain"
 	signatureKey = "signature"
+	registryKey  = "registry"
 	itemKey      = "item"
 	amountKey    = "amount"
 	payeeKey     = "payee"
@@ -144,7 +161,8 @@ const (
 // cardKeys are the keys a card's body takes, alt text and caption among them.
 func cardKeys() []string {
 	return []string{
-		domainKey, signatureKey, itemKey, amountKey, payeeKey, noteKey, tickKey, tickedKey, actionsKey, outcomeKey, altKey, captionKey,
+		domainKey, signatureKey, registryKey, itemKey, amountKey, payeeKey, noteKey, tickKey, tickedKey, actionsKey, outcomeKey, altKey,
+		captionKey,
 	}
 }
 
@@ -170,7 +188,8 @@ func (cardReading) Transform(tree *ast.Document, reader text.Reader, _ parser.Co
 func readCard(source []byte, fence *ast.FencedCodeBlock) *CardNode {
 	reading := newBlockReading(cardWord, fencedBody(source, fence.Lines()))
 	card := Card{
-		Domain: "", Signature: "", Item: "", Amount: "", Payee: "", Note: "", Tick: "", Ticked: false, Foot: nil, Alt: "", Caption: "",
+		Domain: "", Signature: "", Registry: "", Item: "", Amount: "", Payee: "", Note: "", Tick: "", Ticked: false, Foot: nil,
+		Alt: "", Caption: "",
 	}
 	if mapping, isMapping := reading.mapping(); isMapping {
 		reading.inspect(mapping)
@@ -187,6 +206,7 @@ func (reading *blockReading) card(mapping *yaml.Node) Card {
 	return Card{
 		Domain:    reading.requiredLine(mapping, domainKey, fenceOffset),
 		Signature: requiredChoiceOf(reading, mapping, signatureKey, signatureStates(), fenceOffset),
+		Registry:  optionalChoiceOf(reading, mapping, registryKey, registryStates()),
 		Item:      reading.optionalLine(mapping, itemKey),
 		Amount:    reading.optionalLine(mapping, amountKey),
 		Payee:     reading.requiredLine(mapping, payeeKey, fenceOffset),

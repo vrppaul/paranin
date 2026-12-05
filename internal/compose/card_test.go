@@ -20,9 +20,9 @@ func TestACardsBlockIsACardNamedForALink(test *testing.T) {
 	}{
 		{
 			name: "a card at rest with its buttons, its checkbox ticked and its caption",
-			body: "```card\n" + required + "item: Shoes\namount: 0.50 USD\nnote: new\ntick: Remember\nticked: true\nactions: [decline, confirm]\ncaption: The ask\n```",
+			body: "```card\n" + required + "registry: unlisted\nitem: Shoes\namount: 0.50 USD\nnote: new\ntick: Remember\nticked: true\nactions: [decline, confirm]\ncaption: The ask\n```",
 			want: document.Card{
-				Domain: "shop.example", Signature: document.SignatureFailed, Item: "Shoes", Amount: "0.50 USD", Payee: "Shop Ltd", Note: "new",
+				Domain: "shop.example", Signature: document.SignatureFailed, Registry: document.RegistryUnlisted, Item: "Shoes", Amount: "0.50 USD", Payee: "Shop Ltd", Note: "new",
 				Tick: "Remember", Ticked: true, Foot: document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}},
 				Alt: "A card.", Caption: "The ask", Live: document.Anchor{Page: page, Name: "the-ask"},
 			},
@@ -31,7 +31,7 @@ func TestACardsBlockIsACardNamedForALink(test *testing.T) {
 			name: "a card with an outcome and no caption",
 			body: "```card\n" + required + "outcome: {kind: declined, at: 12:04}\n```",
 			want: document.Card{
-				Domain: "shop.example", Signature: document.SignatureFailed, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: document.SignatureFailed, Registry: document.RegistryNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: document.CardOutcome{Kind: document.OutcomeDeclined, At: "12:04"}, Alt: "A card.", Caption: "", Live: document.Anchor{Page: page, Name: "card"},
 			},
 		},
@@ -39,7 +39,7 @@ func TestACardsBlockIsACardNamedForALink(test *testing.T) {
 			name: "a card with nothing at its foot",
 			body: "```card\ndomain: shop.example\nsignature: none\npayee: Shop Ltd\nalt: A card.\n```",
 			want: document.Card{
-				Domain: "shop.example", Signature: document.SignatureNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: document.SignatureNone, Registry: document.RegistryNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: nil, Alt: "A card.", Caption: "", Live: document.Anchor{Page: page, Name: "card"},
 			},
 		},

@@ -517,7 +517,9 @@ content/posts/2026-11-page-cache/
    payee without a note, confirmed, declined, signature failed, no
    signature and one action (owner, 2026-12-03). Its keys: `domain`, who
    asks, and `signature`, the state of the domain's signature, `ok`,
-   `failed` or `none`; `item`, what the payment is for, and `amount`,
+   `failed` or `none`; `registry`, optional, whether the payee stands in a
+   registry of trusted payees, `listed` or `unlisted`, a card that names
+   none drawing no mark; `item`, what the payment is for, and `amount`,
    written as the author writes it (`0.50 USD`); `payee`, and `note`,
    under it (`new, never paid before`); `tick`, a checkbox's words, and
    `ticked`, whether it is ticked, which only a card with a `tick` takes;

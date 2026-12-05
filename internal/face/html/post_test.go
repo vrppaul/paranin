@@ -735,15 +735,16 @@ func TestThePanesLeadToThePostsBesideThePost(test *testing.T) {
 
 // postCardOf is an approval card of the post's body with the fields the cases of a test share, its foot what the case
 // gives.
-func postCardOf(signature document.SignatureState, tick string, foot document.CardFoot) document.Card {
+func postCardOf(signature document.SignatureState, registry document.RegistryState, tick string, foot document.CardFoot) document.Card {
 	return document.Card{
-		Domain: "shop.example", Signature: signature, Item: "A year", Amount: "4.00 USD", Payee: "Shop Ltd", Note: "new",
+		Domain: "shop.example", Signature: signature, Registry: registry, Item: "A year", Amount: "4.00 USD", Payee: "Shop Ltd", Note: "new",
 		Tick: tick, Ticked: tick != "", Foot: foot, Alt: "A card.", Caption: "", Live: document.Anchor{Page: document.PostPage("carded"), Name: "card"},
 	}
 }
 
-// A card says its own state in words, in the order a reader reads them: the signature's state, the payee's label, the
-// tick's words, then its foot, the buttons in the author's order or what a human did and when.
+// A card says its own state in words, in the order a reader reads them: the signature's state, the payee's place in the
+// registry where it names one, the payee's label, the tick's words, then its foot, the buttons in the author's order or
+// what a human did and when.
 func TestACardSaysItsStateInWords(test *testing.T) {
 	writer := fixtureWriter(test)
 	words := writer.frame.Words
@@ -755,31 +756,31 @@ func TestACardSaysItsStateInWords(test *testing.T) {
 	}{
 		{
 			name:   "a signature that holds, a tick and both buttons",
-			card:   postCardOf(document.SignatureOK, "Remember", document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}}),
-			reads:  []string{words.CardSignature, words.CardPayee, "Remember", words.CardDecline, words.CardConfirm},
-			unsaid: []string{words.CardSignatureFailed, words.CardNoSignature, words.CardConfirmed, words.CardDeclined},
+			card:   postCardOf(document.SignatureOK, document.RegistryListed, "Remember", document.CardActions{Actions: []document.CardAction{document.ActionDecline, document.ActionConfirm}}),
+			reads:  []string{words.CardSignature, words.CardRegistryListed, words.CardPayee, "Remember", words.CardDecline, words.CardConfirm},
+			unsaid: []string{words.CardSignatureFailed, words.CardNoSignature, words.CardRegistryUnlisted, words.CardConfirmed, words.CardDeclined},
 		},
 		{
 			name:   "a signature that fails, one button",
-			card:   postCardOf(document.SignatureFailed, "", document.CardActions{Actions: []document.CardAction{document.ActionConfirm}}),
-			reads:  []string{words.CardSignatureFailed, words.CardPayee, words.CardConfirm},
+			card:   postCardOf(document.SignatureFailed, document.RegistryUnlisted, "", document.CardActions{Actions: []document.CardAction{document.ActionConfirm}}),
+			reads:  []string{words.CardSignatureFailed, words.CardRegistryUnlisted, words.CardPayee, words.CardConfirm},
 			unsaid: []string{words.CardDecline, "Remember"},
 		},
 		{
 			name:   "a domain that signs nothing, no foot",
-			card:   postCardOf(document.SignatureNone, "", nil),
+			card:   postCardOf(document.SignatureNone, document.RegistryNone, "", nil),
 			reads:  []string{words.CardNoSignature, words.CardPayee},
-			unsaid: []string{words.CardSignatureFailed, words.CardConfirm, words.CardDecline},
+			unsaid: []string{words.CardSignatureFailed, words.CardRegistryListed, words.CardConfirm, words.CardDecline},
 		},
 		{
 			name:   "a payment let go, and when",
-			card:   postCardOf(document.SignatureOK, "Remember", document.CardOutcome{Kind: document.OutcomeConfirmed, At: "15:00"}),
+			card:   postCardOf(document.SignatureOK, document.RegistryNone, "Remember", document.CardOutcome{Kind: document.OutcomeConfirmed, At: "15:00"}),
 			reads:  []string{words.CardPayee, "Remember", words.CardConfirmed, "15:00"},
 			unsaid: []string{words.CardDeclined, words.CardDecline},
 		},
 		{
 			name:   "a payment stopped, and when",
-			card:   postCardOf(document.SignatureOK, "", document.CardOutcome{Kind: document.OutcomeDeclined, At: "15:02"}),
+			card:   postCardOf(document.SignatureOK, document.RegistryNone, "", document.CardOutcome{Kind: document.OutcomeDeclined, At: "15:02"}),
 			reads:  []string{words.CardPayee, words.CardDeclined, "15:02"},
 			unsaid: []string{words.CardConfirmed},
 		},

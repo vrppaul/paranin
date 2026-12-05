@@ -227,7 +227,7 @@
   card_gap: 1,
   // the gap between an approval card's checkbox and its words, and between its buttons
   card_inline: 0.625,
-  // the air between an approval card's payee and the note under it
+  // the air between an approval card's payee and the note under it, and between the two marks of its head
   card_note_gap: 0.125,
   // how tall an approval card's button is
   card_button_height: 2.375,
@@ -239,4 +239,6 @@
   card_box_corner: 0.25,
   // how thick the outline of an approval card's checkbox is
   card_box_border: 0.09375,
+  // the square of the shield before an approval card's registry mark, which the 12 units of its drawing fill
+  card_shield: 0.75,
 )

@@ -21,9 +21,9 @@
 # post's facts, since a language may write the two otherwise; the months' names as a day writes them, 21 Nov 2026;
 # the manual's own words, the section of the manual its pages stand in, the names of the sections each opens with and
 # of its notes, which it writes in capitals; what a translation older than its original says of it; the word in a
-# widget's edge that says it runs; an approval card's words: the state of its domain's signature beside its mark, the
-# payee's label, its buttons and what it shows once one was pressed; where the author is based, before where they
-# work from; and the line that unfolds a role's description on the page, and the word that folds it away again; the
+# widget's edge that says it runs; an approval card's words: the state of its domain's signature and of its payee's
+# place in the registry, each beside its mark, the payee's label, its buttons and what it shows once one was pressed;
+# where the author is based, before where they work from; and the line that unfolds a role's description on the page, and the word that folds it away again; the
 # author's status: its label, and what it
 # says while he is not looking and while he is open to offers; and the line of the page of an address of no page,
 # which says what to fix. A phrase holds a place, {}, for each value it takes, in the order the site hands them: the
@@ -138,6 +138,8 @@ live: live
 card_signature: domain signature
 card_signature_failed: signature does not match
 card_no_signature: no signature
+card_registry_listed: in the registry
+card_registry_unlisted: not in the registry
 card_payee: Payee
 card_confirm: Confirm
 card_decline: Decline

@@ -697,7 +697,7 @@ lengths:
     about: the gap between an approval card's checkbox and its words, and between its buttons
     rem: 0.625
   - name: card_note_gap
-    about: the air between an approval card's payee and the note under it
+    about: the air between an approval card's payee and the note under it, and between the two marks of its head
     rem: 0.125
   - name: card_button_height
     about: how tall an approval card's button is
@@ -714,6 +714,9 @@ lengths:
   - name: card_box_border
     about: how thick the outline of an approval card's checkbox is
     rem: 0.09375
+  - name: card_shield
+    about: the square of the shield before an approval card's registry mark, which the 12 units of its drawing fill
+    rem: 0.75
 
 times:
   - name: blink

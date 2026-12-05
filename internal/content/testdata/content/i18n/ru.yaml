@@ -103,6 +103,8 @@ live: вживую
 card_signature: подпись домена
 card_signature_failed: подпись не сходится
 card_no_signature: без подписи
+card_registry_listed: в реестре
+card_registry_unlisted: нет в реестре
 card_payee: Получатель
 card_confirm: Подтвердить
 card_decline: Отказать

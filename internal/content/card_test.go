@@ -26,11 +26,11 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 	}{
 		{
 			name: "a card at rest, every key written",
-			body: "domain: shop.example\nsignature: failed\nitem: A pair of shoes\namount: 0.50 USD\npayee: Shop Ltd\n" +
+			body: "domain: shop.example\nsignature: failed\nregistry: unlisted\nitem: A pair of shoes\namount: 0.50 USD\npayee: Shop Ltd\n" +
 				"note: new, never paid before\ntick: Remember this payee\nticked: true\nactions: [decline, confirm]\n" +
 				"alt: An approval card.\ncaption: What the human sees.\n",
 			want: Card{
-				Domain: "shop.example", Signature: SignatureFailed, Item: "A pair of shoes", Amount: "0.50 USD", Payee: "Shop Ltd",
+				Domain: "shop.example", Signature: SignatureFailed, Registry: RegistryUnlisted, Item: "A pair of shoes", Amount: "0.50 USD", Payee: "Shop Ltd",
 				Note: "new, never paid before", Tick: "Remember this payee", Ticked: true,
 				Foot: CardActions{Actions: []CardAction{CardDecline, CardConfirm}}, Alt: "An approval card.", Caption: "What the human sees.",
 			},
@@ -39,15 +39,23 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			name: "a card with its required keys alone",
 			body: cardRequired,
 			want: Card{
-				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: SignatureOK, Registry: "", Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: nil, Alt: "An approval card.", Caption: "",
+			},
+		},
+		{
+			name: "a card whose payee stands in the registry",
+			body: cardRequired + "registry: listed\n",
+			want: Card{
+				Domain: "shop.example", Signature: SignatureOK, Registry: RegistryListed, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "",
+				Ticked: false, Foot: nil, Alt: "An approval card.", Caption: "",
 			},
 		},
 		{
 			name: "a card with one action and no signature",
 			body: "domain: shop.example\nsignature: none\npayee: Shop Ltd\nactions:\n  - decline\nalt: An approval card.\n",
 			want: Card{
-				Domain: "shop.example", Signature: SignatureNone, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: SignatureNone, Registry: "", Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: CardActions{Actions: []CardAction{CardDecline}}, Alt: "An approval card.", Caption: "",
 			},
 		},
@@ -55,7 +63,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			name: "a card with an outcome and the time of it",
 			body: cardRequired + "outcome:\n  kind: confirmed\n  at: 12:04\n",
 			want: Card{
-				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: SignatureOK, Registry: "", Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: CardOutcome{Kind: OutcomeConfirmed, At: "12:04"}, Alt: "An approval card.", Caption: "",
 			},
 		},
@@ -63,7 +71,7 @@ func TestACardBlockReadsAsItsCard(test *testing.T) {
 			name: "a card with an outcome and no time",
 			body: cardRequired + "outcome: {kind: declined}\n",
 			want: Card{
-				Domain: "shop.example", Signature: SignatureOK, Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
+				Domain: "shop.example", Signature: SignatureOK, Registry: "", Item: "", Amount: "", Payee: "Shop Ltd", Note: "", Tick: "", Ticked: false,
 				Foot: CardOutcome{Kind: OutcomeDeclined, At: ""}, Alt: "An approval card.", Caption: "",
 			},
 		},
@@ -111,6 +119,8 @@ func TestACardWithAFaultIsRefusedAtItsLine(test *testing.T) {
 		{name: "no signature", replacement: "```card\n" + cardDomainLine + cardPayeeLine + cardAltLine + "```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultEmpty}},
 		{name: "a signature of no state", replacement: "```card\n" + cardDomainLine + "signature: maybe\n" + cardPayeeLine + cardAltLine + "```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultNoneOfTheChoices}},
 		{name: "a signature that is a list", replacement: "```card\n" + cardDomainLine + "signature: [ok]\n" + cardPayeeLine + cardAltLine + "```", want: placedFault{file: samplePostFile, field: "", line: 14, kind: FaultMisshapen}},
+		{name: "a registry of no state", replacement: "```card\n" + cardRequired + "registry: maybe\n```", want: placedFault{file: samplePostFile, field: "", line: 17, kind: FaultNoneOfTheChoices}},
+		{name: "a registry that is a list", replacement: "```card\n" + cardRequired + "registry: [listed]\n```", want: placedFault{file: samplePostFile, field: "", line: 17, kind: FaultMisshapen}},
 		{name: "no payee", replacement: "```card\n" + cardDomainLine + cardSignatureLine + cardAltLine + "```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultEmpty}},
 		{name: "no alt text", replacement: "```card\n" + cardDomainLine + cardSignatureLine + cardPayeeLine + "```", want: placedFault{file: samplePostFile, field: "", line: 12, kind: FaultNoAlt}},
 		{name: "a caption of two lines", replacement: "```card\n" + cardRequired + "caption: \"One\\ntwo.\"\n```", want: placedFault{file: samplePostFile, field: "", line: 17, kind: FaultNotOneLine}},

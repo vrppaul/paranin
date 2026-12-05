@@ -20,14 +20,15 @@ const (
 	cardSpace        = " "
 )
 
-// CardLines writes an approval card as plain lines of a width, of the same layout the terminal draws: who asks and the
-// state of the domain's signature, what the payment is for and its amount, the payee and its note, the checkbox and the
-// foot, each part under a rule across the card. A face that has no stylesheet to draw a card by, the manual and a feed,
-// writes them as they are.
+// CardLines writes an approval card as plain lines of a width, of the same layout the terminal draws: who asks, the
+// state of the domain's signature and the payee's place in the registry, what the payment is for and its amount, the
+// payee and its note, the checkbox and the foot, each part under a rule across the card. A face that has no stylesheet
+// to draw a card by, the manual and a feed, writes them as they are.
 func CardLines(card document.Card, siteWords words.Words, width int) []string {
-	parts := [][]string{pairedLines(card.Domain, signatureText(siteWords, card.Signature), width)}
+	marks := []string{signatureText(siteWords, card.Signature), registryText(siteWords, card.Registry)}
+	parts := [][]string{pairedLines(card.Domain, marks, width)}
 	if card.Item != "" || card.Amount != "" {
-		parts = append(parts, pairedLines(card.Item, card.Amount, width))
+		parts = append(parts, pairedLines(card.Item, []string{card.Amount}, width))
 	}
 	parts = append(parts, payeeLines(siteWords, card, width))
 	if card.Tick != "" {
@@ -60,9 +61,21 @@ func signatureText(siteWords words.Words, state document.SignatureState) string 
 	return ""
 }
 
+// registryText is the state of a payee's place in the registry: a mark, then its words; none where the card names none.
+func registryText(siteWords words.Words, state document.RegistryState) string {
+	switch state {
+	case document.RegistryListed:
+		return look.DoneMark + cardSpace + siteWords.CardRegistryListed
+	case document.RegistryUnlisted:
+		return look.FailedMark + cardSpace + siteWords.CardRegistryUnlisted
+	case document.RegistryNone:
+	}
+	return ""
+}
+
 // payeeLines are the payee's label with the payee at the right, and the note under them at the right.
 func payeeLines(siteWords words.Words, card document.Card, width int) []string {
-	lines := pairedLines(siteWords.CardPayee, card.Payee, width)
+	lines := pairedLines(siteWords.CardPayee, []string{card.Payee}, width)
 	for _, line := range wrapped(strings.Fields(card.Note), width) {
 		lines = append(lines, rightAligned(line, width))
 	}
@@ -98,7 +111,7 @@ func footLines(siteWords words.Words, foot document.CardFoot, width int) []strin
 		}
 		return []string{rightAligned(strings.Join(buttons, cardButtonsJoint), width)}
 	case document.CardOutcome:
-		return pairedLines(outcomeText(siteWords, typed.Kind), typed.At, width)
+		return pairedLines(outcomeText(siteWords, typed.Kind), []string{typed.At}, width)
 	case nil:
 	}
 	return nil
@@ -126,23 +139,38 @@ func outcomeText(siteWords words.Words, kind document.OutcomeKind) string {
 	return ""
 }
 
-// pairedLines are a text at the left of a row and a text at its right, level with the left one's first line; where the
-// right one leaves less room than the left one's widest word, it stands under the left one, at the right. The terminal
-// lays a row out the same way.
-func pairedLines(left, right string, width int) []string {
+// pairedLines are a text at the left of a row and the texts at its right, one to a line, each at the right edge, the
+// first level with the left one's first line; a blank one is left out. Where the widest leaves less room than the left
+// one's widest word, they stand under the left one. The terminal lays a row out the same way.
+func pairedLines(left string, rights []string, width int) []string {
 	leftWords := strings.Fields(left)
-	if right == "" {
+	shown := slices.DeleteFunc(slices.Clone(rights), func(text string) bool { return text == "" })
+	if len(shown) == 0 {
 		return wrapped(leftWords, width)
 	}
-	room := width - cellsOf(right) - cardColumnGap
+	room := width - widestWord(shown) - cardColumnGap
 	if len(leftWords) == 0 {
-		return []string{rightAligned(right, width)}
+		return rightAlignedAll(shown, width)
 	}
 	if room < widestWord(leftWords) {
-		return slices.Concat(wrapped(leftWords, width), []string{rightAligned(right, width)})
+		return slices.Concat(wrapped(leftWords, width), rightAlignedAll(shown, width))
 	}
 	lines := wrapped(leftWords, room)
-	lines[0] += strings.Repeat(cardSpace, width-cellsOf(lines[0])-cellsOf(right)) + right
+	for place, text := range shown {
+		if place == len(lines) {
+			lines = append(lines, "")
+		}
+		lines[place] += strings.Repeat(cardSpace, width-cellsOf(lines[place])-cellsOf(text)) + text
+	}
+	return lines
+}
+
+// rightAlignedAll are texts, each a line standing at the right edge of a width.
+func rightAlignedAll(texts []string, width int) []string {
+	lines := make([]string, 0, len(texts))
+	for _, text := range texts {
+		lines = append(lines, rightAligned(text, width))
+	}
 	return lines
 }
 

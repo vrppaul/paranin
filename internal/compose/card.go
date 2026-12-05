@@ -9,7 +9,7 @@ import (
 // has none, counted where an earlier heading, widget or block took it.
 func (reader bodyReader) card(card content.Card) document.Card {
 	return document.Card{
-		Domain: card.Domain, Signature: signatureStates()[card.Signature], Item: card.Item, Amount: card.Amount, Payee: card.Payee,
+		Domain: card.Domain, Signature: signatureStates()[card.Signature], Registry: registryStates()[card.Registry], Item: card.Item, Amount: card.Amount, Payee: card.Payee,
 		Note: card.Note, Tick: card.Tick, Ticked: card.Ticked, Foot: cardFootOf(card.Foot), Alt: card.Alt, Caption: card.Caption,
 		Live: reader.anchorFor(card.Caption, cardAnchor),
 	}
@@ -19,6 +19,14 @@ func (reader bodyReader) card(card content.Card) document.Card {
 func signatureStates() map[content.SignatureState]document.SignatureState {
 	return map[content.SignatureState]document.SignatureState{
 		content.SignatureOK: document.SignatureOK, content.SignatureFailed: document.SignatureFailed, content.SignatureNone: document.SignatureNone,
+	}
+}
+
+// registryStates are the states of a payee's place in the registry, as the document names them; a card that names none
+// is the document's none.
+func registryStates() map[content.RegistryState]document.RegistryState {
+	return map[content.RegistryState]document.RegistryState{
+		content.RegistryListed: document.RegistryListed, content.RegistryUnlisted: document.RegistryUnlisted,
 	}
 }
 

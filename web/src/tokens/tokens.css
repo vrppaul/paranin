@@ -332,7 +332,7 @@
   --card-gap: 1rem;
   /* the gap between an approval card's checkbox and its words, and between its buttons */
   --card-inline: 0.625rem;
-  /* the air between an approval card's payee and the note under it */
+  /* the air between an approval card's payee and the note under it, and between the two marks of its head */
   --card-note-gap: 0.125rem;
   /* how tall an approval card's button is */
   --card-button-height: 2.375rem;
@@ -344,6 +344,8 @@
   --card-box-corner: 0.25rem;
   /* how thick the outline of an approval card's checkbox is */
   --card-box-border: 0.09375rem;
+  /* the square of the shield before an approval card's registry mark, which the 12 units of its drawing fill */
+  --card-shield: 0.75rem;
   /* one blink of the cursor after the name, shown for half of it, as a terminal's cursor blinks */
   --blink: 1060ms;
   /* how long a colour takes to change under the pointer */

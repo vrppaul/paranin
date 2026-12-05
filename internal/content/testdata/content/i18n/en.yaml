@@ -100,6 +100,8 @@ live: live
 card_signature: domain signature
 card_signature_failed: signature does not match
 card_no_signature: no signature
+card_registry_listed: in the registry
+card_registry_unlisted: not in the registry
 card_payee: Payee
 card_confirm: Confirm
 card_decline: Decline

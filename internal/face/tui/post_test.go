@@ -14,7 +14,7 @@ import (
 // payee and the note under it, a checkbox and both buttons.
 func handCard() document.Card {
 	return document.Card{
-		Domain: "notes.example.test", Signature: document.SignatureOK, Item: "A year of margins", Amount: "4.00 USD",
+		Domain: "notes.example.test", Signature: document.SignatureOK, Registry: document.RegistryListed, Item: "A year of margins", Amount: "4.00 USD",
 		Payee: "Margins Ltd", Note: "new, never paid before", Tick: "Remember this payee", Ticked: false,
 		Foot: document.CardActions{Actions: []document.CardAction{document.ActionConfirm, document.ActionDecline}},
 		Alt:  "A card asking for four dollars", Caption: "What the reader is asked before paying.",
@@ -33,7 +33,10 @@ func TestACardsWordsReachTheScreen(test *testing.T) {
 	}{
 		{
 			name: "at rest", card: handCard(),
-			holds: []string{"notes.example.test", "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before", "Remember this payee", "What the reader is asked"},
+			holds: []string{
+				"notes.example.test", fixtureFrame(test).Words.CardRegistryListed, "A year of margins", "4.00 USD", "Margins Ltd", "new, never paid before",
+				"Remember this payee", "What the reader is asked",
+			},
 		},
 		{name: "answered", card: confirmed, holds: []string{"14:03"}},
 	}

@@ -337,7 +337,7 @@ func readBack(test *testing.T, written document.Block) (string, []document.Block
 func TestACardIsWrittenAsYAMLThatReadsBackAsTheSameCard(test *testing.T) {
 	page := document.PostPage(writtenBackSlug)
 	card := document.Card{
-		Domain: "shop.example", Signature: document.SignatureFailed, Item: "Shoes: a pair", Amount: "0.50 USD", Payee: "Shop Ltd",
+		Domain: "shop.example", Signature: document.SignatureFailed, Registry: document.RegistryUnlisted, Item: "Shoes: a pair", Amount: "0.50 USD", Payee: "Shop Ltd",
 		Note: "new, never paid before", Tick: "Remember this payee", Ticked: true, Foot: nil, Alt: "A card asking for a payment.",
 		Caption: "Asking", Live: document.Anchor{Page: page, Name: "asking"},
 	}

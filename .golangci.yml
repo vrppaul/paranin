@@ -115,6 +115,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/face/html\.FormState$
         # the inbox's Receive, what came of a letter
         - ^github\.com/vrppaul/paranin/internal/letter\.Outcome$
+        # the inbox's decode, what a line of the letters' journal records
+        - ^github\.com/vrppaul/paranin/internal/inbox\.journalRecord$
         # the cards' FactsOf and postFacts
         - ^github\.com/vrppaul/paranin/internal/face/card\.Facts$
         # goldmark's own interface, which its inline parser's Parse and its delimiters' OnMatch are typed to return

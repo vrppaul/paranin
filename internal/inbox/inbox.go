@@ -1,8 +1,9 @@
 // Package inbox takes the letters a hirer writes to the owner, on the web page or in the terminal, and sees each
-// delivered: it holds each client and everyone to a rate, keeps each letter a year in a file of the owner's alone with
-// the adapters that have still to deliver it, and has the outbox deliver it, trying again until it is; a refusal no
-// retry mends is logged and left for the next start. What a letter holds and how it is checked is the letter package's.
-// The reader is told a letter is sent once it is kept, and never how its delivery goes.
+// delivered: it holds each client and everyone to a rate, keeps each letter a year in a journal of the owner's alone,
+// with the adapters that have still to deliver it and the marks of those that have, and has the outbox deliver it,
+// trying again until it is; a refusal no retry mends is logged and left for the next start.
+// What a letter holds and how it is checked is the letter package's. The reader is told a letter is sent once it is
+// kept, and never how its delivery goes.
 package inbox
 
 import (
@@ -170,10 +171,10 @@ func (inbox *Inbox) pruneEachDay(ctx context.Context) {
 	}
 }
 
-// prune drops from the file each letter that came longer than a year ago, delivered or not. A fault is logged and the
-// delivery goes on: the next day's prune tries again.
+// prune drops from the journal each letter that came longer than a year ago, delivered or not, and folds the marks of
+// the rest into their letters. A fault is logged and the delivery goes on: the next day's prune tries again.
 func (inbox *Inbox) prune(ctx context.Context) {
-	if err := inbox.store.rewrite(ctx, pruning{since: time.Now().AddDate(-keptYears, 0, 0)}); err != nil {
+	if err := inbox.store.compact(ctx, time.Now().AddDate(-keptYears, 0, 0)); err != nil {
 		inbox.logger.ErrorContext(ctx, "the old letters were not dropped", slog.Any(keyError, err))
 	}
 }

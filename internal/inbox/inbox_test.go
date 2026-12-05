@@ -55,6 +55,9 @@ const (
 	anotherBlockIPv6 = "2001:db8:1:2::1"
 )
 
+// The clients of everyone's rate, by a number from one, each of an allocation of its own
+const ownAllocations = "198.18.%d.1"
+
 // How long a test lets a running inbox go on until a letter is past its year and a day's prune has dropped it, and
 // how long one waits on an adapter past its longest wait
 const (
@@ -157,21 +160,34 @@ func lettersPath(test *testing.T) string {
 	return filepath.Join(test.TempDir(), lettersFile)
 }
 
-// keptLettersOf are the letters the file at a path holds, in order.
-func keptLettersOf(test *testing.T, path string) []keptLetter {
-	file, err := os.ReadFile(path)
+// writtenJournal is what the journal at a path holds as written, line by line: the lines of its letters and those of
+// its marks, each in order.
+type writtenJournal struct {
+	letters []keptLetter
+	marks   []deliveryMark
+}
+
+// journalOf reads the journal at a path line by line, each by its kind; a line of neither kind fails the test.
+func journalOf(test *testing.T, path string) writtenJournal {
+	journal, err := os.ReadFile(path)
 	if err != nil {
-		test.Fatalf("read the letters' file: %v", err)
+		test.Fatalf("read the letters' journal: %v", err)
 	}
-	kept := []keptLetter{}
-	for line := range bytes.Lines(file) {
-		var letter keptLetter
-		if err := json.Unmarshal(line, &letter); err != nil {
-			test.Fatalf("read the line %q as a letter: %v", line, err)
+	reader := newStore(path, slog.New(slog.DiscardHandler))
+	written := writtenJournal{letters: []keptLetter{}, marks: []deliveryMark{}}
+	for line := range bytes.Lines(journal) {
+		record, isDecoded := reader.decode(context.Background(), line)
+		if !isDecoded {
+			test.Fatalf("the line %q of the journal records nothing", line)
 		}
-		kept = append(kept, letter)
+		switch recorded := record.(type) {
+		case keptLetter:
+			written.letters = append(written.letters, recorded)
+		case deliveryMark:
+			written.marks = append(written.marks, recorded)
+		}
 	}
-	return kept
+	return written
 }
 
 // startRun runs an inbox until the context ends, and hands back the channel its end is told on.
@@ -191,7 +207,7 @@ func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
-		kept := keptLettersOf(test, path)
+		kept := journalOf(test, path).letters
 		status, err := os.Stat(path)
 		if err != nil || status.Mode().Perm() != ownerAlone {
 			test.Errorf("the letters' file has the mode %v, %v; want %v", status, err, ownerAlone)
@@ -207,7 +223,7 @@ func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 	})
 }
 
-// A letter kept is delivered by each adapter on its own, whose name then leaves the letter's line.
+// A letter kept is delivered by each adapter on its own, which then appends a mark of it after the letter's line.
 func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
@@ -224,8 +240,14 @@ func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 		if first.deliveries != 1 || second.deliveries != 1 {
 			test.Errorf("the adapters delivered %d and %d times, want once each", first.deliveries, second.deliveries)
 		}
-		if after := keptLettersOf(test, path); len(after) != 1 || len(after[0].Pending) != 0 {
-			test.Errorf("after delivery the file holds %+v, want one letter with nothing pending", after)
+		written := journalOf(test, path)
+		if len(written.letters) != 1 {
+			test.Fatalf("after delivery the journal holds %+v, want one letter", written)
+		}
+		id := written.letters[0].ID
+		if len(written.marks) != 2 || !slices.Contains(written.marks, deliveryMark{ID: id, Adapter: firstAdapter}) ||
+			!slices.Contains(written.marks, deliveryMark{ID: id, Adapter: secondAdapter}) {
+			test.Errorf("after delivery the journal holds %+v, want the letter and a mark of it by each adapter", written)
 		}
 	})
 }
@@ -243,7 +265,7 @@ func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 		}
 		got := inbox.Receive(context.Background(), fieldsNumbered(clientLetters), offerOf(test), client)
 		tooMany := letter.NotSent{Reason: letter.TooMany}
-		if kept := keptLettersOf(test, path); got != letter.Outcome(tooMany) || len(kept) != clientLetters {
+		if kept := journalOf(test, path).letters; got != letter.Outcome(tooMany) || len(kept) != clientLetters {
 			test.Errorf("Receive over the rate = %+v, the file holding %d letters; want %+v and %d letters", got, len(kept), tooMany, clientLetters)
 		}
 	})
@@ -283,8 +305,9 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 		if first.deliveries != 1 || second.deliveries != 0 {
 			test.Errorf("the adapters delivered %d and %d times, want once and never", first.deliveries, second.deliveries)
 		}
-		if after := keptLettersOf(test, path); len(after) != 1 || len(after[0].Pending) != 0 {
-			test.Errorf("after the start the file holds %+v, want one letter with nothing pending", after)
+		written := journalOf(test, path)
+		if len(written.letters) != 1 || !slices.Equal(written.marks, []deliveryMark{{ID: written.letters[0].ID, Adapter: firstAdapter}}) {
+			test.Errorf("after the start the journal holds %+v, want one letter and its mark by %q", written, firstAdapter)
 		}
 	})
 }
@@ -332,8 +355,8 @@ func TestAStartRemovesWhatAStoppedWriteLeftBesideTheLettersFile(test *testing.T)
 		stop()
 		<-ended
 		_, err := os.Stat(leftover)
-		if !errors.Is(err, fs.ErrNotExist) || len(keptLettersOf(test, path)) != 1 {
-			test.Errorf("after a start: stat of the leftover = %v, %d letters kept; want it gone and one letter", err, len(keptLettersOf(test, path)))
+		if !errors.Is(err, fs.ErrNotExist) || len(journalOf(test, path).letters) != 1 {
+			test.Errorf("after a start: stat of the leftover = %v, %d letters kept; want it gone and one letter", err, len(journalOf(test, path).letters))
 		}
 	})
 }
@@ -378,8 +401,9 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		if attempts := len(refusing.attemptTimes()); attempts != 1 {
 			test.Errorf("a refused letter was attempted %d times, want once", attempts)
 		}
-		if kept := keptLettersOf(test, path); len(kept) != 1 || !slices.Equal(kept[0].Pending, []string{firstAdapter}) {
-			test.Fatalf("after the refusal the file holds %+v, want the letter pending for %q", kept, firstAdapter)
+		refused := journalOf(test, path)
+		if len(refused.letters) != 1 || !slices.Equal(refused.letters[0].Pending, []string{firstAdapter}) || len(refused.marks) != 0 {
+			test.Fatalf("after the refusal the journal holds %+v, want the letter pending for %q and no mark", refused, firstAdapter)
 		}
 		mended := adapterOf(firstAdapter, succeeds)
 		ctx, stop = context.WithCancel(context.Background())
@@ -387,8 +411,10 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		synctest.Wait()
 		stop()
 		<-ended
-		if kept := keptLettersOf(test, path); mended.deliveries != 1 || len(kept) != 1 || len(kept[0].Pending) != 0 {
-			test.Errorf("the next start delivered %d times, leaving %+v; want once and nothing pending", mended.deliveries, kept)
+		written := journalOf(test, path)
+		wantMarks := []deliveryMark{{ID: refused.letters[0].ID, Adapter: firstAdapter}}
+		if mended.deliveries != 1 || len(written.letters) != 1 || !slices.Equal(written.marks, wantMarks) {
+			test.Errorf("the next start delivered %d times, leaving %+v; want once and its mark", mended.deliveries, written)
 		}
 	})
 }
@@ -426,7 +452,7 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 		name    string
 		prepare func(test *testing.T, path string)
 	}{
-		{name: "a file at its bound", prepare: fillFile},
+		{name: "a file at its bound", prepare: func(test *testing.T, path string) { fillFileTo(test, path, fileBound) }},
 		{name: "a folder that is a file", prepare: blockFolder},
 	}
 	for _, testCase := range cases {
@@ -451,17 +477,19 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 	}
 }
 
-// fillFile makes the letters' file as long as its bound, its bytes holes the disk keeps nothing for.
-func fillFile(test *testing.T, path string) {
+// fillFileTo makes the letters' journal as long as a size, its bytes holes the disk keeps nothing for but the last,
+// which ends its line.
+func fillFileTo(test *testing.T, path string, size int64) {
 	if err := os.MkdirAll(filepath.Dir(path), folderMode); err != nil {
 		test.Fatalf("make the letters' folder: %v", err)
 	}
 	if err := os.WriteFile(path, nil, fileMode); err != nil {
-		test.Fatalf("make the letters' file: %v", err)
+		test.Fatalf("make the letters' journal: %v", err)
 	}
-	if err := os.Truncate(path, fileBound); err != nil {
-		test.Fatalf("fill the letters' file: %v", err)
+	if err := os.Truncate(path, size-1); err != nil {
+		test.Fatalf("fill the letters' journal: %v", err)
 	}
+	appendTo(test, path, []byte{lineEnd})
 }
 
 // blockFolder puts a file where the letters' folder goes.
@@ -544,7 +572,7 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 				synctest.Wait()
 				stop()
 				<-ended
-				if kept := keptLettersOf(test, path); len(kept) != testCase.wantKept || adapter.deliveries != testCase.wantKept {
+				if kept := journalOf(test, path).letters; len(kept) != testCase.wantKept || adapter.deliveries != testCase.wantKept {
 					test.Errorf("the file holds %d letters and %d were delivered; want %d of each", len(kept), adapter.deliveries, testCase.wantKept)
 				}
 			})
@@ -597,7 +625,7 @@ func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 			sending.Go(func() { expectTaken(test, inbox, taken, netip.MustParseAddr(firstClient)) })
 		}
 		sending.Wait()
-		if kept := keptLettersOf(test, path); len(kept) != 1 {
+		if kept := journalOf(test, path).letters; len(kept) != 1 {
 			test.Errorf("the file holds %d letters, want one", len(kept))
 		}
 	})
@@ -622,13 +650,13 @@ func TestARunDropsALetterAYearOldAfterADay(test *testing.T) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(-tieMargin)))
-		if kept := keptLettersOf(test, path); len(kept) != 1 {
+		if kept := journalOf(test, path).letters; len(kept) != 1 {
 			test.Fatalf("before the year is out the file holds %+v, want the letter", kept)
 		}
 		time.Sleep(time.Until(start.AddDate(1, 0, 0).Add(aDay + tieMargin)))
 		stop()
 		<-ended
-		if kept := keptLettersOf(test, path); len(kept) != 0 {
+		if kept := journalOf(test, path).letters; len(kept) != 0 {
 			test.Errorf("a day past the year the file holds %+v, want no letter", kept)
 		}
 	})
@@ -699,8 +727,8 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 		{name: "a sixth from the same /64", earlier: slices.Repeat([]string{firstIPv6}, 5), wait: 0, last: sameBlockIPv6, want: false},
 		{name: "a first from another /64", earlier: slices.Repeat([]string{firstIPv6}, 5), wait: 0, last: anotherBlockIPv6, want: true},
 		{name: "a sixth from an IPv4 address written as IPv6", earlier: slices.Repeat([]string{firstClient}, 5), wait: 0, last: "::ffff:" + firstClient, want: false},
-		{name: "everyone's fiftieth", earlier: manyClients(49), wait: 0, last: secondClient, want: true},
-		{name: "everyone's fifty-first", earlier: manyClients(50), wait: 0, last: secondClient, want: false},
+		{name: "everyone's fiftieth", earlier: clientsOf(ownAllocations, 49), wait: 0, last: secondClient, want: true},
+		{name: "everyone's fifty-first", earlier: clientsOf(ownAllocations, 50), wait: 0, last: secondClient, want: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -721,11 +749,11 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 	}
 }
 
-// manyClients are as many addresses, no two alike and none of the tests' named clients.
-func manyClients(count int) []string {
+// clientsOf are as many addresses as a format writes for the numbers from one, no two of one client.
+func clientsOf(addressFormat string, count int) []string {
 	clients := []string{}
-	for host := range count {
-		clients = append(clients, netip.AddrFrom4([4]byte{198, 51, 100, byte(host + 1)}).String())
+	for number := range count {
+		clients = append(clients, fmt.Sprintf(addressFormat, number+1))
 	}
 	return clients
 }

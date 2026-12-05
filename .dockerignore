@@ -1,0 +1,21 @@
+# What the image is built from, and nothing else (Dockerfile): everything is left out, then the parts the build reads
+# are let back in. So the server's own folder (.paranin/), keys (.ssh/), the old tree (_old/), the letters (data/), a
+# local build (build/) and anything new at the root stay out without a line each. The build reads the commit, a CI
+# checkout or `git archive`, so a post not committed, as a draft is until it is out, never reaches it.
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!scripts/typst/
+!design/
+!web/
+!content/
+
+# Inside what is let in: the page's installed tools, which the build installs from the lockfile; the tests of both
+# sides, which CI runs and no build reads
+web/node_modules/
+web/tests/
+**/*_test.go
+internal/fixtures/
+internal/fixturesite/

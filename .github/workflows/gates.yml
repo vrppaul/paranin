@@ -69,3 +69,55 @@ jobs:
       - *checkout
       - *setup-go
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+  # The one image the site and the keep run (Dockerfile, deploy/compose.yaml), built on every run, so a change that
+  # breaks it fails here; on a push to main, once the gates pass, pushed to GHCR with its SBOM and its provenance
+  # (SLSA v1, mode=max), signed by cosign with the workflow's own identity, its provenance attested by the same, and
+  # only then named main. CI holds no credential of the server: the host pulls main's digest, verifies the signature
+  # and the provenance, and deploys it itself (deploy/host)
+  image:
+    needs: [gates, vulnerabilities]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # the push to GHCR, and the OIDC token cosign signs with, keyless
+      packages: write
+      id-token: write
+    env:
+      IMAGE_NAME: ghcr.io/${{ github.repository }}
+      PUBLISHED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    steps:
+      - *checkout
+      # Every time stamp of the image, its layers' and the PDF's, is the commit's, so one commit builds one digest
+      - run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: env.PUBLISHED == 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          build-args: SOURCE_DATE_EPOCH=${{ env.SOURCE_DATE_EPOCH }}
+          tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          outputs: type=image,push=${{ env.PUBLISHED }},rewrite-timestamp=true
+          sbom: true
+          provenance: mode=max,version=v1
+      - if: env.PUBLISHED == 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      # The signature and the provenance's attestation carry the workflow's identity, which the host's verification
+      # names; the main tag moves to the image only once both are there, so the host never meets main unsigned
+      - if: env.PUBLISHED == 'true'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${IMAGE_NAME}@${DIGEST}"
+          docker buildx imagetools inspect "${IMAGE_NAME}@${DIGEST}" --format '{{ json .Provenance.SLSA }}' > provenance.json
+          cosign attest --yes --type slsaprovenance1 --predicate provenance.json "${IMAGE_NAME}@${DIGEST}"
+          docker buildx imagetools create --tag "${IMAGE_NAME}:main" "${IMAGE_NAME}@${DIGEST}"

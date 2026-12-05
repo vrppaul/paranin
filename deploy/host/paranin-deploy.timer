@@ -1,0 +1,11 @@
+# Looks for a new image on main every five minutes, and once soon after a boot (paranin-deploy.service).
+[Unit]
+Description=Look for paran.in's newest image from main
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

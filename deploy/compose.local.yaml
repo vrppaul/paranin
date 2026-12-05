@@ -1,0 +1,27 @@
+# A local run of deploy/compose.yaml, for development and its checks, never a deploy: the image built here, runc where
+# gVisor is not installed, the TUI on a port of the developer's own, and the letters and the token in folders the run
+# names. Run as
+#   docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml --env-file <file> up
+# with PARANIN_DIGEST set to anything, as the image named here takes the place of the one by digest, and the variables
+# below set in the file.
+#   PARANIN_LOCAL_SSH_PORT       the port the TUI is published at
+#   PARANIN_LOCAL_LETTERS_DIR    the folder of the letters, owned by the keep's user, 10001
+#   PARANIN_LOCAL_TOKEN_FILE     the file of a bot's token, readable by the keep's user
+services:
+  site:
+    image: paranin:local
+    runtime: runc
+    ports: !override
+      - "${PARANIN_LOCAL_SSH_PORT:?}:2222"
+  keep:
+    image: paranin:local
+    runtime: runc
+
+volumes:
+  letters:
+    driver_opts:
+      device: ${PARANIN_LOCAL_LETTERS_DIR:?}
+
+secrets:
+  telegram_token:
+    file: ${PARANIN_LOCAL_TOKEN_FILE:?}

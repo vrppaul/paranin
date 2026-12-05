@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Deploys main's newest image of the site, pulled by the host, never pushed to it (docs/ARCHITECTURE.md, Deployment):
+# it reads the digest GHCR names main by, verifies by cosign that this repository's workflow signed the image and
+# attested its provenance on main, and only then has Coolify, on this host, deploy that digest. CI holds no credential
+# of the server, and Coolify's token never leaves it. A digest deployed already is left; a verification or a deploy
+# that fails deploys nothing, and alerts: the journal at err, and the owner on Telegram where a chat is named.
+#
+# Run by paranin-deploy.timer, as root, which alone reads the settings and the token (chunk C installs both, and
+# cosign at its pin). The settings file names, as NAME=value lines:
+#   COOLIFY_URL               Coolify's own address on this host, http://127.0.0.1:8000
+#   COOLIFY_APPLICATION_UUID  the application the compose file is deployed as
+#   ALERT_CHAT                the Telegram chat an alert goes to; empty, the journal alone has it
+set -euo pipefail
+
+# What is deployed and who must have built it: the image's repository and the tag CI moves to main's image once it is
+# signed, the workflow's identity on main, which its certificate names, and the issuer of that identity
+readonly IMAGE_REPOSITORY="ghcr.io/vrppaul/paranin"
+readonly MAIN_TAG="main"
+readonly SIGNER_IDENTITY="https://github.com/vrppaul/paranin/.github/workflows/gates.yml@refs/heads/main"
+readonly SIGNER_ISSUER="https://token.actions.githubusercontent.com"
+readonly PROVENANCE_TYPE="slsaprovenance1"
+readonly DIGEST_FORM='^sha256:[0-9a-f]{64}$'
+
+# Where the host keeps what the deploy reads, root's alone, and what it last deployed
+readonly SETTINGS_FILE="/etc/paranin/deploy.env"
+readonly COOLIFY_TOKEN_FILE="/etc/paranin/coolify_token"
+readonly TELEGRAM_TOKEN_FILE="/srv/paranin/secrets/telegram_token"
+readonly DEPLOYED_FILE="/var/lib/paranin-deploy/digest"
+
+# The variable of the compose file that names the image's digest, and how long a call to Coolify or Telegram may take
+readonly DIGEST_VARIABLE="PARANIN_DIGEST"
+readonly CALL_SECONDS=30
+readonly LOG_TAG="paranin-deploy"
+
+# alert logs a fault at err and, where a chat is named, tells the owner on Telegram; the token goes to curl on its
+# standard input, never in an argument another user could read.
+alert() {
+  local message="$1"
+  logger --priority user.err --tag "${LOG_TAG}" -- "${message}"
+  if [[ -n "${ALERT_CHAT:-}" && -r "${TELEGRAM_TOKEN_FILE}" ]]; then
+    printf 'url = "https://api.telegram.org/bot%s/sendMessage"\n' "$(tr -d '[:space:]' < "${TELEGRAM_TOKEN_FILE}")" \
+      | curl --silent --show-error --fail --max-time "${CALL_SECONDS}" --config - \
+        --data-urlencode "chat_id=${ALERT_CHAT}" --data-urlencode "text=paran.in deploy: ${message}" > /dev/null \
+      || logger --priority user.err --tag "${LOG_TAG}" -- "the alert did not reach Telegram"
+  fi
+}
+
+# coolify calls Coolify's API on this host with a method, a path and a body, the token on curl's standard input.
+coolify() {
+  local method="$1" path="$2" body="$3"
+  printf 'header = "Authorization: Bearer %s"\n' "$(tr -d '[:space:]' < "${COOLIFY_TOKEN_FILE}")" \
+    | curl --silent --show-error --fail-with-body --max-time "${CALL_SECONDS}" --config - \
+      --request "${method}" --header "Content-Type: application/json" --data "${body}" "${COOLIFY_URL}${path}"
+}
+
+# shellcheck source=/dev/null
+source "${SETTINGS_FILE}"
+
+digest="$(docker buildx imagetools inspect "${IMAGE_REPOSITORY}:${MAIN_TAG}" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+if [[ ! "${digest}" =~ ${DIGEST_FORM} ]]; then
+  alert "GHCR names main by no digest: '${digest}'"
+  exit 1
+fi
+if [[ -r "${DEPLOYED_FILE}" && "$(< "${DEPLOYED_FILE}")" == "${digest}" ]]; then
+  exit 0
+fi
+
+image="${IMAGE_REPOSITORY}@${digest}"
+if ! cosign verify --certificate-identity "${SIGNER_IDENTITY}" --certificate-oidc-issuer "${SIGNER_ISSUER}" \
+  "${image}" > /dev/null; then
+  alert "${image} is not signed by the workflow on main; nothing is deployed"
+  exit 1
+fi
+if ! cosign verify-attestation --type "${PROVENANCE_TYPE}" --certificate-identity "${SIGNER_IDENTITY}" \
+  --certificate-oidc-issuer "${SIGNER_ISSUER}" "${image}" > /dev/null; then
+  alert "${image} has no provenance the workflow on main attested; nothing is deployed"
+  exit 1
+fi
+
+if ! coolify PATCH "/api/v1/applications/${COOLIFY_APPLICATION_UUID}/envs" \
+  "{\"key\":\"${DIGEST_VARIABLE}\",\"value\":\"${digest}\"}" > /dev/null \
+  || ! coolify POST "/api/v1/deploy?uuid=${COOLIFY_APPLICATION_UUID}" "" > /dev/null; then
+  alert "Coolify did not take ${image}; nothing new is deployed"
+  exit 1
+fi
+printf '%s\n' "${digest}" > "${DEPLOYED_FILE}"
+logger --priority user.info --tag "${LOG_TAG}" -- "deployed ${image}"

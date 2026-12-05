@@ -156,6 +156,9 @@ repos:
         additional_dependencies: *pre-commit-hooks-dependencies
       - id: check-yaml
         additional_dependencies: *pre-commit-hooks-dependencies
+        # the local run's override marks its ports !override, a tag of Compose's own that ruamel.yaml refuses to load;
+        # `docker compose config` reads it with the file it overrides
+        exclude: ^deploy/compose\.local\.yaml$
       - id: check-case-conflict
         additional_dependencies: *pre-commit-hooks-dependencies
       - id: check-symlinks

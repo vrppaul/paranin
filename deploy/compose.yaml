@@ -1,0 +1,141 @@
+# The site and the keep (docs/ARCHITECTURE.md, ADR-0006 and Deployment), two containers of one image, as Coolify's
+# Docker Compose build pack deploys them from this file. Coolify routes the web to the site by the domain its Domains
+# page names, http://paran.in:8080 and https://paran.in:8080, with Redirect HTTP to HTTPS off: curl reads the manual
+# by plain http, and the site sends a browser to https itself. Traefik, Coolify's proxy, ends TLS with Let's Encrypt.
+#
+# Every value that bears on what runs, or where, is written here, so a hand on Coolify's variables changes none: the
+# repository the image comes from, the runtime, the published port and the host's paths. The one variable of the image
+# is its digest, PARANIN_DIGEST, which the host's deploy sets once cosign has verified that this repository's workflow
+# built and signed it on main (deploy/host). The others name no path and no power: the chat the bot writes to, and the
+# public IndexNow key. A local run overrides the image, the runtime, the port and the paths (deploy/compose.local.yaml).
+#
+# The keep's user, the site's, and the group both are in, which the keep gives its socket to; the image makes the
+# folders the volumes mount at with these owners (Dockerfile).
+x-users:
+  keep: &keep-user "10001:10001"
+  site: &site-user "10002:10002"
+  socket-group: &socket-group "10100"
+
+# What both containers hold to: no root, no capability, no privilege gained by exec, a root no one writes, a small
+# /tmp nothing runs from, gVisor's kernel between them and the host's, and a restart after every stop, however many
+x-hardened: &hardened
+  image: ghcr.io/vrppaul/paranin@${PARANIN_DIGEST:?}
+  runtime: runsc
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  group_add: [*socket-group]
+  tmpfs:
+    - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+  restart: unless-stopped
+  # the servers' own wait for what they have in hand, 30 seconds, and a few more
+  stop_grace_period: 35s
+  networks: [paranin]
+
+# How often a container's health is asked, how long one answer may take, the check's own five seconds and a process's
+# start under gVisor besides, and how many failures in a row make it unhealthy
+x-health: &health
+  interval: 30s
+  timeout: 10s
+  retries: 3
+
+services:
+  site:
+    <<: *hardened
+    user: *site-user
+    command: ["serve", "/srv/paranin/content", "/srv/paranin/build/web", "/srv/paranin/build/drawn"]
+    environment:
+      PARANIN_HTTP_ADDR: ":8080"
+      PARANIN_SSH_ADDR: ":2222"
+      PARANIN_SSH_HOST_KEY: /etc/paranin/ssh/ssh_host_ed25519_key
+      PARANIN_KEEP_SOCKET: /run/paranin/keep/keep.sock
+      # Traefik names the client last in X-Forwarded-For, and the web port is reached through it alone
+      PARANIN_TRUST_PROXY: "1"
+      PARANIN_INDEXNOW_KEY: ${PARANIN_INDEXNOW_KEY:-}
+      # the sessions' cap is sized to about 1 GB at the largest terminal (sessionCap, cmd/paranin/main.go); the
+      # collector works harder as the heap nears this, below the container's limit
+      GOMEMLIMIT: 1280MiB
+    # the web answers its root, and the SSH server makes a handshake with the host key it is configured with
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/usr/local/bin/paranin", "health", "site"]
+      # the release loads and is drawn whole before either server listens
+      start_period: 60s
+    # the TUI, the one port published; the web is Traefik's to reach on the network Coolify gives the services
+    ports:
+      - "22:2222"
+    volumes:
+      - host-key:/etc/paranin/ssh:ro
+      - keep-socket:/run/paranin/keep
+    # the sessions' 1 GB, the release's pages drawn in each format and the web's answers in hand
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    pids_limit: 256
+    ulimits:
+      # above the openings and sessions the SSH host admits (openingConnectionCap, internal/hosting/ssh/admission.go)
+      nofile: {soft: 4096, hard: 4096}
+
+  keep:
+    <<: *hardened
+    user: *keep-user
+    command: ["keep"]
+    environment:
+      PARANIN_KEEP_SOCKET: /run/paranin/keep/keep.sock
+      PARANIN_KEEP_SOCKET_GROUP: *socket-group
+      PARANIN_MESSAGES_PATH: /var/lib/paranin/letters/messages.jsonl
+      PARANIN_TELEGRAM_TOKEN_FILE: /run/secrets/telegram_token
+      PARANIN_TELEGRAM_CHAT: ${PARANIN_TELEGRAM_CHAT:?}
+      PARANIN_INDEXNOW_KEY: ${PARANIN_INDEXNOW_KEY:-}
+      PARANIN_SITE_ADDRESS: https://paran.in
+      # measured with a full journal of 64 MB, its letters of the widest characters all waiting, and with one of the
+      # longest letters all delivered, which a start's prune writes anew: the heap stays near 12 MB, as the index holds
+      # no letter's words and the journal is read and written a line at a time (internal/inbox/file.go)
+      GOMEMLIMIT: 48MiB
+    # the keep answers its health on its socket
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/usr/local/bin/paranin", "health", "keep"]
+      # a full journal is read and compacted before the socket listens
+      start_period: 120s
+    # no ports: the keep takes no connection but the site's, on its socket
+    volumes:
+      - letters:/var/lib/paranin/letters
+      - keep-socket:/run/paranin/keep
+    secrets:
+      - telegram_token
+    # four times the heap measured, so the collector has room, and the rest the journal's page cache, which the kernel
+    # takes back as the limit nears; both full journals ran well under it
+    mem_limit: 64m
+    memswap_limit: 64m
+    pids_limit: 64
+    ulimits:
+      nofile: {soft: 1024, hard: 1024}
+
+networks:
+  # IPv6 beside IPv4, so a reader's IPv6 connection to the published port keeps its source address, which the SSH host
+  # caps and the log names its client by; on a network of IPv4 alone Docker's proxy relays it, and every such reader is
+  # the network's gateway. The daemon's userland-proxy turned off (chunk C) keeps the source of every connection.
+  paranin:
+    enable_ipv6: true
+    ipam:
+      config:
+        - subnet: fd52:7061:7261:6e69::/64
+
+volumes:
+  # the host key, made once on the host and never again (SEC-10); the site reads it, and a key missing refuses its start
+  host-key:
+  # the keep's socket, in the folder of the keep's user and the shared group alone
+  keep-socket:
+  # the letters, on the host's folder, of a noexec filesystem and owned by the keep's user: a bind keeps the noexec of
+  # the filesystem it is on, which a named volume's mount cannot ask for
+  letters:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /srv/paranin/letters
+
+secrets:
+  # the bot's token, on the host, readable by the keep's user alone
+  telegram_token:
+    file: /srv/paranin/secrets/telegram_token

@@ -180,7 +180,7 @@ const (
 func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 	path := filepath.Join(test.TempDir(), "letters", "messages.jsonl")
 	test.Setenv(messagesPathVariable, path)
-	test.Setenv(telegramTokenVariable, "")
+	test.Setenv(telegramTokenFileVariable, "")
 	test.Setenv(telegramChatVariable, "")
 	logger := slog.New(slog.DiscardHandler)
 	letters, err := inboxOf(logger)
@@ -203,14 +203,58 @@ func TestServeKeepsAPostedLetterAtTheEnvironmentsPath(test *testing.T) {
 	}
 }
 
-// A bot's token and a chat a test names Telegram by
+// A bot's token and a chat a test names Telegram by, and the name of the file a test keeps the token in
 const (
 	telegramToken = "123:secret"
 	telegramChat  = "42"
+	tokenFileName = "telegram_token"
+	// byteOrderMark is the code point an editor may write before a file's text
+	byteOrderMark = 0xFEFF
 )
 
-// The inbox delivers the letters by Telegram where the environment names its bot's token and its chat both, and by
-// nothing where it names neither.
+// The bot's token is the text of the file the environment names, the spaces and line ends round it cut; a file that
+// holds no token of Telegram's form refuses the site's start.
+func TestTheBotsTokenIsReadFromItsFile(test *testing.T) {
+	cases := []struct {
+		name      string
+		text      string
+		want      inbox.Token
+		isRefused bool
+	}{
+		{name: "a token and its line end", text: telegramToken + "\n", want: telegramToken, isRefused: false},
+		{name: "a token and a line end of two characters", text: telegramToken + "\r\n", want: telegramToken, isRefused: false},
+		{name: "a token and a space after it", text: telegramToken + " ", want: telegramToken, isRefused: false},
+		{name: "a token alone", text: telegramToken, want: telegramToken, isRefused: false},
+		{name: "a token after a byte order mark", text: string(rune(byteOrderMark)) + telegramToken, want: "", isRefused: true},
+		{name: "a token with a space inside", text: "123:sec ret", want: "", isRefused: true},
+		{name: "a token with no colon", text: "123secret", want: "", isRefused: true},
+		{name: "a line end alone", text: "\n", want: "", isRefused: true},
+		{name: "nothing", text: "", want: "", isRefused: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			path := filepath.Join(test.TempDir(), tokenFileName)
+			if err := os.WriteFile(path, []byte(testCase.text), 0o600); err != nil {
+				test.Fatalf("write %q: %v", path, err)
+			}
+			if token, err := tokenFrom(path); token != testCase.want || (err != nil) != testCase.isRefused {
+				test.Errorf("tokenFrom of %q = %q, %v; want %q, refused: %t", testCase.text, string(token), err,
+					string(testCase.want), testCase.isRefused)
+			}
+		})
+	}
+}
+
+// A token file that cannot be read refuses the site's start.
+func TestAnUnreadableTokenFileRefusesTheStart(test *testing.T) {
+	missing := filepath.Join(test.TempDir(), tokenFileName)
+	if _, err := tokenFrom(missing); err == nil {
+		test.Errorf("tokenFrom of a missing file = no error, want a refusal")
+	}
+}
+
+// The inbox delivers the letters by Telegram where the environment names its bot's token file and its chat both, and
+// by nothing where it names neither.
 func TestTheInboxDeliversByTelegramWhereBothAreSet(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -235,7 +279,7 @@ func TestTheInboxDeliversByTelegramWhereBothAreSet(test *testing.T) {
 	}
 }
 
-// The site refuses to start where the environment names Telegram's bot's token or its chat alone.
+// The site refuses to start where the environment names Telegram's bot's token file or its chat alone.
 func TestTelegramHalfSetIsRefused(test *testing.T) {
 	cases := []struct {
 		name  string
@@ -305,10 +349,18 @@ func TestAHostKeyNamedMustExist(test *testing.T) {
 	}
 }
 
-// setInbox sets the environment an inbox is made from: a file of the test's own, and Telegram's two variables.
+// setInbox sets the environment an inbox is made from: a file of the test's own, and Telegram's two variables, the
+// first naming a file that holds the token where there is one, and none where there is none.
 func setInbox(test *testing.T, token, chat string) {
 	test.Setenv(messagesPathVariable, filepath.Join(test.TempDir(), "messages.jsonl"))
-	test.Setenv(telegramTokenVariable, token)
+	test.Setenv(telegramTokenFileVariable, "")
+	if token != "" {
+		path := filepath.Join(test.TempDir(), tokenFileName)
+		if err := os.WriteFile(path, []byte(token), 0o600); err != nil {
+			test.Fatalf("write %q: %v", path, err)
+		}
+		test.Setenv(telegramTokenFileVariable, path)
+	}
 	test.Setenv(telegramChatVariable, chat)
 }
 

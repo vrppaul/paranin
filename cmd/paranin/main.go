@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -96,18 +97,21 @@ const (
 	network            = "tcp"
 )
 
-// Where the letters written to the owner are kept, unless the environment says otherwise; the bot's token and the chat
-// Telegram delivers them by, both or neither; and whether the web trusts a proxy in front of it to name each client,
-// as the one word that says so
+// Where the letters written to the owner are kept, unless the environment says otherwise; the file that holds the
+// bot's token and the chat Telegram delivers them by, both or neither, the token in a file so no listing of the
+// environment shows it (systemd's LoadCredential, a container's secret); and whether the web trusts a proxy in front
+// of it to name each client, as the one word that says so
 const (
-	messagesPathVariable  = "PARANIN_MESSAGES_PATH"
-	defaultMessagesPath   = "data/messages.jsonl"
-	telegramTokenVariable = "PARANIN_TELEGRAM_TOKEN"
-	telegramChatVariable  = "PARANIN_TELEGRAM_CHAT"
-	trustProxyVariable    = "PARANIN_TRUST_PROXY"
-	proxyTrusted          = "1"
+	messagesPathVariable      = "PARANIN_MESSAGES_PATH"
+	defaultMessagesPath       = "data/messages.jsonl"
+	telegramTokenFileVariable = "PARANIN_TELEGRAM_TOKEN_FILE"
+	telegramChatVariable      = "PARANIN_TELEGRAM_CHAT"
+	trustProxyVariable        = "PARANIN_TRUST_PROXY"
+	proxyTrusted              = "1"
 	// how the refusal names the one of Telegram's two variables set without the other
 	halfSetFormat = "%s is set without %s"
+	// how Telegram writes a bot's token: the bot's number, a colon, and its secret of letters, digits, _ and -
+	tokenForm = `^[0-9]+:[A-Za-z0-9_-]+$` //nolint:gosec // a pattern a token is held to, no token
 )
 
 // The IndexNow key the site is known by, none where the environment sets none, and where IndexNow is told what
@@ -432,22 +436,42 @@ func serve(asked servingAsked) int {
 }
 
 // inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,
-// where the environment names both a bot's token and a chat; a fault where it names one alone. A letter is kept all
-// the same where it names neither, and the log warns that nothing delivers it.
+// where the environment names both a file of a bot's token and a chat; a fault where it names one alone, or a file
+// that holds no token. A letter is kept all the same where it names neither, and the log warns that nothing delivers
+// it.
 func inboxOf(logger *slog.Logger) (*inbox.Inbox, error) {
-	token, chat := os.Getenv(telegramTokenVariable), os.Getenv(telegramChatVariable)
+	tokenFile, chat := os.Getenv(telegramTokenFileVariable), os.Getenv(telegramChatVariable)
 	path := fromEnvironment(messagesPathVariable, defaultMessagesPath)
 	switch {
-	case token == "" && chat == "":
+	case tokenFile == "" && chat == "":
 		logger.Warn("no Telegram is set: the letters are kept and delivered nowhere")
 		return inbox.New(path, logger), nil
-	case token == "":
-		return nil, fmt.Errorf(halfSetFormat, telegramChatVariable, telegramTokenVariable)
+	case tokenFile == "":
+		return nil, fmt.Errorf(halfSetFormat, telegramChatVariable, telegramTokenFileVariable)
 	case chat == "":
-		return nil, fmt.Errorf(halfSetFormat, telegramTokenVariable, telegramChatVariable)
+		return nil, fmt.Errorf(halfSetFormat, telegramTokenFileVariable, telegramChatVariable)
 	}
-	telegram := inbox.Telegram{Client: &http.Client{}, Address: inbox.BotAPI, Token: inbox.Token(token), Chat: chat}
+	token, err := tokenFrom(tokenFile)
+	if err != nil {
+		return nil, err
+	}
+	telegram := inbox.Telegram{Client: &http.Client{}, Address: inbox.BotAPI, Token: token, Chat: chat}
 	return inbox.New(path, logger, telegram), nil
+}
+
+// tokenFrom is the bot's token a file holds, read once at the start, the spaces and line ends round it cut; a fault
+// where the file cannot be read or holds no token of Telegram's form, which would fail every delivery. A fault names
+// the file and never what it holds.
+func tokenFrom(path string) (inbox.Token, error) {
+	held, err := os.ReadFile(path) //nolint:gosec // the token's file its operator names, read once at the start
+	if err != nil {
+		return "", fmt.Errorf("read the bot's token from the file %s names: %w", telegramTokenFileVariable, err)
+	}
+	token := strings.TrimSpace(string(held))
+	if !regexp.MustCompile(tokenForm).MatchString(token) {
+		return "", fmt.Errorf("the file %q that %s names holds no token of Telegram's form", path, telegramTokenFileVariable)
+	}
+	return inbox.Token(token), nil
 }
 
 // proxyTrustedOf is whether the web trusts the proxy in front of it to name each client: where the environment says so

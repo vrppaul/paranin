@@ -55,8 +55,15 @@ const (
 	anotherBlockIPv6 = "2001:db8:1:2::1"
 )
 
-// The clients of everyone's rate, by a number from one, each of an allocation of its own
-const ownAllocations = "198.18.%d.1"
+// The allocations the rates are tested with, each a format of its clients by a number from one, and a client of each
+// beyond the numbers a test writes from: an IPv4 /24, an IPv6 /48, and an allocation of its own for each number
+const (
+	oneIPv4Allocation    = "203.0.113.%d"
+	lastOfIPv4Allocation = "203.0.113.200"
+	oneIPv6Allocation    = "2001:db8:5:%x::1"
+	lastOfIPv6Allocation = "2001:db8:5:ff::1"
+	ownAllocations       = "198.18.%d.1"
+)
 
 // How long a test lets a running inbox go on until a letter is past its year and a day's prune has dropped it, and
 // how long one waits on an adapter past its longest wait
@@ -709,9 +716,10 @@ func appendTo(test *testing.T, path string, line []byte) {
 	}
 }
 
-// A client writes five letters in ten minutes and everyone fifty; an IPv6 client is its /64; a client may write
-// again once its letters are ten minutes old. A letter past a rate is told as too many, and none is kept for it.
-func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
+// A client writes five letters in ten minutes, the clients of one allocation fifteen together, and everyone fifty; an
+// IPv6 client is its /64; a client may write again once its letters are ten minutes old. A letter past a rate is told
+// as too many, and none is kept for it.
+func TestTheRatesHoldEachClientEachAllocationAndEveryone(test *testing.T) {
 	cases := []struct {
 		name    string
 		earlier []string
@@ -727,6 +735,10 @@ func TestTheRatesHoldEachClientAndEveryone(test *testing.T) {
 		{name: "a sixth from the same /64", earlier: slices.Repeat([]string{firstIPv6}, 5), wait: 0, last: sameBlockIPv6, want: false},
 		{name: "a first from another /64", earlier: slices.Repeat([]string{firstIPv6}, 5), wait: 0, last: anotherBlockIPv6, want: true},
 		{name: "a sixth from an IPv4 address written as IPv6", earlier: slices.Repeat([]string{firstClient}, 5), wait: 0, last: "::ffff:" + firstClient, want: false},
+		{name: "an IPv4 allocation's fifteenth", earlier: clientsOf(oneIPv4Allocation, 14), wait: 0, last: lastOfIPv4Allocation, want: true},
+		{name: "an IPv4 allocation's sixteenth", earlier: clientsOf(oneIPv4Allocation, 15), wait: 0, last: lastOfIPv4Allocation, want: false},
+		{name: "an IPv6 allocation's sixteenth", earlier: clientsOf(oneIPv6Allocation, 15), wait: 0, last: lastOfIPv6Allocation, want: false},
+		{name: "a first from another allocation", earlier: clientsOf(oneIPv6Allocation, 15), wait: 0, last: secondClient, want: true},
 		{name: "everyone's fiftieth", earlier: clientsOf(ownAllocations, 49), wait: 0, last: secondClient, want: true},
 		{name: "everyone's fifty-first", earlier: clientsOf(ownAllocations, 50), wait: 0, last: secondClient, want: false},
 	}

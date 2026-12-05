@@ -16,16 +16,22 @@ const (
 	rateWindow    = 10 * time.Minute
 )
 
-// recentLetter is a letter kept within the window, by the client who wrote it.
+// allocationLetters is how many letters the clients of one allocation write together in the window: three clients'
+// worth, room for the few hirers an office or a provider's block holds at once, while one holder of a /48's 65,536
+// client blocks, or of a /24's addresses, takes under a third of everyone's rate and leaves the rest to other hirers.
+const allocationLetters = 3 * clientLetters
+
+// recentLetter is a letter kept within the window, by the client who wrote it and the allocation that holds the client.
 type recentLetter struct {
-	client  netip.Prefix
-	encoded string
-	keptAt  time.Time
+	client     netip.Prefix
+	allocation netip.Prefix
+	encoded    string
+	keptAt     time.Time
 }
 
 // recentLetters are the letters kept within the window, the one record the rates and the resent letters are read off:
-// everyone's rate and each client's are counted from it, and its length is bounded by allLetters. The caller
-// serialises its calls.
+// everyone's rate, each allocation's and each client's are counted from it, and its length is bounded by allLetters.
+// The caller serialises its calls.
 type recentLetters struct {
 	kept []recentLetter
 }
@@ -43,18 +49,22 @@ func (recent *recentLetters) isResent(client netip.Prefix, encoded string) bool 
 	})
 }
 
-// isFull is whether as many letters have been kept within the window as everyone, or the client, may write.
-func (recent *recentLetters) isFull(client netip.Prefix) bool {
-	fromClient := 0
+// isFull is whether as many letters have been kept within the window as everyone, the client's allocation, or the
+// client may write.
+func (recent *recentLetters) isFull(client, allocation netip.Prefix) bool {
+	fromClient, fromAllocation := 0, 0
 	for _, letter := range recent.kept {
 		if letter.client == client {
 			fromClient++
 		}
+		if letter.allocation == allocation {
+			fromAllocation++
+		}
 	}
-	return len(recent.kept) >= allLetters || fromClient >= clientLetters
+	return len(recent.kept) >= allLetters || fromAllocation >= allocationLetters || fromClient >= clientLetters
 }
 
-// add takes in a letter a client had kept at a moment.
-func (recent *recentLetters) add(client netip.Prefix, encoded string, keptAt time.Time) {
-	recent.kept = append(recent.kept, recentLetter{client: client, encoded: encoded, keptAt: keptAt})
+// add takes in a letter kept within the window.
+func (recent *recentLetters) add(kept recentLetter) {
+	recent.kept = append(recent.kept, kept)
 }

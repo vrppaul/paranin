@@ -1349,7 +1349,7 @@ sessions on a stop.
 cmd/paranin/main.go      # check the content, serve it with the build and what was drawn (both servers, IndexNow, the signals, the stop), or revise a post
 cmd/paranin/draw.go      # draw the cards and the CV of the content with Typst, again as it changes under --watch, and hand them to assets to write
 cmd/paranin/keep.go      # run the keep (ADR-0006): the inbox, Telegram and IndexNow's pinger served on its socket; and which keep serve hands letters to
-cmd/paranin/health.go    # a container's health check: the site's web and SSH handshake, or the keep's socket
+cmd/paranin/health.go    # a part's health check: the site's web, its SSH handshake apart, or the keep's socket
 cmd/paranin/publish.go   # copy the content a reader may read, every draft left out, which the image holds
 internal/hosting/reindex/ # each address that changes, as a reload takes or a post comes out, handed to a submitter: the pinger, or the keep's client
 internal/hosting/keep/   # the keep's socket, its mode and group, a stale one replaced, and the server of the private API on it, its bounds set
@@ -1487,8 +1487,11 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   `--host-uds` lets the keep make its socket on the host and the site open
   it (chunk C sets it in Docker's `daemon.json`). Each has a health check,
   `paranin health site` or `keep`, run in its container: the site's web
-  answers its root and its SSH server makes a handshake with its own host
-  key, opening no session; the keep answers on its socket. They share a
+  answers its root; the keep answers on its socket. The site's health is
+  its web's alone, as Traefik routes the web to a healthy container alone
+  and a flood that fills the SSH server's openings must not take the web
+  out; `paranin health ssh`, a handshake with the site's own host key that
+  opens no session, is a monitor's to run apart (chunk C). They share a
   network with IPv6, so a reader's IPv6 connection keeps its address where
   Docker's proxy would hand it on as the gateway's. They log to standard
   output and error.
@@ -1500,19 +1503,22 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
 - **The deploy** is the host's (`deploy/host`): a timer runs
   `paranin-deploy`, which reads the digest GHCR names `main` by, verifies by
   cosign that this repository's workflow on main signed the image and
-  attested its provenance, and only then sets `PARANIN_DIGEST` and asks for
-  a deploy by Coolify's API on the host, with a token root alone reads. A
-  verification or a deploy that fails deploys nothing and alerts: the
-  journal at err, and the owner on Telegram. Coolify's token never leaves
-  the server, so a hand on GitHub's secrets reaches no runtime, path or
-  host file.
+  attested its provenance, refuses an image built before the one deployed,
+  as its provenance's build time says, so main moved back to an older
+  signed image deploys nothing, and only then sets `PARANIN_DIGEST` and
+  asks for a deploy by Coolify's API on the host, with a token root alone
+  reads. It waits, fifteen minutes at most, for Coolify to say the deploy
+  finished, and only then records the digest as deployed. A step that fails
+  deploys nothing new and alerts: the journal at err, and the owner on
+  Telegram. Coolify's token never leaves the server, so a hand on GitHub's
+  secrets reaches no runtime, path or host file.
 - **The host** (chunk C): the firewall opens 22, 80 and 443 alone and
   keeps the site from reaching out, the gateway and Coolify among it; the
   admin's `sshd` on another port; Docker's `userland-proxy` off, so a
   connection to the published port keeps its source however it comes; the
   letters' folder and the token's file made with their owners; the host
   key made once and backed up (SEC-10); the deploy's units, its settings,
-  Coolify's token and cosign at its pin installed; journald keeping the
+  Coolify's token, cosign at its pin and jq installed; journald keeping the
   logs.
 
 ## Testing strategy

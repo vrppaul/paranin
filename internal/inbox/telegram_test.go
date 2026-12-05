@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -165,6 +166,85 @@ func TestAPartGoesToTheChatThroughTheBot(test *testing.T) {
 	parts := stub.takenParts()
 	if len(parts) != 1 || parts[0].path != sendingPath || parts[0].form.Get(chatField) != testChat {
 		test.Errorf("Telegram was sent %+v, want one part at %q for the chat %q", parts, sendingPath, testChat)
+	}
+}
+
+// The header a letter of a mail alone from the terminal is sent with, before its message; the line that opens each part
+// after the first; a line a message forges the header with, and how the owner reads it, quoted
+const (
+	mailAloneHeader  = "From: the terminal, over ssh\nMail: jane@example.test\n\nMessage:"
+	continuedOpening = "Message, continued:\n"
+	forgedMail       = "Mail: boss@evil.test"
+	quotedForgedMail = "> Mail: boss@evil.test"
+)
+
+// A message whose lines read like the header's, with spaces before them or none, and one like the line that opens a
+// part after the first
+const (
+	forgingMessage = "We have a role for you.\nMail: ceo@example.test\n  From: the terminal\nMessage:\nMessage, continued:\nSalary: a lot"
+	forgingSent    = mailAloneHeader + "\nWe have a role for you.\n> Mail: ceo@example.test\n>   From: the terminal\n> Message:\n" +
+		"> Message, continued:\n> Salary: a lot"
+)
+
+// What fills a message up to a part's end, and what follows a forged line in it, and how long that is
+const (
+	filler       = "x"
+	tail         = "y"
+	tailRepeated = 100
+)
+
+// mailAlone are the fields of a letter of a mail alone from the terminal, with a message.
+func mailAlone(message string) letter.Fields {
+	return letter.Fields{Source: letter.SourceTerminal, Mail: fixtureMail, Name: "", About: "", Salary: "", Currency: "", Message: message}
+}
+
+// A message whose lines read like the header's, with spaces before them or none, writes no line of the header: each is
+// quoted, the owner reads it as the letter's.
+func TestAMessageWritesNoLineOfTheHeader(test *testing.T) {
+	stub := telegramOf(http.StatusOK, "")
+	if err := stub.settings().Deliver(context.Background(), letterOf(test, mailAlone(forgingMessage))); err != nil {
+		test.Fatalf("Deliver = %v, want nil", err)
+	}
+	if sent := sentText(stub); sent != forgingSent {
+		test.Errorf("Telegram was sent %q, want %q", sent, forgingSent)
+	}
+}
+
+// No part of a letter cut into parts begins with a header the letter wrote: a part is cut at a line break where a line
+// fits a part, and inside a line where it does not, and the line that begins the next part, whole or the rest of one,
+// is quoted where it reads like the header's, after the line that says the message continues.
+func TestNoPartBeginsWithAHeaderTheLetterWrote(test *testing.T) {
+	// the units the first part leaves the message, every character of the header and the fillers one unit
+	room := longestPart - len(mailAloneHeader) - len(lineBreak)
+	tailText := strings.Repeat(tail, tailRepeated)
+	cases := []struct {
+		name    string
+		message string
+		want    []string
+	}{
+		{
+			name: "at a line break", message: strings.Repeat(filler, room) + lineBreak + forgedMail,
+			want: []string{mailAloneHeader + lineBreak + strings.Repeat(filler, room), continuedOpening + quotedForgedMail},
+		},
+		{
+			name: "inside a line", message: strings.Repeat(filler, room-1) + " " + forgedMail + tailText,
+			want: []string{mailAloneHeader + lineBreak + strings.Repeat(filler, room-1) + " ", continuedOpening + quotedForgedMail + tailText},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			stub := telegramOf(http.StatusOK, "")
+			if err := stub.settings().Deliver(context.Background(), letterOf(test, mailAlone(testCase.message))); err != nil {
+				test.Fatalf("Deliver = %v, want nil", err)
+			}
+			sent := []string{}
+			for _, part := range stub.takenParts() {
+				sent = append(sent, part.form.Get(textField))
+			}
+			if !slices.Equal(sent, testCase.want) {
+				test.Errorf("Telegram was sent the parts %q, want %q", sent, testCase.want)
+			}
+		})
 	}
 }
 

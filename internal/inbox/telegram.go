@@ -8,8 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 
 	"github.com/vrppaul/paranin/internal/letter"
@@ -42,18 +44,31 @@ const answerTimeout = 10 * time.Second
 // saying why, each well within it. An answer read to its end lets the client send the next part on its connection.
 const longestAnswer = 16 << 10
 
-// How the owner reads a letter in Telegram: a line for each field it has, then its message after a blank line; a
-// salary by its bracket's ends, or by its low end and a plus where it is open, then its currency and period
+// How the owner reads a letter in Telegram: a line for each field it has, its label, a space and its value; then, after
+// a blank line, a line that says the letter's own words begin, and its message; a salary by its bracket's ends, or by
+// its low end and a plus where it is open, then its currency and period
 const (
 	lineBreak    = "\n"
-	sourceLabel  = "From: "
-	mailLabel    = "Mail: "
-	nameLabel    = "Name: "
-	aboutLabel   = "About: "
-	salaryLabel  = "Salary: "
+	labelGap     = " "
+	sourceLabel  = "From:"
+	mailLabel    = "Mail:"
+	nameLabel    = "Name:"
+	aboutLabel   = "About:"
+	salaryLabel  = "Salary:"
+	messageLabel = "Message:"
 	closedSalary = "%d–%d %s a %s"
 	openSalary   = "%d+ %s a %s"
 )
+
+// continuedLabel opens each part of a letter after the first, a line of its own that says the message goes on there.
+const continuedLabel = "Message, continued:"
+
+// quoteMark is set before a line of a message that reads like a line the code writes, wherever the line begins, so a
+// letter writes no line of its header: the owner reads it as the letter's own.
+const quoteMark = "> "
+
+// lineBreakUnits is how many UTF-16 units a line break takes in a part: a line feed is one.
+const lineBreakUnits = 1
 
 // What Telegram calls the adapter, in a letter's pending list and in the log
 const telegramName = "telegram"
@@ -104,22 +119,23 @@ func sourceWords() map[letter.Source]string {
 	return map[letter.Source]string{letter.SourceWeb: "the web page", letter.SourceTerminal: "the terminal, over ssh"}
 }
 
-// textOf is a letter as the owner reads it in Telegram: where it came from, then a line for each field it holds.
-func textOf(written letter.Letter) string {
-	lines := []string{sourceLabel + sourceWords()[written.Source()]}
+// headerOf is the lines the code writes of a letter before its message: where it came from, a line for each field it
+// holds, a blank line, and the line that says the message begins.
+func headerOf(written letter.Letter) []string {
+	lines := []string{labelled(sourceLabel, sourceWords()[written.Source()])}
 	for _, field := range letter.All() {
 		if line := fieldLine(written, field); line != "" {
 			lines = append(lines, line)
 		}
 	}
-	return strings.Join(lines, lineBreak)
+	return append(lines, "", messageLabel)
 }
 
 // fieldLine is the line of a letter's field as the owner reads it, none where the letter holds none.
 func fieldLine(written letter.Letter, field letter.Field) string {
 	switch field {
 	case letter.FieldMail:
-		return mailLabel + written.Mail()
+		return labelled(mailLabel, written.Mail())
 	case letter.FieldName:
 		return labelled(nameLabel, written.Name())
 	case letter.FieldAbout:
@@ -130,9 +146,16 @@ func fieldLine(written letter.Letter, field letter.Field) string {
 		// the salary's line holds it
 		return ""
 	case letter.FieldMessage:
-		return lineBreak + written.Message()
+		// the parts hold it after the header
+		return ""
 	}
 	return ""
+}
+
+// headerLabels are the labels the lines the code writes begin with, which a line of a message that reads like one is
+// quoted for.
+func headerLabels() []string {
+	return []string{sourceLabel, mailLabel, nameLabel, aboutLabel, salaryLabel, messageLabel, continuedLabel}
 }
 
 // labelled is a line of a label and its value, none where the value is empty.
@@ -140,7 +163,7 @@ func labelled(label, value string) string {
 	if value == "" {
 		return ""
 	}
-	return label + value
+	return label + labelGap + value
 }
 
 // salaryLine is the line of the salary a letter asks for, none where it asks for none.
@@ -150,16 +173,16 @@ func salaryLine(written letter.Letter) string {
 	case !hasSalary:
 		return ""
 	case salary.IsOpen():
-		return salaryLabel + fmt.Sprintf(openSalary, salary.Low, salary.Currency, salary.Period)
+		return labelled(salaryLabel, fmt.Sprintf(openSalary, salary.Low, salary.Currency, salary.Period))
 	default:
-		return salaryLabel + fmt.Sprintf(closedSalary, salary.Low, salary.High, salary.Currency, salary.Period)
+		return labelled(salaryLabel, fmt.Sprintf(closedSalary, salary.Low, salary.High, salary.Currency, salary.Period))
 	}
 }
 
 // Deliver sends a letter to the chat as one attempt, in as many parts as Telegram needs, in order; an error at the
 // first part not sent, so a retry sends the parts before it again.
 func (telegram Telegram) Deliver(ctx context.Context, written letter.Letter) error {
-	for _, part := range partsOf(textOf(written)) {
+	for _, part := range partsOf(headerOf(written), written.Message()) {
 		if err := telegram.send(ctx, part); err != nil {
 			return err
 		}
@@ -167,19 +190,105 @@ func (telegram Telegram) Deliver(ctx context.Context, written letter.Letter) err
 	return nil
 }
 
-// partsOf cuts a text into parts Telegram sends whole, each as long as it may be, the last what is left.
-func partsOf(text string) []string {
-	parts := []string{}
-	start, units := 0, 0
-	for place, character := range text {
-		width := utf16.RuneLen(character)
-		if units+width > longestPart {
-			parts = append(parts, text[start:place])
-			start, units = place, 0
-		}
-		units += width
+// partCut is a letter as it is cut into the parts Telegram sends whole: the parts cut, and the lines of the part being
+// filled with the UTF-16 units they take, their line breaks among them.
+type partCut struct {
+	parts []string
+	lines []string
+	units int
+	// labels are those of the header, which a line of the message that begins a line of a part is quoted for
+	labels []string
+}
+
+// partsOf cuts a letter's header and message into the parts Telegram sends whole. A part holds as many whole lines as
+// fit; a line longer than a part fills what is left of one, and its rest begins the next as a line of its own. Each
+// part after the first opens with the line that says the message continues, and a line of the message that reads like
+// one of the header is quoted wherever it begins, so no line of any part reads as a header the letter wrote. The
+// header itself, of one-line fields, fits the first part.
+func partsOf(header []string, message string) []string {
+	cut := partCut{parts: []string{}, lines: slices.Clone(header), units: unitsOf(strings.Join(header, lineBreak)), labels: headerLabels()}
+	for line := range strings.SplitSeq(message, lineBreak) {
+		cut.addLine(line)
 	}
-	return append(parts, text[start:])
+	return append(cut.parts, strings.Join(cut.lines, lineBreak))
+}
+
+// addLine adds a line of the message: to the part being filled where it fits, else whole to a new part where it fits
+// one, else as much of it as the part being filled takes, its rest a line of its own.
+func (cut *partCut) addLine(line string) {
+	rest := line
+	for {
+		quoted := quotedLine(rest, cut.labels)
+		switch {
+		case cut.fits(quoted):
+			cut.add(quoted)
+			return
+		case unitsOf(continuedLabel)+lineBreakUnits+unitsOf(quoted) <= longestPart:
+			cut.next()
+			cut.add(quoted)
+			return
+		}
+		head, tail := cutAt(quoted, longestPart-cut.units-lineBreakUnits)
+		if head != "" {
+			cut.add(head)
+			rest = tail
+		}
+		cut.next()
+	}
+}
+
+// fits is whether a line fits the part being filled, on a line of its own.
+func (cut *partCut) fits(line string) bool {
+	return cut.units+lineBreakUnits+unitsOf(line) <= longestPart
+}
+
+// add puts a line in the part being filled, on a line of its own.
+func (cut *partCut) add(line string) {
+	cut.lines = append(cut.lines, line)
+	cut.units += lineBreakUnits + unitsOf(line)
+}
+
+// next closes the part being filled and opens the next with the line that says the message continues.
+func (cut *partCut) next() {
+	cut.parts = append(cut.parts, strings.Join(cut.lines, lineBreak))
+	cut.lines = []string{continuedLabel}
+	cut.units = unitsOf(continuedLabel)
+}
+
+// quotedLine is a line of a message as a part holds it: quoted where it reads like a line of the header, as it is
+// otherwise.
+func quotedLine(line string, labels []string) string {
+	if readsAsHeader(line, labels) {
+		return quoteMark + line
+	}
+	return line
+}
+
+// readsAsHeader is whether a line begins, after any spaces, with one of the header's labels.
+func readsAsHeader(line string, labels []string) bool {
+	begun := strings.TrimLeftFunc(line, unicode.IsSpace)
+	return slices.ContainsFunc(labels, func(label string) bool { return strings.HasPrefix(begun, label) })
+}
+
+// cutAt cuts a line where its UTF-16 units pass a room: the head that fits, and the rest.
+func cutAt(line string, room int) (string, string) {
+	units := 0
+	for place, character := range line {
+		units += utf16.RuneLen(character)
+		if units > room {
+			return line[:place], line[place:]
+		}
+	}
+	return line, ""
+}
+
+// unitsOf is how many UTF-16 units a text takes, as Telegram counts its length.
+func unitsOf(text string) int {
+	units := 0
+	for _, character := range text {
+		units += utf16.RuneLen(character)
+	}
+	return units
 }
 
 // send sends one part to the chat, waiting for no longer than an answer takes.

@@ -457,14 +457,15 @@ func serve(asked servingAsked) int {
 		logger.Error("the visitors cannot be made", errorKey, err)
 		return failed
 	}
-	recorder := events.NewRecorder(events.NewLines(os.Stdout), logger)
-	sshServer, err := sshServerOf(store, logger, keep.letters)
+	record := readersRecord{recorder: events.NewRecorder(events.NewLines(os.Stdout), logger), visitors: readers}
+	sshServer, err := sshServerOf(store, logger, keep.letters, record)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
 	}
 	webSettings := web.Settings{
-		IndexNowKey: indexNowKey, Letters: keep.letters, TrustProxy: trustsProxy, Logger: logger, Recorder: recorder, Visitors: readers,
+		IndexNowKey: indexNowKey, Letters: keep.letters, TrustProxy: trustsProxy, Logger: logger, Recorder: record.recorder,
+		Visitors: record.visitors,
 	}
 	webServer := newServer(web.New(store, webSettings), logger)
 	var notifier *reindex.Notifier
@@ -496,7 +497,7 @@ func serve(asked servingAsked) int {
 	// the record stops after the servers, so what a session or a request did as they stop is written too
 	recording, stopRecording := context.WithCancel(context.WithoutCancel(stopping))
 	recorded := make(chan struct{})
-	go recordUntilStopped(recording, recorder, recorded)
+	go recordUntilStopped(recording, record.recorder, recorded)
 	keep.start(stopping)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
@@ -511,21 +512,32 @@ func serve(asked servingAsked) int {
 	return code
 }
 
+// readersRecord is the record of what readers do, which both servers write to: the recorder, and who each reader is.
+type readersRecord struct {
+	recorder *events.Recorder
+	visitors *visitors.Visitors
+}
+
 // sshServerOf is the SSH server of the site a store serves, by the host key the environment names, its sessions'
-// letters handed to the keep.
-func sshServerOf(store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker) (*ssh.Server, error) {
+// letters handed to the keep and what their readers do to the record.
+func sshServerOf(store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker, record readersRecord) (*ssh.Server, error) {
 	hostKey, err := hostKeyOf()
 	if err != nil {
 		return nil, fmt.Errorf("the host key is refused: %w", err)
 	}
 	settings := ssh.Settings{
 		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
-		SessionCap: sessionCap, Letters: letters,
+		SessionCap: sessionCap, Letters: letters, Recorder: record.recorder, Visitors: record.visitors,
 	}
-	return ssh.New(store, logger, settings) //nolint:wrapcheck // the server's fault names its host key already
+	server, err := ssh.New(store, logger, settings)
+	if err != nil {
+		return nil, fmt.Errorf("serve SSH from the environment's settings: %w", err)
+	}
+	return server, nil
 }
 
-// recordUntilStopped runs the record of readers until its context ends and it has written what waits, then says so.
+// recordUntilStopped runs the record of readers until its context ends and it has handed on what waits, for
+// events.StopGrace at most whatever its sink does, then says so.
 func recordUntilStopped(ctx context.Context, recorder *events.Recorder, recorded chan<- struct{}) {
 	defer close(recorded)
 	recorder.Run(ctx)

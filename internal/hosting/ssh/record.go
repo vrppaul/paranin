@@ -1,0 +1,169 @@
+package ssh
+
+import (
+	"cmp"
+	"slices"
+	"sync"
+	"time"
+
+	charmssh "charm.land/ssh"
+
+	"github.com/vrppaul/paranin/internal/clients"
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/events"
+	"github.com/vrppaul/paranin/internal/face/tui"
+	"github.com/vrppaul/paranin/internal/look"
+	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/visitors"
+	"github.com/vrppaul/paranin/internal/words"
+)
+
+// Recorder takes what a reader did, never making them wait. The events package's recorder is one.
+type Recorder interface {
+	Record(event events.Event)
+}
+
+// Visitors names a reader by the address and the client they arrive with, keeping neither. The visitors package's
+// are one.
+type Visitors interface {
+	Of(arrival visitors.Arrival) events.Visitor
+}
+
+// The variable a reader's client sets in the session's environment to ask not to be counted, as SetEnv
+// DO_NOT_TRACK=1 in their SSH configuration does, and the value that asks it
+const (
+	doNotTrackVariable = "DO_NOT_TRACK"
+	doNotTrackSet      = doNotTrackVariable + "=1"
+)
+
+// sessionRecorded is the context key a session's record is held by, from the middleware that makes it to the TUI it
+// witnesses.
+type sessionRecorded struct{}
+
+// sessionRecorder makes the record of each session: it names the reader, and once the session's TUI has shown its
+// first page, records what the reader does until it closes.
+type sessionRecorder struct {
+	recorder Recorder
+	visitors Visitors
+}
+
+// recording records a session: the TUI witnessed through the record the context holds, and the session's close.
+func (recording sessionRecorder) recording(next charmssh.Handler) charmssh.Handler {
+	return recordedSession{sessionRecorder: recording, next: next}.serve
+}
+
+// recordedSession is a session handler that records its sessions.
+type recordedSession struct {
+	sessionRecorder
+	next charmssh.Handler
+}
+
+func (recorded recordedSession) serve(session charmssh.Session) {
+	terminal, _, _ := session.Pty()
+	arrival := visitors.Arrival{
+		Address: clients.AddressOf(session.RemoteAddr().String()), Agent: session.Context().ClientVersion(),
+		OptedOut: slices.Contains(session.Environ(), doNotTrackSet),
+	}
+	record := &sessionRecord{
+		mutex: sync.Mutex{}, recorder: recorded.recorder, visitor: recorded.visitors.Of(arrival), columns: terminal.Window.Width,
+		rows: terminal.Window.Height, opened: time.Time{}, shown: document.PageOf(document.PageNone), pages: 0,
+	}
+	session.Context().SetValue(sessionRecorded{}, record)
+	recorded.next(session)
+	record.close()
+}
+
+// witnessOf is the record a session's context holds, which its TUI is witnessed by.
+func witnessOf(session charmssh.Session) *sessionRecord {
+	// the recording middleware sets it before the TUI's, and nothing else sets the key
+	record, _ := session.Context().Value(sessionRecorded{}).(*sessionRecord)
+	return record
+}
+
+// sessionRecord is the record of one session, the witness of its TUI: the reader, named once as the session began; the
+// size of their terminal; and since the TUI showed its first page, when that was, the page it shows, and how many it
+// has shown.
+type sessionRecord struct {
+	mutex    sync.Mutex
+	recorder Recorder
+	visitor  events.Visitor
+	columns  int
+	rows     int
+	opened   time.Time
+	shown    document.Page
+	pages    int
+}
+
+// Saw records what the reader did: the session opened with the first page shown, and each page after; a command, a
+// search, a step of the form, a copy, a theme, a letter sent.
+func (record *sessionRecord) Saw(happening tui.Happening) {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	switch typed := happening.(type) {
+	case tui.PageShown:
+		record.pageShown(typed.Page)
+	case tui.CommandRan:
+		record.record(events.CommandRun{Command: commandsRun()[typed.Command]})
+	case tui.SearchRan:
+		record.record(events.SearchRun{Found: events.FoundOf(typed.Found)})
+	case tui.FormStepped:
+		record.record(events.FormStep{Step: formSteps()[typed.Step], Field: typed.Field.Name()})
+	case tui.Copied:
+		record.record(events.Copy{Copied: typed.Found})
+	case tui.ThemeSet:
+		record.record(events.ThemeSet{Theme: themeNames()[typed.Theme]})
+	case tui.LetterSent:
+		record.record(events.LetterSent{})
+	}
+}
+
+// pageShown records a page shown, the session's opening first where it is the first.
+func (record *sessionRecord) pageShown(page document.Page) {
+	record.shown = page
+	if record.opened.IsZero() {
+		record.opened = time.Now()
+		record.record(events.SessionOpen{Columns: record.columns, Rows: record.rows})
+	}
+	record.pages++
+	record.record(events.PageView{Prefetch: false})
+}
+
+// close records the session's close, how long it lasted and how many pages it showed, where its TUI opened.
+func (record *sessionRecord) close() {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	if record.opened.IsZero() {
+		return
+	}
+	record.record(events.SessionClose{LastedSeconds: int64(time.Since(record.opened) / time.Second), Pages: record.pages})
+}
+
+// record records an event of the session, of the reader, on the page it shows.
+func (record *sessionRecord) record(detail events.Detail) {
+	record.recorder.Record(events.Event{
+		Face: events.FaceSSH, Format: events.FormatTUI, Visitor: record.visitor, Page: routes.Path(record.shown, routes.FormatChosen),
+		Language: cmp.Or(record.shown.Translation, words.English), Referrer: events.Referrer{Host: "", Page: ""},
+		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
+	})
+}
+
+// commandsRun are the record's commands, by what a line of the TUI's command line ran.
+func commandsRun() map[tui.CommandKind]events.Command {
+	return map[tui.CommandKind]events.Command{
+		tui.CommandQuit: events.CommandQuit, tui.CommandQuitAll: events.CommandQuitAll, tui.CommandEdit: events.CommandEdit,
+		tui.CommandHelp: events.CommandHelp, tui.CommandHire: events.CommandHire, tui.CommandPlace: events.CommandPlace,
+		tui.CommandUnknown: events.CommandUnknown,
+	}
+}
+
+// formSteps are the record's steps of the form, by the TUI's.
+func formSteps() map[tui.FormStep]events.Step {
+	return map[tui.FormStep]events.Step{
+		tui.FormOpened: events.StepOpened, tui.FormAsked: events.StepAsked, tui.FormSending: events.StepSending, tui.FormClosed: events.StepClosed,
+	}
+}
+
+// themeNames are the record's themes, by the design's.
+func themeNames() map[look.Theme]events.Theme {
+	return map[look.Theme]events.Theme{look.ThemeLight: events.ThemeLight, look.ThemeDark: events.ThemeDark}
+}

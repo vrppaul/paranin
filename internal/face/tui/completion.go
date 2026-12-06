@@ -114,7 +114,7 @@ func commandNamed(commands []command, name string) (command, bool) {
 			return known, true
 		}
 	}
-	return command{names: nil, takesArgument: false, act: nil}, false
+	return command{kind: CommandUnknown, names: nil, takesArgument: false, act: nil}, false
 }
 
 // chosenOn is the completion Tab chose, where the line is still what Tab wrote for it, so among places a name two

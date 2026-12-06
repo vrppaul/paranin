@@ -21,9 +21,10 @@ const quitHint = "quit"
 const editCommand = "e"
 
 // command is a command the command line runs, as Neovim's does, though Tab goes round none of them but :help, which
-// the menu shows as the place of the window of keys: the names it goes by; whether it takes an argument, which it needs
-// then; and what it does with the argument.
+// the menu shows as the place of the window of keys: what it is, as the witness is told; the names it goes by; whether
+// it takes an argument, which it needs then; and what it does with the argument.
 type command struct {
+	kind          CommandKind
 	names         []string
 	takesArgument bool
 	act           commandAction
@@ -37,11 +38,11 @@ type commandAction func(model Model, argument string) (Model, tea.Cmd)
 // :hire, which opens the form, as the primary button does.
 func commands() []command {
 	return []command{
-		{names: []string{"q", "quit", "q!"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.closed() }},
-		{names: []string{"qa"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.quit() }},
-		{names: []string{editCommand, "edit"}, takesArgument: true, act: Model.edit},
-		{names: []string{keysPlace}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.openKeys() }},
-		{names: []string{hireCommand}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.formOpened(), nil }},
+		{kind: CommandQuit, names: []string{"q", "quit", "q!"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.closed() }},
+		{kind: CommandQuitAll, names: []string{"qa"}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.quit() }},
+		{kind: CommandEdit, names: []string{editCommand, "edit"}, takesArgument: true, act: Model.edit},
+		{kind: CommandHelp, names: []string{keysPlace}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.openKeys() }},
+		{kind: CommandHire, names: []string{hireCommand}, takesArgument: false, act: func(model Model, _ string) (Model, tea.Cmd) { return model.formOpened(), nil }},
 	}
 }
 
@@ -83,7 +84,7 @@ func (model Model) typedInCommand(typing commandMode, key tea.KeyPressMsg) (Mode
 // ranCommand goes to the place Tab chose, where the line is what it wrote; or runs the command typed, as Neovim does,
 // the one named by the first word, with what follows it, so a place named like a command is reached only by Tab; or
 // goes to the first place typed; or the command line says it knows no such command. The keys go back to normal mode
-// either way, and nothing typed runs nothing.
+// either way, and nothing typed runs nothing. The witness is told what the line ran, never what was typed.
 func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
 	model.mode = backToNormal()
 	typed := strings.TrimSpace(typing.typed)
@@ -91,15 +92,19 @@ func (model Model) ranCommand(typing commandMode) (Model, tea.Cmd) {
 		return model, nil
 	}
 	if chosen := typing.completion.chosenOn(typed); chosen != nil {
+		model.witness.Saw(CommandRan{Command: CommandPlace})
 		return model.atPlace(chosen.leads)
 	}
 	name, argument, _ := commandParts(typed)
 	if known, found := commandNamed(model.held.commands, name); found {
+		model.witness.Saw(CommandRan{Command: known.kind})
 		return model.ranWith(known, strings.TrimSpace(argument))
 	}
 	if known := model.screen.placeNamed(typed); known != nil {
+		model.witness.Saw(CommandRan{Command: CommandPlace})
 		return model.atPlace(known.leads)
 	}
+	model.witness.Saw(CommandRan{Command: CommandUnknown})
 	model.said = commandMessage{text: unknownCommand + typed, failed: true}
 	return model, nil
 }

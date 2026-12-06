@@ -20,10 +20,12 @@ type letterAnswered struct {
 }
 
 // formOpened is the model with the form open, as :hire, or Enter or a click on the primary button, opens it, in the
-// words of the session's language.
+// words of the session's language. The witness is told it opened on its first question.
 func (model Model) formOpened() Model {
 	frame := model.sessionFrame()
-	return model.withForm(openedForm(&frame))
+	opened := openedForm(&frame)
+	model.witness.Saw(FormStepped{Step: FormOpened, Field: opened.asked})
+	return model.withForm(opened)
 }
 
 // withForm is the model writing in the form as it stands, its window laid out and painted for the screen. Where the
@@ -58,23 +60,34 @@ func (model Model) keyInForm(typing formMode, key tea.KeyPressMsg) (Model, tea.C
 
 // formAfter is the model after a key or a paste in the form, as it left the form: nothing done, the form drawn again
 // as it changed, closed with what was written in it, or drawn busy while its letter goes, numbered as the session's
-// latest sending.
+// latest sending. The witness is told of each step: a question asked, the letter sent on its way, the form closed.
 func (model Model) formAfter(form letterForm, outcome formOutcome) (Model, tea.Cmd) {
 	switch outcome {
 	case formKept:
 	case formClosed:
+		model.witness.Saw(FormStepped{Step: FormClosed, Field: form.asked})
 		model.mode = backToNormal()
 	case formChanged:
-		return model.withForm(form), nil
+		return model.withAskedForm(form), nil
 	case formPasteCut:
 		model.said = commandMessage{text: pasteCut, failed: true}
-		return model.withForm(form), nil
+		return model.withAskedForm(form), nil
 	case formSend:
+		model.witness.Saw(FormStepped{Step: FormSending, Field: form.asked})
 		model.sendings++
 		form.sending = model.sendings
 		return model.withForm(form), model.sent(form)
 	}
 	return model, nil
+}
+
+// withAskedForm is the model writing in the form as a change left it, the witness told where it asks another question
+// than it asked before.
+func (model Model) withAskedForm(form letterForm) Model {
+	if before, writing := model.mode.(formMode); writing && before.form.asked != form.asked {
+		model.witness.Saw(FormStepped{Step: FormAsked, Field: form.asked})
+	}
+	return model.withForm(form)
 }
 
 // pasted is the model after a text pasted, which only the form takes, where the screen shows it.
@@ -97,8 +110,12 @@ func (model Model) sent(form letterForm) tea.Cmd {
 }
 
 // answered is the model as what came of a letter leaves it: the form that sent it shows it, where it is open and waits
-// for that sending; anywhere else, a form closed or one sending again, the command line says it.
+// for that sending; anywhere else, a form closed or one sending again, the command line says it. The witness is told of
+// a letter the inbox took.
 func (model Model) answered(answer letterAnswered) Model {
+	if _, isSent := answer.outcome.(letter.Sent); isSent {
+		model.witness.Saw(LetterSent{})
+	}
 	if typing, writing := model.mode.(formMode); writing && typing.form.stage == formSending && typing.form.sending == answer.sending {
 		return model.withForm(typing.form.answered(answer.outcome))
 	}

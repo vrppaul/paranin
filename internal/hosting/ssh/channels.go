@@ -128,7 +128,7 @@ func isFirstSession(ctx charmssh.Context) bool {
 }
 
 // checkedChannel is a session's channel that checks what reaches charm.land/ssh: it bounds the terminal size, takes
-// only the environment the colour profile reads, and paces the input.
+// only the environment the colour profile and the record read, and paces the input.
 type checkedChannel struct {
 	gossh.NewChannel
 	session  context.Context
@@ -171,11 +171,11 @@ const (
 	notRefused refusal = iota
 	// unreadablePayload is a request whose payload cannot be read whole.
 	unreadablePayload
-	// unreadVariable is a request that sets an environment variable the colour profile never reads.
+	// unreadVariable is a request that sets an environment variable nothing reads.
 	unreadVariable
 	// variableSetAlready is a request that sets an environment variable taken before.
 	variableSetAlready
-	// valueTooLong is a request that sets a variable to a value longer than any the colour profile reads.
+	// valueTooLong is a request that sets a variable to a value longer than any taken.
 	valueTooLong
 )
 
@@ -237,19 +237,20 @@ func (check *requestCheck) checked(request *gossh.Request) refusal {
 	return notRefused
 }
 
-// takenVariable takes a variable the colour profile reads, once and with a value no longer than it reads, and refuses
-// any other: wish hands the colour profile the session's environment, and nothing else reads it.
+// takenVariable takes a variable the colour profile or the record reads, once and with a value no longer than any
+// read, and refuses any other: wish hands the colour profile the session's environment, the record reads whether the
+// reader asks not to be counted, and nothing else reads it.
 func (check *requestCheck) takenVariable(request *gossh.Request) refusal {
 	var asked environmentVariable
 	if gossh.Unmarshal(request.Payload, &asked) != nil {
 		return unreadablePayload
 	}
 	switch {
-	case !slices.Contains(colourVariables(), asked.Name):
+	case !slices.Contains(takenVariables(), asked.Name):
 		return unreadVariable
 	case check.variablesTaken[asked.Name]:
 		return variableSetAlready
-	case len(asked.Value) > longestColourValue:
+	case len(asked.Value) > longestTakenValue:
 		return valueTooLong
 	}
 	check.variablesTaken[asked.Name] = true
@@ -262,15 +263,15 @@ type environmentVariable struct {
 	Value string
 }
 
-// colourVariables are the variables charmbracelet/colorprofile reads to choose colours, apart from TERM, which wish
-// takes from the terminal request.
-func colourVariables() []string {
-	return []string{"NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "WT_SESSION", "GOOGLE_CLOUD_SHELL"}
+// takenVariables are the variables a session takes: those charmbracelet/colorprofile reads to choose colours, apart
+// from TERM, which wish takes from the terminal request, and the one the record reads.
+func takenVariables() []string {
+	return []string{"NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLORTERM", "WT_SESSION", "GOOGLE_CLOUD_SHELL", doNotTrackVariable}
 }
 
-// longestColourValue is the longest value taken; the longest the colour profile reads, Windows Terminal's session, is
-// a GUID of 36 characters.
-const longestColourValue = 64
+// longestTakenValue is the longest value taken; the longest read, Windows Terminal's session, is a GUID of 36
+// characters.
+const longestTakenValue = 64
 
 // pacedChannel is a session's channel whose input reaches charm.land/ssh at a reader's pace, so a flood waits in the
 // channel's window, which x/crypto bounds, and never in the TUI.

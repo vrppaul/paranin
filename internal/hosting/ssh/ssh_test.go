@@ -190,9 +190,9 @@ type variable struct {
 const strayByte = 0xff
 
 // A variable a client sets in its session's environment, as OpenSSH's SendEnv does, is taken only if the colour
-// profile reads it, once, and with a value no longer than the profile reads; any other is refused, and one whose
+// profile or the record reads it, once, and with a value no longer than any read; any other is refused, and one whose
 // payload cannot be read, since charm.land/ssh would keep every one it was sent.
-func TestOnlyTheColourVariablesOfTheEnvironmentAreTaken(test *testing.T) {
+func TestOnlyTheVariablesOfTheEnvironmentReadAreTaken(test *testing.T) {
 	noColour := variable{Name: "NO_COLOR", Value: "1"}
 	cases := []struct {
 		name    string
@@ -201,14 +201,15 @@ func TestOnlyTheColourVariablesOfTheEnvironmentAreTaken(test *testing.T) {
 		refused bool
 	}{
 		{name: "a variable of colour", before: nil, payload: gossh.Marshal(&noColour), refused: false},
-		{name: "a variable of no colour", before: nil, payload: gossh.Marshal(&variable{Name: "LANG", Value: "C.UTF-8"}), refused: true},
+		{name: "the ask not to be counted", before: nil, payload: gossh.Marshal(&variable{Name: doNotTrackVariable, Value: "1"}), refused: false},
+		{name: "a variable nothing reads", before: nil, payload: gossh.Marshal(&variable{Name: "LANG", Value: "C.UTF-8"}), refused: true},
 		{
 			name: "a variable of colour again", before: []variable{noColour},
 			payload: gossh.Marshal(&variable{Name: "NO_COLOR", Value: "0"}), refused: true,
 		},
 		{
 			name: "a variable of colour too long", before: nil,
-			payload: gossh.Marshal(&variable{Name: "COLORTERM", Value: strings.Repeat(floodKey, longestColourValue+1)}), refused: true,
+			payload: gossh.Marshal(&variable{Name: "COLORTERM", Value: strings.Repeat(floodKey, longestTakenValue+1)}), refused: true,
 		},
 		{name: "a payload that cannot be read", before: nil, payload: []byte{strayByte}, refused: true},
 	}
@@ -234,7 +235,7 @@ func TestOnlyTheColourVariablesOfTheEnvironmentAreTaken(test *testing.T) {
 func TestASessionsRefusedRequestsAreLoggedOnce(test *testing.T) {
 	language := gossh.Marshal(&variable{Name: "LANG", Value: "C.UTF-8"})
 	noColour := gossh.Marshal(&variable{Name: "NO_COLOR", Value: "1"})
-	tooLong := gossh.Marshal(&variable{Name: "COLORTERM", Value: strings.Repeat(floodKey, longestColourValue+1)})
+	tooLong := gossh.Marshal(&variable{Name: "COLORTERM", Value: strings.Repeat(floodKey, longestTakenValue+1)})
 	cases := []struct {
 		name     string
 		payloads [][]byte
@@ -838,7 +839,7 @@ func listening(test *testing.T, server *Server) string {
 func fixtureSettings(test *testing.T) Settings {
 	return Settings{
 		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
-		MaxTimeout: longTimeout, SessionCap: sessionsAtOnce,
+		MaxTimeout: longTimeout, SessionCap: sessionsAtOnce, Recorder: newSessionEvents(), Visitors: testVisitors(test),
 	}
 }
 

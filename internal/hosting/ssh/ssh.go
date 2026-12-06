@@ -3,7 +3,9 @@
 // (D26), and nothing else is served (SEC-1, SEC-2). A session with no terminal is refused, a panic ends only its own
 // session, limits on time and memory bound what a connection can cost, and caps bound how many connections and
 // sessions are open (SEC-3 to SEC-7). Each session and refusal is logged, a client's flood of one kind of refusal as
-// one line an interval (SEC-13, SEC-15).
+// one line an interval (SEC-13, SEC-15). What each session's reader does is recorded once its TUI shows a page
+// (record.go), the reader named for the day and never by address, and unnamed where their client sets
+// DO_NOT_TRACK=1.
 //
 // A panic in the TUI is logged with its session and stack and passed up to Bubble Tea, which ends the session. The
 // server alone ends sessions: no session's program answers the server's signals, so a stop waits for the open ones.
@@ -71,6 +73,9 @@ type Settings struct {
 	SessionCap int
 	// Letters take the letters written in a session's form, the inbox the web's form writes to
 	Letters tui.LetterTaker
+	// Recorder records what each session's reader does, each named by Visitors
+	Recorder Recorder
+	Visitors Visitors
 }
 
 // Server serves the TUI to each session with a terminal.
@@ -94,10 +99,11 @@ type guard struct {
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
 	opening := sessions{logger: logger, drawn: release.Register(store, draw), letters: settings.Letters}
 	watching := guard{logger: logger}
+	recording := sessionRecorder{recorder: settings.Recorder, visitors: settings.Visitors}
 	refusals := newRefusalTally(logger)
 	life := connectionLife{openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), refusals: refusals}
-	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the refusal of a
-	// session with no terminal, the TUI.
+	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the record, the
+	// refusal of a session with no terminal, the TUI.
 	server, err := wish.NewServer(
 		wish.WithHostKeyPath(settings.HostKeyPath),
 		wish.WithIdleTimeout(settings.IdleTimeout),
@@ -107,6 +113,7 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),
 			activeterm.Middleware(),
+			recording.recording,
 			watching.recovering,
 			watching.logging,
 		),
@@ -153,12 +160,12 @@ func draw(composition *release.Composition) *tui.Holdings {
 }
 
 // open starts a session's TUI at the terminal's size, on the page its user's name reaches (D26), its form writing
-// from the client's address.
+// from the client's address, witnessed by the session's record.
 func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.ProgramOption) {
 	terminal, _, _ := session.Pty()
 	opened := tui.Session{
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
-		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()),
+		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()), Witness: witnessOf(session),
 	}
 	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), remote: session.RemoteAddr().String()}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}

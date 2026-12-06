@@ -89,6 +89,8 @@ type Model struct {
 	letters  LetterTaker
 	client   netip.Addr
 	sendings int
+	// witness is told what the reader does
+	witness Witness
 }
 
 // LetterTaker reads a letter written in the form against the offer and takes it from the client it came from, saying
@@ -99,7 +101,7 @@ type LetterTaker interface {
 
 // Session is a reader's session as a host opens it: the name it is reached by, an SSH session's user's (D26); its
 // terminal's size; the day it opens, which a role still held runs to on the career's line; and where a letter written
-// in its form goes, from the client's address.
+// in its form goes, from the client's address; and who is told what the reader does.
 type Session struct {
 	ReachedBy string
 	Width     int
@@ -107,12 +109,14 @@ type Session struct {
 	Today     time.Time
 	Letters   LetterTaker
 	Client    netip.Addr
+	Witness   Witness
 }
 
 // New is a session on what a host's release holds, the résumé among its documents, opened on the page the name it is
 // reached by names: a page of the blog in any language; that language's list, saying it finds no page, where the name
 // is under its blog's but names none; the résumé where it names nothing of a blog. In a terminal of its size, a dark
-// one of full colour until it says what it is. A size of nothing is taken for a common terminal's.
+// one of full colour until it says what it is. A size of nothing is taken for a common terminal's. The witness is told
+// the page it opens on.
 func New(held *Holdings, session Session) Model {
 	width, height := session.Width, session.Height
 	if width <= 0 || height <= 0 {
@@ -127,8 +131,11 @@ func New(held *Holdings, session Session) Model {
 		letters:  session.Letters,
 		client:   session.Client,
 		sendings: 0,
+		witness:  session.Witness,
 	}
-	return model.reached(session.ReachedBy)
+	model = model.reached(session.ReachedBy)
+	model.witness.Saw(PageShown{Page: model.screen.chosenTab().shownPage()})
+	return model
 }
 
 // Init asks the terminal for its background, so the theme follows it.
@@ -137,15 +144,23 @@ func (model Model) Init() tea.Cmd {
 }
 
 // Update takes what the terminal says: its size, its background, its colours, a key, a paste, a click or a step of the
-// wheel; and what came of a letter the form sent.
+// wheel; and what came of a letter the form sent. The witness is told where the page shown changed.
 func (model Model) Update(message tea.Msg) (tea.Model, tea.Cmd) {
+	next, command := model.updated(message)
+	return next.witnessedPage(model), command
+}
+
+// updated is the model after what the terminal said.
+func (model Model) updated(message tea.Msg) (Model, tea.Cmd) {
 	switch typed := message.(type) {
 	case tea.WindowSizeMsg:
 		if typed.Width > 0 && typed.Height > 0 {
 			return model.withScreen(model.screen.resized(typed.Width, typed.Height, model.screenInputs())).modeSettled(), nil
 		}
 	case tea.BackgroundColorMsg:
-		return model.withScreen(model.screen.themed(themeOf(typed.IsDark()), model.screenInputs())).modeSettled(), nil
+		theme := themeOf(typed.IsDark())
+		model.witness.Saw(ThemeSet{Theme: theme})
+		return model.withScreen(model.screen.themed(theme, model.screenInputs())).modeSettled(), nil
 	case tea.ColorProfileMsg:
 		return model.withScreen(model.screen.coloured(typed.Profile, model.screenInputs())).modeSettled(), nil
 	case tea.KeyPressMsg:

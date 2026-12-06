@@ -53,7 +53,10 @@ func sessionOf(reachedBy string, width, height int) Session {
 
 // sessionWith is a session a test opens whose letters go to a fake, from the tests' client.
 func sessionWith(reachedBy string, width, height int, letters *fakeLetters) Session {
-	return Session{ReachedBy: reachedBy, Width: width, Height: height, Today: fixturesite.Day(), Letters: letters, Client: netip.MustParseAddr(testClient)}
+	return Session{
+		ReachedBy: reachedBy, Width: width, Height: height, Today: fixturesite.Day(), Letters: letters, Client: netip.MustParseAddr(testClient),
+		Witness: &seenHappenings{seen: nil},
+	}
 }
 
 // writer is a session on the fixture's résumé, at a common size, whose letters go to a fake, with the form open.

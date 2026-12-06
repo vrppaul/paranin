@@ -126,13 +126,14 @@ func (model Model) searchLeft(begunAt int) Model {
 
 // searched is the model after the search typed is confirmed: every tab painted again with its matches marked, no
 // match shown yet on any, and the page at the first match at or after its top line, the one the typing showed.
-// Enter on nothing typed leaves the search line as Esc does.
+// Enter on nothing typed leaves the search line as Esc does. The witness is told how many matches it found.
 func (model Model) searched(typing searchMode) Model {
 	if typing.typed == "" {
 		return model.searchLeft(typing.begunAt)
 	}
 	model.mode = backToNormal()
 	marked := model.screen.markedWith(typing.typed)
+	model.witness.Saw(SearchRan{Found: marked.foundOn()})
 	return model.matched(marked.toMatch(func(matches []int) int { return matchAtOrAfter(matches, marked.chosenScroll()) }))
 }
 

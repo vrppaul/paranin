@@ -148,6 +148,7 @@ func wholePageKinds() map[document.PageKind]document.HeadKind {
 		document.PageBlogSeries: EmptyList(),
 		document.PageContact:    EmptyContact(),
 		document.PageCV:         document.HeadCV{Role: document.Parts{List: nil}, Location: nil},
+		document.PagePrivacy:    document.HeadNotice{Description: nil},
 	}
 }
 

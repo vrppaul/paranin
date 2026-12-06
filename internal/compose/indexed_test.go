@@ -48,6 +48,8 @@ func TestTheSiteNamesEachPageIndexedByItsDay(test *testing.T) {
 		{name: "an older version", path: "/blog/reading-slowly/2026-11-10", want: nil},
 		{name: "a filtered list", path: "/blog?tag=reading", want: nil},
 		{name: "a tab filtered by a technology", path: "/experience?technology=docker", want: nil},
+		{name: "the privacy page", path: "/privacy", want: nil},
+		{name: "the privacy page in a language", path: "/ru/privacy", want: nil},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

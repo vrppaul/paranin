@@ -45,12 +45,13 @@ type Snapshot struct {
 }
 
 // Edition is the content in one language: the site's words in it, the posts written in it, in the order of their
-// slugs, which no edit of a post's fields changes, and the series in it, in the order of their names, as their folder
-// lists them.
+// slugs, which no edit of a post's fields changes, the series in it, in the order of their names, as their folder
+// lists them, and the notice of what the site keeps of its readers and its letters.
 type Edition struct {
-	Words  words.Words
-	Posts  []Post
-	Series []Series
+	Words   words.Words
+	Posts   []Post
+	Series  []Series
+	Privacy Notice
 }
 
 // Editions are the content in every language, English first.
@@ -108,9 +109,11 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	translated := catalogues.translatedLanguages()
 	posts, unreadPosts, misplacedPosts := readPosts(folder, translated)
 	series, unreadSeries, misplacedSeries := readSeries(folder, translated)
+	notices, unreadNotices, misplacedNotices := readNotices(folder, translated)
 	faults = append(faults, unreadWords...)
 	faults = append(faults, unreadPosts...)
 	faults = append(faults, unreadSeries...)
+	faults = append(faults, unreadNotices...)
 	if len(faults) > 0 {
 		return nil, faults
 	}
@@ -126,14 +129,21 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	faults = append(faults, inspected.faults...)
 	faults = append(faults, misplacedSeries...)
 	faults = append(faults, inspectSeries(series, posts)...)
+	privacy, noticeFaults := inspectNotices(folder, profile.Site.BaseURL, notices)
+	faults = append(faults, noticeFaults...)
+	faults = append(faults, misplacedNotices...)
 	if len(faults) > 0 {
 		return nil, faults
 	}
 	editions := []Edition{}
 	for _, language := range translated {
-		editions = append(editions, Edition{Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language)})
+		editions = append(editions, Edition{
+			Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language), Privacy: privacy[language],
+		})
 	}
-	own := Edition{Words: decodedWords[words.English], Posts: inspected.originals, Series: series.seriesIn(words.English)}
+	own := Edition{
+		Words: decodedWords[words.English], Posts: inspected.originals, Series: series.seriesIn(words.English), Privacy: privacy[words.English],
+	}
 	return &Snapshot{Profile: profile, Own: own, Translations: editions, Warnings: inspected.warnings}, nil
 }
 

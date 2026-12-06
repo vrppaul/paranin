@@ -50,7 +50,7 @@ type folder struct {
 
 // footLine is a page's foot line (DESIGN.md, FootLine), as tmux's status line: the sessions, the document's tabs as
 // windows, the hints of the ways a terminal reaches the page, the path of the page's markdown and its file's name, the
-// CV's and its file's name, on every page; and the places the command line over it goes to.
+// CV's and the privacy page's, each with its last part, on every page; and the places the command line over it goes to.
 type footLine struct {
 	frame         frame
 	sessions      []session
@@ -60,6 +60,8 @@ type footLine struct {
 	markdownName  string
 	printedCV     string
 	printedCVName string
+	privacy       string
+	privacyName   string
 	places        []place
 }
 
@@ -159,6 +161,7 @@ func (around frame) blogWindowsOf(windows []compose.Window, shown document.Page)
 func footLineOf(around frame, ssh compose.Way, sessions []session, windows []window, page document.Page, own []document.Place) footLine {
 	markdown := routes.Reference(page, routes.FormatMarkdown)
 	printedCV := routes.Reference(document.PageOf(document.PageCV), routes.FormatChosen)
+	privacy := routes.Reference(around.Privacy.Target, routes.FormatChosen)
 	reading := around.Way(around.site.ReadCommand(page), around.Words.ReadingGives)
 	return footLine{
 		frame:         around,
@@ -169,6 +172,8 @@ func footLineOf(around frame, ssh compose.Way, sessions []session, windows []win
 		markdownName:  path.Base(markdown),
 		printedCV:     printedCV,
 		printedCVName: path.Base(printedCV),
+		privacy:       privacy,
+		privacyName:   path.Base(privacy),
 		places:        placesOf(windows, own, around, page),
 	}
 }

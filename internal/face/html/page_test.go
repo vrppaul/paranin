@@ -230,8 +230,8 @@ type writtenPage struct {
 }
 
 // everyWrittenPage is every page the HTML face writes for the fixture's site: the résumé's and each project's opening
-// and tabs, the contact page with its form asked, and in each language the blog's posts, their older versions, its
-// lists, filtered or not, and the page of an address the site has none at.
+// and tabs, the contact page with its form asked, and in each language the privacy page, the blog's posts, their older
+// versions, its lists, filtered or not, and the page of an address the site has none at.
 func everyWrittenPage(test *testing.T) []writtenPage {
 	snapshot := fixtures.LoadedContent(test)
 	site := siteOnTheDay(snapshot)
@@ -249,7 +249,7 @@ func everyWrittenPage(test *testing.T) []writtenPage {
 	contact := site.Contact.Document.Head.Page
 	pages = append(pages, writtenPage{name: routes.Path(contact, routes.FormatChosen), markup: writer.ContactPage(site.Contact).For(FormAsked{})})
 	for _, blog := range slices.Concat([]compose.Blog{site.Own}, site.Translations) {
-		pages = append(pages, blogPages(test, snapshot, blog)...)
+		pages = append(pages, languagePages(test, snapshot, blog, site.Privacy[blog.Frame.Words.Translation()].Document)...)
 	}
 	return pages
 }
@@ -260,12 +260,12 @@ const (
 	missingStatus = "404 Not Found"
 )
 
-// blogPages are the pages the HTML face writes of the blog in one language, in its frame: its posts, their older
-// versions, its lists, filtered or not, and the page of an address the site has none at.
-func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) []writtenPage {
+// languagePages are the pages the HTML face writes in one language, in the blog's frame: the privacy page, the blog's
+// posts, their older versions, its lists, filtered or not, and the page of an address the site has none at.
+func languagePages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog, privacy document.Document) []writtenPage {
 	build := fixtures.LoadedBuild(test)
 	writer := NewPageWriter(fixtures.Site(snapshot), build, fixtures.LoadedDrawn(test), blog.Frame, fixturesite.Day())
-	pages := []writtenPage{}
+	pages := []writtenPage{{name: routes.Path(privacy.Head.Page, routes.FormatChosen), markup: writer.Notice(privacy)}}
 	for _, post := range blog.Posts {
 		pages = append(pages, writtenPage{name: routes.Path(post.Document.Head.Page, routes.FormatChosen), markup: writer.Post(post.Document, post.Post, post.Record)})
 	}
@@ -469,6 +469,7 @@ type framedPages struct {
 	filteredTab   string
 	project       string
 	contact       string
+	privacy       string
 	missing       string
 	post          string
 	blogByYear    string
@@ -490,6 +491,7 @@ func framedPagesOf(test *testing.T) framedPages {
 		filteredTab:   filteredExperience(test),
 		project:       writer.Page(project.Document, project.Record, ""),
 		contact:       writer.ContactPage(site.Contact).For(FormAsked{}),
+		privacy:       writer.Notice(site.Privacy[document.Untranslated].Document),
 		missing:       NewNotFound(fixtures.Site(snapshot), missingStatus, fixtures.LoadedBuild(test), site.Own.Frame).For(missingPath),
 		post:          writer.Post(post.Document, post.Post, post.Record),
 		blogByYear:    listOf(test, writer, fixtures.DocumentOf(test, compose.DocumentsOf(lists), document.PageOf(document.PageBlog))),
@@ -553,15 +555,16 @@ func TestAProjectsClipLeadsToWhereTheRecordingPlays(test *testing.T) {
 // Every page ends with the foot line, the page of no page among them: the sessions, the site's leading to where it
 // begins and the blog's to its list; the document's tabs as windows, each leading to its page, the one shown the
 // current page, on the blog's pages its list the first window and a post the second; the markdown of the tab shown,
-// unfiltered, the résumé's where a page has none, then the CV; the programs that read the site in a terminal, each
-// opening its hint, which holds its command whole, the page's own over ssh and the tab's over curl, the résumé's where
-// there is none; the switch of the vim keys, the command line they open and the theme button.
+// unfiltered, the résumé's where a page has none, then the CV and the privacy page; the programs that read the site in
+// a terminal, each opening its hint, which holds its command whole, the page's own over ssh and the tab's over curl,
+// the résumé's where there is none; the switch of the vim keys, the command line they open and the theme button.
 func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 	pages := framedPagesOf(test)
 	const (
 		resumeSSH     = "ssh example.test"
 		resumeCurl    = "curl https://example.test/"
 		printedCVPath = "/cv.pdf"
+		privacyPath   = "/privacy"
 	)
 	cases := []struct {
 		name     string
@@ -572,47 +575,52 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 	}{
 		{
 			name: "the résumé's opening", page: pages.resumeOpening,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md", printedCVPath}, current: []string{"/"},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/index.md", printedCVPath, privacyPath}, current: []string{"/"},
 			commands: []string{resumeSSH, resumeCurl},
 		},
 		{
 			name: "a tab of the résumé", page: pages.resumeTab,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath}, current: []string{"/experience"},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath, privacyPath}, current: []string{"/experience"},
 			commands: []string{resumeSSH, "curl https://example.test/experience"},
 		},
 		{
 			name: "a tab of the résumé filtered", page: pages.filteredTab,
-			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath}, current: []string{"/experience"},
+			links: []string{"/", "/blog", "/", "/experience", "/projects", "/experience.md", printedCVPath, privacyPath}, current: []string{"/experience"},
 			commands: []string{resumeSSH, "curl https://example.test/experience"},
 		},
 		{
 			name: "a project's page", page: pages.project,
-			links: []string{"/", "/blog", "/projects/tidy-tool", "/projects/tidy-tool.md", printedCVPath}, current: []string{"/projects/tidy-tool"},
+			links: []string{"/", "/blog", "/projects/tidy-tool", "/projects/tidy-tool.md", printedCVPath, privacyPath}, current: []string{"/projects/tidy-tool"},
 			commands: []string{resumeSSH, "curl https://example.test/projects/tidy-tool"},
 		},
 		{
 			name: "the contact page", page: pages.contact,
-			links: []string{"/", "/blog", "/contact", "/contact.md", printedCVPath}, current: []string{"/contact"},
+			links: []string{"/", "/blog", "/contact", "/contact.md", printedCVPath, privacyPath}, current: []string{"/contact"},
 			commands: []string{resumeSSH, "curl https://example.test/contact"},
 		},
 		{
+			name: "the privacy page", page: pages.privacy,
+			links: []string{"/", "/blog", privacyPath, "/privacy.md", printedCVPath, privacyPath}, current: []string{privacyPath},
+			commands: []string{resumeSSH, "curl https://example.test/privacy"},
+		},
+		{
 			name: "the page of no page", page: pages.missing,
-			links: []string{"/", "/blog", "/index.md", printedCVPath}, current: []string{}, commands: []string{resumeSSH, resumeCurl},
+			links: []string{"/", "/blog", "/index.md", printedCVPath, privacyPath}, current: []string{}, commands: []string{resumeSSH, resumeCurl},
 		},
 		{
 			name: "a post's page", page: pages.post,
-			links:    []string{"/", "/blog", "/blog", "/blog/reading-slowly", "/blog/reading-slowly.md", printedCVPath},
+			links:    []string{"/", "/blog", "/blog", "/blog/reading-slowly", "/blog/reading-slowly.md", printedCVPath, privacyPath},
 			current:  []string{"/blog/reading-slowly"},
 			commands: []string{"ssh blog/1@example.test", "curl https://example.test/blog/reading-slowly"},
 		},
 		{
 			name: "the blog's list by year", page: pages.blogByYear,
-			links: []string{"/", "/blog", "/blog", "/blog.md", printedCVPath}, current: []string{"/blog"},
+			links: []string{"/", "/blog", "/blog", "/blog.md", printedCVPath, privacyPath}, current: []string{"/blog"},
 			commands: []string{"ssh blog@example.test", "curl https://example.test/blog"},
 		},
 		{
 			name: "the blog's list by series", page: pages.blogBySeries,
-			links: []string{"/", "/blog", "/blog/series", "/blog/series.md", printedCVPath}, current: []string{"/blog/series"},
+			links: []string{"/", "/blog", "/blog/series", "/blog/series.md", printedCVPath, privacyPath}, current: []string{"/blog/series"},
 			commands: []string{"ssh blog/series@example.test", "curl https://example.test/blog/series"},
 		},
 	}

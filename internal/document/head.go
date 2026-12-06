@@ -75,6 +75,12 @@ type HeadContact struct {
 	FormLead    []Span
 }
 
+// HeadNotice is the head of a notice, a page the site writes of itself, as the privacy page: its description. The
+// page's card is the résumé's (Head.CardPage).
+type HeadNotice struct {
+	Description []Span
+}
+
 // HeadIndex is the head of the site's index, which no browser reads: it holds nothing of its own.
 type HeadIndex struct{}
 
@@ -106,6 +112,7 @@ func (HeadProject) headKind() {}
 func (HeadPost) headKind()    {}
 func (HeadList) headKind()    {}
 func (HeadContact) headKind() {}
+func (HeadNotice) headKind()  {}
 func (HeadIndex) headKind()   {}
 func (HeadCV) headKind()      {}
 func (HeadTab) headKind()     {}
@@ -125,7 +132,7 @@ func (head Head) Subtitle() []Span {
 		return kind.Subtitle
 	case HeadView:
 		return kind.Subtitle
-	case HeadPost, HeadContact, HeadIndex, HeadTab:
+	case HeadPost, HeadContact, HeadNotice, HeadIndex, HeadTab:
 	}
 	return nil
 }
@@ -149,6 +156,8 @@ func (head Head) Description() []Span {
 		return kind.Description
 	case HeadContact:
 		return kind.Description
+	case HeadNotice:
+		return kind.Description
 	case HeadIndex, HeadCV:
 	}
 	return nil
@@ -168,7 +177,7 @@ func (head Head) Feeds() []Link {
 		return kind.Feeds
 	case HeadView:
 		return kind.Feeds
-	case HeadProject, HeadContact, HeadIndex, HeadCV:
+	case HeadProject, HeadContact, HeadNotice, HeadIndex, HeadCV:
 	}
 	return nil
 }
@@ -216,14 +225,16 @@ func (head Head) Previewed() bool {
 }
 
 // CardPage is the page whose card a page of a head shows (DESIGN.md, Social cards): its own, a tab its page's; none,
-// the page of no kind, on a page no preview shows, an older version, a filtered list, a draft; the contact page's the
-// résumé's, in the language it is read in.
+// the page of no kind, on a page no preview shows, an older version, a filtered list, a draft; the contact page's and
+// a notice's the résumé's, in the language it is read in.
 func (head Head) CardPage() Page {
 	if !head.Previewed() {
 		return PageOf(PageNone)
 	}
-	if _, contact := head.Kind.(HeadContact); contact {
+	switch head.Kind.(type) {
+	case HeadContact, HeadNotice:
 		return PageOf(PageResume).InLanguage(head.Page.Translation)
+	case HeadResume, HeadProject, HeadPost, HeadList, HeadIndex, HeadCV, HeadTab, HeadView:
 	}
 	whole, _ := head.Page.Whole()
 	return whole
@@ -237,15 +248,20 @@ func (head Head) OwnsCard() bool {
 // Indexed is whether a search engine may index the page, which then names the address it is known by (docs/SEO.md,
 // What is indexed): every page a preview shows, a post only where the blog's lists name it. Not indexed: the index, a
 // filtered list, a view of the list, and an older version of a post, which a newer stands over, neither with an
-// address of its own (docs/FOUNDATION.md §5.4); an unlisted post, which its author hands to whom they choose; and a
-// draft its author reads. A page not indexed names no address it is known by, since a search engine reads noindex
-// beside one as two signs that disagree.
+// address of its own (docs/FOUNDATION.md §5.4); an unlisted post, which its author hands to whom they choose; a
+// notice, which tells a reader of the site what it keeps and answers no search; and a draft its author reads. A page
+// not indexed names no address it is known by, since a search engine reads noindex beside one as two signs that
+// disagree.
 func (head Head) Indexed() bool {
 	if !head.Previewed() {
 		return false
 	}
-	if post, isPost := head.Kind.(HeadPost); isPost {
-		return post.Place.Listed
+	switch kind := head.Kind.(type) {
+	case HeadPost:
+		return kind.Place.Listed
+	case HeadNotice:
+		return false
+	case HeadResume, HeadProject, HeadList, HeadContact, HeadIndex, HeadCV, HeadTab, HeadView:
 	}
 	return true
 }

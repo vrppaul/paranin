@@ -28,6 +28,8 @@ const (
 	PlaceSeries PlaceKind = "series"
 	// PlaceTag is a tag of the posts the blog's list names, which leads where the list's head leads by it
 	PlaceTag PlaceKind = "tag"
+	// PlaceNotice is a page the site writes of itself, as the privacy page, as :e opens it
+	PlaceNotice PlaceKind = "notice"
 )
 
 // Place is somewhere a page's command line goes by its name: its kind, the page it is or lies in, and the section of
@@ -42,13 +44,16 @@ type Place struct {
 // PlacesOf are a page's own places, which its command line offers after its tabs and before the projects' pages, read
 // off the document as its tabs and its notes are, so none is kept in step with the blocks: on a post every heading in
 // reading order, then its series' other parts out, then its other versions, newest first, then its other languages; on
-// the blog's list, filtered or not, each post out it names, then each tag its head names, then each series a post out
-// is a part of, in the order they first stand in; none on any other page. exhaustive holds the switch to every kind.
+// a notice every heading; on the blog's list, filtered or not, each post out it names, then each tag its head names,
+// then each series a post out is a part of, in the order they first stand in; none on any other page. exhaustive holds
+// the switch to every kind.
 func PlacesOf(composed Document) []Place {
 	head := composed.Head
 	switch kind := head.Kind.(type) {
 	case HeadPost:
 		return slices.Concat(headingPlaces(head.Page, composed.Blocks), partPlaces(kind.Place), versionPlaces(kind.Version), languagePlaces(kind.Languages))
+	case HeadNotice:
+		return headingPlaces(head.Page, composed.Blocks)
 	case HeadList:
 		return listPlaces(kind, composed.Blocks)
 	case HeadResume, HeadProject, HeadContact, HeadIndex, HeadCV, HeadTab, HeadView:
@@ -56,7 +61,8 @@ func PlacesOf(composed Document) []Place {
 	return nil
 }
 
-// headingPlaces are the headings of a post's body and of its sections, in reading order, each by its anchor.
+// headingPlaces are the headings of a body read from markdown, a post's or a notice's, and of its sections, in reading
+// order, each by its anchor.
 func headingPlaces(page Page, blocks []Block) []Place {
 	places := []Place{}
 	for _, block := range blocks {

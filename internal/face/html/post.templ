@@ -27,18 +27,39 @@ templ (writer PageWriter) postMain(parts postParts) {
 		if len(parts.outline) > 0 {
 			@writer.outline(parts.outline)
 		}
-		<div class="article">
-			@parts.article
-			if len(parts.notes) > 0 {
-				<div class="sources-end">
-					for _, note := range parts.notes {
-						@writer.note(note)
-					}
-				</div>
-			}
-		</div>
+		@writer.articleBody(parts.article, parts.notes)
 		@writer.panes(parts.panes)
 	</article>
+}
+
+// noticeMain is a notice's main part, drawn as a post's article is, on its grid (DESIGN.md, Article): its head, its
+// title and lead alone, with no facts beside them and no panes at its foot, its outline beside its article.
+templ (writer PageWriter) noticeMain(head document.Head, outline []outlined, article templ.Component, notes []document.Note) {
+	<article class="post">
+		<header class="post-head">
+			@writer.articleIntro(head)
+			@corners()
+		</header>
+		if len(outline) > 0 {
+			@writer.outline(outline)
+		}
+		@writer.articleBody(article, notes)
+	</article>
+}
+
+// articleBody is the body of an article, a post's or a notice's: its parts, then at its end its sources, every note
+// once, which the stylesheet shows where the screen has no room for them beside the text.
+templ (writer PageWriter) articleBody(article templ.Component, notes []document.Note) {
+	<div class="article">
+		@article
+		if len(notes) > 0 {
+			<div class="sources-end">
+				for _, note := range notes {
+					@writer.note(note)
+				}
+			</div>
+		}
+	</div>
 }
 
 // outline is a post's headings of its top level (DESIGN.md, Outline), each a link to its heading, which the site's
@@ -65,16 +86,7 @@ templ (writer PageWriter) outline(headings []outlined) {
 // first screen.
 templ (writer PageWriter) postHead(head document.Head, post document.HeadPost) {
 	<header class="post-head">
-		<div class="post-intro">
-			<h1 class="post-title">
-				@writer.spans(head.Title)
-			</h1>
-			if len(head.Lead) > 0 {
-				<p class="lead">
-					@writer.spans(head.Lead)
-				</p>
-			}
-		</div>
+		@writer.articleIntro(head)
 		<dl class="facts post-facts">
 			switch version := post.Version.(type) {
 				case document.VersionOut:
@@ -116,6 +128,20 @@ templ (writer PageWriter) postHead(head document.Head, post document.HeadPost) {
 		</dl>
 		@corners()
 	</header>
+}
+
+// articleIntro is an article's title, the page's h1, and its lead, in the headline's style, in one column.
+templ (writer PageWriter) articleIntro(head document.Head) {
+	<div class="post-intro">
+		<h1 class="post-title">
+			@writer.spans(head.Title)
+		</h1>
+		if len(head.Lead) > 0 {
+			<p class="lead">
+				@writer.spans(head.Lead)
+			</p>
+		}
+	</div>
 }
 
 // languageSwitch is the Switch of the languages a post is read in (DESIGN.md, Switch): each language by its tag, a

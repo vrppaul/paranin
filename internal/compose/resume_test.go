@@ -547,6 +547,11 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 			Title:  []document.Span{document.Text{Text: "tidy-tool"}},
 			Note:   []document.Span{document.Text{Text: "Tidies files."}},
 		}}},
+		{name: "the privacy page, under its title", section: "Privacy", want: []document.Listing{{
+			Target: document.PageOf(document.PagePrivacy),
+			Title:  []document.Span{document.Text{Text: "Privacy"}},
+			Note:   []document.Span{document.Text{Text: "What the site keeps of its readers, why and for how long."}},
+		}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -633,7 +638,7 @@ func TestTheIndexHasNoProjectsWhereNoProjectHasAPage(test *testing.T) {
 	for _, block := range SiteOf(Prepare(&withoutPages), publicOnTheDay()).Index.Blocks {
 		got = append(got, titleOf(test, as[document.Section](test, block)))
 	}
-	if want := []string{"Résumé", "Blog", "Блог"}; !slices.Equal(got, want) {
+	if want := []string{"Résumé", "Blog", "Блог", "Privacy"}; !slices.Equal(got, want) {
 		test.Errorf("sections = %q, want %q", got, want)
 	}
 }

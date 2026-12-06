@@ -983,6 +983,10 @@ func TestEveryPhraseReachesTheTUI(test *testing.T) {
 			byForm: []string{"repository", "https://github.test/mira/tidy", "Why"},
 		},
 		{
+			name: "the privacy page", shown: fixtures.DocumentOf(test, drawn.Documents, document.PageOf(document.PagePrivacy)),
+			model: commanded(test, sessionModel(snapshot, commonWidth, tallHeight), "e privacy"), byForm: nil,
+		},
+		{
 			name: "the blog's list", shown: fixtures.DocumentOf(test, drawn.Documents, document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}),
 			model: New(HoldingsOf(drawn), sessionOf("blog", commonWidth, tallHeight)), byForm: []string{"blog"},
 		},
@@ -1114,13 +1118,13 @@ func sessionModel(snapshot *content.Snapshot, width, height int) Model {
 }
 
 // sessionDrawing is what the SSH server hands a session of a snapshot on the tests' day, its drafts too where drafts
-// says, as their author reads them: its pages and their tabs' views, the TUI's extras, the blog in each language, its
-// lists, filtered or not, and its posts, with the site's words in each and its site.
+// says, as their author reads them: its pages and their tabs' views, the TUI's extras, and in each language the privacy
+// page and the blog, its lists, filtered or not, and its posts, with the site's words in each and its site.
 func sessionDrawing(snapshot *content.Snapshot, drafts bool) Drawing {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: drafts})
 	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages))
 	for _, blog := range site.Blogs() {
-		documents = append(documents, blog.Served()...)
+		documents = append(append(documents, site.Privacy[blog.Frame.Words.Translation()].Document), blog.Served()...)
 	}
 	return Drawing{Documents: documents, Frames: site.Frames(), Site: fixtures.Site(snapshot)}
 }

@@ -28,6 +28,25 @@ func TestEditOpensAProjectsPage(test *testing.T) {
 	}
 }
 
+// :e and the privacy page's name in a language opens it, its one window named by its title.
+func TestEditOpensThePrivacyPageInEachLanguage(test *testing.T) {
+	cases := []struct {
+		name   string
+		window string
+	}{
+		{name: "privacy", window: "1:privacy*"},
+		{name: "ru/privacy", window: "1:приватность*"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			screen := screenOf(test, commanded(test, fixtureModel(test, commonWidth, commonHeight), "e "+testCase.name))
+			if footer := footerOf(screen); !strings.Contains(footer, testCase.window) {
+				test.Errorf("after :e %s the footer = %q, want %q", testCase.name, footer, testCase.window)
+			}
+		})
+	}
+}
+
 // A project's head names where its code lives as the page does: the owner and the name its repository's address
 // gives, a link to the repository; where the address has no path to read them from, the address as written.
 func TestAProjectsPageNamesTheOwnerAndNameOfItsRepository(test *testing.T) {

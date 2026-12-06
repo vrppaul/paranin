@@ -134,12 +134,18 @@ type postBody struct {
 	kind document.HeadPost
 }
 
+// noticeBody is a notice, laid out as a post's article is: one tab.
+type noticeBody struct {
+	notice document.Document
+}
+
 func (briefOpening) tabBody()   {}
 func (projectOpening) tabBody() {}
 func (plainOpening) tabBody()   {}
 func (titledSection) tabBody()  {}
 func (listBody) tabBody()       {}
 func (postBody) tabBody()       {}
+func (noticeBody) tabBody()     {}
 
 // tabsOf lays a document's tabs out as the TUI shows them, as document.TabsOf parts it: the blog's list, filtered or
 // not, and a post whole are one tab each, which the blog's session names as its windows (Model.windows).
@@ -157,8 +163,7 @@ func tabsOf(composed document.Document) []tab {
 }
 
 // openingBody is what a document's first tab shows: its brief as neofetch prints a system, or by the kind of its page
-// a project's head and its blocks, a post whole, the blog's list, or the head as
-// it is.
+// a project's head and its blocks, a post or a notice whole, the blog's list, or the head as it is.
 func openingBody(composed document.Document, opening document.Opening) tabBody {
 	head, blocks := composed.Head, opening.Blocks
 	switch kind := head.Kind.(type) {
@@ -170,6 +175,8 @@ func openingBody(composed document.Document, opening document.Opening) tabBody {
 		return projectOpening{head: head, project: kind, blocks: blocks}
 	case document.HeadPost:
 		return postBody{post: composed, kind: kind}
+	case document.HeadNotice:
+		return noticeBody{notice: composed}
 	case document.HeadList:
 		return listBody{head: head, list: kind, groups: blocks}
 	case document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab, document.HeadView:
@@ -195,8 +202,8 @@ type layout struct {
 }
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then
-// its blocks; a section under its title, in the titles' font; another section as it is; the blog's list and a post as
-// list.go and post.go lay them out.
+// its blocks; a section under its title, in the titles' font; another section as it is; the blog's list, a post and a
+// notice as list.go and post.go lay them out.
 func (layout layout) tab(shown tab) laidTab {
 	switch body := shown.body.(type) {
 	case briefOpening:
@@ -215,6 +222,8 @@ func (layout layout) tab(shown tab) laidTab {
 		return layout.list(body.head, body.list, body.groups)
 	case postBody:
 		return layout.post(body.post, body.kind)
+	case noticeBody:
+		return layout.notice(body.notice)
 	}
 	return linesAlone(nil)
 }
@@ -273,8 +282,8 @@ func (layout layout) head(head document.Head) []line {
 	switch kind := head.Kind.(type) {
 	case document.HeadResume:
 		lines = slices.Concat(layout.greeting(kind.Greeting), layout.fill(withCursor(title), 0), layout.subtitleLines(kind.Role.Spans(), kind.Location))
-	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadIndex, document.HeadCV,
-		document.HeadTab, document.HeadView:
+	case document.HeadProject, document.HeadPost, document.HeadList, document.HeadContact, document.HeadNotice, document.HeadIndex,
+		document.HeadCV, document.HeadTab, document.HeadView:
 		lines = slices.Concat(layout.fill(title, 0), layout.subtitleLines(head.Subtitle(), nil))
 	}
 	return stacked(lines, layout.lead(head))

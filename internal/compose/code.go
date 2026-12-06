@@ -29,7 +29,7 @@ type Prepared struct {
 }
 
 // Prepare reads a snapshot for every composition of it: the code of each post in every language and of each of its
-// revisions split into its kinds of word.
+// revisions, and of the privacy notice in every language, split into its kinds of word.
 func Prepare(snapshot *content.Snapshot) *Prepared {
 	codes, languages := map[ast.Node]document.CodeBlock{}, lexedLanguages()
 	for _, post := range allPosts(snapshot) {
@@ -37,6 +37,9 @@ func Prepare(snapshot *content.Snapshot) *Prepared {
 		for _, revision := range post.Revisions {
 			splitCode(revision.Body, languages, codes)
 		}
+	}
+	for _, edition := range snapshot.Editions() {
+		splitCode(edition.Privacy.Body, languages, codes)
 	}
 	return &Prepared{snapshot: snapshot, codes: codes}
 }

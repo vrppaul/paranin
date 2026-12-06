@@ -59,10 +59,13 @@ const (
 	// PageCV is the CV, the résumé as cv.pdf prints it, which no browser reads as a page and no preview shows; it has
 	// no slug and no tabs
 	PageCV
+	// PagePrivacy is the notice of what the site keeps of its readers and its letters, in each language the site has
+	// words for; it has no slug and no tabs
+	PagePrivacy
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's
-// list by year or by series, the contact page; PageNone's, no page.
+// list by year or by series, the contact page, the privacy page; PageNone's, no page.
 func PageOf(kind PageKind) Page {
 	return Page{Kind: kind, Slug: "", Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
@@ -98,7 +101,7 @@ func (page Page) InBlog() bool {
 	switch page.Kind {
 	case PagePost, PageBlog, PageBlogSeries:
 		return true
-	case PageNone, PageResume, PageProject, PageIndex, PageContact, PageCV:
+	case PageNone, PageResume, PageProject, PageIndex, PageContact, PageCV, PagePrivacy:
 	}
 	return false
 }
@@ -109,7 +112,7 @@ func (page Page) InBlog() bool {
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
-	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact:
+	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact, PagePrivacy:
 		return page.Revision == "" && page.Filter == ""
 	case PageNone, PageIndex, PageCV:
 	}

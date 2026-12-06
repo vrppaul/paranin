@@ -148,13 +148,13 @@ func (server *Server) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-// draw returns what a release's sessions hold: the pages and their filtered views, and the blog in each language, with
-// the site's words of the frame, worked out once for every session the release serves.
+// draw returns what a release's sessions hold: the pages and their filtered views, and in each language the privacy
+// page and the blog, with the site's words of the frame, worked out once for every session the release serves.
 func draw(composition *release.Composition) *tui.Holdings {
 	site := composition.Site
 	documents := slices.Concat(compose.DocumentsOf(site.Pages), compose.ViewsOf(site.Pages))
 	for _, blog := range site.Blogs() {
-		documents = append(documents, blog.Served()...)
+		documents = append(append(documents, site.Privacy[blog.Frame.Words.Translation()].Document), blog.Served()...)
 	}
 	return tui.HoldingsOf(tui.Drawing{Documents: documents, Frames: site.Frames(), Site: site.Addresses})
 }

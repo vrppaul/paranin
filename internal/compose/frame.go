@@ -40,6 +40,9 @@ type Frame struct {
 	Sessions []Session
 	// Form is what a face asks of a hirer, in the frame's language
 	Form Form
+	// Privacy is the privacy page in the frame's language, by its title, which a face leads to from the form and from
+	// every page
+	Privacy document.Link
 }
 
 // What parts a day's number, its month and its year
@@ -145,6 +148,7 @@ func frameOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Frame {
 			{Name: snapshot.Profile.Site.BaseURL.Host(), Start: document.PageOf(document.PageResume)},
 			{Name: siteWords.Blog, Start: document.PageOf(document.PageBlog).InLanguage(siteWords.Translation())},
 		},
+		Privacy: read.privacyLink(),
 	}
 }
 
@@ -247,10 +251,15 @@ func projectPages(projects []document.Place) []OpenedPage {
 	return pages
 }
 
-// editedPages are the pages :e opens in every language, each once: each project's page, then each blog's pages, the
-// site's own language's first.
+// editedPages are the pages :e opens in every language, each once: each project's page, then the privacy page in each
+// language, by the name a terminal reaches its path by, which Tab offers, then each blog's pages, the site's own
+// language's first.
 func editedPages(snapshot *content.Snapshot, blogs []blog) []OpenedPage {
 	pages := projectPages(projectPlaces(snapshot.Profile.Projects.List))
+	for _, read := range blogs {
+		page := read.privacyAt()
+		pages = append(pages, openedPage(page, routes.Path(page, routes.FormatChosen), document.PlaceNotice, true))
+	}
 	for _, read := range blogs {
 		pages = append(pages, blogPages(read)...)
 	}
@@ -357,8 +366,8 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 	case document.HeadList:
 		unfiltered, _ := page.Unfiltered()
 		return frame.listWay(unfiltered)
-	case document.HeadResume, document.HeadProject, document.HeadContact, document.HeadIndex, document.HeadCV, document.HeadTab,
-		document.HeadView:
+	case document.HeadResume, document.HeadProject, document.HeadContact, document.HeadNotice, document.HeadIndex, document.HeadCV,
+		document.HeadTab, document.HeadView:
 	}
 	return frame.SSH()
 }

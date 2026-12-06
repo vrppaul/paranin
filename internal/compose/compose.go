@@ -189,8 +189,9 @@ func statusFact(availability content.Availability, siteWords words.Words) docume
 // the résumé and the CV, the page of each project that has one, and the blog's lists and the posts they name, each
 // under the site's word for it, the projects' word only where a project has a page, the blog's its name as a title
 // writes it; then the blog in each other language, under its name in that language, so no two sections share a
-// heading. The résumé and a project's page are listed by the title and subtitle their own heads open with, the CV by
-// its file's name and the site's words for what it gives; a blog's, as blogListings has them.
+// heading; last the privacy page, under its title and by it, with its line. The résumé and a project's page are listed
+// by the title and subtitle their own heads open with, the CV by its file's name and the site's words for what it
+// gives; a blog's, as blogListings has them.
 func indexOf(snapshot *content.Snapshot, read blog, translations []blog) document.Document {
 	siteWords := snapshot.Own.Words
 	resume := resumeHead(snapshot.Profile, siteWords, workTabsOf(resumeTitlesOf(siteWords)), nil, nil, nil)
@@ -209,6 +210,9 @@ func indexOf(snapshot *content.Snapshot, read blog, translations []blog) documen
 	for _, written := range slices.Concat([]blog{read}, translations) {
 		blocks = append(blocks, section(written.words.BlogTitle, document.Contents{Listings: blogListings(written)}))
 	}
+	privacy := read.privacyLink()
+	privacyListing := document.Listing{Target: privacy.Target, Title: privacy.Spans, Note: textSpans(read.privacy.Description)}
+	blocks = append(blocks, section(read.privacy.Title, document.Contents{Listings: []document.Listing{privacyListing}}))
 	return document.Document{
 		Head: document.Head{
 			Page: document.PageOf(document.PageIndex), Language: siteWords.Tag(), Title: resume.Title, Lead: resume.Lead,

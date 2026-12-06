@@ -19,6 +19,9 @@ type Site struct {
 	Pages []Composed
 	// Contact is the page of the form that writes to the author, which no tab or record goes with
 	Contact Headed[document.HeadContact]
+	// Privacy is the privacy page in every language, by the translation it is in, document.Untranslated the site's own,
+	// as Frames has the frames; no tab or record goes with it
+	Privacy map[string]Headed[document.HeadNotice]
 	// ProjectFiles are the files served beside a project's page: each clip's still
 	ProjectFiles []ProjectFile
 	// Own is the blog in the site's own language, English
@@ -70,11 +73,12 @@ type Blog struct {
 func SiteOf(prepared *Prepared, audience Audience) Site {
 	snapshot := prepared.snapshot
 	own, translations := blogsOf(snapshot, audience)
-	edited := editedPages(snapshot, append([]blog{own}, translations...))
+	blogs := append([]blog{own}, translations...)
+	edited := editedPages(snapshot, blogs)
 	site := Site{
 		Index: indexOf(snapshot, own, translations), Pages: pagesOf(snapshot, own), Contact: contactPageOf(snapshot.Profile, own.words),
-		ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
-		Own:          blogPagesOf(snapshot, own, edited), Translations: nil,
+		Privacy: privacyPagesOf(blogs, prepared.codes), ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
+		Own: blogPagesOf(snapshot, own, edited), Translations: nil,
 		Until:     audience.nextChange(allPosts(snapshot)),
 		Addresses: routes.New(snapshot.Profile.Site.BaseURL, snapshot.Profile.Site.TagAuthority, snapshot.TranslatedInto()),
 		paths:     map[string]document.Target{}, served: nil,
@@ -213,13 +217,17 @@ func DocumentsOf[Page Drawn](pages []Page) []document.Document {
 }
 
 // ownPages are the documents of the index, the résumé and each project's page, with each tab of the résumé alone and
-// each view of a tab, and the contact page.
+// each view of a tab, the contact page, and the privacy page in every language.
 func (site Site) ownPages() []document.Document {
 	pages := []document.Document{site.Index}
 	for _, page := range site.Pages {
 		pages = append(append(pages, page.PageAndTabs()...), page.Views...)
 	}
-	return append(pages, site.Contact.Document)
+	pages = append(pages, site.Contact.Document)
+	for _, blog := range site.Blogs() {
+		pages = append(pages, site.Privacy[blog.Frame.Words.Translation()].Document)
+	}
+	return pages
 }
 
 // lists are the blog's lists, filtered or not.

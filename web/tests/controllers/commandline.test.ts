@@ -178,15 +178,17 @@ test("Enter goes to a series, at its group on the list by series, where Tab chos
 
 test.each([
   {
-    name: "a page of the résumé, each project's and the blog's lists in every language",
+    name: "a page of the résumé, each project's, the privacy page and the blog's lists in every language",
     drawn: undefined,
-    want: ["tidy-tool", "blog", "blog/series", "ru/blog", "ru/blog/series"],
+    want: ["tidy-tool", "privacy", "ru/privacy", "blog", "blog/series", "ru/blog", "ru/blog/series"],
   },
   {
     name: "a page of the blog, the blog's posts in every language too",
     drawn: listPage,
     want: [
       "tidy-tool",
+      "privacy",
+      "ru/privacy",
       "blog",
       "blog/series",
       "blog/reading-slowly",

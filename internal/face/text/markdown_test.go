@@ -67,13 +67,17 @@ func manualHolds(text, phrase string) bool {
 }
 
 // textPages returns the text pages of a snapshot as its author reads it on the tests' day: the résumé and its
-// projects, the contact page, the posts with the draft and older versions, and the blog's list in each grouping, in
-// every language.
+// projects, the contact page, and in every language the privacy page, the posts with the draft and older versions, and
+// the blog's list in each grouping.
 func textPages(snapshot *content.Snapshot) []framedPage {
 	site := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: true})
 	pages := framedPages(append(compose.DocumentsOf(site.Pages), site.Contact.Document), site.Own.Frame.Words)
 	for _, blog := range site.Blogs() {
-		pages = append(pages, framedPages(slices.Concat(compose.DocumentsOf(blog.Posts), compose.DocumentsOf(blog.Versions), compose.DocumentsOf(blog.Lists)), blog.Frame.Words)...)
+		privacy := site.Privacy[blog.Frame.Words.Translation()].Document
+		inLanguage := slices.Concat(
+			[]document.Document{privacy}, compose.DocumentsOf(blog.Posts), compose.DocumentsOf(blog.Versions), compose.DocumentsOf(blog.Lists),
+		)
+		pages = append(pages, framedPages(inLanguage, blog.Frame.Words)...)
 	}
 	return pages
 }

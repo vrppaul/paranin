@@ -22,6 +22,7 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 	list := document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}
 	listBySeries := document.Page{Kind: document.PageBlogSeries, Slug: "", Tab: ""}
 	contact := document.PageOf(document.PageContact)
+	privacy := document.PageOf(document.PagePrivacy)
 	cases := []struct {
 		name   string
 		target document.Target
@@ -57,6 +58,10 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 		{name: "the contact page in markdown", target: contact, format: FormatMarkdown, want: "https://example.test/contact.md"},
 		{name: "the contact page as a manual", target: contact, format: FormatManual, want: "https://example.test/contact.txt"},
 		{name: "the contact page as the reader asks", target: contact, format: FormatChosen, want: "https://example.test/contact"},
+		{name: "the privacy page in markdown", target: privacy, format: FormatMarkdown, want: "https://example.test/privacy.md"},
+		{name: "the privacy page as a manual", target: privacy, format: FormatManual, want: "https://example.test/privacy.txt"},
+		{name: "the privacy page as the reader asks", target: privacy, format: FormatChosen, want: "https://example.test/privacy"},
+		{name: "the privacy page translated", target: privacy.InLanguage("ru"), format: FormatChosen, want: "https://example.test/ru/privacy"},
 		{name: "the list filtered by a tag in markdown", target: document.PageOf(document.PageBlog).FilteredBy("go"), format: FormatMarkdown, want: "https://example.test/blog.md?tag=go"},
 		{name: "the list filtered by a tag as a manual", target: document.PageOf(document.PageBlog).FilteredBy("go"), format: FormatManual, want: "https://example.test/blog.txt?tag=go"},
 		{name: "the list filtered by a tag as the reader asks", target: document.PageOf(document.PageBlog).FilteredBy("go"), format: FormatChosen, want: "https://example.test/blog?tag=go"},

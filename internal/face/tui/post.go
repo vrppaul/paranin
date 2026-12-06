@@ -123,23 +123,43 @@ func (shape postShape) sourcesStart() int {
 	return shape.articleStart() + articleWidth + sourcesGap
 }
 
-// post lays out a post (DESIGN.md, The TUI) in the middle of the page, in the columns it has room for: its head; its
-// body numbered in the margin, its sources beside the lines that cite them or at its end under a rule; the panes at
-// its foot; with the line each heading stands at, and the Outline, which stands in sight beside its body as it
-// scrolls.
+// post lays out a post (DESIGN.md, The TUI) as an article in the columns it has room for, its facts in its head, beside
+// its title or under its lead, and the panes at its foot.
 func (layout layout) post(post document.Document, kind document.HeadPost) laidTab {
 	shape := postShapeOf(layout.width)
+	width := shape.width(layout.width)
+	factsLaid := layout
+	factsLaid.width = width
+	if shape.sourcesBeside() {
+		factsLaid.width = look.Aside
+	}
+	footed := layout
+	footed.width = width - shape.articleStart()
+	return layout.article(post, shape, factsLaid.postFacts(kind), footed.panes(kind.Place, shape.sourcesBeside()))
+}
+
+// notice lays out a notice (DESIGN.md, The TUI) as a post's article is laid out, with no facts in its head and no panes
+// at its foot.
+func (layout layout) notice(notice document.Document) laidTab {
+	return layout.article(notice, postShapeOf(layout.width), nil, nil)
+}
+
+// article lays out an article, a post's or a notice's, in the middle of the page, in the columns of a shape: its head
+// with its facts; its body numbered in the margin, its sources beside the lines that cite them or at its end under a
+// rule; the panes at its foot, where it has any; with the line each heading stands at, and the Outline, which stands in
+// sight beside its body as it scrolls.
+func (layout layout) article(composed document.Document, shape postShape, facts, panes []line) laidTab {
 	width := shape.width(layout.width)
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
 	numbered.highlightsAreTerms = true
-	head := slices.Concat(headed.postHead(post.Head, kind, shape), make([]line, partRows))
+	head := slices.Concat(headed.postHead(composed.Head, facts, shape), make([]line, partRows))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
 	if shape.sourcesBeside() {
 		body.drawingRoom += sourcesGap + look.Aside
 	}
-	lines := slices.Concat(head, shiftedLines(body.body(post.Blocks, len(head)), shape.articleStart()))
-	notes := document.NotesOf(post.Blocks)
+	lines := slices.Concat(head, shiftedLines(body.body(composed.Blocks, len(head)), shape.articleStart()))
+	notes := document.NotesOf(composed.Blocks)
 	if shape.sourcesBeside() {
 		sourced := numbered
 		sourced.width = look.Aside
@@ -149,16 +169,16 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 		lines = stacked(lines, numbered.sources(notes))
 	}
 	bodyEnd := len(lines)
-	footed := layout
-	footed.width = width - shape.articleStart()
-	lines = slices.Concat(lines, make([]line, partRows), shiftedLines(footed.panes(kind.Place, shape.sourcesBeside()), shape.articleStart()))
+	if len(panes) > 0 {
+		lines = slices.Concat(lines, make([]line, partRows), shiftedLines(panes, shape.articleStart()))
+	}
 	shift := (layout.width - width) / sides
 	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil, folds: nil}
 	laid.folds = foldLinks(laid.lines)
 	if shape == outlinedPost {
 		outlined := layout
 		outlined.width = marginHang + look.Rail
-		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(post.Blocks, body.headings, len(head), bodyEnd)
+		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(composed.Blocks, body.headings, len(head), bodyEnd)
 	}
 	return laid
 }
@@ -183,19 +203,17 @@ func shiftedLines(lines []line, by int) []line {
 	return moved
 }
 
-// postHead is a post's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and its
-// facts, the day it came out, its series and where it stands in it, and its tags: beside the title in the sources'
-// column where the post has one, under the lead where not.
-func (layout layout) postHead(head document.Head, post document.HeadPost, shape postShape) []line {
+// postHead is an article's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and its
+// facts laid out, a post's the day it came out, its series and where it stands in it, and its tags: beside the title in
+// the sources' column where the article has one, under the lead where not.
+func (layout layout) postHead(head document.Head, facts []line, shape postShape) []line {
 	titled, led := layout, layout
 	titled.width, led.width = min(layout.width, titleMeasure), min(layout.width, look.PostLead)
 	intro := stacked(titled.fill(layout.words(head.Title, kindStrong), 0), led.fill(layout.words(head.Lead, kindText), 0))
 	if !shape.sourcesBeside() {
-		return stacked(intro, layout.postFacts(post))
+		return stacked(intro, facts)
 	}
-	beside := layout
-	beside.width = look.Aside
-	return besideLines(intro, shape.sourcesStart(), beside.postFacts(post))
+	return besideLines(intro, shape.sourcesStart(), facts)
 }
 
 // postFact is a fact of a post's head: its label, and its value's words.

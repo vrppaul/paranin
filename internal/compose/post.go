@@ -81,9 +81,7 @@ func postDocument(version postVersion, read blog, prepared *Prepared, paths map[
 		body: text.Body, page: head.Page, pictures: version.post.Pictures, links: text.SiteLinks, paths: paths, codes: prepared.codes,
 		notes: map[int][]document.Span{}, anchors: anchors{},
 	}
-	// readNote returns no error, so the walk ends with none
-	_ = ast.Walk(text.Body.Tree, body.readNote)
-	return Headed[document.HeadPost]{Document: document.Document{Head: head, Blocks: body.containedBlocks(text.Body.Tree)}, Kind: kind}
+	return Headed[document.HeadPost]{Document: document.Document{Head: head, Blocks: body.bodyBlocks()}, Kind: kind}
 }
 
 // postHead is the head of a version of a post: its page, the post's own or its revision's, its number, the language of
@@ -114,6 +112,14 @@ type bodyReader struct {
 	codes    map[ast.Node]document.CodeBlock
 	notes    map[int][]document.Span
 	anchors  anchors
+}
+
+// bodyBlocks are the blocks of the body the reader reads, its footnotes' words read first, which every citation of one
+// carries.
+func (reader bodyReader) bodyBlocks() []document.Block {
+	// readNote returns no error, so the walk ends with none
+	_ = ast.Walk(reader.body.Tree, reader.readNote)
+	return reader.containedBlocks(reader.body.Tree)
 }
 
 // readNote keeps the words of a footnote the walk meets, by its number; the load holds a footnote to one paragraph.

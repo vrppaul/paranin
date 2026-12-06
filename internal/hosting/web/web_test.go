@@ -365,8 +365,8 @@ func TestEveryFormatOfAPageLeadsToTheSitesDescriptionAndItsMarkdown(test *testin
 }
 
 // A filtered list, a view of the list and no page of its own, an older version of a post, which a newer stands over,
-// and an unlisted post, read by whoever has its address, tell a search engine not to index them, in each format; the
-// list itself, and any other page, leaves it free to.
+// an unlisted post, read by whoever has its address, and the privacy page in each language, which answers no search,
+// tell a search engine not to index them, in each format; the list itself, and any other page, leaves it free to.
 func TestAPageOfNoIndexIsSentForNoSearchEngineToIndex(test *testing.T) {
 	server := unlistedPostServer(test)
 	cases := []struct {
@@ -390,6 +390,10 @@ func TestAPageOfNoIndexIsSentForNoSearchEngineToIndex(test *testing.T) {
 		{name: "an unlisted post, in a browser", path: unlistedPostPath, accept: "text/html", want: "noindex"},
 		{name: "an unlisted post, in markdown", path: unlistedPostPath + ".md", accept: "", want: "noindex"},
 		{name: "an unlisted post, as a manual", path: unlistedPostPath + ".txt", accept: "", want: "noindex"},
+		{name: "the privacy page, in a browser", path: "/privacy", accept: "text/html", want: "noindex"},
+		{name: "the privacy page, in markdown", path: "/privacy.md", accept: "", want: "noindex"},
+		{name: "the privacy page, as a manual", path: "/privacy.txt", accept: "", want: "noindex"},
+		{name: "the privacy page in a language, in a browser", path: "/ru/privacy", accept: "text/html", want: "noindex"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

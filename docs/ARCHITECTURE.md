@@ -175,7 +175,7 @@ and web routes.
 ### Decision
 
 - **Content lives on disk.** `content` loads a folder (the profile, the
-  posts and their series, the word catalogues), checks it whole and makes an immutable
+  posts and their series, the notices, the word catalogues), checks it whole and makes an immutable
   snapshot. `release.Store` holds it beside the page's build (ADR-0004) and
   what Typst draws, the cards and the CV (ADR-0005), the three loaded as one
   snapshot, so the pages of a
@@ -242,6 +242,19 @@ and web routes.
   soonest, never over a file there, and the post's file dated as updated that
   day, its other bytes as written, in the file's place whole, so the post's
   format is read and written in one layer.
+- **A notice is a page the site writes of itself, read as a post's text is**: the
+  privacy page (owner, 2026-12-06), `content/notices/privacy.<language>.md`, in English
+  and in every language the site has words for, since each language's frame leads to
+  its own. Its front matter holds its title and its line, its body the posts' format,
+  checked as a post's body is, but that it shows no picture and no widget and links
+  nowhere inside the site, which only a post's folder and the site's check serve.
+  `compose` reads its body into blocks with the post's reader, under a head of its own
+  kind (`HeadNotice`), at the page `PagePrivacy`, `/privacy` in each language's folder;
+  each face draws it as a post's article, with no facts and no panes. No search engine
+  indexes it (docs/SEO.md); the form's line on privacy, the foot line, `:e` and
+  `llms.txt` lead to it. Ways weighed: its words as keys of the catalogues, a key a
+  sentence and the text's shape in Go; a post, which the blog's lists, feeds and
+  numbers would take in; a page of HTML under `web/`, one face alone.
 - **`paranin check`** runs the same loader, of the content or of a whole
   release, so CI refuses what the server would refuse. Both hold the
   content to the site's own check more, `compose.Check`, which a release's

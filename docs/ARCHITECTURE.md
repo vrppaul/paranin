@@ -952,8 +952,8 @@ and web routes.
 ## ADR-0004 — Publishing, and the one front-end build
 
 **Status:** accepted in part: publishing without a new binary, posts in this repository, the four statuses, one
-format and translations later (D5–D8, D12) on 2026-11-01; the one front-end build on 2026-11-03 (D22). The
-pipeline is proposed, to be settled with hosting (§8, step 10). [FOUNDATION](FOUNDATION.md) §5.3 and §5.4.
+format and translations later (D5–D8, D12) on 2026-11-01; the one front-end build on 2026-11-03 (D22); the
+pipeline on 2026-12-06, Coolify building main's image at the owner's button. [FOUNDATION](FOUNDATION.md) §5.3 and §5.4.
 
 ### Context
 
@@ -996,10 +996,13 @@ included (D8). Their widgets are code, built by the page's toolchain.
   kaptinlin/jsonschema and google/jsonschema-go, younger and before 1.0,
   where santhosh-tekuri's, at 6, passes the JSON Schema test suite of
   every draft but its optional tests.
-- **Pipeline**: a push to `content/` or `web/` runs CI: `paranin check`, the
-  types and the build, Typst's cards, rsync into `releases/<commit>/`, the
-  `current` link switched, SIGHUP; CI then reads `/version` and fails if the
-  server does not name the new release. Rolling back switches the link back.
+- **Pipeline** (amended 2026-12-06, owner): a push to main runs CI's gates,
+  `paranin check`, the types, the build and the image among them. A post
+  goes live as the owner presses Coolify's Deploy button, which builds the
+  image from main, its content, page and cards with it, and starts it
+  (Deployment architecture). Rolling back deploys an older commit. The
+  earlier proposal, rsync into `releases/<commit>/` and a SIGHUP, gave way
+  to the image, which holds the release whole.
 - **Translations**, when they come (D12): a file per language beside the
   original, an address per language under its prefix, `hreflang`, a status
   per translation, the original's hash in each to show a stale one, and word
@@ -1024,8 +1027,8 @@ included (D8). Their widgets are code, built by the page's toolchain.
 
 ### Consequences
 
-- The CI job that publishes needs Node, a browser, Typst and SSH to the
-  host: no new binary does not mean no build.
+- The image's build needs Node, Typst and Go on the server, which Coolify
+  runs: no new binary written by hand does not mean no build.
 - A broken draft fails the commit, since every post is checked.
 
 ---
@@ -1396,9 +1399,8 @@ design/tokens.yaml       # the design's colours, lengths in cells, shares of the
 design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
 Dockerfile               # the one image the site and the keep run: the page, the drawings, the binary, on distroless static
-deploy/compose.yaml      # the site and the keep as Coolify deploys them: users, the socket's group, volumes, bounds, runtime, health
-deploy/compose.local.yaml # a local run of it: the image built here, runc, a port and folders of the developer's own
-deploy/host/             # the host's deploy: a timer that verifies main's newest image by cosign, then has Coolify deploy it
+deploy/compose.yaml      # the site and the keep as Coolify builds them from main and deploys them: the build, users, the socket's group, volumes, bounds, runtime, health
+deploy/compose.local.yaml # a local run of it: the image built here under its own name, runc, a port and folders of the developer's own
 ```
 
 Each part is held to its layer by depguard (`.golangci.yml`, `.claude/rules/go.md`).
@@ -1437,7 +1439,8 @@ No secrets in the repo. Future API keys (Phase 3+) come from env only.
                                                            Telegram, IndexNow)
 ```
 
-One Hetzner VPS runs Coolify, which deploys `deploy/compose.yaml`: two
+One Hetzner VPS runs Coolify, which builds and deploys `deploy/compose.yaml`
+from main at the owner's Deploy button (owner, 2026-12-06): two
 containers of one image (ADR-0006), each its own non-root user, the
 socket's group the one both share. No Cloudflare stands in front (owner,
 2026-12-05): DNS names the server, Traefik, Coolify's proxy, ends TLS with
@@ -1450,8 +1453,10 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   content, the page's build, what Typst drew, and CA certificates, with no
   shell and no package manager. Every base is pinned by digest; distroless
   is signed keylessly and verified so. The build reads the commit alone
-  (`.dockerignore`), and one commit builds one digest: `-trimpath`, no
-  build id, and every time stamp the commit's (`SOURCE_DATE_EPOCH`).
+  (`.dockerignore`), and one commit builds the same files: `-trimpath`, no
+  build id, and every time stamp inside from `SOURCE_DATE_EPOCH`, which
+  Coolify passes none of, so it stays at the epoch. The layers' own stamps
+  are the build's, so two builds of one commit differ in digest alone.
   Distroless rather than Chainguard's static image, whose free tier offers
   only its latest tag: distroless keeps a tag per Debian release, as free.
   The content it holds is what `paranin publish` copies, every draft left
@@ -1459,13 +1464,21 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   are made of that, so a public image holds no post its author has not let
   out.
 - **The compose file** writes out every value that bears on what runs or
-  where: the image's repository, the runtime, the published port and the
-  host's paths. Its one variable of the image is the digest,
-  `PARANIN_DIGEST`; the rest name no path and no power, the bot's chat and
-  the public IndexNow key. A hand on Coolify's variables so changes no
-  runtime, path or registry. A local run overrides the image, the runtime,
-  the port and the paths by `deploy/compose.local.yaml`, for development
-  and its checks alone.
+  where: the image and its build, the runtime, the published port and the
+  host's paths. The site's service builds the image from the repository's
+  root by the `Dockerfile`, named `paranin:main`; the keep runs that image,
+  and neither is ever pulled (`pull_policy: never`), so the image is built
+  once and no registry is asked for it: Coolify builds the services that
+  have a build and pulls none whose image one of them builds. Coolify reads
+  the file with Base Directory `/deploy` and Docker Compose Location
+  `/compose.yaml`, as it resolves a relative path from the base directory,
+  so the build's context, `..`, is the repository's root, as in a local
+  run. No variable picks the image; the variables name no path and no
+  power, the bot's chat and the public IndexNow key. A hand on Coolify's
+  variables so changes no image, runtime or path. A local run builds the
+  working tree as `paranin:local` and overrides the runtime, the port and
+  the paths by `deploy/compose.local.yaml`, for development and its checks
+  alone.
 - **The site** serves the web on 8080, which Traefik alone reaches, by the
   domain Coolify names with Redirect HTTP to HTTPS off: plain http answers
   `curl` with the manual, and the site sends a browser to https itself
@@ -1497,31 +1510,33 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   network with IPv6, so a reader's IPv6 connection keeps its address where
   Docker's proxy would hand it on as the gateway's. They log to standard
   output and error.
-- **The pipeline** (`.github/workflows/gates.yml`, job `image`): built on
-  every run; on main, once the gates pass, pushed to GHCR with its SBOM and
-  SLSA provenance (v1, `mode=max`), signed by cosign keylessly with the
-  workflow's identity, its provenance attested by the same, and only then
-  tagged `main`. CI holds no credential of the server.
-- **The deploy** is the host's (`deploy/host`): a timer runs
-  `paranin-deploy`, which reads the digest GHCR names `main` by, verifies by
-  cosign that this repository's workflow on main signed the image and
-  attested its provenance, refuses an image built before the one deployed,
-  as its provenance's build time says, so main moved back to an older
-  signed image deploys nothing, and only then sets `PARANIN_DIGEST` and
-  asks for a deploy by Coolify's API on the host, with a token root alone
-  reads. It waits, fifteen minutes at most, for Coolify to say the deploy
-  finished, and only then records the digest as deployed. A step that fails
-  deploys nothing new and alerts: the journal at err, and the owner on
-  Telegram. Coolify's token never leaves the server, so a hand on GitHub's
-  secrets reaches no runtime, path or host file.
+- **The pipeline** (`.github/workflows/gates.yml`, job `image`): the image
+  built on every run, as Coolify builds it, by the compose file's build, so
+  a change that breaks it fails there. CI pushes nothing and holds no
+  credential of a registry or of the server.
+- **The deploy** is the owner's, by Coolify's Deploy button (owner,
+  2026-12-06): Coolify clones main of the public repository, builds the
+  image on the server with `docker compose build`, and starts both
+  containers from it. Its application is set with Base Directory
+  `/deploy`, the variables runtime ones alone, its injection of build
+  arguments into the `Dockerfile` off, so the build is the commit's
+  `Dockerfile` as written, and no preview deployments. Branch protection on
+  main, changes by pull request alone, comes with the push to the remote:
+  it is the guard against a stolen token pushing to main, since what main
+  holds is what the button deploys.
+- **What was given up** (owner, 2026-12-06): the image pushed to GHCR,
+  signed by cosign with the workflow's identity, its SLSA provenance
+  attested, and the host's own deploy verifying both before it deployed.
+  A build from main by the server proves as much as that signature did:
+  the signature said the workflow built main, which the server now does
+  itself, and both trust what main holds. It also took a registry, a
+  token of Coolify's API on the host and a script run as root.
 - **The host** (chunk C): the firewall opens 22, 80 and 443 alone and
   keeps the site from reaching out, the gateway and Coolify among it; the
   admin's `sshd` on another port; Docker's `userland-proxy` off, so a
   connection to the published port keeps its source however it comes; the
   letters' folder and the token's file made with their owners; the host
-  key made once and backed up (SEC-10); the deploy's units, its settings,
-  Coolify's token, cosign at its pin and jq installed; journald keeping the
-  logs.
+  key made once and backed up (SEC-10); journald keeping the logs.
 
 ## Testing strategy
 

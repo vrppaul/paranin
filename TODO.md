@@ -30,7 +30,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## Content
 
-- The content holds the site's words in English alone, `content/i18n/en.yaml`: `ru.yaml`, every word of it, comes with the owner's first Russian post, as the tests' fixture holds one, and with it `content/notices/privacy.ru.md`, the privacy page in Russian, which the check then requires.
 - The tests' Russian fixture writes the profile's English period and about choices inside Russian words of the form (the salary's hint, the questions): the period's and the about choices' words per language come with the owner's Russian content.
 
 ## The owner's

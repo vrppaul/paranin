@@ -1,0 +1,172 @@
+# The site's own words in Russian: what every face shows beside a translated post's facts. Taken from the tests'
+# catalogue for the first Russian draft; every word of it waits on the owner's reading.
+
+about: Обо мне
+greeting: Привет, меня зовут
+experience: Опыт
+projects: Проекты
+summary: Кратко
+mail: почта
+ssh: ssh
+repository: репозиторий
+install: установка
+stack: стек
+release: релиз
+latest: последний
+changelog: история изменений
+licence: лицензия
+other_projects: Другие проекты
+all_projects: все проекты
+end_projects: проекты
+end_blog_line: Что строю и чему при этом учусь, пишу в блоге.
+contact: связь
+present: сейчас
+all_roles: показать все роли
+resume: Резюме
+dark_theme: Тёмная тема
+copy: копировать
+copied: скопировано
+copy_command: "копировать {}"
+copied_command: "Скопировано: {}"
+write_to: Написать мне
+watch: смотреть на GitHub
+read_more: "подробнее о работе в {}"
+hide: скрыть
+status: статус
+not_looking: сейчас не ищу работу
+open_to_offers: открыт к предложениям
+available_from: "с {}"
+ssh_gives: Резюме как приложение в терминале.
+ssh_post_gives: Этот пост в терминале.
+ssh_blog_gives: Блог в терминале.
+reading_gives: Страница как справка в терминале.
+cv_gives: Резюме в PDF.
+blog: blog
+version: версия
+draft: черновик
+tags: теги
+copy_code: "копировать блок кода {}"
+copied_code: Код скопирован
+series: серия
+part_of: "{} из {}"
+reading: читаете
+next: дальше
+soon: скоро
+other_parts: "Другие части: {}"
+all_parts:
+  one: "все {} часть"
+  few: "все {} части"
+  many: "все {} частей"
+part: "часть {}"
+previous: раньше
+older: старше
+newer: новее
+first_part: "нет: это первая часть"
+last_part: "нет: это последняя часть"
+first_post: "нет: это первый пост"
+newest_post: "нет: это самый новый пост"
+other_posts: Другие посты
+discuss: обсуждение
+contents: содержание
+blog_title: Блог
+series_line: Посты блога по сериям, каждая серия в порядке чтения.
+tag_line: "Посты блога о {}: что я строю и чему учусь, пока строю."
+blog_line: Что я строю и чему учусь, пока строю.
+list_window: посты
+all_posts: все посты
+by: по
+years: годам
+outside_series: другие посты
+posts_count:
+  one: "{} пост"
+  few: "{} поста"
+  many: "{} постов"
+parts_out:
+  one: "вышла {} из {}"
+  few: "вышли {} из {}"
+  many: "вышло {} из {}"
+grouped_list: "{} по {}"
+tag_filter: "посты с тегом {}"
+filter_way_out: "{}, показать все посты"
+versions: версии
+current: текущая
+version_read: читаете
+newer_version: "новее: {}"
+blog_feed: "Блог: {}"
+series_feed: "{} · {}"
+language: язык
+locale: ru_RU
+series_grouping: сериям
+months: [янв., февр., мар., апр., мая, июн., июл., авг., сент., окт., нояб., дек.]
+manual_section: Команды пользователя
+manual_name: Имя
+manual_description: Описание
+manual_notes: Примечания
+manual_author: Автор
+outdated: старше оригинала
+live: вживую
+card_signature: подпись домена
+card_signature_failed: подпись не сходится
+card_no_signature: без подписи
+card_registry_listed: в реестре
+card_registry_unlisted: нет в реестре
+card_payee: Получатель
+card_confirm: Подтвердить
+card_decline: Отказать
+card_confirmed: Подтверждено
+card_declined: Отказано
+quote_whole: вся цитата
+based_in: "Живу в {}"
+introduction: "{}, {}."
+check_address: "Проверьте адрес или начните с {}."
+contact_title: напишите мне
+contact_page_title: Напишите мне
+contact_lead: "Напишите мне на {}."
+contact_form_lead: "Напишите мне здесь или на {}."
+contact_description: Напишите мне о работе или проекте через эту форму или по почте.
+form_privacy: Читаю только я. Письмо хранится год.
+form_busy: Отправляю…
+form_sent: "Отправлено. Отвечу на {}."
+form_too_many: "Не отправлено: слишком много писем разом. Напишите мне на {}."
+form_not_kept: "Не отправлено. Попробуйте ещё раз или напишите на {}."
+form_next: Дальше
+form_skip: Пропустить
+form_send: Отправить
+form_optional: по желанию
+form_skipped: пропущено
+form_close: Закрыть
+form_close_key: Esc делает то же
+form_back: "Назад на {}"
+form_mail_label: почта
+form_mail_question: Куда мне ответить?
+form_mail_hint: Только чтобы ответить вам.
+form_mail_typo: "Вы имели в виду {}? Нажмите «Далее» ещё раз, если почта верна."
+form_name_label: имя
+form_name_question: Как к вам обращаться?
+form_name_hint: Хватит имени.
+form_about_label: о чём
+form_about_question: О чём письмо?
+form_about_hint: Выберите ближайшее.
+form_salary_label: зарплата
+form_salary_question: Какую зарплату вы предлагаете?
+form_salary_hint: "Вилка за период: {}. Пропустите, если не уверены."
+form_message_label: письмо
+form_message_question: Что вы хотите сказать?
+form_message_hint: Хватит пары строк.
+form_currency_label: в
+form_salary_range: "{}–{}"
+form_salary_open: "{}+"
+form_salary_thousands: "{} тыс."
+form_mail_missing: Напишите почту, на которую я отвечу.
+form_mail_malformed: Почта выглядит неверно. Проверьте опечатки.
+form_mail_too_long: Почта слишком длинная. Укажите короче.
+form_name_malformed: Напишите имя в одну строку, без особых символов.
+form_name_too_long: Имя слишком длинное. Сократите его.
+form_about_not_a_choice: Выберите один из вариантов.
+form_salary_malformed: Выберите одну из вилок.
+form_salary_not_a_choice: Выберите одну из вилок.
+form_currency_missing: Выберите валюту зарплаты.
+form_currency_not_a_choice: Выберите одну из валют.
+form_message_missing: Напишите письмо.
+form_message_malformed: В письме есть символ, который я не могу показать. Уберите его.
+form_message_too_long: Письмо слишком длинное. Сократите его.

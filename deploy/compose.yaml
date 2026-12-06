@@ -145,7 +145,6 @@ services:
     configs:
       - source: keep-resolvers
         target: /etc/resolv.conf
-        mode: 0444
     logging:
       driver: journald
       options:
@@ -198,8 +197,6 @@ configs:
   # the resolvers the keep finds Telegram and IndexNow by: under gVisor, Docker's own resolver, 127.0.0.11, answers
   # nothing, as Docker forwards it by a NAT rule of the container's network that gVisor's network stack never sees.
   # The site, with no resolver it can reach, looks no name up at all. Two public resolvers of two companies, so one
-  # down leaves the other.
+  # down leaves the other. A file beside this one, as Docker writes no config of `content` into a read-only container.
   keep-resolvers:
-    content: |
-      nameserver 9.9.9.9
-      nameserver 1.1.1.1
+    file: ./keep-resolv.conf

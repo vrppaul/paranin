@@ -9,7 +9,8 @@ agents:
   # Search engines' crawlers
   # https://developers.google.com/static/crawling/ipranges/common-crawlers.json
   - {token: Googlebot, name: Googlebot, kind: crawler.search, addresses: google-common-crawlers.json}
-  - {token: GoogleOther, name: GoogleOther, kind: crawler.search, addresses: google-common-crawlers.json}
+  # Google's crawler of its teams' research, which feeds no search, nearest of the kinds to one that gathers for models
+  - {token: GoogleOther, name: GoogleOther, kind: crawler.ai, addresses: google-common-crawlers.json}
   # https://www.bing.com/toolbox/bingbot.json
   - {token: bingbot, name: Bingbot, kind: crawler.search, addresses: bingbot.json}
   # https://search.developer.apple.com/applebot.json

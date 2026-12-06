@@ -1534,7 +1534,7 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   address go. The table names crawlers as data and chooses no format
   (owner, 2026-12-06); a terminal's HTTP client is told by the one list
   the web chooses the manual by (`internal/clients`). No text a client
-  sends is kept: not a letter's words, nor the name an SSH session
+  types is kept: not a letter's words, nor the name an SSH session
   connects by, nor an unlisted agent's name, nor the path of an address
   the site does not serve, nor a referrer's host given as an address,
   nor a campaign's value of any form but a word of small letters,

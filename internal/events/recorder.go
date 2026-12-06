@@ -53,13 +53,16 @@ type Recorder struct {
 	logger  *slog.Logger
 	emitted atomic.Int64
 	dropped atomic.Int64
+	// inHand is how many events the writer is handing the sink now, which a stop whose grace runs out counts as
+	// dropped, so the writer, once its sink returns, counts them no more
+	inHand atomic.Int64
 }
 
 // NewRecorder is a recorder that hands its events to a sink and logs its counts to a logger.
 func NewRecorder(sink Sink, logger *slog.Logger) *Recorder {
 	return &Recorder{
 		pending: make(chan Event, pendingCapacity), batches: make(chan []Event), sink: sink, logger: logger,
-		emitted: atomic.Int64{}, dropped: atomic.Int64{},
+		emitted: atomic.Int64{}, dropped: atomic.Int64{}, inHand: atomic.Int64{},
 	}
 }
 
@@ -133,8 +136,8 @@ func (recorder *Recorder) write(written chan<- struct{}) {
 }
 
 // drain hands the writer the batch begun and every event still waiting, and waits for it to write them, until the
-// grace runs out, counting those it could not hand as dropped; then it logs the counts. The writer ends once it has
-// written what it was handed, however long its sink takes.
+// grace runs out, counting as dropped those it could not hand and those the writer still holds; then it logs the
+// counts. The writer ends once it has written what it was handed, however long its sink takes.
 func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
 	grace := time.NewTimer(StopGrace)
 	defer grace.Stop()
@@ -146,7 +149,7 @@ func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
 		case recorder.batches <- next:
 			waiting = waiting[len(next):]
 		case <-grace.C:
-			recorder.dropped.Add(int64(len(waiting)))
+			recorder.dropped.Add(int64(len(waiting)) + recorder.inHand.Swap(0))
 			close(recorder.batches)
 			return
 		}
@@ -155,6 +158,7 @@ func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
 	select {
 	case <-written:
 	case <-grace.C:
+		recorder.dropped.Add(recorder.inHand.Swap(0))
 	}
 }
 
@@ -171,17 +175,20 @@ func (recorder *Recorder) withWaiting(batch []Event) []Event {
 }
 
 // written hands a batch to the sink, each event named first, and counts it as emitted or, where the sink refuses it,
-// dropped.
+// dropped; a batch a stop has counted as dropped already, its grace run out while the sink held it, it counts no more.
 func (recorder *Recorder) written(batch []Event) {
 	for place := range batch {
 		batch[place].id = rand.Text()
 	}
-	if err := recorder.sink.Write(batch); err != nil {
+	recorder.inHand.Store(int64(len(batch)))
+	err := recorder.sink.Write(batch)
+	held := recorder.inHand.Swap(0)
+	if err != nil {
 		recorder.logger.Warn(sinkFaultLog, errorKey, err, eventCountKey, len(batch))
-		recorder.dropped.Add(int64(len(batch)))
+		recorder.dropped.Add(held)
 		return
 	}
-	recorder.emitted.Add(int64(len(batch)))
+	recorder.emitted.Add(held)
 }
 
 // beat logs how many events the sink took and how many were dropped since it last logged, and counts again from none.

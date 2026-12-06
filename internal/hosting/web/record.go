@@ -136,8 +136,6 @@ func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status
 }
 
 // pageDetailOf is what a request answered with a page did: read it, or, asking for its head alone, read nothing of it.
-//
-//nolint:ireturn // the detail of a page's event is one kind or another, by the request's method
 func pageDetailOf(request *http.Request, status int, prefetch bool) events.Detail {
 	if request.Method == http.MethodHead {
 		return events.Request{Status: status, Answer: events.AnswerHead, Prefetch: prefetch}
@@ -193,8 +191,13 @@ func (drawn *drawing) referrerOf(request *http.Request) events.Referrer {
 // isHostName is whether a host, in small letters, is a name and no address: small letters, digits, dots and dashes,
 // within the length a name has, that no address reads as.
 func isHostName(host string) bool {
-	_, err := netip.ParseAddr(host)
-	return err != nil && len(host) <= longestHostName && isWrittenOf(host, hostMarks)
+	return !isAddress(host) && len(host) <= longestHostName && isWrittenOf(host, hostMarks)
+}
+
+// isAddress is whether a text reads as an address, which is a person's as often as a site's.
+func isAddress(text string) bool {
+	_, err := netip.ParseAddr(text)
+	return err == nil
 }
 
 // campaignOf is the campaign an address names, by its utm_ parameters, each kept where it has a campaign's form.
@@ -207,9 +210,9 @@ func campaignOf(address *url.URL) events.Campaign {
 }
 
 // campaignValue is a value of a campaign where it has a campaign's form, small letters, digits and a few marks, and
-// none otherwise: a value of any other form, a mail or a sentence, is the asker's own text.
+// none otherwise: a value of any other form, a mail, a sentence or an address, is the asker's own text.
 func campaignValue(value string) string {
-	if len(value) > longestCampaignValue || !isWrittenOf(value, campaignMarks) {
+	if len(value) > longestCampaignValue || !isWrittenOf(value, campaignMarks) || isAddress(value) {
 		return ""
 	}
 	return value

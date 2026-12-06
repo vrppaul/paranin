@@ -271,7 +271,8 @@ func runUntilStopped(ctx context.Context, recorder *Recorder, returned chan<- st
 	recorder.Run(ctx)
 }
 
-// A sink that never returns stops neither the count of what is dropped nor the stop, which comes within StopGrace.
+// A sink that never returns stops neither the count of what is dropped nor the stop, which comes within StopGrace
+// and counts every event it could not see written as dropped, those the stuck sink holds among them.
 func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		released := make(chan struct{})
@@ -296,6 +297,13 @@ func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 		case <-returned:
 		default:
 			test.Errorf("the recorder had not returned %s after its stop, with the sink stuck", StopGrace)
+		}
+		dropped := int64(0)
+		for _, counted := range log.counts() {
+			dropped += counted.dropped
+		}
+		if dropped != pendingCapacity*2 {
+			test.Errorf("the heartbeats count %d dropped of the %d recorded, none written; want every one", dropped, pendingCapacity*2)
 		}
 	})
 }

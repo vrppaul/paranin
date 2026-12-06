@@ -115,6 +115,8 @@ linters:
         - ^github\.com/vrppaul/paranin/internal/face/html\.FormState$
         # the inbox's Receive, what came of a letter
         - ^github\.com/vrppaul/paranin/internal/letter\.Outcome$
+        # the web host's pageDetailOf, what a request answered with a page did
+        - ^github\.com/vrppaul/paranin/internal/events\.Detail$
         # the inbox's decode, what a line of the letters' journal records
         - ^github\.com/vrppaul/paranin/internal/inbox\.journalRecord$
         # the cards' FactsOf and postFacts

@@ -211,6 +211,7 @@ func TestWhereAReaderCameFromIsRecorded(test *testing.T) {
 		{name: "a page of this site", path: "/", referer: "http://example.com/blog", referrer: events.Referrer{Host: "", Page: "/blog"}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
 		{name: "a campaign", path: "/?utm_source=newsletter&utm_medium=mail&utm_campaign=winter", referer: "", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "newsletter", Medium: "mail", Name: "winter"}},
 		{name: "a host by its address", path: "/", referer: "http://" + readerAddress + "/notes", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
+		{name: "a campaign named by an address", path: "/?utm_source=newsletter&utm_campaign=" + readerAddress, referer: "", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "newsletter", Medium: "", Name: ""}},
 		{name: "a campaign of no campaign's form", path: "/?utm_source=mail%40me.org&utm_medium=Two+Words", referer: "", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
 	}
 	for _, testCase := range cases {

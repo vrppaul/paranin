@@ -281,6 +281,46 @@ func TestABrowserByPlainHTTPIsSentToHTTPS(test *testing.T) {
 	}
 }
 
+// A browser is told to come by https alone for a year on the answers that came in by https, as the proxy the server
+// trusts says, a page, a refusal and a terminal's client among them; never on one that came by plain http, which a
+// browser ignores, nor on one of a server that trusts no proxy and so knows nothing of the scheme.
+func TestAnswersByHTTPSTellBrowsersToComeByHTTPSAlone(test *testing.T) {
+	trusting, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: true, Logger: slog.New(slog.DiscardHandler),
+		Recorder: newKeptEvents(), Visitors: testVisitors(test),
+	})
+	trustingNone := fixtureServer(test, fixtures.ContentFolder(test), false)
+	cases := []struct {
+		name      string
+		server    http.Handler
+		scheme    string
+		path      string
+		userAgent string
+		want      string
+	}{
+		{name: "a page by https", server: trusting, scheme: "https", path: "/", userAgent: "", want: "max-age=31536000"},
+		{name: "no page by https", server: trusting, scheme: "https", path: "/nothing", userAgent: "", want: "max-age=31536000"},
+		{name: "the manual by https", server: trusting, scheme: "https", path: "/", userAgent: curlAgent, want: "max-age=31536000"},
+		{name: "the manual by plain http", server: trusting, scheme: "http", path: "/", userAgent: curlAgent, want: ""},
+		{name: "a browser by plain http", server: trusting, scheme: "http", path: "/", userAgent: "", want: ""},
+		{name: "https said, no proxy trusted", server: trustingNone, scheme: "https", path: "/", userAgent: "", want: ""},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			request := httptest.NewRequest(http.MethodGet, testCase.path, nil)
+			request.Header.Set("Accept", browserAccept)
+			request.Header.Set("User-Agent", testCase.userAgent)
+			request.Header.Set("X-Forwarded-Proto", testCase.scheme)
+			response := httptest.NewRecorder()
+			testCase.server.ServeHTTP(response, request)
+			if got := response.Header().Get("Strict-Transport-Security"); got != testCase.want {
+				test.Errorf("GET %s by %s, User-Agent %q: Strict-Transport-Security %q; want %q", testCase.path, testCase.scheme,
+					testCase.userAgent, got, testCase.want)
+			}
+		})
+	}
+}
+
 // Each format of a page names the address the page is known by, whole, so a search engine counts its markdown and
 // its manual as that page; the index, which is no page a person reads, names none, nor a filtered list, a part of the
 // list and no copy of it, nor an unlisted post, which no search engine indexes.

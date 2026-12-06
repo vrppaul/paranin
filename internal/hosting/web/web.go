@@ -153,7 +153,15 @@ const (
 const (
 	forwardedProtoHeader = "X-Forwarded-Proto"
 	plainScheme          = "http"
-	secureAddressOpening = "https://"
+	secureScheme         = "https"
+	secureAddressOpening = secureScheme + "://"
+)
+
+// What an answer that came in by https tells a browser: to come by https alone for a year, counted again from each such
+// answer. It names no subdomain and asks for no preload list, since the site vouches for its own host alone
+const (
+	transportSecurity      = "Strict-Transport-Security"
+	secureTransportForYear = "max-age=31536000"
 )
 
 // byFormat is a value for each format a reader may choose a page in at its own address.
@@ -432,12 +440,21 @@ func New(store *release.Store, settings Settings) *Server {
 }
 
 // ServeHTTP serves a request: a page or a file read, or a refusal. Every answer passes here, a refusal net/http
-// writes itself among them, so here it is told what a browser may do with it.
+// writes itself among them, so here it is told what a browser may do with it, and by https where it came so.
 func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	header := writer.Header()
 	header.Set(typeOptions, noSniffing)
 	header.Set(securityPolicy, ownSiteAlone)
+	if server.cameByHTTPS(request) {
+		header.Set(transportSecurity, secureTransportForYear)
+	}
 	server.handler.ServeHTTP(writer, request)
+}
+
+// cameByHTTPS is whether a request came in by https, as the proxy the server trusts says; a request of a server that
+// trusts no proxy says nothing of its scheme that holds, and a browser ignores the header over plain http.
+func (server *Server) cameByHTTPS(request *http.Request) bool {
+	return server.trustProxy && request.Header.Get(forwardedProtoHeader) == secureScheme
 }
 
 // servePage answers a request for a path a reader reads by the drawing served now, and records what it was answered

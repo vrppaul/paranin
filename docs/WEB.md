@@ -211,6 +211,11 @@ A page shows it with `<img>`, where a browser runs nothing in a drawing either:
 Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox
 ```
 
+An answer that came in by https, as the proxy the server trusts says, also carries
+`Strict-Transport-Security: max-age=31536000`: a browser comes to the site by https alone for a year. It names no
+subdomain and asks for no preload list. An answer by plain http, which a terminal's client reads the manual by, or of a
+server that trusts no proxy, never carries it.
+
 How the page's build keeps to it is `.claude/rules/page.md`. The page's face, JetBrains Mono, is a built file of the
 site like any other, from `design/fonts` (`design/tokens.yaml`, `face`), so every reader sees the copy the cells are
 counted in; a mono face of the reader's own shows the text until it has come. An article's words are set in iA

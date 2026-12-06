@@ -237,7 +237,7 @@ port 22 is opened.
   the letters on a host folder of a noexec filesystem; the bot's token a
   compose secret.
 - No cache stands in front of the site, so `Vary: Accept` holds and no
-  browser gets the manual cached for `curl`. HSTS on the https answers.
+  browser gets the manual cached for `curl`. The site sends HSTS on the answers that came in by https.
 - The log goes to standard output and error, and the host's journald keeps
   and rotates it.
 

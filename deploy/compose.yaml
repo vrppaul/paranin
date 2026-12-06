@@ -197,6 +197,7 @@ configs:
   # the resolvers the keep finds Telegram and IndexNow by: under gVisor, Docker's own resolver, 127.0.0.11, answers
   # nothing, as Docker forwards it by a NAT rule of the container's network that gVisor's network stack never sees.
   # The site, with no resolver it can reach, looks no name up at all. Two public resolvers of two companies, so one
-  # down leaves the other. A file beside this one, as Docker writes no config of `content` into a read-only container.
+  # down leaves the other. A file of the host's, as the token's is: Docker writes no config of `content` into a
+  # read-only container, and Coolify runs compose where a file of the repository is no path of the host's.
   keep-resolvers:
-    file: ./keep-resolv.conf
+    file: /srv/paranin/resolv.conf

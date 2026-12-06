@@ -24,3 +24,8 @@ volumes:
 secrets:
   telegram_token:
     file: ${PARANIN_LOCAL_TOKEN_FILE:?}
+
+configs:
+  # the host's resolvers, as the repository writes them
+  keep-resolvers:
+    file: ./keep-resolv.conf

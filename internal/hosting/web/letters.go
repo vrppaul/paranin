@@ -14,6 +14,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/clients"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/face/html/clientdata"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -154,7 +155,8 @@ var errNoForm = errors.New("a letter's body is no form")
 
 // posted is a letter posted and what came of it: one filling the trap answered as sent, as its fields read, and kept
 // nowhere; one whose body ran past the bound refused, as it holds a message too long whatever the rest of it says; any
-// other handed to the inbox against the offer of the release served, and as the inbox answers.
+// other handed to the inbox against the offer of the release served, and as the inbox answers, recorded where the
+// inbox took it.
 func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
 	fields := fieldsOf(form.fields)
 	switch {
@@ -166,6 +168,9 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 		return postedLetter{fields: fields, outcome: letter.Refused{First: letter.MessageTooLong, Others: letter.Problems{}}}
 	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
+	if _, isSent := outcome.(letter.Sent); isSent {
+		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.LetterSent{}))
+	}
 	return postedLetter{fields: fields, outcome: outcome}
 }
 
@@ -225,7 +230,7 @@ func jsonAnswer(outcome letter.Outcome) answer {
 	}
 	// strings and a slice of them, which JSON always encodes
 	body, _ := json.Marshal(answered)
-	return answer{contentType: jsonType, links: nil, robots: "", cacheControl: "", policy: "", body: body, validator: ""}
+	return answer{contentType: jsonType, links: nil, robots: "", cacheControl: "", policy: "", body: body, validator: "", counted: countedAs(countedNever)}
 }
 
 // wayBack is the page a letter sent leads back to: the page of the site its Referer names, but the contact page; where

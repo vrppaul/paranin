@@ -22,12 +22,15 @@ import (
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/hosting/reindex"
 	"github.com/vrppaul/paranin/internal/hosting/ssh"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/indexnow"
+	"github.com/vrppaul/paranin/internal/keepapi"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/visitors"
 )
 
 // What the program exits with
@@ -115,6 +118,13 @@ const (
 	variableFaultFormat = "%s: %w"
 	// how Telegram writes a bot's token: the bot's number, a colon, and its secret of letters, digits, _ and -
 	tokenForm = `^[0-9]+:[A-Za-z0-9_-]+$` //nolint:gosec // a pattern a token is held to, no token
+)
+
+// The folder of the IP data the record of readers names a visitor's place, network and agent by, DB-IP's databases and
+// the crawlers' published addresses, which the host fetches; a file missing leaves what it tells unsaid
+const (
+	ipDataVariable = "PARANIN_IP_DATA"
+	defaultIPData  = ".paranin/ipdata"
 )
 
 // The IndexNow key the site is known by, none where the environment sets none, and where IndexNow is told what
@@ -442,21 +452,20 @@ func serve(asked servingAsked) int {
 		logger.Error("the proxy's trust is refused", errorKey, err)
 		return failed
 	}
-	hostKey, err := hostKeyOf()
+	readers, err := visitors.New(fromEnvironment(ipDataVariable, defaultIPData), logger)
 	if err != nil {
-		logger.Error("the host key is refused", errorKey, err)
+		logger.Error("the visitors cannot be made", errorKey, err)
 		return failed
 	}
-	settings := ssh.Settings{
-		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
-		SessionCap: sessionCap, Letters: keep.letters,
-	}
-	sshServer, err := ssh.New(store, logger, settings)
+	recorder := events.NewRecorder(events.NewLines(os.Stdout), logger)
+	sshServer, err := sshServerOf(store, logger, keep.letters)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
 	}
-	webSettings := web.Settings{IndexNowKey: indexNowKey, Letters: keep.letters, TrustProxy: trustsProxy, Logger: logger}
+	webSettings := web.Settings{
+		IndexNowKey: indexNowKey, Letters: keep.letters, TrustProxy: trustsProxy, Logger: logger, Recorder: recorder, Visitors: readers,
+	}
 	webServer := newServer(web.New(store, webSettings), logger)
 	var notifier *reindex.Notifier
 	if indexNowKey != "" {
@@ -483,6 +492,11 @@ func serve(asked servingAsked) int {
 	}
 	signal.Notify(running.reloads, syscall.SIGHUP)
 	go store.Run(stopping, logger)
+	go readers.Run(stopping)
+	// the record stops after the servers, so what a session or a request did as they stop is written too
+	recording, stopRecording := context.WithCancel(context.WithoutCancel(stopping))
+	recorded := make(chan struct{})
+	go recordUntilStopped(recording, recorder, recorded)
 	keep.start(stopping)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
@@ -491,7 +505,30 @@ func serve(asked servingAsked) int {
 	}
 	logger.Info("serving", webKey, webAddress, sshKey, sshAddress, contentKey, folders.Content, buildKey, folders.Build, drawnKey, folders.Drawn,
 		draftsKey, asked.drafts, indexNowToldKey, indexNowKey != "", keep.logged)
-	return running.answer(stopping)
+	code := running.answer(stopping)
+	stopRecording()
+	<-recorded
+	return code
+}
+
+// sshServerOf is the SSH server of the site a store serves, by the host key the environment names, its sessions'
+// letters handed to the keep.
+func sshServerOf(store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker) (*ssh.Server, error) {
+	hostKey, err := hostKeyOf()
+	if err != nil {
+		return nil, fmt.Errorf("the host key is refused: %w", err)
+	}
+	settings := ssh.Settings{
+		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
+		SessionCap: sessionCap, Letters: letters,
+	}
+	return ssh.New(store, logger, settings) //nolint:wrapcheck // the server's fault names its host key already
+}
+
+// recordUntilStopped runs the record of readers until its context ends and it has written what waits, then says so.
+func recordUntilStopped(ctx context.Context, recorder *events.Recorder, recorded chan<- struct{}) {
+	defer close(recorded)
+	recorder.Run(ctx)
 }
 
 // inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,

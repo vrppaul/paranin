@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -14,12 +15,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	keephost "github.com/vrppaul/paranin/internal/hosting/keep"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/keepapi"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/visitors"
 )
 
 // A socket's path the environment names, and the name of the file the keep keeps letters in
@@ -62,7 +65,14 @@ func siteKeepingAt(test *testing.T) http.Handler {
 	if err != nil {
 		test.Fatalf("keepingOf() = %v, want no error", err)
 	}
-	site := web.New(store, web.Settings{IndexNowKey: "", Letters: keep.letters, TrustProxy: false, Logger: logger})
+	readers, err := visitors.New(test.TempDir(), logger)
+	if err != nil {
+		test.Fatalf("visitors.New() = %v, want no error", err)
+	}
+	site := web.New(store, web.Settings{
+		IndexNowKey: "", Letters: keep.letters, TrustProxy: false, Logger: logger,
+		Recorder: events.NewRecorder(events.NewLines(io.Discard), logger), Visitors: readers,
+	})
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}

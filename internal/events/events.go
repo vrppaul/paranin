@@ -33,16 +33,16 @@ const (
 	FaceSSH Face = "ssh"
 )
 
-// Format is what a reader was sent: a page in HTML, in markdown or as the manual, a session's TUI, or a file of
-// another kind, a feed, a picture or the CV among them.
+// Format is the format a page was read in: HTML, markdown or the manual on the web, the TUI over SSH; none for an
+// answer that is no page, which its path names.
 type Format string
 
 const (
+	FormatNone     Format = ""
 	FormatHTML     Format = "html"
 	FormatMarkdown Format = "markdown"
 	FormatManual   Format = "manual"
 	FormatTUI      Format = "tui"
-	FormatFile     Format = "file"
 )
 
 // Visitor is who a reader is, as far as the site counts readers without knowing any: a name for the day, which the

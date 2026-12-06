@@ -1,0 +1,230 @@
+package web
+
+import (
+	"net/http"
+	"net/netip"
+	"net/url"
+	"strings"
+	"unicode"
+
+	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/events"
+	"github.com/vrppaul/paranin/internal/routes"
+	"github.com/vrppaul/paranin/internal/visitors"
+)
+
+// Recorder takes what a reader did, never making them wait. The events package's recorder is one.
+type Recorder interface {
+	Record(event events.Event)
+}
+
+// Visitors names a reader by the address and the agent they arrive with, keeping neither. The visitors package's are
+// one.
+type Visitors interface {
+	Of(arrival visitors.Arrival) events.Visitor
+}
+
+// The headers a browser says by that its reader asks not to be counted, and what each says then: Global Privacy
+// Control's and Do Not Track's
+const (
+	privacyControlHeader = "Sec-GPC"
+	doNotTrackHeader     = "DNT"
+	notCounted           = "1"
+)
+
+// The header a browser says by that it fetches a page ahead of its reader, who may never see it, and the word it says
+// so by, as in "prefetch" and "prefetch;prerender"
+const (
+	purposeHeader  = "Sec-Purpose"
+	prefetchedWord = "prefetch"
+)
+
+// The parameters of an address that name the campaign a link belongs to
+const (
+	campaignSourceParameter = "utm_source"
+	campaignMediumParameter = "utm_medium"
+	campaignNameParameter   = "utm_campaign"
+)
+
+// The most bytes of a value of a campaign kept, and the marks it may hold beside small letters and digits: a value of
+// any other form is the asker's own text, and dropped
+const (
+	longestCampaignValue = 64
+	campaignMarks        = "._-"
+)
+
+// The marks a host's name holds beside small letters and digits, and the most bytes it has (RFC 1035)
+const (
+	hostMarks       = ".-"
+	longestHostName = 253
+)
+
+// counted is what an answer counts as in the record of what readers do.
+type counted int
+
+const (
+	// countedNever is a file a page loads, its stylesheet, script, font, icon or picture, which says nothing its page
+	// did not
+	countedNever counted = iota
+	// countedFile is a file the site serves at its own path: a feed, a card, the CV, robots.txt or the sitemap
+	countedFile
+	// countedMoved is a move to another address, countedMissing the page of no page: neither keeps the path asked for,
+	// the asker's own text
+	countedMoved
+	countedMissing
+	// countedPage is a page read
+	countedPage
+)
+
+// counting is what an answer counts as: for a page, the address it is known by, its language and the format sent.
+type counting struct {
+	kind     counted
+	page     string
+	language string
+	format   events.Format
+}
+
+// countedAs is the counting of an answer that is no page.
+func countedAs(kind counted) counting {
+	return counting{kind: kind, page: "", language: "", format: events.FormatNone}
+}
+
+// readAs is an answer counted as a page read in a format, by the address the page is known by and its language.
+func (sent answer) readAs(page document.Page, language string, format events.Format) answer {
+	sent.counted = counting{kind: countedPage, page: routes.Path(page, routes.FormatChosen), language: language, format: format}
+	return sent
+}
+
+// countedAs is an answer counted as an answer of a kind that is no page.
+func (sent answer) countedAs(kind counted) answer {
+	sent.counted = countedAs(kind)
+	return sent
+}
+
+// statusWriter is a writer of an answer that keeps the status it wrote, which the record reads once it is written: a
+// conditional request a page answers 304, a range 206.
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (writer *statusWriter) WriteHeader(status int) {
+	writer.status = status
+	writer.ResponseWriter.WriteHeader(status)
+}
+
+// Unwrap is the writer it wraps, which net/http's ResponseController reaches through it.
+func (writer *statusWriter) Unwrap() http.ResponseWriter {
+	return writer.ResponseWriter
+}
+
+// recordAnswer records what a request was answered with, where it counts: a page read; a page asked for its head alone,
+// or a file the site serves, by its address and status; a move or the page of no page by its status alone.
+func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status int, answered counting) {
+	prefetch := strings.Contains(request.Header.Get(purposeHeader), prefetchedWord)
+	switch answered.kind {
+	case countedNever:
+	case countedFile:
+		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch}))
+	case countedMoved:
+		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch}))
+	case countedMissing:
+		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch}))
+	case countedPage:
+		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch)))
+	}
+}
+
+// pageDetailOf is what a request answered with a page did: read it, or, asking for its head alone, read nothing of it.
+//
+//nolint:ireturn // the detail of a page's event is one kind or another, by the request's method
+func pageDetailOf(request *http.Request, status int, prefetch bool) events.Detail {
+	if request.Method == http.MethodHead {
+		return events.Request{Status: status, Answer: events.AnswerHead, Prefetch: prefetch}
+	}
+	return events.PageView{Prefetch: prefetch}
+}
+
+// eventOf is an event of the web, in a format, on a page, in a language, of a detail, whose reader record names.
+func eventOf(format events.Format, page, language string, detail events.Detail) events.Event {
+	return events.Event{
+		Face: events.FaceWeb, Format: format, Page: page, Language: language, Detail: detail,
+		Visitor:  events.Visitor{ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked}},
+		Referrer: events.Referrer{Host: "", Page: ""}, Campaign: events.Campaign{Source: "", Medium: "", Name: ""},
+	}
+}
+
+// record records an event of a request, its reader, where they came from and the campaign they follow named, by the
+// drawing that answered it, unless the reader is the host's own check over loopback. The reader's address goes no
+// further than the visitor it names.
+func (server *Server) record(request *http.Request, drawn *drawing, event events.Event) {
+	client := server.clientOf(request)
+	if client.IsLoopback() {
+		return
+	}
+	event.Visitor = server.visitors.Of(visitors.Arrival{Address: client, Agent: request.UserAgent(), OptedOut: refusesCounting(request.Header)})
+	event.Referrer, event.Campaign = drawn.referrerOf(request), campaignOf(request.URL)
+	server.recorder.Record(event)
+}
+
+// refusesCounting is whether a reader's browser says they ask not to be counted.
+func refusesCounting(header http.Header) bool {
+	return header.Get(privacyControlHeader) == notCounted || header.Get(doNotTrackHeader) == notCounted
+}
+
+// referrerOf is where a request came from, as its Referer names it: another site by its host's name alone; on this
+// site, the page it names, by the path a reader reaches it at; nothing where it names a page not served, a host by its
+// address, which is a person's as often as a site's, or nothing that reads.
+func (drawn *drawing) referrerOf(request *http.Request) events.Referrer {
+	var nowhere events.Referrer
+	referred, err := url.Parse(request.Header.Get(refererHeader))
+	if err != nil || referred.Host == "" {
+		return nowhere
+	}
+	if host := strings.ToLower(referred.Hostname()); referred.Host != request.Host && isHostName(host) {
+		return events.Referrer{Host: host, Page: ""}
+	}
+	if _, isServed := drawn.pages[referred.Path]; isServed && referred.Host == request.Host {
+		return events.Referrer{Host: "", Page: referred.Path}
+	}
+	return nowhere
+}
+
+// isHostName is whether a host, in small letters, is a name and no address: small letters, digits, dots and dashes,
+// within the length a name has, that no address reads as.
+func isHostName(host string) bool {
+	_, err := netip.ParseAddr(host)
+	return err != nil && len(host) <= longestHostName && isWrittenOf(host, hostMarks)
+}
+
+// campaignOf is the campaign an address names, by its utm_ parameters, each kept where it has a campaign's form.
+func campaignOf(address *url.URL) events.Campaign {
+	query := address.Query()
+	return events.Campaign{
+		Source: campaignValue(query.Get(campaignSourceParameter)), Medium: campaignValue(query.Get(campaignMediumParameter)),
+		Name: campaignValue(query.Get(campaignNameParameter)),
+	}
+}
+
+// campaignValue is a value of a campaign where it has a campaign's form, small letters, digits and a few marks, and
+// none otherwise: a value of any other form, a mail or a sentence, is the asker's own text.
+func campaignValue(value string) string {
+	if len(value) > longestCampaignValue || !isWrittenOf(value, campaignMarks) {
+		return ""
+	}
+	return value
+}
+
+// isWrittenOf is whether a text holds something, and nothing but small ASCII letters, digits and the marks given.
+func isWrittenOf(text, marks string) bool {
+	if text == "" {
+		return false
+	}
+	for _, character := range text {
+		isSmallOrDigit := character <= unicode.MaxASCII && (unicode.IsLower(character) || unicode.IsDigit(character))
+		if !isSmallOrDigit && !strings.ContainsRune(marks, character) {
+			return false
+		}
+	}
+	return true
+}

@@ -1,0 +1,285 @@
+package web
+
+import (
+	"bytes"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/vrppaul/paranin/internal/events"
+	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/letter"
+	"github.com/vrppaul/paranin/internal/visitors"
+)
+
+// The address a test's reader connects from, the host's own over loopback, and a browser's User-Agent
+const (
+	readerAddress   = "198.51.100.23"
+	readerRemote    = readerAddress + ":40123"
+	loopbackRemote  = "127.0.0.1:40123"
+	browserAgent    = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
+	browserAcceptOf = "text/html"
+)
+
+// keptEvents keeps every event a server records, in order.
+type keptEvents struct {
+	mutex sync.Mutex
+	kept  []events.Event
+}
+
+// newKeptEvents keeps no event yet.
+func newKeptEvents() *keptEvents {
+	return &keptEvents{mutex: sync.Mutex{}, kept: nil}
+}
+
+func (recorded *keptEvents) Record(event events.Event) {
+	recorded.mutex.Lock()
+	defer recorded.mutex.Unlock()
+	recorded.kept = append(recorded.kept, event)
+}
+
+// all are the events kept so far.
+func (recorded *keptEvents) all() []events.Event {
+	recorded.mutex.Lock()
+	defer recorded.mutex.Unlock()
+	return append([]events.Event(nil), recorded.kept...)
+}
+
+// testVisitors are the visitors of an empty folder, of no IP data, logging nowhere.
+func testVisitors(test *testing.T) *visitors.Visitors {
+	test.Helper()
+	made, err := visitors.New(test.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		test.Fatalf("make the visitors: %v", err)
+	}
+	return made
+}
+
+// recordingServer is a server of the fixture content handing its letters to an inbox, whose events a test reads.
+func recordingServer(test *testing.T, letters *fakeInbox) (*Server, *keptEvents) {
+	recorded := newKeptEvents()
+	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: letters, TrustProxy: false, Logger: slog.New(slog.DiscardHandler), Recorder: recorded,
+		Visitors: testVisitors(test),
+	})
+	return server, recorded
+}
+
+// readerRequest is a request a test's reader sends: a GET of a path, with headers, from a remote address.
+type readerRequest struct {
+	path    string
+	headers map[string]string
+	remote  string
+}
+
+// read is the server's answer to a reader's request.
+func read(server http.Handler, asked readerRequest) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodGet, asked.path, nil)
+	request.RemoteAddr = asked.remote
+	for name, value := range asked.headers {
+		request.Header.Set(name, value)
+	}
+	response := httptest.NewRecorder()
+	server.ServeHTTP(response, request)
+	return response
+}
+
+// recorded is an event as a test reads it: the page, the format and the detail.
+type recorded struct {
+	page   string
+	format events.Format
+	detail events.Detail
+}
+
+// recordedOf are events as a test reads them.
+func recordedOf(kept []events.Event) []recorded {
+	read := []recorded{}
+	for _, event := range kept {
+		read = append(read, recorded{page: event.Page, format: event.Format, detail: event.Detail})
+	}
+	return read
+}
+
+// What a reader reads is recorded where it counts: a page read by the address it is known by, in the format sent; a
+// feed or a card by its path and status; a move or an address of no page by its status alone; a file a page loads,
+// never.
+func TestWhatAReaderReadsIsRecorded(test *testing.T) {
+	notPrefetched := events.PageView{Prefetch: false}
+	servedFile := events.Request{Status: http.StatusOK, Answer: events.AnswerFile, Prefetch: false}
+	cases := []struct {
+		name    string
+		path    string
+		headers map[string]string
+		want    []recorded
+	}{
+		{name: "a page in a browser", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf}, want: []recorded{{page: "/", format: events.FormatHTML, detail: notPrefetched}}},
+		{name: "a page asked in markdown", path: "/blog", headers: map[string]string{acceptHeader: "text/markdown"}, want: []recorded{{page: "/blog", format: events.FormatMarkdown, detail: notPrefetched}}},
+		{name: "a page read by curl", path: "/blog", headers: map[string]string{userAgentHeader: curlAgent}, want: []recorded{{page: "/blog", format: events.FormatManual, detail: notPrefetched}}},
+		{name: "a page's markdown at its own path", path: "/index.md", headers: nil, want: []recorded{{page: "/", format: events.FormatMarkdown, detail: notPrefetched}}},
+		{name: "the blog's feed", path: "/blog.atom", headers: nil, want: []recorded{{page: "/blog.atom", format: events.FormatNone, detail: servedFile}}},
+		{name: "a card", path: cardPath, headers: nil, want: []recorded{{page: cardPath, format: events.FormatNone, detail: servedFile}}},
+		{name: "an address of no page", path: "/wp-login.php", headers: nil, want: []recorded{{page: "", format: events.FormatNone, detail: events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false}}}},
+		{name: "a path a slash ends", path: "/blog/", headers: nil, want: []recorded{{page: "", format: events.FormatNone, detail: events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false}}}},
+		{name: "the page's stylesheet", path: stylesheetPath, headers: nil, want: []recorded{}},
+		{name: "a post's picture", path: picturePath, headers: nil, want: []recorded{}},
+		{name: "a page fetched ahead", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf, purposeHeader: "prefetch;prerender"}, want: []recorded{{page: "/", format: events.FormatHTML, detail: events.PageView{Prefetch: true}}}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			read(server, readerRequest{path: testCase.path, headers: testCase.headers, remote: readerRemote})
+			if got := recordedOf(kept.all()); !slices.Equal(got, testCase.want) {
+				test.Errorf("GET %s recorded %+v; want %+v", testCase.path, got, testCase.want)
+			}
+		})
+	}
+}
+
+// A page asked again and not changed is recorded by the status written, 304.
+func TestAPageAskedAgainIsRecordedByTheStatusWritten(test *testing.T) {
+	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+	validator := read(server, readerRequest{path: "/blog.atom", headers: nil, remote: readerRemote}).Header().Get(validatorHeader)
+	read(server, readerRequest{path: "/blog.atom", headers: map[string]string{"If-None-Match": validator}, remote: readerRemote})
+	got := kept.all()
+	want := events.Request{Status: http.StatusNotModified, Answer: events.AnswerFile, Prefetch: false}
+	if len(got) != 2 || got[1].Detail != want {
+		test.Errorf("a feed asked again recorded %+v; want its second as %+v", recordedOf(got), want)
+	}
+}
+
+// A page asked for its head alone is read by nobody: it is recorded as a request, never a page read.
+func TestAPagesHeadIsNoPageRead(test *testing.T) {
+	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+	request := httptest.NewRequest(http.MethodHead, "/", nil)
+	request.RemoteAddr = readerRemote
+	request.Header.Set(acceptHeader, browserAcceptOf)
+	server.ServeHTTP(httptest.NewRecorder(), request)
+	want := []recorded{{page: "/", format: events.FormatHTML, detail: events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false}}}
+	if got := recordedOf(kept.all()); !slices.Equal(got, want) {
+		test.Errorf("HEAD / recorded %+v; want %+v", got, want)
+	}
+}
+
+// The host's own check over loopback is not recorded.
+func TestTheHostsCheckOverLoopbackIsNotRecorded(test *testing.T) {
+	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+	read(server, readerRequest{path: "/", headers: nil, remote: loopbackRemote})
+	if got := kept.all(); len(got) != 0 {
+		test.Errorf("a check over loopback recorded %+v; want nothing", recordedOf(got))
+	}
+}
+
+// A reader whose browser asks not to be counted, by Global Privacy Control or Do Not Track, is recorded with no name
+// for the day; any other is named.
+func TestAReaderWhoRefusesCountingIsRecordedUnnamed(test *testing.T) {
+	cases := []struct {
+		name    string
+		headers map[string]string
+		named   bool
+	}{
+		{name: "Global Privacy Control", headers: map[string]string{privacyControlHeader: notCounted}, named: false},
+		{name: "Do Not Track", headers: map[string]string{doNotTrackHeader: notCounted}, named: false},
+		{name: "neither", headers: nil, named: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			read(server, readerRequest{path: "/", headers: testCase.headers, remote: readerRemote})
+			if got := kept.all(); len(got) != 1 || (got[0].Visitor.ID != "") != testCase.named {
+				test.Errorf("GET / with %v recorded %+v; want one event, named: %t", testCase.headers, got, testCase.named)
+			}
+		})
+	}
+}
+
+// Where a reader came from is recorded as another site's host alone, or as the page of this site it names; and the
+// campaign their link names, by its utm_ parameters.
+func TestWhereAReaderCameFromIsRecorded(test *testing.T) {
+	cases := []struct {
+		name     string
+		path     string
+		referer  string
+		referrer events.Referrer
+		campaign events.Campaign
+	}{
+		{name: "another site", path: "/", referer: "https://news.example.org/item?id=5", referrer: events.Referrer{Host: "news.example.org", Page: ""}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
+		{name: "a page of this site", path: "/", referer: "http://example.com/blog", referrer: events.Referrer{Host: "", Page: "/blog"}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
+		{name: "a campaign", path: "/?utm_source=newsletter&utm_medium=mail&utm_campaign=winter", referer: "", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "newsletter", Medium: "mail", Name: "winter"}},
+		{name: "a host by its address", path: "/", referer: "http://" + readerAddress + "/notes", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
+		{name: "a campaign of no campaign's form", path: "/?utm_source=mail%40me.org&utm_medium=Two+Words", referer: "", referrer: events.Referrer{Host: "", Page: ""}, campaign: events.Campaign{Source: "", Medium: "", Name: ""}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			read(server, readerRequest{path: testCase.path, headers: map[string]string{refererHeader: testCase.referer}, remote: readerRemote})
+			if got := kept.all(); len(got) != 1 || got[0].Referrer != testCase.referrer || got[0].Campaign != testCase.campaign {
+				test.Errorf("GET %s from %q recorded %+v; want one event from %+v, of %+v", testCase.path, testCase.referer, got, testCase.referrer, testCase.campaign)
+			}
+		})
+	}
+}
+
+// A letter the inbox takes is recorded as sent; one it refuses, or one that fills the trap, is not.
+func TestALetterTheInboxTakesIsRecorded(test *testing.T) {
+	trapped := goodFields()
+	trapped.Set(letter.TrapName, "https://spam.example")
+	cases := []struct {
+		name   string
+		fields url.Values
+		want   []recorded
+	}{
+		{name: "a letter taken", fields: goodFields(), want: []recorded{{page: contactPath, format: events.FormatNone, detail: events.LetterSent{}}}},
+		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, want: []recorded{}},
+		{name: "a letter in the trap", fields: trapped, want: []recorded{}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			post(server, letterRequest{fields: testCase.fields, contentType: "", accept: "", referer: "", forwarded: nil, fetchSite: ""})
+			if got := recordedOf(kept.all()); !slices.Equal(got, testCase.want) {
+				test.Errorf("a letter posted recorded %+v; want %+v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// Text a client sends that the record must never hold: an address in an agent's name, a probe's path, a mail in a
+// campaign
+const (
+	addressInAgent = "MyTool-" + readerAddress + "/1.0"
+	probedPath     = "/secret-probe-" + readerAddress
+	mailInCampaign = "mail@me.org"
+)
+
+// No line of the record holds the address a reader came from, nor any text they sent: a letter's words, an address
+// in their agent's name or their Referer, the path of a page not served, a mail as a campaign.
+func TestNoLineHoldsAnAddressOrTextAReaderSent(test *testing.T) {
+	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+	read(server, readerRequest{path: "/blog", headers: map[string]string{userAgentHeader: browserAgent}, remote: readerRemote})
+	read(server, readerRequest{path: probedPath, headers: map[string]string{userAgentHeader: addressInAgent}, remote: readerRemote})
+	read(server, readerRequest{
+		path: "/?utm_source=" + url.QueryEscape(mailInCampaign), headers: map[string]string{refererHeader: "http://" + readerAddress + "/"}, remote: readerRemote,
+	})
+	request := httptest.NewRequest(http.MethodPost, contactPath, strings.NewReader(goodFields().Encode()))
+	request.RemoteAddr = readerRemote
+	request.Header.Set(contentType, formType)
+	server.ServeHTTP(httptest.NewRecorder(), request)
+	var written bytes.Buffer
+	if err := events.NewLines(&written).Write(kept.all()); err != nil {
+		test.Fatalf("write the events: %v", err)
+	}
+	lines := written.String()
+	for _, secret := range []string{readerAddress, goodMail, goodMessage, "MyTool", "secret-probe", mailInCampaign} {
+		if strings.Contains(lines, secret) {
+			test.Errorf("the record holds %q:\n%s", secret, lines)
+		}
+	}
+	if strings.Count(lines, "\n") != 4 {
+		test.Errorf("the record holds %d lines; want 4, two pages, a request and a letter", strings.Count(lines, "\n"))
+	}
+}

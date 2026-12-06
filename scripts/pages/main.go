@@ -27,10 +27,12 @@ import (
 	"unicode"
 
 	"github.com/vrppaul/paranin/internal/atomicfile"
+	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/hosting/web"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/visitors"
 )
 
 // The exit codes.
@@ -142,7 +144,9 @@ func drawPages(folder string, paths []string) (err error) {
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Drawn: fixturesite.DrawnFolder}
 	store := release.NewStore(folders, false)
-	server := web.New(store, web.Settings{IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler)})
+	server := web.New(store, web.Settings{
+		IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler), Recorder: noReaders{}, Visitors: noReaders{},
+	})
 	if err := store.Open(); err != nil {
 		return nil, fmt.Errorf("open the release: %w", err)
 	}
@@ -155,6 +159,16 @@ type noLetters struct{}
 func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.Offer, _ netip.Addr) letter.Outcome {
 	written, _, _ := letter.Read(fields, offer)
 	return letter.Sent{Letter: written}
+}
+
+// noReaders records nothing and names no one: the pages drawn are no reader's.
+type noReaders struct{}
+
+func (noReaders) Record(events.Event) {}
+
+func (noReaders) Of(visitors.Arrival) events.Visitor {
+	var nobody events.Visitor
+	return nobody
 }
 
 // writePage writes the body of the answer for the path to the file, in the folder opened as a root.

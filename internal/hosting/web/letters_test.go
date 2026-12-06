@@ -77,6 +77,7 @@ func (fake *fakeInbox) Receive(_ context.Context, fields letter.Fields, offer le
 func letterServer(test *testing.T, letters *fakeInbox, trustProxy bool) *Server {
 	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
 		IndexNowKey: "", Letters: letters, TrustProxy: trustProxy, Logger: slog.New(slog.DiscardHandler),
+		Recorder: newKeptEvents(), Visitors: testVisitors(test),
 	})
 	return server
 }

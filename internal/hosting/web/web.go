@@ -28,7 +28,8 @@
 // what IndexNow is told of the site. A letter posted to the contact page, but one a browser says another site sent,
 // is read, no more of it than its bound, and handed to the inbox against the offer of the release served
 // (letters.go); it is answered with the contact page in the state it leaves, or as JSON where the page's script asks,
-// each outcome by its own status.
+// each outcome by its own status. What each reader reads is recorded where it counts (record.go): a page read, any
+// other answer by its status, a letter the inbox took; never a file a page loads, nor the host's own check.
 package web
 
 import (
@@ -47,8 +48,10 @@ import (
 	"time"
 
 	"github.com/vrppaul/paranin/internal/assets"
+	"github.com/vrppaul/paranin/internal/clients"
 	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/face/feed"
 	"github.com/vrppaul/paranin/internal/face/html"
 	"github.com/vrppaul/paranin/internal/face/text"
@@ -143,8 +146,6 @@ const (
 	// what separates a media type's family from its kind, and the range of any family or any kind
 	familyEnd = "/"
 	anyRange  = "*"
-	// what ends the name of the product a User-Agent opens with, before its version: curl/8.5.0
-	productEnd = "/"
 )
 
 // How the proxy in front says the scheme a request came in by, and the schemes: a browser that came in by plain http is
@@ -174,13 +175,6 @@ func negotiated() []negotiable[routes.Format] {
 		{format: routes.FormatManual, mediaType: routes.PlainType},
 		{format: routes.FormatChosen, mediaType: routes.PageType},
 	}
-}
-
-// terminalClients are the HTTP clients a terminal reads the site with, each by the product its User-Agent opens with,
-// which get the manual where their request names no format. Telling these few apart keeps a short list that rarely
-// changes, where telling crawlers apart would keep a long one that does (docs/SEO.md, Formats).
-func terminalClients() []string {
-	return []string{"curl", "Wget", "HTTPie", "xh"}
 }
 
 // naming is how closely a range of an Accept header names a media type. The closest range a header holds gives
@@ -224,6 +218,9 @@ type Server struct {
 	letters    LetterTaker
 	trustProxy bool
 	logger     *slog.Logger
+	// recorder records what each reader read, each named by visitors
+	recorder Recorder
+	visitors Visitors
 }
 
 // Settings are what a server is handed beside its store. A proxy in front of it is trusted to name each client only
@@ -233,6 +230,8 @@ type Settings struct {
 	Letters     LetterTaker
 	TrustProxy  bool
 	Logger      *slog.Logger
+	Recorder    Recorder
+	Visitors    Visitors
 }
 
 // drawing is every page of one snapshot, drawn, by the path it is served at, every file of its build and every picture
@@ -308,8 +307,9 @@ type missingFormat struct {
 // answer is a page or a file as it is sent: the header that says what it is; the values of the Link header, the
 // addresses it names beside itself, none where it is no page; what it tells a search engine, empty where it leaves it
 // free to index it; how long a cache keeps it; the policy a browser holds it to, empty where it is the site's own; what
-// it holds; and the validator its bytes are named by, which lets it answer a range of them and a conditional request,
-// as a feed reader asks again; empty for an answer drawn for one request, which is always sent whole.
+// it holds; the validator its bytes are named by, which lets it answer a range of them and a conditional request, as a
+// feed reader asks again, empty for an answer drawn for one request, which is always sent whole; and what it counts as
+// in the record of what readers do.
 type answer struct {
 	contentType  string
 	links        []string
@@ -318,45 +318,65 @@ type answer struct {
 	policy       string
 	body         []byte
 	validator    string
+	counted      counting
 }
 
 // drawnOnceAs is a page's text, drawn once a snapshot, as a media type: text of UTF-8, as every page is, which a cache
-// asks for again by the validator of its bytes and is answered 304 where they stand.
+// asks for again by the validator of its bytes and is answered 304 where they stand; counted as a file the site serves
+// until it is read as a page (readAs).
 func drawnOnceAs(mediaType, text string) answer {
 	body := []byte(text)
-	return answer{contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: body, validator: validatorOf(body)}
+	return answer{
+		contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: body, validator: validatorOf(body),
+		counted: countedAs(countedFile),
+	}
 }
 
 // drawnPerRequestAs is a page's text, drawn for one request alone, as a media type: with no validator, since no other
-// request is sent the same bytes.
+// request is sent the same bytes; counted as nothing until its caller says what it is.
 func drawnPerRequestAs(mediaType, text string) answer {
-	return answer{contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: []byte(text), validator: ""}
+	return answer{
+		contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: []byte(text), validator: "",
+		counted: countedAs(countedNever),
+	}
 }
 
 // builtAs is a file of the build as it is served, which a cache keeps for good: a changed file is built under
 // another name.
 func builtAs(file assets.File) answer {
-	return answer{contentType: file.ContentType, links: nil, robots: "", cacheControl: keptForGood, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+	return answer{
+		contentType: file.ContentType, links: nil, robots: "", cacheControl: keptForGood, policy: "", body: file.Body, validator: validatorOf(file.Body),
+		counted: countedAs(countedNever),
+	}
 }
 
 // picturedAs is a picture of the site as it is served, which a cache asks for again: its path keeps its name when a
 // new build of the server draws it anew.
 func picturedAs(icon html.Icon) answer {
-	return answer{contentType: icon.MediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: icon.Body, validator: validatorOf(icon.Body)}
+	return answer{
+		contentType: icon.MediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: icon.Body, validator: validatorOf(icon.Body),
+		counted: countedAs(countedNever),
+	}
 }
 
 // besideAPage is a file served beside a page, a post's picture or a project's clip, of a type, as it is served: which a
 // cache asks for again, since a reload may change it under the same name, and which a browser opening it by itself runs
 // nothing in.
 func besideAPage(mediaType string, body []byte) answer {
-	return answer{contentType: mediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: pictureAlone, body: body, validator: validatorOf(body)}
+	return answer{
+		contentType: mediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: pictureAlone, body: body, validator: validatorOf(body),
+		counted: countedAs(countedNever),
+	}
 }
 
 // printedAs is the CV as it is served: a PDF a cache asks for again, since its address stays as it changes, naming the
 // résumé as the page it is known by (docs/SEO.md), so a search engine counts no second résumé.
 func printedAs(file assets.File, site routes.Site) answer {
 	known := linkTo(site.Address(document.PageOf(document.PageResume), routes.FormatChosen), canonicalRelation)
-	return answer{contentType: file.ContentType, links: []string{known}, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+	return answer{
+		contentType: file.ContentType, links: []string{known}, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body,
+		validator: validatorOf(file.Body), counted: countedAs(countedFile),
+	}
 }
 
 // linkTo is a value of the Link header naming an address by its relation to the answer (RFC 8288).
@@ -402,7 +422,8 @@ func New(store *release.Store, settings Settings) *Server {
 	mux := http.NewServeMux()
 	server := &Server{
 		drawn: release.Register(store, draw), siteFiles: siteFilesOf(html.Icons(), settings.IndexNowKey), handler: mux,
-		letters: settings.Letters, trustProxy: settings.TrustProxy, logger: settings.Logger,
+		letters: settings.Letters, trustProxy: settings.TrustProxy, logger: settings.Logger, recorder: settings.Recorder,
+		visitors: settings.Visitors,
 	}
 	mux.HandleFunc(pagePattern, server.servePage)
 	letterPattern := http.MethodPost + patternSpace + routes.Path(document.PageOf(document.PageContact), routes.FormatChosen)
@@ -419,27 +440,38 @@ func (server *Server) ServeHTTP(writer http.ResponseWriter, request *http.Reques
 	server.handler.ServeHTTP(writer, request)
 }
 
+// servePage answers a request for a path a reader reads by the drawing served now, and records what it was answered
+// with, by the status written.
 func (server *Server) servePage(writer http.ResponseWriter, request *http.Request) {
+	watched := &statusWriter{ResponseWriter: writer, status: http.StatusOK}
+	drawn := server.drawn.Current()
+	answered := server.answerPage(watched, request, drawn)
+	server.recordAnswer(request, drawn, watched.status, answered)
+}
+
+// answerPage answers a request for a path a reader reads: a file of the site's own, a move to https or to where the
+// path sends its reader, or what the drawing serves at the path; and is what the answer counts as.
+func (server *Server) answerPage(writer http.ResponseWriter, request *http.Request, drawn *drawing) counting {
 	path := request.URL.Path
 	if file, isSiteFile := server.siteFiles[path]; isSiteFile {
 		send(writer, request, http.StatusOK, file)
-		return
+		return file.counted
 	}
-	drawn := server.drawn.Current()
 	if server.readsThePageByPlainHTTP(request) {
 		// the answer hangs on what the request chooses, as the page's own does
 		writer.Header().Set(varyHeader, chosenBy)
 		secure := secureAddressOpening + drawn.site.Host() + request.URL.RequestURI()
 		http.Redirect(writer, request, secure, http.StatusMovedPermanently) //nolint:gosec // the site's own host, which no request names
-		return
+		return countedAs(countedMoved)
 	}
 	if moved, isMoved := server.movedFrom(drawn, request.URL); isMoved {
 		writer.Header().Set(cacheControl, askEveryTime)
 		http.Redirect(writer, request, moved.location, moved.status)
-		return
+		return countedAs(countedMoved)
 	}
 	status, sent := drawn.served.answerTo(writer.Header(), request, drawn.filtered.Requested(path, request.URL.Query()), drawn.notFoundAt(path))
 	send(writer, request, status, sent)
+	return sent.counted
 }
 
 // readsThePageByPlainHTTP is whether a request chooses the page, as a browser does, and came in by plain http, as the
@@ -494,7 +526,7 @@ func (served answers) answerTo(header http.Header, request *http.Request, path s
 		return http.StatusOK, offered[format]()
 	}
 	missing := notFound[format]
-	return missingStatus, drawnPerRequestAs(missing.mediaType, missing.draw(request.URL.Path))
+	return missingStatus, drawnPerRequestAs(missing.mediaType, missing.draw(request.URL.Path)).countedAs(countedMissing)
 }
 
 // laterPage is a page in each format a reader may choose, its manual, its markdown and its HTML, each drawn the first
@@ -516,9 +548,7 @@ func laterPageOf(shown document.Document, writer textWriter, browse func() strin
 		page:     page,
 		manual:   sync.OnceValue(func() answer { return writer.manualOf(shown) }),
 		markdown: sync.OnceValue(func() answer { return writer.markdownOf(shown) }),
-		browsed: sync.OnceValue(func() answer {
-			return drawnOnceAs(routes.PageType, browse()).knownAs(shown.Head, writer.writing.Site, routes.FormatChosen)
-		}),
+		browsed:  sync.OnceValue(func() answer { return writer.browsedOf(shown, browse()) }),
 	}
 }
 
@@ -552,11 +582,10 @@ func chosenFormat[Format comparable](request *http.Request, offered []negotiable
 	return slices.MaxFunc(accepted, compareRanks[Format]).format
 }
 
-// ownFormatOf is the format an agent gets where its request names none, by the product its User-Agent opens with: the
-// manual to a terminal's client, and HTML to anyone else.
+// ownFormatOf is the format an agent gets where its request names none, by its User-Agent: the manual to a terminal's
+// client, by the one list of them (clients.TerminalOf), and HTML to anyone else.
 func ownFormatOf(userAgent string) routes.Format {
-	product, _, _ := strings.Cut(userAgent, productEnd)
-	if slices.ContainsFunc(terminalClients(), func(client string) bool { return strings.EqualFold(client, product) }) {
+	if _, isTerminal := clients.TerminalOf(userAgent); isTerminal {
 		return routes.FormatManual
 	}
 	return routes.FormatChosen
@@ -716,7 +745,8 @@ func draw(composition *release.Composition) *drawing {
 		served.fixed[path] = builtAs(file)
 	}
 	for name, card := range snapshot.Drawn.Cards() {
-		served.fixed[routes.CardPath(name)] = builtAs(card)
+		// a card is fetched by a preview of a link, which no page loads
+		served.fixed[routes.CardPath(name)] = builtAs(card).countedAs(countedFile)
 	}
 	served.fixed[routes.Path(document.PageOf(document.PageCV), routes.FormatChosen)] = printedAs(snapshot.Drawn.PrintedCV(), addresses)
 	for _, composed := range site.Pages {
@@ -847,8 +877,7 @@ func (served answers) serveEveryFormat(shown document.Document, browsed string, 
 	served.fixed[routes.Path(page, routes.FormatMarkdown)] = markdown
 	served.fixed[routes.Path(page, routes.FormatManual)] = manual
 	served.chosen[routes.Path(page, routes.FormatChosen)] = byFormat[answer]{
-		routes.FormatMarkdown: markdown, routes.FormatManual: manual,
-		routes.FormatChosen: drawnOnceAs(routes.PageType, browsed).knownAs(shown.Head, writer.writing.Site, routes.FormatChosen),
+		routes.FormatMarkdown: markdown, routes.FormatManual: manual, routes.FormatChosen: writer.browsedOf(shown, browsed),
 	}
 }
 
@@ -860,10 +889,18 @@ type textWriter struct {
 
 // markdownOf is a page in markdown, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) markdownOf(shown document.Document) answer {
-	return drawnOnceAs(routes.MarkdownType, text.Markdown(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatMarkdown)
+	written := drawnOnceAs(routes.MarkdownType, text.Markdown(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatMarkdown)
+	return written.readAs(shown.Head.Page, writer.writing.Words.Tag(), events.FormatMarkdown)
 }
 
 // manualOf is a page as a manual, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) manualOf(shown document.Document) answer {
-	return drawnOnceAs(routes.PlainType, text.Manual(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatManual)
+	written := drawnOnceAs(routes.PlainType, text.Manual(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatManual)
+	return written.readAs(shown.Head.Page, writer.writing.Words.Tag(), events.FormatManual)
+}
+
+// browsedOf is a page's HTML, drawn already, naming the address the page is known by.
+func (writer textWriter) browsedOf(shown document.Document, browsed string) answer {
+	drawn := drawnOnceAs(routes.PageType, browsed).knownAs(shown.Head, writer.writing.Site, routes.FormatChosen)
+	return drawn.readAs(shown.Head.Page, writer.writing.Words.Tag(), events.FormatHTML)
 }

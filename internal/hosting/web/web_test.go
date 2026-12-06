@@ -247,6 +247,7 @@ func TestTheReaderChoosesTheFormat(test *testing.T) {
 func TestABrowserByPlainHTTPIsSentToHTTPS(test *testing.T) {
 	trusting, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
 		IndexNowKey: "", Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: true, Logger: slog.New(slog.DiscardHandler),
+		Recorder: newKeptEvents(), Visitors: testVisitors(test),
 	})
 	trustingNone := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {
@@ -1076,6 +1077,7 @@ func fixtureServer(test *testing.T, folder string, drafts bool) *Server {
 func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string) (*Server, *release.Store) {
 	return servedWith(test, folder, drafts, Settings{
 		IndexNowKey: indexNowKey, Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler),
+		Recorder: newKeptEvents(), Visitors: testVisitors(test),
 	})
 }
 

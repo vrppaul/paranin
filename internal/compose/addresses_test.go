@@ -55,8 +55,9 @@ const (
 
 // No two pages of the site share an address in any format: a post slugged as the address the blog's list by series
 // takes, a draft or one out later among them, a tab of the résumé titled as the blog or the contact page, whose address
-// the list by year or the page takes, or two technologies whose names give one slug, whose views take one, is found at
-// every address it shares; content whose pages each have their own is found to share none.
+// the list by year or the page takes, two technologies whose names give one slug, whose views take one, or a notice
+// named as the blog, as robots.txt or as a language's folder, is found at every address it shares; content whose pages
+// each have their own is found to share none.
 func TestNoTwoPagesShareAnAddress(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -73,6 +74,12 @@ func TestNoTwoPagesShareAnAddress(test *testing.T) {
 		{name: "a post out later slugged as the list by series", change: laterPostSluggedSeries, want: []string{"/blog/series", "/blog/series.md", "/blog/series.txt"}},
 		{name: "a tab of the résumé titled as the blog", change: tabTitledBlog, want: []string{"/blog", "/blog.md", "/blog.txt"}},
 		{name: "a tab of the résumé titled as the contact page", change: tabTitledContact, want: []string{"/contact", "/contact.md", "/contact.txt"}},
+		{
+			name: "a notice named as the blog, in each language", change: noticeNamedBlog,
+			want: []string{"/blog", "/blog.md", "/blog.txt", "/ru/blog", "/ru/blog.md", "/ru/blog.txt"},
+		},
+		{name: "a notice named as robots.txt", change: noticeNamedRobots, want: []string{"/robots.txt"}},
+		{name: "a notice named as a language's folder", change: noticeNamedLanguage, want: []string{"/ru"}},
 		{
 			name: "two skills a role names whose names give one slug", change: skillsSharingASlug,
 			want: []string{"/experience.md?technology=go", "/experience.txt?technology=go", "/experience?technology=go"},
@@ -270,6 +277,37 @@ func tabTitledBlog(test *testing.T, folder string) {
 //wrapper:a case of the table names the change it writes
 func tabTitledContact(test *testing.T, folder string) {
 	fixtures.ReplaceIn(test, folder, wordsFile, experienceWord, experienceAsContact)
+}
+
+// noticeNamedBlog writes a notice named as the blog, so it takes the address the blog's list stands at.
+//
+//wrapper:a case of the table names the change it writes
+func noticeNamedBlog(test *testing.T, folder string) {
+	writeNotice(test, folder, "blog")
+}
+
+// noticeNamedRobots writes a notice named as the file of what a crawler may read, so its manual takes robots.txt.
+//
+//wrapper:a case of the table names the change it writes
+func noticeNamedRobots(test *testing.T, folder string) {
+	writeNotice(test, folder, "robots")
+}
+
+// noticeNamedLanguage writes a notice named as the fixture's translation, so it takes that language's folder.
+//
+//wrapper:a case of the table names the change it writes
+func noticeNamedLanguage(test *testing.T, folder string) {
+	writeNotice(test, folder, russian)
+}
+
+// The text of a notice a case writes, in English and in Russian alike
+const sampleNoticeText = "---\ntitle: A notice\ndescription: What it says.\n---\nIts text.\n"
+
+// writeNotice writes a notice of a name in each language of the fixture.
+func writeNotice(test *testing.T, folder, name string) {
+	for _, language := range []string{"en", russian} {
+		fixtures.WriteIn(test, folder, "notices/"+name+"."+language+".md", sampleNoticeText)
+	}
 }
 
 // skillsSharingASlug names a skill Northwind worked with so its name gives Go's slug, which Northwind names too, so the

@@ -317,7 +317,7 @@ func TestAListsPlacesAreItsPostsThenItsTagsThenItsSeries(test *testing.T) {
 	}
 }
 
-// Every face's :e opens each project's page by its slug, then the privacy page in each language, which Tab offers,
+// Every face's :e opens each project's page by its slug, then each notice in each language, which Tab offers,
 // then the blog's list in each grouping and each post the list names, newest first, which Tab offers; then a post
 // served and no list names, by its slug, and every post served by its number, and the list filtered by each tag, which
 // Tab never offers; never a draft or a post that comes later than its reader, each by the name a terminal reaches it
@@ -333,8 +333,8 @@ func TestThePagesEditOpensAreTheProjectsThenTheBlogs(test *testing.T) {
 	read, first, hidden := document.PostPage(fixturePostSlug), document.PostPage("first"), document.PostPage("hidden")
 	want := []OpenedPage{
 		{Place: document.Place{Name: "tidy-tool", Kind: document.PlaceProject, Page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, Section: ""}, Offered: true},
-		{Place: document.Place{Name: "privacy", Kind: document.PlaceNotice, Page: document.PageOf(document.PagePrivacy), Section: ""}, Offered: true},
-		{Place: document.Place{Name: "ru/privacy", Kind: document.PlaceNotice, Page: document.PageOf(document.PagePrivacy).InLanguage(russian), Section: ""}, Offered: true},
+		{Place: document.Place{Name: "privacy", Kind: document.PlaceNotice, Page: document.NoticePage("privacy"), Section: ""}, Offered: true},
+		{Place: document.Place{Name: "ru/privacy", Kind: document.PlaceNotice, Page: document.NoticePage("privacy").InLanguage(russian), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "blog", Kind: document.PlaceList, Page: document.PageOf(document.PageBlog), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "blog/series", Kind: document.PlaceList, Page: document.PageOf(document.PageBlogSeries), Section: ""}, Offered: true},
 		{Place: document.Place{Name: "blog/" + fixturePostSlug, Kind: document.PlacePost, Page: read, Section: ""}, Offered: true},

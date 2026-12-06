@@ -153,7 +153,7 @@ func (layout layout) article(composed document.Document, shape postShape, facts,
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
 	numbered.highlightsAreTerms = true
-	head := slices.Concat(headed.postHead(composed.Head, facts, shape), make([]line, partRows))
+	head := slices.Concat(headed.articleHead(composed.Head, facts, shape), make([]line, partRows))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
 	if shape.sourcesBeside() {
 		body.drawingRoom += sourcesGap + look.Aside
@@ -203,10 +203,10 @@ func shiftedLines(lines []line, by int) []line {
 	return moved
 }
 
-// postHead is an article's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and its
-// facts laid out, a post's the day it came out, its series and where it stands in it, and its tags: beside the title in
-// the sources' column where the article has one, under the lead where not.
-func (layout layout) postHead(head document.Head, facts []line, shape postShape) []line {
+// articleHead is an article's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and
+// its facts laid out, a post's the day it came out, its series and where it stands in it, and its tags: beside the
+// title in the sources' column where the article has one, under the lead where not.
+func (layout layout) articleHead(head document.Head, facts []line, shape postShape) []line {
 	titled, led := layout, layout
 	titled.width, led.width = min(layout.width, titleMeasure), min(layout.width, look.PostLead)
 	intro := stacked(titled.fill(layout.words(head.Title, kindStrong), 0), led.fill(layout.words(head.Lead, kindText), 0))

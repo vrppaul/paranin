@@ -168,11 +168,14 @@ const (
 	sourceProblem             = "%q names no text of the original: its language, " + sourceJoint + " and its hash, now %s"
 	staleProblem              = "%q names %s, older than the original's text as it stands, %s: once the translation " +
 		"follows that, write it as its source"
-	strayNoticeProblem = "is no notice: the notices' folder holds " + privacyNotice + ".<language>" + markdownEnding +
-		" for English and each language the site has words for"
-	noticePictureProblem = "%q is a picture, which a notice shows none of: a notice is words alone"
-	noticeWidgetProblem  = "is the widget %q, which a notice shows none of: a notice is words alone"
-	noticeLinkProblem    = "%q leads inside the site, which a notice links nowhere in: link to the web or to a mailbox"
+	strayNoticeProblem = "is no notice: the notices' folder holds a file <name>.<language>" + markdownEnding +
+		" for each notice in English and in each language the site has words for"
+	noPrivacyProblem        = "is missing: the contact form leads to the privacy notice, which the site holds in English"
+	noTranslationProblem    = "is missing: the site holds each notice in every language it has words for"
+	noNoticeOriginalProblem = "translates no notice: its original, <name>.en" + markdownEnding + ", comes first"
+	noticePictureProblem    = "%q is a picture, which a notice shows none of: a notice is words alone"
+	noticeWidgetProblem     = "is the widget %q, which a notice shows none of: a notice is words alone"
+	noticeLinkProblem       = "%q leads inside the site, which a notice links nowhere in: link to the web or to a mailbox"
 )
 
 // What a stale translation's warning says its source names: a version of its original a revision keeps, by its day,

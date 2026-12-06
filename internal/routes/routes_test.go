@@ -22,7 +22,7 @@ func TestEveryTargetHasItsAddress(test *testing.T) {
 	list := document.Page{Kind: document.PageBlog, Slug: "", Tab: ""}
 	listBySeries := document.Page{Kind: document.PageBlogSeries, Slug: "", Tab: ""}
 	contact := document.PageOf(document.PageContact)
-	privacy := document.PageOf(document.PagePrivacy)
+	privacy := document.NoticePage("privacy")
 	cases := []struct {
 		name   string
 		target document.Target

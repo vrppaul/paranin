@@ -71,7 +71,7 @@ templ (writer PageWriter) writeButton(classes ...string) {
 // it has said; then the trap a bot fills, which no reader sees nor reaches; the words of a letter not sent for each
 // reason, marked by it, hidden but the one the fill says, an alert a screen reader reads as it shows, those of a letter
 // not kept marked too as what the script says where no answer tells why; the privacy line and the link to the privacy
-// page in the frame's language after it, then Skip, which the script
+// notice in the form's language after it, then Skip, which the script
 // shows, and the button that sends the letter to the contact page, which the script turns to Next while a question
 // follows and to the busy words while it sends.
 // The page says what is wrong in its own words, so the browser checks nothing first.
@@ -93,7 +93,7 @@ templ (writer PageWriter) askedForm(fill formFill) {
 			<p class="write-privacy">
 				{ writer.frame.Words.FormPrivacy }
 				@text(wordSpace)
-				@writer.spans([]document.Span{writer.frame.Privacy})
+				@writer.spans([]document.Span{writer.frame.Form.Privacy})
 			</p>
 			<div class="write-buttons">
 				<button type="button" class="button button-quiet" data-part={ skipPart } hidden>{ writer.frame.Words.FormSkip }</button>

@@ -769,8 +769,9 @@ func draw(composition *release.Composition) *drawing {
 		translation := blog.Frame.Words.Translation()
 		languageWriter := html.NewPageWriter(addresses, build, snapshot.Drawn, blog.Frame, moment)
 		languageWriting := textWriter{writing: text.Writing{Site: addresses, Words: blog.Frame.Words, Author: blog.Frame.SiteName}}
-		privacy := site.Privacy[translation].Document
-		served.serveEveryFormat(privacy, languageWriter.Notice(privacy), languageWriting)
+		for _, notice := range blog.Notices {
+			served.serveEveryFormat(notice.Document, languageWriter.Notice(notice.Document), languageWriting)
+		}
 		drawn.draw(blog, languageWriter, languageWriting)
 		notFound[translation] = missing.choice(blog.Frame)
 	}

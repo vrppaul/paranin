@@ -76,7 +76,20 @@ func Check(prepared *Prepared, now time.Time) (Sites, error) {
 		linkFaults = slices.Compact(faults)
 	}
 	checked := Sites{At: publicSites[0], Settled: publicSites[len(publicSites)-1]}
-	return checked, errors.Join(sharedAddresses(heads), linkFaults)
+	return checked, errors.Join(sharedAddresses(heads, rootFilesOf(prepared.snapshot)), linkFaults)
+}
+
+// rootFilesOf are the addresses at the site's root that no page has: the files a crawler asks for by name, and the
+// folder of each language the site is translated into, which sends its reader on to its blog.
+func rootFilesOf(snapshot *content.Snapshot) []string {
+	files := []string{}
+	for _, file := range routes.CrawlerFiles() {
+		files = append(files, routes.CrawlerPath(file))
+	}
+	for _, translation := range snapshot.TranslatedInto() {
+		files = append(files, routes.LanguageFolder(translation))
+	}
+	return files
 }
 
 // AddressClash is an address more than one page of the site takes, in any format, as routes writes it, and the title
@@ -102,11 +115,15 @@ func (clashes AddressClashes) Error() string {
 	return strings.Join(lines, clashJoint)
 }
 
-// sharedAddresses are the addresses more than one of the served pages' heads takes, as AddressClashes; none where
-// every page has addresses of its own. It reads them through the addresses routes writes, so a tab of the résumé
-// titled as the blog, or a post slugged as its list by series, is found as any other clash.
-func sharedAddresses(heads []document.Head) error {
+// sharedAddresses are the addresses more than one of the served pages' heads takes, or one of them and a file at the
+// site's root, named by its path, as AddressClashes; none where every page has addresses of its own. It reads them
+// through the addresses routes writes, so a tab of the résumé titled as the blog, a post slugged as its list by series,
+// or a notice named as robots.txt or a language's folder, is found as any other clash.
+func sharedAddresses(heads []document.Head, rootFiles []string) error {
 	titlesAt := map[string][]string{}
+	for _, file := range rootFiles {
+		titlesAt[file] = []string{file}
+	}
 	for _, head := range heads {
 		title := clashTitle(head)
 		for _, path := range addressesOf(head.Page) {

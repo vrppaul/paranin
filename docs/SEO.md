@@ -107,13 +107,14 @@ One `Person` stands for the author, by the `@id` `https://paran.in/#person`, so 
 
 Indexed: the résumé and its tabs, the projects' pages, the blog's lists by year and by series and each post
 published and out, in each language. Not indexed: a filtered list, the blog's by a tag or the experience by a
-technology, an older version of a post and an unlisted post (owner, 2026-11-24, 2026-11-27), and the privacy page in
-each language (owner, 2026-12-06), each sent with `noindex` in every format, with no canonical address or record, and out of the
+technology, an older version of a post and an unlisted post (owner, 2026-11-24, 2026-11-27), and a notice, the privacy
+page among them, in each language (owner, 2026-12-06), each sent with `noindex` in every format, with no canonical address or record, and out of the
 sitemap. A filtered list and an older version carry no Open Graph either, since they have no address of their own to
-show; an unlisted post keeps its preview, since it is read by whoever is sent its link, and the privacy page its own,
-with the résumé's card, as the contact page has. A draft is served to its author
+show; an unlisted post keeps its preview, since it is read by whoever is sent its link, and a notice its own, with the
+résumé's card, as the contact page has. A draft is served to its author
 alone. Whether a page is indexed is worked out once, where its page is composed, as `document.Head`'s `Indexed`: from
-its own address (`document.Page`'s `OwnAddress`) and whether a post is listed. Every place that says it reads that.
+its own address (`document.Page`'s `OwnAddress`), the kind of its head, a notice's never, and whether a post is listed.
+Every place that says it reads that.
 
 The CV, `/cv.pdf`, is no page: it names the résumé as its canonical address in a `Link` header, stands in no sitemap
 and has no card (owner, 2026-11-30).

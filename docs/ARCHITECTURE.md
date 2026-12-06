@@ -242,19 +242,25 @@ and web routes.
   soonest, never over a file there, and the post's file dated as updated that
   day, its other bytes as written, in the file's place whole, so the post's
   format is read and written in one layer.
-- **A notice is a page the site writes of itself, read as a post's text is**: the
-  privacy page (owner, 2026-12-06), `content/notices/privacy.<language>.md`, in English
-  and in every language the site has words for, since each language's frame leads to
-  its own. Its front matter holds its title and its line, its body the posts' format,
+- **A notice is a page the site writes of itself, read as a post's text is**, the
+  privacy page the first (owner, 2026-12-06): `content/notices/<name>.<language>.md`,
+  in English and in every language the site has words for, since each language's pages
+  lead to their own. A notice is data: another is a file, with no new kind, route or
+  field. Its front matter holds its title and its line, its body the posts' format,
   checked as a post's body is, but that it shows no picture and no widget and links
-  nowhere inside the site, which only a post's folder and the site's check serve.
-  `compose` reads its body into blocks with the post's reader, under a head of its own
-  kind (`HeadNotice`), at the page `PagePrivacy`, `/privacy` in each language's folder;
-  each face draws it as a post's article, with no facts and no panes. No search engine
-  indexes it (docs/SEO.md); the form's line on privacy, the foot line, `:e` and
-  `llms.txt` lead to it. Ways weighed: its words as keys of the catalogues, a key a
-  sentence and the text's shape in Go; a post, which the blog's lists, feeds and
-  numbers would take in; a page of HTML under `web/`, one face alone.
+  nowhere inside the site, which only a post's folder and the site's check serve; the
+  load refuses a site with no privacy notice, which the form leads to (`content.PrivacyNotice`).
+  `compose` reads each into blocks with the post's reader, under a head of its own kind
+  (`HeadNotice`), at the page `PageNotice` by its name, `/privacy` at the root of each
+  language's folder, which the site's check holds clear of every page's address, of
+  `robots.txt` and `sitemap.xml` and of each language's folder. A language's notices are
+  its `compose.Blog`'s, served among its pages, so each face draws them in its frame, as
+  a post's article with no facts and no panes. No search engine indexes a notice
+  (docs/SEO.md); the form's line on privacy, `:e` and `llms.txt` lead to it. Ways
+  weighed: its words as keys of the catalogues, a key a sentence and the text's shape in
+  Go; a post, which the blog's lists, feeds and numbers would take in; a page of HTML
+  under `web/`, one face alone; a kind of page for the privacy page alone, which a second
+  notice would ask a new kind, route and field of.
 - **`paranin check`** runs the same loader, of the content or of a whole
   release, so CI refuses what the server would refuse. Both hold the
   content to the site's own check more, `compose.Check`, which a release's

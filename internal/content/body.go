@@ -83,23 +83,32 @@ type bodyInspection struct {
 }
 
 // shownBlocks are the pictures and widgets a post's body shows: the pictures read, by their names, and every name a
-// picture's address gives, read or refused, which the check of the post's folder takes for a part of the post; and the
-// widgets, each where its file shows it, in reading order.
+// picture's address gives, read or refused, which the check of the post's folder takes for a part of the post, each
+// picture too at the line of its body that shows it, in reading order, which the check of a notice refuses it at; and
+// the widgets, each where its file shows it, in reading order.
 type shownBlocks struct {
 	read    map[string]Picture
 	named   map[string]bool
+	placed  []placedPicture
 	widgets []ShownWidget
+}
+
+// placedPicture is a picture a body shows, by the name its address gives, at the line of its file that shows it.
+type placedPicture struct {
+	name string
+	line int
 }
 
 // noBlocksShown are the blocks of a body that shows none, which the blocks a body shows are added to.
 func noBlocksShown() shownBlocks {
-	return shownBlocks{read: map[string]Picture{}, named: map[string]bool{}, widgets: []ShownWidget{}}
+	return shownBlocks{read: map[string]Picture{}, named: map[string]bool{}, placed: []placedPicture{}, widgets: []ShownWidget{}}
 }
 
 // add takes the blocks more shows among those shown.
 func (shown *shownBlocks) add(more shownBlocks) {
 	maps.Copy(shown.read, more.read)
 	maps.Copy(shown.named, more.named)
+	shown.placed = append(shown.placed, more.placed...)
 	shown.widgets = append(shown.widgets, more.widgets...)
 }
 

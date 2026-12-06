@@ -547,8 +547,8 @@ func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {
 			Title:  []document.Span{document.Text{Text: "tidy-tool"}},
 			Note:   []document.Span{document.Text{Text: "Tidies files."}},
 		}}},
-		{name: "the privacy page, under its title", section: "Privacy", want: []document.Listing{{
-			Target: document.PageOf(document.PagePrivacy),
+		{name: "a notice, under its title", section: "Privacy", want: []document.Listing{{
+			Target: document.NoticePage("privacy"),
 			Title:  []document.Span{document.Text{Text: "Privacy"}},
 			Note:   []document.Span{document.Text{Text: "What the site keeps of its readers, why and for how long."}},
 		}}},

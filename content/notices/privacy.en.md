@@ -19,7 +19,7 @@ The web page, the markdown and manual versions, and the SSH terminal all count r
 - your country and city and the network you came through (its number and its owner's name), looked up from your IP
   address in DB-IP's free database;
 - the kind of program you read with (browser, terminal, search crawler, and so on), and its name if it is a known
-  crawler;
+  crawler or a known terminal program, as curl;
 - a code for the day: a scrambled value made from your IP address (the part of it that names your connection: all of
   an IPv4 address, the first half of an IPv6 one) and your program's name, with a key made fresh each day and never
   saved. Tomorrow the same reader gets a different code, so nobody can follow you from one day to the next, me
@@ -35,13 +35,12 @@ of a letter), your SSH user name, the name of a program I do not know, the addre
 legitimate interest (GDPR Art. 6(1)(f)). It takes little from you: no cookies, no tracking script, no fingerprinting,
 nothing sent to any other company.
 
-**How long:** single events for 180 days. After that only totals are kept (visits per page and per day, per country,
-per kind of crawler), with no reader code.
+**How long:** 180 days, then deleted.
 
 **Opt out:** send `Sec-GPC: 1` or `DNT: 1` in your browser (Global Privacy Control, or Do Not Track), or set
-`SetEnv DO_NOT_TRACK=1` in your SSH configuration. You are then counted by the kind of your program alone: no code for
-the day, no country, no city, no network. The page, the time and the site you came from are still counted, as a plain
-total.
+`SetEnv DO_NOT_TRACK=1` in your SSH configuration. Each page you read is then still recorded as a single event, with
+the time, the page, its language and format, the site you came from, the `utm_` tags and the kind of your program and
+its known name, but with no code for the day, no country, no city and no network.
 
 ## Security logs
 
@@ -69,8 +68,8 @@ I do not use a letter's words for anything else, and I do not add you to any lis
 
 ## Where it is kept
 
-On a server rented from Hetzner, in Nuremberg, Germany. Apart from Telegram, which delivers letters to me, I share it
-with no one.
+On a server rented from Hetzner, in Germany. Apart from Telegram, which delivers letters to me, I share it with no
+one.
 
 ## Cookies and the like
 

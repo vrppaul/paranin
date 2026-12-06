@@ -77,8 +77,8 @@ const (
 
 // How the site's paths are written: the résumé at the site's root and in its files, a project's folder, the blog's
 // list, by year at the blog's own name and by series in its folder, where a post stands by its slug and by its number,
-// the contact page, the privacy page, the slash before a tab's name in its page's folder, the index where agents look
-// for it (llmstxt.org), the files a crawler asks for by name, and the endings of the formats
+// the contact page, the slash before a tab's name in its page's folder, the index where agents look for it
+// (llmstxt.org), the files a crawler asks for by name, and the endings of the formats
 const (
 	resumeRoot     = "/"
 	resumeFile     = "/index"
@@ -90,7 +90,6 @@ const (
 	blogFolder     = blogList + folderEnd
 	seriesList     = blogFolder + "series"
 	contactPage    = "/contact"
-	privacyPage    = "/privacy"
 	folderEnd      = "/"
 	markdownEnding = ".md"
 	manualEnding   = ".txt"
@@ -259,7 +258,7 @@ func FilePath(file document.File) string {
 	case document.PageProject:
 		return fileIn(projectPaths(file.Page.Slug), file.Name)
 	case document.PageNone, document.PageResume, document.PageIndex,
-		document.PageBlog, document.PageBlogSeries, document.PageContact, document.PageCV, document.PagePrivacy:
+		document.PageBlog, document.PageBlogSeries, document.PageContact, document.PageCV, document.PageNotice:
 	}
 	return ""
 }
@@ -291,8 +290,8 @@ func ownPath(page document.Page, format Format) string {
 		return paths{chosen: seriesList, files: seriesList}.inFormat(format)
 	case document.PageContact:
 		return paths{chosen: contactPage, files: contactPage}.inFormat(format)
-	case document.PagePrivacy:
-		return paths{chosen: privacyPage, files: privacyPage}.inFormat(format)
+	case document.PageNotice:
+		return noticePaths(page.Slug).inFormat(format)
 	case document.PageCV:
 		// a PDF in every format, the one the build prints
 		return cvPath
@@ -318,7 +317,7 @@ func filterKey(kind document.PageKind) string {
 	case document.PageResume:
 		return technologyKey
 	case document.PageNone, document.PageProject, document.PageIndex,
-		document.PagePost, document.PageBlogSeries, document.PageContact, document.PageCV, document.PagePrivacy:
+		document.PagePost, document.PageBlogSeries, document.PageContact, document.PageCV, document.PageNotice:
 	}
 	return ""
 }
@@ -456,6 +455,13 @@ func resumePaths(tab string) paths {
 	return paths{chosen: resumeRoot + tab, files: resumeRoot + tab}
 }
 
+// noticePaths are where a notice is served: at the site's root by its name, as /privacy, which the site's check holds
+// clear of every other page's address, of the files a crawler asks for and of each language's folder.
+func noticePaths(name string) paths {
+	path := pathStart + name
+	return paths{chosen: path, files: path}
+}
+
 // projectPaths are where a project's page is served: in the projects' folder by its slug.
 func projectPaths(slug string) paths {
 	path := projectFolder + slug
@@ -517,6 +523,11 @@ func CardPath(name string) string {
 // CardAddress is where a page's card is served, written whole, as a link's preview is told it.
 func (site Site) CardAddress(name string) string {
 	return site.base + CardPath(name)
+}
+
+// CrawlerFiles are the files a crawler asks for by name.
+func CrawlerFiles() []CrawlerFile {
+	return []CrawlerFile{CrawlerRules, CrawlerSitemap}
 }
 
 // CrawlerPath is where a file a crawler asks for by name is served, from the site's root; the zero file has none.

@@ -1,29 +1,36 @@
 package compose
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// The site serves the privacy page in each language it has words for, its notice's body read into blocks, and the
-// frame of each language leads to the page in that language.
-func TestEachLanguageLeadsToItsOwnPrivacyPage(test *testing.T) {
+// The site serves each notice in each language it has words for, among that language's pages, its body read into
+// blocks.
+func TestEachLanguageServesItsNotices(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
-	served := map[document.Page]document.Document{}
-	for _, composed := range site.ownPages() {
-		served[composed.Head.Page] = composed
-	}
 	for _, blog := range site.Blogs() {
-		frame := blog.Frame
-		test.Run(frame.Words.Tag(), func(test *testing.T) {
-			want := document.PageOf(document.PagePrivacy).InLanguage(frame.Words.Translation())
-			if frame.Privacy.Target != want {
-				test.Errorf("the frame's privacy link leads to %+v, want %+v", frame.Privacy.Target, want)
+		test.Run(blog.Frame.Words.Tag(), func(test *testing.T) {
+			want := document.NoticePage("privacy").InLanguage(blog.Frame.Words.Translation())
+			served := slices.IndexFunc(blog.Served(), func(page document.Document) bool { return page.Head.Page == want && len(page.Blocks) > 0 })
+			if served < 0 {
+				test.Errorf("the pages served in %q hold no %+v with its body", blog.Frame.Words.Tag(), want)
 			}
-			if page := served[want]; len(page.Blocks) == 0 {
-				test.Errorf("the site serves %+v with no blocks, want it served with its body", want)
+		})
+	}
+}
+
+// The form in each language leads to the privacy notice in that language, by its title.
+func TestTheFormLeadsToThePrivacyNoticeInItsLanguage(test *testing.T) {
+	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
+	for _, blog := range site.Blogs() {
+		test.Run(blog.Frame.Words.Tag(), func(test *testing.T) {
+			want := document.NoticePage("privacy").InLanguage(blog.Frame.Words.Translation())
+			if got := blog.Frame.Form.Privacy.Target; got != want {
+				test.Errorf("the form's privacy line leads to %+v, want %+v", got, want)
 			}
 		})
 	}

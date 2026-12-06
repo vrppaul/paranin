@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/yuin/goldmark/ast"
+
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
@@ -19,9 +21,6 @@ type Site struct {
 	Pages []Composed
 	// Contact is the page of the form that writes to the author, which no tab or record goes with
 	Contact Headed[document.HeadContact]
-	// Privacy is the privacy page in every language, by the translation it is in, document.Untranslated the site's own,
-	// as Frames has the frames; no tab or record goes with it
-	Privacy map[string]Headed[document.HeadNotice]
 	// ProjectFiles are the files served beside a project's page: each clip's still
 	ProjectFiles []ProjectFile
 	// Own is the blog in the site's own language, English
@@ -39,8 +38,11 @@ type Site struct {
 	served []document.Document
 }
 
-// Blog is the blog in one language, its pages in its words with the frame round them.
+// Blog is the blog in one language, its pages in its words with the frame round them, and the notices in that
+// language, which the same frame stands round.
 type Blog struct {
+	// Notices are the notices in the blog's language, in their names' order, which no tab or record goes with
+	Notices []Headed[document.HeadNotice]
 	// Lists are the blog's list by year and by series
 	Lists []Headed[document.HeadList]
 	// Filtered are the blog's list by year filtered by each tag its head names: views of the list, which a reader opens
@@ -73,18 +75,18 @@ type Blog struct {
 func SiteOf(prepared *Prepared, audience Audience) Site {
 	snapshot := prepared.snapshot
 	own, translations := blogsOf(snapshot, audience)
-	blogs := append([]blog{own}, translations...)
-	edited := editedPages(snapshot, blogs)
+	edited := editedPages(snapshot, append([]blog{own}, translations...))
 	site := Site{
 		Index: indexOf(snapshot, own, translations), Pages: pagesOf(snapshot, own), Contact: contactPageOf(snapshot.Profile, own.words),
-		Privacy: privacyPagesOf(blogs, prepared.codes), ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
-		Own: blogPagesOf(snapshot, own, edited), Translations: nil,
+		ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
+		Own:          blogPagesOf(snapshot, snapshot.Own, own, edited, prepared.codes), Translations: nil,
 		Until:     audience.nextChange(allPosts(snapshot)),
 		Addresses: routes.New(snapshot.Profile.Site.BaseURL, snapshot.Profile.Site.TagAuthority, snapshot.TranslatedInto()),
 		paths:     map[string]document.Target{}, served: nil,
 	}
-	for _, read := range translations {
-		site.Translations = append(site.Translations, blogPagesOf(snapshot, read, edited))
+	// blogsOf reads a blog of each translation, in the snapshot's order
+	for index, edition := range snapshot.Translations {
+		site.Translations = append(site.Translations, blogPagesOf(snapshot, edition, translations[index], edited, prepared.codes))
 	}
 	composing := []blogComposing{{composed: &site.Own, read: own}}
 	for index, read := range translations {
@@ -93,7 +95,7 @@ func SiteOf(prepared *Prepared, audience Audience) Site {
 	site.served = site.ownPages()
 	heads := headsOf(site.served)
 	for _, blog := range composing {
-		heads = slices.Concat(heads, headsOf(blog.composed.lists()), postHeads(blog.read))
+		heads = slices.Concat(heads, headsOf(DocumentsOf(blog.composed.Notices)), headsOf(blog.composed.lists()), postHeads(blog.read))
 		maps.Copy(site.paths, feedsAt(blog.read.feeds))
 	}
 	maps.Copy(site.paths, pagesAt(heads))
@@ -145,17 +147,20 @@ func (site Site) Frames() map[string]Frame {
 	return frames
 }
 
-// blogPagesOf is a blog as a snapshot reads it in a language, but its posts: its lists, filtered or not, its posts'
-// pictures and its frame, with the pages :e opens in every language.
-func blogPagesOf(snapshot *content.Snapshot, read blog, edited []OpenedPage) Blog {
+// blogPagesOf is a blog as a snapshot reads it in the language of an edition, but its posts: the edition's notices, its
+// lists, filtered or not, its posts' pictures and its frame, with the pages :e opens in every language and its form
+// leading to the privacy notice among the notices.
+func blogPagesOf(snapshot *content.Snapshot, edition content.Edition, read blog, edited []OpenedPage, codes map[ast.Node]document.CodeBlock) Blog {
+	notices := noticePagesOf(edition, codes)
 	return Blog{
-		Lists: blogLists(read), Filtered: filteredLists(read), Posts: nil, Versions: nil, Pictures: picturesOf(read), Feeds: nil,
-		Frame: frameOf(snapshot, read, edited), served: nil, postsServed: read.served, listsChanged: latestVersionOut(read.listed),
+		Notices: notices, Lists: blogLists(read), Filtered: filteredLists(read), Posts: nil, Versions: nil, Pictures: picturesOf(read), Feeds: nil,
+		Frame: frameOf(snapshot, read, edited, privacyLinkOf(notices)), served: nil, postsServed: read.served,
+		listsChanged: latestVersionOut(read.listed),
 	}
 }
 
-// Served are the documents of every page the blog serves, its lists, filtered or not, its posts and each older version
-// of them, for a face that draws them all, as the TUI does.
+// Served are the documents of every page the blog serves, its notices, its lists, filtered or not, its posts and each
+// older version of them, for a face that draws them all, as the TUI does.
 func (composed Blog) Served() []document.Document {
 	return composed.served
 }
@@ -165,7 +170,7 @@ func (composed *Blog) composePosts(prepared *Prepared, read blog, paths map[stri
 	composed.Posts = composedPosts(prepared, read, paths)
 	composed.Feeds = read.withPosts(composed.Posts)
 	composed.Versions = olderDocuments(prepared, read, paths)
-	composed.served = slices.Concat(composed.lists(), DocumentsOf(composed.Posts), DocumentsOf(composed.Versions))
+	composed.served = slices.Concat(DocumentsOf(composed.Notices), composed.lists(), DocumentsOf(composed.Posts), DocumentsOf(composed.Versions))
 }
 
 // ViewsOf are the views of composed pages' tabs, filtered by a word, in their order, for a face that filters a tab
@@ -217,17 +222,13 @@ func DocumentsOf[Page Drawn](pages []Page) []document.Document {
 }
 
 // ownPages are the documents of the index, the résumé and each project's page, with each tab of the résumé alone and
-// each view of a tab, the contact page, and the privacy page in every language.
+// each view of a tab, and the contact page.
 func (site Site) ownPages() []document.Document {
 	pages := []document.Document{site.Index}
 	for _, page := range site.Pages {
 		pages = append(append(pages, page.PageAndTabs()...), page.Views...)
 	}
-	pages = append(pages, site.Contact.Document)
-	for _, blog := range site.Blogs() {
-		pages = append(pages, site.Privacy[blog.Frame.Words.Translation()].Document)
-	}
-	return pages
+	return append(pages, site.Contact.Document)
 }
 
 // lists are the blog's lists, filtered or not.

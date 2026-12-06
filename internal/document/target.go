@@ -59,13 +59,13 @@ const (
 	// PageCV is the CV, the résumé as cv.pdf prints it, which no browser reads as a page and no preview shows; it has
 	// no slug and no tabs
 	PageCV
-	// PagePrivacy is the notice of what the site keeps of its readers and its letters, in each language the site has
-	// words for; it has no slug and no tabs
-	PagePrivacy
+	// PageNotice is a notice, a page the site writes of itself, as the privacy page, by its name as its slug; it has no
+	// tabs
+	PageNotice
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's
-// list by year or by series, the contact page, the privacy page; PageNone's, no page.
+// list by year or by series, the contact page; PageNone's, no page.
 func PageOf(kind PageKind) Page {
 	return Page{Kind: kind, Slug: "", Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
@@ -73,6 +73,11 @@ func PageOf(kind PageKind) Page {
 // PostPage is a post's page, its current version's, in the site's own language, by its slug.
 func PostPage(slug string) Page {
 	return Page{Kind: PagePost, Slug: slug, Tab: "", Filter: "", Revision: "", Translation: Untranslated}
+}
+
+// NoticePage is a notice's page, in the site's own language, by its name.
+func NoticePage(name string) Page {
+	return Page{Kind: PageNotice, Slug: name, Tab: "", Filter: "", Revision: "", Translation: Untranslated}
 }
 
 // FilteredBy is a view of the page filtered by a word: a tag of the blog's list, a technology's slug of the experience
@@ -101,7 +106,7 @@ func (page Page) InBlog() bool {
 	switch page.Kind {
 	case PagePost, PageBlog, PageBlogSeries:
 		return true
-	case PageNone, PageResume, PageProject, PageIndex, PageContact, PageCV, PagePrivacy:
+	case PageNone, PageResume, PageProject, PageIndex, PageContact, PageCV, PageNotice:
 	}
 	return false
 }
@@ -112,7 +117,7 @@ func (page Page) InBlog() bool {
 // exhaustive holds the switch to every kind.
 func (page Page) OwnAddress() bool {
 	switch page.Kind {
-	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact, PagePrivacy:
+	case PageResume, PageProject, PagePost, PageBlog, PageBlogSeries, PageContact, PageNotice:
 		return page.Revision == "" && page.Filter == ""
 	case PageNone, PageIndex, PageCV:
 	}

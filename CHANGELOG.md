@@ -4,4 +4,4 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
-- A privacy page, `/privacy`, in every face and in each language the site has words for, says what the site keeps of its readers and its letters; the contact form, the foot line, `:e privacy` and `llms.txt` lead to it, and no search engine indexes it.
+- A privacy page, `/privacy`, in every face and in each language the site has words for, says what the site keeps of its readers and its letters; the contact form on the web page, `:e privacy` in the terminal and on the page's command line, and `llms.txt` lead to it, and no search engine indexes it.

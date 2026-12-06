@@ -188,17 +188,17 @@ func detailsApart(blocks []document.Block) ([]document.Block, []document.Referen
 	return others, details
 }
 
-// pageName is the name of a page's manual: the host for the résumé, the slug for a project or a post, the path with
-// hyphens for the blog's lists (blog-series), the contact page and the privacy page, and for a filtered view the name
-// of the page it filters. The index is served in markdown alone and has no manual, so its name is blank.
+// pageName is the name of a page's manual: the host for the résumé, the slug for a project, a post or a notice, the
+// path with hyphens for the blog's lists (blog-series) and the contact page, and for a filtered view the name of the
+// page it filters. The index is served in markdown alone and has no manual, so its name is blank.
 func (writer manualWriter) pageName(shown document.Page) string {
 	page, _ := shown.Unfiltered()
 	switch page.Kind {
 	case document.PageResume:
 		return writer.site.Host()
-	case document.PageProject, document.PagePost:
+	case document.PageProject, document.PagePost, document.PageNotice:
 		return page.Slug
-	case document.PageBlog, document.PageBlogSeries, document.PageContact, document.PagePrivacy:
+	case document.PageBlog, document.PageBlogSeries, document.PageContact:
 		return strings.ReplaceAll(strings.TrimPrefix(routes.Path(page, routes.FormatChosen), pathRoot), pathRoot, nameJoint)
 	case document.PageNone, document.PageIndex, document.PageCV:
 	}

@@ -46,12 +46,12 @@ type Snapshot struct {
 
 // Edition is the content in one language: the site's words in it, the posts written in it, in the order of their
 // slugs, which no edit of a post's fields changes, the series in it, in the order of their names, as their folder
-// lists them, and the notice of what the site keeps of its readers and its letters.
+// lists them, and the notices in it, in the order of their names.
 type Edition struct {
 	Words   words.Words
 	Posts   []Post
 	Series  []Series
-	Privacy Notice
+	Notices []Notice
 }
 
 // Editions are the content in every language, English first.
@@ -129,7 +129,7 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	faults = append(faults, inspected.faults...)
 	faults = append(faults, misplacedSeries...)
 	faults = append(faults, inspectSeries(series, posts)...)
-	privacy, noticeFaults := inspectNotices(folder, profile.Site.BaseURL, notices)
+	noticesIn, noticeFaults := inspectNotices(folder, profile.Site.BaseURL, notices)
 	faults = append(faults, noticeFaults...)
 	faults = append(faults, misplacedNotices...)
 	if len(faults) > 0 {
@@ -138,11 +138,11 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	editions := []Edition{}
 	for _, language := range translated {
 		editions = append(editions, Edition{
-			Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language), Privacy: privacy[language],
+			Words: decodedWords[language], Posts: inspected.translations[language], Series: series.seriesIn(language), Notices: noticesIn[language],
 		})
 	}
 	own := Edition{
-		Words: decodedWords[words.English], Posts: inspected.originals, Series: series.seriesIn(words.English), Privacy: privacy[words.English],
+		Words: decodedWords[words.English], Posts: inspected.originals, Series: series.seriesIn(words.English), Notices: noticesIn[words.English],
 	}
 	return &Snapshot{Profile: profile, Own: own, Translations: editions, Warnings: inspected.warnings}, nil
 }

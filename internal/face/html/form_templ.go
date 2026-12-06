@@ -642,7 +642,7 @@ func (writer PageWriter) writeButton(classes ...string) templ.Component {
 // it has said; then the trap a bot fills, which no reader sees nor reaches; the words of a letter not sent for each
 // reason, marked by it, hidden but the one the fill says, an alert a screen reader reads as it shows, those of a letter
 // not kept marked too as what the script says where no answer tells why; the privacy line and the link to the privacy
-// page in the frame's language after it, then Skip, which the script
+// notice in the form's language after it, then Skip, which the script
 // shows, and the button that sends the letter to the contact page, which the script turns to Next while a question
 // follows and to the busy words while it sends.
 // The page says what is wrong in its own words, so the browser checks nothing first.
@@ -819,7 +819,7 @@ func (writer PageWriter) askedForm(fill formFill) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		templ_7745c5c3_Err = writer.spans([]document.Span{writer.frame.Privacy}).Render(ctx, templ_7745c5c3_Buffer)
+		templ_7745c5c3_Err = writer.spans([]document.Span{writer.frame.Form.Privacy}).Render(ctx, templ_7745c5c3_Buffer)
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}

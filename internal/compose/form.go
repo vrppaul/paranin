@@ -77,6 +77,9 @@ type Form struct {
 	NotSent []NotSentWords
 	// Offer is what a letter is read against
 	Offer letter.Offer
+	// Privacy is the privacy notice in the form's language, by its title, which the line on privacy under the form
+	// leads to
+	Privacy document.Link
 	// said are the words of every problem a letter may have
 	said map[letter.Problem]string
 }
@@ -144,8 +147,8 @@ func labelOf(choices []Choice, value string) string {
 	return ""
 }
 
-// formOf is the form of a profile in a language's words.
-func formOf(profile content.Profile, siteWords words.Words) Form {
+// formOf is the form of a profile in a language's words, leading to the privacy notice in that language.
+func formOf(profile content.Profile, siteWords words.Words, privacy document.Link) Form {
 	offer := letter.OfferOf(profile.Contact)
 	mail := profile.Person.Email
 	notSent := make([]NotSentWords, 0, len(letter.Reasons()))
@@ -155,7 +158,7 @@ func formOf(profile content.Profile, siteWords words.Words) Form {
 	}
 	return Form{
 		Program: mailProgram, To: document.Mail{Address: mail}, Questions: questionsOf(offer, siteWords), NotSent: notSent, Offer: offer,
-		said: problemsSaid(siteWords),
+		Privacy: privacy, said: problemsSaid(siteWords),
 	}
 }
 

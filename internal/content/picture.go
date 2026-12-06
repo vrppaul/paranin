@@ -71,6 +71,7 @@ func (checked *bodyInspection) inspectPicture(picture *ast.Image) {
 	}
 	name := ResolvedAddress(picture.Destination)
 	checked.shown.named[name] = true
+	checked.shown.placed = append(checked.shown.placed, placedPicture{name: name, line: line})
 	if format, named := checked.inspectPictureName(name, line); named {
 		checked.readPicture(name, format, line)
 	}

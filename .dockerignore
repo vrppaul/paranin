@@ -1,7 +1,7 @@
 # What the image is built from, and nothing else (Dockerfile): everything is left out, then the parts the build reads
 # are let back in. So the server's own folder (.paranin/), keys (.ssh/), the old tree (_old/), the letters (data/), a
-# local build (build/) and anything new at the root stay out without a line each. The build reads the commit, a CI
-# checkout or `git archive`, so a post not committed, as a draft is until it is out, never reaches it.
+# local build (build/) and anything new at the root stay out without a line each. The deployed build reads the commit,
+# Coolify's clone of main, so a post not committed, as a draft is until it is out, never reaches it.
 *
 !go.mod
 !go.sum

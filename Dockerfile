@@ -4,10 +4,11 @@
 # `paranin keep`. It builds the page, draws the cards and the CV, builds a static binary and checks the release they
 # make, then keeps only what a server reads, on distroless's static image as its nonroot user: no shell, no package
 # manager. Every base is pinned by digest beside its tag; a bump moves both. The build reads the commit (.dockerignore),
-# and writes the same image from the same commit where the tools allow: -trimpath, no build id, and every time stamp
-# from SOURCE_DATE_EPOCH, the commit's.
+# and writes the same files from the same commit: -trimpath, no build id, and every time stamp inside from
+# SOURCE_DATE_EPOCH.
 
-# The commit's time, which buildx stamps the layers with and Typst the PDF; CI passes it from git.
+# The time every stamp inside the image takes, the PDF's among them: the commit's where the builder passes it; Coolify,
+# which builds the deployed image from main, passes none, so it stays fixed at the epoch.
 ARG SOURCE_DATE_EPOCH=0
 
 # The page's build: Vite, at the tools web/pnpm-lock.yaml pins, by the pnpm web/package.json names, which corepack

@@ -1,13 +1,16 @@
 # The site and the keep (docs/ARCHITECTURE.md, ADR-0006 and Deployment), two containers of one image, as Coolify's
-# Docker Compose build pack deploys them from this file. Coolify routes the web to the site by the domain its Domains
-# page names, http://paran.in:8080 and https://paran.in:8080, with Redirect HTTP to HTTPS off: curl reads the manual
-# by plain http, and the site sends a browser to https itself. Traefik, Coolify's proxy, ends TLS with Let's Encrypt.
+# Docker Compose build pack deploys them from this file at the owner's Deploy button: it clones main, builds the image
+# by the repository's Dockerfile with `docker compose build`, and starts both. Coolify reads the file with Base
+# Directory /deploy and Docker Compose Location /compose.yaml, so the build's context, `..`, is the repository's root
+# there as in a local run, where the project folder is this file's. Coolify routes the web to the site by the domain
+# its Domains page names, http://paran.in:8080 and https://paran.in:8080, with Redirect HTTP to HTTPS off: curl reads
+# the manual by plain http, and the site sends a browser to https itself. Traefik, Coolify's proxy, ends TLS with
+# Let's Encrypt.
 #
 # Every value that bears on what runs, or where, is written here, so a hand on Coolify's variables changes none: the
-# repository the image comes from, the runtime, the published port and the host's paths. The one variable of the image
-# is its digest, PARANIN_DIGEST, which the host's deploy sets once cosign has verified that this repository's workflow
-# built and signed it on main (deploy/host). The others name no path and no power: the chat the bot writes to, and the
-# public IndexNow key. A local run overrides the image, the runtime, the port and the paths (deploy/compose.local.yaml).
+# image and how it is built, the runtime, the published port and the host's paths. No variable picks the image. The
+# variables name no path and no power: the chat the bot writes to, and the public IndexNow key. A local run overrides
+# the image's name, the runtime, the port and the paths (deploy/compose.local.yaml).
 #
 # The keep's user, the site's, and the group both are in, which the keep gives its socket to; the image makes the
 # folders the volumes mount at with these owners (Dockerfile).
@@ -16,10 +19,13 @@ x-users:
   site: &site-user "10002:10002"
   socket-group: &socket-group "10100"
 
-# What both containers hold to: no root, no capability, no privilege gained by exec, a root no one writes, a small
-# /tmp nothing runs from, gVisor's kernel between them and the host's, and a restart after every stop, however many
+# What both containers hold to: the one image the site's service builds from main, never pulled, since no registry
+# holds it and a pull of its name would fetch someone else's; no root, no capability, no privilege gained by exec, a
+# root no one writes, a small /tmp nothing runs from, gVisor's kernel between them and the host's, and a restart after
+# every stop, however many
 x-hardened: &hardened
-  image: ghcr.io/vrppaul/paranin@${PARANIN_DIGEST:?}
+  image: paranin:main
+  pull_policy: never
   runtime: runsc
   read_only: true
   cap_drop: [ALL]
@@ -42,6 +48,11 @@ x-health: &health
 services:
   site:
     <<: *hardened
+    # the image both run, built once, here: Coolify builds the services that have a build and pulls none whose image
+    # one of them builds, so the keep starts from this build
+    build:
+      context: ..
+      dockerfile: Dockerfile
     user: *site-user
     command: ["serve", "/srv/paranin/content", "/srv/paranin/build/web", "/srv/paranin/build/drawn"]
     environment:

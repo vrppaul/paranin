@@ -12,6 +12,10 @@
 # variables name no path and no power: the chat the bot writes to, and the public IndexNow key. A local run overrides
 # the image's name, the runtime, the port and the paths (deploy/compose.local.yaml).
 #
+# Coolify hands every variable of the application to every container, by its own name, through an env_file it adds to
+# each service. The site refuses to start holding a setting of the keep's (cmd/paranin), so the chat comes in as
+# KEEP_TELEGRAM_CHAT, a name the site does not read, and only the keep is given it as PARANIN_TELEGRAM_CHAT.
+#
 # The keep's user, the site's, and the group both are in, which the keep gives its socket to; the image makes the
 # folders the volumes mount at with these owners (Dockerfile).
 x-users:
@@ -114,7 +118,7 @@ services:
       PARANIN_KEEP_SOCKET_GROUP: *socket-group
       PARANIN_MESSAGES_PATH: /var/lib/paranin/letters/messages.jsonl
       PARANIN_TELEGRAM_TOKEN_FILE: /run/secrets/telegram_token
-      PARANIN_TELEGRAM_CHAT: ${PARANIN_TELEGRAM_CHAT:?}
+      PARANIN_TELEGRAM_CHAT: ${KEEP_TELEGRAM_CHAT:?}
       PARANIN_INDEXNOW_KEY: ${PARANIN_INDEXNOW_KEY:-}
       PARANIN_SITE_ADDRESS: https://paran.in
       # measured with a full journal of 64 MB, its letters of the widest characters all waiting, and with one of the

@@ -113,6 +113,7 @@ card_confirmed: Confirmed
 card_declined: Declined
 quote_whole: the whole quote
 based_in: "Based in {}"
+introduction: "{} in {}."
 check_address: "Check the address, or start from {}."
 contact_title: write me
 contact_page_title: Write me

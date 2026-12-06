@@ -57,6 +57,10 @@ type Words struct {
 	OpenToOffers  string `yaml:"open_to_offers"`
 	AvailableFrom Phrase `yaml:"available_from"`
 
+	// Introduction opens what a search engine reads of the résumé, before its headline: the job the author's title
+	// names first, then the city they are based in.
+	Introduction PhraseOfTwo `yaml:"introduction"`
+
 	// The frame round every page.
 	DarkTheme     string `yaml:"dark_theme"`
 	Copy          string `yaml:"copy"`

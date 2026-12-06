@@ -70,6 +70,16 @@ type Grouping struct {
 	List  document.Page
 }
 
+// Name is the name the list of a grouping goes by where a page's title or the site's index names it, in a language's
+// words: the blog's name as a title writes it for the list by year, the blog's own list, and for any other named with
+// its grouping, "Blog by series", so no two lists share one.
+func (grouping Grouping) Name(siteWords words.Words) string {
+	if grouping.List.Kind == document.PageBlog {
+		return siteWords.BlogTitle
+	}
+	return siteWords.GroupedList.Fill(siteWords.BlogTitle, grouping.Words)
+}
+
 // Window is a window of the blog's session, as a face's foot line names it after tmux's: its name, and the page it
 // shows.
 type Window struct {

@@ -40,18 +40,18 @@ func (writer PageWriter) List(composed document.Document, list document.HeadList
 }
 
 // listName is the name the blog's list gives its title, so no two lists share one: the blog's name as a title writes
-// it, with the filter after it, the site's mark between, where it is filtered, or named with its grouping where it is
-// grouped otherwise than the blog's own list: "Blog by series".
+// it, with the filter after it, the site's mark between, where it is filtered, or its grouping's name as the site's
+// index names it too (compose.Grouping's Name).
 func (around frame) listName(head document.Head) []document.Span {
 	blog := []document.Span{document.Text{Text: around.Words.BlogTitle}}
 	if subtitle := head.Subtitle(); len(subtitle) > 0 {
 		return slices.Concat(blog, []document.Span{document.Text{Text: document.PartMark}}, subtitle)
 	}
 	shown := slices.IndexFunc(around.groupings, func(way compose.Grouping) bool { return way.List == head.Page })
-	if shown < 0 || head.Page == around.blogList {
+	if shown < 0 {
 		return blog
 	}
-	return []document.Span{document.Text{Text: around.Words.GroupedList.Fill(around.Words.BlogTitle, around.groupings[shown].Words)}}
+	return []document.Span{document.Text{Text: around.groupings[shown].Name(around.Words)}}
 }
 
 // groupingsOf are the ways the blog's list groups its posts as its head's Switch links them, the list shown current,

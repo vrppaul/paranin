@@ -46,9 +46,10 @@ nothing: every negotiated answer is `no-cache`, and no cache stands in front of 
   and a project's their titles; the list by series and a list by a tag named as their own pages name them; the résumé
   the person's name, then the first part of their title, `Pavel Paranin · Senior Software Engineer` (owner,
   2026-12-06). No title holds an em dash.
-- **A description of its own:** the résumé's the profile's introduction, `Senior software engineer in Prague.`, before
-  its headline; a tab's its own lead; the list by year, the list by series and a list by a tag each its own line, in
-  its language's words (owner, 2026-12-06). The check requires one of a post.
+- **A description of its own:** the résumé's opens with the job its title names first in the author's city, `Senior
+  Software Engineer in Prague.`, before its headline (owner, 2026-12-06), built in the site's words from the profile's
+  title and location, so it never parts from them; a tab's its own lead; the list by year, the list by series and a
+  list by a tag each its own line, in its language's words (owner, 2026-12-06). The check requires one of a post.
 - **Its markup:** one `h1`, `<article>`, `<time datetime>`, alt text required of every picture. An `h1` drawn in block
   letters holds its words as text no one sees, the drawing hidden from a screen reader, so a search engine reads the
   heading as its words and a screen reader reads them once (owner, 2026-12-06).
@@ -138,13 +139,13 @@ and has no card (owner, 2026-11-30).
 - **The feeds** stand in for a sitemap of new posts: Google takes an Atom feed as one
   ([Google](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)).
 - **`llms.txt`** stays for agents that read it, coding agents among them; Google says its Search reads none. It lists
-  the blog in each language, a translation's under its own name, each list by its own line (owner, 2026-12-06), and
-  every face of a page names it in its `Link` header.
+  the blog in each language, each list by its own line (owner, 2026-12-06), a translation's under its own name and
+  each list by the name its page's title gives it, and every face of a page names it in its `Link` header.
 - **IndexNow** names each page whose text changed to Bing, Yandex, Seznam and Naver, which Google does not read, by a
   key file at the site's root (owner, 2026-11-24): built before hosting, it sends once the site is served with its key
-  (`PARANIN_INDEXNOW_KEY`). A page counts as changed where its document, which every face draws it from, does, read
-  by its hash, so a role added names the résumé, which no day dates, and a post out names every page that lists it,
-  leads to it or shows it among the newest (owner, 2026-12-06). It sends
+  (`PARANIN_INDEXNOW_KEY`). A page counts as changed where its text does, not only its day (owner, 2026-12-06): where
+  its document, which every face draws it from, does, read by its hash, so a role added names the résumé, which no day
+  dates, and a post out names every page that lists it, leads to it or shows it among the newest. It sends
   what changed since it last looked, as a reload takes or a post dated later comes out; a start sends nothing, so a
   deploy announces nothing, and a post that came out while the site was down, or the keep that sends for it
   (ARCHITECTURE, ADR-0006), reaches a search engine by the sitemap alone.

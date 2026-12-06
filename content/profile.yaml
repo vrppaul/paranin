@@ -29,8 +29,6 @@ person:
   alternate_names: [Paul Paranin, Павел Паранин, vrppaul]
   # The title as its parts, each a fact; the site writes its own mark between two and breaks a line only after one
   title: [Senior Software Engineer, Python, AI agents]
-  # The line a search engine and a link's preview read of the résumé before the headline, which the page does not show
-  introduction: Senior software engineer in Prague.
   headline: AI-first, I build backend services, and tools for people who live in the terminal.
   # The headline's words for each kind of work, each a link to the tab that holds it
   headline_links:

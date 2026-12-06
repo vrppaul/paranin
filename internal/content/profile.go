@@ -35,13 +35,11 @@ type Site struct {
 }
 
 // Person is who the résumé is about: among the rest, their title as its parts, each a fact a face writes whole with
-// the site's mark between two, the line a search engine reads of the résumé before its headline, none where it reads
-// the headline alone, the city they are based in, as the page writes it, and where they work from.
+// the site's mark between two, the city they are based in, as the page writes it, and where they work from.
 type Person struct {
 	Name           string        `yaml:"name"`
 	AlternateNames []string      `yaml:"alternate_names"`
 	Title          []string      `yaml:"title"`
-	Introduction   string        `yaml:"introduction"`
 	Headline       string        `yaml:"headline"`
 	HeadlineLinks  HeadlineLinks `yaml:"headline_links"`
 	Location       string        `yaml:"location"`

@@ -638,8 +638,9 @@ func TestTheIndexHasNoProjectsWhereNoProjectHasAPage(test *testing.T) {
 	}
 }
 
-// The index lists the blog in each other language after the site's own, under its name in that language: its lists
-// and its posts, each by its title and line in that language, so an agent finds the posts a reader of it reads.
+// The index lists the blog in each other language after the site's own, under its name in that language: its lists,
+// each by the name its page's title gives it and its line, and its posts, by their titles and descriptions, all in
+// that language, so an agent finds the posts a reader of it reads.
 func TestTheIndexListsEachTranslationUnderItsName(test *testing.T) {
 	index := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Index
 	got := []seenListing{}
@@ -647,8 +648,8 @@ func TestTheIndexListsEachTranslationUnderItsName(test *testing.T) {
 		got = append(got, seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)})
 	}
 	want := []seenListing{
-		{target: document.PageOf(document.PageBlog).InLanguage(russian), title: "блог по годам", note: "Что читает автор, и как."},
-		{target: document.PageOf(document.PageBlogSeries).InLanguage(russian), title: "блог по сериям", note: "Посты блога по сериям."},
+		{target: document.PageOf(document.PageBlog).InLanguage(russian), title: "Блог", note: "Что читает автор, и как."},
+		{target: document.PageOf(document.PageBlogSeries).InLanguage(russian), title: "Блог по сериям", note: "Посты блога по сериям."},
 		{target: document.PostPage(fixturePostSlug).InLanguage(russian), title: "Медленное чтение", note: "Почему страницу, прочитанную дважды, читают один раз."},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -689,8 +690,8 @@ func TestEveryDocumentIsInTheLanguageOfItsWords(test *testing.T) {
 }
 
 // Each page a person reads has a description, for a search engine's snippet and a link's preview where it is
-// shared: the résumé's is its headline, a project's page's what the project does, a tab's the line it opens with, so
-// no two tabs share one.
+// shared: the résumé's its job in its city before its headline, a project's page's what the project does, a tab's the
+// line it opens with, so no two tabs share one.
 func TestEachPageHasADescription(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	documents := slices.Concat(DocumentsOf(SiteOf(Prepare(snapshot), publicOnTheDay()).Pages), tabDocumentsOf(snapshot))
@@ -699,7 +700,7 @@ func TestEachPageHasADescription(test *testing.T) {
 		page document.Page
 		want string
 	}{
-		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, want: "Builds small tools that last."},
+		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, want: "Software Engineer in Brno. Builds small tools that last."},
 		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, want: "A tool that tidies files."},
 		{name: "the résumé's experience", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}, want: "Ships tools a team leans on every day."},
 		{name: "the résumé's projects", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, want: "Small tools, each doing one thing well."},
@@ -713,15 +714,36 @@ func TestEachPageHasADescription(test *testing.T) {
 	}
 }
 
-// The résumé is described by its introduction before its headline, where the profile gives one: what a search engine
-// reads first of the person.
-func TestTheResumeIsDescribedByItsIntroductionFirst(test *testing.T) {
-	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
-	fixtures.ReplaceIn(test, folder, "profile.yaml", "  headline:", "  introduction: Writer of tools in Lisbon.\n  headline:")
-	resume := Resume(fixtures.LoadedFrom(test, folder), nil, nil)
-	if got, want := document.PlainText(resume.Head.Description()), "Writer of tools in Lisbon. Builds small tools that last."; got != want {
-		test.Errorf("the résumé's description = %q, want %q", got, want)
+// The résumé is described first by the job its title names first, in the city the author is based in, in the site's
+// words, then by its headline: what a search engine reads first of the person, read off the profile's own facts; by
+// the headline alone where the profile names no city.
+func TestTheResumeIsDescribedByItsJobInItsCityFirst(test *testing.T) {
+	cases := []struct {
+		name  string
+		start func(test *testing.T, folder string)
+		want  string
+	}{
+		{name: "a profile naming its city", start: fixtures.KeepFolder, want: "Software Engineer in Brno. Builds small tools that last."},
+		{name: "a profile naming no city", start: leaveTheCityOut, want: "Builds small tools that last."},
 	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+			testCase.start(test, folder)
+			resume := Resume(fixtures.LoadedFrom(test, folder), nil, nil)
+			if got := document.PlainText(resume.Head.Description()); got != testCase.want {
+				test.Errorf("the résumé's description = %q, want %q", got, testCase.want)
+			}
+		})
+	}
+}
+
+// leaveTheCityOut takes the city the author is based in, and where they work from, which stands with it, out of the
+// profile.
+//
+//wrapper:a case of the table names the change it starts with
+func leaveTheCityOut(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, "profile.yaml", "  location: Brno\n  works_from: remote across Europe\n", "")
 }
 
 // The headline's words for each kind of work lead to the résumé's tab that holds that work, the experience's and the

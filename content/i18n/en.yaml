@@ -25,20 +25,21 @@
 # its notes and of its author at its end, which it writes in capitals; what a translation older than its original says of it; the word in a
 # widget's edge that says it runs; an approval card's words: the state of its domain's signature and of its payee's
 # place in the registry, each beside its mark, the payee's label, its buttons and what it shows once one was pressed;
-# where the author is based, before where they work from; and the line that unfolds a role's description on the page,
-# and the word that folds it away again; the author's status: its label, and what it says while he is not looking and
+# where the author is based, before where they work from; the line a search engine reads first of the résumé, the job
+# the title names first in that city; and the line that unfolds a role's description on the page, and the word that
+# folds it away again; the author's status: its label, and what it says while he is not looking and
 # while he is open to offers; and the line of the page of an address of no page,
 # which says what to fix. A phrase holds a place, {}, for each value it takes, in the order the site hands them: the
 # command, the code block's number on its page, a part's number and the count of parts, the series' title, the list's
 # title and the grouping's word, the tag, the filter's words, the newer version's day, the author's name, the series'
-# title and the blog's feed's title, the city the author is based in, the role's company, the site's host, which the
-# line of an address of no page links to the start, the author's mail, which the contact page's leads and the form's
-# lines for a letter not sent name, the writer's mail, which the line for a letter sent answers at, the address a
-# letter sent leads back to, the salary's period, an amount in thousands, and the month the author is free from. A
-# count, how many posts, all the parts of a series and those out, is written in each form the language gives a whole
-# number, as CLDR names them, English one and other, Russian one, few and many, its number in its first place. The
-# contact page's words and the contact form's, each question's and each problem's among them, are all required too.
-# `paranin check content` requires every one of them.
+# title and the blog's feed's title, the city the author is based in, the job and the city, the role's company, the
+# site's host, which the line of an address of no page links to the start, the author's mail, which the contact page's
+# leads and the form's lines for a letter not sent name, the writer's mail, which the line for a letter sent answers
+# at, the address a letter sent leads back to, the salary's period, an amount in thousands, and the month the author
+# is free from. A count, how many posts, all the parts of a series and those out, is written in each form the language
+# gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its number in its first
+# place. The contact page's words and the contact form's, each question's and each problem's among them, are all
+# required too. `paranin check content` requires every one of them.
 
 about: About
 greeting: Hi, my name is
@@ -153,6 +154,7 @@ card_confirmed: Confirmed
 card_declined: Declined
 quote_whole: the whole quote
 based_in: "Based in {}"
+introduction: "{} in {}."
 check_address: "Check the address, or start from {}."
 contact_title: write me
 contact_page_title: Write me

@@ -110,15 +110,14 @@ func (read blog) postFilters(post content.Post) []document.Filter {
 	return filters
 }
 
-// blogListings are the blog's pages as the site's index lists them: the blog's list in each grouping, by its own
-// head's title named with the grouping, and its description, the grouping's own line; then each post the list names,
-// newest first, by its title and its description.
-func blogListings(read blog, siteWords words.Words) []document.Listing {
+// blogListings are the blog's pages as the site's index lists them, in its own words: the blog's list in each grouping,
+// by the name its page's title gives it and by its description, the grouping's own line; then each post the list
+// names, newest first, by its title and its description.
+func blogListings(read blog) []document.Listing {
 	listings := []document.Listing{}
 	for _, grouping := range Groupings(read.words) {
-		head, _ := read.listHead(grouping.List, nil, groupingLine(grouping.List, siteWords), siteWords)
-		title := siteWords.GroupedList.Fill(document.PlainText(head.Title), grouping.Words)
-		listings = append(listings, document.Listing{Target: head.Page, Title: textSpans(title), Note: head.Description()})
+		note := textSpans(groupingLine(grouping.List, read.words))
+		listings = append(listings, document.Listing{Target: grouping.List, Title: textSpans(grouping.Name(read.words)), Note: note})
 	}
 	for _, post := range read.newest {
 		listings = append(listings, document.Listing{Target: postPage(post), Title: textSpans(post.Title), Note: textSpans(post.Description)})

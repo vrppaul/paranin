@@ -116,6 +116,7 @@ card_confirmed: Подтверждено
 card_declined: Отказано
 quote_whole: вся цитата
 based_in: "Живу в {}"
+introduction: "{}, {}."
 check_address: "Проверьте адрес или начните с {}."
 contact_title: напишите мне
 contact_page_title: Напишите мне

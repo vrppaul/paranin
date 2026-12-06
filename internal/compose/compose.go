@@ -207,7 +207,7 @@ func indexOf(snapshot *content.Snapshot, read blog, translations []blog) documen
 		blocks = append(blocks, section(siteWords.Projects, document.Contents{Listings: projects}))
 	}
 	for _, written := range slices.Concat([]blog{read}, translations) {
-		blocks = append(blocks, section(written.words.BlogTitle, document.Contents{Listings: blogListings(written, written.words)}))
+		blocks = append(blocks, section(written.words.BlogTitle, document.Contents{Listings: blogListings(written)}))
 	}
 	return document.Document{
 		Head: document.Head{
@@ -223,10 +223,10 @@ func listing(head document.Head) document.Listing {
 	return document.Listing{Target: head.Page, Title: head.Title, Note: head.Subtitle()}
 }
 
-// resumeHead is the résumé's head, its words for each kind of work leading to a tab, its description its introduction
-// before its headline: it greets the reader before the author's name, names its opening, in the site's words, the feeds
-// handed it, the latest posts its first screen ends with, and the ways to the author after the mail its first screen
-// lists.
+// resumeHead is the résumé's head, its words for each kind of work leading to a tab, its description the job in its
+// city before its headline: it greets the reader before the author's name, names its opening, in the site's words, the
+// feeds handed it, the latest posts its first screen ends with, and the ways to the author after the mail its first
+// screen lists.
 func resumeHead(
 	profile content.Profile, siteWords words.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts, linked []document.Link,
 ) document.Head {
@@ -236,7 +236,7 @@ func resumeHead(
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
 			Greeting: siteWords.Greeting, Role: roleOf(person.Title), Location: placeOf(person),
-			Description: resumeDescription(person.Introduction, headline), Feeds: feeds, Latest: latest, Ways: linked,
+			Description: resumeDescription(person, siteWords, headline), Feeds: feeds, Latest: latest, Ways: linked,
 		},
 	}
 }
@@ -244,12 +244,15 @@ func resumeHead(
 // sentenceJoint is what stands between two sentences of one text.
 const sentenceJoint = " "
 
-// resumeDescription is the résumé's description: its introduction, where the profile has one, then its headline.
-func resumeDescription(introduction string, headline []document.Span) []document.Span {
-	if introduction == "" {
+// resumeDescription is the résumé's description: the job the author's title names first in the city they are based in,
+// in the site's words, read off the profile's own facts so the two never part, then the headline; the headline alone
+// where the profile names no city.
+func resumeDescription(person content.Person, siteWords words.Words, headline []document.Span) []document.Span {
+	job := jobTitle(person.Title)
+	if job == "" || person.Location == "" {
 		return headline
 	}
-	return slices.Concat(textSpans(introduction+sentenceJoint), headline)
+	return slices.Concat(textSpans(siteWords.Introduction.Fill(job, person.Location)+sentenceJoint), headline)
 }
 
 // waysAfterMail are the ways to the author after the mail, each a link, as the first screen and the experience's end

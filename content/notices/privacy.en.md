@@ -53,13 +53,16 @@ break-in. It is my legitimate interest too. Kept 180 days, then deleted.
 The contact form, on the page or in the terminal, sends me what you fill in: your mail address and message (required),
 and, if you give them, your name, what the letter is about, a salary bracket and its currency. With them the server
 keeps the time the letter came and whether you wrote on the page or in the terminal. Nothing else is kept: no IP
-address, no browser details.
+address, no browser details. Writing is your choice; without a mail address I cannot answer.
 
 - **Why:** to read and answer you. You ask for this by writing, and the basis is your request (Art. 6(1)(b), steps at
   your request before a possible contract; for any other letter, my legitimate interest in answering).
 - **Who gets it:** only me. The letter is stored on the server, and delivered to me through a Telegram bot, so
-  Telegram handles it too, and may process it outside the EU. Telegram keeps its copy until I delete it.
-- **How long:** one year, then deleted. Ask earlier at <pavel@paran.in> and I delete it sooner.
+  Telegram handles it too. Telegram's company is outside the EU and may process the letter there, where no EU
+  adequacy decision covers it; this transfer rests on your request to reach me (Art. 49(1)(b)). If you would rather
+  it did not pass through Telegram, write to <pavel@paran.in> instead.
+- **How long:** one year, then deleted, on the server and in Telegram. Ask earlier at <pavel@paran.in> and I delete it
+  sooner.
 - **Protection against floods:** to stop a bot from filling the form, the server remembers, in memory alone and for up
   to an hour, the connection you wrote from (your IP address, or the first half of an IPv6 one) and a scrambled code of
   your wording. It is never written to disk.
@@ -68,8 +71,9 @@ I do not use a letter's words for anything else, and I do not add you to any lis
 
 ## Where it is kept
 
-On a server rented from Hetzner, in Germany. Apart from Telegram, which delivers letters to me, I share it with no
-one.
+On a server rented from Hetzner, in Germany. Mail to <pavel@paran.in> is forwarded by Namecheap to my Gmail, so
+Google keeps it. Apart from Telegram, which delivers letters to me, and Namecheap and Google, which carry my mail, I
+share it with no one.
 
 ## Cookies and the like
 
@@ -79,7 +83,8 @@ site, so no other company learns that you came.
 
 ## Your rights
 
-You may ask me to show, correct or delete what I hold about you, to limit its use, or to stop using it; you may object
+You may ask me to show, correct or delete what I hold about you, to send it to you in a common file format, to limit
+its use, or to stop using it; you may object
 to the statistics and the logs. For letters, write to me. For the statistics I cannot find your events later, since I
 cannot tell which code was yours, so I can only tell you what the site records, which is this page. You may also
 complain to the Czech data protection office, Úřad pro ochranu osobních údajů, Pplk. Sochora 27, 170 00 Praha 7,

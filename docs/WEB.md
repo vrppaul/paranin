@@ -49,6 +49,7 @@ lists the posts out in it alone, in its words; English, the site's own language,
 | `GET {path}/` | A path this table serves, a file's among them, with a slash at its end: `301` to the path without it, its query kept as written; where that path is sent on, as a post's number is, straight to where it is sent, with its status; with `Cache-Control: no-cache`, since a reload may take the path away. `/` is the résumé; any other path with a slash at its end whose path without it is served nowhere, the page of no page. |
 | `GET /blog.atom`, `GET /blog/series/{name}.atom` | The blog's feed and a series', in Atom, `application/atom+xml`, whatever the request asks: each the twenty newest posts the list names, or the series' parts among them, for each series with a part out. `404` where the list names none. |
 | `GET /{language}/blog…` | The same in a language, for each address above in the blog's folder and the feeds': the blog of the posts translated into it, `/ru/blog/{number}` sent on to `/ru/blog/{slug}`. `404` in a language the content has no words for, and for a post not translated into it. |
+| `GET /{language}` | `301` to `/{language}/blog`, with `Cache-Control: no-cache`: the folder holds the blog alone. |
 | `GET /llms.txt` | The index of the markdown files ([llmstxt.org](https://llmstxt.org)): markdown, sent as `text/plain`, as a name ending in `.txt` promises. |
 | `GET /robots.txt` | What a crawler may read (RFC 9309), `text/plain`, whatever the request asks: every crawler let in and nothing disallowed, the sitemap and, in a comment, `llms.txt`, each by its whole address (`docs/SEO.md`, Crawling). |
 | `GET /sitemap.xml` | Every page a search engine may index ([sitemaps.org](https://www.sitemaps.org/protocol.html)), `application/xml`, whatever the request asks: each by its whole address, with the day its text last changed where it has one (`docs/SEO.md`, Crawling). |
@@ -100,7 +101,9 @@ The page of no page is chosen the same way, its text where the manual or markdow
 sets `Vary: Accept, User-Agent`, the page of no page among them: a filter's query is part of the address a cache keys
 on already. Every format of a page, at its own path and where the reader chooses, sets
 `Link: <canonical URL>; rel="canonical"`, the URL where the reader chooses; the HTML names it in its head too, with
-`rel="alternate"` to its markdown. Three kinds of page are not indexed: a filtered list, a view of the list and no
+`rel="alternate"` to its markdown. The same header names `<…/llms.txt>; rel="describedby"` in every format, and
+`<the page's markdown>; rel="alternate"; type="text/markdown"` in each but markdown, the values one after another
+(`docs/SEO.md`, What every page indexed says). Three kinds of page are not indexed: a filtered list, a view of the list and no
 page of its own (`docs/FOUNDATION.md` §5.4); an older version of a post, which a newer stands over; and an unlisted
 post, read by whoever has its address (owner, 2026-11-24). Each sends `X-Robots-Tag: noindex` in every format, and its
 HTML says so in its head too (`<meta name="robots">`). None names a canonical URL. A filtered list and an older

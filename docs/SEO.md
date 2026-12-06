@@ -41,13 +41,23 @@ nothing: every negotiated answer is `no-cache`, and no cache stands in front of 
 
 ## What every page indexed says
 
-- **A title of its own**, no two alike: the résumé its person's name; a tab its title and the person's name,
-  `Experience — Pavel Paranin`; the list by series its own, `blog · series`, beside the list by year's `blog`, each in
-  its language's words (owner, 2026-11-24); a project and a post their titles.
-- **A description:** the check requires one of a post.
-- **Its markup:** one `h1`, `<article>`, `<time datetime>`, alt text required of every picture.
+- **A title of its own**, no two alike, by one rule: the page's name, then the person's, the site's dot between,
+  `Experience · Pavel Paranin`, `Blog · Pavel Paranin`, `Блог · Pavel Paranin`, `Write me · Pavel Paranin`, a post's
+  and a project's their titles; the list by series and a list by a tag named as their own pages name them; the résumé
+  the person's name, then the first part of their title, `Pavel Paranin · Senior Software Engineer` (owner,
+  2026-12-06). No title holds an em dash.
+- **A description of its own:** the résumé's the profile's introduction, `Senior software engineer in Prague.`, before
+  its headline; a tab's its own lead; the list by year, the list by series and a list by a tag each its own line, in
+  its language's words (owner, 2026-12-06). The check requires one of a post.
+- **Its markup:** one `h1`, `<article>`, `<time datetime>`, alt text required of every picture. An `h1` drawn in block
+  letters holds its words as text no one sees, the drawing hidden from a screen reader, so a search engine reads the
+  heading as its words and a screen reader reads them once (owner, 2026-12-06).
+- **Its author, in data alone:** no byline is shown; a post's markdown names its author and its canonical address in
+  its front matter, and every manual ends with `AUTHOR`, as a man page does (owner, 2026-12-06).
 - **One address**, whole, as `routes` writes it: the canonical link in the head, the `Link` header every format sends
-  (WEB, "Negotiation"), `og:url`, the record's `url` and the sitemap's entry.
+  (WEB, "Negotiation"), `og:url`, the record's `url` and the sitemap's entry. The same header names `llms.txt` by
+  `rel="describedby"` on every face of a page, and the page's markdown by `rel="alternate"` on its HTML and its manual,
+  so an agent that fetched either finds the copy it reads best (owner, 2026-12-06).
 - **Its languages:** a post read in more than one, `hreflang` to each, itself among them, and `x-default` to the
   English original. The blog's lists name no other: each lists the posts out in its language alone, so none is
   another's translation.
@@ -75,7 +85,10 @@ One `Person` stands for the author, by the `@id` `https://paran.in/#person`, so 
 - **The résumé, `/`:** `ProfilePage` about the person; beside it `WebSite`, its `name` the name Google shows for the
   site ([Google](https://developers.google.com/search/docs/appearance/site-names)): the person's, as the profile
   writes it, its host, `paran.in`, as its `alternateName` (owner, 2026-11-24). The person names no school, which no
-  page shows (owner, 2026-11-26).
+  page shows (owner, 2026-11-26). Their `jobTitle` is the first part of the profile's title, `Senior Software
+  Engineer`; their `description` the résumé's summary; their `homeLocation` their city as a `Place`; their `worksFor`
+  the company of the role going on, with its site as `url` where the role names one (owner, 2026-12-06). The ways to
+  the author on the page name each profile `rel="me"`, which a site that checks a profile is its owner's reads.
 - **A tab of the résumé:** `WebPage` about the person: the profile is `/` alone.
 - **A project's page:** `SoftwareSourceCode`, its author the person.
 - **A post:** `BlogPosting` with `headline`, `description`, `url`, `datePublished`, `dateModified` its current
@@ -105,8 +118,8 @@ and has no card (owner, 2026-11-30).
 ## Crawling
 
 - **`robots.txt`** lets every crawler in, those that train AI models among them (owner, 2026-11-24): a model that read
-  the site knows its author. It names the sitemap, and `llms.txt` in a comment, since no page links it and no `rel`
-  names it (owner, 2026-11-23). It disallows nothing, so a crawler reaches the `noindex` of every page that has one.
+  the site knows its author. It names the sitemap, and `llms.txt` in a comment, since no page links it (owner,
+  2026-11-23). It disallows nothing, so a crawler reaches the `noindex` of every page that has one.
 
   ```
   # The site for a language model: https://paran.in/llms.txt
@@ -124,16 +137,23 @@ and has no card (owner, 2026-11-30).
   which Google reads not at all, and no `hreflang`, which the pages carry and Yandex reads from none.
 - **The feeds** stand in for a sitemap of new posts: Google takes an Atom feed as one
   ([Google](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)).
-- **`llms.txt`** stays for agents that read it, coding agents among them; Google says its Search reads none.
-- **IndexNow** names each post to Bing, Yandex, Seznam and Naver as it comes out, which Google does not read, by a
+- **`llms.txt`** stays for agents that read it, coding agents among them; Google says its Search reads none. It lists
+  the blog in each language, a translation's under its own name, each list by its own line (owner, 2026-12-06), and
+  every face of a page names it in its `Link` header.
+- **IndexNow** names each page whose text changed to Bing, Yandex, Seznam and Naver, which Google does not read, by a
   key file at the site's root (owner, 2026-11-24): built before hosting, it sends once the site is served with its key
-  (`PARANIN_INDEXNOW_KEY`). It sends what changed since it last looked, as a reload takes or a post dated later comes
-  out; a start sends nothing, so a deploy announces nothing, and a post that came out while the site was down, or the
-  keep that sends for it (ARCHITECTURE, ADR-0006), reaches a search engine by the sitemap alone.
+  (`PARANIN_INDEXNOW_KEY`). A page counts as changed where its document, which every face draws it from, does, read
+  by its hash, so a role added names the résumé, which no day dates, and a post out names every page that lists it,
+  leads to it or shows it among the newest (owner, 2026-12-06). It sends
+  what changed since it last looked, as a reload takes or a post dated later comes out; a start sends nothing, so a
+  deploy announces nothing, and a post that came out while the site was down, or the keep that sends for it
+  (ARCHITECTURE, ADR-0006), reaches a search engine by the sitemap alone.
 
 ## Addresses
 
 - `/blog/<number>` answers `301` to `/blog/<slug>`.
+- A language's folder, `/ru`, which holds the blog alone, answers `301` to the blog's list there, `/ru/blog` (owner,
+  2026-12-06).
 - A page's path with a slash at its end, `/blog/`, answers `301` to the path without it (owner, 2026-11-24); a path
   that is no page with one is `404`, as without. Google counts the two as two addresses
   ([Google](https://developers.google.com/search/blog/2010/04/to-slash-or-not-to-slash)).
@@ -158,13 +178,14 @@ there, and the previews looked at in LinkedIn's Post Inspector.
 
 ## What stands and what is to build
 
-Stands: the formats of D21; each page's title, a tab's and the list by series' among them, its description and
-canonical address; Open Graph, a post as an `article`, with the site's name; each page a preview shows naming its card,
+Stands: the formats of D21; each page's title by one rule, its description of its own and canonical address; the words
+of an `h1` in block letters as its text; the author in a post's front matter and each manual's `AUTHOR`; Open Graph, a post as an `article`, with the site's name; each page a preview shows naming its card,
 a tab's its page's, by the drawn folder's manifest (`og:image` and its type, size and alt, `twitter:card`
 `summary_large_image`, `max-image-preview:large` on an indexed page, a post's record `image`); a post's
 languages; every record naming the one `Person`, the résumé's `ProfilePage` beside `WebSite`, a tab's `WebPage`, a
-project's `SoftwareSourceCode` and a post's `BlogPosting`; `noindex` on a filtered list, an older version and an
-unlisted post; `/blog/<number>`'s `301`, and that of a path with a slash at its end; `robots.txt` and `sitemap.xml`;
-IndexNow and its key file; the feeds; `llms.txt`.
+project's `SoftwareSourceCode` and a post's `BlogPosting`, the `Person` with their job, summary, city and employer's
+site; the profiles' `rel="me"`; `noindex` on a filtered list, an older version and an unlisted post; `/blog/<number>`'s
+`301`, a language's folder's, and that of a path with a slash at its end; `robots.txt` and `sitemap.xml`; IndexNow by
+each page's text, and its key file; the feeds; `llms.txt` in every language, named in each page's `Link` header.
 
 To build: "At hosting", with hosting.

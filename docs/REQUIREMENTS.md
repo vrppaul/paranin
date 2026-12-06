@@ -144,7 +144,7 @@ bound's value and its reason are its constant's, named there.
 | **SEC-14** | *Tampering* — secrets leak via repo | No secrets in git; `.gitignore` covers keys/.env; config via env | Yes: `.gitignore`, and the `detect-private-key` hook (`.pre-commit-config.yaml`) | [MVP] |
 | **SEC-15** | *Tampering* — a client's text forges lines of the log | A client's text reaches the log quoted and cut short | Yes: `longestLoggedText` (`internal/hosting/ssh/ssh.go`), and slog's text handler (`cmd/paranin/main.go`) | [v1] |
 | **SEC-16** | *Tampering* — a value of the content acts on a reader's terminal or browser | No value of the content holds a character a terminal or a browser acts on rather than shows | Yes: every load of the content, `paranin check` among them (`internal/content/characters.go`) | [v1] |
-| **SEC-17** | *Info disclosure/Tampering* — a break-in to the public site takes the letters and the bot's token | The public site holds no letter and no token and reaches nothing outside; the keep holds them, takes no connection from outside, does all outbound work, and alone reads a letter | Yes but the two containers and their network, which come with hosting (`TODO.md`): `paranin keep` and the site's client of its socket, mode 0660 in the site's group; a site handed the keep's variables refuses to start; the keep tells IndexNow of no host but the one it is configured with, and holds a bounded set of addresses (ADR-0006; `internal/keepapi`, `internal/hosting/keep`, `internal/indexnow`) | [v1] |
+| **SEC-17** | *Info disclosure/Tampering* — a break-in to the public site takes the letters and the bot's token | The public site holds no letter and no token and reaches nothing outside; the keep holds them, takes no connection from outside, does all outbound work, and alone reads a letter | Yes but the two containers and their network, which come with hosting (`TODO.md`): `paranin keep` and the site's client of its socket, mode 0660 in the site's group; a site handed the keep's variables refuses to start; the keep tells IndexNow of no host but the one it is configured with, and holds a bounded set of addresses; the letters a site broken into may still send, naming any client, are held by the cap on one wording and a ceiling on everyone's, 300 an hour, which alerts the first time in its hour it refuses (owner, 2026-12-06) (ADR-0006; `internal/keepapi`, `internal/hosting/keep`, `internal/indexnow`, `internal/inbox/recent.go`) | [v1] |
 
 ### 5.4 Explicitly out of scope (Phase 1)
 - User authentication / authorization (the service is intentionally anonymous).
@@ -186,10 +186,14 @@ Each part meets these when it is built ([FOUNDATION](FOUNDATION.md) §8).
   `io.LimitReader` to its bound, so the answers before the bound are kept
   where a body runs past it, each field bounded, parsed into a typed struct.
 - A rate for each client and one for each allocation of clients (an IPv4
-  /24, an IPv6 /48), and none for all, so a flood shuts out only its
-  senders; a cap on letters of one wording from anyone, three an hour
-  (owner, 2026-12-05), a wording its letters and digits alone, which stops
-  a pasted flood and not one of look-alike letters. Behind Traefik the
+  /24, an IPv6 /48), so a flood shuts out only its senders; a cap on
+  letters of one wording from anyone, three an hour (owner, 2026-12-05), a
+  wording its letters and digits alone, which stops a pasted flood and not
+  one of look-alike letters; and a ceiling on letters from everyone
+  together, 300 an hour, far above real mail, a fuse against a site broken
+  into that names any client, which alerts at Error the first time in its
+  hour it refuses (owner, 2026-12-06). The inbox owns every rate, in
+  either mode the site runs in. Behind Traefik the
   client is the address it names last in `X-Forwarded-For`, which anyone
   else can write earlier in the header but not there, trusted as the web's
   port is reached through Traefik alone (`PARANIN_TRUST_PROXY`).

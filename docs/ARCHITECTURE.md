@@ -1195,9 +1195,11 @@ yield nothing, on one server (owner, 2026-12-05).
   IndexNow key, which is public. A break-in to the site can still send
   letters through the keep, and names their client: the keep takes the
   client on the site's word, so the rates by client and allocation do not
-  hold such letters, and only the cap on one wording does. Whether the
-  keep adds a ceiling on letters over the API is the owner's open
-  question; an alert on a spike of them comes with hosting (`TODO.md`).
+  hold such letters. The cap on one wording holds them, and a ceiling on
+  letters from everyone together, 300 an hour, ten times the busiest day
+  of real mail, which refuses the rest as too many and logs an alert at
+  Error the first time in its hour (owner, 2026-12-06); the alert reaches
+  Telegram with the monitoring (`TODO.md`).
 - A letter written while the keep is down is not kept; its reader is told
   so and may send it again.
 - Between the socket's making and its chmod, its mode is the umask's; the

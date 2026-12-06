@@ -83,11 +83,13 @@ func (limits sessionLimits) apply(server *charmssh.Server) error {
 
 // open opens a connection's first session as charm.land/ssh does, with its requests checked, refuses any later one,
 // and closes the connection when the session ends: a reader needs one session, and each costs the TUI's memory. A
-// client that shares one connection (OpenSSH's ControlMaster) sees the second refused and opens another.
+// client that shares one connection (OpenSSH's ControlMaster) sees the second refused and opens another. The refusal
+// is logged before the client is told, as every refusal of the server is, so a client that has its answer finds it in
+// the log.
 func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.ServerConn, channel gossh.NewChannel, ctx charmssh.Context) {
 	if !isFirstSession(ctx) {
-		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
 		limits.refusals.log(connection.RemoteAddr(), secondSessionRefused)
+		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
 		return
 	}
 	session, end := context.WithCancel(ctx)

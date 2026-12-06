@@ -48,6 +48,12 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends poppler-utils
+      # The page builds and the cards and the CV are drawn, as a release would build them, and the site loads the release
+      # they make. They come before the hooks, as on a machine: the instruction files' hook holds the paths they name to
+      # the working tree, build/web and build/drawn among them
+      - run: pnpm --dir web build
+      - run: go run ./cmd/paranin draw content build/drawn
+      - run: go run ./cmd/paranin check content build/web build/drawn
       # pre-commit and everything it needs, each file checked against its hash
       - run: pip install --require-hashes -r .github/pre-commit-requirements.txt
       - run: pre-commit run --all-files --show-diff-on-failure
@@ -57,11 +63,6 @@ jobs:
       - run: go test ./...
       - run: go test -race ./internal/compose/... ./internal/hosting/web/...
       - run: pnpm --dir web test
-      # The page builds and the cards and the CV are drawn, as a release would build them, and the site loads the release
-      # they make
-      - run: pnpm --dir web build
-      - run: go run ./cmd/paranin draw content build/drawn
-      - run: go run ./cmd/paranin check content build/web build/drawn
 
   vulnerabilities:
     runs-on: ubuntu-latest

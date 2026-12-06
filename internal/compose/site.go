@@ -79,14 +79,13 @@ func SiteOf(prepared *Prepared, audience Audience) Site {
 	site := Site{
 		Index: indexOf(snapshot, own, translations), Pages: pagesOf(snapshot, own), Contact: contactPageOf(snapshot.Profile, own.words),
 		ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
-		Own:          blogPagesOf(snapshot, snapshot.Own, own, edited, prepared.codes), Translations: nil,
+		Own:          blogPagesOf(snapshot, own, edited, prepared.codes), Translations: nil,
 		Until:     audience.nextChange(allPosts(snapshot)),
 		Addresses: routes.New(snapshot.Profile.Site.BaseURL, snapshot.Profile.Site.TagAuthority, snapshot.TranslatedInto()),
 		paths:     map[string]document.Target{}, served: nil,
 	}
-	// blogsOf reads a blog of each translation, in the snapshot's order
-	for index, edition := range snapshot.Translations {
-		site.Translations = append(site.Translations, blogPagesOf(snapshot, edition, translations[index], edited, prepared.codes))
+	for _, read := range translations {
+		site.Translations = append(site.Translations, blogPagesOf(snapshot, read, edited, prepared.codes))
 	}
 	composing := []blogComposing{{composed: &site.Own, read: own}}
 	for index, read := range translations {
@@ -147,11 +146,11 @@ func (site Site) Frames() map[string]Frame {
 	return frames
 }
 
-// blogPagesOf is a blog as a snapshot reads it in the language of an edition, but its posts: the edition's notices, its
-// lists, filtered or not, its posts' pictures and its frame, with the pages :e opens in every language and its form
-// leading to the privacy notice among the notices.
-func blogPagesOf(snapshot *content.Snapshot, edition content.Edition, read blog, edited []OpenedPage, codes map[ast.Node]document.CodeBlock) Blog {
-	notices := noticePagesOf(edition, codes)
+// blogPagesOf is a blog as a snapshot reads it in a language, but its posts: the notices in its language, its lists,
+// filtered or not, its posts' pictures and its frame, with the pages :e opens in every language and its form leading to
+// the privacy notice among the notices.
+func blogPagesOf(snapshot *content.Snapshot, read blog, edited []OpenedPage, codes map[ast.Node]document.CodeBlock) Blog {
+	notices := noticePagesOf(read, codes)
 	return Blog{
 		Notices: notices, Lists: blogLists(read), Filtered: filteredLists(read), Posts: nil, Versions: nil, Pictures: picturesOf(read), Feeds: nil,
 		Frame: frameOf(snapshot, read, edited, privacyLinkOf(notices)), served: nil, postsServed: read.served,

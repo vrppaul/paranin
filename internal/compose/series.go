@@ -16,8 +16,8 @@ const firstPart = 1
 // blog is what each post's place in the blog and the blog's lists are read from, read once from a snapshot for an
 // audience: the audience; every post by its slug; the posts the site serves them, in the snapshot's order; the posts
 // the lists name, those published and out, in the order they came out and newest first, and their tags; every series
-// in their names' order; each series by the slug of every post it names; the filters of the list; and its feeds, and
-// the posts each holds.
+// in their names' order; each series by the slug of every post it names; the filters of the list; its feeds, and the
+// posts each holds; and the notices in its language, in their names' order, which its frame stands round too.
 type blog struct {
 	audience Audience
 	// words are the site's words in the blog's language, and languages every language the blog is read in
@@ -33,6 +33,7 @@ type blog struct {
 	filters   []listFilter
 	feeds     []Feed
 	feedPosts map[document.Feed][]content.Post
+	notices   []content.Notice
 }
 
 // listedPart is a part of a series as its reader holds it: its title, and its post where it is out or is the part
@@ -47,7 +48,7 @@ func blogOf(snapshot *content.Snapshot, edition content.Edition, audience Audien
 	read := blog{
 		audience: audience, words: edition.Words, languages: nil, posts: map[string]content.Post{}, served: []content.Post{},
 		listed: []content.Post{}, newest: nil, tags: nil, series: edition.Series, seriesOf: map[string]content.Series{},
-		filters: nil, feeds: nil, feedPosts: nil,
+		filters: nil, feeds: nil, feedPosts: nil, notices: edition.Notices,
 	}
 	for _, post := range edition.Posts {
 		read.posts[post.Slug] = post

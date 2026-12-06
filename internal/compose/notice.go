@@ -10,11 +10,11 @@ import (
 	"github.com/vrppaul/paranin/internal/words"
 )
 
-// noticePagesOf are an edition's notices in its words, in their names' order, their bodies' code as Prepare split it.
-func noticePagesOf(edition content.Edition, codes map[ast.Node]document.CodeBlock) []Headed[document.HeadNotice] {
-	pages := make([]Headed[document.HeadNotice], 0, len(edition.Notices))
-	for _, notice := range edition.Notices {
-		pages = append(pages, noticeDocument(notice, edition.Words, codes))
+// noticePagesOf are the notices in a blog's language, in their names' order, their bodies' code as Prepare split it.
+func noticePagesOf(read blog, codes map[ast.Node]document.CodeBlock) []Headed[document.HeadNotice] {
+	pages := make([]Headed[document.HeadNotice], 0, len(read.notices))
+	for _, notice := range read.notices {
+		pages = append(pages, noticeDocument(notice, read.words, codes))
 	}
 	return pages
 }
@@ -40,14 +40,15 @@ func noticeAt(name string, siteWords words.Words) document.Page {
 	return document.NoticePage(name).InLanguage(siteWords.Translation())
 }
 
-// privacyLinkOf is the privacy notice among a language's notices, by its title, which the contact form leads to; the
-// load holds every language the site has words for to one, so it is never missing where a site is composed.
+// privacyLinkOf is the privacy notice among a language's notices, by its title, which the contact form leads to. The
+// load refuses content that lacks it in any language the site has words for, so a site composed without it is a fault
+// of the program, which panics, as ADR-0003 has a load that panics refused and logged with its stack.
 func privacyLinkOf(notices []Headed[document.HeadNotice]) document.Link {
 	index := slices.IndexFunc(notices, func(notice Headed[document.HeadNotice]) bool {
 		return notice.Document.Head.Page.Slug == content.PrivacyNotice
 	})
 	if index < 0 {
-		return document.Link{Target: document.PageOf(document.PageNone), Spans: nil}
+		panic("a site composed with no privacy notice, which its load refuses") //nolint:forbidigo // a fault of the program, never of a reader
 	}
 	head := notices[index].Document.Head
 	return document.Link{Target: head.Page, Spans: head.Title}

@@ -4,5 +4,6 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The site has a network of its own, which the host lets start no connection; the keep leaves it and finds names by two public resolvers, as under gVisor Docker's own resolver answers nothing, so its letters reach Telegram.
 - The site sends `Strict-Transport-Security` for a year on its answers that came in by https, so for that year a browser tries it by https alone.
 - A privacy page, `/privacy`, in every face and in each language the site has words for, says what the site keeps of its readers and its letters; the contact form on the web page, `:e privacy` in the terminal and on the page's command line, and `llms.txt` lead to it, and no search engine indexes it.

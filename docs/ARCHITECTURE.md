@@ -1522,15 +1522,19 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   and open files, `GOMEMLIMIT` under the memory's, and a restart after
   every stop, however many. Their runtime is gVisor's `runsc`, whose
   `--host-uds` lets the keep make its socket on the host and the site open
-  it (chunk C sets it in Docker's `daemon.json`). Each has a health check,
+  it (set in Docker's `daemon.json`). Each has a health check,
   `paranin health site` or `keep`, run in its container: the site's web
   answers its root; the keep answers on its socket. The site's health is
   its web's alone, as Traefik routes the web to a healthy container alone
   and a flood that fills the SSH server's openings must not take the web
   out; `paranin health ssh`, a handshake with the site's own host key that
-  opens no session, is a monitor's to run apart (chunk C). They share a
-  network with IPv6, so a reader's IPv6 connection keeps its address where
-  Docker's proxy would hand it on as the gateway's. They log to standard
+  opens no session, is a monitor's to run apart. The site has a network of
+  its own with IPv6, so a reader's IPv6 connection keeps its address where
+  Docker's proxy would hand it on as the gateway's, and its default route
+  goes by that network, whose bridge the host lets start no connection.
+  The keep is not on it: it goes out by the network Coolify adds, and
+  finds names by two public resolvers its container is given, as under
+  gVisor Docker's own resolver answers nothing. They log to standard
   error, JSON lines off a terminal and text on one, and the site writes
   the record of readers to standard output; Docker's journald driver
   hands both to the host's journal, each line tagged by its service,
@@ -1588,12 +1592,18 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   the signature said the workflow built main, which the server now does
   itself, and both trust what main holds. It also took a registry, a
   token of Coolify's API on the host and a script run as root.
-- **The host** (chunk C): the firewall opens 22, 80 and 443 alone and
-  keeps the site from reaching out, the gateway and Coolify among it; the
-  admin's `sshd` on another port; Docker's `userland-proxy` off, so a
-  connection to the published port keeps its source however it comes; the
-  letters' folder and the token's file made with their owners; the host
-  key made once and backed up (SEC-10); journald keeping the logs.
+- **The host**, as the owner's homelab builds it from cloud-init:
+  Hetzner's firewall opens 22, 80 and 443 and the admin's `sshd` on 2222
+  alone; the host lets no connection start from the site's network, whose
+  bridge `deploy/compose.yaml` names, nor from any container to the host
+  itself, and bounds the new connections one address opens to the TUI a
+  minute (SEC-6); gVisor's `runsc` with `--host-uds`; Docker's `userland-proxy`
+  off, so a connection to the published port keeps its source however it
+  comes; the letters' folder noexec, which under gVisor stops a binary but
+  not a script, and the image has no interpreter; the token's file made
+  with its owner; the host key made once and kept on the owner's machine
+  too (SEC-10); journald keeping the logs 180 days; the IP data fetched
+  each month and the crawlers' lists each day.
 
 ## Testing strategy
 

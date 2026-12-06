@@ -40,7 +40,6 @@ x-hardened: &hardened
   restart: unless-stopped
   # the servers' own wait for what they have in hand, 30 seconds, and a few more
   stop_grace_period: 35s
-  networks: [paranin]
 
 # How each container's output reaches the host's journal, which keeps it for the collector (ADR-0001): a write never
 # waits on the journal, and past a buffer of 4 MB the oldest lines go rather than stall a server; each service tags its
@@ -91,6 +90,11 @@ services:
     # the TUI, the one port published; the web is Traefik's to reach on the network Coolify gives the services
     ports:
       - "22:2222"
+    # its own network, given the higher gateway priority, so its default route goes by the bridge the host lets start
+    # no connection (networks, below) and never by the network Coolify adds for Traefik
+    networks:
+      paranin:
+        gw_priority: 1
     volumes:
       - host-key:/etc/paranin/ssh:ro
       - keep-socket:/run/paranin/keep
@@ -131,12 +135,17 @@ services:
       test: ["CMD", "/usr/local/bin/paranin", "health", "keep"]
       # a full journal is read and compacted before the socket listens
       start_period: 120s
-    # no ports: the keep takes no connection but the site's, on its socket
+    # no ports: the keep takes no connection but the site's, on its socket; and no network named here, so it goes out
+    # by the one Coolify adds, or a local run's default
     volumes:
       - letters:/var/lib/paranin/letters
       - keep-socket:/run/paranin/keep
     secrets:
       - telegram_token
+    configs:
+      - source: keep-resolvers
+        target: /etc/resolv.conf
+        mode: 0444
     logging:
       driver: journald
       options:
@@ -151,11 +160,16 @@ services:
       nofile: {soft: 1024, hard: 1024}
 
 networks:
-  # IPv6 beside IPv4, so a reader's IPv6 connection to the published port keeps its source address, which the SSH host
-  # caps and the log names its client by; on a network of IPv4 alone Docker's proxy relays it, and every such reader is
-  # the network's gateway. The daemon's userland-proxy turned off (chunk C) keeps the source of every connection.
+  # The site's network, which the keep is not on. IPv6 beside IPv4, so a reader's IPv6 connection to the published port
+  # keeps its source address, which the SSH host caps and the log names its client by; on a network of IPv4 alone
+  # Docker's proxy relays it, and every such reader is the network's gateway. The daemon's userland-proxy off keeps the
+  # source of every connection. The bridge's name is fixed, as the host's firewall names it: no connection starts from
+  # it, to the internet or to the host, and one address opens a bounded number of new connections to the TUI a minute
+  # (SEC-6; docs/ARCHITECTURE.md, Deployment).
   paranin:
     enable_ipv6: true
+    driver_opts:
+      com.docker.network.bridge.name: paranin
     ipam:
       config:
         - subnet: fd52:7061:7261:6e69::/64
@@ -166,7 +180,8 @@ volumes:
   # the keep's socket, in the folder of the keep's user and the shared group alone
   keep-socket:
   # the letters, on the host's folder, of a noexec filesystem and owned by the keep's user: a bind keeps the noexec of
-  # the filesystem it is on, which a named volume's mount cannot ask for
+  # the filesystem it is on, which a named volume's mount cannot ask for. Under gVisor it stops a binary but not a
+  # script; the image has no interpreter
   letters:
     driver: local
     driver_opts:
@@ -178,3 +193,13 @@ secrets:
   # the bot's token, on the host, readable by the keep's user alone
   telegram_token:
     file: /srv/paranin/secrets/telegram_token
+
+configs:
+  # the resolvers the keep finds Telegram and IndexNow by: under gVisor, Docker's own resolver, 127.0.0.11, answers
+  # nothing, as Docker forwards it by a NAT rule of the container's network that gVisor's network stack never sees.
+  # The site, with no resolver it can reach, looks no name up at all. Two public resolvers of two companies, so one
+  # down leaves the other.
+  keep-resolvers:
+    content: |
+      nameserver 9.9.9.9
+      nameserver 1.1.1.1

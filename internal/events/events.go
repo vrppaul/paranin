@@ -1,0 +1,130 @@
+// Package events is the site's record of what its readers do, one event a thing done, on any face: a page read, a
+// file fetched, a session opened over SSH, a command run in it. A host builds each event where the thing happens, with
+// the visitor the visitors package made of the reader, and hands it to the recorder, which never makes the reader
+// wait; the recorder hands events on in batches to a sink, which writes them where a collector reads them. An event
+// holds no address and no text a reader typed: this package cannot name an address (depguard), and every value it
+// writes is cut short (longestValue).
+package events
+
+import "time"
+
+// Event is one thing a reader did: on which face and in which format, by whom, on which page and in which language,
+// sent from where, and what it was. A host fills these; the recorder stamps the moment and the writer the event's name.
+type Event struct {
+	Face     Face
+	Format   Format
+	Visitor  Visitor
+	Page     string
+	Language string
+	Referrer Referrer
+	Campaign Campaign
+	Detail   Detail
+	// at is when the recorder was handed the event, and id the name its sink writes it by, unique to it, so a collector
+	// that reads a line twice keeps it once
+	at time.Time
+	id string
+}
+
+// Face is the way a reader reached the site.
+type Face string
+
+const (
+	FaceWeb Face = "web"
+	FaceSSH Face = "ssh"
+)
+
+// Format is what a reader was sent: a page in HTML, in markdown or as the manual, a session's TUI, or a file of
+// another kind, a feed, a picture or the CV among them.
+type Format string
+
+const (
+	FormatHTML     Format = "html"
+	FormatMarkdown Format = "markdown"
+	FormatManual   Format = "manual"
+	FormatTUI      Format = "tui"
+	FormatFile     Format = "file"
+)
+
+// Visitor is who a reader is, as far as the site counts readers without knowing any: a name for the day, which the
+// next day's does not match, empty where the reader asked not to be counted; where the reader is, by country and city,
+// and the network they came through; and the agent they read with.
+type Visitor struct {
+	ID      string
+	Place   Place
+	Network Network
+	Agent   Agent
+}
+
+// Place is where a reader is: the country, as ISO 3166 codes it, and the city, by its English name; empty where
+// unknown.
+type Place struct {
+	Country string
+	City    string
+}
+
+// Network is the network a reader came through: its autonomous system's number, nothing where unknown, and the
+// organisation that holds it.
+type Network struct {
+	Number       uint32
+	Organization string
+}
+
+// Agent is what a reader reads with: its kind, its name where the site's table of agents names it, and whether its
+// address is among those its owner publishes for it.
+type Agent struct {
+	Kind         AgentKind
+	Name         string
+	Verification Verification
+}
+
+// AgentKind is the kind of agent a reader reads with: among them a crawler that gathers pages for a model to learn
+// from, and an assistant that fetches a page for its user as they ask.
+type AgentKind string
+
+const (
+	AgentBrowser         AgentKind = "browser"
+	AgentTerminal        AgentKind = "terminal"
+	AgentFeed            AgentKind = "feed"
+	AgentSearchCrawler   AgentKind = "crawler.search"
+	AgentTrainingCrawler AgentKind = "crawler.ai"
+	AgentAssistant       AgentKind = "assistant.ai"
+	AgentPreview         AgentKind = "preview"
+	AgentMonitor         AgentKind = "monitor"
+	AgentLibrary         AgentKind = "library"
+	AgentAutomation      AgentKind = "automation"
+	AgentUnknown         AgentKind = "unknown"
+)
+
+// AgentKinds are every kind of agent, which a table of agents names each of its agents by.
+func AgentKinds() []AgentKind {
+	return []AgentKind{
+		AgentBrowser, AgentTerminal, AgentFeed, AgentSearchCrawler, AgentTrainingCrawler, AgentAssistant, AgentPreview,
+		AgentMonitor, AgentLibrary, AgentAutomation, AgentUnknown,
+	}
+}
+
+// Verification is whether an agent's address is among those its owner publishes: an agent anyone may name itself
+// as, Googlebot first, is verified only so.
+type Verification string
+
+const (
+	// Verified is an address among those published for the agent.
+	Verified Verification = "verified"
+	// NotVerified is an address among none of them, an agent that names itself falsely.
+	NotVerified Verification = "not_verified"
+	// Unchecked is an agent whose owner publishes no addresses, or whose list the site does not hold.
+	Unchecked Verification = "unchecked"
+)
+
+// Referrer is where a reader came from: the host of another site, or the page of this site, by its path.
+type Referrer struct {
+	Host string
+	Page string
+}
+
+// Campaign is the campaign a link a reader followed names, by its utm_ parameters.
+type Campaign struct {
+	Source string
+	Medium string
+	Name   string
+}

@@ -271,6 +271,19 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: who a client is stands on nothing of ours
+        # The record of what readers do is handed events by the hosts and writes them out, so it stands on nothing of
+        # ours; and it names no address, which the visitors package alone reads, handing it a visitor that holds none
+        events-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/events/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/events
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the record of what readers do stands on nothing of ours
+            - pkg: net
+              desc: an event names no address; the visitors package reads one and keeps none
         # Typst's run, at its pinned version and in the repository's faces, is shared by the faces that draw with it,
         # which may not build on each other, so it stands under them on nothing of ours: a face hands it a template and
         # its facts

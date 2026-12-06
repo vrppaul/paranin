@@ -1,0 +1,175 @@
+package events
+
+// Detail is what an event says beyond the envelope every event shares, one type for each event's name; a change to
+// what a type holds that a collector reads otherwise raises its schema's number.
+//
+//sumtype:decl
+type Detail interface {
+	named() name
+}
+
+// name is an event's name, as a collector tells events apart by, and the number of its detail's schema.
+type name struct {
+	event  string
+	schema int
+}
+
+// PageView is a page read: on the web a page sent whole, on SSH a tab or a page shown. Prefetch marks a page a
+// browser fetched ahead, which its reader may never see.
+type PageView struct {
+	Prefetch bool `json:"prefetch"`
+}
+
+// Request is any other answer of the web, by its status and what it answered with: a page asked for its head alone, a
+// file the site serves, a feed, a card, the CV, robots.txt or the sitemap, by its path in the envelope; a move to
+// another address, or the page of no page, by no path, since a path the site does not serve is the asker's own text.
+type Request struct {
+	Status   int    `json:"status"`
+	Answer   Answer `json:"answer"`
+	Prefetch bool   `json:"prefetch"`
+}
+
+// Answer is what the web answered a request with.
+type Answer string
+
+const (
+	AnswerHead    Answer = "head"
+	AnswerFile    Answer = "file"
+	AnswerMoved   Answer = "moved"
+	AnswerMissing Answer = "missing"
+)
+
+// LetterSent is a letter the inbox took, written on the web's contact page or in the TUI's form.
+type LetterSent struct{}
+
+// SessionOpen is a session over SSH opened on its first page, in a terminal of a size, in cells.
+type SessionOpen struct {
+	Columns int `json:"columns"`
+	Rows    int `json:"rows"`
+}
+
+// SessionClose is a session over SSH ended: how long it lasted, in whole seconds, and how many pages it showed.
+type SessionClose struct {
+	LastedSeconds int64 `json:"lasted_seconds"`
+	Pages         int   `json:"pages"`
+}
+
+// CommandRun is a line run on the TUI's command line, by the command it ran, never what was typed.
+type CommandRun struct {
+	Command Command `json:"command"`
+}
+
+// Command is what a line of the TUI's command line ran: a command by its own name, a place gone to, or nothing known.
+type Command string
+
+const (
+	CommandQuit    Command = "quit"
+	CommandQuitAll Command = "quit_all"
+	CommandEdit    Command = "edit"
+	CommandHelp    Command = "help"
+	CommandHire    Command = "hire"
+	CommandPlace   Command = "place"
+	CommandUnknown Command = "unknown"
+)
+
+// SearchRun is a search run in the TUI, by how much it found, never what was searched for.
+type SearchRun struct {
+	Found Found `json:"found"`
+}
+
+// FormStep is a step of the TUI's form: opened, a question asked, by its field, sent on, or closed.
+type FormStep struct {
+	Step  Step   `json:"step"`
+	Field string `json:"field,omitempty"`
+}
+
+// Step is a step of the TUI's form.
+type Step string
+
+const (
+	StepOpened  Step = "opened"
+	StepAsked   Step = "asked"
+	StepSending Step = "sending"
+	StepClosed  Step = "closed"
+)
+
+// Copy is a value copied in the TUI, or a copy that found none, never the value.
+type Copy struct {
+	Copied bool `json:"copied"`
+}
+
+// ThemeSet is the theme a terminal said it shows, light or dark.
+type ThemeSet struct {
+	Theme Theme `json:"theme"`
+}
+
+// Theme is a terminal's theme.
+type Theme string
+
+const (
+	ThemeLight Theme = "light"
+	ThemeDark  Theme = "dark"
+)
+
+// The names of the events and the numbers of their schemas
+const (
+	firstSchema        = 1
+	pageViewName       = "page.view"
+	requestName        = "request"
+	letterSentName     = "letter.sent"
+	sessionOpenName    = "session.open"
+	sessionCloseName   = "session.close"
+	commandRunName     = "command.run"
+	searchRunName      = "search.run"
+	formStepName       = "form.step"
+	copyName           = "copy"
+	themeSetName       = "theme.set"
+	pageViewSchema     = firstSchema
+	requestSchema      = firstSchema
+	letterSentSchema   = firstSchema
+	sessionOpenSchema  = firstSchema
+	sessionCloseSchema = firstSchema
+	commandRunSchema   = firstSchema
+	searchRunSchema    = firstSchema
+	formStepSchema     = firstSchema
+	copySchema         = firstSchema
+	themeSetSchema     = firstSchema
+)
+
+func (PageView) named() name     { return name{event: pageViewName, schema: pageViewSchema} }
+func (Request) named() name      { return name{event: requestName, schema: requestSchema} }
+func (LetterSent) named() name   { return name{event: letterSentName, schema: letterSentSchema} }
+func (SessionOpen) named() name  { return name{event: sessionOpenName, schema: sessionOpenSchema} }
+func (SessionClose) named() name { return name{event: sessionCloseName, schema: sessionCloseSchema} }
+func (CommandRun) named() name   { return name{event: commandRunName, schema: commandRunSchema} }
+func (SearchRun) named() name    { return name{event: searchRunName, schema: searchRunSchema} }
+func (FormStep) named() name     { return name{event: formStepName, schema: formStepSchema} }
+func (Copy) named() name         { return name{event: copyName, schema: copySchema} }
+func (ThemeSet) named() name     { return name{event: themeSetName, schema: themeSetSchema} }
+
+// Found is how much a search found, as a few bands, so the count never hints at what was searched for.
+type Found string
+
+const (
+	FoundNone Found = "none"
+	FoundOne  Found = "one"
+	FoundFew  Found = "few"
+	FoundMany Found = "many"
+)
+
+// The most matches a search finds that count as few; past it they are many
+const mostFew = 9
+
+// FoundOf is the band a count of matches falls in.
+func FoundOf(count int) Found {
+	switch {
+	case count <= 0:
+		return FoundNone
+	case count == 1:
+		return FoundOne
+	case count <= mostFew:
+		return FoundFew
+	default:
+		return FoundMany
+	}
+}

@@ -1,0 +1,301 @@
+package events
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// writtenLine is a line the sink wrote, as a collector reads it, by the keys a test reads.
+type writtenLine struct {
+	Kind    string          `json:"kind"`
+	Time    time.Time       `json:"time"`
+	Event   string          `json:"event"`
+	Schema  int             `json:"schema"`
+	ID      string          `json:"id"`
+	Face    Face            `json:"face"`
+	Page    string          `json:"page"`
+	Visitor string          `json:"visitor"`
+	Country string          `json:"country"`
+	Detail  json.RawMessage `json:"detail"`
+}
+
+// linesOf are the lines a sink wrote into a buffer, each read as a collector reads it.
+func linesOf(test *testing.T, written *bytes.Buffer) []writtenLine {
+	test.Helper()
+	read := []writtenLine{}
+	decoder := json.NewDecoder(written)
+	for decoder.More() {
+		var next writtenLine
+		if err := decoder.Decode(&next); err != nil {
+			test.Fatalf("a line the sink wrote is no JSON: %v", err)
+		}
+		read = append(read, next)
+	}
+	return read
+}
+
+// countingLog keeps what a recorder logs, to read its counts back.
+type countingLog struct {
+	mutex   sync.Mutex
+	records []slog.Record
+}
+
+func (log *countingLog) Enabled(context.Context, slog.Level) bool { return true }
+
+func (log *countingLog) Handle(_ context.Context, record slog.Record) error {
+	log.mutex.Lock()
+	defer log.mutex.Unlock()
+	log.records = append(log.records, record.Clone())
+	return nil
+}
+
+func (log *countingLog) WithAttrs([]slog.Attr) slog.Handler { return log }
+
+func (log *countingLog) WithGroup(string) slog.Handler { return log }
+
+// counts are the counts of every heartbeat the log holds, in order.
+func (log *countingLog) counts() []heartbeatCounts {
+	log.mutex.Lock()
+	defer log.mutex.Unlock()
+	beats := []heartbeatCounts{}
+	for _, record := range log.records {
+		counted := heartbeatCounts{emitted: 0, dropped: 0}
+		record.Attrs(counted.read)
+		beats = append(beats, counted)
+	}
+	return beats
+}
+
+// heartbeatCounts are what a heartbeat counted.
+type heartbeatCounts struct {
+	emitted int64
+	dropped int64
+}
+
+// read takes a heartbeat's attribute into the counts, where it is a count, and goes on to the next.
+func (counted *heartbeatCounts) read(attribute slog.Attr) bool {
+	switch attribute.Key {
+	case emittedKey:
+		counted.emitted = attribute.Value.Int64()
+	case droppedKey:
+		counted.dropped = attribute.Value.Int64()
+	}
+	return true
+}
+
+// refusingSink refuses every batch.
+type refusingSink struct{}
+
+func (refusingSink) Write([]Event) error { return errors.New("the journal is gone") }
+
+// A page read on the web, as a test hands it in.
+func pageRead(page string) Event {
+	return Event{
+		Face: FaceWeb, Format: FormatHTML, Page: page, Language: "",
+		Visitor:  Visitor{ID: "a1b2", Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: ""}, Agent: Agent{Kind: AgentBrowser, Name: "", Verification: Unchecked}},
+		Referrer: Referrer{Host: "", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: PageView{Prefetch: false},
+	}
+}
+
+// Each event is a line of its own, marked as an event and named by its detail's type, its values under flat keys.
+func TestEachEventIsALineOfFlatKeys(test *testing.T) {
+	var written bytes.Buffer
+	first, second := pageRead("/blog"), pageRead("/experience")
+	second.Detail = Request{Status: 200, Answer: AnswerFile, Prefetch: false}
+	if err := NewLines(&written).Write([]Event{first, second}); err != nil {
+		test.Fatalf("write two events: %v", err)
+	}
+	lines := linesOf(test, &written)
+	if len(lines) != 2 {
+		test.Fatalf("two events wrote %d lines; want 2", len(lines))
+	}
+	cases := []struct {
+		name  string
+		line  writtenLine
+		event string
+		page  string
+	}{
+		{name: "a page read", line: lines[0], event: pageViewName, page: "/blog"},
+		{name: "a request", line: lines[1], event: requestName, page: "/experience"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			got := testCase.line
+			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.Visitor != "a1b2" || got.Country != "CZ" {
+				test.Errorf("the line reads %+v; want an event %q of the page %q by the visitor a1b2 from CZ", got, testCase.event, testCase.page)
+			}
+		})
+	}
+}
+
+// A value longer than a line holds is cut, so no probe's path makes a line as long as it likes.
+func TestAValuePastItsBoundIsCut(test *testing.T) {
+	var written bytes.Buffer
+	long := "/" + strings.Repeat("é", longestValue)
+	if err := NewLines(&written).Write([]Event{pageRead(long)}); err != nil {
+		test.Fatalf("write an event: %v", err)
+	}
+	got := linesOf(test, &written)[0].Page
+	if len(got) > longestValue || !strings.HasPrefix(long, got) {
+		test.Errorf("a page of %d bytes is written as %d bytes; want at most %d, the page's start", len(long), len(got), longestValue)
+	}
+}
+
+// The recorder hands the sink each event within a second of its record, at the moment it was recorded, each named
+// apart.
+func TestTheRecorderHandsEachEventOnWithinASecond(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		var written bytes.Buffer
+		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler))
+		ctx, stop := context.WithCancel(test.Context())
+		defer stop()
+		go recorder.Run(ctx)
+		recordedAt := time.Now().UTC()
+		recorder.Record(pageRead("/"))
+		recorder.Record(pageRead("/blog"))
+		time.Sleep(batchInterval)
+		synctest.Wait()
+		lines := linesOf(test, &written)
+		if len(lines) != 2 || lines[0].Page != "/" || lines[1].Page != "/blog" {
+			test.Fatalf("a second after two records the sink holds %+v; want the two, in order", lines)
+		}
+		if !lines[0].Time.Equal(recordedAt) || lines[0].ID == "" || lines[0].ID == lines[1].ID {
+			test.Errorf("the lines are stamped %v and named %q and %q; want %v, and two names apart", lines[0].Time, lines[0].ID, lines[1].ID, recordedAt)
+		}
+	})
+}
+
+// A record never waits: an event that finds the room full is dropped, and the next heartbeat counts it.
+func TestARecordNeverWaitsAndCountsTheDropped(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		var written bytes.Buffer
+		const overflow = 3
+		log := &countingLog{mutex: sync.Mutex{}, records: nil}
+		recorder := NewRecorder(NewLines(&written), slog.New(log))
+		for range pendingCapacity + overflow {
+			recorder.Record(pageRead("/"))
+		}
+		ctx, stop := context.WithCancel(test.Context())
+		defer stop()
+		go recorder.Run(ctx)
+		time.Sleep(heartbeatInterval)
+		synctest.Wait()
+		want := heartbeatCounts{emitted: pendingCapacity, dropped: overflow}
+		if got := log.counts(); len(got) != 1 || got[0] != want {
+			test.Errorf("the heartbeats count %+v; want one of %+v", got, want)
+		}
+	})
+}
+
+// A stop writes the events still waiting before the recorder returns.
+func TestAStopWritesTheEventsStillWaiting(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		var written bytes.Buffer
+		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler))
+		const waiting = largestBatch + 1
+		for range waiting {
+			recorder.Record(pageRead("/"))
+		}
+		ctx, stop := context.WithCancel(test.Context())
+		stop()
+		recorder.Run(ctx)
+		if got := len(linesOf(test, &written)); got != waiting {
+			test.Errorf("a stop wrote %d of the %d events waiting", got, waiting)
+		}
+	})
+}
+
+// A batch the sink refuses is counted as dropped.
+func TestABatchTheSinkRefusesIsCountedAsDropped(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		log := &countingLog{mutex: sync.Mutex{}, records: nil}
+		recorder := NewRecorder(refusingSink{}, slog.New(log))
+		ctx, stop := context.WithCancel(test.Context())
+		defer stop()
+		go recorder.Run(ctx)
+		recorder.Record(pageRead("/"))
+		time.Sleep(heartbeatInterval)
+		synctest.Wait()
+		heartbeats := log.counts()
+		// the log holds the sink's refusal, then the heartbeat
+		want := heartbeatCounts{emitted: 0, dropped: 1}
+		if len(heartbeats) == 0 || heartbeats[len(heartbeats)-1] != want {
+			test.Errorf("the heartbeats count %+v; want the last of %+v", heartbeats, want)
+		}
+	})
+}
+
+// A search's count is said as a band, so it hints at nothing searched for.
+func TestASearchesCountIsABand(test *testing.T) {
+	cases := []struct {
+		count int
+		want  Found
+	}{
+		{count: 0, want: FoundNone},
+		{count: 1, want: FoundOne},
+		{count: 2, want: FoundFew},
+		{count: mostFew, want: FoundFew},
+		{count: mostFew + 1, want: FoundMany},
+	}
+	for _, testCase := range cases {
+		test.Run(strconv.Itoa(testCase.count), func(test *testing.T) {
+			if got := FoundOf(testCase.count); got != testCase.want {
+				test.Errorf("FoundOf(%d) = %q; want %q", testCase.count, got, testCase.want)
+			}
+		})
+	}
+}
+
+// blockingSink holds every batch it is handed until it is released.
+type blockingSink struct {
+	released chan struct{}
+}
+
+func (sink blockingSink) Write([]Event) error {
+	<-sink.released
+	return nil
+}
+
+// runUntilStopped runs a recorder until its context ends, then says it returned.
+func runUntilStopped(ctx context.Context, recorder *Recorder, returned chan<- struct{}) {
+	defer close(returned)
+	recorder.Run(ctx)
+}
+
+// A sink that never returns stops neither the count of what is dropped nor the stop, which comes within StopGrace.
+func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		released := make(chan struct{})
+		defer close(released)
+		log := &countingLog{mutex: sync.Mutex{}, records: nil}
+		recorder := NewRecorder(blockingSink{released: released}, slog.New(log))
+		ctx, stop := context.WithCancel(test.Context())
+		returned := make(chan struct{})
+		go runUntilStopped(ctx, recorder, returned)
+		for range pendingCapacity * 2 {
+			recorder.Record(pageRead("/"))
+		}
+		time.Sleep(heartbeatInterval)
+		synctest.Wait()
+		if counted := log.counts(); len(counted) != 1 || counted[0].emitted != 0 || counted[0].dropped == 0 {
+			test.Fatalf("with the sink stuck the heartbeats count %+v; want one, of nothing emitted and some dropped", counted)
+		}
+		stop()
+		time.Sleep(StopGrace)
+		synctest.Wait()
+		select {
+		case <-returned:
+		default:
+			test.Errorf("the recorder had not returned %s after its stop, with the sink stuck", StopGrace)
+		}
+	})
+}

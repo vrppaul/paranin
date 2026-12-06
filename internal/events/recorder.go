@@ -1,0 +1,190 @@
+package events
+
+import (
+	"context"
+	"crypto/rand"
+	"log/slog"
+	"sync/atomic"
+	"time"
+)
+
+// The most events waiting for the sink, past which an event is dropped and counted, so a reader never waits on the
+// record: some four seconds of a thousand answers a second while the sink stalls, about 2 MB of events
+const pendingCapacity = 4096
+
+// How many events the sink is handed at once at most, and how long an event waits for others to join its batch: a
+// line reaches the journal within a second, in one write for every few hundred
+const (
+	largestBatch  = 256
+	batchInterval = time.Second
+)
+
+// How often the log says how many events the sink took and how many were dropped since it last said
+const heartbeatInterval = time.Minute
+
+// StopGrace is how long Run goes on handing the sink the events still waiting once its context ends: it returns by
+// then whatever the sink does, those it could not hand counted as dropped, so a stop never waits on a stuck sink.
+const StopGrace = 5 * time.Second
+
+// What the log says of the events and of a batch the sink refused, and its keys
+const (
+	heartbeatLog  = "the events since the last count"
+	sinkFaultLog  = "the sink refused a batch of events"
+	emittedKey    = "emitted"
+	droppedKey    = "dropped"
+	errorKey      = "error"
+	eventCountKey = "events"
+)
+
+// Sink takes the events in batches, in the order they were recorded, and writes them where a collector reads them;
+// it keeps no batch after it returns.
+type Sink interface {
+	Write(batch []Event) error
+}
+
+// Recorder takes each event a host hands it at once, never making the host wait, gathers them into batches (Run) and
+// hands each to its sink from a writer of its own, so a sink that stalls stops neither the gathering nor the count;
+// it counts what the sink took and what was dropped, and logs both a minute.
+type Recorder struct {
+	pending chan Event
+	// batches hands the writer a batch once it has written the last
+	batches chan []Event
+	sink    Sink
+	logger  *slog.Logger
+	emitted atomic.Int64
+	dropped atomic.Int64
+}
+
+// NewRecorder is a recorder that hands its events to a sink and logs its counts to a logger.
+func NewRecorder(sink Sink, logger *slog.Logger) *Recorder {
+	return &Recorder{
+		pending: make(chan Event, pendingCapacity), batches: make(chan []Event), sink: sink, logger: logger,
+		emitted: atomic.Int64{}, dropped: atomic.Int64{},
+	}
+}
+
+// Record takes an event at the moment it happens, or drops it, counted, where the events waiting fill the room.
+func (recorder *Recorder) Record(event Event) {
+	event.at = time.Now()
+	select {
+	case recorder.pending <- event:
+	default:
+		recorder.dropped.Add(1)
+	}
+}
+
+// gathering is the batch Run gathers, and whether it is due to the writer: a second after its first event, or full.
+type gathering struct {
+	batch []Event
+	due   bool
+}
+
+// Run gathers the events into batches and hands each to the writer until the context ends, a batch as it fills or a
+// second after its first event came, and logs the counts each minute; then it hands on those still waiting, for
+// StopGrace at most, logs the counts a last time, and returns. It runs once.
+func (recorder *Recorder) Run(ctx context.Context) {
+	written := make(chan struct{})
+	go recorder.write(written)
+	batching := time.NewTicker(batchInterval)
+	defer batching.Stop()
+	heartbeat := time.NewTicker(heartbeatInterval)
+	defer heartbeat.Stop()
+	gathered := gathering{batch: make([]Event, 0, largestBatch), due: false}
+	for {
+		select {
+		case <-ctx.Done():
+			recorder.drain(gathered.batch, written)
+			return
+		case event := <-gathered.room(recorder.pending):
+			gathered.batch = append(gathered.batch, event)
+		case gathered.handedTo(recorder.batches) <- gathered.batch:
+			gathered = gathering{batch: make([]Event, 0, largestBatch), due: false}
+		case <-batching.C:
+			gathered.due = len(gathered.batch) > 0
+		case <-heartbeat.C:
+			recorder.beat()
+		}
+	}
+}
+
+// room is the channel of events waiting while the batch has room for one, and none, which never gives, while it is
+// full.
+func (gathered gathering) room(pending chan Event) chan Event {
+	if len(gathered.batch) >= largestBatch {
+		return nil
+	}
+	return pending
+}
+
+// handedTo is the writer's channel while the batch is due or full, and none, which never takes, otherwise.
+func (gathered gathering) handedTo(batches chan []Event) chan []Event {
+	if len(gathered.batch) == 0 || !gathered.due && len(gathered.batch) < largestBatch {
+		return nil
+	}
+	return batches
+}
+
+// write hands each batch it is given to the sink until there are no more, then says so.
+func (recorder *Recorder) write(written chan<- struct{}) {
+	defer close(written)
+	for batch := range recorder.batches {
+		recorder.written(batch)
+	}
+}
+
+// drain hands the writer the batch begun and every event still waiting, and waits for it to write them, until the
+// grace runs out, counting those it could not hand as dropped; then it logs the counts. The writer ends once it has
+// written what it was handed, however long its sink takes.
+func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
+	grace := time.NewTimer(StopGrace)
+	defer grace.Stop()
+	defer recorder.beat()
+	waiting := recorder.withWaiting(batch)
+	for len(waiting) > 0 {
+		next := waiting[:min(len(waiting), largestBatch)]
+		select {
+		case recorder.batches <- next:
+			waiting = waiting[len(next):]
+		case <-grace.C:
+			recorder.dropped.Add(int64(len(waiting)))
+			close(recorder.batches)
+			return
+		}
+	}
+	close(recorder.batches)
+	select {
+	case <-written:
+	case <-grace.C:
+	}
+}
+
+// withWaiting is a batch with every event still waiting added.
+func (recorder *Recorder) withWaiting(batch []Event) []Event {
+	for {
+		select {
+		case event := <-recorder.pending:
+			batch = append(batch, event)
+		default:
+			return batch
+		}
+	}
+}
+
+// written hands a batch to the sink, each event named first, and counts it as emitted or, where the sink refuses it,
+// dropped.
+func (recorder *Recorder) written(batch []Event) {
+	for place := range batch {
+		batch[place].id = rand.Text()
+	}
+	if err := recorder.sink.Write(batch); err != nil {
+		recorder.logger.Warn(sinkFaultLog, errorKey, err, eventCountKey, len(batch))
+		recorder.dropped.Add(int64(len(batch)))
+		return
+	}
+	recorder.emitted.Add(int64(len(batch)))
+}
+
+// beat logs how many events the sink took and how many were dropped since it last logged, and counts again from none.
+func (recorder *Recorder) beat() {
+	recorder.logger.Info(heartbeatLog, emittedKey, recorder.emitted.Swap(0), droppedKey, recorder.dropped.Swap(0))
+}

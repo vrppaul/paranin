@@ -523,7 +523,8 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
 - The salary: brackets of the profile's `contact.salary`, from `min` to `soft_max` in four equal steps and the one past
   it, `300k+`; under them `in` and the currencies as Radio in a row (owner, 2026-11-28).
 - At the window's foot, in one place on every question: the privacy line, `small` in `muted`, "Only I read it. It is
-  kept a year." (how a message reaches him is never named, owner 2026-11-28), then the buttons:
+  kept a year." (how a message reaches him is never named, owner 2026-11-28), and after it the privacy page's title,
+  `Privacy`, a Link to it in the form's language (owner, 2026-12-06); then the buttons:
   Skip, quiet, on an optional question alone; Next, the primary, which on an optional question waits, its words
   `faint` with no fill, until it is answered, so the two never do one thing; on the last question Next is Send (owner,
   2026-11-28).
@@ -910,6 +911,8 @@ with no name over a level: size and weight tell them apart (owner, 2026-11-27).
   from, or to paran.in where the site cannot tell it, the simplest way (owner, 2026-11-28). The foot line with one
   window, `1:write me`, as a project's page; the text faces give it one line, "Write to me at pavel@paran.in.";
   search engines index it, with a description of its own; its card is the résumé's (owner, 2026-11-28).
+- `/privacy`: the privacy notice, drawn as a post's Article with no facts and no Panes; the foot line with one window,
+  as a project's page; search engines do not index it (owner, 2026-12-06).
 
 ## Social cards
 

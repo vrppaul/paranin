@@ -10,10 +10,20 @@ import (
 )
 
 // How many letters the inbox takes in a window of time from one client: a hirer's letter and a few more to set it
-// right. There is no rate for everyone, so a flood shuts out only the clients that send it, as the owner decided.
+// right. A flood shuts out only the clients that send it; the ceiling below holds everyone far above real mail.
 const (
 	clientLetters = 5
 	rateWindow    = 10 * time.Minute
+)
+
+// The ceiling on letters from everyone together, a fuse against a site broken into, which names any client it likes to
+// the keep (docs/ARCHITECTURE.md, ADR-0006), so no rate by client or allocation holds what it sends, as the owner
+// decided. Three hundred an hour is ten times the busiest day of real mail one could imagine, thirty hirers' letters,
+// in an hour, so no hirer meets it; and it bounds what the owner's Telegram is sent, a message every twelve seconds at
+// most.
+const (
+	everyoneLetters = 300
+	ceilingWindow   = time.Hour
 )
 
 // allocationLetters is how many letters the clients of one allocation write together in the window: three clients'
@@ -33,7 +43,20 @@ const (
 )
 
 // recentWindow is how long a letter kept stays in the record the rates are read off: the longest of their windows.
-const recentWindow = max(rateWindow, identicalWindow)
+const recentWindow = max(rateWindow, identicalWindow, ceilingWindow)
+
+// limit is the rule that refuses a letter: none, the client's rate, its allocation's, the cap on one wording, or the
+// ceiling on everyone.
+type limit int
+
+// The rules, in the order a letter is held to them
+const (
+	noLimit limit = iota
+	clientLimit
+	allocationLimit
+	wordingLimit
+	everyoneLimit
+)
 
 // recentHeld is the most letters the record holds, its oldest dropped past it, so a flood from many allocations holds
 // no more than some 2.5 MB of it: a letter's record takes some 150 bytes, two prefixes, two fingerprints and a moment,
@@ -54,9 +77,10 @@ type recentLetter struct {
 }
 
 // recentLetters are the letters kept within the longest window, oldest first, the one record the rates and the
-// resent letters are read off. The caller serialises its calls.
+// resent letters are read off, and when the ceiling last raised an alert. The caller serialises its calls.
 type recentLetters struct {
-	kept []recentLetter
+	kept           []recentLetter
+	ceilingAlerted time.Time
 }
 
 // notInWording is what wordingCharacter maps a character a wording leaves out to, which strings.Map drops.
@@ -96,15 +120,35 @@ func (recent *recentLetters) isResent(incoming recentLetter) bool {
 	})
 }
 
-// isFull is whether as many letters have been kept as the client may write, or its allocation, within the rates'
-// window, or as many of one wording as everyone may within the cap's.
-func (recent *recentLetters) isFull(incoming recentLetter) bool {
+// passedLimit is the first rule a letter would pass: as many letters kept as the client may write, or its allocation,
+// within the rates' window; as many of one wording as everyone may within the cap's; or as many from everyone as the
+// ceiling takes within its window. None where it passes no rule.
+func (recent *recentLetters) passedLimit(incoming recentLetter) limit {
 	rateSince := incoming.keptAt.Add(-rateWindow)
-	return recent.countSince(rateSince, func(letter recentLetter) bool { return letter.client == incoming.client }) >= clientLetters ||
-		recent.countSince(rateSince, func(letter recentLetter) bool { return letter.allocation == incoming.allocation }) >= allocationLetters ||
-		recent.countSince(incoming.keptAt.Add(-identicalWindow), func(letter recentLetter) bool {
-			return letter.wordingPrint == incoming.wordingPrint
-		}) >= identicalLetters
+	switch {
+	case recent.countSince(rateSince, func(letter recentLetter) bool { return letter.client == incoming.client }) >= clientLetters:
+		return clientLimit
+	case recent.countSince(rateSince, func(letter recentLetter) bool { return letter.allocation == incoming.allocation }) >= allocationLetters:
+		return allocationLimit
+	case recent.countSince(incoming.keptAt.Add(-identicalWindow), func(letter recentLetter) bool {
+		return letter.wordingPrint == incoming.wordingPrint
+	}) >= identicalLetters:
+		return wordingLimit
+	case recent.countSince(incoming.keptAt.Add(-ceilingWindow), func(recentLetter) bool { return true }) >= everyoneLetters:
+		return everyoneLimit
+	default:
+		return noLimit
+	}
+}
+
+// isCeilingAlertDue is whether the ceiling, refusing a letter at a moment, raises an alert: the first time it refuses
+// in its window, not once for each letter; it holds that it did.
+func (recent *recentLetters) isCeilingAlertDue(now time.Time) bool {
+	if !recent.ceilingAlerted.IsZero() && now.Sub(recent.ceilingAlerted) < ceilingWindow {
+		return false
+	}
+	recent.ceilingAlerted = now
+	return true
 }
 
 // countSince is how many letters kept after a moment a rule holds alike.

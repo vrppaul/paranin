@@ -38,6 +38,10 @@ const (
 // What the log says of a letter the file did not keep, whether it could not be encoded or not written
 const notKeptLog = "a letter was not kept"
 
+// What the log says, at Error, the first time in its window the ceiling on everyone refuses a letter: an alert, as
+// real mail never meets it, a monitor reading it by its words, which stay as they are
+const ceilingAlertLog = "the ceiling on letters from everyone refused a letter: a flood, or a site naming any client"
+
 // How often Run drops the letters past their year
 const pruneInterval = 24 * time.Hour
 
@@ -59,7 +63,10 @@ type Inbox struct {
 func New(path string, logger *slog.Logger, adapters ...outbox.Adapter[letter.Letter]) *Inbox {
 	letters := newStore(path, logger)
 	delivery := outbox.New(letters, logger, adapters...)
-	return &Inbox{store: letters, taking: sync.Mutex{}, recent: recentLetters{kept: nil}, logger: logger, outbox: delivery, names: delivery.Names()}
+	return &Inbox{
+		store: letters, taking: sync.Mutex{}, recent: recentLetters{kept: nil, ceilingAlerted: time.Time{}}, logger: logger,
+		outbox: delivery, names: delivery.Names(),
+	}
 }
 
 // Adapters are the names of the adapters the inbox delivers by, in the order they were handed.
@@ -99,8 +106,8 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 		inbox.logger.InfoContext(ctx, "a letter sent again was answered as kept", slog.Int(keySize, sizeOf(incoming)))
 		return letter.Sent{Letter: incoming}
 	}
-	if inbox.recent.isFull(recent) {
-		inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
+	if passed := inbox.recent.passedLimit(recent); passed != noLimit {
+		inbox.logRefusal(ctx, passed, now)
 		return letter.NotSent{Reason: letter.TooMany}
 	}
 	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names), DeliveredBy: nil}
@@ -112,6 +119,16 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 	inbox.logger.InfoContext(ctx, "a letter was kept",
 		slog.String(keyID, kept.ID), slog.String(keySource, string(incoming.Source())), slog.Int(keySize, sizeOf(incoming)))
 	return letter.Sent{Letter: incoming}
+}
+
+// logRefusal logs a letter refused at a moment for passing a rule: a warning for each, and, the first time in its
+// window the ceiling on everyone refuses, an alert at Error.
+func (inbox *Inbox) logRefusal(ctx context.Context, passed limit, now time.Time) {
+	if passed == everyoneLimit && inbox.recent.isCeilingAlertDue(now) {
+		inbox.logger.ErrorContext(ctx, ceilingAlertLog)
+		return
+	}
+	inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")
 }
 
 // sizeOf is how many bytes the text of a letter holds.

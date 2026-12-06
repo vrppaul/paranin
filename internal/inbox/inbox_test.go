@@ -64,6 +64,8 @@ const (
 	oneIPv6Allocation    = "2001:db8:5:%x::1"
 	lastOfIPv6Allocation = "2001:db8:5:ff::1"
 	ownAllocations       = "198.18.%d.1"
+	// as many clients as the ceiling takes and more, each of an allocation of its own, an IPv6 /48
+	manyAllocations = "2001:db8:%x::1"
 )
 
 // How long a test lets a running inbox go on until a letter is past its year and a day's prune has dropped it, and
@@ -717,9 +719,9 @@ func appendTo(test *testing.T, path string, line []byte) {
 	}
 }
 
-// A client writes five letters in ten minutes and the clients of one allocation fifteen together, and no rate holds
-// everyone; an IPv6 client is its /64; a client may write again once its letters are ten minutes old. A letter past a
-// rate is told as too many, and none is kept for it.
+// A client writes five letters in ten minutes and the clients of one allocation fifteen together, and many
+// allocations more, as everyone's ceiling stands far above them; an IPv6 client is its /64; a client may write again
+// once its letters are ten minutes old. A letter past a rate is told as too many, and none is kept for it.
 func TestTheRatesHoldEachClientAndEachAllocation(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -817,6 +819,35 @@ func TestTheCapHoldsLettersOfOneWording(test *testing.T) {
 			})
 		})
 	}
+}
+
+// Letters from everyone together are taken three hundred an hour, each client and allocation within its own rates, as
+// a site broken into names any client it likes: the next, a minute short of the hour, is told as too many and alerts
+// once, at Error, a second refused alerts no more, and once the hour is out a letter is taken again.
+func TestTheCeilingHoldsLettersFromEveryone(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		logged := fixtures.ErrorCounter{Count: &atomic.Int32{}}
+		inbox := New(lettersPath(test), slog.New(logged))
+		senders := clientsOf(manyAllocations, everyoneLetters+2)
+		for number, sender := range senders[:everyoneLetters] {
+			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), netip.MustParseAddr(sender)); !isSent(got) {
+				test.Fatalf("Receive of the letter %d from %s = %+v, want it sent", number, sender, got)
+			}
+		}
+		time.Sleep(ceilingWindow - time.Minute)
+		refused := []letter.Outcome{}
+		for number := everyoneLetters; number < len(senders); number++ {
+			refused = append(refused, inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), netip.MustParseAddr(senders[number])))
+		}
+		alerts := logged.Count.Load()
+		time.Sleep(time.Minute)
+		later := inbox.Receive(context.Background(), fieldsNumbered(len(senders)), offerOf(test), netip.MustParseAddr(senders[0]))
+		tooMany := letter.Outcome(letter.NotSent{Reason: letter.TooMany})
+		if !slices.Equal(refused, []letter.Outcome{tooMany, tooMany}) || alerts != 1 || !isSent(later) {
+			test.Errorf("past the ceiling = %+v with %d alerts, an hour on %+v; want too many twice, one alert, then sent",
+				refused, alerts, later)
+		}
+	})
 }
 
 // clientsOf are as many addresses as a format writes for the numbers from one, no two of one client.

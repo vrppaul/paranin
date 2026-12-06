@@ -1,0 +1,118 @@
+// Package visitors is the one place a reader's address enters the record of what readers do, and it keeps none: of
+// the address and the agent a reader reads with it makes a visitor, a name for the day, the place and the network the
+// address lies in, and the agent, by the table the package embeds, verified against the addresses its owner
+// publishes; then it lets the address go. The day's name is a keyed hash under a salt made for each day in memory and
+// never written, so no day's name is matched to another's, nor to the address, once the salt is gone. The place and
+// the network come from DB-IP's free databases (CC BY 4.0), and the published addresses from the lists the host
+// fetches, all files of a folder the configuration names, read again as they change: a file missing leaves what it
+// would tell unsaid and stops nothing. A reader who asks not to be counted is named by their agent alone.
+package visitors
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"log/slog"
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/vrppaul/paranin/internal/clients"
+	"github.com/vrppaul/paranin/internal/events"
+)
+
+// How long the folder's files stand before the package looks whether they changed: the host fetches the lists a day
+// and the databases a month, so a change is read within the hour of its fetch
+const lookInterval = 10 * time.Minute
+
+// How many bytes of the keyed hash name a visitor, half of SHA-256's: past what a day's readers would ever share
+const visitorBytes = 16
+
+// What parts the values the hash is taken of, a byte no address block or agent holds
+const hashSeparator = "\x00"
+
+// Arrival is a reader as a host meets them: the address they connect from, the agent they name, their User-Agent or
+// their SSH client's version, and whether they asked not to be counted.
+type Arrival struct {
+	Address  netip.Addr
+	Agent    string
+	OptedOut bool
+}
+
+// Visitors makes a visitor of each arrival: the agents of the embedded table, the day's salt, and what the folder's
+// files tell, read again by Run as they change.
+type Visitors struct {
+	folder string
+	logger *slog.Logger
+	agents []agent
+	// lists are the files of published addresses the agents name, each once
+	lists []string
+	salt  dailySalt
+	// mutex guards held: a lookup reads it, and Run replaces it
+	mutex sync.RWMutex
+	held  holdings
+}
+
+// New is the visitors of a folder's files, read now, missing ones logged and left unsaid, by the embedded table of
+// agents; a fault where the table does not read.
+func New(folder string, logger *slog.Logger) (*Visitors, error) {
+	agents, err := agentsOf(agentTable())
+	if err != nil {
+		return nil, err
+	}
+	return visitorsOf(folder, agents, logger), nil
+}
+
+// visitorsOf are the visitors of a folder's files, read now, by a table's agents.
+func visitorsOf(folder string, agents []agent, logger *slog.Logger) *Visitors {
+	visitors := &Visitors{
+		folder: folder, logger: logger, agents: agents, lists: listsOf(agents),
+		salt: dailySalt{mutex: sync.Mutex{}, day: time.Time{}, key: nil}, mutex: sync.RWMutex{}, held: emptyHoldings(),
+	}
+	visitors.reload()
+	return visitors
+}
+
+// Run reads the folder's files again each time they change, until the context ends.
+func (visitors *Visitors) Run(ctx context.Context) {
+	looking := time.NewTicker(lookInterval)
+	defer looking.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-looking.C:
+			visitors.reload()
+		}
+	}
+}
+
+// Of is the visitor an arrival is: their agent, verified where its owner's list is held; and, unless they asked not to
+// be counted, the day's name for them, by the block of addresses that counts as one client and their agent, and the
+// place and the network their address lies in.
+func (visitors *Visitors) Of(arrival Arrival) events.Visitor {
+	visitors.mutex.RLock()
+	defer visitors.mutex.RUnlock()
+	agent := visitors.agentOf(arrival)
+	if arrival.OptedOut {
+		return events.Visitor{
+			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: agent,
+		}
+	}
+	return events.Visitor{
+		ID:      visitors.nameOf(arrival, time.Now()),
+		Place:   visitors.placeOf(arrival.Address),
+		Network: visitors.networkOf(arrival.Address),
+		Agent:   agent,
+	}
+}
+
+// nameOf is the name an arrival goes by on a moment's day: the keyed hash, under the day's salt, of their client's
+// block of addresses and their agent, cut short.
+func (visitors *Visitors) nameOf(arrival Arrival, moment time.Time) string {
+	hash := hmac.New(sha256.New, visitors.salt.keyOf(moment))
+	// a hash's Write never fails
+	_, _ = hash.Write([]byte(clients.BlockOf(arrival.Address).String() + hashSeparator + arrival.Agent))
+	return hex.EncodeToString(hash.Sum(nil)[:visitorBytes])
+}

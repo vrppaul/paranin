@@ -1,0 +1,5 @@
+# The tests' table of agents: one whose owner publishes its addresses, one whose owner does not, and an SSH client.
+agents:
+  - {token: Googlebot, name: Googlebot, kind: crawler.search, addresses: googlebot.json}
+  - {token: ClaudeBot, name: ClaudeBot, kind: crawler.ai}
+  - {token: OpenSSH, name: OpenSSH, kind: terminal}

@@ -1,0 +1,114 @@
+# The agents the site counts its readers by (owner, 2026-12-06): each by the product token its User-Agent, or an SSH
+# client's version, names it by, matched as a whole word in any case, the first entry that matches taken, so a
+# narrower token stands before a wider one. Its kind is one of events.AgentKinds. An agent anyone may name itself as
+# names the file of the addresses its owner publishes for it, which the host fetches into the folder of the IP data,
+# each in the form Google's lists write: {"prefixes": [{"ipv4Prefix": ...}, {"ipv6Prefix": ...}]}. A terminal's
+# HTTP client is told apart by the one list of them (internal/clients), which the web chooses the manual by too; this
+# table chooses no format (docs/SEO.md, Formats).
+agents:
+  # Search engines' crawlers
+  # https://developers.google.com/static/crawling/ipranges/common-crawlers.json
+  - {token: Googlebot, name: Googlebot, kind: crawler.search, addresses: google-common-crawlers.json}
+  - {token: GoogleOther, name: GoogleOther, kind: crawler.search, addresses: google-common-crawlers.json}
+  # https://www.bing.com/toolbox/bingbot.json
+  - {token: bingbot, name: Bingbot, kind: crawler.search, addresses: bingbot.json}
+  # https://search.developer.apple.com/applebot.json
+  - {token: Applebot, name: Applebot, kind: crawler.search, addresses: applebot.json}
+  # https://openai.com/searchbot.json
+  - {token: OAI-SearchBot, name: OAI-SearchBot, kind: crawler.search, addresses: searchbot.json}
+  - {token: Claude-SearchBot, name: Claude-SearchBot, kind: crawler.search}
+  - {token: DuckDuckBot, name: DuckDuckBot, kind: crawler.search}
+  - {token: YandexBot, name: YandexBot, kind: crawler.search}
+  - {token: Baiduspider, name: Baiduspider, kind: crawler.search}
+  - {token: SeznamBot, name: SeznamBot, kind: crawler.search}
+  - {token: Qwantbot, name: Qwantbot, kind: crawler.search}
+  - {token: PetalBot, name: PetalBot, kind: crawler.search}
+  - {token: Yeti, name: Yeti, kind: crawler.search}
+  - {token: MojeekBot, name: MojeekBot, kind: crawler.search}
+
+  # Crawlers that gather pages for a model to learn from
+  # https://openai.com/gptbot.json
+  - {token: GPTBot, name: GPTBot, kind: crawler.ai, addresses: gptbot.json}
+  - {token: ClaudeBot, name: ClaudeBot, kind: crawler.ai}
+  - {token: anthropic-ai, name: anthropic-ai, kind: crawler.ai}
+  # https://www.perplexity.com/perplexitybot.json
+  - {token: PerplexityBot, name: PerplexityBot, kind: crawler.ai, addresses: perplexitybot.json}
+  - {token: CCBot, name: CCBot, kind: crawler.ai}
+  - {token: Bytespider, name: Bytespider, kind: crawler.ai}
+  - {token: Amazonbot, name: Amazonbot, kind: crawler.ai}
+  - {token: meta-externalagent, name: meta-externalagent, kind: crawler.ai}
+  - {token: cohere-ai, name: cohere-ai, kind: crawler.ai}
+  - {token: Diffbot, name: Diffbot, kind: crawler.ai}
+  - {token: YouBot, name: YouBot, kind: crawler.ai}
+  - {token: AI2Bot, name: AI2Bot, kind: crawler.ai}
+  - {token: Timpibot, name: Timpibot, kind: crawler.ai}
+
+  # Assistants that fetch a page as their user asks
+  # https://openai.com/chatgpt-user.json
+  - {token: ChatGPT-User, name: ChatGPT-User, kind: assistant.ai, addresses: chatgpt-user.json}
+  - {token: Claude-User, name: Claude-User, kind: assistant.ai}
+  # https://www.perplexity.com/perplexity-user.json
+  - {token: Perplexity-User, name: Perplexity-User, kind: assistant.ai, addresses: perplexity-user.json}
+  - {token: MistralAI-User, name: MistralAI-User, kind: assistant.ai}
+  - {token: DuckAssistBot, name: DuckAssistBot, kind: assistant.ai}
+
+  # Link previews in chats and feeds
+  - {token: Slackbot-LinkExpanding, name: Slackbot, kind: preview}
+  - {token: Twitterbot, name: Twitterbot, kind: preview}
+  - {token: facebookexternalhit, name: facebookexternalhit, kind: preview}
+  - {token: LinkedInBot, name: LinkedInBot, kind: preview}
+  - {token: TelegramBot, name: TelegramBot, kind: preview}
+  - {token: WhatsApp, name: WhatsApp, kind: preview}
+  - {token: Discordbot, name: Discordbot, kind: preview}
+  - {token: redditbot, name: redditbot, kind: preview}
+  - {token: Mastodon, name: Mastodon, kind: preview}
+  - {token: Iframely, name: Iframely, kind: preview}
+
+  # Feed readers
+  - {token: Feedly, name: Feedly, kind: feed}
+  - {token: Inoreader, name: Inoreader, kind: feed}
+  - {token: NewsBlur, name: NewsBlur, kind: feed}
+  - {token: Miniflux, name: Miniflux, kind: feed}
+  - {token: FreshRSS, name: FreshRSS, kind: feed}
+  - {token: NetNewsWire, name: NetNewsWire, kind: feed}
+  - {token: Tiny Tiny RSS, name: Tiny Tiny RSS, kind: feed}
+  - {token: Feedbin, name: Feedbin, kind: feed}
+
+  # Monitors of whether the site answers
+  - {token: UptimeRobot, name: UptimeRobot, kind: monitor}
+  - {token: Pingdom, name: Pingdom, kind: monitor}
+  - {token: StatusCake, name: StatusCake, kind: monitor}
+  - {token: Uptime-Kuma, name: Uptime Kuma, kind: monitor}
+  - {token: Better Uptime Bot, name: Better Stack, kind: monitor}
+  - {token: Gatus, name: Gatus, kind: monitor}
+
+  # Tools of search engine optimisation, and browsers driven by a program
+  - {token: AhrefsBot, name: AhrefsBot, kind: automation}
+  - {token: SemrushBot, name: SemrushBot, kind: automation}
+  - {token: MJ12bot, name: MJ12bot, kind: automation}
+  - {token: DotBot, name: DotBot, kind: automation}
+  - {token: HeadlessChrome, name: HeadlessChrome, kind: automation}
+  - {token: PhantomJS, name: PhantomJS, kind: automation}
+
+  # Terminals' SSH clients
+  - {token: OpenSSH, name: OpenSSH, kind: terminal}
+  - {token: PuTTY, name: PuTTY, kind: terminal}
+  - {token: Termius, name: Termius, kind: terminal}
+
+  # Libraries a program fetches with, over HTTP and over SSH
+  - {token: python-requests, name: python-requests, kind: library}
+  - {token: python-urllib, name: python-urllib, kind: library}
+  - {token: aiohttp, name: aiohttp, kind: library}
+  - {token: python-httpx, name: httpx, kind: library}
+  - {token: Go-http-client, name: Go-http-client, kind: library}
+  - {token: node-fetch, name: node-fetch, kind: library}
+  - {token: axios, name: axios, kind: library}
+  - {token: undici, name: undici, kind: library}
+  - {token: okhttp, name: okhttp, kind: library}
+  - {token: Java, name: Java, kind: library}
+  - {token: libwww-perl, name: libwww-perl, kind: library}
+  - {token: libssh, name: libssh, kind: library}
+  - {token: paramiko, name: paramiko, kind: library}
+  - {token: AsyncSSH, name: AsyncSSH, kind: library}
+  - {token: JSCH, name: JSch, kind: library}
+  - {token: SSH-2.0-Go, name: Go SSH, kind: library}

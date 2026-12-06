@@ -284,6 +284,37 @@ linters:
               desc: the record of what readers do stands on nothing of ours
             - pkg: net
               desc: an event names no address; the visitors package reads one and keeps none
+        # Who a reader is stands on who a client is and the record's model alone: it is the one place an address enters
+        # the record, and it keeps none
+        visitors-on-clients-and-events:
+          list-mode: lax
+          files:
+            - "**/internal/visitors/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/visitors
+            - github.com/vrppaul/paranin/internal/clients
+            - github.com/vrppaul/paranin/internal/events
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: who a reader is stands on who a client is and the record's model alone
+        # visitors alone reads where an address lies; every other part takes the visitor it made
+        ip-data-in-visitors-alone:
+          files:
+            - "$all"
+            - "!**/internal/visitors/**"
+          deny:
+            - pkg: github.com/oschwald/maxminddb-golang
+              desc: visitors alone reads where an address lies; every other part takes the visitor it made
+        # A face draws, and knows nothing of who reads it: its host records what a reader does, as the TUI's Witness
+        # tells it
+        faces-record-nothing:
+          files:
+            - "**/internal/face/**"
+          deny:
+            - pkg: github.com/vrppaul/paranin/internal/events
+              desc: &faces-record-nothing a face draws; its host records what a reader does
+            - pkg: github.com/vrppaul/paranin/internal/visitors
+              desc: *faces-record-nothing
         # Typst's run, at its pinned version and in the repository's faces, is shared by the faces that draw with it,
         # which may not build on each other, so it stands under them on nothing of ours: a face hands it a template and
         # its facts

@@ -27,6 +27,8 @@ to it is his yes first, marked there (`.claude/rules/prose.md`), then code.
 - A new kind of page or a new address says, in its chunk, whether it is indexed, its sitemap entry, its record and its
   languages.
 - One function chooses a page's format (D21). No crawler is named in code: a terminal's client alone is told apart by
-  its agent, from one list.
+  its agent, from one list (`internal/clients`).
+- The table of agents the record of readers counts by, `internal/visitors/agents.yaml`, names crawlers as data and
+  chooses no format.
 - A change to what a crawler reads is checked as `docs/SEO.md`'s "How it is checked" says, in the report, never in a
   test of how it looks.

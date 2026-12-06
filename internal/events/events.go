@@ -9,7 +9,7 @@ package events
 import "time"
 
 // Event is one thing a reader did: on which face and in which format, by whom, on which page and in which language,
-// sent from where, and what it was. A host fills these; the recorder stamps the moment and the writer the event's name.
+// sent from where, and what it was. A host fills these; the recorder stamps the moment and a name of the event's own.
 type Event struct {
 	Face     Face
 	Format   Format

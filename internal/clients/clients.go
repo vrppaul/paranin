@@ -1,10 +1,37 @@
 // Package clients says who a client of the site is: the address a connection came from, the block of addresses that
 // counts as one client, and the wider block one allocation of addresses holds, so a holder of many client blocks is
-// counted too. The inbox counts letters by it and the SSH server connections, so the two count clients alike. It
-// stands on nothing of ours.
+// counted too. The inbox counts letters by it and the SSH server connections, so the two count clients alike. It also
+// says which HTTP client is a terminal's, which the web sends the manual and the record counts as a terminal, by one
+// list. It stands on nothing of ours.
 package clients
 
-import "net/netip"
+import (
+	"net/netip"
+	"slices"
+	"strings"
+)
+
+// What ends the name of the product a User-Agent opens with, before its version: curl/8.5.0
+const productEnd = "/"
+
+// terminalClients are the HTTP clients a terminal reads the site with, each by the product its User-Agent opens with.
+// Telling these few apart keeps a short list that rarely changes, where telling crawlers apart would keep a long one
+// that does (docs/SEO.md, Formats).
+func terminalClients() []string {
+	return []string{"curl", "Wget", "HTTPie", "xh"}
+}
+
+// TerminalOf is the terminal's HTTP client a User-Agent opens with, by the list's name for it, and whether it opens
+// with one.
+func TerminalOf(userAgent string) (string, bool) {
+	product, _, _ := strings.Cut(userAgent, productEnd)
+	listed := terminalClients()
+	found := slices.IndexFunc(listed, func(client string) bool { return strings.EqualFold(client, product) })
+	if found < 0 {
+		return "", false
+	}
+	return listed[found], true
+}
 
 // How much of an address names one client: an IPv4 address whole, an IPv6 one by its /64, the block one subscriber
 // holds

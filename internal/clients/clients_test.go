@@ -73,3 +73,26 @@ func TestARemoteAddressNamesItsClient(test *testing.T) {
 		})
 	}
 }
+
+// A terminal's HTTP client is told by the product its User-Agent opens with, in any case, and named as the list names
+// it; a product that only begins like one, or a browser, is none.
+func TestATerminalsClientIsToldByItsProduct(test *testing.T) {
+	cases := []struct {
+		name       string
+		userAgent  string
+		terminal   string
+		isTerminal bool
+	}{
+		{name: "curl", userAgent: "curl/8.5.0", terminal: "curl", isTerminal: true},
+		{name: "Wget in other letters", userAgent: "wget/1.21", terminal: "Wget", isTerminal: true},
+		{name: "a product that begins like one", userAgent: "xhtml-checker/2.0", terminal: "", isTerminal: false},
+		{name: "a browser", userAgent: "Mozilla/5.0 (X11; Linux x86_64)", terminal: "", isTerminal: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got, isTerminal := TerminalOf(testCase.userAgent); got != testCase.terminal || isTerminal != testCase.isTerminal {
+				test.Errorf("TerminalOf(%q) = %q, %t; want %q, %t", testCase.userAgent, got, isTerminal, testCase.terminal, testCase.isTerminal)
+			}
+		})
+	}
+}

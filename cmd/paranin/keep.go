@@ -198,7 +198,7 @@ func logKeepHealth(ctx context.Context, client *keepapi.Client, logger *slog.Log
 func keep() int {
 	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	logger := loggerOn(os.Stderr)
 	settings, err := keepSettingsOf()
 	if err != nil {
 		logger.Error("the keep's socket is refused", errorKey, err)

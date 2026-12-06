@@ -424,7 +424,7 @@ func serve(asked servingAsked) int {
 		// The watch looks before the first load, so a change made while the site starts is a change it sees
 		changes = release.Watch(stopping, folders.Paths(), lookInterval)
 	}
-	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	logger := loggerOn(os.Stderr)
 	indexNowKey, err := indexNowKeyOf(asked.drafts)
 	if err != nil {
 		logger.Error(indexNowKeyRefused, errorKey, err)
@@ -585,6 +585,22 @@ func (running serving) logWarnings() {
 	if warnings := running.store.Current().Snapshot.Content.Warnings; len(warnings) > 0 {
 		running.logger.Warn("the content warns, refusing nothing", warningsKey, warnings.Error())
 	}
+}
+
+// loggerOn is the program's log, written to a file: as text where the file is a terminal, which a person reads in
+// development, and as JSON lines anywhere else, which a collector reads by their keys (ADR-0001). Either handler
+// quotes a client's text, so none of it forges a line (SEC-15).
+func loggerOn(file *os.File) *slog.Logger {
+	if isTerminal(file) {
+		return slog.New(slog.NewTextHandler(file, nil))
+	}
+	return slog.New(slog.NewJSONHandler(file, nil))
+}
+
+// isTerminal is whether a file is a terminal, a device of characters, as a pipe, a file or the journal is not.
+func isTerminal(file *os.File) bool {
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 // fromEnvironment is the value of an environment variable, or a fallback where it is unset or empty.

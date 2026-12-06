@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -287,5 +288,31 @@ func TestServeServesTheDraftsAndWatchesWhereAsked(test *testing.T) {
 				test.Errorf("servingOf(%q) = %+v, written right: %t; want %+v, written right", testCase.words, got, isWritten, testCase.want)
 			}
 		})
+	}
+}
+
+// loggedLine is a line of the log as a collector reads it, by its keys.
+type loggedLine struct {
+	Message string `json:"msg"`
+}
+
+// A log written anywhere but a terminal, the journal or a pipe, is JSON lines a collector reads by their keys.
+func TestALogOffATerminalWritesJSONLines(test *testing.T) {
+	file, err := os.CreateTemp(test.TempDir(), "log")
+	if err != nil {
+		test.Fatalf("make a file to log to: %v", err)
+	}
+	const message = "a line for a collector"
+	loggerOn(file).Info(message)
+	written, err := os.ReadFile(file.Name())
+	if err != nil {
+		test.Fatalf("read the log: %v", err)
+	}
+	var line loggedLine
+	if err := json.Unmarshal(written, &line); err != nil {
+		test.Fatalf("the log wrote %q, which is no JSON line: %v", written, err)
+	}
+	if line.Message != message {
+		test.Errorf("the log's line says %q; want %q", line.Message, message)
 	}
 }

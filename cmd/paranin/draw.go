@@ -77,7 +77,7 @@ func draw(asked drawingAsked) int {
 	}
 	// the watch looks before the first drawing, so a change made while it draws is a change it sees
 	changes := release.Watch(stopping, []string{asked.content}, lookInterval)
-	drawing.watch(stopping, changes, slog.New(slog.NewTextHandler(os.Stderr, nil)))
+	drawing.watch(stopping, changes, loggerOn(os.Stderr))
 	return succeeded
 }
 

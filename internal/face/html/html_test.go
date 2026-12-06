@@ -90,7 +90,8 @@ func composedPostOf(test *testing.T, posts []compose.ComposedPost, page document
 // has a record, and a page standing for the résumé has a person's.
 func blankPerson() compose.PersonRecord {
 	return compose.PersonRecord{
-		Name: "", AlternateNames: nil, Title: "", Email: "", Employer: "", Skills: nil, Languages: nil,
+		Name: "", AlternateNames: nil, Title: "", Description: "", City: "", Email: "",
+		Employer: compose.Employer{Name: "", Site: ""}, Skills: nil, Languages: nil,
 		Profiles: nil, Page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""},
 	}
 }

@@ -586,9 +586,9 @@ type seenListing struct {
 	note   string
 }
 
-// The index lists the blog under the site's word for it: the blog's list in each grouping, by its title naming the
-// grouping and by the blog's line, then each post the list names, newest first, by its title and its description;
-// never a draft, a post unlisted or one that comes later than its reader.
+// The index lists the blog under its name as a title writes it: the blog's list in each grouping, by its title naming
+// the grouping and by the grouping's line, then each post the list names, newest first, by its title and its
+// description; never a draft, a post unlisted or one that comes later than its reader.
 func TestTheIndexListsTheBlogsListsThenEveryPostListedNewestFirst(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: "published", published: earlier, tags: ""},
@@ -606,7 +606,7 @@ func TestTheIndexListsTheBlogsListsThenEveryPostListedNewestFirst(test *testing.
 		{target: document.Page{Kind: document.PagePost, Slug: fixturePostSlug, Tab: ""}, title: fixturePostTitle, note: "Why a page read twice is read once."},
 		{target: document.Page{Kind: document.PagePost, Slug: "first", Tab: ""}, title: "first", note: "About first."},
 	}
-	listings := contentsOf(test, sectionTitled(test, index, "blog")).Listings
+	listings := contentsOf(test, sectionTitled(test, index, "Blog")).Listings
 	if len(listings) < lists {
 		test.Fatalf("listings under the blog = %+v, want the two lists first", listings)
 	}
@@ -633,8 +633,26 @@ func TestTheIndexHasNoProjectsWhereNoProjectHasAPage(test *testing.T) {
 	for _, block := range SiteOf(Prepare(&withoutPages), publicOnTheDay()).Index.Blocks {
 		got = append(got, titleOf(test, as[document.Section](test, block)))
 	}
-	if want := []string{"Résumé", "blog"}; !slices.Equal(got, want) {
+	if want := []string{"Résumé", "Blog", "Блог"}; !slices.Equal(got, want) {
 		test.Errorf("sections = %q, want %q", got, want)
+	}
+}
+
+// The index lists the blog in each other language after the site's own, under its name in that language: its lists
+// and its posts, each by its title and line in that language, so an agent finds the posts a reader of it reads.
+func TestTheIndexListsEachTranslationUnderItsName(test *testing.T) {
+	index := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay()).Index
+	got := []seenListing{}
+	for _, listed := range contentsOf(test, sectionTitled(test, index, "Блог")).Listings {
+		got = append(got, seenListing{target: listed.Target, title: document.PlainText(listed.Title), note: document.PlainText(listed.Note)})
+	}
+	want := []seenListing{
+		{target: document.PageOf(document.PageBlog).InLanguage(russian), title: "блог по годам", note: "Что читает автор, и как."},
+		{target: document.PageOf(document.PageBlogSeries).InLanguage(russian), title: "блог по сериям", note: "Посты блога по сериям."},
+		{target: document.PostPage(fixturePostSlug).InLanguage(russian), title: "Медленное чтение", note: "Почему страницу, прочитанную дважды, читают один раз."},
+	}
+	if !reflect.DeepEqual(got, want) {
+		test.Errorf("listings under the blog in Russian = %+v, want %+v", got, want)
 	}
 }
 
@@ -671,7 +689,8 @@ func TestEveryDocumentIsInTheLanguageOfItsWords(test *testing.T) {
 }
 
 // Each page a person reads has a description, for a search engine's snippet and a link's preview where it is
-// shared: the résumé's is its headline, a project's page's what the project does, a tab's its page's.
+// shared: the résumé's is its headline, a project's page's what the project does, a tab's the line it opens with, so
+// no two tabs share one.
 func TestEachPageHasADescription(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	documents := slices.Concat(DocumentsOf(SiteOf(Prepare(snapshot), publicOnTheDay()).Pages), tabDocumentsOf(snapshot))
@@ -682,7 +701,8 @@ func TestEachPageHasADescription(test *testing.T) {
 	}{
 		{name: "the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: ""}, want: "Builds small tools that last."},
 		{name: "a project's page", page: document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}, want: "A tool that tidies files."},
-		{name: "a tab of the résumé", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}, want: "Builds small tools that last."},
+		{name: "the résumé's experience", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "experience"}, want: "Ships tools a team leans on every day."},
+		{name: "the résumé's projects", page: document.Page{Kind: document.PageResume, Slug: "", Tab: "projects"}, want: "Small tools, each doing one thing well."},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -690,6 +710,17 @@ func TestEachPageHasADescription(test *testing.T) {
 				test.Errorf("the description of %+v = %q, want %q", testCase.page, got, testCase.want)
 			}
 		})
+	}
+}
+
+// The résumé is described by its introduction before its headline, where the profile gives one: what a search engine
+// reads first of the person.
+func TestTheResumeIsDescribedByItsIntroductionFirst(test *testing.T) {
+	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+	fixtures.ReplaceIn(test, folder, "profile.yaml", "  headline:", "  introduction: Writer of tools in Lisbon.\n  headline:")
+	resume := Resume(fixtures.LoadedFrom(test, folder), nil, nil)
+	if got, want := document.PlainText(resume.Head.Description()), "Writer of tools in Lisbon. Builds small tools that last."; got != want {
+		test.Errorf("the résumé's description = %q, want %q", got, want)
 	}
 }
 

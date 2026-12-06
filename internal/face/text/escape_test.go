@@ -71,7 +71,7 @@ func kindsOfBlocks(tree markdownTree) []ast.NodeKind {
 func markdownOf(test *testing.T, blocks ...document.Block) string {
 	test.Helper()
 	composed := document.Document{Head: fixtures.HeadOf(document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, nil), Blocks: blocks}
-	return Markdown(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	return Markdown(composed, fixtureWriting(test))
 }
 
 // Text reads as the text it is, never as markup: not as emphasis, a link, HTML or a block opening a line. A gap
@@ -185,7 +185,7 @@ func TestALeadReadsAsAQuoteOfItsText(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			head := fixtures.HeadOf(document.Page{Kind: document.PageNone, Slug: "", Tab: ""}, []document.Span{document.Text{Text: "tool"}})
 			head.Lead = testCase.lead
-			tree := parsedMarkdown(Markdown(document.Document{Head: head, Blocks: nil}, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test)))
+			tree := parsedMarkdown(Markdown(document.Document{Head: head, Blocks: nil}, fixtureWriting(test)))
 			if blocks := kindsOfBlocks(tree); !slices.Equal(blocks, testCase.blocks) || tree.words() != testCase.words {
 				test.Errorf("a lead %+v reads as the blocks %v of %q, want %v of %q", testCase.lead, blocks, tree.words(), testCase.blocks, testCase.words)
 			}

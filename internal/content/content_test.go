@@ -55,6 +55,8 @@ func TestEveryFaultNamesItsFieldAndKind(test *testing.T) {
 		{name: "a skill put forward that no group lists", original: "put_forward: [Go, ", replacement: "put_forward: [Haskell, ", field: "experience.put_forward[0]", kind: FaultNamesNothing},
 		{name: "a month past twelve", original: "start: 2023-04", replacement: "start: 2023-13", field: "experience.roles[0].start", kind: FaultNotAMonth},
 		{name: "a role whose start is a gap", original: "start: 2023-04", replacement: `start: "[2023]"`, field: "experience.roles[0].start", kind: FaultNotAMonth},
+		{name: "a company's site that is no address", original: "company_site: https://northwind.example", replacement: "company_site: northwind", field: "experience.roles[0].company_site", kind: FaultNotAnAddress},
+		{name: "a company's site over plain HTTP", original: "company_site: https://northwind.example", replacement: "company_site: http://northwind.example", field: "experience.roles[0].company_site", kind: FaultNotSecure},
 		{name: "a role ended by the old word", original: "end: 2023-03", replacement: "end: present", field: "experience.roles[1].end", kind: FaultNotAMonth},
 		{name: "a role whose end is left empty", original: "end: 2023-03", replacement: "end:", field: "experience.roles[1].end", kind: FaultNotAMonth},
 		{name: "an open status that names no work it looks for", original: "\n  looking_for: work on a ==small team==", replacement: "", field: "availability.looking_for", kind: FaultEmpty},

@@ -22,6 +22,24 @@ type Tab struct {
 	Blocks []Block
 }
 
+// Lead is the line a tab opens with, which says what it holds: the experience's line, or the projects' list's; none
+// where its first block has no line. gochecksumtype holds the switch to every kind, so a block that comes to open a
+// tab says whether it has a line.
+func (tab Tab) Lead() []Span {
+	if len(tab.Blocks) == 0 {
+		return nil
+	}
+	switch opening := tab.Blocks[0].(type) {
+	case Experience:
+		return opening.Head.Line
+	case ProjectList:
+		return opening.Line
+	case Card, Chart, Clip, CodeBlock, Compare, Contents, Diagram, Facts, Figure, List, Paragraph, Pause, Points, Posts,
+		Quote, Reference, Section, Side, Table, Widget:
+	}
+	return nil
+}
+
 // Opening is a document's first tab, and the brief it opens with, none where it opens with none.
 type Opening struct {
 	Tab

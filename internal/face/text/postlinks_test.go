@@ -51,7 +51,7 @@ func TestAPostInASeriesLeadsToItsNeighbourAndItsDiscussions(test *testing.T) {
 	site := fixtures.Site(snapshot)
 	for _, written := range formats() {
 		test.Run(routes.Path(first.Head.Page, written.format), func(test *testing.T) {
-			text := written.write(first, site, ownWords(test))
+			text := written.write(first, writingIn(test, site, ownWords(test)))
 			leadsTo := []string{site.Address(place.Neighbours.After.Page, written.format), place.Discussions[0].Target.(document.Address).URL}
 			for _, address := range leadsTo {
 				if !strings.Contains(text, address) {
@@ -72,7 +72,7 @@ func TestNoNumberOfAManualNamesTwoThings(test *testing.T) {
 	}
 	numbered := regexp.MustCompile(`(?m)^\s*\[(\d+)\] `)
 	seen := map[string]bool{}
-	for _, mark := range numbered.FindAllStringSubmatch(Manual(post, fixtures.Site(snapshot), ownWords(test)), -1) {
+	for _, mark := range numbered.FindAllStringSubmatch(Manual(post, writingIn(test, fixtures.Site(snapshot), ownWords(test))), -1) {
 		if seen[mark[1]] {
 			test.Errorf("the manual numbers two things %s", mark[1])
 		}
@@ -91,7 +91,7 @@ func TestAPostLeadsToItsOlderVersions(test *testing.T) {
 	site := fixtures.Site(snapshot)
 	for _, written := range formats() {
 		test.Run(routes.Path(current.Head.Page, written.format), func(test *testing.T) {
-			if text, want := written.write(current, site, ownWords(test)), site.Address(older, written.format); !strings.Contains(text, want) {
+			if text, want := written.write(current, writingIn(test, site, ownWords(test))), site.Address(older, written.format); !strings.Contains(text, want) {
 				test.Errorf("the current version = %q, want it to lead to the older %q", text, want)
 			}
 		})

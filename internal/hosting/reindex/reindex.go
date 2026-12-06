@@ -1,16 +1,18 @@
-// Package reindex has search engines that read IndexNow read again the pages of the public site as soon as a post comes
-// out or changes, where a sitemap waits for their next visit (docs/SEO.md, Crawling). It watches what a search engine
-// may index of each release and hands a submitter what changed since it last looked: the IndexNow pinger in process,
-// or the client of the part that does all outbound work.
+// Package reindex has search engines that read IndexNow read again the pages of the public site as soon as their text
+// changes, a post coming out or a role added, where a sitemap waits for their next visit (docs/SEO.md, Crawling). It
+// watches what a search engine may index of each release and hands a submitter what changed since it last looked: the
+// IndexNow pinger in process, or the client of the part that does all outbound work.
 package reindex
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
 	"log/slog"
 	"net/url"
 	"slices"
-	"time"
 
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -66,35 +68,48 @@ func (notifier *Notifier) submit(ctx context.Context, changed []string) {
 	}
 }
 
-// indexed is what a search engine may index of a release: each page's whole address with the day its text last changed
-// (the zero time if unknown), as the sitemap names them, and the site's addresses.
+// fingerprint is a page's document, as every face draws it, hashed: two pages of one fingerprint read the same.
+type fingerprint [sha256.Size]byte
+
+// indexed is what a search engine may index of a release: each page's whole address with its fingerprint, and the
+// site's addresses.
 type indexed struct {
-	days      map[string]time.Time
-	addresses routes.Site
+	fingerprints map[string]fingerprint
+	addresses    routes.Site
 }
 
-// indexedOf returns what a search engine may index of a release's composition.
+// indexedOf returns what a search engine may index of a release's composition, each page by its fingerprint.
 func indexedOf(composition *release.Composition) indexed {
 	site := composition.Site
-	days := map[string]time.Time{}
+	fingerprints := map[string]fingerprint{}
 	for _, page := range site.IndexedPages() {
-		days[site.Addresses.Address(page.Page, routes.FormatChosen)] = page.Changed
+		fingerprints[site.Addresses.Address(page.Page, routes.FormatChosen)] = fingerprintOf(page.Document)
 	}
-	return indexed{days: days, addresses: site.Addresses}
+	return indexed{fingerprints: fingerprints, addresses: site.Addresses}
 }
 
-// changedSince returns the sorted addresses added, with a changed day, or gone from the site's host. One on a host the
-// site left is skipped: IndexNow refuses a whole submission that names an address on another host than its own.
+// fingerprintOf is a page's fingerprint: its document as JSON writes it, field by field in the order its types name
+// them, which a post's new version, a role added or a neighbour's title changes, its description among them. A change
+// to the code that draws a page changes none: the site starts with it, and a start hands nothing.
+func fingerprintOf(page document.Document) fingerprint {
+	// strings, numbers, times and slices of them, which JSON always writes (TestEveryDocumentServedIsWritten)
+	written, _ := json.Marshal(page)
+	return sha256.Sum256(written)
+}
+
+// changedSince returns the sorted addresses added, with a changed fingerprint, or gone from the site's host. One on a
+// host the site left is skipped: IndexNow refuses a whole submission that names an address on another host than its
+// own.
 func (latest indexed) changedSince(known indexed) []string {
 	changed := []string{}
-	for address, day := range latest.days {
-		if knownDay, isKnown := known.days[address]; !isKnown || !knownDay.Equal(day) {
+	for address, written := range latest.fingerprints {
+		if knownPrint, isKnown := known.fingerprints[address]; !isKnown || knownPrint != written {
 			changed = append(changed, address)
 		}
 	}
 	host := latest.addresses.Host()
-	for address := range known.days {
-		if _, stays := latest.days[address]; !stays && isOnHost(address, host) {
+	for address := range known.fingerprints {
+		if _, stays := latest.fingerprints[address]; !stays && isOnHost(address, host) {
 			changed = append(changed, address)
 		}
 	}

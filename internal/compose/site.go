@@ -72,7 +72,7 @@ func SiteOf(prepared *Prepared, audience Audience) Site {
 	own, translations := blogsOf(snapshot, audience)
 	edited := editedPages(snapshot, append([]blog{own}, translations...))
 	site := Site{
-		Index: indexOf(snapshot, own), Pages: pagesOf(snapshot, own), Contact: contactPageOf(snapshot.Profile, own.words),
+		Index: indexOf(snapshot, own, translations), Pages: pagesOf(snapshot, own), Contact: contactPageOf(snapshot.Profile, own.words),
 		ProjectFiles: projectFilesOf(snapshot.Profile.Projects.List),
 		Own:          blogPagesOf(snapshot, own, edited), Translations: nil,
 		Until:     audience.nextChange(allPosts(snapshot)),

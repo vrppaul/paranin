@@ -136,6 +136,23 @@ const (
 // replacementWidth is the letters an escaper writes for one: the escape, then the letter.
 const replacementWidth = 2
 
+// Writing is what a text face writes a page with: the site, which writes its addresses; the site's words in the page's
+// language, which name the manual's own sections; and the author's name, which a post's markdown and every manual name.
+type Writing struct {
+	Site   routes.Site
+	Words  words.Words
+	Author string
+}
+
+// How a post's front matter is written: between two fences, a field a line, its name, then its value quoted; the
+// fields its author and the address a search engine knows it by
+const (
+	frontMatterFence = "---"
+	fieldEnd         = ": "
+	authorField      = "author"
+	canonicalField   = "canonical"
+)
+
 // markdownWriter writes one document: the site gives the addresses, its words those the page says of its own, and the
 // escapers keep text, gaps and a picture's title from reading as markup.
 type markdownWriter struct {
@@ -146,14 +163,15 @@ type markdownWriter struct {
 	titleEscape *strings.Replacer
 }
 
-// Markdown writes a document as CommonMark, in the site's words: the head, the blocks with a blank line between, a
-// project's end sections, and the notes at the end.
-func Markdown(composed document.Document, site routes.Site, siteWords words.Words) string {
+// Markdown writes a document as CommonMark, in the site's words: a post's front matter, the head, the blocks with a
+// blank line between, a project's end sections, and the notes at the end.
+func Markdown(composed document.Document, writing Writing) string {
+	siteWords := writing.Words
 	writer := markdownWriter{
-		site: site, siteWords: siteWords,
+		site: writing.Site, siteWords: siteWords,
 		textEscape: escaperOf(inlineMarkup), gapEscape: escaperOf(gapMarkup), titleEscape: escaperOf(titleMarkup),
 	}
-	chunks := writer.head(composed.Head)
+	chunks := slices.Concat(writer.frontMatter(composed.Head, writing.Author), writer.head(composed.Head))
 	chunks = writer.blocks(chunks, composed.Blocks, sectionDepth)
 	if project, isProject := composed.Head.Kind.(document.HeadProject); isProject {
 		for _, section := range project.Project.EndSections() {
@@ -165,6 +183,20 @@ func Markdown(composed document.Document, site routes.Site, siteWords words.Word
 	}
 	chunks = appendChunk(chunks, writer.notes(document.NotesOf(composed.Blocks)))
 	return strings.Join(chunks, blankLine) + lineEnd
+}
+
+// frontMatter is a post's front matter, as a reader of a markdown file finds who wrote it and where it stands: its
+// author and, where a search engine indexes it, the address it is known by; none for any other page, whose head says
+// it already.
+func (writer markdownWriter) frontMatter(head document.Head, author string) []string {
+	if _, isPost := head.Kind.(document.HeadPost); !isPost {
+		return nil
+	}
+	fields := []string{frontMatterFence, authorField + fieldEnd + strconv.Quote(author)}
+	if head.Indexed() {
+		fields = append(fields, canonicalField+fieldEnd+strconv.Quote(writer.site.Address(head.Page, routes.FormatChosen)))
+	}
+	return []string{strings.Join(append(fields, frontMatterFence), lineEnd)}
 }
 
 // escaperOf returns a replacer that puts an escape before each of the letters.

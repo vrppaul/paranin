@@ -315,8 +315,49 @@ func TestEveryFormatOfAPageNamesItsCanonicalAddress(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			response := serve(server, http.MethodGet, testCase.path, testCase.accept, "")
-			if got := response.Header().Get("Link"); got != testCase.want {
+			if got := linkedBy(response, `rel="canonical"`); got != testCase.want {
 				test.Errorf("GET %s, Accept %q: Link = %q, want %q", testCase.path, testCase.accept, got, testCase.want)
+			}
+		})
+	}
+}
+
+// linkedBy is what the Link header of a response names by a relation, the values that end in it, one after another as
+// the header writes them; empty where it names none.
+func linkedBy(response *httptest.ResponseRecorder, relation string) string {
+	values := strings.Split(response.Header().Get("Link"), ", ")
+	return strings.Join(slices.DeleteFunc(values, func(value string) bool { return !strings.HasSuffix(value, relation) }), ", ")
+}
+
+// Each format of a page leads an agent to llms.txt, which describes the site, and each but markdown to the page's
+// markdown copy, an unlisted post's too, which an agent reads in place of the page; llms.txt itself and no page name
+// neither.
+func TestEveryFormatOfAPageLeadsToTheSitesDescriptionAndItsMarkdown(test *testing.T) {
+	server := unlistedPostServer(test)
+	const described = `<https://example.test/llms.txt>; rel="describedby"`
+	cases := []struct {
+		name      string
+		path      string
+		accept    string
+		described string
+		markdown  string
+	}{
+		{name: "the résumé in a browser", path: "/", accept: "text/html", described: described, markdown: `<https://example.test/index.md>; rel="alternate"; type="text/markdown"`},
+		{name: "the résumé as a manual", path: "/index.txt", accept: "", described: described, markdown: `<https://example.test/index.md>; rel="alternate"; type="text/markdown"`},
+		{name: "the résumé in markdown", path: "/index.md", accept: "", described: described, markdown: ""},
+		{name: "a translation in a browser", path: "/ru/blog/reading-slowly", accept: "text/html", described: described, markdown: `<https://example.test/ru/blog/reading-slowly.md>; rel="alternate"; type="text/markdown"`},
+		{name: "an unlisted post in a browser", path: unlistedPostPath, accept: "text/html", described: described, markdown: `<https://example.test` + unlistedPostPath + `.md>; rel="alternate"; type="text/markdown"`},
+		{name: "the contact page in a browser", path: "/contact", accept: "text/html", described: described, markdown: `<https://example.test/contact.md>; rel="alternate"; type="text/markdown"`},
+		{name: "the index", path: "/llms.txt", accept: "", described: "", markdown: ""},
+		{name: "no page", path: "/nothing", accept: "text/html", described: "", markdown: ""},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			response := serve(server, http.MethodGet, testCase.path, testCase.accept, "")
+			described, markdown := linkedBy(response, `rel="describedby"`), linkedBy(response, `type="text/markdown"`)
+			if described != testCase.described || markdown != testCase.markdown {
+				test.Errorf("GET %s, Accept %q: Link names %q and %q, want %q and %q", testCase.path, testCase.accept,
+					described, markdown, testCase.described, testCase.markdown)
 			}
 		})
 	}
@@ -390,6 +431,22 @@ func TestAPostsNumberSendsTheReaderOnToItsAddress(test *testing.T) {
 	}
 }
 
+// The folder of a language the site is translated into, which holds the blog alone, sends the reader on for good to
+// the blog's list in that language, with a slash at its end or without; a cache asks again, as for every move.
+func TestALanguagesFolderSendsTheReaderOnToItsBlog(test *testing.T) {
+	server := fixtureServer(test, fixtures.ContentFolder(test), false)
+	for _, path := range []string{"/ru", "/ru/"} {
+		test.Run(path, func(test *testing.T) {
+			response := serve(server, http.MethodGet, path, "text/html", "")
+			if header := response.Header(); response.Code != http.StatusMovedPermanently || header.Get("Location") != "/ru/blog" ||
+				header.Get("Cache-Control") != "no-cache" {
+				test.Errorf("GET %s = %d, Location %q, Cache-Control %q; want %d, Location %q, Cache-Control %q", path, response.Code,
+					header.Get("Location"), header.Get("Cache-Control"), http.StatusMovedPermanently, "/ru/blog", "no-cache")
+			}
+		})
+	}
+}
+
 // A path with a slash at its end, whose path without it is served, sends the reader on for good to that path, its query
 // kept as written, or where that path sends the reader on to, straight there and for as long; a path with a slash at
 // its end whose path without it is not served is no page, and the site's root is the résumé. A cache asks again, as for
@@ -428,7 +485,6 @@ func TestAPathWithASlashAtItsEndSendsTheReaderOnToThePathWithout(test *testing.T
 			status: http.StatusFound, location: "/blog/reading-slowly",
 		},
 		{name: "no page", path: "/nothing/", status: http.StatusNotFound, location: ""},
-		{name: "a language's folder", path: "/ru/", status: http.StatusNotFound, location: ""},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

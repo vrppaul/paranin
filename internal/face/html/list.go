@@ -26,7 +26,7 @@ type grouping struct {
 }
 
 // List writes the blog's list, its document and the kind its head holds, as a page of HTML (DESIGN.md, Pages): what
-// the page says of itself, under its title (listTitle); then its head, with the Switch between its groupings and its
+// the page says of itself, under its name (listName); then its head, with the Switch between its groupings and its
 // filters, its groups of tiles, and the foot line, in the blog's session, the list its one window, its command line
 // going to the list's posts, tags and series too.
 func (writer PageWriter) List(composed document.Document, list document.HeadList) string {
@@ -36,20 +36,22 @@ func (writer PageWriter) List(composed document.Document, list document.HeadList
 	windows := around.blogWindowsOf(around.BlogWindows(page, document.PageOf(document.PageNone)), page)
 	foot := footLineOf(around, around.SSHWayTo(head), around.sessionsOf(page), windows, page, document.PlacesOf(composed))
 	main := writer.listMain(head, list, around.groupingsOf(around.groupings, page), composed.Blocks)
-	return rendered(writer.page(head.Language, writer.metadataOf(head, around.listTitle(head), nil), main, foot))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, around.listName(head), nil), main, foot))
 }
 
-// listTitle is the title the blog's list says of itself, so no two lists share one: the blog's name, with the filter
-// after it where it is filtered, or the word of its grouping where it is grouped otherwise than the blog's own list.
-func (around frame) listTitle(head document.Head) []document.Span {
+// listName is the name the blog's list gives its title, so no two lists share one: the blog's name as a title writes
+// it, with the filter after it, the site's mark between, where it is filtered, or named with its grouping where it is
+// grouped otherwise than the blog's own list: "Blog by series".
+func (around frame) listName(head document.Head) []document.Span {
+	blog := []document.Span{document.Text{Text: around.Words.BlogTitle}}
 	if subtitle := head.Subtitle(); len(subtitle) > 0 {
-		return joinedTitle(head.Title, dash, subtitle)
+		return slices.Concat(blog, []document.Span{document.Text{Text: document.PartMark}}, subtitle)
 	}
 	shown := slices.IndexFunc(around.groupings, func(way compose.Grouping) bool { return way.List == head.Page })
 	if shown < 0 || head.Page == around.blogList {
-		return head.Title
+		return blog
 	}
-	return joinedTitle(head.Title, dot, []document.Span{document.Text{Text: around.groupings[shown].Words}})
+	return []document.Span{document.Text{Text: around.Words.GroupedList.Fill(around.Words.BlogTitle, around.groupings[shown].Words)}}
 }
 
 // groupingsOf are the ways the blog's list groups its posts as its head's Switch links them, the list shown current,

@@ -55,7 +55,6 @@ import (
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
-	"github.com/vrppaul/paranin/internal/words"
 )
 
 // The headers every page is sent with: what it is, text of UTF-8 whatever its media type, and that a cache asks
@@ -114,11 +113,16 @@ func validatorOf(body []byte) string {
 	return validatorQuote + base64.RawURLEncoding.EncodeToString(sum[:validatorBytes]) + validatorQuote
 }
 
-// How the header a page names its address in is written: <address>; rel="canonical"
+// How the header a page names the addresses beside it in is written: <address>; rel="relation", the values one after
+// another; the relations of the address the page is known by, of the file that describes the site, and of the page's
+// markdown copy
 const (
-	linkHeader        = "Link"
-	linkOpening       = "<"
-	canonicalRelation = `>; rel="canonical"`
+	linkHeader           = "Link"
+	linkOpening          = "<"
+	linkSeparator        = ", "
+	canonicalRelation    = `>; rel="canonical"`
+	describedByRelation  = `>; rel="describedby"`
+	markdownCopyRelation = `>; rel="alternate"; type="` + routes.MarkdownType + `"`
 )
 
 // How a reader's request chooses a format: by the media types its Accept header ranks, which routes names, and by the
@@ -301,14 +305,14 @@ type missingFormat struct {
 	draw      func(path string) string
 }
 
-// answer is a page or a file as it is sent: the header that says what it is; the Link header naming the address a page
-// is known by, empty where it is none a person reads; what it tells a search engine, empty where it leaves it free to
-// index it; how long a cache keeps it; the policy a browser holds it to, empty where it is the site's own; what it
-// holds; and the validator its bytes are named by, which lets it answer a range of them and a conditional request, as
-// a feed reader asks again; empty for an answer drawn for one request, which is always sent whole.
+// answer is a page or a file as it is sent: the header that says what it is; the values of the Link header, the
+// addresses it names beside itself, none where it is no page; what it tells a search engine, empty where it leaves it
+// free to index it; how long a cache keeps it; the policy a browser holds it to, empty where it is the site's own; what
+// it holds; and the validator its bytes are named by, which lets it answer a range of them and a conditional request,
+// as a feed reader asks again; empty for an answer drawn for one request, which is always sent whole.
 type answer struct {
 	contentType  string
-	link         string
+	links        []string
 	robots       string
 	cacheControl string
 	policy       string
@@ -320,44 +324,44 @@ type answer struct {
 // asks for again by the validator of its bytes and is answered 304 where they stand.
 func drawnOnceAs(mediaType, text string) answer {
 	body := []byte(text)
-	return answer{contentType: mediaType + utf8Text, link: "", robots: "", cacheControl: askEveryTime, policy: "", body: body, validator: validatorOf(body)}
+	return answer{contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: body, validator: validatorOf(body)}
 }
 
 // drawnPerRequestAs is a page's text, drawn for one request alone, as a media type: with no validator, since no other
 // request is sent the same bytes.
 func drawnPerRequestAs(mediaType, text string) answer {
-	return answer{contentType: mediaType + utf8Text, link: "", robots: "", cacheControl: askEveryTime, policy: "", body: []byte(text), validator: ""}
+	return answer{contentType: mediaType + utf8Text, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: []byte(text), validator: ""}
 }
 
 // builtAs is a file of the build as it is served, which a cache keeps for good: a changed file is built under
 // another name.
 func builtAs(file assets.File) answer {
-	return answer{contentType: file.ContentType, link: "", robots: "", cacheControl: keptForGood, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+	return answer{contentType: file.ContentType, links: nil, robots: "", cacheControl: keptForGood, policy: "", body: file.Body, validator: validatorOf(file.Body)}
 }
 
 // picturedAs is a picture of the site as it is served, which a cache asks for again: its path keeps its name when a
 // new build of the server draws it anew.
 func picturedAs(icon html.Icon) answer {
-	return answer{contentType: icon.MediaType, link: "", robots: "", cacheControl: askEveryTime, policy: "", body: icon.Body, validator: validatorOf(icon.Body)}
+	return answer{contentType: icon.MediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: "", body: icon.Body, validator: validatorOf(icon.Body)}
 }
 
 // besideAPage is a file served beside a page, a post's picture or a project's clip, of a type, as it is served: which a
 // cache asks for again, since a reload may change it under the same name, and which a browser opening it by itself runs
 // nothing in.
 func besideAPage(mediaType string, body []byte) answer {
-	return answer{contentType: mediaType, link: "", robots: "", cacheControl: askEveryTime, policy: pictureAlone, body: body, validator: validatorOf(body)}
+	return answer{contentType: mediaType, links: nil, robots: "", cacheControl: askEveryTime, policy: pictureAlone, body: body, validator: validatorOf(body)}
 }
 
 // printedAs is the CV as it is served: a PDF a cache asks for again, since its address stays as it changes, naming the
 // résumé as the page it is known by (docs/SEO.md), so a search engine counts no second résumé.
 func printedAs(file assets.File, site routes.Site) answer {
-	known := canonicalLink(site.Address(document.PageOf(document.PageResume), routes.FormatChosen))
-	return answer{contentType: file.ContentType, link: known, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body, validator: validatorOf(file.Body)}
+	known := linkTo(site.Address(document.PageOf(document.PageResume), routes.FormatChosen), canonicalRelation)
+	return answer{contentType: file.ContentType, links: []string{known}, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body, validator: validatorOf(file.Body)}
 }
 
-// canonicalLink is the Link header naming an address as the one an answer is known by (RFC 8288, RFC 6596).
-func canonicalLink(address string) string {
-	return linkOpening + address + canonicalRelation
+// linkTo is a value of the Link header naming an address by its relation to the answer (RFC 8288).
+func linkTo(address, relation string) string {
+	return linkOpening + address + relation
 }
 
 // siteFilesOf are the site's own files, by the path each is served at: its pictures, and the file of the IndexNow key
@@ -373,15 +377,20 @@ func siteFilesOf(icons []html.Icon, indexNowKey string) map[string]answer {
 	return files
 }
 
-// knownAs is a page's answer, by the page's head, naming the address the page is known by, as a Link header writes it
-// (RFC 8288, RFC 6596); a page no search engine indexes (document.Head's Indexed) names none and tells a search engine
-// not to index it.
-func (sent answer) knownAs(head document.Head, site routes.Site) answer {
+// knownAs is a page's answer in a format, by the page's head, naming in its Link header (RFC 8288) llms.txt, which
+// describes the site to a language model; the page's markdown copy, in any format but markdown, which an agent reads
+// in place of the page (docs/SEO.md, Crawling); and the address the page is known by (RFC 6596). A page no search
+// engine indexes (document.Head's Indexed) names no such address, and tells a search engine not to index it.
+func (sent answer) knownAs(head document.Head, site routes.Site, format routes.Format) answer {
+	sent.links = []string{linkTo(site.Address(document.PageOf(document.PageIndex), routes.FormatMarkdown), describedByRelation)}
+	if format != routes.FormatMarkdown {
+		sent.links = append(sent.links, linkTo(site.Address(head.Page, routes.FormatMarkdown), markdownCopyRelation))
+	}
 	if !head.Indexed() {
 		sent.robots = noIndex
 		return sent
 	}
-	sent.link = canonicalLink(site.Address(head.Page, routes.FormatChosen))
+	sent.links = append(sent.links, linkTo(site.Address(head.Page, routes.FormatChosen), canonicalRelation))
 	return sent
 }
 
@@ -507,7 +516,9 @@ func laterPageOf(shown document.Document, writer textWriter, browse func() strin
 		page:     page,
 		manual:   sync.OnceValue(func() answer { return writer.manualOf(shown) }),
 		markdown: sync.OnceValue(func() answer { return writer.markdownOf(shown) }),
-		browsed:  sync.OnceValue(func() answer { return drawnOnceAs(routes.PageType, browse()).knownAs(shown.Head, writer.site) }),
+		browsed: sync.OnceValue(func() answer {
+			return drawnOnceAs(routes.PageType, browse()).knownAs(shown.Head, writer.writing.Site, routes.FormatChosen)
+		}),
 	}
 }
 
@@ -661,8 +672,8 @@ func qualityOf(parameters map[string]string) float64 {
 func send(writer http.ResponseWriter, request *http.Request, status int, sent answer) {
 	header := writer.Header()
 	header.Set(contentType, sent.contentType)
-	if sent.link != "" {
-		header.Set(linkHeader, sent.link)
+	if len(sent.links) > 0 {
+		header.Set(linkHeader, strings.Join(sent.links, linkSeparator))
 	}
 	if sent.robots != "" {
 		header.Set(robotsHeader, sent.robots)
@@ -697,7 +708,8 @@ func draw(composition *release.Composition) *drawing {
 	addresses, frame := site.Addresses, site.Own.Frame
 	pageWriter := html.NewPageWriter(addresses, build, snapshot.Drawn, frame, moment)
 	served := answersOf()
-	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnOnceAs(routes.PlainType, text.Markdown(site.Index, addresses, frame.Words))
+	written := textWriter{writing: text.Writing{Site: addresses, Words: frame.Words, Author: frame.SiteName}}
+	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnOnceAs(routes.PlainType, text.Markdown(site.Index, written.writing))
 	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnOnceAs(routes.PlainType, feed.Robots(addresses))
 	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnOnceAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
 	for path, file := range build.Files() {
@@ -707,7 +719,6 @@ func draw(composition *release.Composition) *drawing {
 		served.fixed[routes.CardPath(name)] = builtAs(card)
 	}
 	served.fixed[routes.Path(document.PageOf(document.PageCV), routes.FormatChosen)] = printedAs(snapshot.Drawn.PrintedCV(), addresses)
-	written := textWriter{site: addresses, words: frame.Words}
 	for _, composed := range site.Pages {
 		// a text face writes the page whole at its own address and each tab alone at its own; the HTML face draws the
 		// tab an address shows inside its page
@@ -725,7 +736,8 @@ func draw(composition *release.Composition) *drawing {
 	drawn := blogDrawing{served: served, moved: map[string]move{}}
 	missing, notFound := missingDrawing{site: addresses, status: statusLine(missingStatus), build: build}, map[string]byFormat[missingFormat]{}
 	for _, blog := range site.Blogs() {
-		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Drawn, blog.Frame, moment), textWriter{site: addresses, words: blog.Frame.Words})
+		blogWriting := text.Writing{Site: addresses, Words: blog.Frame.Words, Author: blog.Frame.SiteName}
+		drawn.draw(blog, html.NewPageWriter(addresses, build, snapshot.Drawn, blog.Frame, moment), textWriter{writing: blogWriting})
 		notFound[blog.Frame.Words.Translation()] = missing.choice(blog.Frame)
 	}
 	return &drawing{
@@ -770,9 +782,14 @@ type blogDrawing struct {
 }
 
 // draw serves a blog in its language's frame: each post, its number sending the reader on to it, and its pictures; the
-// lists, the filtered ones and the older versions drawn when first asked for; and the feeds.
+// lists, the filtered ones and the older versions drawn when first asked for; and the feeds. A translation's folder
+// sends the reader on to its list for good.
 func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, writer textWriter) {
 	served := drawn.served
+	if translation := blog.Frame.Words.Translation(); translation != document.Untranslated {
+		list := routes.Path(document.PageOf(document.PageBlog).InLanguage(translation), routes.FormatChosen)
+		drawn.moved[routes.LanguageFolder(translation)] = move{location: list, status: http.StatusMovedPermanently}
+	}
 	served.servePictures(blog.Pictures)
 	for _, post := range blog.Posts {
 		served.serveEveryFormat(post.Document, pageWriter.Post(post.Document, post.Post, post.Record), writer)
@@ -787,9 +804,9 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 	for _, older := range blog.Versions {
 		served.serveLater(laterPageOf(older.Document, writer, func() string { return pageWriter.Post(older.Document, older.Kind, nil) }))
 	}
-	bodies := html.NewFeedWriter(writer.site, blog.Frame.Words)
+	bodies := html.NewFeedWriter(writer.writing.Site, blog.Frame.Words)
 	for _, composedFeed := range blog.Feeds {
-		served.fixed[routes.FeedPath(composedFeed.Target)] = drawnOnceAs(routes.FeedType, feed.Atom(composedFeed, writer.site, bodies))
+		served.fixed[routes.FeedPath(composedFeed.Target)] = drawnOnceAs(routes.FeedType, feed.Atom(composedFeed, writer.writing.Site, bodies))
 	}
 }
 
@@ -830,23 +847,23 @@ func (served answers) serveEveryFormat(shown document.Document, browsed string, 
 	served.fixed[routes.Path(page, routes.FormatMarkdown)] = markdown
 	served.fixed[routes.Path(page, routes.FormatManual)] = manual
 	served.chosen[routes.Path(page, routes.FormatChosen)] = byFormat[answer]{
-		routes.FormatMarkdown: markdown, routes.FormatManual: manual, routes.FormatChosen: drawnOnceAs(routes.PageType, browsed).knownAs(shown.Head, writer.site),
+		routes.FormatMarkdown: markdown, routes.FormatManual: manual,
+		routes.FormatChosen: drawnOnceAs(routes.PageType, browsed).knownAs(shown.Head, writer.writing.Site, routes.FormatChosen),
 	}
 }
 
-// textWriter is what the text faces write a page with: the site, which writes its addresses, and the site's words in
-// the page's language, which name the manual's own sections.
+// textWriter draws a page in the text faces with what they write it with: the site, the words of the page's language,
+// and the author (text.Writing).
 type textWriter struct {
-	site  routes.Site
-	words words.Words
+	writing text.Writing
 }
 
 // markdownOf is a page in markdown, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) markdownOf(shown document.Document) answer {
-	return drawnOnceAs(routes.MarkdownType, text.Markdown(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
+	return drawnOnceAs(routes.MarkdownType, text.Markdown(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatMarkdown)
 }
 
 // manualOf is a page as a manual, as the site writes its addresses, naming the address the page is known by.
 func (writer textWriter) manualOf(shown document.Document) answer {
-	return drawnOnceAs(routes.PlainType, text.Manual(shown, writer.site, writer.words)).knownAs(shown.Head, writer.site)
+	return drawnOnceAs(routes.PlainType, text.Manual(shown, writer.writing)).knownAs(shown.Head, writer.writing.Site, routes.FormatManual)
 }

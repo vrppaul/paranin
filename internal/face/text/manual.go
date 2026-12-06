@@ -118,8 +118,9 @@ type manualWriter struct {
 
 // Manual writes a document as a man page in plain text, with section names in capitals in the page's language: a title
 // line, NAME, DESCRIPTION, the document's sections, NOTES, the numbered addresses its links lead to outside the site,
-// and a closing line where man(1) puts the date.
-func Manual(composed document.Document, site routes.Site, siteWords words.Words) string {
+// AUTHOR, as man pages close, and a closing line where man(1) puts the date.
+func Manual(composed document.Document, writing Writing) string {
+	site, siteWords := writing.Site, writing.Words
 	// A manual is written once, in order, so its notes take the first numbers and the links' addresses the rest.
 	notes := document.NotesOf(composed.Blocks)
 	writer := manualWriter{site: site, siteWords: siteWords, addresses: &addressRegister{first: len(notes) + 1, addresses: nil}}
@@ -145,8 +146,15 @@ func Manual(composed document.Document, site routes.Site, siteWords words.Words)
 	}
 	lines = append(lines, writer.notes(notes)...)
 	lines = append(lines, writer.references()...)
+	lines = append(lines, writer.author(writing.Author)...)
 	lines = append(lines, "", columns(site.Host(), versionText(composed.Head), title))
 	return strings.Join(lines, lineEnd) + lineEnd
+}
+
+// author writes the AUTHOR section, which names who wrote the page, as a man page's does.
+func (writer manualWriter) author(name string) []string {
+	named := writer.words([]document.Span{document.Text{Text: name}})
+	return append([]string{"", strings.ToUpper(writer.siteWords.ManualAuthor)}, paragraph(sectionIndent, 0, named)...)
 }
 
 // linkSection writes a section of links: its heading in capitals over its entries, a line each.

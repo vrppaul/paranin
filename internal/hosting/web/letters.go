@@ -225,7 +225,7 @@ func jsonAnswer(outcome letter.Outcome) answer {
 	}
 	// strings and a slice of them, which JSON always encodes
 	body, _ := json.Marshal(answered)
-	return answer{contentType: jsonType, link: "", robots: "", cacheControl: "", policy: "", body: body, validator: ""}
+	return answer{contentType: jsonType, links: nil, robots: "", cacheControl: "", policy: "", body: body, validator: ""}
 }
 
 // wayBack is the page a letter sent leads back to: the page of the site its Referer names, but the contact page; where

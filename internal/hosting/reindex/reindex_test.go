@@ -2,16 +2,20 @@ package reindex
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"path"
 	"reflect"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/compose"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/fixturesite"
 	"github.com/vrppaul/paranin/internal/release"
 )
 
@@ -21,6 +25,20 @@ const (
 	seriesListAddress = "https://example.test/blog/series"
 )
 
+// The addresses of the fixture site's résumé and its tabs, whose first screen and ends show the newest posts
+const (
+	resumeAddress     = "https://example.test/"
+	experienceAddress = "https://example.test/experience"
+	projectsAddress   = "https://example.test/projects"
+)
+
+// postsTouched returns, sorted, the addresses whose text a post coming out, going or unlisted changes: the posts', the
+// lists', which name them, and the résumé's and its tabs', which show the newest posts.
+func postsTouched(posts ...string) []string {
+	touched := []string{resumeAddress, yearListAddress, seriesListAddress, experienceAddress, projectsAddress}
+	return slices.Sorted(slices.Values(append(touched, posts...)))
+}
+
 // The fixture's profile file, which holds the address the site is served at.
 const profileFile = "profile.yaml"
 
@@ -28,6 +46,12 @@ const profileFile = "profile.yaml"
 const (
 	fixtureBaseAddress = "base_url: https://example.test"
 	movedBaseAddress   = "base_url: https://moved.test"
+)
+
+// The profile line of the title of the role going on, as written and as changed.
+const (
+	currentRoleTitle = "title: Senior Engineer"
+	retitledRole     = "title: Staff Engineer"
 )
 
 // The status line of the added post as written and as changed to unlist it.
@@ -156,8 +180,8 @@ func writeTheComingPost(test *testing.T, folder string) {
 }
 
 // The notifier hands the submitter each address a crawler should read again, in one set, as the site changes: a post
-// out by a reload, or a post dated later at its moment, with no request to the site; never at a start, nor when a
-// reload changed nothing.
+// out by a reload, a post dated later at its moment, or a page whose text changed though no day dates it, as the
+// résumé's, with no request to the site; never at a start, nor when a reload changed nothing.
 func TestTheNotifierHandsOnWhatChanged(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -167,22 +191,14 @@ func TestTheNotifierHandsOnWhatChanged(test *testing.T) {
 	}{
 		{name: "as it starts", start: fixtures.KeepFolder, change: keepSite, want: nil},
 		{name: "a reload that changed nothing", start: fixtures.KeepFolder, change: notifiedSite.reload, want: nil},
+		{name: "a reload adding a post", start: fixtures.KeepFolder, change: addThePost, want: [][]string{postsTouched(addedPostAddress)}},
 		{
-			name: "a reload adding a post", start: fixtures.KeepFolder, change: addThePost,
-			want: [][]string{{yearListAddress, addedPostAddress, seriesListAddress}},
+			name: "a reload changing a role", start: fixtures.KeepFolder, change: retitleTheRole,
+			want: [][]string{{resumeAddress, experienceAddress}},
 		},
-		{
-			name: "a post dated later at its moment", start: writeTheComingPost, change: waitForThePost,
-			want: [][]string{{yearListAddress, comingAddress, seriesListAddress}},
-		},
-		{
-			name: "a reload removing a post", start: writeTheAddedPost, change: removeThePost,
-			want: [][]string{{yearListAddress, addedPostAddress, seriesListAddress}},
-		},
-		{
-			name: "a reload unlisting a post", start: writeTheAddedPost, change: unlistThePost,
-			want: [][]string{{yearListAddress, addedPostAddress, seriesListAddress}},
-		},
+		{name: "a post dated later at its moment", start: writeTheComingPost, change: waitForThePost, want: [][]string{postsTouched(comingAddress)}},
+		{name: "a reload removing a post", start: writeTheAddedPost, change: removeThePost, want: [][]string{postsTouched(addedPostAddress)}},
+		{name: "a reload unlisting a post", start: writeTheAddedPost, change: unlistThePost, want: [][]string{postsTouched(addedPostAddress)}},
 		// The addresses on the host the site left are not its to report, and IndexNow would refuse them all.
 		{
 			name: "a reload moving the site to another host", start: fixtures.KeepFolder, change: moveTheSite,
@@ -240,6 +256,12 @@ func unlistThePost(site notifiedSite, test *testing.T) {
 	site.reload(test)
 }
 
+// retitleTheRole gives the role going on another title, which no day of the content dates.
+func retitleTheRole(site notifiedSite, test *testing.T) {
+	fixtures.ReplaceIn(test, site.folder, profileFile, currentRoleTitle, retitledRole)
+	site.reload(test)
+}
+
 // moveTheSite moves the site to another host.
 func moveTheSite(site notifiedSite, test *testing.T) {
 	fixtures.ReplaceIn(test, site.folder, profileFile, fixtureBaseAddress, movedBaseAddress)
@@ -253,7 +275,25 @@ func waitForThePost(notifiedSite, *testing.T) {
 	time.Sleep(comingIn)
 }
 
-// A change the submitter does not take is left, and the next change is handed on its own.
+// Every document the site serves, in every language, JSON writes, as a fingerprint takes it, and writes alike from two
+// compositions of one content, so a page reads as changed only where its text did.
+func TestEveryDocumentServedIsWritten(test *testing.T) {
+	audience := compose.Audience{At: fixturesite.Day(), Drafts: true}
+	first := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), audience).Served()
+	second := compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), audience).Served()
+	for index, served := range first {
+		written, err := json.Marshal(served)
+		if err != nil {
+			test.Fatalf("json.Marshal(the document of %+v) = %v, want no error", served.Head.Page, err)
+		}
+		if again, _ := json.Marshal(second[index]); string(again) != string(written) {
+			test.Errorf("the document of %+v is written otherwise from a second composition", served.Head.Page)
+		}
+	}
+}
+
+// A change the submitter does not take is left, and the next change is handed on its own: the other post, with the
+// pages whose text names it, the post before it among them.
 func TestAChangeNotTakenIsLeftAndTheNextHanded(test *testing.T) {
 	handedTo := recorderOf()
 	synctest.Test(test, func(test *testing.T) {
@@ -264,7 +304,9 @@ func TestAChangeNotTakenIsLeftAndTheNextHanded(test *testing.T) {
 		handedTo.refuses.Store(false)
 		site.addPost(test, otherPostFile, otherPostText)
 		synctest.Wait()
-		want := [][]string{{yearListAddress, addedPostAddress, seriesListAddress}, {otherPostAddress}}
+		// the projects' tab shows fewer of the newest posts, which the other post does not reach
+		named := []string{resumeAddress, yearListAddress, addedPostAddress, otherPostAddress, seriesListAddress, experienceAddress}
+		want := [][]string{postsTouched(addedPostAddress), named}
 		if got := handedTo.handedSets(); !reflect.DeepEqual(got, want) {
 			test.Errorf("the submitter was handed %q, want %q", got, want)
 		}

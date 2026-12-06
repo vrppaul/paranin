@@ -101,8 +101,8 @@ const noBreakSpace = "\xc2\xa0"
 // What stands between the parts of one line, the page's own choice as each face's is: the text faces write the same
 // marks, with a plain space before the dot
 const (
-	// a title and its place, a project's tags, the blog's name and a list's grouping in the title the list says of
-	// itself; a space that never breaks before the dot, so the dot ends a line and never opens the next
+	// a title and its place, and a project's tags; a space that never breaks before the dot, so the dot ends a line and
+	// never opens the next
 	dot = noBreakSpace + "· "
 	// what ends a whole part, a name or a link, but the last: the dot stands inside it, so the part and its dot break
 	// as one, the space after them the line's only break
@@ -110,9 +110,6 @@ const (
 	// what ends a technology a role worked with but the last, outside its link, the space after it the line's only
 	// break
 	technologyEnd = ","
-	// a title and its subtitle; in the title a page says of itself, a tab's title and its page's, the blog's name and
-	// the list's filter
-	dash = " — "
 	// the start and the end of a period
 	rangeDash = " – "
 	// a listing's title and its line
@@ -400,18 +397,26 @@ func (writer PageWriter) View(composed, view document.Document) string {
 }
 
 // tabPage writes a document, parted into tabs, as a page of HTML showing one of them, or a view of one, under its own
-// head, titled by its title and its page's, since two pages may hold tabs of one title; its record as linked data where
-// it has one, the tab as its main part, as a reader of the finished work sees it, then the foot line.
+// head, named by its title, as the résumé alone has tabs of their own addresses; its record as linked data where it
+// has one, the tab as its main part, as a reader of the finished work sees it, then the foot line.
 func (writer PageWriter) tabPage(composed document.Document, tabs document.Tabs, shown document.Document, record compose.Record) string {
 	head := shown.Head
-	title := joinedTitle(head.Title, dash, composed.Head.Title)
 	main := writer.tabPart(head.Page.Kind, head.Title, document.WrittenBlocks(shown.Blocks))
-	return rendered(writer.page(head.Language, writer.metadataOf(head, title, record), main, writer.footOf(composed.Head, head.Page, tabs, document.PlacesOf(composed))))
+	return rendered(writer.page(head.Language, writer.metadataOf(head, head.Title, record), main, writer.footOf(composed.Head, head.Page, tabs, document.PlacesOf(composed))))
 }
 
-// joinedTitle is a title a page says of itself made of two, a mark between them.
-func joinedTitle(first []document.Span, mark string, second []document.Span) []document.Span {
-	return slices.Concat(first, []document.Span{document.Text{Text: mark}}, second)
+// documentTitle is the title of a page of a head, of a name, as a browser's tab, a search engine and a link's preview
+// show it, one rule for every page (docs/SEO.md, What every page indexed says): the page's name, then the site's, the
+// person's, the site's mark between them; the résumé, which the person's name heads, the person's name and their role.
+func (writer PageWriter) documentTitle(head document.Head, name []document.Span) string {
+	siteName := writer.frame.SiteName
+	if resume, isResume := head.Kind.(document.HeadResume); isResume {
+		if role := resume.Role.Texts(); len(role) > 0 {
+			return siteName + document.PartMark + role[0]
+		}
+		return siteName
+	}
+	return document.PlainText(name) + document.PartMark + siteName
 }
 
 // tabNamed is the tab of a name among tabs, where one has it.
@@ -432,12 +437,12 @@ func rendered(component templ.Component) string {
 	return builder.String()
 }
 
-// metadataOf is what the page of a head says of itself under a title: a document's whole, a tab or a view of one, with
-// its record.
-func (writer PageWriter) metadataOf(head document.Head, title []document.Span, record compose.Record) pageMetadata {
+// metadataOf is what the page of a head says of itself, of a name, titled as documentTitle titles it: a document's
+// whole, a tab or a view of one, with its record.
+func (writer PageWriter) metadataOf(head document.Head, name []document.Span, record compose.Record) pageMetadata {
 	site, shown := writer.frame.site, head.Page
 	url := site.Address(shown, routes.FormatChosen)
-	words := document.PlainText(title)
+	words := writer.documentTitle(head, name)
 	card := writer.cardOf(head, words)
 	linked, post := writer.recordOf(record, shown, url, card)
 	metadata := pageMetadata{

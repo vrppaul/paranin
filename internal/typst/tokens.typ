@@ -157,6 +157,8 @@
 
 // The design's lengths in rem, each a number of rems, by its token's name
 #let rems = (
+  // how much room words out of sight take, a heading's beside its block letters, read by a screen reader and a search engine and seen by no one; a pixel, since some screen readers skip words of no size
+  unseen_words: 0.0625,
   // how wide a focus ring is, and how far it stands from what it rings; twice it, the room under the foot line
   focus_width: 0.125,
   // a cell of the author's name in block letters at its natural size, which shrinks to its column

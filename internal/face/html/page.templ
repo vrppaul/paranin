@@ -426,7 +426,7 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 			@command(writer.frame.SSH().Command)
 		</div>
 		<p class="profiles">
-			@writer.linkLine(resume.Ways)
+			@writer.wayLine(resume.Ways)
 		</p>
 	</div>
 }
@@ -766,7 +766,7 @@ templ (writer PageWriter) experienceEnd(end document.ExperienceEnd, depth int) {
 		<div class="end-contact">
 			@writer.mailLink(end.Contact.Mail, true)
 			<p class="profiles">
-				@writer.linkLine(end.Ways)
+				@writer.wayLine(end.Ways)
 			</p>
 		</div>
 		// the first screen's button, which opens the form
@@ -1157,9 +1157,11 @@ templ (writer PageWriter) resumeSection(blocks []document.Block, heading templ.C
 	</section>
 }
 
-// letteredHeadingOne is a page's title in block letters, named by its words.
+// letteredHeadingOne is a page's title in block letters, its words the heading's text out of sight, which a screen
+// reader reads and a search engine takes as the heading, the drawing hidden from both.
 templ letteredHeadingOne(title letterDrawing) {
-	<h1 aria-label={ title.words }>
+	<h1>
+		<span class="letters-words">{ title.words }</span>
 		@blockLetters(title)
 	</h1>
 }

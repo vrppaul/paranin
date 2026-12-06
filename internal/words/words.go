@@ -99,7 +99,11 @@ type Words struct {
 	Discuss    string      `yaml:"discuss"`
 	Contents   string      `yaml:"contents"`
 
-	// The blog's list and its feeds' titles.
+	// The blog's list and its feeds' titles. BlogTitle names the blog in a page's title, where the page shows Blog;
+	// SeriesLine and TagLine describe the list by series and the list filtered by a tag, as BlogLine the list by year.
+	BlogTitle  string `yaml:"blog_title"`
+	SeriesLine string `yaml:"series_line"`
+	TagLine    Phrase `yaml:"tag_line"`
 	BlogLine   string `yaml:"blog_line"`
 	ListWindow string `yaml:"list_window"`
 	AllPosts   string `yaml:"all_posts"`
@@ -144,8 +148,10 @@ type Words struct {
 	Locale string `yaml:"locale"`
 	Months Months `yaml:"months"`
 
-	// The contact page. ContactFormLead is the lead of a face that draws the form; ContactLead, of every face.
+	// The contact page. ContactFormLead is the lead of a face that draws the form; ContactLead, of every face;
+	// ContactPageTitle names the page in its title, where the page shows ContactTitle.
 	ContactTitle       string `yaml:"contact_title"`
+	ContactPageTitle   string `yaml:"contact_page_title"`
 	ContactLead        Phrase `yaml:"contact_lead"`
 	ContactFormLead    Phrase `yaml:"contact_form_lead"`
 	ContactDescription string `yaml:"contact_description"`
@@ -213,6 +219,7 @@ type Words struct {
 	ManualName        string `yaml:"manual_name"`
 	ManualDescription string `yaml:"manual_description"`
 	ManualNotes       string `yaml:"manual_notes"`
+	ManualAuthor      string `yaml:"manual_author"`
 	// Live is the word on a widget's edge that says it runs.
 	Live string `yaml:"live"`
 }

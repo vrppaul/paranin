@@ -1,7 +1,8 @@
 # The facts of paran.in, ssh paran.in, the markdown and plain-text copies and cv.pdf, written once. The site
 # serves them from this folder; `paranin check content` checks it, as the site will on each load.
 #
-# A role still held ends `current`.
+# A role still held ends `current`. A role's `company_site`, where it names one, is what a search engine tells the
+# company by; the page shows none.
 #
 # A skill still being learnt says `learning: true`, which keeps it out of the skills the site's records say he knows.
 #
@@ -28,6 +29,8 @@ person:
   alternate_names: [Paul Paranin, Павел Паранин, vrppaul]
   # The title as its parts, each a fact; the site writes its own mark between two and breaks a line only after one
   title: [Senior Software Engineer, Python, AI agents]
+  # The line a search engine and a link's preview read of the résumé before the headline, which the page does not show
+  introduction: Senior software engineer in Prague.
   headline: AI-first, I build backend services, and tools for people who live in the terminal.
   # The headline's words for each kind of work, each a link to the tab that holds it
   headline_links:
@@ -73,6 +76,7 @@ experience:
   put_forward: [Python, AI agents, Claude Code, PostgreSQL, GCP]
   roles:
     - company: Kiwi.com
+      company_site: https://www.kiwi.com
       title: Senior Software Engineer
       start: 2024-01
       end: current

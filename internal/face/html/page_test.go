@@ -279,6 +279,37 @@ func blogPages(test *testing.T, snapshot *content.Snapshot, blog compose.Blog) [
 	return append(pages, writtenPage{name: missingStatus + " in " + blog.Frame.Words.Tag(), markup: missing})
 }
 
+// Every page is titled by one rule, its name then the person's, the site's mark between them, and no em dash: the
+// résumé by the person's name and role, a tab of the résumé by its own name, the blog's lists by the blog's name in a
+// title, grouped or filtered, in the list's language, and the contact page by its name in a title.
+func TestEveryPageIsTitledByOneRule(test *testing.T) {
+	want := map[string]string{
+		"/":                       "Mira Example · Software Engineer",
+		"/experience":             "Experience · Mira Example",
+		"/projects/tidy-tool":     "tidy-tool · Mira Example",
+		"/blog/reading-slowly":    "Reading slowly · Mira Example",
+		"/ru/blog/reading-slowly": "Медленное чтение · Mira Example",
+		"/blog":                   "Blog · Mira Example",
+		"/blog/series":            "Blog by series · Mira Example",
+		"/ru/blog":                "Блог · Mira Example",
+		"/blog?tag=reading":       "Blog · posts tagged reading · Mira Example",
+		"/contact":                "Write me · Mira Example",
+	}
+	titled := map[string]string{}
+	for _, page := range everyWrittenPage(test) {
+		title := pageTitle(test, parsedPage(test, page.markup))
+		if strings.Contains(title, "—") {
+			test.Errorf("the page %s is titled %q, with an em dash", page.name, title)
+		}
+		titled[page.name] = title
+	}
+	for path, title := range want {
+		if titled[path] != title {
+			test.Errorf("the page %s is titled %q, want %q", path, titled[path], title)
+		}
+	}
+}
+
 // A link whose target has no address, as one to no page has none, reads as its words, never as a link to nowhere.
 func TestALinkWithNoAddressReadsAsItsWords(test *testing.T) {
 	const words = "the page"
@@ -337,6 +368,11 @@ func TestAPageIsHeadedByItsTitleNamedByItsWords(test *testing.T) {
 			heading := soleElement(test, elementsNamed(root, topLevelTag), topLevelTag)
 			if name := accessibleNameOf(heading); name != testCase.want {
 				test.Errorf("the page's h1 is named %q, want %q", name, testCase.want)
+			}
+			// the words are the heading's own text, which a search engine reads as it reads no label
+			if label := attributeOf(heading, labelAttribute); label != "" || !strings.Contains(textContent(heading), testCase.want) {
+				test.Errorf("the page's h1 is labelled %q and holds the text %q, want no label and its words %q as text", label,
+					textContent(heading), testCase.want)
 			}
 			if read := elementsWhere(heading, func(node *xhtml.Node) bool {
 				return node.Data == drawingTag && attributeOf(node, hiddenAttribute) != hiddenToReader

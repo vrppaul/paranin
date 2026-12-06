@@ -122,6 +122,12 @@ func inLanguage(translation, path string) string {
 	return pathStart + translation + path
 }
 
+// LanguageFolder is the path of the folder of a language the site is translated into, which holds the blog alone and
+// no page of its own: a reader who opens it is sent on to the blog's list there.
+func LanguageFolder(translation string) string {
+	return pathStart + translation
+}
+
 // LanguageFolderOf parts a path into the language the site is translated into whose folder opens it, and the path
 // after; none and the path whole where no such folder does.
 func (site Site) LanguageFolderOf(path string) (string, string) {

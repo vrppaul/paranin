@@ -173,7 +173,7 @@ func (writer spanWriter) highlight(spans []document.Span) templ.Component {
 	})
 }
 
-func (writer spanWriter) link(target document.Target, address string, spans []document.Span) templ.Component {
+func (writer spanWriter) link(address string, marks templ.Attributes, spans []document.Span) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -211,7 +211,7 @@ func (writer spanWriter) link(target document.Target, address string, spans []do
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "a", linkMarks(target))
+			templ_7745c5c3_Err = templruntime.RenderAttributes(ctx, templ_7745c5c3_Buffer, templ_7745c5c3_ElementWriter, "a", marks)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

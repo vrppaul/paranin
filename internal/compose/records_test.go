@@ -3,7 +3,6 @@ package compose
 import (
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,10 +13,11 @@ import (
 )
 
 // Each page a person reads has its record, the facts a search engine reads as data: the résumé the person, with
-// where they work now, the skills they use and not those still learning, the languages and the public
-// profiles; a project's page the project, with its author; a post its current version, when it came out and when that
-// version did, at the start of its day in the post's zone but never before the post, its author, its language, its
-// tags and the series its page shows, by its group on the list by series in its language. An unlisted part of a
+// the job their title names first, the summary, their city, where they work now and its site, the skills they use and
+// not those still learning, the languages and the public profiles; a project's page the project, with its author; a
+// post its current version, when it came out and when that version did, at the start of its day in the post's zone but
+// never before the post, its author, its language, its tags and the series its page shows, by its group on the list by
+// series in its language. An unlisted part of a
 // series, which its series leaves out, names none; a draft not yet dated names no moment. Each names its own page.
 func TestEachPageHasItsRecord(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
@@ -28,9 +28,11 @@ func TestEachPageHasItsRecord(test *testing.T) {
 	person := PersonRecord{
 		Name:           "Mira Example",
 		AlternateNames: []string{"M. Example"},
-		Title:          strings.Join([]string{"Software Engineer", "Go"}, document.PartMark),
+		Title:          "Software Engineer",
+		Description:    "Writes software for people who read it.",
+		City:           "Brno",
 		Email:          "mira@example.test",
-		Employer:       "Northwind",
+		Employer:       Employer{Name: "Northwind", Site: "https://northwind.example"},
 		Skills:         []string{"Go", "Shell scripts for the build machines"},
 		Languages:      []string{"English"},
 		Profiles:       []string{"https://github.test/mira"},
@@ -89,19 +91,20 @@ func TestEachPageHasItsRecord(test *testing.T) {
 	}
 }
 
-// A record's text is plain: the marks of the profile's name, title, company and skill are read and gone.
+// A record's text is plain: the marks of the profile's name, title, summary, company and skill are read and gone.
 func TestARecordReadsTheMarksAway(test *testing.T) {
 	marked := *fixtures.LoadedContent(test)
 	profile := &marked.Profile
 	profile.Person.Name, profile.Person.Title = "==Mira== Example", []string{"==Software== Engineer"}
+	profile.Summary = "Writes ==software== for people."
 	roles := slices.Clone(profile.Experience.Roles)
 	currentRole := slices.IndexFunc(roles, func(role content.Role) bool { return role.End.Kind() == content.MonthCurrent })
 	roles[currentRole].Company = "==North==wind"
 	profile.Experience.Roles = roles
 	profile.SkillGroups = []content.SkillGroup{{Title: "Languages", Skills: []content.Skill{{Name: "==Go==", Sources: nil, Learning: false}}}}
 	record := as[PersonRecord](test, recordOf(test, SiteOf(Prepare(&marked), publicOnTheDay()), document.PageOf(document.PageResume)))
-	got := markedFacts{Name: record.Name, Title: record.Title, Employer: record.Employer, Skills: record.Skills}
-	want := markedFacts{Name: "Mira Example", Title: "Software Engineer", Employer: "Northwind", Skills: []string{"Go"}}
+	got := markedFacts{Name: record.Name, Title: record.Title, Description: record.Description, Employer: record.Employer.Name, Skills: record.Skills}
+	want := markedFacts{Name: "Mira Example", Title: "Software Engineer", Description: "Writes software for people.", Employer: "Northwind", Skills: []string{"Go"}}
 	if !reflect.DeepEqual(got, want) {
 		test.Errorf("the marked facts of the résumé's record = %+v, want %+v", got, want)
 	}
@@ -109,10 +112,11 @@ func TestARecordReadsTheMarksAway(test *testing.T) {
 
 // markedFacts are the facts of a person's record a test marks in the profile.
 type markedFacts struct {
-	Name     string
-	Title    string
-	Employer string
-	Skills   []string
+	Name        string
+	Title       string
+	Description string
+	Employer    string
+	Skills      []string
 }
 
 // A person whose every role has ended works nowhere now, and the résumé's record names no employer.
@@ -121,8 +125,8 @@ func TestAPersonWithNoRoleGoingOnHasNoEmployer(test *testing.T) {
 	ended.Profile.Experience.Roles = slices.DeleteFunc(slices.Clone(ended.Profile.Experience.Roles), func(role content.Role) bool {
 		return role.End.Kind() == content.MonthCurrent
 	})
-	if record := as[PersonRecord](test, recordOf(test, SiteOf(Prepare(&ended), publicOnTheDay()), document.PageOf(document.PageResume))); record.Employer != "" {
-		test.Errorf("the employer of a person with no role going on = %q, want none", record.Employer)
+	if record := as[PersonRecord](test, recordOf(test, SiteOf(Prepare(&ended), publicOnTheDay()), document.PageOf(document.PageResume))); record.Employer != (Employer{Name: "", Site: ""}) {
+		test.Errorf("the employer of a person with no role going on = %+v, want none", record.Employer)
 	}
 }
 

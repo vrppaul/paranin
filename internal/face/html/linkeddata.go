@@ -20,6 +20,7 @@ const (
 	webPageKind      = "WebPage"
 	personKind       = "Person"
 	organizationKind = "Organization"
+	placeKind        = "Place"
 	sourceCodeKind   = "SoftwareSourceCode"
 	blogPostingKind  = "BlogPosting"
 	seriesKind       = "CreativeWorkSeries"
@@ -64,6 +65,8 @@ type person struct {
 	Name          string       `json:"name"`
 	AlternateName []string     `json:"alternateName,omitempty"`
 	JobTitle      string       `json:"jobTitle,omitempty"`
+	Description   string       `json:"description,omitempty"`
+	HomeLocation  homePlace    `json:"homeLocation,omitzero"`
 	Email         string       `json:"email,omitempty"`
 	URL           string       `json:"url"`
 	WorksFor      organization `json:"worksFor,omitzero"`
@@ -72,10 +75,17 @@ type person struct {
 	SameAs        []string     `json:"sameAs,omitempty"`
 }
 
-// organization is a company, by its kind and name.
+// homePlace is where a person lives, by its kind and name.
+type homePlace struct {
+	Kind string `json:"@type"`
+	Name string `json:"name"`
+}
+
+// organization is a company, by its kind, its name and its own site, where the record names one.
 type organization struct {
 	Kind string `json:"@type"`
 	Name string `json:"name"`
+	URL  string `json:"url,omitempty"`
 }
 
 // sourceCode is a project's page as schema.org has a piece of code, with its author.
@@ -170,6 +180,8 @@ func (writer PageWriter) profilePageOf(record compose.PersonRecord, address stri
 			Name:          record.Name,
 			AlternateName: record.AlternateNames,
 			JobTitle:      record.Title,
+			Description:   record.Description,
+			HomeLocation:  homeOf(record.City),
 			Email:         record.Email,
 			URL:           writer.frame.site.Address(record.Page, routes.FormatChosen),
 			WorksFor:      employerOf(record.Employer),
@@ -203,11 +215,19 @@ func (writer PageWriter) webPageOf(record compose.PersonRecord, address string) 
 }
 
 // employerOf is where a person works now, as an organization, or none where they work nowhere now.
-func employerOf(name string) organization {
-	if name == "" {
-		return organization{Kind: "", Name: ""}
+func employerOf(employer compose.Employer) organization {
+	if employer.Name == "" {
+		return organization{Kind: "", Name: "", URL: ""}
 	}
-	return organization{Kind: organizationKind, Name: name}
+	return organization{Kind: organizationKind, Name: employer.Name, URL: employer.Site}
+}
+
+// homeOf is the city a person lives in, as a place, or none where the record names no city.
+func homeOf(city string) homePlace {
+	if city == "" {
+		return homePlace{Kind: "", Name: ""}
+	}
+	return homePlace{Kind: placeKind, Name: city}
 }
 
 func (writer PageWriter) sourceCodeOf(record compose.WorkRecord) sourceCode {

@@ -14,18 +14,20 @@
 # line it opens with, its window, the way to it beside a post's other posts, the word before how it groups its posts,
 # its grouping by year, its group of the posts in no series, how many posts a group holds, how many of a series'
 # parts are out, its name in a grouping, and the filter of a list filtered by a tag, and that filter as the way back to
-# the whole list; and a post's versions, the title of the window that lists them, the words that mark the current one
-# and the one read, and what an older one says of the newer; the titles of the blog's feed and of a series'; and the
+# the whole list; the blog's name in a page's title, and the lines a search engine reads of the list by series and of
+# a list filtered by a tag; the contact page's name in a page's title; and a post's versions, the title of the window
+# that lists them, the words that mark the current one and the one read, and what an older one says of the newer; the
+# titles of the blog's feed and of a series'; and the
 # language: the label of a post's language, and the locale Open Graph marks its pages in, language_TERRITORY; and the
 # list's grouping by series, after the word before how it groups its posts, apart from the series' label among a
 # post's facts, since a language may write the two otherwise; the months' names as a day writes them, 21 Nov 2026;
-# the manual's own words, the section of the manual its pages stand in, the names of the sections each opens with and
-# of its notes, which it writes in capitals; what a translation older than its original says of it; the word in a
+# the manual's own words, the section of the manual its pages stand in, the names of the sections each opens with, of
+# its notes and of its author at its end, which it writes in capitals; what a translation older than its original says of it; the word in a
 # widget's edge that says it runs; an approval card's words: the state of its domain's signature and of its payee's
 # place in the registry, each beside its mark, the payee's label, its buttons and what it shows once one was pressed;
-# where the author is based, before where they work from; and the line that unfolds a role's description on the page, and the word that folds it away again; the
-# author's status: its label, and what it
-# says while he is not looking and while he is open to offers; and the line of the page of an address of no page,
+# where the author is based, before where they work from; and the line that unfolds a role's description on the page,
+# and the word that folds it away again; the author's status: its label, and what it says while he is not looking and
+# while he is open to offers; and the line of the page of an address of no page,
 # which says what to fix. A phrase holds a place, {}, for each value it takes, in the order the site hands them: the
 # command, the code block's number on its page, a part's number and the count of parts, the series' title, the list's
 # title and the grouping's word, the tag, the filter's words, the newer version's day, the author's name, the series'
@@ -104,6 +106,9 @@ newest_post: "none: this is the newest post"
 other_posts: Other posts
 discuss: discuss
 contents: contents
+blog_title: Blog
+series_line: The blog's posts by series, each series in the order to read it.
+tag_line: "The blog's posts on {}: what I build, and what I learn building it."
 blog_line: What I build, and what I learn building it.
 list_window: posts
 all_posts: all posts
@@ -124,7 +129,7 @@ current: current
 version_read: reading
 newer_version: "newer: {}"
 blog_feed: "{}'s blog"
-series_feed: "{} — {}"
+series_feed: "{} · {}"
 language: language
 locale: en_US
 series_grouping: series
@@ -133,6 +138,7 @@ manual_section: User Commands
 manual_name: Name
 manual_description: Description
 manual_notes: Notes
+manual_author: Author
 outdated: older than the original
 live: live
 card_signature: domain signature
@@ -149,6 +155,7 @@ quote_whole: the whole quote
 based_in: "Based in {}"
 check_address: "Check the address, or start from {}."
 contact_title: write me
+contact_page_title: Write me
 contact_lead: "Write to me at {}."
 contact_form_lead: "Write to me here, or at {}."
 contact_description: Write to me about a role, a contract or a project, by this form or by mail.

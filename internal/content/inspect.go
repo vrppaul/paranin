@@ -443,10 +443,13 @@ func listsSkill(groups []SkillGroup, name string) bool {
 	return false
 }
 
-// inspectRole holds a role to its company, its title, its months to known ones in order, and its standing in the CV to
-// a known one.
+// inspectRole holds a role to its company, its company's site, where it names one, to an address of https, its title,
+// its months to known ones in order, and its standing in the CV to a known one.
 func inspectRole(inspection *inspection, role *Role) {
 	inspection.require(&role.Company)
+	if role.CompanySite.Written() != "" {
+		inspection.requireSecureWebAddress(at(inspection, &role.CompanySite), role.CompanySite)
+	}
 	inspection.require(&role.Title)
 	inspectStanding(inspection, &role.InCV, roleStandings())
 	if role.Start.Kind() != MonthKnown {

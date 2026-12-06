@@ -187,11 +187,11 @@ func statusFact(availability content.Availability, siteWords words.Words) docume
 
 // indexOf is the site's index, the list of its pages an agent reads first: whose site it is and its headline, then
 // the résumé and the CV, the page of each project that has one, and the blog's lists and the posts they name, each
-// under the site's word for it, the projects' word only where a project has a page. The résumé and a project's page
-// are listed by the title and subtitle their own heads open with, the CV by its file's name and the site's words for
-// what it gives; the blog's, as
-// blogListings has them.
-func indexOf(snapshot *content.Snapshot, read blog) document.Document {
+// under the site's word for it, the projects' word only where a project has a page, the blog's its name as a title
+// writes it; then the blog in each other language, under its name in that language, so no two sections share a
+// heading. The résumé and a project's page are listed by the title and subtitle their own heads open with, the CV by
+// its file's name and the site's words for what it gives; a blog's, as blogListings has them.
+func indexOf(snapshot *content.Snapshot, read blog, translations []blog) document.Document {
 	siteWords := snapshot.Own.Words
 	resume := resumeHead(snapshot.Profile, siteWords, workTabsOf(resumeTitlesOf(siteWords)), nil, nil, nil)
 	printedCV := document.Listing{
@@ -206,7 +206,9 @@ func indexOf(snapshot *content.Snapshot, read blog) document.Document {
 	if len(projects) > 0 {
 		blocks = append(blocks, section(siteWords.Projects, document.Contents{Listings: projects}))
 	}
-	blocks = append(blocks, section(siteWords.Blog, document.Contents{Listings: blogListings(read, siteWords)}))
+	for _, written := range slices.Concat([]blog{read}, translations) {
+		blocks = append(blocks, section(written.words.BlogTitle, document.Contents{Listings: blogListings(written, written.words)}))
+	}
 	return document.Document{
 		Head: document.Head{
 			Page: document.PageOf(document.PageIndex), Language: siteWords.Tag(), Title: resume.Title, Lead: resume.Lead,
@@ -221,9 +223,10 @@ func listing(head document.Head) document.Listing {
 	return document.Listing{Target: head.Page, Title: head.Title, Note: head.Subtitle()}
 }
 
-// resumeHead is the résumé's head, its headline its description, its words for each kind of work leading to a tab: it
-// greets the reader before the author's name, names its opening, in the site's words, the feeds handed it, the latest
-// posts its first screen ends with, and the ways to the author after the mail its first screen lists.
+// resumeHead is the résumé's head, its words for each kind of work leading to a tab, its description its introduction
+// before its headline: it greets the reader before the author's name, names its opening, in the site's words, the feeds
+// handed it, the latest posts its first screen ends with, and the ways to the author after the mail its first screen
+// lists.
 func resumeHead(
 	profile content.Profile, siteWords words.Words, tabs workTabs, feeds []document.Link, latest *document.LatestPosts, linked []document.Link,
 ) document.Head {
@@ -233,9 +236,20 @@ func resumeHead(
 		Page: document.PageOf(document.PageResume), Language: siteWords.Tag(), Title: markedSpans(person.Name), Lead: headline,
 		Kind: document.HeadResume{
 			Greeting: siteWords.Greeting, Role: roleOf(person.Title), Location: placeOf(person),
-			Description: headline, Feeds: feeds, Latest: latest, Ways: linked,
+			Description: resumeDescription(person.Introduction, headline), Feeds: feeds, Latest: latest, Ways: linked,
 		},
 	}
+}
+
+// sentenceJoint is what stands between two sentences of one text.
+const sentenceJoint = " "
+
+// resumeDescription is the résumé's description: its introduction, where the profile has one, then its headline.
+func resumeDescription(introduction string, headline []document.Span) []document.Span {
+	if introduction == "" {
+		return headline
+	}
+	return slices.Concat(textSpans(introduction+sentenceJoint), headline)
 }
 
 // waysAfterMail are the ways to the author after the mail, each a link, as the first screen and the experience's end

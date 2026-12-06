@@ -182,11 +182,16 @@ func (head Head) Languages() []Language {
 }
 
 // InTab is the head of one tab of the page of a head shown alone: its page's, naming the tab, under the tab's title,
-// with the language, description and feeds of the page's head.
+// with the language and feeds of the page's head, described by the tab's own lead, so two tabs share no description,
+// or the page's where the tab opens with none.
 func (head Head) InTab(tab Tab) Head {
+	description := tab.Lead()
+	if len(description) == 0 {
+		description = head.Description()
+	}
 	return Head{
 		Page: head.Page.InTab(tab.Slug), Language: head.Language, Title: tab.Title, Lead: nil,
-		Kind: HeadTab{Description: head.Description(), Feeds: head.Feeds()},
+		Kind: HeadTab{Description: description, Feeds: head.Feeds()},
 	}
 }
 

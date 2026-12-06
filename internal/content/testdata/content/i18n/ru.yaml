@@ -67,6 +67,9 @@ newest_post: "нет: это самый новый пост"
 other_posts: Другие посты
 discuss: обсуждение
 contents: содержание
+blog_title: Блог
+series_line: Посты блога по сериям.
+tag_line: "Посты блога о {}."
 blog_line: Что читает автор, и как.
 list_window: посты
 all_posts: все посты
@@ -89,7 +92,7 @@ current: текущая
 version_read: читаете
 newer_version: "новее: {}"
 blog_feed: "Блог: {}"
-series_feed: "{} — {}"
+series_feed: "{} · {}"
 language: язык
 locale: ru_RU
 series_grouping: сериям
@@ -98,6 +101,7 @@ manual_section: Команды пользователя
 manual_name: Имя
 manual_description: Описание
 manual_notes: Примечания
+manual_author: Автор
 outdated: старше оригинала
 live: вживую
 card_signature: подпись домена
@@ -114,6 +118,7 @@ quote_whole: вся цитата
 based_in: "Живу в {}"
 check_address: "Проверьте адрес или начните с {}."
 contact_title: напишите мне
+contact_page_title: Напишите мне
 contact_lead: "Напишите мне на {}."
 contact_form_lead: "Напишите мне здесь или на {}."
 contact_description: Напишите мне о работе или проекте через эту форму или по почте.

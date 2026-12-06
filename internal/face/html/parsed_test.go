@@ -166,9 +166,10 @@ func attributesOf(elements []*xhtml.Node, key string) []string {
 	return values
 }
 
-// accessibleNameOf is what a screen reader names an element by: its label, its text where it has none.
+// accessibleNameOf is what a screen reader names an element by: its label, or where it has none the text it reads of
+// it, its runs of space one space and none at its ends, as the accessible name's computation has it (W3C, accname).
 func accessibleNameOf(element *xhtml.Node) string {
-	return cmp.Or(attributeOf(element, labelAttribute), textContent(element))
+	return cmp.Or(attributeOf(element, labelAttribute), strings.Join(strings.Fields(readText(element)), " "))
 }
 
 // metaContentsOf are what a page's meta elements of a name say, in document order, read by the attribute that names

@@ -6,6 +6,17 @@
   height: auto;
 }
 
+/* a heading's words beside its block letters, which a screen reader and a search engine read as the heading's text and
+ * no one sees: clipped to nothing in a room of a pixel, out of the page's flow, on one line */
+.letters-words {
+  position: absolute;
+  width: var(--unseen-words);
+  height: var(--unseen-words);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .letters-name {
   font-size: var(--name-cell);
 }

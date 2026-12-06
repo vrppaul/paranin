@@ -17,19 +17,28 @@ type Record interface {
 	record()
 }
 
-// PersonRecord is the résumé's record: who it is about, the names they also go by, their title and mail, where
-// they work now, none where no role goes on, the skills they use, not those still learning, the languages they
-// speak, the addresses of their public profiles, and the page that is theirs.
+// PersonRecord is the résumé's record: who it is about, the names they also go by, their title, the first part of the
+// profile's, which names the job and not the skills after it, what the résumé says about them, the city they live in,
+// their mail, where they work now, none where no role goes on, the skills they use, not those still learning, the
+// languages they speak, the addresses of their public profiles, and the page that is theirs.
 type PersonRecord struct {
 	Name           string
 	AlternateNames []string
 	Title          string
+	Description    string
+	City           string
 	Email          string
-	Employer       string
+	Employer       Employer
 	Skills         []string
 	Languages      []string
 	Profiles       []string
 	Page           document.Page
+}
+
+// Employer is where a person works now: the company's name, and its own site, empty where the profile names none.
+type Employer struct {
+	Name string
+	Site string
 }
 
 // WorkRecord is the record of a project's page: the project, what it does, what it is written in, its repository,
@@ -83,7 +92,9 @@ func personRecord(profile content.Profile) PersonRecord {
 	return PersonRecord{
 		Name:           plainText(person.Name),
 		AlternateNames: person.AlternateNames,
-		Title:          document.PlainText(roleOf(person.Title).Spans()),
+		Title:          jobTitle(person.Title),
+		Description:    plainText(profile.Summary),
+		City:           person.Location,
 		Email:          person.Email,
 		Employer:       employer(profile.Experience.Roles),
 		Skills:         skillsInUse(profile.SkillGroups),
@@ -93,14 +104,23 @@ func personRecord(profile content.Profile) PersonRecord {
 	}
 }
 
-// employer is where the author works now: the company of the first role that goes on, none where none does.
-func employer(roles []content.Role) string {
+// jobTitle is the first part of a title, which names the job, as plain text; none where the title has no part.
+func jobTitle(title []string) string {
+	if len(title) == 0 {
+		return ""
+	}
+	return plainText(title[0])
+}
+
+// employer is where the author works now: the company of the first role that goes on, with its site, none where none
+// does.
+func employer(roles []content.Role) Employer {
 	for _, role := range roles {
 		if role.End.Kind() == content.MonthCurrent {
-			return plainText(role.Company)
+			return Employer{Name: plainText(role.Company), Site: role.CompanySite.Written()}
 		}
 	}
-	return ""
+	return Employer{Name: "", Site: ""}
 }
 
 // skillsInUse are the names of the skills the author uses, in the profile's order: not those still learning.

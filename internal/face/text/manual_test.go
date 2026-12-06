@@ -6,6 +6,7 @@ import (
 
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/fixtures"
+	"github.com/vrppaul/paranin/internal/routes"
 )
 
 // A command too long for a line stays on one, so a reader who copies it pastes the whole command.
@@ -17,7 +18,7 @@ func TestACommandNeverBreaksAcrossLines(test *testing.T) {
 			{Label: "install", Value: []document.Span{document.Code{Text: command}}},
 		}}},
 	}
-	if got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test)); !strings.Contains(got, command) {
+	if got := Manual(composed, fixtureWriting(test)); !strings.Contains(got, command) {
 		test.Errorf("Manual = %q, want the command %q on one line", got, command)
 	}
 }
@@ -28,7 +29,7 @@ func TestATabInCodeReachesNoTerminal(test *testing.T) {
 		Head:   fixtures.HeadOf(document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}, nil),
 		Blocks: []document.Block{document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "if x {\n\treturn\n}\nab\tc"}}}},
 	}
-	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	got := Manual(composed, fixtureWriting(test))
 	for _, word := range []string{"return", "ab"} {
 		if !strings.Contains(got, word) {
 			test.Errorf("Manual = %q, want the code's %q in it", got, word)
@@ -61,7 +62,7 @@ func TestADiagramIsWrittenWhereThePageHoldsTheDiagram(test *testing.T) {
 				Live:    document.Anchor{Page: post, Name: "diagram"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{diagram}}
-			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			got := Manual(composed, fixtureWriting(test))
 			for _, shown := range testCase.shown {
 				if !strings.Contains(got, shown) {
 					test.Errorf("Manual = %q, want %q in it", got, shown)
@@ -108,7 +109,7 @@ func TestAChartIsWrittenWhereThePageHoldsTheChart(test *testing.T) {
 				Live: document.Anchor{Page: post, Name: "chart"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{chart}}
-			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			got := Manual(composed, fixtureWriting(test))
 			for _, shown := range testCase.shown {
 				if !strings.Contains(got, shown) {
 					test.Errorf("Manual = %q, want %q in it", got, shown)
@@ -135,7 +136,7 @@ func TestAnOutsideLinksNumberLeadsToItsAddressAtThePagesEnd(test *testing.T) {
 	}}
 	post := document.Page{Kind: document.PagePost, Slug: "post", Tab: ""}
 	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{paragraph}}
-	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	got := Manual(composed, fixtureWriting(test))
 	cases := []struct {
 		label   string
 		number  string
@@ -165,13 +166,12 @@ func TestAnItemOpeningWithABlockKeepsTheBlock(test *testing.T) {
 	code := document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: "main()"}}}
 	list := document.List{Ordered: false, Start: 0, Tight: true, Items: []document.Item{{Blocks: []document.Block{picture}}, {Blocks: []document.Block{code}}}}
 	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{list}}
-	site := fixtures.Site(fixtures.LoadedContent(test))
 	cases := []struct {
 		name    string
 		written string
 	}{
-		{name: "markdown", written: Markdown(composed, site, ownWords(test))},
-		{name: "the manual", written: Manual(composed, site, ownWords(test))},
+		{name: "markdown", written: Markdown(composed, fixtureWriting(test))},
+		{name: "the manual", written: Manual(composed, fixtureWriting(test))},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -214,7 +214,7 @@ func TestACardIsWrittenAsLines(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{testCase.card}}
-			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			got := Manual(composed, fixtureWriting(test))
 			for _, shown := range testCase.shown {
 				if !strings.Contains(got, shown) {
 					test.Errorf("Manual = %q, want %q in it", got, shown)
@@ -232,11 +232,30 @@ func TestTheManualWritesAFoldedQuoteWhole(test *testing.T) {
 		Folded: []document.Block{document.Paragraph{Spans: []document.Span{document.Text{Text: "What waits behind the fold."}}}},
 	}
 	composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{quote}}
-	got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+	got := Manual(composed, fixtureWriting(test))
 	for _, shown := range []string{"What a reader sees first.", "What waits behind the fold."} {
 		if !strings.Contains(got, shown) {
 			test.Errorf("Manual = %q, want %q in it", got, shown)
 		}
+	}
+}
+
+// Every manual closes with the AUTHOR section naming who wrote the page, in the page's language, before the line man(1)
+// puts the date on, as a man page does.
+func TestEveryManualNamesItsAuthor(test *testing.T) {
+	writing := fixtureWriting(test)
+	pages := []document.Page{
+		{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""},
+		{Kind: document.PageProject, Slug: "tidy", Tab: ""},
+		document.PageOf(document.PageResume),
+	}
+	section := "\n\n" + strings.ToUpper(writing.Words.ManualAuthor) + "\n" + strings.Repeat(" ", sectionIndent) + writing.Author + "\n\n"
+	for _, page := range pages {
+		test.Run(routes.Path(page, routes.FormatManual), func(test *testing.T) {
+			if got := Manual(document.Document{Head: fixtures.HeadOf(page, nil), Blocks: nil}, writing); !strings.Contains(got, section) {
+				test.Errorf("Manual = %q, want the section %q in it", got, section)
+			}
+		})
 	}
 }
 
@@ -269,7 +288,7 @@ func TestAComparisonIsWrittenWhereThePageHoldsItsDiagrams(test *testing.T) {
 				Live: document.Anchor{Page: post, Name: "compare"},
 			}
 			composed := document.Document{Head: fixtures.HeadOf(post, nil), Blocks: []document.Block{compare}}
-			got := Manual(composed, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
+			got := Manual(composed, fixtureWriting(test))
 			for _, shown := range testCase.shown {
 				if !strings.Contains(got, shown) {
 					test.Errorf("Manual = %q, want %q in it", got, shown)

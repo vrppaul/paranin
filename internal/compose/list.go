@@ -17,10 +17,20 @@ import (
 // by year, newest first, and the same posts by series, the posts in no series last. Each opens with the blog's head.
 func blogLists(read blog) []Headed[document.HeadList] {
 	siteWords, translation := read.words, read.words.Translation()
+	byYear, bySeries := document.PageOf(document.PageBlog).InLanguage(translation), document.PageOf(document.PageBlogSeries).InLanguage(translation)
 	return []Headed[document.HeadList]{
-		read.listPage(document.PageOf(document.PageBlog).InLanguage(translation), nil, read.byYear(read.newest, siteWords)),
-		read.listPage(document.PageOf(document.PageBlogSeries).InLanguage(translation), nil, read.bySeries(siteWords)),
+		read.listPage(byYear, nil, groupingLine(byYear, siteWords), read.byYear(read.newest, siteWords)),
+		read.listPage(bySeries, nil, groupingLine(bySeries, siteWords), read.bySeries(siteWords)),
 	}
+}
+
+// groupingLine is what a search engine reads of the blog's list in a grouping, so no two share it: the blog's line of
+// the list by year, the series' line of the list by series.
+func groupingLine(list document.Page, siteWords words.Words) string {
+	if list.Kind == document.PageBlogSeries {
+		return siteWords.SeriesLine
+	}
+	return siteWords.BlogLine
 }
 
 // listFilter is a filter of the blog's list: the list it makes, the tag it filters by, and the posts it keeps, newest
@@ -54,7 +64,7 @@ func filteredLists(read blog) []Headed[document.HeadList] {
 	siteWords := read.words
 	lists := make([]Headed[document.HeadList], 0, len(read.filters))
 	for _, filter := range read.filters {
-		lists = append(lists, read.listPage(filter.page, filter.words(siteWords), read.byYear(filter.posts, siteWords)))
+		lists = append(lists, read.listPage(filter.page, filter.words(siteWords), siteWords.TagLine.Fill(filter.tag), read.byYear(filter.posts, siteWords)))
 	}
 	return lists
 }
@@ -101,12 +111,12 @@ func (read blog) postFilters(post content.Post) []document.Filter {
 }
 
 // blogListings are the blog's pages as the site's index lists them: the blog's list in each grouping, by its own
-// head's title named with the grouping, and its description, the blog's line; then each post the list names, newest
-// first, by its title and its description.
+// head's title named with the grouping, and its description, the grouping's own line; then each post the list names,
+// newest first, by its title and its description.
 func blogListings(read blog, siteWords words.Words) []document.Listing {
 	listings := []document.Listing{}
 	for _, grouping := range Groupings(read.words) {
-		head, _ := read.listHead(grouping.List, nil, siteWords)
+		head, _ := read.listHead(grouping.List, nil, groupingLine(grouping.List, siteWords), siteWords)
 		title := siteWords.GroupedList.Fill(document.PlainText(head.Title), grouping.Words)
 		listings = append(listings, document.Listing{Target: head.Page, Title: textSpans(title), Note: head.Description()})
 	}
@@ -117,17 +127,18 @@ func blogListings(read blog, siteWords words.Words) []document.Listing {
 }
 
 // listHead is the head of the blog's list as a page shows it, in a grouping or filtered: the blog's name its title, the
-// filter beside it, none where it filters none, its line the lead and the page's description, the filters it offers,
-// the tags of every post the blog lists among them, and the feeds that follow it.
-func (read blog) listHead(page document.Page, filter []document.Span, siteWords words.Words) (document.Head, document.HeadList) {
-	line := textSpans(siteWords.BlogLine)
-	kind := document.HeadList{Subtitle: filter, Filters: read.listFilters(page, siteWords), Description: line, Feeds: read.feedLinks(noSeries)}
-	return document.Head{Page: page, Language: siteWords.Tag(), Title: textSpans(siteWords.Blog), Lead: line, Kind: kind}, kind
+// filter beside it, none where it filters none, the blog's line its lead, a description of its own, the filters it
+// offers, the tags of every post the blog lists among them, and the feeds that follow it.
+func (read blog) listHead(page document.Page, filter []document.Span, description string, siteWords words.Words) (document.Head, document.HeadList) {
+	kind := document.HeadList{
+		Subtitle: filter, Filters: read.listFilters(page, siteWords), Description: textSpans(description), Feeds: read.feedLinks(noSeries),
+	}
+	return document.Head{Page: page, Language: siteWords.Tag(), Title: textSpans(siteWords.Blog), Lead: textSpans(siteWords.BlogLine), Kind: kind}, kind
 }
 
-// listPage is a page of the blog's list: its head, as listHead makes it, over its blocks.
-func (read blog) listPage(page document.Page, filter []document.Span, blocks []document.Block) Headed[document.HeadList] {
-	head, kind := read.listHead(page, filter, read.words)
+// listPage is a page of the blog's list, described as it says: its head, as listHead makes it, over its blocks.
+func (read blog) listPage(page document.Page, filter []document.Span, description string, blocks []document.Block) Headed[document.HeadList] {
+	head, kind := read.listHead(page, filter, description, read.words)
 	return Headed[document.HeadList]{Document: document.Document{Head: head, Blocks: blocks}, Kind: kind}
 }
 

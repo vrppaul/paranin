@@ -132,9 +132,9 @@ func TestTheListBySeriesHoldsEverySeriesThenThePostsInNone(test *testing.T) {
 	}
 }
 
-// Both groupings of the blog's list open with one head: the blog's name, its line as the lead and the page's
-// description, and the tags of the posts it lists, each once, the most used first, those used alike by name; a draft's
-// tag is none of them. Each stands at its own page.
+// Both groupings of the blog's list open with one head: the blog's name, its line as the lead, and the tags of the
+// posts it lists, each once, the most used first, those used alike by name; a draft's tag is none of them. Each stands
+// at its own page, described by its grouping's own line, so a search engine reads no two alike.
 func TestTheListsHeadNamesTheTagsOfTheListedPosts(test *testing.T) {
 	posts := []writtenPost{
 		{slug: "first", id: 3, status: "published", published: earlier, tags: "writing, terminals"},
@@ -143,11 +143,13 @@ func TestTheListsHeadNamesTheTagsOfTheListedPosts(test *testing.T) {
 	snapshot := withPostsAndSeries(test, posts, fixtureSeriesOf(fixturePostSlug, ""))
 	want := []string{"terminals", "reading", "writing"}
 	pages := []document.PageKind{document.PageBlog, document.PageBlogSeries}
+	descriptions := []string{"What the writer reads, and how.", "The blog's posts by series."}
 	for index, list := range SiteOf(Prepare(snapshot), publicOnTheDay()).Own.Lists {
 		head := list.Document.Head
 		if head.Page.Kind != pages[index] || !reflect.DeepEqual(document.TagsOf(fixtures.KindOf[document.HeadList](test, head).Filters), want) || document.PlainText(head.Title) != snapshot.Own.Words.Blog ||
-			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description()) != "What the writer reads, and how." {
-			test.Errorf("the list's head = %+v, want the page of kind %d, the tags %q and the blog's name and line", head, pages[index], want)
+			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description()) != descriptions[index] {
+			test.Errorf("the list's head = %+v, want the page of kind %d, the tags %q, the blog's name and line, and the description %q",
+				head, pages[index], want, descriptions[index])
 		}
 	}
 }

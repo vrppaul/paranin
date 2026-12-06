@@ -6,11 +6,13 @@ import (
 	"github.com/vrppaul/paranin/internal/document"
 )
 
-// IndexedPage is a page a search engine may index, as a sitemap names it: the page, and the day its text last
-// changed, read by its date, the zero time where it has none.
+// IndexedPage is a page a search engine may index: the page, the day its text last changed, read by its date, the
+// zero time where it has none, as a sitemap names it, and its document, whose text tells IndexNow's notifier whether it
+// changed whatever its day.
 type IndexedPage struct {
-	Page    document.Page
-	Changed time.Time
+	Page     document.Page
+	Changed  time.Time
+	Document document.Document
 }
 
 // IndexedPages are the pages the site serves, in every language, that a search engine may index (document.Head's
@@ -20,7 +22,7 @@ func (site Site) IndexedPages() []IndexedPage {
 	indexed := []IndexedPage{}
 	for _, served := range site.served {
 		if page := served.Head.Page; served.Head.Indexed() {
-			indexed = append(indexed, IndexedPage{Page: page, Changed: changed[page]})
+			indexed = append(indexed, IndexedPage{Page: page, Changed: changed[page], Document: served})
 		}
 	}
 	return indexed

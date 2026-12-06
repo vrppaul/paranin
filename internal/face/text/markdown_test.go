@@ -22,7 +22,7 @@ import (
 // reader finds a phrase in it.
 type format struct {
 	format routes.Format
-	write  func(document.Document, routes.Site, words.Words) string
+	write  func(document.Document, Writing) string
 	holds  func(text, phrase string) bool
 }
 
@@ -43,6 +43,20 @@ type framedPage struct {
 func ownWords(test *testing.T) words.Words {
 	test.Helper()
 	return compose.SiteOf(compose.Prepare(fixtures.LoadedContent(test)), compose.Audience{At: fixturesite.Day(), Drafts: false}).Own.Frame.Words
+}
+
+// writingIn is what the text faces write the fixture site's pages with, as a site writes its addresses, in a
+// language's words, its person the author.
+func writingIn(test *testing.T, site routes.Site, siteWords words.Words) Writing {
+	test.Helper()
+	return Writing{Site: site, Words: siteWords, Author: fixtures.LoadedContent(test).Profile.Person.Name}
+}
+
+// fixtureWriting is what the text faces write the fixture site's pages with, at the fixture's own addresses, in its
+// own words.
+func fixtureWriting(test *testing.T) Writing {
+	test.Helper()
+	return writingIn(test, fixtures.Site(fixtures.LoadedContent(test)), ownWords(test))
 }
 
 // manualHolds reports whether the manual holds the phrase, though its lines may break inside it and a section's title
@@ -82,7 +96,7 @@ func TestAProjectsEndLeadsToTheOtherProjectsInEachFormat(test *testing.T) {
 	leadsTo := []document.Page{{Kind: document.PageProject, Slug: "tame-tool", Tab: ""}, {Kind: document.PageResume, Slug: "", Tab: "projects"}}
 	for _, written := range formats() {
 		test.Run(routes.Path(project.Head.Page, written.format), func(test *testing.T) {
-			text := written.write(project, fixtures.Site(snapshot), site.Own.Frame.Words)
+			text := written.write(project, writingIn(test, fixtures.Site(snapshot), site.Own.Frame.Words))
 			for _, page := range leadsTo {
 				if address := fixtures.Site(snapshot).Address(page, written.format); !strings.Contains(text, address) {
 					test.Errorf("the project's page = %q, want it to lead to %q", text, address)
@@ -104,7 +118,7 @@ func TestAFilteredTabKeepsTheRolesThatWorkedWithTheTechnology(test *testing.T) {
 	for _, written := range formats() {
 		test.Run(routes.Path(experience, written.format), func(test *testing.T) {
 			filtered := fixtures.DocumentOf(test, views, experience.FilteredBy("docker"))
-			text := written.write(filtered, fixtures.Site(snapshot), ownWords(test))
+			text := written.write(filtered, writingIn(test, fixtures.Site(snapshot), ownWords(test)))
 			if !strings.Contains(text, withDocker) || strings.Contains(text, withoutDocker) {
 				test.Errorf("the tab filtered by Docker = %q, want %q and not %q", text, withDocker, withoutDocker)
 			}
@@ -120,7 +134,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 	kept := document.PostPage("reading-slowly")
 	for _, written := range formats() {
 		test.Run(routes.Path(document.PageOf(document.PageBlog), written.format), func(test *testing.T) {
-			text := written.write(fixtures.DocumentOf(test, compose.DocumentsOf(filtered), page), fixtures.Site(snapshot), ownWords(test))
+			text := written.write(fixtures.DocumentOf(test, compose.DocumentsOf(filtered), page), writingIn(test, fixtures.Site(snapshot), ownWords(test)))
 			if address := fixtures.Site(snapshot).Address(kept, written.format); !strings.Contains(text, address) {
 				test.Errorf("the list filtered by reading = %q, want it to lead to %q", text, address)
 			}
@@ -132,7 +146,7 @@ func TestAFilteredListLeadsToItsPosts(test *testing.T) {
 func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
-	text := Markdown(index, fixtures.Site(snapshot), ownWords(test))
+	text := Markdown(index, writingIn(test, fixtures.Site(snapshot), ownWords(test)))
 	listings := listingsOf(index.Blocks)
 	if len(listings) == 0 {
 		test.Fatalf("the index lists no page, want at least one")
@@ -148,8 +162,37 @@ func TestTheIndexLeadsToEveryListedPage(test *testing.T) {
 func TestTheIndexNamesTheCV(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
-	if text, want := Markdown(index, fixtures.Site(snapshot), ownWords(test)), "https://example.test/cv.pdf"; !strings.Contains(text, want) {
+	if text, want := Markdown(index, writingIn(test, fixtures.Site(snapshot), ownWords(test))), "https://example.test/cv.pdf"; !strings.Contains(text, want) {
 		test.Errorf("the index's markdown = %q, want it to name %q", text, want)
+	}
+}
+
+// A post's markdown opens with front matter naming its author and, where a search engine indexes the post, the address
+// it is known by; any other page's markdown opens with its title, its head naming what front matter would.
+func TestAPostsMarkdownNamesItsAuthorInFrontMatter(test *testing.T) {
+	writing := fixtureWriting(test)
+	post := document.Page{Kind: document.PagePost, Slug: "reading-slowly", Tab: ""}
+	known := `canonical: "` + writing.Site.Address(post, routes.FormatChosen) + `"`
+	title := []document.Span{document.Text{Text: "Reading slowly"}}
+	listed, unlisted := fixtures.HeadOf(post, title), fixtures.HeadOf(post, title)
+	unlistedPost := fixtures.KindOf[document.HeadPost](test, unlisted)
+	unlistedPost.Place.Listed = false
+	unlisted.Kind = unlistedPost
+	cases := []struct {
+		name  string
+		head  document.Head
+		opens string
+	}{
+		{name: "a listed post", head: listed, opens: "---\nauthor: \"" + writing.Author + "\"\n" + known + "\n---\n\n# "},
+		{name: "a post only a link reaches", head: unlisted, opens: "---\nauthor: \"" + writing.Author + "\"\n---\n\n# "},
+		{name: "a project", head: fixtures.HeadOf(document.Page{Kind: document.PageProject, Slug: "tidy", Tab: ""}, title), opens: "# "},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if text := Markdown(document.Document{Head: testCase.head, Blocks: nil}, writing); !strings.HasPrefix(text, testCase.opens) {
+				test.Errorf("the markdown = %q, want it to open with %q", text, testCase.opens)
+			}
+		})
 	}
 }
 
@@ -175,7 +218,7 @@ func TestEveryPhraseReachesEveryFormat(test *testing.T) {
 	pages, site := slices.Concat(textPages(snapshot), framedPages(compose.DocumentsOf(filtered), ownWords(test))), fixtures.Site(snapshot)
 	for _, written := range formats() {
 		for _, page := range pages {
-			text := written.write(page.document, site, page.siteWords)
+			text := written.write(page.document, writingIn(test, site, page.siteWords))
 			for _, phrase := range document.Phrases(page.document) {
 				if !written.holds(text, phrase) {
 					test.Errorf("the %s of %+v holds no %q", routes.Path(page.document.Head.Page, written.format), page.document.Head.Page, phrase)
@@ -195,7 +238,7 @@ func TestATextFormatWritesTheStatusByItsWords(test *testing.T) {
 		for _, mark := range []document.StatusMark{{Open: true}, {Open: false}} {
 			marked := statusPage(document.Fact{Label: "status", Value: []document.Span{mark, statusWords}})
 			unmarked := statusPage(document.Fact{Label: "status", Value: []document.Span{statusWords}})
-			if got, want := written.write(marked, site, siteWords), written.write(unmarked, site, siteWords); got != want {
+			if got, want := written.write(marked, writingIn(test, site, siteWords)), written.write(unmarked, writingIn(test, site, siteWords)); got != want {
 				test.Errorf("the %v of a status marked %+v =\n%s\nwant it as with no mark:\n%s", written.format, mark, got, want)
 			}
 		}
@@ -216,7 +259,7 @@ func statusPage(fact document.Fact) document.Document {
 func TestEveryPhraseOfTheIndexReachesItsMarkdown(test *testing.T) {
 	snapshot := fixtures.LoadedContent(test)
 	index := compose.SiteOf(compose.Prepare(snapshot), compose.Audience{At: fixturesite.Day(), Drafts: false}).Index
-	text := Markdown(index, fixtures.Site(snapshot), ownWords(test))
+	text := Markdown(index, writingIn(test, fixtures.Site(snapshot), ownWords(test)))
 	for _, phrase := range document.Phrases(index) {
 		if !strings.Contains(text, phrase) {
 			test.Errorf("the index's markdown %q holds no %q", text, phrase)

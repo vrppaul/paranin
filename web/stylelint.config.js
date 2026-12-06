@@ -75,6 +75,9 @@ export default {
       "/^grid-template-columns$/": ["fr", "%"],
       // the rows of an approval card's two head marks are one height, whichever mark is taller
       "/^grid-auto-rows$/": ["fr"],
+      // a heading's words beside its block letters are clipped to nothing, half their size from each side, however
+      // large they are
+      "/^clip-path$/": ["%"],
       "/.*/": [],
     },
     // A media query holds a width alone, in rem, and only the page's widths, since a custom property cannot stand in

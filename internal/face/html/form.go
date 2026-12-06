@@ -297,7 +297,7 @@ func (writer PageWriter) ContactPage(contact compose.Headed[document.HeadContact
 	return ContactPage{
 		writer:   writer,
 		language: head.Language,
-		metadata: writer.metadataOf(head, head.Title, nil),
+		metadata: writer.metadataOf(head, []document.Span{document.Text{Text: around.Words.ContactPageTitle}}, nil),
 		foot:     footLineOf(around, around.SSHWayTo(head), around.sessionsOf(head.Page), windows, head.Page, document.PlacesOf(composed)),
 		heading:  writer.drawnTitle(head),
 		lead:     contact.Kind.FormLead,

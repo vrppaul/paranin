@@ -38,6 +38,7 @@ experience:
   put_forward: [Go, Rust]
   roles:
     - company: Northwind
+      company_site: https://northwind.example
       title: Senior Engineer
       start: 2023-04
       end: current

@@ -2,6 +2,7 @@ package html
 
 import (
 	"encoding/json"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -521,6 +522,37 @@ func TestTheCVIsLedToBeforeTheProfiles(test *testing.T) {
 	}
 }
 
+// The first screen and the experience's end name each profile among the ways to the author as the author's own
+// (rel="me"), opened as any link to another site is; no other link names its address so.
+func TestTheWaysNameEachProfileAsTheAuthorsOwn(test *testing.T) {
+	resume := composedOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Pages, document.PageOf(document.PageResume))
+	cases := []struct {
+		name string
+		tab  string
+	}{
+		{name: "the first screen", tab: ""},
+		{name: "the experience's end", tab: "experience"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			root := parsedPage(test, fixtureWriter(test).Page(resume.Document, resume.Record, testCase.tab))
+			owned := []string{}
+			for _, anchor := range elementsNamed(root, "a") {
+				if relations := strings.Fields(attributeOf(anchor, relationAttribute)); slices.Contains(relations, "me") {
+					owned = append(owned, attributeOf(anchor, "href"))
+					if !slices.Contains(relations, "noopener") || attributeOf(anchor, targetAttribute) != "_blank" {
+						test.Errorf("the profile %q opens with rel %q in %q, want a new tab with no opener", attributeOf(anchor, "href"),
+							attributeOf(anchor, relationAttribute), attributeOf(anchor, targetAttribute))
+					}
+				}
+			}
+			if want := []string{"https://github.test/mira"}; !slices.Equal(slices.Compact(owned), want) {
+				test.Errorf("the page names %q as the author's own, want %q", owned, want)
+			}
+		})
+	}
+}
+
 // roleOf is a role a test builds by hand: its company and its months, nothing else.
 func roleOf(company string, start document.KnownMonth, end document.Month) document.Entry {
 	return document.Entry{
@@ -604,12 +636,49 @@ type recordedProfile struct {
 	MainEntity recordedPerson `json:"mainEntity"`
 }
 
-// recordedPerson is the person a record is about, read for the employer it names, nothing where it names none.
+// recordedPerson is the person a record is about, read for their job, what the résumé says of them, where they live
+// and the employer it names, nothing where it names none.
 type recordedPerson struct {
-	WorksFor json.RawMessage `json:"worksFor"`
+	JobTitle     string          `json:"jobTitle"`
+	Description  string          `json:"description"`
+	HomeLocation json.RawMessage `json:"homeLocation"`
+	WorksFor     json.RawMessage `json:"worksFor"`
 }
 
-// A person who works nowhere now is written with no employer, rather than with an employer of no name.
+// The résumé's record names the person's job, what the résumé says of them, the city they live in as a place, and
+// their employer with its site, as a search engine reads a person's facts.
+func TestThePersonIsWrittenWithTheirJobCityAndEmployer(test *testing.T) {
+	resume := composedOf(test, siteOnTheDay(fixtures.LoadedContent(test)).Pages, document.PageOf(document.PageResume))
+	root := parsedPage(test, fixtureWriter(test).Page(resume.Document, resume.Record, ""))
+	want := recordedPerson{
+		JobTitle:     "Software Engineer",
+		Description:  "Writes software for people who read it.",
+		HomeLocation: json.RawMessage(`{"@type":"Place","name":"Brno"}`),
+		WorksFor:     json.RawMessage(`{"@type":"Organization","name":"Northwind","url":"https://northwind.example"}`),
+	}
+	people := 0
+	for _, script := range elementsWhere(root, func(node *xhtml.Node) bool {
+		return node.Data == scriptTag && attributeOf(node, typeAttribute) == linkedDataType
+	}) {
+		var profile recordedProfile
+		if err := json.Unmarshal([]byte(textContent(script)), &profile); err != nil {
+			test.Fatalf("read the record %q: %v", textContent(script), err)
+		}
+		if profile.MainEntity.JobTitle == "" {
+			continue
+		}
+		people++
+		if got := profile.MainEntity; !reflect.DeepEqual(got, want) {
+			test.Errorf("the person is written as %+v, want %+v", got, want)
+		}
+	}
+	if people != 1 {
+		test.Errorf("the résumé writes %d people, want 1", people)
+	}
+}
+
+// A person who works nowhere now and names no city is written with no employer and no home, rather than with an
+// employer or a place of no name.
 func TestAPersonWorkingNowhereNamesNoEmployer(test *testing.T) {
 	record := blankPerson()
 	record.Name = "Mira Example"
@@ -628,6 +697,9 @@ func TestAPersonWorkingNowhereNamesNoEmployer(test *testing.T) {
 		}
 		if employer := profile.MainEntity.WorksFor; len(employer) != 0 {
 			test.Errorf("the record names the employer %q, want none", employer)
+		}
+		if home := profile.MainEntity.HomeLocation; len(home) != 0 {
+			test.Errorf("the record names the home %q, want none", home)
 		}
 	}
 }

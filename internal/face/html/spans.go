@@ -23,6 +23,10 @@ const (
 	noOpenerRelation  = "noopener"
 )
 
+// How a link to the author's own profile on another site names it as theirs beside how it opens (rel="me", HTML's
+// link types), as a site that checks a profile is its owner's reads it
+const ownRelation = "me" + wordSpace + noOpenerRelation
+
 // linkMarks are the attributes a link to a target takes beyond its address: a link to another site opens in a new tab;
 // every other target, a mailbox, a page, a section, a file or a feed, opens where the reader is.
 func linkMarks(target document.Target) templ.Attributes {
@@ -32,6 +36,17 @@ func linkMarks(target document.Target) templ.Attributes {
 	case document.Mail, document.Page, document.Anchor, document.File, document.Feed:
 	}
 	return nil
+}
+
+// way is a way to the author after the mail, drawn as any link is; an address on another site among the ways is the
+// author's own profile, which its link names as theirs.
+func (writer spanWriter) way(way document.Link) templ.Component {
+	address, isOutside := way.Target.(document.Address)
+	if !isOutside {
+		return writer.span(way)
+	}
+	own := templ.Attributes{targetAttribute: newTabTarget, relationAttribute: ownRelation}
+	return writer.link(address.URL, own, way.Spans)
 }
 
 // span is the component of a span; a link whose target has no address reads as its text.
@@ -49,7 +64,7 @@ func (writer spanWriter) span(span document.Span) templ.Component {
 		return writer.highlight(typed.Spans)
 	case document.Link:
 		if address := writer.addressOf(typed.Target, routes.FormatChosen); address != "" {
-			return writer.link(typed.Target, address, typed.Spans)
+			return writer.link(address, linkMarks(typed.Target), typed.Spans)
 		}
 		return writer.spans(typed.Spans)
 	case document.Emphasis:

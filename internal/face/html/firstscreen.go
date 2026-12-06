@@ -58,29 +58,46 @@ func partsOf(briefed *document.Briefed, today time.Time) resumeParts {
 	}
 }
 
-// placeLine is where the author is, its parts in one line as the page's words say them, the line's dot between two. It
-// is joined here, not in a template's loop, where templ writes a space before each part.
+// placeLine is where the author is, its parts in one line as the page's words say them.
 func (writer PageWriter) placeLine(location *document.Location) templ.Component {
-	parts := []templ.Component{}
-	for index, part := range location.Said(writer.frame.Words.BasedIn.Fill) {
-		if index > 0 {
-			parts = append(parts, text(dot))
-		}
+	said := location.Said(writer.frame.Words.BasedIn.Fill)
+	parts := make([]templ.Component, 0, len(said))
+	for _, part := range said {
 		parts = append(parts, text(part))
 	}
-	return templ.Join(parts...)
+	return dotLine(parts)
 }
 
-// linkLine is links in one line, the brief's ways to the author's profiles or where a post is discussed, each drawn as
-// any link is, the line's dot between two. It is joined here, not in a template's loop, where templ writes a space
-// before each part.
+// linkLine is links in one line, where a post is discussed, each drawn as any link is.
 func (writer PageWriter) linkLine(links []document.Link) templ.Component {
 	parts := make([]templ.Component, 0, len(links))
-	for index, link := range links {
-		if index > 0 {
-			parts = append(parts, text(dot))
-		}
+	for _, link := range links {
 		parts = append(parts, writer.span(link))
 	}
-	return templ.Join(parts...)
+	return dotLine(parts)
 }
+
+// wayLine is the ways to the author after the mail in one line, each drawn as a way is.
+func (writer PageWriter) wayLine(ways []document.Link) templ.Component {
+	parts := make([]templ.Component, 0, len(ways))
+	for _, way := range ways {
+		parts = append(parts, writer.way(way))
+	}
+	return dotLine(parts)
+}
+
+// dotLine is parts in one line, the line's dot between two. It is joined here, not in a template's loop, where templ
+// writes a space before each part.
+func dotLine(parts []templ.Component) templ.Component {
+	line := make([]templ.Component, 0, len(parts)*dottedWidth)
+	for index, part := range parts {
+		if index > 0 {
+			line = append(line, text(dot))
+		}
+		line = append(line, part)
+	}
+	return templ.Join(line...)
+}
+
+// dottedWidth is the components a part of a dotted line takes at most: the dot before it, then the part.
+const dottedWidth = 2

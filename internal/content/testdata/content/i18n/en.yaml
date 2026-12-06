@@ -66,6 +66,9 @@ newest_post: "none: this is the newest post"
 other_posts: Other posts
 discuss: discuss
 contents: contents
+blog_title: Blog
+series_line: The blog's posts by series.
+tag_line: "The blog's posts on {}."
 blog_line: What the writer reads, and how.
 list_window: posts
 all_posts: all posts
@@ -86,7 +89,7 @@ current: current
 version_read: reading
 newer_version: "newer: {}"
 blog_feed: "{}'s blog"
-series_feed: "{} — {}"
+series_feed: "{} · {}"
 language: language
 locale: en_US
 series_grouping: series
@@ -95,6 +98,7 @@ manual_section: User Commands
 manual_name: Name
 manual_description: Description
 manual_notes: Notes
+manual_author: Author
 outdated: older than the original
 live: live
 card_signature: domain signature
@@ -111,6 +115,7 @@ quote_whole: the whole quote
 based_in: "Based in {}"
 check_address: "Check the address, or start from {}."
 contact_title: write me
+contact_page_title: Write me
 contact_lead: "Write to me at {}."
 contact_form_lead: "Write to me here, or at {}."
 contact_description: Write to me about a role, a contract or a project, by this form or by mail.

@@ -21,7 +21,7 @@ Use **Go 1.26** with the **Charm v2** ecosystem:
 | Bubble Tea | `charm.land/bubbletea/v2` | v2.0.6 | TUI framework (The Elm Architecture) |
 | Lip Gloss | `charm.land/lipgloss/v2` | v2.0.3 | styling & layout |
 | Bubbles | `charm.land/bubbles/v2` | v2.0.0 | reusable components |
-| Log | `log/slog` | the standard library | structured logging, the one log of every part |
+| Log | `log/slog` | the standard library | structured logging, the one log of every part: JSON lines off a terminal, text on one |
 | ssh | `charm.land/ssh` | pinned | low-level SSH session layer |
 
 > **Important:** Charm v2 moved its module paths from
@@ -1378,7 +1378,9 @@ internal/release/        # the content, the build and what was drawn as one snap
 internal/document/       # the face-neutral model
 internal/content/        # the content folder: load, check; a post's markdown parsed once; take a post's revision, the one writer of the format
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
-internal/clients/        # who a client is: the address a connection came from, the block of addresses that counts as one client, and the allocation that holds it
+internal/clients/        # who a client is: the address a connection came from, the block of addresses that counts as one client, the allocation that holds it, and which HTTP client is a terminal's
+internal/events/         # the record of what readers do: an event's envelope and its detail of each kind, the recorder that never waits, the sink of JSON lines
+internal/visitors/       # the one place an address enters the record: the reader named for the day, placed by DB-IP's databases, their agent by the embedded table, the address let go
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
 internal/assets/         # the page's build and what Typst drew, the cards and the CV: each folder's manifest and files, read and checked; the drawn folder, the one writer of its format
@@ -1422,6 +1424,7 @@ variables: `paranin keep` reads them, and both read the IndexNow key
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
 | `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year while it has room, his alone (0600): a line for each letter with the adapters to deliver it and, once compacted, those that delivered it, and a line for each delivery made; full, its oldest letters an adapter delivered and none waits for go first, and a letter still to deliver never (owner, 2026-12-05), nor one no adapter delivered, as one kept while none ran |
+| `PARANIN_IP_DATA` | `.paranin/ipdata` | the folder the record of readers reads its IP data from, as the host fetches them: DB-IP Lite's `dbip-city-lite.mmdb` and `dbip-asn-lite.mmdb`, and each list of published addresses the table of agents names (`internal/visitors/agents.yaml`), read again within ten minutes of a change, each whole into memory; a file missing or refused leaves what was read before, or nothing, and refuses no start |
 | `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write; unset or empty trusts no proxy, and any other value refuses to start |
 | `PARANIN_TELEGRAM_TOKEN_FILE` | unset | the file that holds the token of the bot Telegram delivers each letter by, read once at the start, the spaces and line ends round it cut, so no listing of the environment shows the token (systemd's `LoadCredential=`, a container's secret); a file that cannot be read or holds no token of Telegram's form refuses the start; the token never logged; set with the chat or not at all (owner, 2026-11-29) |
 | `PARANIN_TELEGRAM_CHAT` | unset | the chat the bot writes each letter to; with neither set the letters are kept and delivered nowhere, which the log warns of (owner, 2026-11-29) |
@@ -1509,7 +1512,42 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   opens no session, is a monitor's to run apart (chunk C). They share a
   network with IPv6, so a reader's IPv6 connection keeps its address where
   Docker's proxy would hand it on as the gateway's. They log to standard
-  output and error.
+  error, JSON lines off a terminal and text on one, and the site writes
+  the record of readers to standard output; Docker's journald driver
+  hands both to the host's journal, each line tagged by its service,
+  never waiting on it, the oldest lines past a buffer of 4 MB dropped
+  rather than a server stalled.
+- **The record of readers** (owner, 2026-12-06): the site records what
+  each reader does on every face, a page read, any other answer by its
+  status and kind, a letter taken, a session over SSH, its pages,
+  commands, searches, the form's steps, a copy and the theme, as JSON
+  lines of flat keys (`internal/events`). It never waits on the sink: a
+  writer of its own hands the sink each batch, a count of what was
+  written and what dropped is logged each minute even while the sink is
+  stuck, and a stop waits for the sink 5 seconds at most
+  (`events.StopGrace`). No address is kept: the one place an address
+  enters (`internal/visitors`) names the reader for the day by a keyed
+  hash of their client's block and agent under a salt made each day in
+  memory and never written, places them by DB-IP Lite's city and
+  network databases (CC BY 4.0), knows their agent by an embedded table
+  checked against the addresses its owner publishes, and lets the
+  address go. The table names crawlers as data and chooses no format
+  (owner, 2026-12-06); a terminal's HTTP client is told by the one list
+  the web chooses the manual by (`internal/clients`). No text a client
+  sends is kept: not a letter's words, nor the name an SSH session
+  connects by, nor an unlisted agent's name, nor the path of an address
+  the site does not serve, nor a referrer's host given as an address,
+  nor a campaign's value of any form but a word of small letters,
+  digits and `._-`. A reader whose browser sends `Sec-GPC: 1` or
+  `DNT: 1`, or whose SSH client sets `DO_NOT_TRACK=1`, is recorded by
+  agent alone. The IP data are files of the host's folder
+  `/srv/paranin/ipdata`, mounted read-only, which the host fetches,
+  writing each beside its place and renaming it over it; the site reads
+  each whole into memory and takes it only where it places a known
+  address, keeping what it read before on any fault, so no write of the
+  host's reaches a lookup. The site reaches nothing outside. No browser
+  beacon, no cookie, nothing of a third party; the collector beyond the
+  journal is the owner's own.
 - **The pipeline** (`.github/workflows/gates.yml`, job `image`): the image
   built on every run, as Coolify builds it, by the compose file's build, so
   a change that breaks it fails there. CI pushes nothing and holds no

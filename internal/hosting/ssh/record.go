@@ -128,7 +128,8 @@ func (record *sessionRecord) pageShown(page document.Page) {
 		record.record(events.SessionOpen{Columns: record.columns, Rows: record.rows})
 	}
 	record.pages++
-	record.record(events.PageView{Prefetch: false})
+	// a page shown answers no request, so it has no answer time
+	record.record(events.PageView{Prefetch: false, Took: 0})
 }
 
 // close records the session's close, how long it lasted and how many pages it showed, where its TUI opened.

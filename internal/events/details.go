@@ -1,6 +1,9 @@
 package events
 
-import "time"
+import (
+	"strconv"
+	"time"
+)
 
 // Detail is what an event says beyond the envelope every event shares, one type for each event's name; a change to
 // what a type holds that a collector reads otherwise raises its schema's number.
@@ -17,18 +20,33 @@ type name struct {
 }
 
 // PageView is a page read: on the web a page sent whole, on SSH a tab or a page shown. Prefetch marks a page a
-// browser fetched ahead, which its reader may never see.
+// browser fetched ahead, which its reader may never see. Took is how long the web took to answer it; a page shown over
+// SSH answers no request, so it has none, and its line leaves the key out rather than write a zero read as instant.
 type PageView struct {
-	Prefetch bool `json:"prefetch"`
+	Prefetch bool       `json:"prefetch"`
+	Took     AnswerTime `json:"took_us,omitzero"`
 }
 
-// Request is any other answer of the web, by its status and what it answered with: a page asked for its head alone, a
-// file the site serves, a feed, a card, the CV, robots.txt or the sitemap, by its path in the envelope; a move to
-// another address, or the page of no page, by no path, since a path the site does not serve is the asker's own text.
+// Request is any other answer of the web, by its status and what it answered with, and how long it took: a page asked
+// for its head alone, a file the site serves, a feed, a card, the CV, robots.txt or the sitemap, by its path in the
+// envelope; a move to another address, or the page of no page, by no path, since a path the site does not serve is
+// the asker's own text.
 type Request struct {
-	Status   int    `json:"status"`
-	Answer   Answer `json:"answer"`
-	Prefetch bool   `json:"prefetch"`
+	Status   int        `json:"status"`
+	Answer   Answer     `json:"answer"`
+	Prefetch bool       `json:"prefetch"`
+	Took     AnswerTime `json:"took_us"`
+}
+
+// AnswerTime is how long the web took to answer a request, from its handler taking the request to the answer written.
+type AnswerTime time.Duration
+
+// The base a line writes an answer's microseconds in
+const decimalBase = 10
+
+// MarshalJSON writes the time in whole microseconds.
+func (took AnswerTime) MarshalJSON() ([]byte, error) {
+	return strconv.AppendInt(nil, time.Duration(took).Microseconds(), decimalBase), nil
 }
 
 // Answer is what the web answered a request with.
@@ -159,8 +177,8 @@ const (
 	copyName           = "copy"
 	themeSetName       = "theme.set"
 	visitEndName       = "visit.end"
-	pageViewSchema     = firstSchema
-	requestSchema      = firstSchema
+	pageViewSchema     = 2
+	requestSchema      = 2
 	letterSentSchema   = firstSchema
 	sessionOpenSchema  = firstSchema
 	sessionCloseSchema = firstSchema

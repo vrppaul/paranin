@@ -1542,7 +1542,8 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   rather than a server stalled.
 - **The record of readers** (owner, 2026-12-06): the site records what
   each reader does on every face, a page read, any other answer by its
-  status and kind, a letter taken, a session over SSH, its pages,
+  status and kind, each answer of the web with how long the site took
+  to write it, a letter taken, a session over SSH, its pages,
   commands, searches, the form's steps, a copy and the theme, as JSON
   lines of flat keys (`internal/events`). It never waits on the sink: a
   writer of its own hands the sink each batch, a count of what was

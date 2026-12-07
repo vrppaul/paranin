@@ -458,12 +458,13 @@ func (server *Server) cameByHTTPS(request *http.Request) bool {
 }
 
 // servePage answers a request for a path a reader reads by the drawing served now, and records what it was answered
-// with, by the status written.
+// with, by the status written and how long the answer took to write.
 func (server *Server) servePage(writer http.ResponseWriter, request *http.Request) {
+	received := time.Now()
 	watched := &statusWriter{ResponseWriter: writer, status: http.StatusOK}
 	drawn := server.drawn.Current()
 	answered := server.answerPage(watched, request, drawn)
-	server.recordAnswer(request, drawn, watched.status, answered)
+	server.recordAnswer(request, drawn, watched.status, events.AnswerTime(time.Since(received)), answered)
 }
 
 // answerPage answers a request for a path a reader reads: a file of the site's own, a move to https or to where the

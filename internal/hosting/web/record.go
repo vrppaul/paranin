@@ -118,29 +118,30 @@ func (writer *statusWriter) Unwrap() http.ResponseWriter {
 	return writer.ResponseWriter
 }
 
-// recordAnswer records what a request was answered with, where it counts: a page read; a page asked for its head alone,
-// or a file the site serves, by its address and status; a move or the page of no page by its status alone.
-func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status int, answered counting) {
+// recordAnswer records what a request was answered with, where it counts, and how long the answer took: a page read; a
+// page asked for its head alone, or a file the site serves, by its address and status; a move or the page of no page by
+// its status alone.
+func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status int, took events.AnswerTime, answered counting) {
 	prefetch := strings.Contains(request.Header.Get(purposeHeader), prefetchedWord)
 	switch answered.kind {
 	case countedNever:
 	case countedFile:
-		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch}))
+		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
 	case countedMoved:
-		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch}))
+		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
 	case countedMissing:
-		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch}))
+		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
 	case countedPage:
-		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch)))
+		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch, took)))
 	}
 }
 
 // pageDetailOf is what a request answered with a page did: read it, or, asking for its head alone, read nothing of it.
-func pageDetailOf(request *http.Request, status int, prefetch bool) events.Detail {
+func pageDetailOf(request *http.Request, status int, prefetch bool, took events.AnswerTime) events.Detail {
 	if request.Method == http.MethodHead {
-		return events.Request{Status: status, Answer: events.AnswerHead, Prefetch: prefetch}
+		return events.Request{Status: status, Answer: events.AnswerHead, Prefetch: prefetch, Took: took}
 	}
-	return events.PageView{Prefetch: prefetch}
+	return events.PageView{Prefetch: prefetch, Took: took}
 }
 
 // eventOf is an event of the web, in a format, on a page, in a language, of a detail, whose reader record names.

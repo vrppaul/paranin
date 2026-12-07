@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The record of readers says how long the web took to answer each page and file it records, in microseconds.
 - The record of readers knows visits: every event of a reader's visit carries its id, an event over SSH its session's too, and a `visit.end` event says where the visit entered and left, its steps, its length and whether a person or a bot read it, or that the site cannot tell.
 - The first post, «Agents that pay», published in English and Russian, with its series; the site speaks Russian too: its words, `content/i18n/ru.yaml`, and the privacy page in Russian.
 - The site has a network of its own, which the host lets start no connection; the keep leaves it and finds names by two public resolvers, as under gVisor Docker's own resolver answers nothing, so its letters reach Telegram.

@@ -142,6 +142,50 @@ func TestEachEventIsALineOfFlatKeys(test *testing.T) {
 	}
 }
 
+// writtenTook is the answer time a line's detail holds, nil where it holds none.
+type writtenTook struct {
+	Took *int64 `json:"took_us"`
+}
+
+// An answer's time is written in whole microseconds; a page shown over SSH, which answers no request, writes none
+// rather than a zero that would read as instant.
+func TestAnAnswersTimeIsWrittenInWholeMicroseconds(test *testing.T) {
+	const (
+		pageTook        = 1234567 * time.Nanosecond
+		pageMicros      = 1234
+		fileTook        = 2 * time.Millisecond
+		fileMicros      = 2000
+		unwrittenMicros = 0
+	)
+	cases := []struct {
+		name    string
+		detail  Detail
+		written bool
+		micros  int64
+	}{
+		{name: "a page answered", detail: PageView{Prefetch: false, Took: AnswerTime(pageTook)}, written: true, micros: pageMicros},
+		{name: "a file answered", detail: Request{Status: 200, Answer: AnswerFile, Prefetch: false, Took: AnswerTime(fileTook)}, written: true, micros: fileMicros},
+		{name: "a page shown over SSH", detail: PageView{Prefetch: false, Took: 0}, written: false, micros: unwrittenMicros},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			var written bytes.Buffer
+			event := pageRead("/")
+			event.Detail = testCase.detail
+			if err := NewLines(&written).Write([]Event{event}); err != nil {
+				test.Fatalf("write an event: %v", err)
+			}
+			var took writtenTook
+			if err := json.Unmarshal(linesOf(test, &written)[0].Detail, &took); err != nil {
+				test.Fatalf("the detail reads as no JSON: %v", err)
+			}
+			if (took.Took != nil) != testCase.written || took.Took != nil && *took.Took != testCase.micros {
+				test.Errorf("the detail %+v is written with the answer time %v; want written: %t, %d µs", testCase.detail, took.Took, testCase.written, testCase.micros)
+			}
+		})
+	}
+}
+
 // A value longer than a line holds is cut, so no probe's path makes a line as long as it likes.
 func TestAValuePastItsBoundIsCut(test *testing.T) {
 	var written bytes.Buffer

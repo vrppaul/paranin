@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixtures"
@@ -132,10 +134,68 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
-			read(server, readerRequest{path: testCase.path, headers: testCase.headers, remote: readerRemote})
-			if got := recordedOf(kept.all()); !slices.Equal(got, testCase.want) {
-				test.Errorf("GET %s recorded %+v; want %+v", testCase.path, got, testCase.want)
-			}
+			// in a bubble, whose clock stands while the answer is written, so the answer takes no time
+			synctest.Test(test, func(test *testing.T) {
+				read(server, readerRequest{path: testCase.path, headers: testCase.headers, remote: readerRemote})
+				if got := recordedOf(kept.all()); !slices.Equal(got, testCase.want) {
+					test.Errorf("GET %s recorded %+v; want %+v", testCase.path, got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// How long a test's writer takes to write each piece of an answer
+const writeTime = 3 * time.Millisecond
+
+// slowWriter is a writer of an answer that takes writeTime for each write, and counts them.
+type slowWriter struct {
+	*httptest.ResponseRecorder
+	writes int
+}
+
+func (writer *slowWriter) Write(body []byte) (int, error) {
+	writer.writes++
+	time.Sleep(writeTime)
+	return writer.ResponseRecorder.Write(body)
+}
+
+// A page or a file answered is recorded with the time from the handler taking the request to the answer written.
+func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
+	cases := []struct {
+		name     string
+		path     string
+		headers  map[string]string
+		detailOf func(took events.AnswerTime) events.Detail
+	}{
+		{
+			name: "a page", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf},
+			detailOf: func(took events.AnswerTime) events.Detail { return events.PageView{Prefetch: false, Took: took} },
+		},
+		{
+			name: "a file", path: "/blog.atom", headers: nil,
+			detailOf: func(took events.AnswerTime) events.Detail {
+				return events.Request{Status: http.StatusOK, Answer: events.AnswerFile, Prefetch: false, Took: took}
+			},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			// made outside the bubble, so the goroutines its drawing starts are not the bubble's
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			synctest.Test(test, func(test *testing.T) {
+				request := httptest.NewRequest(http.MethodGet, testCase.path, nil)
+				request.RemoteAddr = readerRemote
+				for name, value := range testCase.headers {
+					request.Header.Set(name, value)
+				}
+				writer := &slowWriter{ResponseRecorder: httptest.NewRecorder(), writes: 0}
+				server.ServeHTTP(writer, request)
+				got, want := kept.all(), testCase.detailOf(events.AnswerTime(time.Duration(writer.writes)*writeTime))
+				if len(got) != 1 || writer.writes == 0 || got[0].Detail != want {
+					test.Errorf("GET %s in %d writes recorded %+v; want one event, %+v", testCase.path, writer.writes, recordedOf(got), want)
+				}
+			})
 		})
 	}
 }
@@ -143,26 +203,32 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 // A page asked again and not changed is recorded by the status written, 304.
 func TestAPageAskedAgainIsRecordedByTheStatusWritten(test *testing.T) {
 	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
-	validator := read(server, readerRequest{path: "/blog.atom", headers: nil, remote: readerRemote}).Header().Get(validatorHeader)
-	read(server, readerRequest{path: "/blog.atom", headers: map[string]string{"If-None-Match": validator}, remote: readerRemote})
-	got := kept.all()
-	want := events.Request{Status: http.StatusNotModified, Answer: events.AnswerFile, Prefetch: false}
-	if len(got) != 2 || got[1].Detail != want {
-		test.Errorf("a feed asked again recorded %+v; want its second as %+v", recordedOf(got), want)
-	}
+	// in a bubble, whose clock stands while the answer is written, so the answer takes no time
+	synctest.Test(test, func(test *testing.T) {
+		validator := read(server, readerRequest{path: "/blog.atom", headers: nil, remote: readerRemote}).Header().Get(validatorHeader)
+		read(server, readerRequest{path: "/blog.atom", headers: map[string]string{"If-None-Match": validator}, remote: readerRemote})
+		got := kept.all()
+		want := events.Request{Status: http.StatusNotModified, Answer: events.AnswerFile, Prefetch: false, Took: 0}
+		if len(got) != 2 || got[1].Detail != want {
+			test.Errorf("a feed asked again recorded %+v; want its second as %+v", recordedOf(got), want)
+		}
+	})
 }
 
 // A page asked for its head alone is read by nobody: it is recorded as a request, never a page read.
 func TestAPagesHeadIsNoPageRead(test *testing.T) {
 	server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
-	request := httptest.NewRequest(http.MethodHead, "/", nil)
-	request.RemoteAddr = readerRemote
-	request.Header.Set(acceptHeader, browserAcceptOf)
-	server.ServeHTTP(httptest.NewRecorder(), request)
-	want := []recorded{{page: "/", format: events.FormatHTML, detail: events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false}}}
-	if got := recordedOf(kept.all()); !slices.Equal(got, want) {
-		test.Errorf("HEAD / recorded %+v; want %+v", got, want)
-	}
+	// in a bubble, whose clock stands while the answer is written, so the answer takes no time
+	synctest.Test(test, func(test *testing.T) {
+		request := httptest.NewRequest(http.MethodHead, "/", nil)
+		request.RemoteAddr = readerRemote
+		request.Header.Set(acceptHeader, browserAcceptOf)
+		server.ServeHTTP(httptest.NewRecorder(), request)
+		want := []recorded{{page: "/", format: events.FormatHTML, detail: events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false, Took: 0}}}
+		if got := recordedOf(kept.all()); !slices.Equal(got, want) {
+			test.Errorf("HEAD / recorded %+v; want %+v", got, want)
+		}
+	})
 }
 
 // The host's own check over loopback is not recorded.

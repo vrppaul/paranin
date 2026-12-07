@@ -95,8 +95,8 @@ type gathering struct {
 // hands on what waits, for StopGrace at most, logs the counts a last time, and returns. It runs once.
 //
 // The batching tick ends the visits too, those closed a batch's second before it, so an act Record stamped before its
-// visit closed, still waiting while a batch is handed on, finds the visit open; a visit's end comes two seconds late
-// at most.
+// visit closed, still waiting while a batch is handed on, finds the visit open; a visit's end comes two seconds late,
+// more while the batch is full.
 func (recorder *Recorder) Run(ctx context.Context) {
 	written := make(chan struct{})
 	go recorder.write(written)

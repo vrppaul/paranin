@@ -1548,10 +1548,10 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   writer of its own hands the sink each batch, a count of what was
   written and what dropped is logged each minute even while the sink is
   stuck, and a stop waits for the sink 5 seconds at most
-  (`events.StopGrace`). The record knows visits, as gap-based
-  sessionization does: the recorder's one goroutine, as it takes each
-  event, stamps it with its reader's visit, so an event and its stamp
-  never part and no second stream says a step twice. A visit is a
+  (`events.StopGrace`). The record knows visits (owner, 2026-12-07),
+  as gap-based sessionization does: the recorder's one goroutine, as it
+  takes each event, stamps it with its reader's visit, so an event and
+  its stamp never part and no second stream says a step twice. A visit is a
   reader's on one face, kept by the day's name on the web and by the
   session over SSH. It opens at a page read, a file fetched, never one
   fetched ahead, or an SSH session's opening, and closes after 30

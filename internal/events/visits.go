@@ -40,7 +40,8 @@ type visitKey struct {
 	name string
 }
 
-// visit is one reader's run of acts on one face, from the act that opened it to its last.
+// visit is one reader's run of acts on one face, from the act that opened it to its last. take counts its opening act
+// as it opens it, before anything reads it, so no visit is left open without a closing.
 type visit struct {
 	id string
 	// opening is the event that opened it, whose envelope its end carries
@@ -162,8 +163,7 @@ func (visits *visits) take(event Event, batch []Event) []Event {
 	return batch
 }
 
-// opened is the visit an event opens for its reader, closing a gap after it, and none, counted, where mostOpenVisits
-// are open.
+// opened is the visit an event opens for its reader, and none, counted, where mostOpenVisits are open.
 func (visits *visits) opened(key visitKey, event Event) (*visit, bool) {
 	if len(visits.byReader) >= mostOpenVisits {
 		visits.crowdedOut++
@@ -174,7 +174,6 @@ func (visits *visits) opened(key visitKey, event Event) (*visit, bool) {
 		dayEnd: event.at.UTC().Truncate(visitDay).Add(visitDay), closes: time.Time{}, stepMoments: nil, steps: 0,
 		letterSent: false,
 	}
-	started.actedAt(event.at)
 	visits.byReader[key] = started
 	return started, true
 }
@@ -221,24 +220,20 @@ func (visits *visits) crowdedOutCounted() int64 {
 	return counted
 }
 
-// took counts an act of the visit's: when it came, and what it was.
+// took counts an act of the visit's: when it came, so that it closes a gap after it or at its day's end before that,
+// and what it was.
 func (current *visit) took(event Event, acted act) {
-	current.actedAt(event.at)
+	current.lastAct = event.at
+	current.closes = current.dayEnd
+	if gapEnd := event.at.Add(visitGap); gapEnd.Before(current.dayEnd) {
+		current.closes = gapEnd
+	}
 	switch acted {
 	case actStep:
 		current.stepped(event)
 	case actLetter:
 		current.letterSent = true
 	case actOther, actOpening, actLeaving:
-	}
-}
-
-// actedAt is the visit's last act at a moment, after which it closes at a gap's end, or at its day's end before it.
-func (current *visit) actedAt(moment time.Time) {
-	current.lastAct = moment
-	current.closes = current.dayEnd
-	if gapEnd := moment.Add(visitGap); gapEnd.Before(current.dayEnd) {
-		current.closes = gapEnd
 	}
 }
 

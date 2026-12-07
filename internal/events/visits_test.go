@@ -421,8 +421,9 @@ func TestAVisitsVerdict(test *testing.T) {
 		botsPace    = 100 * time.Millisecond
 		someSteps   = 3
 		manySteps   = 37
-		// a run of paceRun steps that spans just under paceSpan, and one that spans just over it
+		// a run of paceRun steps that spans just under paceSpan, one that spans it exactly, and one just over it
 		pastPace   = paceSpan/(paceRun-1) - time.Millisecond
+		atPace     = paceSpan / (paceRun - 1)
 		withinPace = paceSpan/(paceRun-1) + time.Millisecond
 	)
 	cases := []struct {
@@ -440,6 +441,7 @@ func TestAVisitsVerdict(test *testing.T) {
 		{name: "an unknown agent", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentUnknown}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
 		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
 		{name: "a run of steps just under the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: pastPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a run of steps spanning the pace's span exactly", reading: browserReader("a1b2"), steps: paceRun, between: atPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 		{name: "a run of steps just over the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: withinPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Steps: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
 		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},

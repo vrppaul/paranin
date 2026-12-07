@@ -33,9 +33,6 @@ const (
 	lastSent  = 299
 )
 
-// The most events a batch grows by as Run takes one: the event, and the end of the visit it closes
-const mostEventsATake = 2
-
 // visitKey is whose a visit is: on the web the reader's name for the day, over SSH the session, each on its face, so
 // no visit spans two faces.
 type visitKey struct {
@@ -52,27 +49,27 @@ type visit struct {
 	exit     string
 	firstAct time.Time
 	lastAct  time.Time
-	// dayEnd is the end of the UTC day it opened in, and closes when it closes with no act more: a gap after its last
-	// act, or its day's end
-	dayEnd     time.Time
-	closes     time.Time
-	steps      []time.Time
-	pages      int
-	letterSent bool
+	// dayEnd is the end of the UTC day it opened in
+	dayEnd time.Time
+	// closes is when it closes if no act comes first: a gap after its last act, or its day's end
+	closes      time.Time
+	stepMoments []time.Time
+	steps       int
+	letterSent  bool
 }
 
 // visits are the visits open, held by the recorder's Run alone, which takes every event through them: no lock, and no
 // event reaches them but one the recorder took.
 type visits struct {
-	open map[visitKey]*visit
-	// crowdedOut counts, since the heartbeat last said it, the acts that would have opened a visit while
-	// mostOpenVisits were open
+	byReader map[visitKey]*visit
+	// crowdedOut counts, since the heartbeat last asked, the acts that would have opened a visit while mostOpenVisits
+	// were open
 	crowdedOut int64
 }
 
 // newVisits are no visits open.
 func newVisits() visits {
-	return visits{open: make(map[visitKey]*visit), crowdedOut: 0}
+	return visits{byReader: make(map[visitKey]*visit), crowdedOut: 0}
 }
 
 // act is what an event does to its reader's visit.
@@ -139,19 +136,19 @@ func keyOf(event Event) (visitKey, bool) {
 // take adds an event to a batch, stamped with its reader's visit: the visit a gap or its day's end has closed by the
 // event's moment ended first, a visit opened where the event opens one, and the visit a session's close ends ended
 // after it.
-func (open *visits) take(event Event, batch []Event) []Event {
+func (visits *visits) take(event Event, batch []Event) []Event {
 	key, keyed := keyOf(event)
 	if !keyed {
 		return append(batch, event)
 	}
 	acted := actOf(event.Detail)
-	current, isOpen := open.open[key]
+	current, isOpen := visits.byReader[key]
 	if isOpen && current.expired(event.at) {
-		batch = append(batch, open.closed(key, current.closes, false))
+		batch = append(batch, visits.closed(key, current.closes, false))
 		isOpen = false
 	}
 	if !isOpen && acted.opens() {
-		current, isOpen = open.opened(key, event)
+		current, isOpen = visits.opened(key, event)
 	}
 	if !isOpen {
 		return append(batch, event)
@@ -160,62 +157,73 @@ func (open *visits) take(event Event, batch []Event) []Event {
 	current.took(event, acted)
 	batch = append(batch, event)
 	if acted == actLeaving {
-		batch = append(batch, open.closed(key, event.at, false))
+		batch = append(batch, visits.closed(key, event.at, false))
 	}
 	return batch
 }
 
-// opened is the visit an event opens for its reader, and none, counted, where mostOpenVisits are open.
-func (open *visits) opened(key visitKey, event Event) (*visit, bool) {
-	if len(open.open) >= mostOpenVisits {
-		open.crowdedOut++
+// opened is the visit an event opens for its reader, closing a gap after it, and none, counted, where mostOpenVisits
+// are open.
+func (visits *visits) opened(key visitKey, event Event) (*visit, bool) {
+	if len(visits.byReader) >= mostOpenVisits {
+		visits.crowdedOut++
 		return nil, false
 	}
-	opening := &visit{
-		id: rand.Text(), opening: event, entry: "", exit: "", firstAct: event.at, lastAct: event.at,
-		dayEnd: event.at.UTC().Truncate(visitDay).Add(visitDay), closes: time.Time{}, steps: nil, pages: 0, letterSent: false,
+	started := &visit{
+		id: rand.Text(), opening: event, entry: "", exit: "", firstAct: event.at, lastAct: time.Time{},
+		dayEnd: event.at.UTC().Truncate(visitDay).Add(visitDay), closes: time.Time{}, stepMoments: nil, steps: 0,
+		letterSent: false,
 	}
-	open.open[key] = opening
-	return opening, true
+	started.actedAt(event.at)
+	visits.byReader[key] = started
+	return started, true
 }
 
 // closeExpired adds to a batch the end of each visit a gap or its day's end has closed by a moment, while the batch
 // has room: a visit closed later waits for the next look. A look reads every visit open, at most mostOpenVisits a
 // second, where a queue ordered by closing would be reordered at every act.
-func (open *visits) closeExpired(moment time.Time, batch []Event) []Event {
-	for key, current := range open.open {
-		if len(batch) >= largestBatch {
+func (visits *visits) closeExpired(moment time.Time, batch []Event) []Event {
+	for key, current := range visits.byReader {
+		if !hasRoom(batch) {
 			break
 		}
 		if current.expired(moment) {
-			batch = append(batch, open.closed(key, current.closes, false))
+			batch = append(batch, visits.closed(key, current.closes, false))
 		}
 	}
 	return batch
 }
 
-// closeAll adds to a batch the end of every visit open, each cut at a moment, as the site stops.
-func (open *visits) closeAll(moment time.Time, batch []Event) []Event {
-	for key := range open.open {
-		batch = append(batch, open.closed(key, moment, true))
+// closeAll adds to a batch the end of every visit open as the site stops at a moment: one a gap or its day's end has
+// closed by then, at its own closing; any other cut at the moment.
+func (visits *visits) closeAll(moment time.Time, batch []Event) []Event {
+	for key, current := range visits.byReader {
+		if current.expired(moment) {
+			batch = append(batch, visits.closed(key, current.closes, false))
+			continue
+		}
+		batch = append(batch, visits.closed(key, moment, true))
 	}
 	return batch
 }
 
 // closed is the end of a reader's visit at a moment, which is open no more.
-func (open *visits) closed(key visitKey, moment time.Time, cut bool) Event {
-	ending := open.open[key]
-	delete(open.open, key)
+func (visits *visits) closed(key visitKey, moment time.Time, cut bool) Event {
+	ending := visits.byReader[key]
+	delete(visits.byReader, key)
 	return ending.ended(moment, cut)
 }
 
-// took counts an act of the visit's: when it came, so when the visit closes with no act more, and what it was.
+// crowdedOutCounted is how many acts found no room for a visit since it was last asked, and counts again from none.
+func (visits *visits) crowdedOutCounted() int64 {
+	counted := visits.crowdedOut
+	visits.crowdedOut = 0
+	return counted
+}
+
+// took counts an act of the visit's: when it came, and what it was.
 func (current *visit) took(event Event, acted act) {
-	current.lastAct = event.at
-	current.closes = current.dayEnd
-	if gapEnd := event.at.Add(visitGap); gapEnd.Before(current.dayEnd) {
-		current.closes = gapEnd
-	}
+	current.actedAt(event.at)
 	switch acted {
 	case actStep:
 		current.stepped(event)
@@ -225,17 +233,26 @@ func (current *visit) took(event Event, acted act) {
 	}
 }
 
+// actedAt is the visit's last act at a moment, after which it closes at a gap's end, or at its day's end before it.
+func (current *visit) actedAt(moment time.Time) {
+	current.lastAct = moment
+	current.closes = current.dayEnd
+	if gapEnd := moment.Add(visitGap); gapEnd.Before(current.dayEnd) {
+		current.closes = gapEnd
+	}
+}
+
 // stepped counts a step: the page it entered by where it is the first, the page it is on now, and its moment, where
 // the visit keeps room for one. Its pages are cut as a line cuts the envelope's, since the line writes a detail as is.
 func (current *visit) stepped(event Event) {
 	page := bounded(event.Page)
-	if current.pages == 0 {
+	if current.steps == 0 {
 		current.entry = page
 	}
 	current.exit = page
-	current.pages++
-	if len(current.steps) < mostStepsKept {
-		current.steps = append(current.steps, event.at)
+	current.steps++
+	if len(current.stepMoments) < mostStepsKept {
+		current.stepMoments = append(current.stepMoments, event.at)
 	}
 }
 
@@ -248,15 +265,15 @@ func (current *visit) expired(moment time.Time) bool {
 // page, and what the visit came to.
 func (current *visit) ended(moment time.Time, cut bool) Event {
 	opening := current.opening
-	judgement := judged(opening.Face, opening.Visitor.Agent.Kind, current.steps, current.pages)
+	judgement := judged(opening.Face, opening.Visitor.Agent.Kind, current.stepMoments, current.steps)
 	return Event{
 		Face: opening.Face, Format: opening.Format, Page: "", Language: opening.Language, Referrer: opening.Referrer,
 		Campaign: opening.Campaign, Session: "",
 		Visitor: Visitor{ID: "", Place: opening.Visitor.Place, Network: opening.Visitor.Network, Agent: opening.Visitor.Agent},
 		Detail: visitEnd{
-			Entry: current.entry, Exit: current.exit, Pages: current.pages,
-			Seconds: int64(current.lastAct.Sub(current.firstAct) / time.Second), LetterSent: current.letterSent, Cut: cut,
-			Verdict: judgement.verdict, Reason: judgement.reason,
+			Start: current.firstAct.UTC(), End: current.lastAct.UTC(), Entry: current.entry, Exit: current.exit,
+			Steps: current.steps, Seconds: int64(current.lastAct.Sub(current.firstAct) / time.Second),
+			LetterSent: current.letterSent, Cut: cut, Verdict: judgement.verdict, Reason: judgement.reason,
 		},
 		at: moment, visit: current.id, id: "",
 	}
@@ -272,14 +289,14 @@ type judgement struct {
 // its agent's kind, the moments of its steps and how many they were. An agent that is no person reading makes it a
 // bot; on the web, where a step is a request, so do more steps than a person reads, or a pace no person reads at;
 // otherwise its agent says whether a person read it.
-func judged(face Face, kind AgentKind, steps []time.Time, pages int) judgement {
+func judged(face Face, kind AgentKind, stepMoments []time.Time, steps int) judgement {
 	byAgent := agentVerdict(kind)
 	switch {
 	case byAgent == verdictBot || !pacedByRequests(face):
 		return judgement{verdict: byAgent, reason: reasonAgent}
-	case pages > mostStepsKept:
+	case steps > mostStepsKept:
 		return judgement{verdict: verdictBot, reason: reasonSteps}
-	case fasterThanReading(steps):
+	case fasterThanReading(stepMoments):
 		return judgement{verdict: verdictBot, reason: reasonPace}
 	default:
 		return judgement{verdict: byAgent, reason: reasonAgent}
@@ -314,9 +331,9 @@ func pacedByRequests(face Face) bool {
 }
 
 // fasterThanReading is whether any run of paceRun steps came within paceSpan.
-func fasterThanReading(steps []time.Time) bool {
-	for first := 0; first+paceRun <= len(steps); first++ {
-		if steps[first+paceRun-1].Sub(steps[first]) < paceSpan {
+func fasterThanReading(stepMoments []time.Time) bool {
+	for first := 0; first+paceRun <= len(stepMoments); first++ {
+		if stepMoments[first+paceRun-1].Sub(stepMoments[first]) < paceSpan {
 			return true
 		}
 	}

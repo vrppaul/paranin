@@ -19,6 +19,9 @@ const (
 	batchInterval = time.Second
 )
 
+// The most events a batch grows by as Run takes one: the event, and the end of the visit it closes
+const mostEventsATake = 2
+
 // How often the log says how many events the sink took and how many were dropped since it last said
 const heartbeatInterval = time.Minute
 
@@ -88,10 +91,12 @@ type gathering struct {
 
 // Run gathers the events into batches, each stamped with its visit, and hands each to the writer until the context
 // ends, a batch as it fills or a second after its first event came; each second it ends the visits a gap or a day's
-// end has closed, and each minute it logs the counts. Then it ends every visit open as cut, hands on what waits, for
-// StopGrace at most, logs the counts a last time, and returns. It runs once.
+// end has closed, and each minute it logs the counts. Then it ends every visit open, cutting those not yet closed,
+// hands on what waits, for StopGrace at most, logs the counts a last time, and returns. It runs once.
 //
-// The batching tick ends the visits too, so a visit's end is late by a second at most, as any event is.
+// The batching tick ends the visits too, those closed a batch's second before it, so an act Record stamped before its
+// visit closed, still waiting while a batch is handed on, finds the visit open; a visit's end comes two seconds late
+// at most.
 func (recorder *Recorder) Run(ctx context.Context) {
 	written := make(chan struct{})
 	go recorder.write(written)
@@ -110,7 +115,7 @@ func (recorder *Recorder) Run(ctx context.Context) {
 		case gathered.handedTo(recorder.batches) <- gathered.batch:
 			gathered = gathering{batch: make([]Event, 0, largestBatch), due: false}
 		case <-batching.C:
-			gathered.batch = recorder.visits.closeExpired(time.Now(), gathered.batch)
+			gathered.batch = recorder.visits.closeExpired(time.Now().Add(-batchInterval), gathered.batch)
 			gathered.due = len(gathered.batch) > 0
 		case <-heartbeat.C:
 			recorder.beat()
@@ -118,10 +123,9 @@ func (recorder *Recorder) Run(ctx context.Context) {
 	}
 }
 
-// room is the channel of events waiting while the batch has room for what one makes, and none, which never gives,
-// while it is full.
+// room is the channel of events waiting while the batch has room, and none, which never gives, while it is full.
 func (gathered gathering) room(pending chan Event) chan Event {
-	if gathered.full() {
+	if !hasRoom(gathered.batch) {
 		return nil
 	}
 	return pending
@@ -129,15 +133,15 @@ func (gathered gathering) room(pending chan Event) chan Event {
 
 // handedTo is the writer's channel while the batch is due or full, and none, which never takes, otherwise.
 func (gathered gathering) handedTo(batches chan []Event) chan []Event {
-	if len(gathered.batch) == 0 || !gathered.due && !gathered.full() {
+	if len(gathered.batch) == 0 || !gathered.due && hasRoom(gathered.batch) {
 		return nil
 	}
 	return batches
 }
 
-// full is whether the batch lacks room for the most events taking one adds, so it never grows past largestBatch.
-func (gathered gathering) full() bool {
-	return len(gathered.batch) > largestBatch-mostEventsATake
+// hasRoom is whether a batch has room for the most events taking one adds, so no batch grows past largestBatch.
+func hasRoom(batch []Event) bool {
+	return len(batch) <= largestBatch-mostEventsATake
 }
 
 // write hands each batch it is given to the sink until there are no more, then says so.
@@ -148,10 +152,9 @@ func (recorder *Recorder) write(written chan<- struct{}) {
 	}
 }
 
-// drain hands the writer the batch begun, every event still waiting and the end of every visit open, cut, and waits
-// for it to write them, until the grace runs out, counting as dropped those it could not hand and those the writer
-// still holds; then it logs the counts. The writer ends once it has written what it was handed, however long its sink
-// takes.
+// drain hands the writer the batch begun, every event still waiting and the end of every visit open, and waits for it
+// to write them, until the grace runs out, counting as dropped those it could not hand and those the writer still
+// holds; then it logs the counts. The writer ends once it has written what it was handed, however long its sink takes.
 func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
 	grace := time.NewTimer(StopGrace)
 	defer grace.Stop()
@@ -209,6 +212,5 @@ func (recorder *Recorder) written(batch []Event) {
 // last logged, and counts again from none.
 func (recorder *Recorder) beat() {
 	recorder.logger.Info(heartbeatLog, emittedKey, recorder.emitted.Swap(0), droppedKey, recorder.dropped.Swap(0),
-		crowdedOutKey, recorder.visits.crowdedOut)
-	recorder.visits.crowdedOut = 0
+		crowdedOutKey, recorder.visits.crowdedOutCounted())
 }

@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -55,14 +57,16 @@ func (reading reader) act(page string, detail Detail) Event {
 
 // writtenEnd is the detail of a visit's end, as a collector reads it.
 type writtenEnd struct {
-	Entry      string `json:"entry"`
-	Exit       string `json:"exit"`
-	Pages      int    `json:"pages"`
-	Seconds    int64  `json:"seconds"`
-	LetterSent bool   `json:"letter_sent"`
-	Cut        bool   `json:"cut"`
-	Verdict    string `json:"verdict"`
-	Reason     string `json:"reason"`
+	Start      time.Time `json:"start"`
+	End        time.Time `json:"end"`
+	Entry      string    `json:"entry"`
+	Exit       string    `json:"exit"`
+	Steps      int       `json:"steps"`
+	Seconds    int64     `json:"seconds"`
+	LetterSent bool      `json:"letter_sent"`
+	Cut        bool      `json:"cut"`
+	Verdict    string    `json:"verdict"`
+	Reason     string    `json:"reason"`
 }
 
 // endOf is the detail of a line that ends a visit, the test failing where the line is no visit's end.
@@ -196,7 +200,8 @@ func TestAReaderNotCountedHasAVisitOverSSHAlone(test *testing.T) {
 }
 
 // Half an hour with no act of its reader closes a visit, its end written at the half hour's end, with the first
-// event's envelope and no reader's name; the reader's next page opens another.
+// event's envelope and no reader's name, and the moments of its first act and its last; the reader's next page opens
+// another.
 func TestAGapOfHalfAnHourClosesAVisit(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		running := startedRecorder(test, slog.New(slog.DiscardHandler))
@@ -204,11 +209,13 @@ func TestAGapOfHalfAnHourClosesAVisit(test *testing.T) {
 		reading := browserReader("a1b2")
 		// between two ticks of the recorder, so the end is written at the gap's end and not at the tick's
 		const readFor = visitGap - time.Minute + batchInterval/2
+		firstAct := time.Now().UTC()
 		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
 		time.Sleep(readFor)
 		lastAct := time.Now().UTC()
 		running.recorder.Record(reading.act("/blog", PageView{Prefetch: false}))
-		time.Sleep(visitGap)
+		// the tick closes a visit a batch's second after its gap, so an act already waiting finds it open
+		time.Sleep(visitGap + batchInterval)
 		if written := running.lines(test); len(written) != 3 {
 			test.Fatalf("two pages and a gap wrote %d lines; want 3, the visit's end among them", len(written))
 		}
@@ -216,8 +223,8 @@ func TestAGapOfHalfAnHourClosesAVisit(test *testing.T) {
 		lines := running.lines(test)
 		ended, closing := endOf(test, lines[2]), lines[2]
 		want := writtenEnd{
-			Entry: "/", Exit: "/blog", Pages: 2, Seconds: int64(readFor / time.Second), LetterSent: false, Cut: false,
-			Verdict: string(verdictHuman), Reason: string(reasonAgent),
+			Start: firstAct, End: lastAct, Entry: "/", Exit: "/blog", Steps: 2, Seconds: int64(readFor / time.Second),
+			LetterSent: false, Cut: false, Verdict: string(verdictHuman), Reason: string(reasonAgent),
 		}
 		if ended != want || closing.Visit != lines[0].Visit || !closing.Time.Equal(lastAct.Add(visitGap)) {
 			test.Errorf("the visit ends %+v at %v, of the visit %q; want %+v at %v, of %q",
@@ -241,7 +248,8 @@ func TestTheEndOfItsDayClosesAVisit(test *testing.T) {
 		running := startedRecorder(test, slog.New(slog.DiscardHandler))
 		defer running.stop()
 		running.recorder.Record(browserReader("a1b2").act("/", PageView{Prefetch: false}))
-		time.Sleep(beforeMidnight)
+		// the tick closes a visit a batch's second after its day's end
+		time.Sleep(beforeMidnight + batchInterval)
 		lines := running.lines(test)
 		if len(lines) != 2 || lines[1].Event != visitEndName || !lines[1].Time.Equal(midnight) {
 			test.Errorf("a page read ten minutes before midnight wrote %+v; want it, and its visit's end at %v", lines, midnight)
@@ -268,8 +276,106 @@ func TestASessionsCloseClosesItsVisitAtOnce(test *testing.T) {
 		if opened == "" || visits[1] != opened || visits[2] != opened || visits[3] != opened || visits[4] != opened {
 			test.Errorf("the session's lines carry the visits %q; want one visit, five times", visits)
 		}
-		if ended := endOf(test, lines[4]); ended.Cut || ended.Pages != 1 {
-			test.Errorf("the session's visit ends %+v; want of one page, whole", ended)
+		if ended := endOf(test, lines[4]); ended.Cut || ended.Steps != 1 {
+			test.Errorf("the session's visit ends %+v; want of one step, whole", ended)
+		}
+	})
+}
+
+// A letter sent in a visit is said by its end.
+func TestAVisitsEndSaysALetterWasSent(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		reading := browserReader("a1b2")
+		running.recorder.Record(reading.act("/contact", PageView{Prefetch: false}))
+		running.recorder.Record(reading.act("/contact", LetterSent{}))
+		lines := running.stopped(test)
+		if ended := endOf(test, lines[len(lines)-1]); !ended.LetterSent {
+			test.Errorf("a visit that sent a letter ends %+v; want a letter sent", ended)
+		}
+	})
+}
+
+// An act that comes after its visit's gap, before the recorder looks for visits to close, ends that visit and opens
+// another.
+func TestAnActPastItsVisitsGapOpensAnother(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		defer running.stop()
+		reading := browserReader("a1b2")
+		// between two ticks, so the act after the gap comes before any tick could close the visit
+		time.Sleep(batchInterval / 2)
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
+		time.Sleep(visitGap)
+		running.recorder.Record(reading.act("/blog", PageView{Prefetch: false}))
+		lines := running.lines(test)
+		if len(lines) != 3 || lines[1].Event != visitEndName || lines[1].Visit != lines[0].Visit || lines[2].Visit == "" || lines[2].Visit == lines[0].Visit {
+			test.Errorf("a page past its visit's gap wrote %+v; want the first page, its visit's end, and the page in another visit", lines)
+		}
+	})
+}
+
+// No batch the sink is handed holds more than largestBatch events, however many visits close as a batch fills.
+func TestNoBatchOutgrowsItsBound(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		var written bytes.Buffer
+		sink := &measuringSink{mutex: sync.Mutex{}, lines: NewLines(&written), largest: 0}
+		recorder := NewRecorder(sink, slog.New(slog.DiscardHandler))
+		ctx, stop := context.WithCancel(test.Context())
+		defer stop()
+		go recorder.Run(ctx)
+		const (
+			visitsClosing = 2 * largestBatch
+			nearlyFull    = largestBatch - 3
+		)
+		for visitor := range visitsClosing {
+			recorder.Record(browserReader(strconv.Itoa(visitor)).act("/", PageView{Prefetch: false}))
+		}
+		// past the visits' gap and between two ticks, a batch nearly full of readers who open no visit waits for the
+		// tick that closes them
+		time.Sleep(visitGap + batchInterval/2)
+		for range nearlyFull {
+			recorder.Record(browserReader("").act("/", PageView{Prefetch: false}))
+		}
+		time.Sleep(visitsClosing / largestBatch * 2 * batchInterval)
+		synctest.Wait()
+		if got, largest := len(linesOf(test, &written)), sink.largestWritten(); got != 2*visitsClosing+nearlyFull || largest > largestBatch {
+			test.Errorf("the sink wrote %d lines, %d at most at once; want %d, %d at most at once", got, largest, 2*visitsClosing+nearlyFull, largestBatch)
+		}
+	})
+}
+
+// measuringSink writes its batches to lines and keeps the size of the largest.
+type measuringSink struct {
+	mutex   sync.Mutex
+	lines   *Lines
+	largest int
+}
+
+func (sink *measuringSink) Write(batch []Event) error {
+	sink.mutex.Lock()
+	defer sink.mutex.Unlock()
+	sink.largest = max(sink.largest, len(batch))
+	return sink.lines.Write(batch)
+}
+
+// largestWritten is the size of the largest batch written.
+func (sink *measuringSink) largestWritten() int {
+	sink.mutex.Lock()
+	defer sink.mutex.Unlock()
+	return sink.largest
+}
+
+// A visit's entry and exit are cut as the line cuts a page, so no probe's path makes its end as long as it likes.
+func TestAVisitsPagesAreCutToTheLinesBound(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		long := "/" + strings.Repeat("é", longestValue)
+		running.recorder.Record(browserReader("a1b2").act(long, PageView{Prefetch: false}))
+		lines := running.stopped(test)
+		ended := endOf(test, lines[len(lines)-1])
+		if len(ended.Entry) > longestValue || len(ended.Exit) > longestValue || !strings.HasPrefix(long, ended.Entry) || !strings.HasPrefix(long, ended.Exit) {
+			test.Errorf("a visit of a page of %d bytes enters by %d bytes and leaves by %d; want at most %d, the page's start", len(long), len(ended.Entry), len(ended.Exit), longestValue)
 		}
 	})
 }
@@ -291,6 +397,22 @@ func TestAStopWritesEveryOpenVisitAsCut(test *testing.T) {
 	})
 }
 
+// A stop that finds a visit past its gap, before the recorder has closed it, writes it whole, at its gap's end.
+func TestAStopWritesAVisitPastItsGapWhole(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		// between two ticks, so the stop comes past the gap and before any tick could close the visit
+		time.Sleep(batchInterval / 2)
+		gapEnd := time.Now().UTC().Add(visitGap)
+		running.recorder.Record(browserReader("a1b2").act("/", PageView{Prefetch: false}))
+		time.Sleep(visitGap + batchInterval/4)
+		lines := running.stopped(test)
+		if ended := endOf(test, lines[len(lines)-1]); ended.Cut || !lines[len(lines)-1].Time.Equal(gapEnd) {
+			test.Errorf("the stop wrote the visit's end %+v at %v; want it whole, at %v", ended, lines[len(lines)-1].Time, gapEnd)
+		}
+	})
+}
+
 // A visit's verdict rests on its agent, and on the web on how fast and how many its steps came: a person reads no
 // page in under a second, nor more pages than the cap.
 func TestAVisitsVerdict(test *testing.T) {
@@ -299,6 +421,9 @@ func TestAVisitsVerdict(test *testing.T) {
 		botsPace    = 100 * time.Millisecond
 		someSteps   = 3
 		manySteps   = 37
+		// a run of paceRun steps that spans just under paceSpan, and one that spans just over it
+		pastPace   = paceSpan/(paceRun-1) - time.Millisecond
+		withinPace = paceSpan/(paceRun-1) + time.Millisecond
 	)
 	cases := []struct {
 		name    string
@@ -307,15 +432,17 @@ func TestAVisitsVerdict(test *testing.T) {
 		between time.Duration
 		want    writtenEnd
 	}{
-		{name: "a browser at a person's pace", reading: browserReader("a1b2"), steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a terminal on the web", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentTerminal}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a search crawler", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentSearchCrawler}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "an AI assistant", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentAssistant}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "a library", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentLibrary}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "an unknown agent", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentUnknown}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
-		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), steps: manySteps, between: botsPace, want: writtenEnd{Pages: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
-		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Pages: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
-		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), steps: manySteps, between: botsPace, want: writtenEnd{Pages: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser at a person's pace", reading: browserReader("a1b2"), steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a terminal on the web", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentTerminal}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a search crawler", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentSearchCrawler}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an AI assistant", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentAssistant}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "a library", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentLibrary}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an unknown agent", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentUnknown}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
+		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a run of steps just under the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: pastPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a run of steps just over the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: withinPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Steps: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
+		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -327,7 +454,7 @@ func TestAVisitsVerdict(test *testing.T) {
 				}
 				lines := running.stopped(test)
 				ended := endOf(test, lines[len(lines)-1])
-				got := writtenEnd{Pages: ended.Pages, Verdict: ended.Verdict, Reason: ended.Reason}
+				got := writtenEnd{Steps: ended.Steps, Verdict: ended.Verdict, Reason: ended.Reason}
 				if got != testCase.want {
 					test.Errorf("the visit is judged %+v; want %+v", got, testCase.want)
 				}
@@ -337,7 +464,7 @@ func TestAVisitsVerdict(test *testing.T) {
 }
 
 // Past the cap on visits open, a new reader opens none, their events written with no visit, and the heartbeat counts
-// them.
+// them, and the next counts again from none.
 func TestPastTheCapOnVisitsOpenAReaderOpensNone(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		log := &countingLog{mutex: sync.Mutex{}, records: nil}
@@ -354,9 +481,14 @@ func TestPastTheCapOnVisitsOpenAReaderOpensNone(test *testing.T) {
 		if crowded := lines[len(lines)-1]; crowded.Visitor != "crowded" || crowded.Visit != "" {
 			test.Errorf("the reader past the cap wrote %+v last; want their page, in no visit", crowded)
 		}
-		want := heartbeatCounts{emitted: mostOpenVisits + 1, dropped: 0, crowdedOut: 1}
-		if counted := log.counts(); len(counted) != 1 || counted[0] != want {
-			test.Errorf("the heartbeats count %+v; want one of %+v", counted, want)
+		time.Sleep(heartbeatInterval)
+		synctest.Wait()
+		want := []heartbeatCounts{
+			{emitted: mostOpenVisits + 1, dropped: 0, crowdedOut: 1},
+			{emitted: 0, dropped: 0, crowdedOut: 0},
+		}
+		if counted := log.counts(); !slices.Equal(counted, want) {
+			test.Errorf("the heartbeats count %+v; want %+v", counted, want)
 		}
 	})
 }

@@ -1,5 +1,7 @@
 package events
 
+import "time"
+
 // Detail is what an event says beyond the envelope every event shares, one type for each event's name; a change to
 // what a type holds that a collector reads otherwise raises its schema's number.
 //
@@ -111,18 +113,18 @@ const (
 	ThemeDark  Theme = "dark"
 )
 
-// visitEnd is a visit closed: the pages it entered and left by, how many steps it took, the seconds from its first act
-// to its last, whether a letter was sent in it, whether the site's stop cut it, and whether a person read it. Only the
-// recorder writes one, so its type is the package's own.
+// visitEnd is what a visit came to, written as it closes; only the recorder writes one, so the type is the package's.
 type visitEnd struct {
-	Entry      string  `json:"entry"`
-	Exit       string  `json:"exit"`
-	Pages      int     `json:"pages"`
-	Seconds    int64   `json:"seconds"`
-	LetterSent bool    `json:"letter_sent"`
-	Cut        bool    `json:"cut"`
-	Verdict    verdict `json:"verdict"`
-	Reason     reason  `json:"reason"`
+	Start      time.Time `json:"start"`
+	End        time.Time `json:"end"`
+	Entry      string    `json:"entry"`
+	Exit       string    `json:"exit"`
+	Steps      int       `json:"steps"`
+	Seconds    int64     `json:"seconds"`
+	LetterSent bool      `json:"letter_sent"`
+	Cut        bool      `json:"cut"`
+	Verdict    verdict   `json:"verdict"`
+	Reason     reason    `json:"reason"`
 }
 
 // verdict is whether a person read a visit, a bot, or the site cannot tell.

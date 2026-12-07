@@ -1553,20 +1553,21 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   event, stamps it with its reader's visit, so an event and its stamp
   never part and no second stream says a step twice. A visit is a
   reader's on one face, kept by the day's name on the web and by the
-  session over SSH, where a reader not counted still has one; it opens
-  at a page read or a file fetched, never one fetched ahead, and closes
-  after 30 minutes with no act, at the end of the UTC day it opened in,
-  at its session's close, or, cut, at the site's stop. Its close writes
-  one event more, `visit.end`: its first event's envelope with no
-  reader's name, its entry and exit pages, its steps, its seconds,
-  whether a letter was sent, and a verdict, a person, a bot or unknown,
-  worked out from its own events alone (its agent, and on the web the
-  pace and number of its steps), so it can be worked out again from the
-  stored events. The visits open and the steps each keeps the moments
-  of are capped, a visit past the steps' cap a bot. No address is
-  kept: the one place an address
-  enters (`internal/visitors`) names the reader for the day by a keyed
-  hash of their client's block and agent under a salt made each day in
+  session over SSH. It opens at a page read, a file fetched, never one
+  fetched ahead, or an SSH session's opening, and closes after 30
+  minutes with no act, at the end of the UTC day it opened in, at its
+  session's close, or, cut, at the site's stop. Its close writes one
+  event more, `visit.end`: its first event's envelope with no reader's
+  name, its start and end, its entry and exit pages, its steps, whether
+  a letter was sent, and a verdict, a person, a bot or unknown, worked
+  out from its own events alone, so it can be worked out again from the
+  stored events. Its agent can make it a bot on any face; on the web so
+  can the pace and the count of its steps, over SSH neither, as a step
+  there is a key press. The site keeps at most 4096 visits open, and the
+  moments of at most 100 steps of each; a visit of more steps is a bot.
+  No address is kept: the one place an address enters
+  (`internal/visitors`) names the reader for the day by a keyed hash
+  of their client's block and agent under a salt made each day in
   memory and never written, places them by DB-IP Lite's city and
   network databases (CC BY 4.0), knows their agent by an embedded table
   checked against the addresses its owner publishes, and lets the
@@ -1578,8 +1579,11 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   the site does not serve, nor a referrer's host given as an address,
   nor a campaign's value of any form but a word of small letters,
   digits and `._-`. A reader whose browser sends `Sec-GPC: 1` or
-  `DNT: 1`, or whose SSH client sets `DO_NOT_TRACK=1`, is recorded by
-  agent alone. The IP data are files of the host's folder
+  `DNT: 1`, or whose SSH client sets `DO_NOT_TRACK=1`, has no name for
+  the day and is recorded by agent alone, so their web events belong to
+  no visit; an SSH session of theirs still carries its session's id and
+  its visit, which group that session's acts alone and name nothing
+  beyond it. The IP data are files of the host's folder
   `/srv/paranin/ipdata`, mounted read-only, which the host fetches,
   writing each beside its place and renaming it over it; the site reads
   each whole into memory and takes it only where it places a known

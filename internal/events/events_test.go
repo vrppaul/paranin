@@ -309,8 +309,8 @@ func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 			dropped += counted.dropped
 		}
 		// every event recorded, and the end of the one visit they make, which the stop cut
-		if dropped != pendingCapacity*2+1 {
-			test.Errorf("the heartbeats count %d dropped of the %d recorded and their visit's end, none written; want every one", dropped, pendingCapacity*2)
+		if want := int64(pendingCapacity*2 + 1); dropped != want {
+			test.Errorf("the heartbeats count %d dropped, none written; want %d, every event and the visit's end", dropped, want)
 		}
 	})
 }

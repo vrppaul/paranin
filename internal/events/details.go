@@ -165,7 +165,9 @@ const (
 
 // The names of the events and the numbers of their schemas
 const (
-	firstSchema        = 1
+	firstSchema = 1
+	// secondSchema is a page read's and a request's, which the answer time raised
+	secondSchema       = 2
 	pageViewName       = "page.view"
 	requestName        = "request"
 	letterSentName     = "letter.sent"
@@ -177,8 +179,8 @@ const (
 	copyName           = "copy"
 	themeSetName       = "theme.set"
 	visitEndName       = "visit.end"
-	pageViewSchema     = 2
-	requestSchema      = 2
+	pageViewSchema     = secondSchema
+	requestSchema      = secondSchema
 	letterSentSchema   = firstSchema
 	sessionOpenSchema  = firstSchema
 	sessionCloseSchema = firstSchema

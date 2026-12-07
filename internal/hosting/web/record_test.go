@@ -148,10 +148,16 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 // How long a test's writer takes to write each piece of an answer
 const writeTime = 3 * time.Millisecond
 
-// slowWriter is a writer of an answer that takes writeTime for each write, and counts them.
+// slowWriter is a writer of an answer that takes writeTime for each write, its status's among them, and counts them.
 type slowWriter struct {
 	*httptest.ResponseRecorder
 	writes int
+}
+
+func (writer *slowWriter) WriteHeader(status int) {
+	writer.writes++
+	time.Sleep(writeTime)
+	writer.ResponseRecorder.WriteHeader(status)
 }
 
 func (writer *slowWriter) Write(body []byte) (int, error) {
@@ -160,22 +166,42 @@ func (writer *slowWriter) Write(body []byte) (int, error) {
 	return writer.ResponseRecorder.Write(body)
 }
 
-// A page or a file answered is recorded with the time from the handler taking the request to the answer written.
+// Every answer recorded, a page, a file, a move, the page of no page or a head, is recorded with the time from the
+// handler taking the request to the answer written.
 func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 	cases := []struct {
 		name     string
+		method   string
 		path     string
 		headers  map[string]string
 		detailOf func(took events.AnswerTime) events.Detail
 	}{
 		{
-			name: "a page", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf},
+			name: "a page", method: http.MethodGet, path: "/", headers: map[string]string{acceptHeader: browserAcceptOf},
 			detailOf: func(took events.AnswerTime) events.Detail { return events.PageView{Prefetch: false, Took: took} },
 		},
 		{
-			name: "a file", path: "/blog.atom", headers: nil,
+			name: "a file", method: http.MethodGet, path: "/blog.atom", headers: nil,
 			detailOf: func(took events.AnswerTime) events.Detail {
 				return events.Request{Status: http.StatusOK, Answer: events.AnswerFile, Prefetch: false, Took: took}
+			},
+		},
+		{
+			name: "a move", method: http.MethodGet, path: "/blog/", headers: nil,
+			detailOf: func(took events.AnswerTime) events.Detail {
+				return events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false, Took: took}
+			},
+		},
+		{
+			name: "the page of no page", method: http.MethodGet, path: "/wp-login.php", headers: nil,
+			detailOf: func(took events.AnswerTime) events.Detail {
+				return events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false, Took: took}
+			},
+		},
+		{
+			name: "a page's head", method: http.MethodHead, path: "/", headers: map[string]string{acceptHeader: browserAcceptOf},
+			detailOf: func(took events.AnswerTime) events.Detail {
+				return events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false, Took: took}
 			},
 		},
 	}
@@ -184,7 +210,7 @@ func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 			// made outside the bubble, so the goroutines its drawing starts are not the bubble's
 			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
 			synctest.Test(test, func(test *testing.T) {
-				request := httptest.NewRequest(http.MethodGet, testCase.path, nil)
+				request := httptest.NewRequest(testCase.method, testCase.path, nil)
 				request.RemoteAddr = readerRemote
 				for name, value := range testCase.headers {
 					request.Header.Set(name, value)
@@ -193,7 +219,7 @@ func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 				server.ServeHTTP(writer, request)
 				got, want := kept.all(), testCase.detailOf(events.AnswerTime(time.Duration(writer.writes)*writeTime))
 				if len(got) != 1 || writer.writes == 0 || got[0].Detail != want {
-					test.Errorf("GET %s in %d writes recorded %+v; want one event, %+v", testCase.path, writer.writes, recordedOf(got), want)
+					test.Errorf("%s %s in %d writes recorded %+v; want one event, %+v", testCase.method, testCase.path, writer.writes, recordedOf(got), want)
 				}
 			})
 		})

@@ -50,8 +50,8 @@ const (
 	knownBlock   = "1.1.1.0/24"
 )
 
-// fixtureVisitors are the visitors of a folder by the tests' table of agents, logging to a logger.
-func fixtureVisitors(test *testing.T, folder string, logger *slog.Logger) *Visitors {
+// fixtureVisitors are the visitors of the folders by the tests' table of agents, logging to a logger.
+func fixtureVisitors(test *testing.T, folders Folders, logger *slog.Logger) *Visitors {
 	test.Helper()
 	written, err := os.ReadFile(fixtureTable)
 	if err != nil {
@@ -61,12 +61,12 @@ func fixtureVisitors(test *testing.T, folder string, logger *slog.Logger) *Visit
 	if err != nil {
 		test.Fatalf("the tests' table of agents is refused: %v", err)
 	}
-	return visitorsOf(folder, agents, logger)
+	return visitorsOf(folders, agents, logger)
 }
 
-// quietVisitors are the visitors of a folder by the tests' table, logging nowhere.
+// quietVisitors are the visitors of a folder of IP data by the tests' table, the salt in memory, logging nowhere.
 func quietVisitors(test *testing.T, folder string) *Visitors {
-	return fixtureVisitors(test, folder, slog.New(slog.DiscardHandler))
+	return fixtureVisitors(test, Folders{IPData: folder, Salt: ""}, slog.New(slog.DiscardHandler))
 }
 
 // arrivalOf is a reader who counts, from an address, naming an agent.
@@ -326,7 +326,7 @@ func TestALookupsFaultIsLoggedOnce(test *testing.T) {
 	broken := mmdbtype.Map{"country": mmdbtype.String(placedCountry)}
 	writeDatabase(test, filepath.Join(folder, citiesFile), map[string]mmdbtype.Map{knownBlock: cityOf(placedCity, placedCountry), placedBlock: broken})
 	logged := &atomic.Int64{}
-	visitors := fixtureVisitors(test, folder, slog.New(countingHandler{count: logged}))
+	visitors := fixtureVisitors(test, Folders{IPData: folder, Salt: ""}, slog.New(countingHandler{count: logged}))
 	logged.Store(0)
 	first := visitors.Of(arrivalOf(placedAddress, browserAgent))
 	visitors.Of(arrivalOf(placedAddress, browserAgent))

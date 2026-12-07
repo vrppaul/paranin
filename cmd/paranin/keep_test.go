@@ -65,7 +65,7 @@ func siteKeepingAt(test *testing.T) http.Handler {
 	if err != nil {
 		test.Fatalf("keepingOf() = %v, want no error", err)
 	}
-	readers, err := visitors.New(test.TempDir(), logger)
+	readers, err := visitors.New(visitors.Folders{IPData: test.TempDir(), Salt: ""}, logger)
 	if err != nil {
 		test.Fatalf("visitors.New() = %v, want no error", err)
 	}

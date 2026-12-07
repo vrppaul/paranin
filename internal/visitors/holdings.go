@@ -97,7 +97,7 @@ type folderReader struct {
 // reload reads again each file of the folder that changed since it was read, and replaces the holdings with what they
 // tell. Run alone calls it, after New, so it reads the holdings it replaces with no lock.
 func (visitors *Visitors) reload() {
-	held, reader := visitors.held, folderReader{folder: visitors.folder, logger: visitors.logger}
+	held, reader := visitors.held, folderReader{folder: visitors.ipData, logger: visitors.logger}
 	next := holdings{
 		cities:    refreshed(reader, held.cities, citiesFile, func(path string) (database, error) { return readDatabase(path, placesKnown) }),
 		networks:  refreshed(reader, held.networks, networksFile, func(path string) (database, error) { return readDatabase(path, holdsKnown) }),

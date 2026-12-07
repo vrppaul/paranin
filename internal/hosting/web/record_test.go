@@ -55,7 +55,7 @@ func (recorded *keptEvents) all() []events.Event {
 // testVisitors are the visitors of an empty folder, of no IP data, logging nowhere.
 func testVisitors(test *testing.T) *visitors.Visitors {
 	test.Helper()
-	made, err := visitors.New(test.TempDir(), slog.New(slog.DiscardHandler))
+	made, err := visitors.New(visitors.Folders{IPData: test.TempDir(), Salt: ""}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		test.Fatalf("make the visitors: %v", err)
 	}

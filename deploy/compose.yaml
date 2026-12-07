@@ -76,6 +76,9 @@ services:
       # the folder of the IP data the record of readers names a visitor's place, network and agent by, which the host
       # fetches; the site reads it alone
       PARANIN_IP_DATA: /srv/paranin/ipdata
+      # the folder the record of readers keeps the day's salt in, so a deploy keeps a reader's code for the day; the
+      # host's memory, never a disk
+      PARANIN_SALT_DIR: /run/paranin/salt
       # the sessions' cap is sized to about 1 GB at the largest terminal (sessionCap, cmd/paranin/main.go), and the IP
       # data read into memory, both databases of December 2026, measured at 133 MB of live heap, twice that while one is
       # read again; the collector works harder as the heap nears this, below the container's limit
@@ -99,6 +102,8 @@ services:
       - host-key:/etc/paranin/ssh:ro
       - keep-socket:/run/paranin/keep
       - /srv/paranin/ipdata:/srv/paranin/ipdata:ro
+      # the day's salt, on a tmpfs of the host's that its platform makes at every boot, the site's user's alone (0700)
+      - /run/paranin/salt:/run/paranin/salt
     logging:
       driver: journald
       options:

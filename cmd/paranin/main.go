@@ -127,6 +127,10 @@ const (
 	defaultIPData  = ".paranin/ipdata"
 )
 
+// The folder of the host's memory the day's salt of the record of readers is kept in, so a restart keeps a reader's
+// name for the day; unset, the salt lives in the process's memory alone
+const saltFolderVariable = "PARANIN_SALT_DIR"
+
 // The IndexNow key the site is known by, none where the environment sets none, and where IndexNow is told what
 // changed: the endpoint every search engine that reads it shares (indexnow.org)
 const (
@@ -452,7 +456,7 @@ func serve(asked servingAsked) int {
 		logger.Error("the proxy's trust is refused", errorKey, err)
 		return failed
 	}
-	readers, err := visitors.New(fromEnvironment(ipDataVariable, defaultIPData), logger)
+	readers, err := visitors.New(visitors.Folders{IPData: fromEnvironment(ipDataVariable, defaultIPData), Salt: os.Getenv(saltFolderVariable)}, logger)
 	if err != nil {
 		logger.Error("the visitors cannot be made", errorKey, err)
 		return failed

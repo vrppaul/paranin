@@ -1,8 +1,9 @@
 // Package visitors is the one place a reader's address enters the record of what readers do, and it keeps none: of
 // the address and the agent a reader reads with it makes a visitor, a name for the day, the place and the network the
 // address lies in, and the agent, by the table the package embeds, verified against the addresses its owner
-// publishes; then it lets the address go. The day's name is a keyed hash under a salt made for each day in memory and
-// never written, so no day's name is matched to another's, nor to the address, once the salt is gone. The place and
+// publishes; then it lets the address go. The day's name is a keyed hash under a salt made for each day, kept in a file
+// of the host's memory where a folder is named, so a restart keeps a reader's name for the day, and the day before's
+// removed: no day's name is matched to another's, nor to the address, once the salt is gone. The place and
 // the network come from DB-IP's free databases (CC BY 4.0), and the published addresses from the lists the host
 // fetches, all files of a folder the configuration names, read again as they change: a file missing leaves what it
 // would tell unsaid and stops nothing. A reader who asks not to be counted is named by their agent alone.
@@ -40,10 +41,10 @@ type Arrival struct {
 	OptedOut bool
 }
 
-// Visitors makes a visitor of each arrival: the agents of the embedded table, the day's salt, and what the folder's
+// Visitors makes a visitor of each arrival: the agents of the embedded table, the day's salt, and what the IP data's
 // files tell, read again by Run as they change.
 type Visitors struct {
-	folder string
+	ipData string
 	logger *slog.Logger
 	agents []agent
 	// lists are the files of published addresses the agents name, each once
@@ -54,21 +55,30 @@ type Visitors struct {
 	held  holdings
 }
 
-// New is the visitors of a folder's files, read now, missing ones logged and left unsaid, by the embedded table of
-// agents; a fault where the table does not read.
-func New(folder string, logger *slog.Logger) (*Visitors, error) {
+// Folders are where the visitors read and keep what they know: the IP data the host fetches, and the day's salt, in
+// the host's memory and never on a disk, none where it is empty, which keeps the salt in the process's memory alone.
+type Folders struct {
+	IPData string
+	Salt   string
+}
+
+// New is the visitors of the IP data's files, read now, missing ones logged and left unsaid, by the embedded table of
+// agents, keeping the day's salt in its folder; a fault where the table does not read.
+func New(folders Folders, logger *slog.Logger) (*Visitors, error) {
 	agents, err := agentsOf(agentTable())
 	if err != nil {
 		return nil, err
 	}
-	return visitorsOf(folder, agents, logger), nil
+	return visitorsOf(folders, agents, logger), nil
 }
 
-// visitorsOf are the visitors of a folder's files, read now, by a table's agents.
-func visitorsOf(folder string, agents []agent, logger *slog.Logger) *Visitors {
+// visitorsOf are the visitors of the IP data's files, read now, by a table's agents, keeping the day's salt in its
+// folder.
+func visitorsOf(folders Folders, agents []agent, logger *slog.Logger) *Visitors {
 	visitors := &Visitors{
-		folder: folder, logger: logger, agents: agents, lists: listsOf(agents),
-		salt: dailySalt{mutex: sync.Mutex{}, day: time.Time{}, key: nil}, mutex: sync.RWMutex{}, held: emptyHoldings(),
+		ipData: folders.IPData, logger: logger, agents: agents, lists: listsOf(agents),
+		salt:  dailySalt{folder: folders.Salt, logger: logger, mutex: sync.Mutex{}, day: time.Time{}, key: nil},
+		mutex: sync.RWMutex{}, held: emptyHoldings(),
 	}
 	visitors.reload()
 	return visitors

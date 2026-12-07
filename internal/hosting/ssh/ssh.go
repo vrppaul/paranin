@@ -232,7 +232,7 @@ type loggedSession struct {
 func (logged loggedSession) serve(session charmssh.Session) {
 	opened := time.Now()
 	logged.next(session)
-	if witness := witnessIn(session.Context()); witness != nil && witness.showedTUI() {
+	if showedTUIIn(session.Context()) {
 		logged.logger.Info("the session closed", sessionKey, sessionNameOf(session.Context()), lastedKey, time.Since(opened))
 		return
 	}

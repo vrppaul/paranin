@@ -110,12 +110,8 @@ func (visitors *Visitors) Of(arrival Arrival) events.Visitor {
 			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: agent,
 		}
 	}
-	return events.Visitor{
-		ID:      visitors.nameOf(arrival, time.Now()),
-		Place:   visitors.placeOf(arrival.Address),
-		Network: visitors.networkOf(arrival.Address),
-		Agent:   agent,
-	}
+	origin := visitors.originOf(arrival.Address)
+	return events.Visitor{ID: visitors.nameOf(arrival, time.Now()), Place: origin.Place, Network: origin.Network, Agent: agent}
 }
 
 // Origin is where an address lies: the network that holds it and its place.
@@ -129,6 +125,11 @@ type Origin struct {
 func (visitors *Visitors) OriginOf(address netip.Addr) Origin {
 	visitors.mutex.RLock()
 	defer visitors.mutex.RUnlock()
+	return visitors.originOf(address)
+}
+
+// originOf is where an address lies, by what the folder's files told; the caller holds the lock.
+func (visitors *Visitors) originOf(address netip.Addr) Origin {
 	return Origin{Network: visitors.networkOf(address), Place: visitors.placeOf(address)}
 }
 

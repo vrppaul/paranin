@@ -64,10 +64,14 @@ func runUntilStopped(ctx context.Context, probes *Probes, returned chan<- struct
 }
 
 // visitAndProbe, inside a bubble, reads a page in a session from a client, then probes from it: a session with no
-// terminal, of the prober's name, whose client sends its locale, and a connection that leaves before its handshake.
+// terminal, of the prober's name, and a connection that leaves before its handshake. Both sessions' clients send their
+// locale, as OpenSSH does.
 func visitAndProbe(test *testing.T, server *Server, remote string) {
 	readerEnd, _ := connected(server, remote)
 	reader, readerSession := sessionOver(test, readerEnd, memoryAddress, "reader")
+	if _, err := readerSession.SendRequest(environmentType, true, localeOf()); err != nil {
+		test.Fatalf("send the locale = %v, want it answered", err)
+	}
 	output, _ := openTerminal(test, readerSession, commonTerminal())
 	readUntil(test, output, lastTab)
 	closeClient(reader, readerSession)
@@ -133,8 +137,10 @@ func TestTheProbesAreLoggedAsOneSum(test *testing.T) {
 		kinds: map[string]int64{string(tuiUnshown): 1, string(handshakeFailed): 1}, users: map[string]int64{proberName: 1},
 		requests: map[string]int64{unreadableKey: 0, unreadVariableKey: 1, setAlreadyKey: 0, tooLongKey: 0},
 	}
-	if len(logged) != 2 || !summaryOf(logged[1]).equal(want) {
-		test.Errorf("a session read and two probes logged %d lines; want two, the second summing %+v", len(logged), want)
+	// the reader's refused locale and the reader's close, in whichever order the requests and the session end, then the
+	// sum of the probes as they stop
+	if len(logged) != 3 || !summaryOf(logged[2]).equal(want) {
+		test.Errorf("a session read and two probes logged %d lines; want three, the last summing %+v", len(logged), want)
 	}
 }
 
@@ -170,8 +176,8 @@ func recordsOf(records <-chan slog.Record) []slog.Record {
 	return read
 }
 
-// summary is a minute's sum of probes as a test reads it: the counts by kind, by user name, by network and of refused
-// requests by reason.
+// summary is a minute's sum of probes as a test reads it: the counts by kind, by user name and of refused requests by
+// reason.
 type summary struct {
 	kinds    map[string]int64
 	users    map[string]int64

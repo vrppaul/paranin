@@ -14,8 +14,10 @@ import (
 	"github.com/vrppaul/paranin/internal/visitors"
 )
 
-// The most probes, and sessions' refused requests, waiting for the writer, past which one is dropped and counted, so
-// no connection waits on it: several minutes of what a flood gets through the host's bound of new connections a source
+// The most probes waiting for the writer, and the most probe sessions' refused requests, each queue its own, past
+// which one is dropped and counted, so no connection waits on it: several minutes of what a flood gets through the
+// host's bound of new connections a source. Both drops count as probes dropped, as a probe session's refused requests
+// are part of its probe.
 const probeQueueCapacity = 256
 
 // How often the log sums the probes up while there are any, and the most user names and networks a sum names, past
@@ -55,8 +57,7 @@ type origins interface {
 // Probes keep the SSH face's probes, never by address in the log: each probe's address as a line of a file the
 // host's blocker reads, where a path is named, and a sum of them logged once a minute while there are any, and once
 // more as Run stops. A connection hands its probe over and never waits; one goroutine, Run, owns the file and the
-// sum, as the recorder owns its batch, so nothing of them takes a lock. One kind of keeping, so the server takes it
-// whole and a test reads the queue as Run does.
+// sum, as the recorder owns its batch, so nothing of them takes a lock.
 type Probes struct {
 	path    string
 	logger  *slog.Logger

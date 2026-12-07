@@ -75,6 +75,12 @@ func (recorded recordedSession) serve(session charmssh.Session) {
 	record.close()
 }
 
+// showedTUIIn is whether the session a context belongs to showed its TUI: one that showed no page is a probe.
+func showedTUIIn(ctx context.Context) bool {
+	witness := witnessIn(ctx)
+	return witness != nil && witness.showedTUI()
+}
+
 // witnessIn is the record a session's context holds, which its TUI is witnessed by; none before its handlers start.
 func witnessIn(ctx context.Context) *sessionRecord {
 	// the recording middleware sets it before the TUI's, and nothing else sets the key

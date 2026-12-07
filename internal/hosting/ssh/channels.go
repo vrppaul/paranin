@@ -252,8 +252,9 @@ func (refusals refusalLog) write(counts refusalCounts) {
 	if counts == (refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}) {
 		return
 	}
-	if witness := witnessIn(refusals.ctx); witness != nil && witness.showedTUI() {
-		refusals.logger.Warn("the session refused requests", append([]any{sessionKey, refusals.session}, counts.attributes()...)...)
+	if showedTUIIn(refusals.ctx) {
+		// at Info, as a reader's client sends its locale with every session: a routine habit, no fault to warn of
+		refusals.logger.Info("the session refused requests", append([]any{sessionKey, refusals.session}, counts.attributes()...)...)
 		return
 	}
 	refusals.probes.noteRequests(counts)

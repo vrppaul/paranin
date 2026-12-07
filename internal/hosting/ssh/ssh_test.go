@@ -233,7 +233,7 @@ func TestOnlyTheVariablesOfTheEnvironmentReadAreTaken(test *testing.T) {
 // The requests a session that showed the TUI refuses reach the log once, as its requests end, by the session's name,
 // with how many there were of each reason, so a client sending a flood of them writes one line.
 func TestASessionsRefusedRequestsAreLoggedOnce(test *testing.T) {
-	language := gossh.Marshal(&variable{Name: "LANG", Value: "C.UTF-8"})
+	language := localeOf()
 	noColour := gossh.Marshal(&variable{Name: "NO_COLOR", Value: "1"})
 	tooLong := gossh.Marshal(&variable{Name: "COLORTERM", Value: strings.Repeat(floodKey, longestTakenValue+1)})
 	cases := []struct {

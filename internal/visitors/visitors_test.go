@@ -158,8 +158,8 @@ func TestAReaderWhoRefusesCountingIsNamedByTheirAgentAlone(test *testing.T) {
 	}
 }
 
-// A reader's address is placed by the folder's databases; where they are missing, the place is unsaid and nothing
-// stops.
+// A reader's address is placed by the folder's databases, as a reader and as an address alone; where they are missing,
+// the place is unsaid and nothing stops.
 func TestAnAddressIsPlacedByTheDatabasesWhereTheyAre(test *testing.T) {
 	placed := test.TempDir()
 	writeDatabases(test, placed)
@@ -180,9 +180,11 @@ func TestAnAddressIsPlacedByTheDatabasesWhereTheyAre(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			got := quietVisitors(test, testCase.folder).Of(arrivalOf(placedAddress, browserAgent))
-			if got.Place != testCase.place || got.Network != testCase.network {
-				test.Errorf("the address is placed in %+v, %+v; want %+v, %+v", got.Place, got.Network, testCase.place, testCase.network)
+			visitors := quietVisitors(test, testCase.folder)
+			got, origin := visitors.Of(arrivalOf(placedAddress, browserAgent)), visitors.OriginOf(netip.MustParseAddr(placedAddress))
+			if got.Place != testCase.place || got.Network != testCase.network || origin.Place != testCase.place || origin.Network != testCase.network {
+				test.Errorf("the address is placed in %+v, %+v, and its origin in %+v; want %+v, %+v for both", got.Place, got.Network,
+					origin, testCase.place, testCase.network)
 			}
 		})
 	}

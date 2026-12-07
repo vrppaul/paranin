@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"cmp"
+	"context"
 	"slices"
 	"sync"
 	"time"
@@ -74,10 +75,10 @@ func (recorded recordedSession) serve(session charmssh.Session) {
 	record.close()
 }
 
-// witnessOf is the record a session's context holds, which its TUI is witnessed by.
-func witnessOf(session charmssh.Session) *sessionRecord {
+// witnessIn is the record a session's context holds, which its TUI is witnessed by; none before its handlers start.
+func witnessIn(ctx context.Context) *sessionRecord {
 	// the recording middleware sets it before the TUI's, and nothing else sets the key
-	record, _ := session.Context().Value(sessionRecorded{}).(*sessionRecord)
+	record, _ := ctx.Value(sessionRecorded{}).(*sessionRecord)
 	return record
 }
 

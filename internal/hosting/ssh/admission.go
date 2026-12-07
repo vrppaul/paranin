@@ -32,35 +32,35 @@ const allocationConnectionCap = 16
 // accept a reader with.
 const openingConnectionCap = 256
 
-// connectionRefusal is the kind of probe, a connection refused or a session that showed no TUI, as the probes' file and
+// probeKind is the kind of probe, a connection refused or a session that showed no TUI, as the probes' file and
 // the log's sum of them name it.
-type connectionRefusal string
+type probeKind string
 
 const (
 	// secondSessionRefused is a second session on a connection
-	secondSessionRefused connectionRefusal = "second_session"
+	secondSessionRefused probeKind = "second_session"
 	// subsystemRefused is a subsystem a session asked for, which a kiosk serves none of
-	subsystemRefused connectionRefusal = "subsystem"
+	subsystemRefused probeKind = "subsystem"
 	// openingTimedOut is a connection closed for starting no session within the opening timeout
-	openingTimedOut connectionRefusal = "opening_timed_out"
+	openingTimedOut probeKind = "opening_timed_out"
 	// handshakeFailed is a connection whose handshake did not finish
-	handshakeFailed connectionRefusal = "handshake_failed"
+	handshakeFailed probeKind = "handshake_failed"
 	// remoteInUse is a connection from an address and port a connection open already came from, which the registry
 	// could not tell apart from it
-	remoteInUse connectionRefusal = "remote_in_use"
+	remoteInUse probeKind = "remote_in_use"
 	// clientCapReached is a connection past the cap on the connections of its client
-	clientCapReached connectionRefusal = "client_cap"
+	clientCapReached probeKind = "client_cap"
 	// clientOpeningCapReached is a connection past the cap on the openings of its client
-	clientOpeningCapReached connectionRefusal = "client_opening_cap"
+	clientOpeningCapReached probeKind = "client_opening_cap"
 	// allocationCapReached is a connection past the cap on the connections of its allocation
-	allocationCapReached connectionRefusal = "allocation_cap"
+	allocationCapReached probeKind = "allocation_cap"
 	// openingCapReached is a connection past the cap on the openings of every client together
-	openingCapReached connectionRefusal = "opening_cap"
+	openingCapReached probeKind = "opening_cap"
 	// sessionCapReached is a session past the cap on sessions, whose connection is closed
-	sessionCapReached connectionRefusal = "session_cap"
+	sessionCapReached probeKind = "session_cap"
 	// tuiUnshown is a session that ended before its TUI showed a page: it asked for no terminal, which the server
 	// refuses, or left before the first page
-	tuiUnshown connectionRefusal = "no_tui"
+	tuiUnshown probeKind = "no_tui"
 )
 
 // sessionStart is what came of a connection's starting its session.
@@ -83,7 +83,7 @@ const (
 type connectionLife struct {
 	openingTimeout time.Duration
 	registry       *connectionRegistry
-	probes         *probeTally
+	probes         *Probes
 }
 
 // apply hooks the connection's life into the server from before the handshake, so the caps and the opening timeout
@@ -195,7 +195,7 @@ func newConnectionRegistry(sessionCap int) *connectionRegistry {
 }
 
 // admit records a connection within the caps and returns its record; past a cap, no record and the cap it passed.
-func (registry *connectionRegistry) admit(connection net.Conn) (*connectionRecord, connectionRefusal) {
+func (registry *connectionRegistry) admit(connection net.Conn) (*connectionRecord, probeKind) {
 	remote := connection.RemoteAddr().String()
 	address := clients.AddressOf(remote)
 	client, allocation := clients.BlockOf(address), clients.AllocationOf(address)

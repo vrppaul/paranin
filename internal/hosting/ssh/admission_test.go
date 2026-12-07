@@ -30,7 +30,7 @@ func TestAConnectionPastACapIsRefusedUntilAPlaceComesFree(test *testing.T) {
 		cap      int
 		started  int
 		remoteOf func(place int) string
-		want     connectionRefusal
+		want     probeKind
 	}{
 		{
 			name: "one client's connections", cap: clientConnectionCap, started: clientConnectionCap - clientOpeningCap,
@@ -59,7 +59,7 @@ func TestAConnectionPastACapIsRefusedUntilAPlaceComesFree(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			kept := newKeptProbes()
+			kept := quietProbes(test)
 			settings := fixtureSettings(test)
 			settings.Probes = kept
 			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
@@ -88,7 +88,7 @@ func TestAConnectionPastACapIsRefusedUntilAPlaceComesFree(test *testing.T) {
 				closeEvery(append(held, admittedClientEnd))
 			})
 			want := notedProbe{kind: testCase.want, address: addressOf(testCase.remoteOf(testCase.cap)), user: ""}
-			if noted := kept.noted(); !slices.Contains(noted, want) {
+			if noted := notedIn(kept); !slices.Contains(noted, want) {
 				test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 			}
 		})
@@ -121,7 +121,7 @@ func TestAStartedSessionGivesItsOpeningBack(test *testing.T) {
 // Past the cap on sessions, all clients together, a connection that starts its session is refused and closed, so the
 // server holds the memory of so many sessions at most; once a session ends, its place comes free.
 func TestASessionPastTheCapIsRefusedUntilOneEnds(test *testing.T) {
-	kept := newKeptProbes()
+	kept := quietProbes(test)
 	settings := fixtureSettings(test)
 	settings.SessionCap = 1
 	settings.Probes = kept
@@ -149,7 +149,7 @@ func TestASessionPastTheCapIsRefusedUntilOneEnds(test *testing.T) {
 		closeClient(againClient, againSession)
 	})
 	want := notedProbe{kind: sessionCapReached, address: addressOf(clientOf(ownAllocations, 1)), user: "reader"}
-	if noted := kept.noted(); !slices.Contains(noted, want) {
+	if noted := notedIn(kept); !slices.Contains(noted, want) {
 		test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 	}
 }

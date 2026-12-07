@@ -73,7 +73,7 @@ type sessionOpened struct{}
 // sessionLimits are the limits on a connection's sessions; probes take the second session refused.
 type sessionLimits struct {
 	logger *slog.Logger
-	probes *probeTally
+	probes *Probes
 }
 
 // apply limits a connection to one session and bounds the terminal size before charm.land/ssh, Bubble Tea or the TUI
@@ -97,7 +97,7 @@ func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.Serv
 	}
 	session, end := context.WithCancel(ctx)
 	defer end()
-	refusals := refusalLog{logger: limits.logger, session: named}
+	refusals := refusalLog{logger: limits.logger, session: named, ctx: ctx, probes: limits.probes}
 	checked := checkedChannel{NewChannel: channel, session: session, refusals: refusals}
 	charmssh.DefaultSessionHandler(server, connection, checked, sessionContext{Context: ctx, session: session})
 	_ = connection.Close()
@@ -161,7 +161,7 @@ func (channel checkedChannel) Accept() (gossh.Channel, <-chan *gossh.Request, er
 
 // passChecked hands a session's requests to charm.land/ssh only after checking them. A refused request is answered
 // here and never passed on: charm.land/ssh would read as much of an unreadable size as it could, unbounded, and keep
-// every variable sent. The refusals are logged once, so a flood writes one line.
+// every variable sent. The refusals are counted once, as the requests end, so a flood writes one line at most.
 func passChecked(requests <-chan *gossh.Request, checked chan<- *gossh.Request, refusals refusalLog) {
 	defer close(checked)
 	check := requestCheck{variablesTaken: map[string]bool{}, refused: refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}}
@@ -221,19 +221,42 @@ func (counts *refusalCounts) add(refused refusal) {
 	}
 }
 
-// refusalLog logs a session's refused requests with the session's name.
+// addAll counts another session's refusals.
+func (counts *refusalCounts) addAll(other refusalCounts) {
+	counts.unreadable += other.unreadable
+	counts.unread += other.unread
+	counts.setAlready += other.setAlready
+	counts.tooLong += other.tooLong
+}
+
+// attributes are the counts as a log's attributes, by reason.
+func (counts refusalCounts) attributes() []any {
+	return []any{
+		slog.Int(unreadableKey, counts.unreadable), slog.Int(unreadVariableKey, counts.unread),
+		slog.Int(setAlreadyKey, counts.setAlready), slog.Int(tooLongKey, counts.tooLong),
+	}
+}
+
+// refusalLog logs a session's refused requests: a session that showed the TUI by its name, any other, a probe, in the
+// minute's sum of probes, as OpenSSH sends its locale with every session and a probe writes no line of its own.
 type refusalLog struct {
 	logger  *slog.Logger
 	session string
+	// ctx is the session's, which holds its record once its handlers start
+	ctx    context.Context //nolint:containedctx // read as the session's requests end, never to wait on
+	probes *Probes
 }
 
 // write logs the counts of refused requests, if there are any.
 func (refusals refusalLog) write(counts refusalCounts) {
-	if counts != (refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}) {
-		refusals.logger.Warn("the session refused requests", sessionKey, refusals.session,
-			unreadableKey, counts.unreadable, unreadVariableKey, counts.unread, setAlreadyKey, counts.setAlready,
-			tooLongKey, counts.tooLong)
+	if counts == (refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}) {
+		return
 	}
+	if witness := witnessIn(refusals.ctx); witness != nil && witness.showedTUI() {
+		refusals.logger.Warn("the session refused requests", append([]any{sessionKey, refusals.session}, counts.attributes()...)...)
+		return
+	}
+	refusals.probes.noteRequests(counts)
 }
 
 // checked bounds the terminal size in a request and refuses an environment variable the session does not take.

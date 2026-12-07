@@ -118,6 +118,20 @@ func (visitors *Visitors) Of(arrival Arrival) events.Visitor {
 	}
 }
 
+// Origin is where an address lies: the network that holds it and its place.
+type Origin struct {
+	Network events.Network
+	Place   events.Place
+}
+
+// OriginOf is where an address lies, and nothing of who comes from it: no name for the day, no agent, no salt taken,
+// for a part that counts addresses by their networks.
+func (visitors *Visitors) OriginOf(address netip.Addr) Origin {
+	visitors.mutex.RLock()
+	defer visitors.mutex.RUnlock()
+	return Origin{Network: visitors.networkOf(address), Place: visitors.placeOf(address)}
+}
+
 // nameOf is the name an arrival goes by on a moment's day: the keyed hash, under the day's salt, of their client's
 // block of addresses and their agent, cut short.
 func (visitors *Visitors) nameOf(arrival Arrival, moment time.Time) string {

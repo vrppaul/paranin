@@ -1550,8 +1550,10 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   (`PARANIN_PROBES_PATH`), from a writer of its own, so no connection
   waits on it; past 8 MiB the file is moved aside, replacing the one
   before. The log sums the probes up once a minute while there are
-  any: their counts by kind, the user names tried and the networks
-  they came from.
+  any, and once more at a stop: their counts by kind, the user names
+  tried and the networks they came from, each past 32 names counted
+  as others, and the requests the probe sessions refused, which write
+  no line of their own.
 - **The record of readers** (owner, 2026-12-06): the site records what
   each reader does on every face, a page read, any other answer by its
   status and kind, each answer of the web with how long the site took

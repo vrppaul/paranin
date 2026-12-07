@@ -68,11 +68,11 @@ type Settings struct {
 	SessionCap int
 	// Letters take the letters written in a session's form, the inbox the web's form writes to
 	Letters tui.LetterTaker
-	// Recorder records what each session's reader does, each named by Visitors, which place the probes' networks too
+	// Recorder records what each session's reader does, each named by Visitors
 	Recorder Recorder
 	Visitors Visitors
-	// Probes take each probe's address for the host's blocker
-	Probes ProbeSink
+	// Probes keep each probe's address for the host's blocker and sum the probes up in the log, once their Run runs
+	Probes *Probes
 }
 
 // Server serves the TUI to each session with a terminal.
@@ -91,16 +91,17 @@ type sessions struct {
 // server up.
 type guard struct {
 	logger *slog.Logger
-	probes *probeTally
+	probes *Probes
 }
 
 // New returns a server of the site the store serves. It registers its drawing on the store, which must not be open yet.
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
 	opening := sessions{logger: logger, drawn: release.Register(store, draw), letters: settings.Letters}
-	probes := newProbeTally(logger, settings.Visitors, settings.Probes)
-	watching := guard{logger: logger, probes: probes}
+	watching := guard{logger: logger, probes: settings.Probes}
 	recording := sessionRecorder{recorder: settings.Recorder, visitors: settings.Visitors}
-	life := connectionLife{openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), probes: probes}
+	life := connectionLife{
+		openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), probes: settings.Probes,
+	}
 	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the record, the
 	// refusal of a session with no terminal, the TUI.
 	server, err := wish.NewServer(
@@ -108,7 +109,7 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server,
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
 		life.apply,
-		sessionLimits{logger: logger, probes: probes}.apply,
+		sessionLimits{logger: logger, probes: settings.Probes}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),
 			activeterm.Middleware(),
@@ -164,7 +165,7 @@ func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.Program
 	terminal, _, _ := session.Pty()
 	opened := tui.Session{
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
-		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()), Witness: witnessOf(session),
+		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()), Witness: witnessIn(session.Context()),
 	}
 	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), session: sessionNameOf(session.Context())}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}
@@ -231,7 +232,7 @@ type loggedSession struct {
 func (logged loggedSession) serve(session charmssh.Session) {
 	opened := time.Now()
 	logged.next(session)
-	if witness := witnessOf(session); witness != nil && witness.showedTUI() {
+	if witness := witnessIn(session.Context()); witness != nil && witness.showedTUI() {
 		logged.logger.Info("the session closed", sessionKey, sessionNameOf(session.Context()), lastedKey, time.Since(opened))
 		return
 	}

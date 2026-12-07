@@ -107,8 +107,8 @@ services:
       - /srv/paranin/ipdata:/srv/paranin/ipdata:ro
       # the day's salt, on a tmpfs of the host's that its platform makes at every boot, the site's user's alone (0700)
       - /run/paranin/salt:/run/paranin/salt
-      # the probes' file, on a tmpfs of the host's that its platform makes at every boot, the site's user's to write and
-      # the host's agent's group's to read
+      # the probes' file, on a tmpfs of the host's that its platform makes at every boot, setgid to the host's agent's
+      # group, vector: the file takes that group, and its mode, 0640, lets the agent read it and the site alone write it
       - /run/paranin/probes:/run/paranin/probes
     logging:
       driver: journald

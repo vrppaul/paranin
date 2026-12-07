@@ -1,36 +1,41 @@
 package ssh
 
 import (
-	"fmt"
+	"context"
 	"log/slog"
 	"maps"
 	"net/netip"
+	"os"
 	"slices"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vrppaul/paranin/internal/clients"
-	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/visitors"
 )
 
-// How often the log sums the probes up while there are any, and the most user names and networks a sum names, which
-// bound the memory a flood of probes holds
+// The most probes, and sessions' refused requests, waiting for the writer, past which one is dropped and counted, so
+// no connection waits on it: several minutes of what a flood gets through the host's bound of new connections a source
+const probeQueueCapacity = 256
+
+// How often the log sums the probes up while there are any, and the most user names and networks a sum names, past
+// which it counts them as others, so a flood of names holds a bounded memory
 const (
 	probeSummaryInterval = time.Minute
 	mostUsersNamed       = 32
 	mostNetworksNamed    = 32
 )
 
-// What the log says of a minute's probes, its keys, and how it names a network: its organization and its country
+// What the log says of a minute's probes, and its keys
 const (
-	probeSummaryLog = "the probes of the last minute"
-	kindsKey        = "kinds"
-	usersKey        = "users"
-	networksKey     = "networks"
-	droppedKey      = "probes_dropped"
-	networkFormat   = "%s (%s)"
-	unknownNetwork  = "unknown"
+	probeSummaryLog  = "the probes of the last minute"
+	kindsKey         = "kinds"
+	usersKey         = "users"
+	otherUsersKey    = "users_others"
+	networksKey      = "networks"
+	otherNetworksKey = "networks_others"
+	requestsKey      = "refused_requests"
+	droppedKey       = "probes_dropped"
 )
 
 // probe is a connection refused, or a session that never showed the TUI, as the host's blocker reads it: when, from
@@ -38,87 +43,172 @@ const (
 type probe struct {
 	at      time.Time
 	address netip.Addr
-	kind    connectionRefusal
+	kind    probeKind
 	user    string
 }
 
-// ProbeSink takes each probe for the host's blocker, never making a connection wait, and says how many it dropped
-// since it was last asked. ProbeFile is one.
-type ProbeSink interface {
-	take(found probe)
-	droppedSince() int64
+// origins tell where an address lies. The visitors package's are one.
+type origins interface {
+	OriginOf(address netip.Addr) visitors.Origin
 }
 
-// probeTally hands each probe to the sink and sums the probes up a minute at a time, never by address: their counts by
-// kind, the user names tried and the networks they came from, each count under the name the log gives it. The first
-// probe of a quiet spell opens a minute, at whose end the sum is logged and the counts start again; a minute with no
-// probe logs nothing.
-type probeTally struct {
-	logger   *slog.Logger
-	visitors Visitors
-	sink     ProbeSink
-	lock     sync.Mutex
-	// counting is whether a minute is open; the counts are its own
-	counting bool
-	kinds    map[string]int
-	users    map[string]int
-	networks map[string]int
+// Probes keep the SSH face's probes, never by address in the log: each probe's address as a line of a file the
+// host's blocker reads, where a path is named, and a sum of them logged once a minute while there are any, and once
+// more as Run stops. A connection hands its probe over and never waits; one goroutine, Run, owns the file and the
+// sum, as the recorder owns its batch, so nothing of them takes a lock. One kind of keeping, so the server takes it
+// whole and a test reads the queue as Run does.
+type Probes struct {
+	path    string
+	logger  *slog.Logger
+	origins origins
+	queue   chan probe
+	// requests are the counts of a probe session's refused requests, which the sum counts too
+	requests chan refusalCounts
+	dropped  atomic.Int64
+	// Run's alone: the file open, its size, when the log last said it failed, and the minute's sum
+	file   *os.File
+	size   int64
+	warned time.Time
+	sum    probeSum
 }
 
-// newProbeTally is a tally of no probe, placing each probe's network by the visitors and handing it to the sink.
-func newProbeTally(logger *slog.Logger, visitors Visitors, sink ProbeSink) *probeTally {
-	return &probeTally{
-		logger: logger, visitors: visitors, sink: sink, lock: sync.Mutex{}, counting: false,
-		kinds: map[string]int{}, users: map[string]int{}, networks: map[string]int{},
+// NewProbes keep probes in a file at a path, none where it is empty, and sum them up by where their addresses lie.
+func NewProbes(path string, origins origins, logger *slog.Logger) *Probes {
+	return &Probes{
+		path: path, logger: logger, origins: origins, queue: make(chan probe, probeQueueCapacity),
+		requests: make(chan refusalCounts, probeQueueCapacity), dropped: atomic.Int64{}, file: nil, size: 0,
+		warned: time.Time{}, sum: newProbeSum(),
 	}
 }
 
-// note hands a probe from a remote address to the sink and counts it in the minute's sum, opening a minute where none
-// is open.
-func (tally *probeTally) note(remote string, kind connectionRefusal, user string) {
-	address := clients.AddressOf(remote)
-	cut := cutText(user)
-	tally.sink.take(probe{at: time.Now(), address: address, kind: kind, user: cut})
-	network := networkName(tally.visitors.Of(visitors.Arrival{Address: address, Agent: "", OptedOut: false}))
-	tally.lock.Lock()
-	defer tally.lock.Unlock()
-	tally.kinds[string(kind)]++
-	countNamed(tally.users, cut, mostUsersNamed)
-	countNamed(tally.networks, network, mostNetworksNamed)
-	if !tally.counting {
-		tally.counting = true
-		time.AfterFunc(probeSummaryInterval, tally.summarize)
+// note hands a probe from a remote address over, or drops it, counted, where the queue is full.
+func (probes *Probes) note(remote string, kind probeKind, user string) {
+	select {
+	case probes.queue <- probe{at: time.Now(), address: clients.AddressOf(remote), kind: kind, user: cutText(user)}:
+	default:
+		probes.dropped.Add(1)
 	}
 }
 
-// networkName is the name the log gives the network a probe came from: its organization and its country, or unknown
-// where neither is known.
-func networkName(placed events.Visitor) string {
-	if placed.Network.Organization == "" && placed.Place.Country == "" {
-		return unknownNetwork
+// noteRequests hands a probe session's refused requests over, or drops them, counted, where the queue is full.
+func (probes *Probes) noteRequests(refused refusalCounts) {
+	select {
+	case probes.requests <- refused:
+	default:
+		probes.dropped.Add(1)
 	}
-	return fmt.Sprintf(networkFormat, placed.Network.Organization, placed.Place.Country)
 }
 
-// countNamed counts a name among a bounded few: a name past the bound goes uncounted, and an empty one, of a probe
-// that gave none, too.
-func countNamed(counts map[string]int, name string, most int) {
-	if _, counted := counts[name]; name == "" || !counted && len(counts) >= most {
+// Run writes and sums each probe as it comes until the context ends, logging the sum each minute there were any;
+// then it takes those still waiting, logs the sum a last time, and closes the file.
+func (probes *Probes) Run(ctx context.Context) {
+	summing := time.NewTicker(probeSummaryInterval)
+	defer summing.Stop()
+	// a fault closing the file at the stop is nobody's to hear
+	defer func() { _ = probes.close() }()
+	for {
+		select {
+		case <-ctx.Done():
+			probes.takeWaiting()
+			probes.summarize()
+			return
+		case found := <-probes.queue:
+			probes.take(found)
+		case refused := <-probes.requests:
+			probes.sum.requests.addAll(refused)
+		case <-summing.C:
+			probes.summarize()
+		}
+	}
+}
+
+// takeWaiting takes every probe and refused request still waiting.
+func (probes *Probes) takeWaiting() {
+	for {
+		select {
+		case found := <-probes.queue:
+			probes.take(found)
+		case refused := <-probes.requests:
+			probes.sum.requests.addAll(refused)
+		default:
+			return
+		}
+	}
+}
+
+// take writes a probe to the file, where there is one, and counts it in the sum.
+func (probes *Probes) take(found probe) {
+	if probes.path != "" {
+		probes.write(found)
+	}
+	probes.sum.add(found, probes.origins.OriginOf(found.address))
+}
+
+// summarize logs the sum, where it holds anything, and starts it again.
+func (probes *Probes) summarize() {
+	dropped := probes.dropped.Swap(0)
+	if probes.sum.isEmpty() && dropped == 0 {
 		return
 	}
-	counts[name]++
+	held := probes.sum
+	probes.sum = newProbeSum()
+	probes.logger.Info(probeSummaryLog,
+		slog.Group(kindsKey, countAttributes(held.kinds)...),
+		slog.Group(usersKey, countAttributes(held.users.named)...), slog.Int(otherUsersKey, held.users.others),
+		slog.Group(networksKey, countAttributes(held.networks.named)...), slog.Int(otherNetworksKey, held.networks.others),
+		slog.Group(requestsKey, held.requests.attributes()...), slog.Int64(droppedKey, dropped))
 }
 
-// summarize logs the minute's sum, and how many probes the sink dropped, and starts the counts again.
-func (tally *probeTally) summarize() {
-	tally.lock.Lock()
-	kinds, users, networks := tally.kinds, tally.users, tally.networks
-	tally.kinds, tally.users, tally.networks = map[string]int{}, map[string]int{}, map[string]int{}
-	tally.counting = false
-	tally.lock.Unlock()
-	tally.logger.Info(probeSummaryLog, slog.Group(kindsKey, countAttributes(kinds)...),
-		slog.Group(usersKey, countAttributes(users)...), slog.Group(networksKey, countAttributes(networks)...),
-		slog.Int64(droppedKey, tally.sink.droppedSince()))
+// probeSum is a minute's probes: their counts by kind, by the user names tried and by the networks they came from,
+// and the requests the probe sessions refused.
+type probeSum struct {
+	kinds    map[string]int
+	users    boundedCounts
+	networks boundedCounts
+	requests refusalCounts
+}
+
+// newProbeSum is a sum of no probe.
+func newProbeSum() probeSum {
+	return probeSum{
+		kinds: map[string]int{}, users: newBoundedCounts(mostUsersNamed), networks: newBoundedCounts(mostNetworksNamed),
+		requests: refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0},
+	}
+}
+
+// add counts a probe, from where its address lies.
+func (sum *probeSum) add(found probe, origin visitors.Origin) {
+	sum.kinds[string(found.kind)]++
+	if found.user != "" {
+		sum.users.add(found.user)
+	}
+	sum.networks.add(networkName(origin))
+}
+
+// isEmpty is whether the sum counts nothing.
+func (sum *probeSum) isEmpty() bool {
+	return len(sum.kinds) == 0 && sum.requests == refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}
+}
+
+// boundedCounts are counts by a bounded few names, and how many came under any other.
+type boundedCounts struct {
+	named  map[string]int
+	others int
+	most   int
+}
+
+// newBoundedCounts are counts of no name, naming a few at most.
+func newBoundedCounts(most int) boundedCounts {
+	return boundedCounts{named: map[string]int{}, others: 0, most: most}
+}
+
+// add counts a name, under itself where it is named already or there is room for it, and among the others where not.
+func (counts *boundedCounts) add(name string) {
+	if _, named := counts.named[name]; named || len(counts.named) < counts.most {
+		counts.named[name]++
+		return
+	}
+	counts.others++
 }
 
 // countAttributes are counts as a log's attributes, each under its name, in the order of the names; a handler quotes
@@ -131,3 +221,26 @@ func countAttributes(counts map[string]int) []any {
 	}
 	return attributes
 }
+
+// networkName is the name the log gives the network an address lies in: its organization and its country, whichever
+// is known, or unknown where neither is.
+func networkName(origin visitors.Origin) string {
+	organization, country := origin.Network.Organization, origin.Place.Country
+	switch {
+	case organization != "" && country != "":
+		return organization + networkCountryOpening + country + networkCountryClosing
+	case organization != "":
+		return organization
+	case country != "":
+		return country
+	default:
+		return unknownNetwork
+	}
+}
+
+// How a network's name sets its country after its organization, and the name of one where neither is known
+const (
+	networkCountryOpening = " ("
+	networkCountryClosing = ")"
+	unknownNetwork        = "unknown"
+)

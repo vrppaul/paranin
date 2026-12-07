@@ -466,7 +466,7 @@ func serve(asked servingAsked) int {
 		return failed
 	}
 	record := readersRecord{recorder: events.NewRecorder(events.NewLines(os.Stdout), logger), visitors: readers}
-	probes := ssh.NewProbeFile(os.Getenv(probesPathVariable), logger)
+	probes := ssh.NewProbes(os.Getenv(probesPathVariable), readers, logger)
 	sshServer, err := sshServerOf(store, logger, keep.letters, record, probes)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
@@ -507,9 +507,9 @@ func serve(asked servingAsked) int {
 	// written too
 	recording, stopRecording := context.WithCancel(context.WithoutCancel(stopping))
 	recorded := make(chan struct{})
-	go recordUntilStopped(recording, record.recorder, recorded)
+	go runUntilStopped(recording, record.recorder, recorded)
 	probed := make(chan struct{})
-	go writeProbesUntilStopped(recording, probes, probed)
+	go runUntilStopped(recording, probes, probed)
 	keep.start(stopping)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
@@ -535,7 +535,7 @@ type readersRecord struct {
 // letters handed to the keep, what their readers do to the record and its probes' addresses to a file for the host's
 // blocker.
 func sshServerOf(
-	store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker, record readersRecord, probes *ssh.ProbeFile,
+	store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker, record readersRecord, probes *ssh.Probes,
 ) (*ssh.Server, error) {
 	hostKey, err := hostKeyOf()
 	if err != nil {
@@ -552,18 +552,16 @@ func sshServerOf(
 	return server, nil
 }
 
-// recordUntilStopped runs the record of readers until its context ends and it has handed on what waits, for
-// events.StopGrace at most whatever its sink does, then says so.
-func recordUntilStopped(ctx context.Context, recorder *events.Recorder, recorded chan<- struct{}) {
-	defer close(recorded)
-	recorder.Run(ctx)
+// runner runs until its context ends and it has handed on what waits: the record of readers, for events.StopGrace at
+// most whatever its sink does, and the SSH face's probes.
+type runner interface {
+	Run(ctx context.Context)
 }
 
-// writeProbesUntilStopped writes the SSH face's probes until its context ends and it has written those waiting, then
-// says so.
-func writeProbesUntilStopped(ctx context.Context, probes *ssh.ProbeFile, probed chan<- struct{}) {
-	defer close(probed)
-	probes.Run(ctx)
+// runUntilStopped runs a runner until its context ends and it returns, then says so.
+func runUntilStopped(ctx context.Context, running runner, returned chan<- struct{}) {
+	defer close(returned)
+	running.Run(ctx)
 }
 
 // inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,

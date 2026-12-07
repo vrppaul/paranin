@@ -230,8 +230,8 @@ func TestOnlyTheVariablesOfTheEnvironmentReadAreTaken(test *testing.T) {
 	}
 }
 
-// The requests a session refuses reach the log once, as the session's requests end, with how many there were and the
-// first, so a client sending a flood of them writes one line.
+// The requests a session that showed the TUI refuses reach the log once, as its requests end, by the session's name,
+// with how many there were of each reason, so a client sending a flood of them writes one line.
 func TestASessionsRefusedRequestsAreLoggedOnce(test *testing.T) {
 	language := gossh.Marshal(&variable{Name: "LANG", Value: "C.UTF-8"})
 	noColour := gossh.Marshal(&variable{Name: "NO_COLOR", Value: "1"})
@@ -259,13 +259,17 @@ func TestASessionsRefusedRequestsAreLoggedOnce(test *testing.T) {
 					test.Fatalf("an env request of %q = %v, want it answered", payload, err)
 				}
 			}
+			output, _ := openTerminal(test, session, commonTerminal())
+			readUntil(test, output, lastTab)
 			if err := session.Close(); err != nil {
 				test.Fatalf("Close of the session = %v, want it closed", err)
 			}
-			record := nextRecord(test, records)
-			if counted := countedIn(record); record.Level != slog.LevelWarn || counted != testCase.counted {
-				test.Errorf("the log after the requests %q = %v, counting %+v; want one warning counting %+v", testCase.payloads,
-					record, counted, testCase.counted)
+			// the refusals' line and the session's close, in whichever order the requests and the session end
+			first, second := nextRecord(test, records), nextRecord(test, records)
+			counted := countedIn(first).plus(countedIn(second))
+			if counted != testCase.counted || !hasKey(first, sessionKey) || !hasKey(second, sessionKey) || len(records) > 0 {
+				test.Errorf("the log after the requests %q = %v, %v, counting %+v; want the session's close and one line counting "+
+					"%+v, each by the session's name", testCase.payloads, first, second, counted, testCase.counted)
 			}
 		})
 	}
@@ -277,6 +281,14 @@ type refusalsCounted struct {
 	unread     int64
 	setAlready int64
 	tooLong    int64
+}
+
+// plus are two lines' counts together.
+func (counted refusalsCounted) plus(other refusalsCounted) refusalsCounted {
+	return refusalsCounted{
+		unreadable: counted.unreadable + other.unreadable, unread: counted.unread + other.unread,
+		setAlready: counted.setAlready + other.setAlready, tooLong: counted.tooLong + other.tooLong,
+	}
 }
 
 // countedIn returns the refused-request counts of a record; zeros if it has none.
@@ -298,7 +310,7 @@ func countOf(record slog.Record, key string) int64 {
 // cannot hold the TUI's memory many times over, and the refusal is a probe of its kind from the client's address
 // (SEC-13).
 func TestASecondSessionOnAConnectionIsRefusedAsAProbe(test *testing.T) {
-	kept := newKeptProbes()
+	kept := quietProbes(test)
 	settings := fixtureSettings(test)
 	settings.Probes = kept
 	address := listening(test, newServer(test, slog.New(slog.DiscardHandler), settings, false))
@@ -311,7 +323,7 @@ func TestASecondSessionOnAConnectionIsRefusedAsAProbe(test *testing.T) {
 		test.Errorf("a second session on the connection = %v, want it refused for want of resources", err)
 	}
 	want := notedProbe{kind: secondSessionRefused, address: addressOf(connection.LocalAddr().String()), user: "reader"}
-	if noted := kept.noted(); !slices.Contains(noted, want) {
+	if noted := notedIn(kept); !slices.Contains(noted, want) {
 		test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 	}
 }
@@ -340,17 +352,17 @@ func TestAConnectionThatStartsNoSessionIsClosedAndNotedOnce(test *testing.T) {
 	cases := []struct {
 		name    string
 		reaches func(test *testing.T, connection net.Conn)
-		want    []connectionRefusal
+		want    []probeKind
 	}{
-		{name: "sending nothing", reaches: sendingNothing, want: []connectionRefusal{openingTimedOut}},
-		{name: "shaking hands", reaches: shakingHands, want: []connectionRefusal{openingTimedOut}},
-		{name: "opening a channel with no shell", reaches: openingAChannel, want: []connectionRefusal{openingTimedOut}},
-		{name: "asking for a subsystem", reaches: askingForASubsystem, want: []connectionRefusal{subsystemRefused, openingTimedOut}},
-		{name: "leaving the handshake", reaches: leavingTheHandshake, want: []connectionRefusal{handshakeFailed}},
+		{name: "sending nothing", reaches: sendingNothing, want: []probeKind{openingTimedOut}},
+		{name: "shaking hands", reaches: shakingHands, want: []probeKind{openingTimedOut}},
+		{name: "opening a channel with no shell", reaches: openingAChannel, want: []probeKind{openingTimedOut}},
+		{name: "asking for a subsystem", reaches: askingForASubsystem, want: []probeKind{subsystemRefused, openingTimedOut}},
+		{name: "leaving the handshake", reaches: leavingTheHandshake, want: []probeKind{handshakeFailed}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			kept := newKeptProbes()
+			kept := quietProbes(test)
 			settings := fixtureSettings(test)
 			settings.Probes = kept
 			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
@@ -364,8 +376,8 @@ func TestAConnectionThatStartsNoSessionIsClosedAndNotedOnce(test *testing.T) {
 					test.Errorf("a connection %s was held %s, want it closed within %s", testCase.name, held, openingTimeout)
 				}
 			})
-			kinds := []connectionRefusal{}
-			for _, noted := range kept.noted() {
+			kinds := []probeKind{}
+			for _, noted := range notedIn(kept) {
 				kinds = append(kinds, noted.kind)
 			}
 			if !slices.Equal(kinds, testCase.want) {
@@ -719,7 +731,7 @@ func TestAProbesUserNameIsCut(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			kept := newKeptProbes()
+			kept := quietProbes(test)
 			settings := fixtureSettings(test)
 			settings.Probes = kept
 			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
@@ -730,7 +742,7 @@ func TestAProbesUserNameIsCut(test *testing.T) {
 				synctest.Wait()
 			})
 			want := []notedProbe{{kind: tuiUnshown, address: addressOf(portOf(cappedClient, 0)), user: testCase.cut}}
-			if noted := kept.noted(); !slices.Equal(noted, want) {
+			if noted := notedIn(kept); !slices.Equal(noted, want) {
 				test.Errorf("a session with no terminal of the user %q noted %+v; want %+v", testCase.user, noted, want)
 			}
 		})
@@ -869,7 +881,7 @@ func fixtureSettings(test *testing.T) Settings {
 	return Settings{
 		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
 		MaxTimeout: longTimeout, SessionCap: sessionsAtOnce, Recorder: newSessionEvents(), Visitors: testVisitors(test),
-		Probes: newKeptProbes(),
+		Probes: quietProbes(test),
 	}
 }
 

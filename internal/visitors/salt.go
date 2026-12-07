@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -19,18 +20,18 @@ const (
 	saltBytes = 32
 )
 
-// A day's salt in its folder: a file named by the day's UTC date, its owner's alone
-const saltFileMode = 0o600
-
-// What the log says of a salt the folder could not keep, or of the other days' it could not remove, and its key
+// A day's salt in its folder: a file named by the day's UTC date, its owner's alone; and what parts the date from the
+// rest of the name of a salt being written
 const (
-	saltInMemoryLog = "the day's salt cannot be kept in its folder: it lives in memory for the day, so a restart names its readers anew"
-	saltsLeftLog    = "the other days' salts cannot be removed from their folder"
-	saltFolderKey   = "folder"
+	saltFileMode       = 0o600
+	temporarySeparator = "."
 )
 
-// errSaltCut is a salt's file that holds less or more than a salt.
-var errSaltCut = errors.New("holds no whole salt")
+// What the log says of a folder that failed the day's salt, and its key
+const (
+	saltFolderFaultLog = "the salts' folder failed: a day's salt it could not keep lives in memory for the day, so a restart names its readers anew"
+	saltFolderKey      = "folder"
+)
 
 // dailySalt is the key a day's visitors are named under, made at random as the day's first visitor comes. Where a
 // folder is named, the day's is kept in a file of it, so a restart names the rest of the day's visitors alike, and
@@ -43,32 +44,33 @@ type dailySalt struct {
 	key    []byte
 }
 
-// keyOf is the salt of a moment's day, taken where the day has none yet; the day before's is let go then.
+// keyOf is the salt of a moment's day, taken where the day has none yet, the day before's let go then. The day only
+// moves forward: a moment of a day before the salt's, read from the clock just before another request took the new
+// day, takes the salt there is, and nothing of the folder is touched for it.
 func (salt *dailySalt) keyOf(moment time.Time) []byte {
 	day := moment.UTC().Truncate(saltDay)
 	salt.mutex.Lock()
 	defer salt.mutex.Unlock()
-	if !day.Equal(salt.day) {
+	if day.After(salt.day) {
 		salt.day, salt.key = day, salt.taken(day)
 	}
 	return salt.key
 }
 
-// taken is a day's salt: made anew where no folder is named; else the folder's for the day, every other file of the
-// folder removed. A fault of the folder is logged, once a day as a day's salt is taken once, and leaves the salt in
-// memory: the record never stops the site.
+// taken is a day's salt: made anew where no folder is named; else the folder's for the day, every other day's file
+// removed. A fault of the folder is logged in one line, once a day as a day's salt is taken once, and leaves the salt
+// in memory: the record never stops the site.
 func (salt *dailySalt) taken(day time.Time) []byte {
 	if salt.folder == "" {
 		return freshSalt()
 	}
 	name := day.Format(time.DateOnly)
-	key, err := keptSalt(filepath.Join(salt.folder, name))
-	if err != nil {
-		salt.logger.Warn(saltInMemoryLog, saltFolderKey, salt.folder, errorKey, err)
+	key, keepErr := keptSalt(salt.folder, name)
+	if keepErr != nil {
 		key = freshSalt()
 	}
-	if err := removeAllBut(salt.folder, name); err != nil {
-		salt.logger.Warn(saltsLeftLog, saltFolderKey, salt.folder, errorKey, err)
+	if err := errors.Join(keepErr, removeOtherDays(salt.folder, name)); err != nil {
+		salt.logger.Warn(saltFolderFaultLog, saltFolderKey, salt.folder, errorKey, err)
 	}
 	return key
 }
@@ -81,36 +83,45 @@ func freshSalt() []byte {
 	return key
 }
 
-// keptSalt is the salt a file keeps: made there where there is none, read where a process made it first, this one
-// before a restart or another beside it at a deploy.
-func keptSalt(path string) ([]byte, error) {
+// keptSalt is the salt a folder keeps under a day's name: a new one written whole to a file of its own, then linked to
+// the name, so the name only ever holds a whole salt; where a process linked one first, this one before a restart or
+// another beside it at a deploy, that one is read. A link, not a rename: a rename replaces what the name holds, and
+// two sites at a deploy must agree on the first salt written.
+func keptSalt(folder, name string) ([]byte, error) {
 	key := freshSalt()
-	err := writtenOnce(path, key)
-	switch {
-	case errors.Is(err, fs.ErrExist):
-		return wholeSaltIn(path)
-	case err != nil:
+	temporary := filepath.Join(folder, name+temporarySeparator+rand.Text())
+	if err := writtenNew(temporary, key); err != nil {
 		return nil, err
 	}
-	return key, nil
+	path := filepath.Join(folder, name)
+	linkErr := os.Link(temporary, path)
+	removeErr := os.Remove(temporary)
+	switch {
+	case errors.Is(linkErr, fs.ErrExist):
+		key, linkErr = saltIn(path)
+	case linkErr != nil:
+		key, linkErr = nil, fmt.Errorf("keep the salt %q: %w", path, linkErr)
+	}
+	if removeErr != nil {
+		removeErr = fmt.Errorf("remove the salt written %q: %w", temporary, removeErr)
+	}
+	return key, errors.Join(linkErr, removeErr)
 }
 
-// wholeSaltIn is the salt a file holds, a fault where it holds anything but a whole salt.
-func wholeSaltIn(path string) ([]byte, error) {
-	key, err := os.ReadFile(path) //nolint:gosec // the folder the host names, and a name of the date
+// saltIn is the salt a file holds.
+func saltIn(path string) ([]byte, error) {
+	//nolint:gosec // the path is the folder the host names and a date, no reader's text
+	key, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read the salt %q: %w", path, err)
 	}
-	if len(key) != saltBytes {
-		return nil, fmt.Errorf("read the salt %q: %w, %d bytes", path, errSaltCut, len(key))
-	}
 	return key, nil
 }
 
-// writtenOnce writes a salt into a file made for it, a fault where the file is there already; a salt it could not
-// write whole is removed, so the next start makes it anew.
-func writtenOnce(path string, key []byte) error {
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, saltFileMode) //nolint:gosec // as wholeSaltIn
+// writtenNew writes a salt into a file it makes, its owner's alone; a file it could not write whole is removed.
+func writtenNew(path string, key []byte) error {
+	//nolint:gosec // the path is the folder the host names, a date and a random name, no reader's text
+	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, saltFileMode)
 	if err != nil {
 		return fmt.Errorf("make the salt %q: %w", path, err)
 	}
@@ -121,16 +132,18 @@ func writtenOnce(path string, key []byte) error {
 	return nil
 }
 
-// removeAllBut removes every file of a folder but the one of a name.
-func removeAllBut(folder, kept string) error {
+// removeOtherDays removes every file of a folder but a day's salt and the salts being written for that day, so a
+// crash's leftover of the day lives until the next.
+func removeOtherDays(folder, day string) error {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return fmt.Errorf("list the salts in %q: %w", folder, err)
 	}
 	faults := []error{}
 	for _, entry := range entries {
-		if entry.Name() != kept {
-			faults = append(faults, os.Remove(filepath.Join(folder, entry.Name())))
+		name := entry.Name()
+		if name != day && !strings.HasPrefix(name, day+temporarySeparator) {
+			faults = append(faults, os.Remove(filepath.Join(folder, name)))
 		}
 	}
 	return errors.Join(faults...)

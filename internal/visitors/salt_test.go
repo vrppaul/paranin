@@ -53,45 +53,76 @@ func TestWithNoFolderARestartNamesAReaderAnew(test *testing.T) {
 	})
 }
 
-// A day's file that holds no whole salt leaves the salt in memory for the day, so two visitors over it name a reader
-// apart, never under a salt anyone could guess.
-func TestADaysFileOfNoWholeSaltLeavesTheSaltInMemory(test *testing.T) {
+// The mode of a file its owner alone may read and write
+const ownersAlone os.FileMode = 0o600
+
+// The day's file is its owner's alone, so no other user of the host reads the salt.
+func TestTheDaysSaltIsItsOwnersAlone(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		folder := test.TempDir()
-		cut := []byte("a salt cut short")
-		if err := os.WriteFile(filepath.Join(folder, time.Now().UTC().Format(time.DateOnly)), cut, saltFileMode); err != nil {
-			test.Fatalf("write a cut salt: %v", err)
-		}
-		before := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).Of(arrivalOf(placedAddress, browserAgent)).ID
-		after := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).Of(arrivalOf(placedAddress, browserAgent)).ID
-		if before == "" || before == after {
-			test.Errorf("over a cut salt, two visitors name a reader %q and %q; want two names apart", before, after)
+		fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).Of(arrivalOf(placedAddress, browserAgent))
+		kept, err := os.Stat(filepath.Join(folder, time.Now().UTC().Format(time.DateOnly)))
+		if err != nil || kept.Mode().Perm() != ownersAlone {
+			test.Errorf("the day's salt is kept as %v, %v; want a file of mode %v", kept, err, ownersAlone)
 		}
 	})
+}
+
+// A moment of the day before the salt's, as a request read the clock just before midnight and was named just after,
+// is named under the salt of the day it has, and the folder keeps that day's salt.
+func TestAMomentBeforeTheSaltsDayKeepsTheDaysSalt(test *testing.T) {
+	folder := test.TempDir()
+	visitors := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler))
+	midnight := time.Date(2026, time.December, 7, 0, 0, 0, 0, time.UTC)
+	const raceLead = time.Millisecond
+	reader := arrivalOf(placedAddress, browserAgent)
+	afterMidnight := visitors.nameOf(reader, midnight.Add(raceLead))
+	beforeMidnight := visitors.nameOf(reader, midnight.Add(-raceLead))
+	restarted := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).nameOf(reader, midnight.Add(raceLead))
+	if beforeMidnight != afterMidnight || restarted != afterMidnight {
+		test.Errorf("a reader is named %q after midnight, %q by a moment before it, and %q after a restart; want all three alike", afterMidnight, beforeMidnight, restarted)
+	}
 }
 
 // The mode of a folder its owner may read and enter, and write nothing in
 const readOnlyFolder = 0o500
 
-// A folder the salt cannot be kept in leaves it in memory for the day: the reader is named, alike through the day and
-// anew the next, and the fault is logged once a day, however many readers come.
-func TestAReadOnlyFolderLeavesTheSaltInMemory(test *testing.T) {
-	synctest.Test(test, func(test *testing.T) {
-		folder := test.TempDir()
-		if err := os.Chmod(folder, readOnlyFolder); err != nil {
-			test.Fatalf("make the salt's folder read-only: %v", err)
-		}
-		logged := &atomic.Int64{}
-		visitors := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(countingHandler{count: logged}))
-		logged.Store(0)
-		first := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
-		second := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
-		loggedThatDay := logged.Load()
-		time.Sleep(saltDay)
-		next := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
-		if first == "" || first != second || next == first || loggedThatDay != 1 || logged.Load() != 2 {
-			test.Errorf("over a folder it cannot write, a reader is named %q, %q, then %q the next day, logging %d lines that day and %d in all; want the first two alike, the third apart, a line a day",
-				first, second, next, loggedThatDay, logged.Load())
-		}
-	})
+// A folder the salt cannot be kept in, one it cannot write or one missing, leaves the salt in memory for the day: the
+// reader is named alike through the day and anew the next, and the fault is logged once a day, however many readers
+// come.
+func TestAFailingFolderLeavesTheSaltInMemory(test *testing.T) {
+	cases := []struct {
+		name     string
+		folderOf func(test *testing.T) string
+	}{
+		{name: "a folder it cannot write", folderOf: readOnly},
+		{name: "a folder missing", folderOf: func(test *testing.T) string { return filepath.Join(test.TempDir(), "missing") }},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				logged := &atomic.Int64{}
+				visitors := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: testCase.folderOf(test)}, slog.New(countingHandler{count: logged}))
+				logged.Store(0)
+				first := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
+				second := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
+				loggedThatDay := logged.Load()
+				time.Sleep(saltDay)
+				next := visitors.Of(arrivalOf(placedAddress, browserAgent)).ID
+				if first == "" || first != second || next == first || loggedThatDay != 1 || logged.Load() != 2 {
+					test.Errorf("over %s, a reader is named %q, %q, then %q the next day, logging %d lines that day and %d in all; want the first two alike, the third apart, a line a day",
+						testCase.name, first, second, next, loggedThatDay, logged.Load())
+				}
+			})
+		})
+	}
+}
+
+// readOnly is a folder its owner may read and write nothing in.
+func readOnly(test *testing.T) string {
+	folder := test.TempDir()
+	if err := os.Chmod(folder, readOnlyFolder); err != nil {
+		test.Fatalf("make the salt's folder read-only: %v", err)
+	}
+	return folder
 }

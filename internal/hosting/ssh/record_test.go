@@ -95,7 +95,8 @@ func namesOf(kept []events.Event) []string {
 	return names
 }
 
-// A session is recorded as it opens on its first page, each page it shows, and as it closes, with how many it showed.
+// A session is recorded as it opens on its first page, each page it shows, and as it closes, with how many it showed,
+// every event named by the session.
 func TestASessionIsRecordedOpeningShowingAndClosing(test *testing.T) {
 	kept := eventsOfASession(test)
 	want := []string{
@@ -106,6 +107,10 @@ func TestASessionIsRecordedOpeningShowingAndClosing(test *testing.T) {
 	}
 	if closed, _ := kept[len(kept)-1].Detail.(events.SessionClose); closed.Pages != 2 {
 		test.Errorf("the session's close is %+v; want two pages shown", closed)
+	}
+	sessions := []string{kept[0].Session, kept[1].Session, kept[2].Session, kept[3].Session}
+	if sessions[0] == "" || len(slices.Compact(slices.Clone(sessions))) != 1 {
+		test.Errorf("the session's events are named by the sessions %q; want one name, four times", sessions)
 	}
 }
 

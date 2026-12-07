@@ -148,7 +148,7 @@ func eventOf(format events.Format, page, language string, detail events.Detail) 
 	return events.Event{
 		Face: events.FaceWeb, Format: format, Page: page, Language: language, Detail: detail,
 		Visitor:  events.Visitor{ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked}},
-		Referrer: events.Referrer{Host: "", Page: ""}, Campaign: events.Campaign{Source: "", Medium: "", Name: ""},
+		Referrer: events.Referrer{Host: "", Page: ""}, Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: "",
 	}
 }
 

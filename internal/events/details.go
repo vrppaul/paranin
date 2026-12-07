@@ -111,6 +111,38 @@ const (
 	ThemeDark  Theme = "dark"
 )
 
+// visitEnd is a visit closed: the pages it entered and left by, how many steps it took, the seconds from its first act
+// to its last, whether a letter was sent in it, whether the site's stop cut it, and whether a person read it. Only the
+// recorder writes one, so its type is the package's own.
+type visitEnd struct {
+	Entry      string  `json:"entry"`
+	Exit       string  `json:"exit"`
+	Pages      int     `json:"pages"`
+	Seconds    int64   `json:"seconds"`
+	LetterSent bool    `json:"letter_sent"`
+	Cut        bool    `json:"cut"`
+	Verdict    verdict `json:"verdict"`
+	Reason     reason  `json:"reason"`
+}
+
+// verdict is whether a person read a visit, a bot, or the site cannot tell.
+type verdict string
+
+const (
+	verdictHuman   verdict = "human"
+	verdictBot     verdict = "bot"
+	verdictUnknown verdict = "unknown"
+)
+
+// reason is what a verdict rests on: the agent read with, the pace of the steps, or how many they were.
+type reason string
+
+const (
+	reasonAgent reason = "agent"
+	reasonPace  reason = "pace"
+	reasonSteps reason = "steps"
+)
+
 // The names of the events and the numbers of their schemas
 const (
 	firstSchema        = 1
@@ -124,6 +156,7 @@ const (
 	formStepName       = "form.step"
 	copyName           = "copy"
 	themeSetName       = "theme.set"
+	visitEndName       = "visit.end"
 	pageViewSchema     = firstSchema
 	requestSchema      = firstSchema
 	letterSentSchema   = firstSchema
@@ -134,6 +167,7 @@ const (
 	formStepSchema     = firstSchema
 	copySchema         = firstSchema
 	themeSetSchema     = firstSchema
+	visitEndSchema     = firstSchema
 )
 
 func (PageView) named() name     { return name{event: pageViewName, schema: pageViewSchema} }
@@ -146,6 +180,7 @@ func (SearchRun) named() name    { return name{event: searchRunName, schema: sea
 func (FormStep) named() name     { return name{event: formStepName, schema: formStepSchema} }
 func (Copy) named() name         { return name{event: copyName, schema: copySchema} }
 func (ThemeSet) named() name     { return name{event: themeSetName, schema: themeSetSchema} }
+func (visitEnd) named() name     { return name{event: visitEndName, schema: visitEndSchema} }
 
 // Found is how much a search found, as a few bands, so the count never hints at what was searched for.
 type Found string

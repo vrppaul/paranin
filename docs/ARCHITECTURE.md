@@ -1548,7 +1548,23 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   writer of its own hands the sink each batch, a count of what was
   written and what dropped is logged each minute even while the sink is
   stuck, and a stop waits for the sink 5 seconds at most
-  (`events.StopGrace`). No address is kept: the one place an address
+  (`events.StopGrace`). The record knows visits, as gap-based
+  sessionization does: the recorder's one goroutine, as it takes each
+  event, stamps it with its reader's visit, so an event and its stamp
+  never part and no second stream says a step twice. A visit is a
+  reader's on one face, kept by the day's name on the web and by the
+  session over SSH, where a reader not counted still has one; it opens
+  at a page read or a file fetched, never one fetched ahead, and closes
+  after 30 minutes with no act, at the end of the UTC day it opened in,
+  at its session's close, or, cut, at the site's stop. Its close writes
+  one event more, `visit.end`: its first event's envelope with no
+  reader's name, its entry and exit pages, its steps, its seconds,
+  whether a letter was sent, and a verdict, a person, a bot or unknown,
+  worked out from its own events alone (its agent, and on the web the
+  pace and number of its steps), so it can be worked out again from the
+  stored events. The visits open and the steps each keeps the moments
+  of are capped, a visit past the steps' cap a bot. No address is
+  kept: the one place an address
   enters (`internal/visitors`) names the reader for the day by a keyed
   hash of their client's block and agent under a salt made each day in
   memory and never written, places them by DB-IP Lite's city and

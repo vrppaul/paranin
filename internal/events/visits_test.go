@@ -1,0 +1,362 @@
+package events
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"strconv"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+)
+
+// The statuses a test's requests are answered with: a file sent, one the reader's cache holds already, and the page
+// of no page
+const (
+	statusSent        = 200
+	statusNotModified = 304
+	statusMissing     = 404
+)
+
+// How long a test waits for what the recorder takes to be written: its batch's second
+const batchWritten = batchInterval
+
+// reader is who a test's events are of: on a face, by the day's name or a session, reading with an agent.
+type reader struct {
+	face    Face
+	visitor string
+	session string
+	agent   AgentKind
+}
+
+// browserReader is a reader of the web, by a day's name, in a browser.
+func browserReader(visitor string) reader {
+	return reader{face: FaceWeb, visitor: visitor, session: "", agent: AgentBrowser}
+}
+
+// terminalReader is a reader over SSH, in a session, unnamed where they asked not to be counted.
+func terminalReader(visitor, session string) reader {
+	return reader{face: FaceSSH, visitor: visitor, session: session, agent: AgentTerminal}
+}
+
+// act is an event of the reader's, on a page, of a detail.
+func (reading reader) act(page string, detail Detail) Event {
+	return Event{
+		Face: reading.face, Format: FormatHTML, Page: page, Language: "", Session: reading.session,
+		Visitor: Visitor{
+			ID: reading.visitor, Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: ""},
+			Agent: Agent{Kind: reading.agent, Name: "", Verification: Unchecked},
+		},
+		Referrer: Referrer{Host: "example.org", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
+	}
+}
+
+// writtenEnd is the detail of a visit's end, as a collector reads it.
+type writtenEnd struct {
+	Entry      string `json:"entry"`
+	Exit       string `json:"exit"`
+	Pages      int    `json:"pages"`
+	Seconds    int64  `json:"seconds"`
+	LetterSent bool   `json:"letter_sent"`
+	Cut        bool   `json:"cut"`
+	Verdict    string `json:"verdict"`
+	Reason     string `json:"reason"`
+}
+
+// endOf is the detail of a line that ends a visit, the test failing where the line is no visit's end.
+func endOf(test *testing.T, written writtenLine) writtenEnd {
+	test.Helper()
+	var ended writtenEnd
+	if written.Event != visitEndName {
+		test.Fatalf("the line %+v is no visit's end", written)
+	}
+	if err := json.Unmarshal(written.Detail, &ended); err != nil {
+		test.Fatalf("the end of a visit reads as no JSON: %v", err)
+	}
+	return ended
+}
+
+// runningRecorder is a recorder running until its test stops it, writing its lines into a buffer.
+type runningRecorder struct {
+	recorder *Recorder
+	written  *bytes.Buffer
+	stop     context.CancelFunc
+	returned chan struct{}
+}
+
+// startedRecorder is a recorder running, logging to a logger.
+func startedRecorder(test *testing.T, logger *slog.Logger) runningRecorder {
+	written := &bytes.Buffer{}
+	ctx, stop := context.WithCancel(test.Context())
+	running := runningRecorder{
+		recorder: NewRecorder(NewLines(written), logger), written: written, stop: stop, returned: make(chan struct{}),
+	}
+	go runUntilStopped(ctx, running.recorder, running.returned)
+	return running
+}
+
+// lines are the lines written a batch's second after what was recorded so far.
+func (running runningRecorder) lines(test *testing.T) []writtenLine {
+	test.Helper()
+	time.Sleep(batchWritten)
+	synctest.Wait()
+	return linesOf(test, running.written)
+}
+
+// stopped are the lines written once the recorder is stopped and has returned.
+func (running runningRecorder) stopped(test *testing.T) []writtenLine {
+	test.Helper()
+	running.stop()
+	<-running.returned
+	return linesOf(test, running.written)
+}
+
+// A page opens a visit, and every later event of its reader carries the visit's id; an event before it carries none.
+func TestAVisitOpensOnAPageAndStampsItsReadersLaterEvents(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		defer running.stop()
+		reading := browserReader("a1b2")
+		running.recorder.Record(reading.act("", Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false}))
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
+		running.recorder.Record(reading.act("", Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false}))
+		running.recorder.Record(reading.act("/blog", PageView{Prefetch: false}))
+		lines := running.lines(test)
+		if len(lines) != 4 {
+			test.Fatalf("four events wrote %d lines; want 4", len(lines))
+		}
+		opened := lines[1].Visit
+		if lines[0].Visit != "" || opened == "" || lines[2].Visit != opened || lines[3].Visit != opened {
+			test.Errorf("the events carry the visits %q, %q, %q and %q; want none, then one visit three times",
+				lines[0].Visit, lines[1].Visit, lines[2].Visit, lines[3].Visit)
+		}
+	})
+}
+
+// Of a reader's acts, a page read or a file fetched opens a visit, and a session's opening over SSH; a page fetched
+// ahead, a file the reader's cache holds, a move, the page of no page, a head or a letter open none.
+func TestWhichActsOpenAVisit(test *testing.T) {
+	cases := []struct {
+		name   string
+		event  Event
+		opened bool
+	}{
+		{name: "a page read", event: browserReader("a1b2").act("/", PageView{Prefetch: false}), opened: true},
+		{name: "a page fetched ahead", event: browserReader("a1b2").act("/", PageView{Prefetch: true}), opened: false},
+		{name: "a file fetched", event: browserReader("a1b2").act("/cv.pdf", Request{Status: statusSent, Answer: AnswerFile, Prefetch: false}), opened: true},
+		{name: "a file fetched ahead", event: browserReader("a1b2").act("/cv.pdf", Request{Status: statusSent, Answer: AnswerFile, Prefetch: true}), opened: false},
+		{name: "a file the cache holds", event: browserReader("a1b2").act("/feed.xml", Request{Status: statusNotModified, Answer: AnswerFile, Prefetch: false}), opened: false},
+		{name: "a head", event: browserReader("a1b2").act("/", Request{Status: statusSent, Answer: AnswerHead, Prefetch: false}), opened: false},
+		{name: "the page of no page", event: browserReader("a1b2").act("", Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false}), opened: false},
+		{name: "a letter", event: browserReader("a1b2").act("/contact", LetterSent{}), opened: false},
+		{name: "a session's opening", event: terminalReader("c3d4", "s1").act("/", SessionOpen{Columns: 80, Rows: 24}), opened: true},
+		{name: "a command", event: terminalReader("c3d4", "s1").act("/", CommandRun{Command: CommandHelp}), opened: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				defer running.stop()
+				running.recorder.Record(testCase.event)
+				lines := running.lines(test)
+				if len(lines) != 1 || (lines[0].Visit != "") != testCase.opened {
+					test.Errorf("the act wrote %+v; want one line, opening a visit: %t", lines, testCase.opened)
+				}
+			})
+		})
+	}
+}
+
+// A reader who asked not to be counted has no visit on the web, which names them by nothing, and one over SSH, whose
+// session names it.
+func TestAReaderNotCountedHasAVisitOverSSHAlone(test *testing.T) {
+	cases := []struct {
+		name   string
+		event  Event
+		opened bool
+	}{
+		{name: "on the web", event: browserReader("").act("/", PageView{Prefetch: false}), opened: false},
+		{name: "over SSH", event: terminalReader("", "s1").act("/", PageView{Prefetch: false}), opened: true},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				defer running.stop()
+				running.recorder.Record(testCase.event)
+				lines := running.lines(test)
+				if len(lines) != 1 || (lines[0].Visit != "") != testCase.opened {
+					test.Errorf("a page read by a reader not counted wrote %+v; want one line, in a visit: %t", lines, testCase.opened)
+				}
+			})
+		})
+	}
+}
+
+// Half an hour with no act of its reader closes a visit, its end written at the half hour's end, with the first
+// event's envelope and no reader's name; the reader's next page opens another.
+func TestAGapOfHalfAnHourClosesAVisit(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		defer running.stop()
+		reading := browserReader("a1b2")
+		// between two ticks of the recorder, so the end is written at the gap's end and not at the tick's
+		const readFor = visitGap - time.Minute + batchInterval/2
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
+		time.Sleep(readFor)
+		lastAct := time.Now().UTC()
+		running.recorder.Record(reading.act("/blog", PageView{Prefetch: false}))
+		time.Sleep(visitGap)
+		if written := running.lines(test); len(written) != 3 {
+			test.Fatalf("two pages and a gap wrote %d lines; want 3, the visit's end among them", len(written))
+		}
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
+		lines := running.lines(test)
+		ended, closing := endOf(test, lines[2]), lines[2]
+		want := writtenEnd{
+			Entry: "/", Exit: "/blog", Pages: 2, Seconds: int64(readFor / time.Second), LetterSent: false, Cut: false,
+			Verdict: string(verdictHuman), Reason: string(reasonAgent),
+		}
+		if ended != want || closing.Visit != lines[0].Visit || !closing.Time.Equal(lastAct.Add(visitGap)) {
+			test.Errorf("the visit ends %+v at %v, of the visit %q; want %+v at %v, of %q",
+				ended, closing.Time, closing.Visit, want, lastAct.Add(visitGap), lines[0].Visit)
+		}
+		if closing.Visitor != "" || closing.Page != "" || closing.Country != "CZ" || closing.Face != FaceWeb {
+			test.Errorf("the visit's end is %+v; want the web's, from CZ, of no reader's name and no page", closing)
+		}
+		if lines[3].Visit == "" || lines[3].Visit == lines[0].Visit {
+			test.Errorf("the page after the gap is in the visit %q; want one other than %q", lines[3].Visit, lines[0].Visit)
+		}
+	})
+}
+
+// The end of the UTC day a visit opened in closes it, as the web names its reader anew then.
+func TestTheEndOfItsDayClosesAVisit(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		const beforeMidnight = 10 * time.Minute
+		midnight := time.Now().UTC().Truncate(visitDay).Add(visitDay)
+		time.Sleep(time.Until(midnight) - beforeMidnight)
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		defer running.stop()
+		running.recorder.Record(browserReader("a1b2").act("/", PageView{Prefetch: false}))
+		time.Sleep(beforeMidnight)
+		lines := running.lines(test)
+		if len(lines) != 2 || lines[1].Event != visitEndName || !lines[1].Time.Equal(midnight) {
+			test.Errorf("a page read ten minutes before midnight wrote %+v; want it, and its visit's end at %v", lines, midnight)
+		}
+	})
+}
+
+// A session's close over SSH closes its visit at once, every act of the session in it.
+func TestASessionsCloseClosesItsVisitAtOnce(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		defer running.stop()
+		reading := terminalReader("c3d4", "s1")
+		running.recorder.Record(reading.act("/", SessionOpen{Columns: 80, Rows: 24}))
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false}))
+		running.recorder.Record(reading.act("/", CommandRun{Command: CommandHelp}))
+		running.recorder.Record(reading.act("/", SessionClose{LastedSeconds: 0, Pages: 1}))
+		lines := running.lines(test)
+		if len(lines) != 5 {
+			test.Fatalf("a session of four events wrote %d lines; want 5", len(lines))
+		}
+		opened := lines[0].Visit
+		visits := []string{lines[0].Visit, lines[1].Visit, lines[2].Visit, lines[3].Visit, lines[4].Visit}
+		if opened == "" || visits[1] != opened || visits[2] != opened || visits[3] != opened || visits[4] != opened {
+			test.Errorf("the session's lines carry the visits %q; want one visit, five times", visits)
+		}
+		if ended := endOf(test, lines[4]); ended.Cut || ended.Pages != 1 {
+			test.Errorf("the session's visit ends %+v; want of one page, whole", ended)
+		}
+	})
+}
+
+// A stop closes every visit open, each written as cut.
+func TestAStopWritesEveryOpenVisitAsCut(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		running.recorder.Record(browserReader("a1b2").act("/", PageView{Prefetch: false}))
+		running.recorder.Record(terminalReader("c3d4", "s1").act("/", PageView{Prefetch: false}))
+		lines := running.stopped(test)
+		if len(lines) != 4 {
+			test.Fatalf("two readers' pages and a stop wrote %d lines; want 4", len(lines))
+		}
+		cutOf := map[string]bool{lines[2].Visit: endOf(test, lines[2]).Cut, lines[3].Visit: endOf(test, lines[3]).Cut}
+		if len(cutOf) != 2 || !cutOf[lines[0].Visit] || !cutOf[lines[1].Visit] {
+			test.Errorf("the stop ended the visits %v, by whether each was cut; want %q and %q, both cut", cutOf, lines[0].Visit, lines[1].Visit)
+		}
+	})
+}
+
+// A visit's verdict rests on its agent, and on the web on how fast and how many its steps came: a person reads no
+// page in under a second, nor more pages than the cap.
+func TestAVisitsVerdict(test *testing.T) {
+	const (
+		personsPace = 20 * time.Second
+		botsPace    = 100 * time.Millisecond
+		someSteps   = 3
+		manySteps   = 37
+	)
+	cases := []struct {
+		name    string
+		reading reader
+		steps   int
+		between time.Duration
+		want    writtenEnd
+	}{
+		{name: "a browser at a person's pace", reading: browserReader("a1b2"), steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a terminal on the web", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentTerminal}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a search crawler", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentSearchCrawler}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an AI assistant", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentAssistant}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "a library", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentLibrary}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an unknown agent", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentUnknown}, steps: someSteps, between: personsPace, want: writtenEnd{Pages: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
+		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), steps: manySteps, between: botsPace, want: writtenEnd{Pages: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Pages: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
+		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), steps: manySteps, between: botsPace, want: writtenEnd{Pages: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				for range testCase.steps {
+					running.recorder.Record(testCase.reading.act("/", PageView{Prefetch: false}))
+					time.Sleep(testCase.between)
+				}
+				lines := running.stopped(test)
+				ended := endOf(test, lines[len(lines)-1])
+				got := writtenEnd{Pages: ended.Pages, Verdict: ended.Verdict, Reason: ended.Reason}
+				if got != testCase.want {
+					test.Errorf("the visit is judged %+v; want %+v", got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// Past the cap on visits open, a new reader opens none, their events written with no visit, and the heartbeat counts
+// them.
+func TestPastTheCapOnVisitsOpenAReaderOpensNone(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		log := &countingLog{mutex: sync.Mutex{}, records: nil}
+		running := startedRecorder(test, slog.New(log))
+		defer running.stop()
+		for visitor := range mostOpenVisits {
+			running.recorder.Record(browserReader(strconv.Itoa(visitor)).act("/", PageView{Prefetch: false}))
+		}
+		synctest.Wait()
+		running.recorder.Record(browserReader("crowded").act("/", PageView{Prefetch: false}))
+		time.Sleep(heartbeatInterval)
+		synctest.Wait()
+		lines := linesOf(test, running.written)
+		if crowded := lines[len(lines)-1]; crowded.Visitor != "crowded" || crowded.Visit != "" {
+			test.Errorf("the reader past the cap wrote %+v last; want their page, in no visit", crowded)
+		}
+		want := heartbeatCounts{emitted: mostOpenVisits + 1, dropped: 0, crowdedOut: 1}
+		if counted := log.counts(); len(counted) != 1 || counted[0] != want {
+			test.Errorf("the heartbeats count %+v; want one of %+v", counted, want)
+		}
+	})
+}

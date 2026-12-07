@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The record of readers knows visits: every event of a reader's visit carries its id, an event over SSH its session's too, and a `visit.end` event says where the visit entered and left, its steps, its length and whether a person, a bot or nobody known read it.
 - The first post, «Agents that pay», published in English and Russian, with its series; the site speaks Russian too: its words, `content/i18n/ru.yaml`, and the privacy page in Russian.
 - The site has a network of its own, which the host lets start no connection; the keep leaves it and finds names by two public resolvers, as under gVisor Docker's own resolver answers nothing, so its letters reach Telegram.
 - The site sends `Strict-Transport-Security` for a year on its answers that came in by https, so for that year a browser tries it by https alone.

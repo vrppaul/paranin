@@ -53,6 +53,8 @@ type line struct {
 	Face           Face         `json:"face"`
 	Format         Format       `json:"format,omitempty"`
 	Visitor        string       `json:"visitor,omitempty"`
+	Visit          string       `json:"visit,omitempty"`
+	Session        string       `json:"session,omitempty"`
 	Page           string       `json:"page,omitempty"`
 	Language       string       `json:"lang,omitempty"`
 	AgentKind      AgentKind    `json:"agent_kind,omitempty"`
@@ -75,7 +77,8 @@ func lineOf(event Event) line {
 	named, visitor := event.Detail.named(), event.Visitor
 	return line{
 		Kind: eventKind, Time: event.at.UTC(), Event: named.event, Schema: named.schema, ID: event.id,
-		Face: event.Face, Format: event.Format, Visitor: visitor.ID, Page: bounded(event.Page), Language: bounded(event.Language),
+		Face: event.Face, Format: event.Format, Visitor: visitor.ID, Visit: event.visit, Session: event.Session,
+		Page: bounded(event.Page), Language: bounded(event.Language),
 		AgentKind: visitor.Agent.Kind, AgentName: bounded(visitor.Agent.Name), AgentVerified: visitor.Agent.Verification,
 		ReferrerHost: bounded(event.Referrer.Host), ReferrerPage: bounded(event.Referrer.Page),
 		CampaignSource: bounded(event.Campaign.Source), CampaignMedium: bounded(event.Campaign.Medium),

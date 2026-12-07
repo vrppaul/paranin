@@ -1,0 +1,324 @@
+package events
+
+import (
+	"crypto/rand"
+	"time"
+)
+
+// How long a visit waits for its reader's next act before it closes: half an hour, the common convention, as Google
+// Analytics keeps it
+const visitGap = 30 * time.Minute
+
+// A day from midnight UTC, at whose end a visit closes: the web names its readers anew then
+const visitDay = 24 * time.Hour
+
+// The most visits open at once, past which a new reader opens none: a visit holds its first event and at most
+// mostStepsKept moments, some 3 KB, so about 12 MB at most, where a half hour brings the site a dozen readers
+const mostOpenVisits = 4096
+
+// The most steps a visit keeps the moments of, past which it counts them alone and is a bot: more than a person reads
+// of the site in one visit, the résumé's every tab and every post many times over; 100 moments are 2.4 KB
+const mostStepsKept = 100
+
+// A run of steps no person reads at: five pages within four seconds, under a second a page, where the bots that name
+// themselves browsers read ten a second
+const (
+	paceRun  = 5
+	paceSpan = 4 * time.Second
+)
+
+// The statuses of a file sent, whole or in part, as against one the reader's cache holds already
+const (
+	firstSent = 200
+	lastSent  = 299
+)
+
+// The most events a batch grows by as Run takes one: the event, and the end of the visit it closes
+const mostEventsATake = 2
+
+// visitKey is whose a visit is: on the web the reader's name for the day, over SSH the session, each on its face, so
+// no visit spans two faces.
+type visitKey struct {
+	face Face
+	name string
+}
+
+// visit is one reader's run of acts on one face, from the act that opened it to its last.
+type visit struct {
+	id string
+	// opening is the event that opened it, whose envelope its end carries
+	opening  Event
+	entry    string
+	exit     string
+	firstAct time.Time
+	lastAct  time.Time
+	// dayEnd is the end of the UTC day it opened in, and closes when it closes with no act more: a gap after its last
+	// act, or its day's end
+	dayEnd     time.Time
+	closes     time.Time
+	steps      []time.Time
+	pages      int
+	letterSent bool
+}
+
+// visits are the visits open, held by the recorder's Run alone, which takes every event through them: no lock, and no
+// event reaches them but one the recorder took.
+type visits struct {
+	open map[visitKey]*visit
+	// crowdedOut counts, since the heartbeat last said it, the acts that would have opened a visit while
+	// mostOpenVisits were open
+	crowdedOut int64
+}
+
+// newVisits are no visits open.
+func newVisits() visits {
+	return visits{open: make(map[visitKey]*visit), crowdedOut: 0}
+}
+
+// act is what an event does to its reader's visit.
+type act int
+
+const (
+	// actOther extends a visit open, and opens none
+	actOther act = iota
+	// actStep is a page read or a file fetched, a step of the visit, which opens one where none is open
+	actStep
+	// actOpening is a session's opening over SSH, written just before its first page, which opens a visit too
+	actOpening
+	// actLetter is a letter sent in the visit
+	actLetter
+	// actLeaving is a session's close, which closes its visit at once
+	actLeaving
+)
+
+// actOf is what an event of a detail does to its reader's visit.
+func actOf(detail Detail) act {
+	switch typed := detail.(type) {
+	case PageView:
+		return stepIf(!typed.Prefetch)
+	case Request:
+		return stepIf(typed.Answer == AnswerFile && typed.Status >= firstSent && typed.Status <= lastSent && !typed.Prefetch)
+	case LetterSent:
+		return actLetter
+	case SessionOpen:
+		return actOpening
+	case SessionClose:
+		return actLeaving
+	case CommandRun, SearchRun, FormStep, Copy, ThemeSet, visitEnd:
+		return actOther
+	}
+	return actOther
+}
+
+// stepIf is a step where the reader saw what the event names, and any other act where not.
+func stepIf(seen bool) act {
+	if seen {
+		return actStep
+	}
+	return actOther
+}
+
+// opens is whether the act opens a visit where its reader has none open.
+func (acted act) opens() bool {
+	return acted == actStep || acted == actOpening
+}
+
+// keyOf is whose visit an event belongs to, and none where it names no reader: a reader of the web who asked not to
+// be counted has no name, while a session over SSH is one visit whoever reads it.
+func keyOf(event Event) (visitKey, bool) {
+	var name string
+	switch event.Face {
+	case FaceWeb:
+		name = event.Visitor.ID
+	case FaceSSH:
+		name = event.Session
+	}
+	return visitKey{face: event.Face, name: name}, name != ""
+}
+
+// take adds an event to a batch, stamped with its reader's visit: the visit a gap or its day's end has closed by the
+// event's moment ended first, a visit opened where the event opens one, and the visit a session's close ends ended
+// after it.
+func (open *visits) take(event Event, batch []Event) []Event {
+	key, keyed := keyOf(event)
+	if !keyed {
+		return append(batch, event)
+	}
+	acted := actOf(event.Detail)
+	current, isOpen := open.open[key]
+	if isOpen && current.expired(event.at) {
+		batch = append(batch, open.closed(key, current.closes, false))
+		isOpen = false
+	}
+	if !isOpen && acted.opens() {
+		current, isOpen = open.opened(key, event)
+	}
+	if !isOpen {
+		return append(batch, event)
+	}
+	event.visit = current.id
+	current.took(event, acted)
+	batch = append(batch, event)
+	if acted == actLeaving {
+		batch = append(batch, open.closed(key, event.at, false))
+	}
+	return batch
+}
+
+// opened is the visit an event opens for its reader, and none, counted, where mostOpenVisits are open.
+func (open *visits) opened(key visitKey, event Event) (*visit, bool) {
+	if len(open.open) >= mostOpenVisits {
+		open.crowdedOut++
+		return nil, false
+	}
+	opening := &visit{
+		id: rand.Text(), opening: event, entry: "", exit: "", firstAct: event.at, lastAct: event.at,
+		dayEnd: event.at.UTC().Truncate(visitDay).Add(visitDay), closes: time.Time{}, steps: nil, pages: 0, letterSent: false,
+	}
+	open.open[key] = opening
+	return opening, true
+}
+
+// closeExpired adds to a batch the end of each visit a gap or its day's end has closed by a moment, while the batch
+// has room: a visit closed later waits for the next look. A look reads every visit open, at most mostOpenVisits a
+// second, where a queue ordered by closing would be reordered at every act.
+func (open *visits) closeExpired(moment time.Time, batch []Event) []Event {
+	for key, current := range open.open {
+		if len(batch) >= largestBatch {
+			break
+		}
+		if current.expired(moment) {
+			batch = append(batch, open.closed(key, current.closes, false))
+		}
+	}
+	return batch
+}
+
+// closeAll adds to a batch the end of every visit open, each cut at a moment, as the site stops.
+func (open *visits) closeAll(moment time.Time, batch []Event) []Event {
+	for key := range open.open {
+		batch = append(batch, open.closed(key, moment, true))
+	}
+	return batch
+}
+
+// closed is the end of a reader's visit at a moment, which is open no more.
+func (open *visits) closed(key visitKey, moment time.Time, cut bool) Event {
+	ending := open.open[key]
+	delete(open.open, key)
+	return ending.ended(moment, cut)
+}
+
+// took counts an act of the visit's: when it came, so when the visit closes with no act more, and what it was.
+func (current *visit) took(event Event, acted act) {
+	current.lastAct = event.at
+	current.closes = current.dayEnd
+	if gapEnd := event.at.Add(visitGap); gapEnd.Before(current.dayEnd) {
+		current.closes = gapEnd
+	}
+	switch acted {
+	case actStep:
+		current.stepped(event)
+	case actLetter:
+		current.letterSent = true
+	case actOther, actOpening, actLeaving:
+	}
+}
+
+// stepped counts a step: the page it entered by where it is the first, the page it is on now, and its moment, where
+// the visit keeps room for one. Its pages are cut as a line cuts the envelope's, since the line writes a detail as is.
+func (current *visit) stepped(event Event) {
+	page := bounded(event.Page)
+	if current.pages == 0 {
+		current.entry = page
+	}
+	current.exit = page
+	current.pages++
+	if len(current.steps) < mostStepsKept {
+		current.steps = append(current.steps, event.at)
+	}
+}
+
+// expired is whether the visit has closed by a moment.
+func (current *visit) expired(moment time.Time) bool {
+	return !moment.Before(current.closes)
+}
+
+// ended is the event that ends the visit at a moment: of its opening event's envelope, with no reader's name and no
+// page, and what the visit came to.
+func (current *visit) ended(moment time.Time, cut bool) Event {
+	opening := current.opening
+	judgement := judged(opening.Face, opening.Visitor.Agent.Kind, current.steps, current.pages)
+	return Event{
+		Face: opening.Face, Format: opening.Format, Page: "", Language: opening.Language, Referrer: opening.Referrer,
+		Campaign: opening.Campaign, Session: "",
+		Visitor: Visitor{ID: "", Place: opening.Visitor.Place, Network: opening.Visitor.Network, Agent: opening.Visitor.Agent},
+		Detail: visitEnd{
+			Entry: current.entry, Exit: current.exit, Pages: current.pages,
+			Seconds: int64(current.lastAct.Sub(current.firstAct) / time.Second), LetterSent: current.letterSent, Cut: cut,
+			Verdict: judgement.verdict, Reason: judgement.reason,
+		},
+		at: moment, visit: current.id, id: "",
+	}
+}
+
+// judgement is what a visit is judged, and why.
+type judgement struct {
+	verdict verdict
+	reason  reason
+}
+
+// judged is what a visit is judged by its own facts alone, so it can be judged again from its stored events: its face,
+// its agent's kind, the moments of its steps and how many they were. An agent that is no person reading makes it a
+// bot; on the web, where a step is a request, so do more steps than a person reads, or a pace no person reads at;
+// otherwise its agent says whether a person read it.
+func judged(face Face, kind AgentKind, steps []time.Time, pages int) judgement {
+	byAgent := agentVerdict(kind)
+	switch {
+	case byAgent == verdictBot || !pacedByRequests(face):
+		return judgement{verdict: byAgent, reason: reasonAgent}
+	case pages > mostStepsKept:
+		return judgement{verdict: verdictBot, reason: reasonSteps}
+	case fasterThanReading(steps):
+		return judgement{verdict: verdictBot, reason: reasonPace}
+	default:
+		return judgement{verdict: byAgent, reason: reasonAgent}
+	}
+}
+
+// agentVerdict is what an agent's kind says of who reads with it: a person in a browser or a terminal, a bot in any
+// agent no person reads with, and nothing of an unknown one.
+func agentVerdict(kind AgentKind) verdict {
+	switch kind {
+	case AgentBrowser, AgentTerminal:
+		return verdictHuman
+	case AgentFeed, AgentSearchCrawler, AgentTrainingCrawler, AgentAssistant, AgentPreview, AgentMonitor, AgentLibrary,
+		AgentAutomation:
+		return verdictBot
+	case AgentUnknown:
+		return verdictUnknown
+	}
+	return verdictUnknown
+}
+
+// pacedByRequests is whether a face's steps come as its reader asks for pages, so their pace and number tell a person
+// from a bot: not over SSH, where a step is a key press, which a person sends faster than any page is read.
+func pacedByRequests(face Face) bool {
+	switch face {
+	case FaceWeb:
+		return true
+	case FaceSSH:
+		return false
+	}
+	return false
+}
+
+// fasterThanReading is whether any run of paceRun steps came within paceSpan.
+func fasterThanReading(steps []time.Time) bool {
+	for first := 0; first+paceRun <= len(steps); first++ {
+		if steps[first+paceRun-1].Sub(steps[first]) < paceSpan {
+			return true
+		}
+	}
+	return false
+}

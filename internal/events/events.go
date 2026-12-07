@@ -1,15 +1,17 @@
 // Package events is the site's record of what its readers do, one event a thing done, on any face: a page read, a
 // file fetched, a session opened over SSH, a command run in it. A host builds each event where the thing happens, with
 // the visitor the visitors package made of the reader, and hands it to the recorder, which never makes the reader
-// wait; the recorder hands events on in batches to a sink, which writes them where a collector reads them. An event
-// holds no address and no text a reader typed: this package cannot name an address (depguard), and every value it
-// writes is cut short (longestValue).
+// wait; the recorder stamps each event with the visit it belongs to, writes an event more as a visit ends, and hands
+// events on in batches to a sink, which writes them where a collector reads them. An event holds no address and no
+// text a reader typed: this package cannot name an address (depguard), and every value it writes is cut short
+// (longestValue).
 package events
 
 import "time"
 
 // Event is one thing a reader did: on which face and in which format, by whom, on which page and in which language,
-// sent from where, and what it was. A host fills these; the recorder stamps the moment and a name of the event's own.
+// sent from where, in which session over SSH, and what it was. A host fills these; the recorder stamps the moment,
+// the visit, and a name of the event's own.
 type Event struct {
 	Face     Face
 	Format   Format
@@ -18,11 +20,14 @@ type Event struct {
 	Language string
 	Referrer Referrer
 	Campaign Campaign
-	Detail   Detail
-	// at is when the recorder was handed the event, and id the name its sink writes it by, unique to it, so a collector
-	// that reads a line twice keeps it once
-	at time.Time
-	id string
+	// Session names a session over SSH, made once as it begins; empty on the web
+	Session string
+	Detail  Detail
+	// at is when the recorder was handed the event; visit the visit it belongs to, empty where it belongs to none; id
+	// the name its sink writes it by, unique to it, so a collector that reads a line twice keeps it once
+	at    time.Time
+	visit string
+	id    string
 }
 
 // Face is the way a reader reached the site.

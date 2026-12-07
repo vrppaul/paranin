@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"cmp"
+	"crypto/rand"
 	"slices"
 	"sync"
 	"time"
@@ -65,8 +66,9 @@ func (recorded recordedSession) serve(session charmssh.Session) {
 		OptedOut: slices.Contains(session.Environ(), doNotTrackSet),
 	}
 	record := &sessionRecord{
-		mutex: sync.Mutex{}, recorder: recorded.recorder, visitor: recorded.visitors.Of(arrival), columns: terminal.Window.Width,
-		rows: terminal.Window.Height, opened: time.Time{}, shown: document.PageOf(document.PageNone), pages: 0,
+		mutex: sync.Mutex{}, recorder: recorded.recorder, visitor: recorded.visitors.Of(arrival), session: rand.Text(),
+		columns: terminal.Window.Width, rows: terminal.Window.Height, opened: time.Time{}, shown: document.PageOf(document.PageNone),
+		pages: 0,
 	}
 	session.Context().SetValue(sessionRecorded{}, record)
 	recorded.next(session)
@@ -81,12 +83,13 @@ func witnessOf(session charmssh.Session) *sessionRecord {
 }
 
 // sessionRecord is the record of one session, the witness of its TUI: the reader, named once as the session began; the
-// size of their terminal; and since the TUI showed its first page, when that was, the page it shows, and how many it
-// has shown.
+// session's own name, which the record's visit is kept by whether or not the reader is counted; the size of their
+// terminal; and since the TUI showed its first page, when that was, the page it shows, and how many it has shown.
 type sessionRecord struct {
 	mutex    sync.Mutex
 	recorder Recorder
 	visitor  events.Visitor
+	session  string
 	columns  int
 	rows     int
 	opened   time.Time
@@ -143,7 +146,7 @@ func (record *sessionRecord) record(detail events.Detail) {
 	record.recorder.Record(events.Event{
 		Face: events.FaceSSH, Format: events.FormatTUI, Visitor: record.visitor, Page: routes.Path(record.shown, routes.FormatChosen),
 		Language: cmp.Or(record.shown.Translation, words.English), Referrer: events.Referrer{Host: "", Page: ""},
-		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
+		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: record.session, Detail: detail,
 	})
 }
 

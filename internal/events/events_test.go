@@ -25,14 +25,16 @@ type writtenLine struct {
 	Page    string          `json:"page"`
 	Visitor string          `json:"visitor"`
 	Country string          `json:"country"`
+	Visit   string          `json:"visit"`
+	Session string          `json:"session"`
 	Detail  json.RawMessage `json:"detail"`
 }
 
-// linesOf are the lines a sink wrote into a buffer, each read as a collector reads it.
+// linesOf are the lines a sink wrote into a buffer so far, each read as a collector reads it.
 func linesOf(test *testing.T, written *bytes.Buffer) []writtenLine {
 	test.Helper()
 	read := []writtenLine{}
-	decoder := json.NewDecoder(written)
+	decoder := json.NewDecoder(bytes.NewReader(written.Bytes()))
 	for decoder.More() {
 		var next writtenLine
 		if err := decoder.Decode(&next); err != nil {
@@ -68,7 +70,7 @@ func (log *countingLog) counts() []heartbeatCounts {
 	defer log.mutex.Unlock()
 	beats := []heartbeatCounts{}
 	for _, record := range log.records {
-		counted := heartbeatCounts{emitted: 0, dropped: 0}
+		counted := heartbeatCounts{emitted: 0, dropped: 0, crowdedOut: 0}
 		record.Attrs(counted.read)
 		beats = append(beats, counted)
 	}
@@ -77,8 +79,9 @@ func (log *countingLog) counts() []heartbeatCounts {
 
 // heartbeatCounts are what a heartbeat counted.
 type heartbeatCounts struct {
-	emitted int64
-	dropped int64
+	emitted    int64
+	dropped    int64
+	crowdedOut int64
 }
 
 // read takes a heartbeat's attribute into the counts, where it is a count, and goes on to the next.
@@ -88,6 +91,8 @@ func (counted *heartbeatCounts) read(attribute slog.Attr) bool {
 		counted.emitted = attribute.Value.Int64()
 	case droppedKey:
 		counted.dropped = attribute.Value.Int64()
+	case crowdedOutKey:
+		counted.crowdedOut = attribute.Value.Int64()
 	}
 	return true
 }
@@ -196,7 +201,7 @@ func TestARecordNeverWaitsAndCountsTheDropped(test *testing.T) {
 	})
 }
 
-// A stop writes the events still waiting before the recorder returns.
+// A stop writes the events still waiting before the recorder returns, and the end of the one visit they make.
 func TestAStopWritesTheEventsStillWaiting(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		var written bytes.Buffer
@@ -208,8 +213,8 @@ func TestAStopWritesTheEventsStillWaiting(test *testing.T) {
 		ctx, stop := context.WithCancel(test.Context())
 		stop()
 		recorder.Run(ctx)
-		if got := len(linesOf(test, &written)); got != waiting {
-			test.Errorf("a stop wrote %d of the %d events waiting", got, waiting)
+		if got := len(linesOf(test, &written)); got != waiting+1 {
+			test.Errorf("a stop wrote %d lines of the %d events waiting; want them and their visit's end", got, waiting)
 		}
 	})
 }
@@ -272,7 +277,8 @@ func runUntilStopped(ctx context.Context, recorder *Recorder, returned chan<- st
 }
 
 // A sink that never returns stops neither the count of what is dropped nor the stop, which comes within StopGrace
-// and counts every event it could not see written as dropped, those the stuck sink holds among them.
+// and counts every event it could not see written as dropped, those the stuck sink holds among them and the end of
+// the visit the stop cut.
 func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		released := make(chan struct{})
@@ -302,8 +308,9 @@ func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 		for _, counted := range log.counts() {
 			dropped += counted.dropped
 		}
-		if dropped != pendingCapacity*2 {
-			test.Errorf("the heartbeats count %d dropped of the %d recorded, none written; want every one", dropped, pendingCapacity*2)
+		// every event recorded, and the end of the one visit they make, which the stop cut
+		if dropped != pendingCapacity*2+1 {
+			test.Errorf("the heartbeats count %d dropped of the %d recorded and their visit's end, none written; want every one", dropped, pendingCapacity*2)
 		}
 	})
 }

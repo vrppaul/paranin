@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -82,6 +83,61 @@ func TestAMomentBeforeTheSaltsDayKeepsTheDaysSalt(test *testing.T) {
 	if beforeMidnight != afterMidnight || restarted != afterMidnight {
 		test.Errorf("a reader is named %q after midnight, %q by a moment before it, and %q after a restart; want all three alike", afterMidnight, beforeMidnight, restarted)
 	}
+}
+
+// The days a test's folder holds salts of: the day before a reader comes, that day, and the day after
+const (
+	dayBefore  = "2026-12-06"
+	readersDay = "2026-12-07"
+	dayAfter   = "2026-12-08"
+)
+
+// A day's first reader removes the salts of the days before it, written or still being written, and leaves its day's
+// salts and a later day's, which another site, its clock a moment ahead, took first.
+func TestADaysFirstReaderRemovesTheDaysBefore(test *testing.T) {
+	folder := test.TempDir()
+	written := []string{dayBefore, dayBefore + temporarySeparator + "left", readersDay + temporarySeparator + "writing", dayAfter}
+	for _, name := range written {
+		if err := os.WriteFile(filepath.Join(folder, name), make([]byte, saltBytes), ownersAlone); err != nil {
+			test.Fatalf("write the salt %q: %v", name, err)
+		}
+	}
+	day, err := time.Parse(time.DateOnly, readersDay)
+	if err != nil {
+		test.Fatalf("read the reader's day: %v", err)
+	}
+	fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).nameOf(arrivalOf(placedAddress, browserAgent), day)
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		test.Fatalf("read the salt's folder: %v", err)
+	}
+	kept := []string{}
+	for _, entry := range entries {
+		kept = append(kept, entry.Name())
+	}
+	want := []string{readersDay, readersDay + temporarySeparator + "writing", dayAfter}
+	if !slices.Equal(kept, want) {
+		test.Errorf("over the salts %q, the day's first reader leaves %q; want %q", written, kept, want)
+	}
+}
+
+// A day's file that holds no whole salt, the folder being the host's, leaves the salt in memory for the day, logged:
+// two visitors over it name a reader apart, never under a key anyone could work out.
+func TestADaysFileOfNoWholeSaltLeavesTheSaltInMemory(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		folder := test.TempDir()
+		if err := os.WriteFile(filepath.Join(folder, time.Now().UTC().Format(time.DateOnly)), nil, ownersAlone); err != nil {
+			test.Fatalf("write an empty salt: %v", err)
+		}
+		logged := &atomic.Int64{}
+		before := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(countingHandler{count: logged}))
+		logged.Store(0)
+		first := before.Of(arrivalOf(placedAddress, browserAgent)).ID
+		after := fixtureVisitors(test, Folders{IPData: test.TempDir(), Salt: folder}, slog.New(slog.DiscardHandler)).Of(arrivalOf(placedAddress, browserAgent)).ID
+		if first == "" || first == after || logged.Load() != 1 {
+			test.Errorf("over an empty salt, two visitors name a reader %q and %q, the first logging %d lines; want two names apart, one line", first, after, logged.Load())
+		}
+	})
 }
 
 // The mode of a folder its owner may read and enter, and write nothing in

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 )
@@ -33,9 +32,12 @@ const (
 	saltFolderKey      = "folder"
 )
 
+// errSaltCut is a salt's file that holds less or more than a salt.
+var errSaltCut = errors.New("holds no whole salt")
+
 // dailySalt is the key a day's visitors are named under, made at random as the day's first visitor comes. Where a
-// folder is named, the day's is kept in a file of it, so a restart names the rest of the day's visitors alike, and
-// every other day's is removed; where none is, or the folder fails, it is kept in memory alone.
+// folder is named, the day's is kept in a file of it, so a restart names the rest of the day's visitors alike, and the
+// days before's are removed; where none is, or the folder fails, it is kept in memory alone.
 type dailySalt struct {
 	folder string
 	logger *slog.Logger
@@ -57,7 +59,7 @@ func (salt *dailySalt) keyOf(moment time.Time) []byte {
 	return salt.key
 }
 
-// taken is a day's salt: made anew where no folder is named; else the folder's for the day, every other day's file
+// taken is a day's salt: made anew where no folder is named; else the folder's for the day, the days before's files
 // removed. A fault of the folder is logged in one line, once a day as a day's salt is taken once, and leaves the salt
 // in memory: the record never stops the site.
 func (salt *dailySalt) taken(day time.Time) []byte {
@@ -69,7 +71,7 @@ func (salt *dailySalt) taken(day time.Time) []byte {
 	if keepErr != nil {
 		key = freshSalt()
 	}
-	if err := errors.Join(keepErr, removeOtherDays(salt.folder, name)); err != nil {
+	if err := errors.Join(keepErr, removeDaysBefore(salt.folder, name)); err != nil {
 		salt.logger.Warn(saltFolderFaultLog, saltFolderKey, salt.folder, errorKey, err)
 	}
 	return key
@@ -108,12 +110,17 @@ func keptSalt(folder, name string) ([]byte, error) {
 	return key, errors.Join(linkErr, removeErr)
 }
 
-// saltIn is the salt a file holds.
+// saltIn is the salt a file holds, a fault where it holds anything but a whole salt: the link never writes such a file,
+// but the folder is the host's, and a short key, an empty one at worst, would make every name computable from a
+// reader's block and agent.
 func saltIn(path string) ([]byte, error) {
 	//nolint:gosec // the path is the folder the host names and a date, no reader's text
 	key, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("read the salt %q: %w", path, err)
+	}
+	if len(key) != saltBytes {
+		return nil, fmt.Errorf("read the salt %q: %w, %d bytes", path, errSaltCut, len(key))
 	}
 	return key, nil
 }
@@ -132,17 +139,18 @@ func writtenNew(path string, key []byte) error {
 	return nil
 }
 
-// removeOtherDays removes every file of a folder but a day's salt and the salts being written for that day, so a
-// crash's leftover of the day lives until the next.
-func removeOtherDays(folder, day string) error {
+// removeDaysBefore removes the files of a folder of the days before a day, as dates of the form YYYY-MM-DD sort by
+// date: a day's salt, the salts being written for it, a crash's leftover of it, and a later day's another site took
+// first all sort after it and stay. A salt a late site made for the day before stays so until the next day's first
+// reader.
+func removeDaysBefore(folder, day string) error {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return fmt.Errorf("list the salts in %q: %w", folder, err)
 	}
 	faults := []error{}
 	for _, entry := range entries {
-		name := entry.Name()
-		if name != day && !strings.HasPrefix(name, day+temporarySeparator) {
+		if name := entry.Name(); name < day {
 			faults = append(faults, os.Remove(filepath.Join(folder, name)))
 		}
 	}

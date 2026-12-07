@@ -7,29 +7,16 @@ import (
 	"slices"
 	"testing"
 	"testing/synctest"
-	"time"
-
-	"github.com/vrppaul/paranin/internal/clients"
-	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// The addresses the caps are tested from: two clients, each at a port of its own for each connection from the first;
-// a client of its own allocation for each connection; and a client of one IPv4 allocation, or of one IPv6 allocation,
-// for each connection.
+// The addresses the caps are tested from: a client, at a port of its own for each connection; a client of its own
+// allocation for each connection; and a client of one IPv4 allocation, or of one IPv6 allocation, for each connection.
 const (
 	cappedClient           = "203.0.113.7"
-	otherClient            = "192.0.2.9"
 	firstPort              = 50000
 	ownAllocations         = "2001:db8:%x::1"
 	oneIPv4AllocationsHost = "198.51.100.%d"
 	oneIPv6AllocationsHost = "2001:db8:1:%x::1"
-)
-
-// floodedRefusals is how many connections a flood has refused within an interval, and manyLogLines more lines than a
-// test of many connections logs, so the server never waits on the test.
-const (
-	floodedRefusals = 5
-	manyLogLines    = 1024
 )
 
 // A connection past a cap is closed as it connects, the server writing nothing to it, so it costs no cryptography: a
@@ -72,8 +59,10 @@ func TestAConnectionPastACapIsRefusedUntilAPlaceComesFree(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			records := make(chan slog.Record, manyLogLines)
-			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
+			kept := newKeptProbes()
+			settings := fixtureSettings(test)
+			settings.Probes = kept
+			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
 			synctest.Test(test, func(test *testing.T) {
 				held := []*memoryConnection{}
 				for place := range testCase.started {
@@ -98,9 +87,9 @@ func TestAConnectionPastACapIsRefusedUntilAPlaceComesFree(test *testing.T) {
 				}
 				closeEvery(append(held, admittedClientEnd))
 			})
-			want := loggedRefusal{kind: string(testCase.want), remote: testCase.remoteOf(testCase.cap), client: "", count: 0}
-			if logged := refusalsLogged(records); !slices.Contains(logged, want) {
-				test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
+			want := notedProbe{kind: testCase.want, address: addressOf(testCase.remoteOf(testCase.cap)), user: ""}
+			if noted := kept.noted(); !slices.Contains(noted, want) {
+				test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 			}
 		})
 	}
@@ -132,10 +121,11 @@ func TestAStartedSessionGivesItsOpeningBack(test *testing.T) {
 // Past the cap on sessions, all clients together, a connection that starts its session is refused and closed, so the
 // server holds the memory of so many sessions at most; once a session ends, its place comes free.
 func TestASessionPastTheCapIsRefusedUntilOneEnds(test *testing.T) {
-	records := make(chan slog.Record, logLines)
+	kept := newKeptProbes()
 	settings := fixtureSettings(test)
 	settings.SessionCap = 1
-	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), settings, false)
+	settings.Probes = kept
+	server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
 	synctest.Test(test, func(test *testing.T) {
 		firstClientEnd, firstServerEnd := connected(server, clientOf(ownAllocations, 0))
 		firstClient, firstSession := sessionOver(test, firstClientEnd, memoryAddress, "reader")
@@ -158,72 +148,10 @@ func TestASessionPastTheCapIsRefusedUntilOneEnds(test *testing.T) {
 		readUntil(test, output, lastTab)
 		closeClient(againClient, againSession)
 	})
-	want := loggedRefusal{kind: string(sessionCapReached), remote: clientOf(ownAllocations, 1), client: "", count: 0}
-	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
-		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
+	want := notedProbe{kind: sessionCapReached, address: addressOf(clientOf(ownAllocations, 1)), user: "reader"}
+	if noted := kept.noted(); !slices.Contains(noted, want) {
+		test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 	}
-}
-
-// The connections refused for one cause from one client are logged one line an interval, so a flood cannot flood the
-// log: the first at once, with its client, and those after it within the interval as one line, naming the client's
-// block, with their count as it ends. A flooder hides no other client's refusal: that is logged at once too.
-func TestAFloodOfRefusalsIsLoggedAsOneLineAnIntervalForItsClient(test *testing.T) {
-	records := make(chan slog.Record, logLines)
-	settings := fixtureSettings(test)
-	// no connection held at the cap may time out while the test reads the log
-	settings.OpeningTimeout = longTimeout
-	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), settings, false)
-	synctest.Test(test, func(test *testing.T) {
-		clientEnds := []*memoryConnection{}
-		for place := range clientOpeningCap + floodedRefusals {
-			clientEnd, _ := connected(server, portOf(cappedClient, place))
-			clientEnds = append(clientEnds, clientEnd)
-		}
-		for place := range clientOpeningCap + 1 {
-			clientEnd, _ := connected(server, portOf(otherClient, place))
-			clientEnds = append(clientEnds, clientEnd)
-		}
-		time.Sleep(refusalLogInterval)
-		synctest.Wait()
-		want := []loggedRefusal{
-			{kind: string(clientOpeningCapReached), remote: portOf(cappedClient, clientOpeningCap), client: "", count: 0},
-			{kind: string(clientOpeningCapReached), remote: portOf(otherClient, clientOpeningCap), client: "", count: 0},
-			{
-				kind: string(clientOpeningCapReached), remote: "", client: clients.BlockOf(netip.MustParseAddr(cappedClient)).String(),
-				count: floodedRefusals - 1,
-			},
-		}
-		if logged := refusalsLogged(records); !slices.Equal(logged, want) {
-			test.Errorf("the log of %d connections refused at once, and one of another client, holds %+v, want %+v",
-				floodedRefusals, logged, want)
-		}
-		closeEvery(clientEnds)
-	})
-}
-
-// Past the sources the log keeps a window for, a refusal from another client counts in its kind's window for every
-// other client, so the log keeps a bounded table and writes a bounded count of lines, however many clients refuse.
-func TestRefusalsPastTheSourcesTrackedAreCountedTogether(test *testing.T) {
-	records := make(chan slog.Record, manyLogLines)
-	server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
-	synctest.Test(test, func(test *testing.T) {
-		for place := range refusalSourcesTracked + floodedRefusals {
-			clientEnd, _ := connected(server, clientOf(ownAllocations, place))
-			_ = clientEnd.Close()
-			synctest.Wait()
-		}
-		time.Sleep(refusalLogInterval)
-		synctest.Wait()
-		want := []loggedRefusal{}
-		for place := range refusalSourcesTracked + 1 {
-			want = append(want, loggedRefusal{kind: string(handshakeFailed), remote: clientOf(ownAllocations, place), client: "", count: 0})
-		}
-		want = append(want, loggedRefusal{kind: string(handshakeFailed), remote: "", client: otherClients, count: floodedRefusals - 1})
-		if logged := refusalsLogged(records); !slices.Equal(logged, want) {
-			test.Errorf("the log of %d clients' failed handshakes holds %+v, want %+v", refusalSourcesTracked+floodedRefusals,
-				logged, want)
-		}
-	})
 }
 
 // closeEvery closes the client's end of each connection, so the server's goroutines end before the test's bubble.

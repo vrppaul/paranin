@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -65,13 +66,14 @@ type sizedPayload interface {
 // secondSessionRefusal is the reason the client is told for a second session.
 const secondSessionRefusal = "one session a connection"
 
-// sessionOpened is the context key that marks a connection as having opened its session's channel.
+// sessionOpened is the context key a connection's session is named by once it has opened its channel, which marks the
+// connection as having opened one: the name the session's log lines and its record share, made once.
 type sessionOpened struct{}
 
-// sessionLimits are the limits on a connection's sessions; refusals log the second session refused.
+// sessionLimits are the limits on a connection's sessions; probes take the second session refused.
 type sessionLimits struct {
-	logger   *slog.Logger
-	refusals *refusalTally
+	logger *slog.Logger
+	probes *probeTally
 }
 
 // apply limits a connection to one session and bounds the terminal size before charm.land/ssh, Bubble Tea or the TUI
@@ -84,17 +86,18 @@ func (limits sessionLimits) apply(server *charmssh.Server) error {
 // open opens a connection's first session as charm.land/ssh does, with its requests checked, refuses any later one,
 // and closes the connection when the session ends: a reader needs one session, and each costs the TUI's memory. A
 // client that shares one connection (OpenSSH's ControlMaster) sees the second refused and opens another. The refusal
-// is logged before the client is told, as every refusal of the server is, so a client that has its answer finds it in
-// the log.
+// is noted before the client is told, as every refusal of the server is, so a client that has its answer finds it
+// noted.
 func (limits sessionLimits) open(server *charmssh.Server, connection *gossh.ServerConn, channel gossh.NewChannel, ctx charmssh.Context) {
-	if !isFirstSession(ctx) {
-		limits.refusals.log(connection.RemoteAddr(), secondSessionRefused)
+	named, isFirst := firstSessionNamed(ctx)
+	if !isFirst {
+		limits.probes.note(connection.RemoteAddr().String(), secondSessionRefused, connection.User())
 		_ = channel.Reject(gossh.ResourceShortage, secondSessionRefusal)
 		return
 	}
 	session, end := context.WithCancel(ctx)
 	defer end()
-	refusals := refusalLog{logger: limits.logger, remote: connection.RemoteAddr().String(), user: clientText(connection.User())}
+	refusals := refusalLog{logger: limits.logger, session: named}
 	checked := checkedChannel{NewChannel: channel, session: session, refusals: refusals}
 	charmssh.DefaultSessionHandler(server, connection, checked, sessionContext{Context: ctx, session: session})
 	_ = connection.Close()
@@ -116,17 +119,25 @@ func (sessionCtx sessionContext) Err() error {
 	return sessionCtx.session.Err() //nolint:wrapcheck // a context's Err is context.Canceled itself, as its contract asks
 }
 
-// isFirstSession reports whether this is the connection's first session, and marks the connection as having opened
-// one. A closed session keeps its place taken: its TUI ends only after its requests, so a freed place would let a
-// client that opens and closes sessions hold more than one.
-func isFirstSession(ctx charmssh.Context) bool {
+// firstSessionNamed names the connection's first session, marking the connection as having opened one, and reports
+// whether this is it. A closed session keeps its place taken: its TUI ends only after its requests, so a freed place
+// would let a client that opens and closes sessions hold more than one.
+func firstSessionNamed(ctx charmssh.Context) (string, bool) {
 	ctx.Lock()
 	defer ctx.Unlock()
 	if ctx.Value(sessionOpened{}) != nil {
-		return false
+		return "", false
 	}
-	ctx.SetValue(sessionOpened{}, true)
-	return true
+	named := rand.Text()
+	ctx.SetValue(sessionOpened{}, named)
+	return named, true
+}
+
+// sessionNameOf is the name of the session a context belongs to, made as its channel opened.
+func sessionNameOf(ctx context.Context) string {
+	// firstSessionNamed alone sets the key, and to a name
+	named, _ := ctx.Value(sessionOpened{}).(string)
+	return named
 }
 
 // checkedChannel is a session's channel that checks what reaches charm.land/ssh: it bounds the terminal size, takes
@@ -210,17 +221,16 @@ func (counts *refusalCounts) add(refused refusal) {
 	}
 }
 
-// refusalLog logs a session's refused requests with its client.
+// refusalLog logs a session's refused requests with the session's name.
 type refusalLog struct {
-	logger *slog.Logger
-	remote string
-	user   clientText
+	logger  *slog.Logger
+	session string
 }
 
 // write logs the counts of refused requests, if there are any.
 func (refusals refusalLog) write(counts refusalCounts) {
 	if counts != (refusalCounts{unreadable: 0, unread: 0, setAlready: 0, tooLong: 0}) {
-		refusals.logger.Warn("the session refused requests", remoteKey, refusals.remote, userKey, refusals.user,
+		refusals.logger.Warn("the session refused requests", sessionKey, refusals.session,
 			unreadableKey, counts.unreadable, unreadVariableKey, counts.unread, setAlreadyKey, counts.setAlready,
 			tooLongKey, counts.tooLong)
 	}

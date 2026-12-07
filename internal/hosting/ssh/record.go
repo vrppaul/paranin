@@ -2,7 +2,6 @@ package ssh
 
 import (
 	"cmp"
-	"crypto/rand"
 	"slices"
 	"sync"
 	"time"
@@ -66,7 +65,7 @@ func (recorded recordedSession) serve(session charmssh.Session) {
 		OptedOut: slices.Contains(session.Environ(), doNotTrackSet),
 	}
 	record := &sessionRecord{
-		mutex: sync.Mutex{}, recorder: recorded.recorder, visitor: recorded.visitors.Of(arrival), session: rand.Text(),
+		mutex: sync.Mutex{}, recorder: recorded.recorder, visitor: recorded.visitors.Of(arrival), session: sessionNameOf(session.Context()),
 		columns: terminal.Window.Width, rows: terminal.Window.Height, opened: time.Time{}, shown: document.PageOf(document.PageNone),
 		pages: 0,
 	}
@@ -140,6 +139,13 @@ func (record *sessionRecord) close() {
 		return
 	}
 	record.record(events.SessionClose{LastedSeconds: int64(time.Since(record.opened) / time.Second), Pages: record.pages})
+}
+
+// showedTUI is whether the session's TUI showed a page: a session that showed none is a probe.
+func (record *sessionRecord) showedTUI() bool {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	return !record.opened.IsZero()
 }
 
 // record records an event of the session, of the reader, on the page it shows.

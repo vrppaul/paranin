@@ -1445,6 +1445,7 @@ variables: `paranin keep` reads them, and both read the IndexNow key
 | `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year while it has room, his alone (0600): a line for each letter with the adapters to deliver it and, once compacted, those that delivered it, and a line for each delivery made; full, its oldest letters an adapter delivered and none waits for go first, and a letter still to deliver never (owner, 2026-12-05), nor one no adapter delivered, as one kept while none ran |
 | `PARANIN_IP_DATA` | `.paranin/ipdata` | the folder the record of readers reads its IP data from, as the host fetches them: DB-IP Lite's `dbip-city-lite.mmdb` and `dbip-asn-lite.mmdb`, and each list of published addresses the table of agents names (`internal/visitors/agents.yaml`), read again within ten minutes of a change, each whole into memory; a file missing or refused leaves what was read before, or nothing, and refuses no start |
 | `PARANIN_SALT_DIR` | unset | the folder the record of readers keeps the day's salt in, a file named by the UTC date, its owner's alone (0600), written whole and linked to its name, so the first written is the one every site of the day reads, and the days before's removed as a day's first reader comes, so a restart names a reader alike for the rest of the day; the host's memory (tmpfs), never a disk, so no salt outlives a boot; unset, the salt lives in the process's memory alone and a restart names the day's readers anew; a fault of the folder logs one warning a day and keeps that day's salt in memory, and refuses no start |
+| `PARANIN_PROBES_PATH` | unset | the file the SSH face writes each probe to, a refused connection or a session that showed no page, as a JSON line of its time, address, kind and the user name it tried, for the host's blocker; its owner's to write and its group's to read (0640); past 8 MiB moved aside to `<path>.1`, replacing the one there; the host's memory (tmpfs), never a disk; unset, none is written; a fault writing it logs a warning at most once a minute and refuses no connection and no start |
 | `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write; unset or empty trusts no proxy, and any other value refuses to start |
 | `PARANIN_TELEGRAM_TOKEN_FILE` | unset | the file that holds the token of the bot Telegram delivers each letter by, read once at the start, the spaces and line ends round it cut, so no listing of the environment shows the token (systemd's `LoadCredential=`, a container's secret); a file that cannot be read or holds no token of Telegram's form refuses the start; the token never logged; set with the chat or not at all (owner, 2026-11-29) |
 | `PARANIN_TELEGRAM_CHAT` | unset | the chat the bot writes each letter to; with neither set the letters are kept and delivered nowhere, which the log warns of (owner, 2026-11-29) |
@@ -1540,7 +1541,17 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   the record of readers to standard output; Docker's journald driver
   hands both to the host's journal, each line tagged by its service,
   never waiting on it, the oldest lines past a buffer of 4 MB dropped
-  rather than a server stalled.
+  rather than a server stalled. The SSH face's log holds no address
+  (owner, 2026-12-07): a session that showed the TUI is logged as it
+  closes, by the name its record keeps it by, and how long it lasted.
+  A refused connection, or a session that showed no page, is a probe:
+  its time, address, kind and the user name it tried go as a JSON line
+  to a file in the host's memory, which the host's blocker reads
+  (`PARANIN_PROBES_PATH`), from a writer of its own, so no connection
+  waits on it; past 8 MiB the file is moved aside, replacing the one
+  before. The log sums the probes up once a minute while there are
+  any: their counts by kind, the user names tried and the networks
+  they came from.
 - **The record of readers** (owner, 2026-12-06): the site records what
   each reader does on every face, a page read, any other answer by its
   status and kind, each answer of the web with how long the site took

@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The SSH face logs no address: a session that showed the TUI is logged by its name as it closes, and a probe's address goes to a file in the host's memory for its blocker, the log summing the probes up once a minute.
 - The day's salt of the record of readers is kept in a file in the host's memory, so a deploy keeps a reader's code for the rest of the day; the day before's is removed as a new day begins.
 - The record of readers says how long the web took to answer each page and file it records, in microseconds.
 - The record of readers knows visits: every event of a reader's visit carries its id, an event over SSH its session's too, and a `visit.end` event says where the visit entered and left, its steps, its length and whether a person or a bot read it, or that the site cannot tell.

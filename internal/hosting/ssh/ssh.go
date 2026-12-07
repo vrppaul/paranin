@@ -2,10 +2,11 @@
 // key or a password (FR-1), a session with a terminal reads the site and opens on the blog page its user's name reaches
 // (D26), and nothing else is served (SEC-1, SEC-2). A session with no terminal is refused, a panic ends only its own
 // session, limits on time and memory bound what a connection can cost, and caps bound how many connections and
-// sessions are open (SEC-3 to SEC-7). Each session and refusal is logged, a client's flood of one kind of refusal as
-// one line an interval (SEC-13, SEC-15). What each session's reader does is recorded once its TUI shows a page
-// (record.go), the reader named for the day and never by address, and unnamed where their client sets
-// DO_NOT_TRACK=1.
+// sessions are open (SEC-3 to SEC-7). No line of the log holds an address: a session that showed the TUI is logged as
+// it closes, by its name; a refused connection, or a session that showed none, is a probe, its address handed to a
+// file the host's blocker reads and the log summing the probes up once a minute (probes.go; SEC-13, SEC-15). What
+// each session's reader does is recorded once its TUI shows a page (record.go), the reader named for the day and never
+// by address, and unnamed where their client sets DO_NOT_TRACK=1.
 //
 // A panic in the TUI is logged with its session and stack and passed up to Bubble Tea, which ends the session. The
 // server alone ends sessions: no session's program answers the server's signals, so a stop waits for the open ones.
@@ -36,16 +37,10 @@ import (
 
 // The keys of the log's values.
 const (
-	remoteKey = "remote"
-	userKey   = "user"
-	lastedKey = "lasted"
-	panicKey  = "panic"
-	stackKey  = "stack"
-	// refusalKey names the kind of refusal a connection met; clientKey and countKey the client block refusals of a kind
-	// came from, and how many an interval counted.
-	refusalKey = "refusal"
-	clientKey  = "client"
-	countKey   = "count"
+	sessionKey = "session"
+	lastedKey  = "lasted"
+	panicKey   = "panic"
+	stackKey   = "stack"
 	// The counts of requests a session refused, by reason.
 	unreadableKey     = "unreadable"
 	unreadVariableKey = "unread_variable"
@@ -53,7 +48,7 @@ const (
 	tooLongKey        = "too_long"
 )
 
-// longestLoggedText is the most bytes of a client's text the log holds, twice the longest user name a system takes;
+// longestLoggedText is the most bytes of a client's text a probe holds, twice the longest user name a system takes;
 // textCut marks where a longer one is cut.
 const (
 	longestLoggedText = 64
@@ -73,9 +68,11 @@ type Settings struct {
 	SessionCap int
 	// Letters take the letters written in a session's form, the inbox the web's form writes to
 	Letters tui.LetterTaker
-	// Recorder records what each session's reader does, each named by Visitors
+	// Recorder records what each session's reader does, each named by Visitors, which place the probes' networks too
 	Recorder Recorder
 	Visitors Visitors
+	// Probes take each probe's address for the host's blocker
+	Probes ProbeSink
 }
 
 // Server serves the TUI to each session with a terminal.
@@ -90,18 +87,20 @@ type sessions struct {
 	letters tui.LetterTaker
 }
 
-// guard logs each session and ends one that panics, leaving the server up.
+// guard logs each session that showed the TUI and notes any other as a probe, and ends one that panics, leaving the
+// server up.
 type guard struct {
 	logger *slog.Logger
+	probes *probeTally
 }
 
 // New returns a server of the site the store serves. It registers its drawing on the store, which must not be open yet.
 func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server, error) {
 	opening := sessions{logger: logger, drawn: release.Register(store, draw), letters: settings.Letters}
-	watching := guard{logger: logger}
+	probes := newProbeTally(logger, settings.Visitors, settings.Probes)
+	watching := guard{logger: logger, probes: probes}
 	recording := sessionRecorder{recorder: settings.Recorder, visitors: settings.Visitors}
-	refusals := newRefusalTally(logger)
-	life := connectionLife{openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), refusals: refusals}
+	life := connectionLife{openingTimeout: settings.OpeningTimeout, registry: newConnectionRegistry(settings.SessionCap), probes: probes}
 	// wish lists middleware innermost first. Outermost first they run: the log, the panic guard, the record, the
 	// refusal of a session with no terminal, the TUI.
 	server, err := wish.NewServer(
@@ -109,7 +108,7 @@ func New(store *release.Store, logger *slog.Logger, settings Settings) (*Server,
 		wish.WithIdleTimeout(settings.IdleTimeout),
 		wish.WithMaxTimeout(settings.MaxTimeout),
 		life.apply,
-		sessionLimits{logger: logger, refusals: refusals}.apply,
+		sessionLimits{logger: logger, probes: probes}.apply,
 		wish.WithMiddleware(
 			bubbletea.Middleware(opening.open),
 			activeterm.Middleware(),
@@ -167,16 +166,16 @@ func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.Program
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
 		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()), Witness: witnessOf(session),
 	}
-	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), remote: session.RemoteAddr().String()}
+	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), session: sessionNameOf(session.Context())}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}
 }
 
-// watchedModel is a session's TUI that logs its panics, with the session's address and the stack, before they reach
+// watchedModel is a session's TUI that logs its panics, with the session's name and the stack, before they reach
 // Bubble Tea, which ends the session.
 type watchedModel struct {
-	logger *slog.Logger
-	model  tea.Model
-	remote string
+	logger  *slog.Logger
+	model   tea.Model
+	session string
 }
 
 func (watched watchedModel) Init() tea.Cmd {
@@ -199,18 +198,19 @@ func (watched watchedModel) View() tea.View {
 // passPanicOn logs a panic of the TUI and passes it on to Bubble Tea, whose recovery is set before Init runs.
 func (watched watchedModel) passPanicOn() {
 	if cause := recover(); cause != nil {
-		logPanic(watched.logger, watched.remote, cause)
+		logPanic(watched.logger, watched.session, cause)
 		panic(cause) //nolint:forbidigo // one already caught, passed on to the recovery that ends the session
 	}
 }
 
 // logPanic logs a panic with its stack. Deferred calls reach it before the panic leaves its frames, so the stack holds
 // them.
-func logPanic(logger *slog.Logger, remote string, cause any) {
-	logger.Error("a session panicked", remoteKey, remote, panicKey, fmt.Sprint(cause), stackKey, string(debug.Stack()))
+func logPanic(logger *slog.Logger, session string, cause any) {
+	logger.Error("a session panicked", sessionKey, session, panicKey, fmt.Sprint(cause), stackKey, string(debug.Stack()))
 }
 
-// logging logs a session as it opens and as it closes, with its length.
+// logging logs a session that showed the TUI as it closes, with its name and its length, and notes any other as a
+// probe.
 func (watching guard) logging(next charmssh.Handler) charmssh.Handler {
 	return loggedSession{guard: watching, next: next}.serve
 }
@@ -226,26 +226,28 @@ type loggedSession struct {
 	next charmssh.Handler
 }
 
+// serve serves a session and, as it ends, logs it where its TUI showed a page, or notes it as a probe; the record,
+// which the next handlers set, says which.
 func (logged loggedSession) serve(session charmssh.Session) {
 	opened := time.Now()
-	remote, user := session.RemoteAddr().String(), clientText(session.User())
-	logged.logger.Info("the session opened", remoteKey, remote, userKey, user)
 	logged.next(session)
-	logged.logger.Info("the session closed", remoteKey, remote, userKey, user, lastedKey, time.Since(opened))
+	if witness := witnessOf(session); witness != nil && witness.showedTUI() {
+		logged.logger.Info("the session closed", sessionKey, sessionNameOf(session.Context()), lastedKey, time.Since(opened))
+		return
+	}
+	logged.probes.note(session.RemoteAddr().String(), tuiUnshown, session.User())
 }
 
-// clientText is text a client sent. The log cuts it to longestLoggedText and its handler quotes it.
-type clientText string
-
-func (text clientText) LogValue() slog.Value {
+// cutText is text a client sent, cut to longestLoggedText where a character begins; whoever writes it quotes it.
+func cutText(text string) string {
 	if len(text) <= longestLoggedText {
-		return slog.StringValue(string(text))
+		return text
 	}
 	cut := longestLoggedText
 	for cut > 0 && !utf8.RuneStart(text[cut]) {
 		cut--
 	}
-	return slog.StringValue(string(text[:cut]) + textCut)
+	return text[:cut] + textCut
 }
 
 // recoveredSession is a session handler whose panics end only its own session.
@@ -262,6 +264,6 @@ func (recovered recoveredSession) serve(session charmssh.Session) {
 // catch logs a panic that ended the session.
 func (recovered recoveredSession) catch(session charmssh.Session) {
 	if cause := recover(); cause != nil {
-		logPanic(recovered.logger, session.RemoteAddr().String(), cause)
+		logPanic(recovered.logger, sessionNameOf(session.Context()), cause)
 	}
 }

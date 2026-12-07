@@ -2,7 +2,6 @@ package ssh
 
 import (
 	"context"
-	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
@@ -33,18 +32,8 @@ const allocationConnectionCap = 16
 // accept a reader with.
 const openingConnectionCap = 256
 
-// refusalLogInterval is how often the log writes the refusals of one kind from one client at most.
-const refusalLogInterval = time.Minute
-
-// refusalSourcesTracked is how many sources of refusals, a kind from a client each, the log keeps a window for at
-// once; past it, a refusal from a source it keeps none for counts in the window of its kind for every other client, so
-// the table stays bounded and a flood from many clients writes at most two lines a source an interval.
-const refusalSourcesTracked = 256
-
-// otherClients is the client of a kind's window for every client the log keeps no window of its own for.
-const otherClients = "others"
-
-// connectionRefusal is the kind of refusal, as the log names it.
+// connectionRefusal is the kind of probe, a connection refused or a session that showed no TUI, as the probes' file and
+// the log's sum of them name it.
 type connectionRefusal string
 
 const (
@@ -69,6 +58,9 @@ const (
 	openingCapReached connectionRefusal = "opening_cap"
 	// sessionCapReached is a session past the cap on sessions, whose connection is closed
 	sessionCapReached connectionRefusal = "session_cap"
+	// tuiUnshown is a session that ended before its TUI showed a page: it asked for no terminal, which the server
+	// refuses, or left before the first page
+	tuiUnshown connectionRefusal = "no_tui"
 )
 
 // sessionStart is what came of a connection's starting its session.
@@ -91,7 +83,7 @@ const (
 type connectionLife struct {
 	openingTimeout time.Duration
 	registry       *connectionRegistry
-	refusals       *refusalTally
+	probes         *probeTally
 }
 
 // apply hooks the connection's life into the server from before the handshake, so the caps and the opening timeout
@@ -109,7 +101,7 @@ func (life connectionLife) apply(server *charmssh.Server) error {
 func (life connectionLife) admit(ctx charmssh.Context, connection net.Conn) net.Conn {
 	record, refusal := life.registry.admit(connection)
 	if record == nil {
-		life.refusals.log(connection.RemoteAddr(), refusal)
+		life.probes.note(connection.RemoteAddr().String(), refusal, "")
 		return nil
 	}
 	timer := time.AfterFunc(life.openingTimeout, func() { life.closeUnstarted(record) })
@@ -118,10 +110,10 @@ func (life connectionLife) admit(ctx charmssh.Context, connection net.Conn) net.
 	return connection
 }
 
-// closeUnstarted closes and logs a connection that has not started its session.
+// closeUnstarted closes a connection that has not started its session, noted as a probe.
 func (life connectionLife) closeUnstarted(record *connectionRecord) {
 	if life.registry.closeUnstarted(record) {
-		life.refusals.log(record.connection.RemoteAddr(), openingTimedOut)
+		life.probes.note(record.connection.RemoteAddr().String(), openingTimedOut, "")
 	}
 }
 
@@ -130,14 +122,14 @@ func (life connectionLife) closeUnstarted(record *connectionRecord) {
 // kiosk serves none.
 func (life connectionLife) start(session charmssh.Session, requestType string) bool {
 	if requestType == subsystemRequestType {
-		life.refusals.log(session.RemoteAddr(), subsystemRefused)
+		life.probes.note(session.RemoteAddr().String(), subsystemRefused, session.User())
 		return false
 	}
 	switch life.registry.start(session.RemoteAddr().String()) {
 	case sessionTaken:
 		return true
 	case sessionPastCap:
-		life.refusals.log(session.RemoteAddr(), sessionCapReached)
+		life.probes.note(session.RemoteAddr().String(), sessionCapReached, session.User())
 		return false
 	case connectionGone:
 		return false
@@ -145,10 +137,11 @@ func (life connectionLife) start(session charmssh.Session, requestType string) b
 	return false
 }
 
-// failed logs a handshake that did not finish, unless the opening timeout closed the connection and logged it.
+// failed notes a handshake that did not finish as a probe, unless the opening timeout closed the connection and noted
+// it.
 func (life connectionLife) failed(connection net.Conn, _ error) {
 	if !life.registry.wasClosedByLimit(connection.RemoteAddr().String()) {
-		life.refusals.log(connection.RemoteAddr(), handshakeFailed)
+		life.probes.note(connection.RemoteAddr().String(), handshakeFailed, "")
 	}
 }
 
@@ -307,80 +300,4 @@ func (registry *connectionRegistry) releaseClient(record *connectionRecord) {
 	if counted.open == 0 {
 		delete(registry.perClient, record.client)
 	}
-}
-
-// refusalTally logs the connections refused, a source at a time, each a kind from one client: a refusal of a source
-// with no window open at once, with its client, opening the source's window, and the refusals of the source within the
-// window as one line with their count as it ends. A window that counted none lets its source go.
-type refusalTally struct {
-	logger *slog.Logger
-	lock   sync.Mutex
-	// windows holds how many refusals each source's open window has counted
-	windows map[refusalSource]int
-}
-
-// refusalSource is where refusals come from as the log counts them: their kind and their client's block, or
-// otherClients.
-type refusalSource struct {
-	kind   connectionRefusal
-	client string
-}
-
-// newRefusalTally is a tally of no refusal, logging to the logger.
-func newRefusalTally(logger *slog.Logger) *refusalTally {
-	return &refusalTally{logger: logger, lock: sync.Mutex{}, windows: map[refusalSource]int{}}
-}
-
-// log logs a refused connection with its kind and client, or counts it where its source's window is open.
-func (tally *refusalTally) log(remote net.Addr, kind connectionRefusal) {
-	client := clients.BlockOf(clients.AddressOf(remote.String())).String()
-	if !tally.counted(refusalSource{kind: kind, client: client}) {
-		tally.logger.Warn("the server refused a connection", remoteKey, remote.String(), refusalKey, string(kind))
-	}
-}
-
-// counted counts a refusal in its source's open window and reports whether it did; where none is open, it opens one.
-// Past the table's size, a source with no window counts as its kind from every other client.
-func (tally *refusalTally) counted(source refusalSource) bool {
-	tally.lock.Lock()
-	defer tally.lock.Unlock()
-	if _, open := tally.windows[source]; !open && len(tally.windows) >= refusalSourcesTracked {
-		source = refusalSource{kind: source.kind, client: otherClients}
-	}
-	counted, open := tally.windows[source]
-	if !open {
-		tally.openWindow(source)
-		return false
-	}
-	tally.windows[source] = counted + 1
-	return true
-}
-
-// openWindow opens a source's window, which counts none yet and closes after the interval. The caller holds the lock.
-func (tally *refusalTally) openWindow(source refusalSource) {
-	tally.windows[source] = 0
-	time.AfterFunc(refusalLogInterval, func() { tally.closeWindow(source) })
-}
-
-// closeWindow logs how many refusals a source's window counted and opens the next, so a flood that goes on writes one
-// line a source an interval; a window that counted none lets its source go, so its next refusal is logged at once.
-func (tally *refusalTally) closeWindow(source refusalSource) {
-	if counted := tally.takeCount(source); counted > 0 {
-		tally.logger.Warn("the server refused connections", refusalKey, string(source.kind), clientKey, source.client,
-			countKey, counted)
-	}
-}
-
-// takeCount returns how many refusals a source's window counted, and opens its next window where it counted any, or
-// lets the source go.
-func (tally *refusalTally) takeCount(source refusalSource) int {
-	tally.lock.Lock()
-	defer tally.lock.Unlock()
-	counted := tally.windows[source]
-	if counted == 0 {
-		delete(tally.windows, source)
-		return 0
-	}
-	tally.openWindow(source)
-	return counted
 }

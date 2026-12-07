@@ -25,8 +25,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - At hosting, with the monitoring: the ceiling's alert, the keep's Error line "the ceiling on letters from everyone refused a letter" (`ceilingAlertLog`, `internal/inbox/inbox.go`), sent on to the owner's Telegram, as the log alone holds it now (owner, 2026-12-06).
 - The site's memory measured again under `runsc` with both IP databases read, beside the sessions' 1 GB.
 - The record of readers keeps its single events 180 days, by journald's retention on the host, and nothing beyond: the totals the owner's decision keeps after them, visits per page and day, per country and per kind of crawler, with no reader's code, are built nowhere. Once they run, the privacy notice (`content/notices/privacy.en.md`, Statistics) says they are kept.
-- The record of readers, next (the infra repository's `docs/design/apps-and-security.md`, approved): the SSH face's logs with no address; the bots that never open a session said as a summary a minute, their addresses in a file the host's blocker reads.
-- The record of readers, next: a table of hosting providers' networks, as data, which makes a visit from one a bot.
+- The record of readers, next (the infra repository's `docs/design/apps-and-security.md`, approved): a table of hosting providers' networks, as data, which makes a visit from one a bot.
 - Nothing moves the pins forward: the actions' commits in `.github/workflows/gates.yml`, the hooks' revs and Python packages in `.pre-commit-config.yaml`, the hashes of `.github/pre-commit-requirements.txt`. Dependabot for actions, pip, npm and gomod comes with the repository's remote, at hosting, since SEC-12 of `docs/REQUIREMENTS.md` asks for dependency updates in CI.
 - Phase 3 (§8, step 11).
 
@@ -36,6 +35,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## The owner's
 
+- The privacy notice's "Security logs" (`content/notices/privacy.en.md` and its Russian) says the server logs SSH connections with the IP address and user name, where the log holds no address and a probe's address goes to a file in the host's memory for its blocker; his text to write.
 - The privacy notice's text on visits (`content/notices/privacy.en.md` and its Russian): what the site keeps of a visit, and that an SSH session not counted is still one; his text to write.
 - On a phone the Switch's links stand 16px tall, under the 24px WCAG 2.5.8 asks for a target: the Switch's own shape, the list's groupings' too.
 - For his real `ru.yaml`: CLDR's `one` takes 21, 31 and on as well as 1, so a count's `one` form reads for both, `все {} часть` as `все 21 часть`; and a day writes its month short, `15 нояб. 2026`, which his `months` may write whole, `ноября`.

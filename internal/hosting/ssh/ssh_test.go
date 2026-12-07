@@ -295,11 +295,13 @@ func countOf(record slog.Record, key string) int64 {
 }
 
 // A connection opens one session: a second is refused for want of resources while the first is open, so one connection
-// cannot hold the TUI's memory many times over, and the refusal reaches the log with its kind and the client's address
+// cannot hold the TUI's memory many times over, and the refusal is a probe of its kind from the client's address
 // (SEC-13).
-func TestASecondSessionOnAConnectionIsRefusedAndLogged(test *testing.T) {
-	records := make(chan slog.Record, logLines)
-	address := serving(test, slog.New(fixtures.RecordedLog{Records: records}))
+func TestASecondSessionOnAConnectionIsRefusedAsAProbe(test *testing.T) {
+	kept := newKeptProbes()
+	settings := fixtureSettings(test)
+	settings.Probes = kept
+	address := listening(test, newServer(test, slog.New(slog.DiscardHandler), settings, false))
 	connection := dialed(test, address)
 	client, first := sessionOver(test, connection, address, "reader")
 	output, _ := openTerminal(test, first, commonTerminal())
@@ -308,9 +310,9 @@ func TestASecondSessionOnAConnectionIsRefusedAndLogged(test *testing.T) {
 	if _, err := client.NewSession(); !errors.As(err, &refusal) || refusal.Reason != gossh.ResourceShortage {
 		test.Errorf("a second session on the connection = %v, want it refused for want of resources", err)
 	}
-	want := loggedRefusal{kind: string(secondSessionRefused), remote: connection.LocalAddr().String(), client: "", count: 0}
-	if logged := refusalsLogged(records); !slices.Contains(logged, want) {
-		test.Errorf("the log holds the refusals %+v, want %+v among them", logged, want)
+	want := notedProbe{kind: secondSessionRefused, address: addressOf(connection.LocalAddr().String()), user: "reader"}
+	if noted := kept.noted(); !slices.Contains(noted, want) {
+		test.Errorf("the probes noted are %+v, want %+v among them", noted, want)
 	}
 }
 
@@ -333,8 +335,8 @@ func TestAClosedSessionLeavesNoGoroutineBehind(test *testing.T) {
 
 // A connection that starts no session, however far it goes, is closed once its time to start one is up, so a client
 // that only connects, or only shakes hands, holds a descriptor of the server's for that time at most; its refusal is
-// logged once with its kind, and a handshake the limit cut short is not logged again (SEC-13).
-func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
+// noted once as a probe of its kind, and a handshake the limit cut short is not noted again (SEC-13).
+func TestAConnectionThatStartsNoSessionIsClosedAndNotedOnce(test *testing.T) {
 	cases := []struct {
 		name    string
 		reaches func(test *testing.T, connection net.Conn)
@@ -348,8 +350,10 @@ func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			records := make(chan slog.Record, logLines)
-			server := newServer(test, slog.New(fixtures.RecordedLog{Records: records}), fixtureSettings(test), false)
+			kept := newKeptProbes()
+			settings := fixtureSettings(test)
+			settings.Probes = kept
+			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
 			synctest.Test(test, func(test *testing.T) {
 				clientEnd, serverEnd := memoryConnections(memoryAddress)
 				go server.server.HandleConn(serverEnd)
@@ -360,12 +364,12 @@ func TestAConnectionThatStartsNoSessionIsClosedAndLoggedOnce(test *testing.T) {
 					test.Errorf("a connection %s was held %s, want it closed within %s", testCase.name, held, openingTimeout)
 				}
 			})
-			want := []loggedRefusal{}
-			for _, kind := range testCase.want {
-				want = append(want, loggedRefusal{kind: string(kind), remote: memoryAddress, client: "", count: 0})
+			kinds := []connectionRefusal{}
+			for _, noted := range kept.noted() {
+				kinds = append(kinds, noted.kind)
 			}
-			if logged := refusalsLogged(records); !slices.Equal(logged, want) {
-				test.Errorf("the log of a connection %s holds the refusals %+v, want %+v", testCase.name, logged, want)
+			if !slices.Equal(kinds, testCase.want) {
+				test.Errorf("a connection %s noted the probes %+v, want %+v", testCase.name, kinds, testCase.want)
 			}
 		})
 	}
@@ -561,11 +565,10 @@ func TestASessionClosedOnAnOpenConnectionEnds(test *testing.T) {
 	session := clientSession(test, address, "reader")
 	output, _ := openTerminal(test, session, commonTerminal())
 	readUntil(test, output, lastTab)
-	nextRecord(test, records)
 	if err := session.Close(); err != nil {
 		test.Fatalf("Close of the session = %v, want it closed", err)
 	}
-	if _, lasted := valueOf(nextRecord(test, records), lastedKey); !lasted {
+	if !hasKey(nextRecord(test, records), lastedKey) {
 		test.Errorf("the log after the session closed holds no session's close, want it closed with its connection open")
 	}
 }
@@ -591,13 +594,15 @@ func TestAStopClosesTheSessionsStillOpen(test *testing.T) {
 	if err := server.Shutdown(ended); err != nil {
 		test.Errorf("Shutdown with the wait run out = %v, want the sessions closed and no error", err)
 	}
-	opened, closed := nextRecord(test, records), nextRecord(test, records)
-	_, openedLasted := valueOf(opened, lastedKey)
-	_, closedLasted := valueOf(closed, lastedKey)
-	if openedLasted || !closedLasted {
-		test.Errorf("the log = %v then %v, want the session opened, then closed by the stop with how long it lasted", opened,
-			closed)
+	if closed := nextRecord(test, records); !hasKey(closed, lastedKey) {
+		test.Errorf("the log = %v, want the session closed by the stop with how long it lasted", closed)
 	}
+}
+
+// hasKey is whether a record holds a value under a key.
+func hasKey(record slog.Record, key string) bool {
+	_, held := valueOf(record, key)
+	return held
 }
 
 // The signal that stops the server leaves its sessions open: the server alone ends them, once it has waited for
@@ -676,33 +681,57 @@ func TestASessionWithoutATerminalIsRefused(test *testing.T) {
 	}
 }
 
-// A session is logged as it opens and closes, with whose it was.
-func TestASessionIsLoggedOpeningAndClosing(test *testing.T) {
+// A session that showed the TUI is logged once, as it closes, by the name its record keeps it by, with how long it
+// lasted.
+func TestASessionThatShowedTheTUIIsLoggedByNameAtTheClose(test *testing.T) {
+	records := make(chan slog.Record, logLines)
+	kept := newSessionEvents()
+	settings := fixtureSettings(test)
+	settings.Recorder = kept
+	address := listening(test, newServer(test, slog.New(fixtures.RecordedLog{Records: records}), settings, false))
+	session := clientSession(test, address, "reader")
+	output, _ := openTerminal(test, session, commonTerminal())
+	readUntil(test, output, lastTab)
+	recorded := kept.next(test)
+	_ = session.Close()
+	closed := nextRecord(test, records)
+	named, _ := valueOf(closed, sessionKey)
+	_, lasted := valueOf(closed, lastedKey)
+	if named.String() == "" || named.String() != recorded.Session || !lasted || len(records) > 0 {
+		test.Errorf("the log = %v, %d more lines; want one line, of the session %q, with how long it lasted", closed,
+			len(records), recorded.Session)
+	}
+}
+
+// A session that showed no TUI is a probe, the user name it tried cut as a client's text is.
+func TestAProbesUserNameIsCut(test *testing.T) {
 	cases := []struct {
-		name   string
-		user   string
-		logged string
+		name string
+		user string
+		cut  string
 	}{
-		{name: "a name", user: "mira", logged: "mira"},
-		{name: "a name too long", user: strings.Repeat("m", longestLoggedText+1), logged: strings.Repeat("m", longestLoggedText) + textCut},
+		{name: "a name", user: "mira", cut: "mira"},
+		{name: "a name too long", user: strings.Repeat("m", longestLoggedText+1), cut: strings.Repeat("m", longestLoggedText) + textCut},
 		{
 			name: "a name too long cut before a letter of two bytes", user: strings.Repeat("m", longestLoggedText-1) + "üü",
-			logged: strings.Repeat("m", longestLoggedText-1) + textCut,
+			cut: strings.Repeat("m", longestLoggedText-1) + textCut,
 		},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			records := make(chan slog.Record, logLines)
-			address := serving(test, slog.New(fixtures.RecordedLog{Records: records}))
-			_, _ = clientSession(test, address, testCase.user).CombinedOutput("")
-			opened, closed := nextRecord(test, records), nextRecord(test, records)
-			_, openedLasted := valueOf(opened, lastedKey)
-			_, closedLasted := valueOf(closed, lastedKey)
-			openedUser, _ := valueOf(opened, userKey)
-			closedUser, _ := valueOf(closed, userKey)
-			if openedLasted || !closedLasted || openedUser.String() != testCase.logged || closedUser.String() != testCase.logged {
-				test.Errorf("the log = %v then %v, want the session of %q opened, then closed with how long it lasted", opened,
-					closed, testCase.logged)
+			kept := newKeptProbes()
+			settings := fixtureSettings(test)
+			settings.Probes = kept
+			server := newServer(test, slog.New(slog.DiscardHandler), settings, false)
+			synctest.Test(test, func(test *testing.T) {
+				clientEnd, _ := connected(server, portOf(cappedClient, 0))
+				_, session := sessionOver(test, clientEnd, memoryAddress, testCase.user)
+				_ = session.Run("")
+				synctest.Wait()
+			})
+			want := []notedProbe{{kind: tuiUnshown, address: addressOf(portOf(cappedClient, 0)), user: testCase.cut}}
+			if noted := kept.noted(); !slices.Equal(noted, want) {
+				test.Errorf("a session with no terminal of the user %q noted %+v; want %+v", testCase.user, noted, want)
 			}
 		})
 	}
@@ -738,13 +767,13 @@ func TestAChannelOfAnyTypeButASessionIsRefused(test *testing.T) {
 	}
 }
 
-// The panic message of the test screens, and the address of the session they are drawn for.
+// The panic message of the test screens, and the name of the session they are drawn for.
 const (
 	breakage      = "the model broke"
-	readerAddress = "203.0.113.7:52100"
+	readerSession = "SESSIONOFAREADER"
 )
 
-// A panic of a session's TUI reaches the server's log, with whose session it was, what it panicked with and the
+// A panic of a session's TUI reaches the server's log, with which session it was, what it panicked with and the
 // function it panicked in, wherever the model panics: as it starts, as it takes a message, or as it draws a frame
 // after one. The panic goes on up to Bubble Tea, which ends the program with it.
 func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
@@ -761,7 +790,7 @@ func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			records := make(chan slog.Record, logLines)
 			logger := slog.New(fixtures.RecordedLog{Records: records})
-			screen := watchedModel{logger: logger, model: testCase.model, remote: readerAddress}
+			screen := watchedModel{logger: logger, model: testCase.model, session: readerSession}
 			running, stop := context.WithTimeout(test.Context(), testDeadline)
 			defer stop()
 			program := tea.NewProgram(screen, tea.WithContext(running), tea.WithInput(nil), tea.WithOutput(io.Discard),
@@ -770,13 +799,13 @@ func TestAPanicOfASessionsScreenIsLogged(test *testing.T) {
 				test.Errorf("Run of a screen that panics %s = %v, want %v", testCase.name, err, tea.ErrProgramPanic)
 			}
 			record := nextRecord(test, records)
-			remote, _ := valueOf(record, remoteKey)
+			session, _ := valueOf(record, sessionKey)
 			panicked, _ := valueOf(record, panicKey)
 			stack, _ := valueOf(record, stackKey)
-			if remote.String() != readerAddress || panicked.String() != breakage ||
+			if session.String() != readerSession || panicked.String() != breakage ||
 				!strings.Contains(stack.String(), testCase.source) {
-				test.Errorf("the log = %v, want the panic %q of the session from %s, and %s in its stack", record, breakage,
-					readerAddress, testCase.source)
+				test.Errorf("the log = %v, want the panic %q of the session %s, and %s in its stack", record, breakage,
+					readerSession, testCase.source)
 			}
 		})
 	}
@@ -840,6 +869,7 @@ func fixtureSettings(test *testing.T) Settings {
 	return Settings{
 		HostKeyPath: filepath.Join(test.TempDir(), "host_key"), OpeningTimeout: openingTimeout, IdleTimeout: longTimeout,
 		MaxTimeout: longTimeout, SessionCap: sessionsAtOnce, Recorder: newSessionEvents(), Visitors: testVisitors(test),
+		Probes: newKeptProbes(),
 	}
 }
 
@@ -975,42 +1005,6 @@ func (search *attributeSearch) look(attribute slog.Attr) bool {
 		search.found, search.held = attribute.Value.Resolve(), true
 	}
 	return !search.held
-}
-
-// loggedRefusal is a connection refusal as logged: its kind and the client's address, or, for the refusals of a kind
-// from one client counted within an interval, the client's block and their count.
-type loggedRefusal struct {
-	kind   string
-	remote string
-	client string
-	count  int64
-}
-
-// refusalOf returns the refusal a record logs, and whether it logs one.
-func refusalOf(record slog.Record) (loggedRefusal, bool) {
-	kind, refused := valueOf(record, refusalKey)
-	logged := loggedRefusal{
-		kind: kind.String(), remote: textOf(record, remoteKey), client: textOf(record, clientKey), count: countOf(record, countKey),
-	}
-	return logged, refused
-}
-
-// textOf returns the text under a key in the record, or none.
-func textOf(record slog.Record, key string) string {
-	value, _ := valueOf(record, key)
-	text, _ := value.Any().(string)
-	return text
-}
-
-// refusalsLogged returns the refusals already logged, in order.
-func refusalsLogged(records <-chan slog.Record) []loggedRefusal {
-	logged := []loggedRefusal{}
-	for len(records) > 0 {
-		if refusal, refused := refusalOf(<-records); refused {
-			logged = append(logged, refusal)
-		}
-	}
-	return logged
 }
 
 // leavingTheHandshake is a client that sends its version, then leaves before the handshake is done.

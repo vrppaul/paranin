@@ -131,6 +131,10 @@ const (
 // name for the day; unset, the salt lives in the process's memory alone
 const saltFolderVariable = "PARANIN_SALT_DIR"
 
+// The file of the host's memory the SSH face writes each probe's address to, for the host's blocker; unset, none is
+// written
+const probesPathVariable = "PARANIN_PROBES_PATH"
+
 // The IndexNow key the site is known by, none where the environment sets none, and where IndexNow is told what
 // changed: the endpoint every search engine that reads it shares (indexnow.org)
 const (
@@ -462,7 +466,8 @@ func serve(asked servingAsked) int {
 		return failed
 	}
 	record := readersRecord{recorder: events.NewRecorder(events.NewLines(os.Stdout), logger), visitors: readers}
-	sshServer, err := sshServerOf(store, logger, keep.letters, record)
+	probes := ssh.NewProbeFile(os.Getenv(probesPathVariable), logger)
+	sshServer, err := sshServerOf(store, logger, keep.letters, record, probes)
 	if err != nil {
 		logger.Error("the SSH server cannot be made", errorKey, err)
 		return failed
@@ -498,10 +503,13 @@ func serve(asked servingAsked) int {
 	signal.Notify(running.reloads, syscall.SIGHUP)
 	go store.Run(stopping, logger)
 	go readers.Run(stopping)
-	// the record stops after the servers, so what a session or a request did as they stop is written too
+	// the record and the probes stop after the servers, so what a session, a request or a probe did as they stop is
+	// written too
 	recording, stopRecording := context.WithCancel(context.WithoutCancel(stopping))
 	recorded := make(chan struct{})
 	go recordUntilStopped(recording, record.recorder, recorded)
+	probed := make(chan struct{})
+	go writeProbesUntilStopped(recording, probes, probed)
 	keep.start(stopping)
 	go func() { running.failures <- webServer.Serve(webListener) }()
 	go func() { running.failures <- sshServer.Serve(sshListener) }()
@@ -513,6 +521,7 @@ func serve(asked servingAsked) int {
 	code := running.answer(stopping)
 	stopRecording()
 	<-recorded
+	<-probed
 	return code
 }
 
@@ -523,15 +532,18 @@ type readersRecord struct {
 }
 
 // sshServerOf is the SSH server of the site a store serves, by the host key the environment names, its sessions'
-// letters handed to the keep and what their readers do to the record.
-func sshServerOf(store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker, record readersRecord) (*ssh.Server, error) {
+// letters handed to the keep, what their readers do to the record and its probes' addresses to a file for the host's
+// blocker.
+func sshServerOf(
+	store *release.Store, logger *slog.Logger, letters keepapi.LetterTaker, record readersRecord, probes *ssh.ProbeFile,
+) (*ssh.Server, error) {
 	hostKey, err := hostKeyOf()
 	if err != nil {
 		return nil, fmt.Errorf("the host key is refused: %w", err)
 	}
 	settings := ssh.Settings{
 		HostKeyPath: hostKey, OpeningTimeout: openingTimeout, IdleTimeout: sessionIdleTimeout, MaxTimeout: sessionMaxTimeout,
-		SessionCap: sessionCap, Letters: letters, Recorder: record.recorder, Visitors: record.visitors,
+		SessionCap: sessionCap, Letters: letters, Recorder: record.recorder, Visitors: record.visitors, Probes: probes,
 	}
 	server, err := ssh.New(store, logger, settings)
 	if err != nil {
@@ -545,6 +557,13 @@ func sshServerOf(store *release.Store, logger *slog.Logger, letters keepapi.Lett
 func recordUntilStopped(ctx context.Context, recorder *events.Recorder, recorded chan<- struct{}) {
 	defer close(recorded)
 	recorder.Run(ctx)
+}
+
+// writeProbesUntilStopped writes the SSH face's probes until its context ends and it has written those waiting, then
+// says so.
+func writeProbesUntilStopped(ctx context.Context, probes *ssh.ProbeFile, probed chan<- struct{}) {
+	defer close(probed)
+	probes.Run(ctx)
 }
 
 // inboxOf is the inbox the environment names: the file it keeps the letters in, and Telegram, which delivers them,

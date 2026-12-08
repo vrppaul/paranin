@@ -515,7 +515,7 @@
     {
       "type": "stat",
       "title": "Kept by the keep",
-      "description": "Letters the keep wrote to its journal. Over the dashboard's range.",
+      "description": "Letters the keep wrote to its journal, each by its id. Over the dashboard's range.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -528,7 +528,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app service:keep _msg:=\"a letter was kept\" | stats count() as letters",
+          "expr": "app:$app service:keep _msg:=\"a letter was kept\" | stats count_uniq(id) as letters",
           "queryType": "stats"
         }
       ],
@@ -568,7 +568,7 @@
     {
       "type": "stat",
       "title": "Delivered",
-      "description": "Deliveries the keep made, one for each adapter a letter goes to. Over the dashboard's range.",
+      "description": "Deliveries the keep made, one for each adapter a letter goes to, each by the letter and the adapter. Over the dashboard's range.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -581,7 +581,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app service:keep _msg:=\"a delivery was made\" | stats count() as deliveries",
+          "expr": "app:$app service:keep _msg:=\"a delivery was made\" | stats count_uniq(id, adapter) as deliveries",
           "queryType": "stats"
         }
       ],
@@ -621,7 +621,7 @@
     {
       "type": "stat",
       "title": "Attempts failed",
-      "description": "Attempts to deliver that failed and wait to be made again. Over the dashboard's range.",
+      "description": "Attempts to deliver that failed and wait to be made again, each by the letter, the adapter and the attempt. Over the dashboard's range.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -634,7 +634,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app service:keep _msg:=\"an attempt to deliver failed\" | stats count() as attempts",
+          "expr": "app:$app service:keep _msg:=\"an attempt to deliver failed\" | stats count_uniq(id, adapter, attempt) as attempts",
           "queryType": "stats"
         }
       ],
@@ -685,7 +685,7 @@
     {
       "type": "stat",
       "title": "Refused for good",
-      "description": "Deliveries an adapter refused for good, which no retry mends. Over the dashboard's range.",
+      "description": "Deliveries an adapter refused for good, which no retry mends, each by the letter and the adapter. Over the dashboard's range.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -698,7 +698,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app service:keep _msg:=\"an adapter refused a delivery for good\" | stats count() as refusals",
+          "expr": "app:$app service:keep _msg:=\"an adapter refused a delivery for good\" | stats count_uniq(id, adapter) as refusals",
           "queryType": "stats"
         }
       ],
@@ -762,7 +762,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app _msg:in(\"serving\", \"stopping\", \"keeping\", \"the keep answers\") or _msg:~\"^the keep does not answer\"",
+          "expr": "app:$app (_msg:in(\"serving\", \"stopping\", \"keeping\", \"the keep answers\") or _msg:~\"^the keep does not answer\")",
           "queryType": "instant",
           "maxLines": 1000
         }
@@ -800,8 +800,8 @@
     },
     {
       "type": "timeseries",
-      "title": "Answer time by face",
-      "description": "How long the site took to answer on the web, from the request taken to the answer written, by face and kind of answer: the median and the 95th percentile in each hour. SSH answers no request and has none.",
+      "title": "Answer time by kind of answer",
+      "description": "How long the web took to answer, from the request taken to the answer written, for pages and for every other answer: the median and the 95th percentile in each hour. Only the web writes the time; SSH answers no request.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -814,9 +814,9 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app kind:event detail.took_us:* | stats by (face, event) quantile(0.5, detail.took_us) as median_us, quantile(0.95, detail.took_us) as percentile_95_us | math median_us / 1e3 as median, percentile_95_us / 1e3 as percentile_95 | delete median_us, percentile_95_us",
+          "expr": "app:$app event:in(page.view, request) detail.took_us:* | stats by (event) quantile(0.5, detail.took_us) as median_us, quantile(0.95, detail.took_us) as percentile_95_us | math median_us / 1e3 as median, percentile_95_us / 1e3 as percentile_95 | delete median_us, percentile_95_us",
           "queryType": "statsRange",
-          "legendFormat": "{{face}} {{event}}, {{__name__}}"
+          "legendFormat": "{{event}}, {{__name__}}"
         }
       ],
       "options": {
@@ -843,7 +843,56 @@
           "min": 0,
           "unit": "ms"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page.view, median"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Pages, median"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "page.view, percentile_95"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Pages, 95th percentile"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "request, median"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Other answers, median"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "request, percentile_95"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Other answers, 95th percentile"
+              }
+            ]
+          }
+        ]
       },
       "interval": "1h",
       "id": 16,

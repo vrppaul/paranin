@@ -8,6 +8,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 - A post's diagram and chart on the page: a name or a label stands in the middle of its row in every browser, Safari's among them, set on the face's own baseline; a message's label stands right over its arrow with a row of air under the arrow, and a message to itself loops a row under its label. Each shrinks to its room down to three quarters of its size, its text then 10.5 pixels at the browser's default, past which it scrolls; where its room is narrower than the column's room at three quarters, as on a phone, it stands laid out again for a phone's column. A comparison's diagrams shrink the same way.
 
+- On a phone a post's table that names its columns stays a table, in the small text, where its text fits the phone's room, and folds where it does not; a folded row's first cell, which names the row, is bold with no column name over it. A table of two columns of phrases or of a few short values stays, one of three columns of phrases folds.
+
 - The keep reaches Telegram's API and IndexNow and nothing else: it has a network of its own, whose one way out is the host's egress proxy, which lets out those two names alone, and it looks no name up itself. Neither does the site: Docker's resolver answers neither of them a name outside, under any runtime.
 
 - The daily total of readers counts people: crawlers, assistants, previews, monitors, libraries and automation are left out of it, and the total of readers per kind of agent still lists every kind.

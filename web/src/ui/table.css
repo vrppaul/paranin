@@ -53,43 +53,26 @@
   text-align: start;
 }
 
-/* on a phone every table folds (DESIGN.md, Table). A table that names no columns lays its rows out as a grid, so a
- * long first cell never pushes the last off the screen; the last cell's track is flexible, so its words widen no
- * column, and the row carries the air, so the last cell hugs the others. A table that names its columns drops that
- * row and stands each row's cells one under another, each under its column's name */
+/* on a phone (DESIGN.md, Table) a table that names no columns lays its rows out as a grid, so a long first cell never
+ * pushes the last off the screen; the last cell's track is flexible, so its words widen no column, and the row carries
+ * the air, so the last cell hugs the others. A table that names its columns stays a table where its text fits the
+ * phone's room, which the server worked out, in the small style, its cells two cells apart and a column of phrases no
+ * narrower than the least a phrase wraps in, since a browser gives a column what the others leave; where it does not
+ * fit, it drops the naming row and stands each row's cells one under another, each under its column's name, the first,
+ * which names the row, under none */
 @media (width < 53.75rem) {
-  .table-columns thead {
-    display: none;
+  .table-fits-phone {
+    font-size: var(--type-small-size);
+    font-weight: var(--type-small-weight);
+    line-height: var(--type-small-line);
   }
 
-  .table-columns,
-  .table-columns tbody,
-  .table-columns tr,
-  .table-columns td {
-    display: block;
+  .table-fits-phone :is(td, th):not(:last-child) {
+    padding-right: var(--cell-2);
   }
 
-  /* the row carries the air above its cells and each cell the air below it, so the last cell keeps its air under it */
-  .table-columns tr {
-    padding-top: calc(var(--row-half) / 2);
-  }
-
-  .table-columns td {
-    padding: 0 0 calc(var(--row-half) / 2);
-  }
-
-  .table-columns td::before {
-    content: attr(data-column);
-    display: block;
-    color: var(--muted);
-    font-size: var(--type-caption-size);
-    line-height: var(--type-caption-line);
-    font-weight: var(--type-caption-weight);
-  }
-
-  /* a cell the row leaves empty names its column over nothing: the name goes with it */
-  .table-columns td:empty::before {
-    display: none;
+  .table-fits-phone .table-phrase {
+    min-width: var(--table-phrase-least);
   }
 
   .table-headerless {
@@ -119,13 +102,42 @@
     grid-column: 1 / -1;
   }
 
-  /* the column's name says the cell's role, so the first cell is body weight like the rest */
-  .table-columns td:first-child {
-    font-weight: var(--type-body-weight);
+  .table-columns:not(.table-fits-phone) thead {
+    display: none;
+  }
+
+  .table-columns:not(.table-fits-phone),
+  .table-columns:not(.table-fits-phone) tbody,
+  .table-columns:not(.table-fits-phone) tr,
+  .table-columns:not(.table-fits-phone) td {
+    display: block;
+  }
+
+  /* the row carries the air above its cells and each cell the air below it, so the last cell keeps its air under it */
+  .table-columns:not(.table-fits-phone) tr {
+    padding-top: calc(var(--row-half) / 2);
+  }
+
+  .table-columns:not(.table-fits-phone) td {
+    padding: 0 0 calc(var(--row-half) / 2);
+  }
+
+  .table-columns:not(.table-fits-phone) td:not(:first-child)::before {
+    content: attr(data-column);
+    display: block;
+    color: var(--muted);
+    font-size: var(--type-caption-size);
+    line-height: var(--type-caption-line);
+    font-weight: var(--type-caption-weight);
+  }
+
+  /* a cell a row leaves empty names its column over nothing: the name goes with it */
+  .table-columns:not(.table-fits-phone) td:empty::before {
+    display: none;
   }
 
   /* the rule the naming row's end drew goes with the row, so none stands over the first of the rows */
-  .table-columns thead + tbody > tr:first-child {
+  .table-columns:not(.table-fits-phone) thead + tbody > tr:first-child {
     border-top: 0;
   }
 }

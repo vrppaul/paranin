@@ -300,6 +300,8 @@
   --textarea: 7.5rem;
   /* the least width of a pick's window, a part's number, a title of a few words and its state on one line */
   --pick: 48ch;
+  /* the least width a column of phrases is given in a table on a phone, so its words wrap in a line of a few words, not one a row; a column of short values has none */
+  --table-phrase-least: 16ch;
   /* the room either side of the content */
   --gutter: 3rem;
   /* the room either side of the content on a phone */

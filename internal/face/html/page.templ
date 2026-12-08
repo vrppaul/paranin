@@ -918,21 +918,22 @@ templ (writer PageWriter) fold(role document.Entry) {
 
 // table is rows of cells (DESIGN.md, Table), under the row that names its columns where it has one, as a post's may,
 // in a part that scrolls sideways where the screen is narrower than the table, so the page never does. A table that
-// names its columns is marked, and each of its cells holds its column's name for a phone to show, since a phone folds
-// each of its rows into blocks; a table that names none is marked, since a phone folds it into a grid. Each part names
-// its role, which a browser drops from a table laid out as blocks or a grid.
+// names its columns is marked. Where its text fits a phone's room it stays a table there, and the cells of a column of
+// phrases are marked, which a phone gives a least width; where it does not, a phone folds each row into blocks, and
+// every cell but the row's first holds its column's name to show. A table that names none is marked, since a phone
+// folds it into a grid. Each part names its role, which a browser drops from a table laid out as blocks or a grid.
 templ (writer PageWriter) table(table document.Table) {
-	{{ namesColumns := len(table.Header.Cells) > 0 }}
+	{{ layout := tableLayoutOf(table) }}
 	<div class="table-scroll">
 		<table
-			class={ "table", templ.KV("table-columns", namesColumns), templ.KV("table-headerless", !namesColumns) }
+			class={ "table", templ.KV("table-columns", layout.NamesColumns), templ.KV("table-fits-phone", layout.FitsPhone), templ.KV("table-headerless", !layout.NamesColumns) }
 			role="table"
 		>
-			if namesColumns {
+			if layout.NamesColumns {
 				<thead role="rowgroup">
 					<tr role="row">
-						for _, cell := range table.Header.Cells {
-							<th scope="col" role="columnheader">
+						for columnIndex, cell := range table.Header.Cells {
+							<th scope="col" role="columnheader" class={ templ.KV("table-phrase", layout.holdsPhrases(columnIndex)) }>
 								@writer.spans(cell.Spans)
 							</th>
 						}
@@ -945,7 +946,8 @@ templ (writer PageWriter) table(table document.Table) {
 						for columnIndex, cell := range row.Cells {
 							<td
 								role="cell"
-								if namesColumns {
+								class={ templ.KV("table-phrase", layout.holdsPhrases(columnIndex)) }
+								if layout.NamesColumns && !layout.FitsPhone && columnIndex > 0 {
 									data-column={ document.PlainText(table.Header.Cells[columnIndex].Spans) }
 								}
 							>

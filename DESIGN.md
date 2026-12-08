@@ -450,9 +450,17 @@ Rows of a few cells: the first cell `strong`, the rest `text`; cells `cell_3` ap
 hairline; numbers line up (`tabular-nums`). No stripes. A table in a post stands as a block on `sunk`, `radius`, padded
 `row_half` and `cell_2` as a block of code, its rows set apart by an `edge` hairline, which reads on that ground where
 `quiet` does not (owner, 2026-12-03). A post's table may name its columns: it fills the text's
-column and wraps its cells, the naming row drawn as the table's first, in `strong`. On a phone it folds: each row's
-cells stand one under another, each under its column's name in `caption` `muted`, a cell left empty with no name
-over it, rows set apart by the same hairline, `edge` in a post, and no rule over the first row, the naming row gone (owner, 2026-12-03). A table that names no
+column and wraps its cells, the naming row drawn as the table's first, in `strong`. On a phone a table that names its
+columns stands as a table, as on a wide screen, in the `small` style, where its text fits the phone's room, and folds
+where it does not (owner, 2026-12-08). The server works it out from the text, as the face is monospace: a column needs
+its longest cell where that is no wider than `table_phrase_least`, else the wider of its longest word and that least,
+so a phrase wraps into lines of a few words, which the table holds by giving a column of phrases that least as its
+width; the columns' needs and the `cell_2` between them sum to at most
+`phone_block_room`, the cells of the `small` style a post's block has across on a phone 390 pixels wide. A table that
+folds stands each row's cells one under another: the first cell, which names the row, in `strong` with no column name
+over it, each other cell under its column's name in `caption` `muted`, a cell left empty with no name over it, rows
+set apart by the same hairline, `edge` in a post, and no rule over the first row, the naming row gone (owner,
+2026-12-08). A table that names no
 columns keeps each cell but the last to one line, so on a narrow screen it scrolls inside itself; on a phone it
 folds: each row's last cell stands under the others across its width, and its first cell may wrap, so it fits rather
 than scroll. Whatever scrolls inside itself, a table, shows a thin scrollbar.

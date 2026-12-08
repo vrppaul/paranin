@@ -130,7 +130,7 @@ func piecesOf(words string) []piece {
 		if len(pieces) == 0 {
 			separator = ""
 		}
-		for _, part := range splitAfterSlashes(field) {
+		for _, part := range SplitAfterSlashes(field) {
 			pieces = append(pieces, piece{text: part, cells: look.CellsOf(part), separator: separator, separatorCells: look.CellsOf(separator)})
 			separator = ""
 		}
@@ -138,8 +138,9 @@ func piecesOf(words string) []piece {
 	return pieces
 }
 
-// splitAfterSlashes splits a word after each run of slashes that has something before it and something after it.
-func splitAfterSlashes(word string) []string {
+// SplitAfterSlashes splits a word after each run of slashes that has something before it and something after it: where
+// a path breaks as print breaks it, in a drawing's label and in a row of code alike.
+func SplitAfterSlashes(word string) []string {
 	parts, start := []string{}, 0
 	for index := range len(word) - 1 {
 		endsRun := word[index] == '/' && word[index+1] != '/'

@@ -463,11 +463,11 @@ In a line, Code on a `sunk` ground; on lines of its own, a block padded `row_hal
 wider than the block goes on under itself, never scrolling and never cut: it breaks between its words, a word alone
 wider than the row breaks inside itself, and each row after its first stands two tab stops in, a whole number of them
 so a tab on any row keeps the editor's stops, and opens with a small hook in `edge` in its first two cells, drawn as
-the page's marks are, as the TUI's `↪ ` opens a continued row (owner, 2026-12-04). A row fills with words before it
-breaks, and a path breaks after its slashes too. On a phone a row after the first stands one tab stop in, and the
-spaces that set a line's words in a column close up to one, so the words fill the row; the text copied keeps them
-(owner, 2026-12-08). A tab's stops are `tab_stop` apart, as an editor sets them, not the browser's eight
-cells; the manual writes a tab as the spaces to the same stops.
+the page's marks are, as the TUI's `↪ ` opens a continued row (owner, 2026-12-04). A path breaks after its slashes
+as a diagram's label does, and a comment's mark stays on the row of the word after it. On a phone the spaces that set
+a line's trailing comment in a column close up to one, so the comment's words follow the code on its row; every other
+column keeps its spaces, and the copy button copies them all (owner, 2026-12-08). A tab's stops are `tab_stop` apart,
+as an editor sets them, not the browser's eight cells; the manual writes a tab as the spaces to the same stops.
 
 ### Contents and PageHead
 

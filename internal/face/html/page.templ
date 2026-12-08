@@ -982,15 +982,15 @@ templ codeText(runs []document.CodeRun) {
 	}
 }
 
-// codePieceText is a piece of a line of code: spaces that align its words in a span the stylesheet closes up on a
-// phone, a kind the stylesheet colours in a span its class names, the rest as text. No space stands between two
-// pieces, since each is drawn through a template of its own, and a break after one is a <wbr>, which the browser takes
-// only where the row is full.
+// codePieceText is a piece of a line of code: the spaces that set its trailing comment in a column in a span the
+// stylesheet closes up on a phone, a kind the stylesheet colours in a span its class names, kept whole where it is a
+// comment's mark and the word after it, the rest as text. No space stands between two pieces, since each is drawn
+// through a template of its own, and a break after one is a <wbr>, which the browser takes only where the row is full.
 templ codePieceText(piece codePiece) {
-	if piece.aligns {
-		<span class={ codeAlignmentClass }>{ piece.run.Text }</span>
+	if piece.alignsComment {
+		<span class={ codeCommentAlignmentClass }>{ piece.run.Text }</span>
 	} else if class, coloured := codeClass(piece.run.Kind); coloured {
-		<span class={ class }>{ piece.run.Text }</span>
+		<span class={ class, templ.KV(codeWholeClass, piece.keepsWhole) }>{ piece.run.Text }</span>
 	} else {
 		@text(piece.run.Text)
 	}

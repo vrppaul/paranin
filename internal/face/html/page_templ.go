@@ -5850,10 +5850,10 @@ func codeText(runs []document.CodeRun) templ.Component {
 	})
 }
 
-// codePieceText is a piece of a line of code: spaces that align its words in a span the stylesheet closes up on a
-// phone, a kind the stylesheet colours in a span its class names, the rest as text. No space stands between two
-// pieces, since each is drawn through a template of its own, and a break after one is a <wbr>, which the browser takes
-// only where the row is full.
+// codePieceText is a piece of a line of code: the spaces that set its trailing comment in a column in a span the
+// stylesheet closes up on a phone, a kind the stylesheet colours in a span its class names, kept whole where it is a
+// comment's mark and the word after it, the rest as text. No space stands between two pieces, since each is drawn
+// through a template of its own, and a break after one is a <wbr>, which the browser takes only where the row is full.
 func codePieceText(piece codePiece) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -5871,7 +5871,7 @@ func codePieceText(piece codePiece) templ.Component {
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		if piece.aligns {
+		if piece.alignsComment {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()
@@ -5880,7 +5880,7 @@ func codePieceText(piece codePiece) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var267 = []any{codeAlignmentClass}
+				var templ_7745c5c3_Var267 = []any{codeCommentAlignmentClass}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var267...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -5915,7 +5915,7 @@ func codePieceText(piece codePiece) templ.Component {
 			var templ_7745c5c3_Var269 string
 			templ_7745c5c3_Var269, templ_7745c5c3_Err = templ.JoinStringErrs(piece.run.Text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/page.templ`, Line: 991, Col: 53}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/page.templ`, Line: 991, Col: 60}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var269))
 			if templ_7745c5c3_Err != nil {
@@ -5934,7 +5934,7 @@ func codePieceText(piece codePiece) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				var templ_7745c5c3_Var270 = []any{class}
+				var templ_7745c5c3_Var270 = []any{class, templ.KV(codeWholeClass, piece.keepsWhole)}
 				templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var270...)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
@@ -5969,7 +5969,7 @@ func codePieceText(piece codePiece) templ.Component {
 			var templ_7745c5c3_Var272 string
 			templ_7745c5c3_Var272, templ_7745c5c3_Err = templ.JoinStringErrs(piece.run.Text)
 			if templ_7745c5c3_Err != nil {
-				return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/page.templ`, Line: 993, Col: 40}
+				return templ.Error{Err: templ_7745c5c3_Err, FileName: `face/html/page.templ`, Line: 993, Col: 84}
 			}
 			_, templ_7745c5c3_Err = templ_7745c5c3_Buffer.WriteString(templ.EscapeString(templ_7745c5c3_Var272))
 			if templ_7745c5c3_Err != nil {

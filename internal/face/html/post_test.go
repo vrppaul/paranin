@@ -861,13 +861,15 @@ func TestAPostsCodeIsDrawnALineToAnElementAndCopiesWhole(test *testing.T) {
 			lines: []string{"func main()\n"},
 		},
 		{
-			name: "spaces that align a line and an address's slashes",
+			name: "a comment set in a column, its mark and an address's slashes",
 			runs: []document.CodeRun{
 				{Kind: document.CodeFunction, Text: "known"},
-				{Kind: document.CodePlain, Text: ":    https://pay.data.com/   "},
-				{Kind: document.CodeComment, Text: "# pay\n"},
+				{Kind: document.CodePlain, Text: ":    https://pay.data.com/reports   "},
+				{Kind: document.CodeComment, Text: "# pay without asking\n"},
+				{Kind: document.CodeKeyword, Text: "GET"},
+				{Kind: document.CodePlain, Text: " /reports/2026-q3\n"},
 			},
-			lines: []string{"known:    https://pay.data.com/   # pay\n"},
+			lines: []string{"known:    https://pay.data.com/reports   # pay without asking\n", "GET /reports/2026-q3\n"},
 		},
 	}
 	for _, testCase := range cases {

@@ -5,9 +5,10 @@
 
 /* a line goes on under itself where it is wider than the block, each row after its first two tab stops in, deeper
  * than a line nested one level, so a row that goes on is not read as a line of its own. The browser counts a tab's
- * stops from the indent, not from the row's start, so a first row keeps a tab's stops only where the indent is a whole
- * number of them. Its line end stays a character of the text but draws no row, and a word wider than the block breaks
- * inside itself rather than scroll */
+ * stops from the line's padded edge, where a row that goes on starts, not from the first row's start, which the
+ * negative indent sets before it; so a first row keeps a tab's stops only where the indent is a whole number of them.
+ * Its line end stays a character of the text but draws no row, and a word wider than the block breaks inside itself
+ * rather than scroll */
 .code-line {
   position: relative;
   display: block;
@@ -17,16 +18,16 @@
   overflow-wrap: anywhere;
 }
 
-/* on a phone, whose rows hold few cells, a row that goes on stands one tab stop in, the fewest that keep a tab's stops
- * and still hold the hook; and the spaces that set a line's words in a column close up to one, so a row fills with
- * words before it breaks rather than with the room a wider screen keeps for the column. The text copied keeps them */
-@media (width < 53.75rem) {
-  .code-line {
-    padding-left: var(--tab-stop);
-    text-indent: calc(-1 * var(--tab-stop));
-  }
+/* a comment's mark through the first letter of the word after it, on one row, so no row ends in a bare `#` and the
+ * word may still break inside where it is wider than a row */
+.code-whole {
+  white-space: pre;
+}
 
-  .code-alignment {
+/* on a phone the spaces that set a trailing comment in a column close up to one, so the comment's words follow the
+ * code on its row rather than the room a wider screen keeps for the column; the copy button still copies them */
+@media (width < 53.75rem) {
+  .code-comment-alignment {
     white-space: normal;
   }
 }

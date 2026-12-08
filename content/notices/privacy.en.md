@@ -23,7 +23,12 @@ site still records the page, where you came from and your program, and on the we
 and looks up no country, city or network: your pages on the web then form no visit, while a terminal session is still
 one.
 
-**Why:** to learn what is read and improve the site; my legitimate interest (GDPR Art. 6(1)(f)). **Kept:** 180 days.
+Each night my home server also counts totals from these records: pages read per page, per country and per kind of
+program, which crawlers were answered, and readers and visits per day by that guess. A total holds no reader's code and
+tells no reader from another.
+
+**Why:** to learn what is read and improve the site; my legitimate interest (GDPR Art. 6(1)(f)). **Kept:** each record
+180 days, the totals 13 months.
 
 ## Security logs
 
@@ -55,8 +60,8 @@ passes through Namecheap and Google, which may process it in the US under the EU
 ## Your rights
 
 You may ask me to show, correct, delete or send you your data, or to limit its use, and you may object to the
-statistics and the logs at any time (Art. 21). You may complain to a data protection authority. Nothing here decides
-anything about you automatically.
+statistics and the logs at any time (Art. 21). You may complain to a data protection authority. The site guesses
+whether a person or a program read, for the statistics alone; that guess decides nothing about you.
 
 ## Credits
 

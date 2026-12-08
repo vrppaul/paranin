@@ -621,7 +621,7 @@
     {
       "type": "stat",
       "title": "Attempts failed",
-      "description": "Attempts to deliver that failed and wait to be made again, each by the letter, the adapter and the attempt. Over the dashboard's range.",
+      "description": "Attempts to deliver that failed and wait to be made again, each line once: a restart numbers a letter's attempts from one again, so the line's moment tells two attempts apart. Over the dashboard's range.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -634,7 +634,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app service:keep _msg:=\"an attempt to deliver failed\" | stats count_uniq(id, adapter, attempt) as attempts",
+          "expr": "app:$app service:keep _msg:=\"an attempt to deliver failed\" | stats count_uniq(_time, id, adapter, attempt) as attempts",
           "queryType": "stats"
         }
       ],

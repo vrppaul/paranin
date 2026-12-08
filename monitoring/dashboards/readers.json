@@ -2184,7 +2184,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app event:visit.end $readers detail.exit:in($from_page) | stats count_uniq(id) as moves",
+          "expr": "app:$app event:visit.end $readers | format \"<detail.exit>\" as page | $fold_filters | filter page:in($from_page) | stats count_uniq(id) as moves",
           "queryType": "stats",
           "legendFormat": "left the site"
         }

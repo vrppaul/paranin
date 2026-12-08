@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The privacy page says what the site keeps now: visits and the answer time, the day's code made of the address and kept in place of it, what Do Not Track and Global Privacy Control leave out, the SSH face's log without addresses, the probes' and the web's errors' addresses in the server's memory alone and coded before they leave it, and the owner's home server, which collects the statistics and the logs.
 - Two Grafana dashboards, in `monitoring/dashboards/`: Readers, people apart from bots, where they come from, what they read, their paths and the way to a letter; and Site's health, errors and warnings, letters taken, kept and delivered, events dropped, and the answer time.
 - The SSH face logs no address: a session that showed the TUI is logged by its name as it closes, and a probe's address goes to a file in the host's memory for its blocker, the log summing the probes up once a minute.
 - The day's salt of the record of readers is kept in a file in the host's memory, so a deploy keeps a reader's code for the rest of the day; the day before's is removed as a new day begins.

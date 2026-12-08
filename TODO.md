@@ -37,8 +37,6 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 
 ## The owner's
 
-- The privacy notice's "Security logs" (`content/notices/privacy.en.md` and its Russian) says the server logs SSH connections with the IP address and user name, where the log holds no address and a probe's address goes to a file in the host's memory for its blocker; his text to write.
-- The privacy notice's text on visits (`content/notices/privacy.en.md` and its Russian): what the site keeps of a visit, and that an SSH session not counted is still one; his text to write.
 - On a phone the Switch's links stand 16px tall, under the 24px WCAG 2.5.8 asks for a target: the Switch's own shape, the list's groupings' too.
 - For his real `ru.yaml`: CLDR's `one` takes 21, 31 and on as well as 1, so a count's `one` form reads for both, `все {} часть` as `все 21 часть`; and a day writes its month short, `15 нояб. 2026`, which his `months` may write whole, `ноября`.
 

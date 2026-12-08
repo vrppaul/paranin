@@ -37,7 +37,7 @@ type Page struct {
 const Untranslated = ""
 
 // PageKind is what a page of the site is, by the name the record of readers writes it by, which the dashboards read
-// (monitoring/dashboards): a name changed is a change to the record.
+// (monitoring/dashboards); monitoring/monitoring_test.go fails where a name they quote is changed.
 type PageKind string
 
 const (

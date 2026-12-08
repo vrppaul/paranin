@@ -1,25 +1,17 @@
-/* on a phone the post is one column, its text from the head's edge, the numbers' column kept with no width so a number
- * still shares its paragraph's row: the head's facts under its lead, a quiet hairline under the head, the title
- * smaller; no note stands beside the text, and the sources stand at its end, under a quiet hairline, in the small
- * style */
+/* on a phone the post is one column, its text from the head's edge: the head's facts under its lead, a quiet hairline
+ * under the head, the title smaller; no paragraph's number and no note stands beside the text, and the sources stand
+ * at its end, under a quiet hairline, in the small style */
 @media (width < 53.75rem) {
   .post {
     grid-template-columns:
-      [rail-start rail-end number-start] 0 [number-end text-start aside-start] minmax(0, 1fr)
+      [rail-start rail-end number-start number-end text-start aside-start] minmax(0, 1fr)
       [text-end aside-end];
   }
 
-  /* a phone has no vim keys, though a tick kept from a wider screen may still stand in the hidden box, and no pointer,
-   * so a number is seen only on the paragraph the address names or under a keyboard; with no margin to stand in, it
-   * stands over its paragraph's first line, in the air between it and the block before, at the text's edge */
+  /* a reader on a phone has no use for a paragraph's number; the address still reaches the paragraph, whose own id it
+   * names */
   .post .article .paragraph-number {
-    justify-self: start;
-    line-height: var(--type-caption-line);
-    translate: 0 -100%;
-  }
-
-  .post .article .paragraph-number:not(:focus-visible, :has(+ p:target)) {
-    color: transparent;
+    display: none;
   }
 
   .post-head {

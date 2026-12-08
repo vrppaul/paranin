@@ -10,11 +10,12 @@ import (
 // The list of the files the host fetches into the IP data's folder, which the platform reads from the repository
 const fetchesPath = "../../deploy/fetches.yaml"
 
-// The formats the host checks a fetched file in before it lays it: a MaxMind database, and a list of published
-// addresses in the form Google's lists write
+// The formats the host checks a fetched file in before it lays it: a MaxMind database, a list of published addresses
+// in the form Google's lists write, and a relay's list of a block a line
 const (
 	databaseFormat      = "mmdb"
 	publishedListFormat = "prefixes-json"
+	relayListFormat     = "prefixes-csv"
 )
 
 // fetches is what the host's list says of each file it fetches.
@@ -47,13 +48,20 @@ func TestEveryFileTheVisitorsReadIsFetchedInTheFormatTheyRead(test *testing.T) {
 	for _, fetched := range listed.Files {
 		fetchedFormats[fetched.File] = fetched.Format
 	}
-	agents, err := agentsOf(agentTable())
+	agents, err := agentsOf(embeddedTable(agentTableFile))
 	if err != nil {
 		test.Fatalf("read the table of agents: %v", err)
+	}
+	networks, err := networksOf(embeddedTable(networkTableFile))
+	if err != nil {
+		test.Fatalf("read the table of networks: %v", err)
 	}
 	read := []readFile{{name: citiesFile, format: databaseFormat}, {name: networksFile, format: databaseFormat}}
 	for _, list := range listsOf(agents) {
 		read = append(read, readFile{name: list, format: publishedListFormat})
+	}
+	for _, list := range networks.relayLists {
+		read = append(read, readFile{name: list.File, format: relayListFormat})
 	}
 	for _, file := range read {
 		if fetchedFormats[file.name] != file.format {

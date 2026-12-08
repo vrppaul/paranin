@@ -109,9 +109,9 @@ relay:
   - 44444 # Forcepoint
 
 relay_lists:
-  # iCloud Private Relay's exits, which Apple publishes: https://mask-api.icloud.com/egress-ip-ranges.csv. Its
-  # carriers are the networks its exits lie in; until the file is read, any address of theirs is a relay's, so a
-  # missing file judges no person a bot
+  # iCloud Private Relay's exits, which Apple publishes (deploy/fetches.yaml names the URL). Its carriers are the
+  # networks its exits lie in; until the file is read, any address of theirs is a relay's, so a missing file judges
+  # no person a bot
   - file: icloud-private-relay.csv
     carriers:
       - 13335 # Cloudflare

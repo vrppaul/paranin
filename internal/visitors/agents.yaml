@@ -2,9 +2,10 @@
 # client's version, names it by, matched as a whole word in any case, the first entry that matches taken, so a
 # narrower token stands before a wider one. Its kind is one of events.AgentKinds. An agent anyone may name itself as
 # names the file of the addresses its owner publishes for it, which the host fetches into the folder of the IP data
-# from the URL deploy/fetches.yaml gives it, each in the form Google's lists write: {"prefixes": [{"ipv4Prefix": ...}, {"ipv6Prefix": ...}]}. A terminal's
-# HTTP client is told apart by the one list of them (internal/clients), which the web chooses the manual by too; this
-# table chooses no format (docs/SEO.md, Formats).
+# from the URL deploy/fetches.yaml gives it, each in the form Google's lists write:
+# {"prefixes": [{"ipv4Prefix": ...}, {"ipv6Prefix": ...}]}. A terminal's HTTP client is told apart by the one list of
+# them (internal/clients), which the web chooses the manual by too; this table chooses no format (docs/SEO.md,
+# Formats).
 agents:
   # Search engines' crawlers
   - {token: Googlebot, name: Googlebot, kind: crawler.search, addresses: google-common-crawlers.json}

@@ -1420,6 +1420,7 @@ design/tokens.yaml       # the design's colours, lengths in cells, shares of the
 design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
 monitoring/dashboards/   # Grafana's Readers and Site's health, as Grafana exports them, which the platform provisions
+deploy/fetches.yaml      # the files the host fetches into the IP data's folder: each one's URL, format and largest size
 monitoring/totals.yaml   # the daily totals' LogsQL queries, which the platform runs each night over each day of the lines
 Dockerfile               # the one image the site and the keep run: the page, the drawings, the binary, on distroless static
 deploy/compose.yaml      # the site and the keep as Coolify builds them from main and deploys them: the build, users, the socket's group, volumes, bounds, runtime, health
@@ -1631,7 +1632,7 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   no visit; an SSH session of theirs still carries its session's id and
   its visit, which group that session's acts alone and name nothing
   beyond it. The IP data are files of the host's folder
-  `/srv/paranin/ipdata`, mounted read-only, which the host fetches,
+  `/srv/paranin/ipdata`, mounted read-only, which the host fetches (`deploy/fetches.yaml`),
   writing each beside its place and renaming it over it; the site reads
   each whole into memory and takes it only where it places a known
   address, keeping what it read before on any fault, so no write of the

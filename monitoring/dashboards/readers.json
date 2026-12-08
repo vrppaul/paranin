@@ -44,9 +44,9 @@
         "type": "constant",
         "name": "steps",
         "label": "steps",
-        "query": "((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false))",
+        "query": "(step:true or (-step:* ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false))))",
         "hide": 2,
-        "description": "A step of a visit, as the site counts one: a page read, or a file fetched whole."
+        "description": "A step of a visit, as each event says. An event with no step key was written before the site said it, and is read by the site's rule copied here: a page read, or a file fetched whole. The journal keeps such events 180 days; the copy, and every -step:* branch, goes with the last of them."
       },
       {
         "type": "constant",
@@ -68,7 +68,7 @@
         "type": "constant",
         "name": "number_steps",
         "label": "number_steps",
-        "query": "running_stats by (visit) count() as step",
+        "query": "running_stats by (visit) count() as step_number",
         "hide": 2,
         "description": "Each step numbered in its visit, in order of time."
       },
@@ -1412,7 +1412,7 @@
     {
       "type": "table",
       "title": "Top posts",
-      "description": "Posts read in visits of the readers chosen above, in any language: the visits that read each, and its reads.",
+      "description": "Posts read in visits of the readers chosen above, in any language, an older version by its own address: the visits that read each, and its reads.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -1425,7 +1425,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app $steps $readers page:~\"^(/[a-z]{2})?/blog/[^/?]+$\" -page:~\"/series$\" | $fold_filters | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
+          "expr": "app:$app $steps $readers (page_kind:post or (-step:* page:~\"^(/[a-z]{2})?/blog/[^/?]+$\" -page:~\"/series$\")) | $fold_filters | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
           "queryType": "stats"
         }
       ],
@@ -1938,7 +1938,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app ((event:page.view detail.prefetch:false) or event:letter.sent or (event:form.step detail.step:opened)) visit:* $readers | stats by (visit) count() if (event:page.view page:~\"^(/[a-z]{2})?/(experience|projects)?([?].*)?$\") as resume_reads, count() if ((event:page.view page:~\"^(/[a-z]{2})?/contact$\") or event:form.step or event:letter.sent) as contact_reads, count() if (event:letter.sent) as letters | stats count() if (resume_reads:>0) as resume, count() if (resume_reads:>0 contact_reads:>0) as contact, count() if (resume_reads:>0 letters:>0) as letter",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or event:letter.sent or (event:form.step detail.step:opened)) visit:* $readers | stats by (visit) count() if (event:page.view (page_kind:resume or (-step:* page:~\"^(/[a-z]{2})?/(experience|projects)?([?].*)?$\"))) as resume_reads, count() if ((event:page.view (page_kind:contact or (-step:* page:~\"^(/[a-z]{2})?/contact$\"))) or event:form.step or event:letter.sent) as contact_reads, count() if (event:letter.sent) as letters | stats count() if (resume_reads:>0) as resume, count() if (resume_reads:>0 contact_reads:>0) as contact, count() if (resume_reads:>0 letters:>0) as letter",
           "queryType": "stats"
         }
       ],
@@ -2173,7 +2173,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | join by (visit, step) (app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | math step + 1 as step | rename page as previous | fields visit, step, previous) inner | filter previous:in($from_page) | stats by (page) count() as moves | sort by (moves desc) | limit 12",
+          "expr": "app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | join by (visit, step_number) (app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | math step_number + 1 as step_number | rename page as previous | fields visit, step_number, previous) inner | filter previous:in($from_page) | stats by (page) count() as moves | sort by (moves desc) | limit 12",
           "queryType": "stats",
           "legendFormat": "{{page}}"
         },
@@ -2276,7 +2276,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | join by (visit, step) (app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | math step + 1 as step | rename page as previous | fields visit, step, previous) inner | filter -previous:eq_field(page) | rename previous as source, page as target | stats by (source, target) count() as mainstat | format \"<source> → <target>\" as id",
+          "expr": "app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | join by (visit, step_number) (app:$app $steps visit:* $readers | $fold_filters | $one_line_each | $number_steps | math step_number + 1 as step_number | rename page as previous | fields visit, step_number, previous) inner | filter -previous:eq_field(page) | rename previous as source, page as target | stats by (source, target) count() as mainstat | format \"<source> → <target>\" as id",
           "queryType": "stats"
         }
       ],
@@ -2397,7 +2397,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app event:visit.end $readers | sort by (detail.end desc) | limit 25 | join by (visit) (app:$app $steps visit:* | $fold_filters | $one_line_each | $number_steps | join by (visit, step) (app:$app $steps visit:* | $fold_filters | $one_line_each | $number_steps | math step - 1 as step | copy _time as next_at | fields visit, step, next_at) | math round((next_at - _time) / 1e9) as seconds | format if (next_at:*) \"<page> (<seconds> s)\" as step_text | format if (-next_at:*) \"<page>\" as step_text | stats by (visit) json_values(step_text) sort by (_time) limit 12 as chain | json_array_concat \" → \" from chain | replace ('{\"step_text\":\"', '') at chain | replace ('\"}', '') at chain) | fields detail.end, detail.verdict, face, format, agent_kind, country, referrer_host, detail.steps, detail.seconds, detail.letter_sent, chain",
+          "expr": "app:$app event:visit.end $readers | sort by (detail.end desc) | limit 25 | join by (visit) (app:$app $steps visit:* | $fold_filters | $one_line_each | $number_steps | join by (visit, step_number) (app:$app $steps visit:* | $fold_filters | $one_line_each | $number_steps | math step_number - 1 as step_number | copy _time as next_at | fields visit, step_number, next_at) | math round((next_at - _time) / 1e9) as seconds | format if (next_at:*) \"<page> (<seconds> s)\" as step_text | format if (-next_at:*) \"<page>\" as step_text | stats by (visit) json_values(step_text) sort by (_time) limit 12 as chain | json_array_concat \" → \" from chain | replace ('{\"step_text\":\"', '') at chain | replace ('\"}', '') at chain) | fields detail.end, detail.verdict, face, format, agent_kind, country, referrer_host, detail.steps, detail.seconds, detail.letter_sent, chain",
           "queryType": "instant",
           "maxLines": 1000
         }

@@ -9,14 +9,15 @@ package events
 
 import "time"
 
-// Event is one thing a reader did: on which face and in which format, by whom, on which page and in which language,
-// sent from where, in which session over SSH, and what it was. A host fills these; the recorder stamps the moment,
-// the visit, and a name of the event's own.
+// Event is one thing a reader did: on which face and in which format, by whom, on which page, of which kind, and in
+// which language, sent from where, in which session over SSH, and what it was. A host fills these; the recorder
+// stamps the moment, the visit, and a name of the event's own.
 type Event struct {
 	Face     Face
 	Format   Format
 	Visitor  Visitor
 	Page     string
+	PageKind PageKind
 	Language string
 	Referrer Referrer
 	Campaign Campaign
@@ -49,6 +50,11 @@ const (
 	FormatManual   Format = "manual"
 	FormatTUI      Format = "tui"
 )
+
+// PageKind is the kind of page an event is on, the résumé, a post or the contact page, by the name the content's own
+// model gives it (document.PageKind), which a host hands on as it is; none where the event is on no page of the
+// content: a feed, a card, robots.txt, an address of no page.
+type PageKind string
 
 // Visitor is who a reader is, as far as the site counts readers without knowing any: a name for the day, which the
 // next day's does not match, empty where the reader asked not to be counted; where the reader is, by country and city,

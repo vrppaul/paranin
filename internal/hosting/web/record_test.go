@@ -13,6 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
@@ -91,25 +92,37 @@ func read(server http.Handler, asked readerRequest) *httptest.ResponseRecorder {
 	return response
 }
 
-// recorded is an event as a test reads it: the page, the format and the detail.
+// recorded is an event as a test reads it: the page and its kind, the format and the detail.
 type recorded struct {
-	page   string
-	format events.Format
-	detail events.Detail
+	page     string
+	pageKind events.PageKind
+	format   events.Format
+	detail   events.Detail
 }
 
 // recordedOf are events as a test reads them.
 func recordedOf(kept []events.Event) []recorded {
 	read := []recorded{}
 	for _, event := range kept {
-		read = append(read, recorded{page: event.Page, format: event.Format, detail: event.Detail})
+		read = append(read, recorded{page: event.Page, pageKind: event.PageKind, format: event.Format, detail: event.Detail})
 	}
 	return read
 }
 
-// What a reader reads is recorded where it counts: a page read by the address it is known by, in the format sent; a
-// feed or a card by its path and status; a move or an address of no page by its status alone; a file a page loads,
-// never.
+// The kinds of page a test's events are on, as the content's model names them
+const (
+	resumeKind  = events.PageKind(document.PageResume)
+	blogKind    = events.PageKind(document.PageBlog)
+	postKind    = events.PageKind(document.PagePost)
+	contactKind = events.PageKind(document.PageContact)
+	cvKind      = events.PageKind(document.PageCV)
+	indexKind   = events.PageKind(document.PageIndex)
+	noPageKind  = events.PageKind(document.PageNone)
+)
+
+// What a reader reads is recorded where it counts: a page read by the address it is known by and its kind, in the
+// format sent; the CV and the index by their path and kind; a feed or a card by its path and status; a move or an
+// address of no page by its status alone; a file a page loads, never.
 func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 	notPrefetched := events.PageView{Prefetch: false}
 	servedFile := events.Request{Status: http.StatusOK, Answer: events.AnswerFile, Prefetch: false}
@@ -119,17 +132,21 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 		headers map[string]string
 		want    []recorded
 	}{
-		{name: "a page in a browser", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf}, want: []recorded{{page: "/", format: events.FormatHTML, detail: notPrefetched}}},
-		{name: "a page asked in markdown", path: "/blog", headers: map[string]string{acceptHeader: "text/markdown"}, want: []recorded{{page: "/blog", format: events.FormatMarkdown, detail: notPrefetched}}},
-		{name: "a page read by curl", path: "/blog", headers: map[string]string{userAgentHeader: curlAgent}, want: []recorded{{page: "/blog", format: events.FormatManual, detail: notPrefetched}}},
-		{name: "a page's markdown at its own path", path: "/index.md", headers: nil, want: []recorded{{page: "/", format: events.FormatMarkdown, detail: notPrefetched}}},
-		{name: "the blog's feed", path: "/blog.atom", headers: nil, want: []recorded{{page: "/blog.atom", format: events.FormatNone, detail: servedFile}}},
-		{name: "a card", path: cardPath, headers: nil, want: []recorded{{page: cardPath, format: events.FormatNone, detail: servedFile}}},
-		{name: "an address of no page", path: "/wp-login.php", headers: nil, want: []recorded{{page: "", format: events.FormatNone, detail: events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false}}}},
-		{name: "a path a slash ends", path: "/blog/", headers: nil, want: []recorded{{page: "", format: events.FormatNone, detail: events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false}}}},
+		{name: "a page in a browser", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf}, want: []recorded{{page: "/", pageKind: resumeKind, format: events.FormatHTML, detail: notPrefetched}}},
+		{name: "a page asked in markdown", path: "/blog", headers: map[string]string{acceptHeader: "text/markdown"}, want: []recorded{{page: "/blog", pageKind: blogKind, format: events.FormatMarkdown, detail: notPrefetched}}},
+		{name: "a page read by curl", path: "/blog", headers: map[string]string{userAgentHeader: curlAgent}, want: []recorded{{page: "/blog", pageKind: blogKind, format: events.FormatManual, detail: notPrefetched}}},
+		{name: "a page's markdown at its own path", path: "/index.md", headers: nil, want: []recorded{{page: "/", pageKind: resumeKind, format: events.FormatMarkdown, detail: notPrefetched}}},
+		{name: "a post", path: "/blog/reading-slowly", headers: map[string]string{acceptHeader: browserAcceptOf}, want: []recorded{{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatHTML, detail: notPrefetched}}},
+		{name: "the contact page", path: "/contact", headers: map[string]string{acceptHeader: browserAcceptOf}, want: []recorded{{page: "/contact", pageKind: contactKind, format: events.FormatHTML, detail: notPrefetched}}},
+		{name: "the CV", path: printedCVPath, headers: nil, want: []recorded{{page: printedCVPath, pageKind: cvKind, format: events.FormatNone, detail: servedFile}}},
+		{name: "the index", path: "/llms.txt", headers: nil, want: []recorded{{page: "/llms.txt", pageKind: indexKind, format: events.FormatNone, detail: servedFile}}},
+		{name: "the blog's feed", path: "/blog.atom", headers: nil, want: []recorded{{page: "/blog.atom", pageKind: noPageKind, format: events.FormatNone, detail: servedFile}}},
+		{name: "a card", path: cardPath, headers: nil, want: []recorded{{page: cardPath, pageKind: noPageKind, format: events.FormatNone, detail: servedFile}}},
+		{name: "an address of no page", path: "/wp-login.php", headers: nil, want: []recorded{{page: "", pageKind: noPageKind, format: events.FormatNone, detail: events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false}}}},
+		{name: "a path a slash ends", path: "/blog/", headers: nil, want: []recorded{{page: "", pageKind: noPageKind, format: events.FormatNone, detail: events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false}}}},
 		{name: "the page's stylesheet", path: stylesheetPath, headers: nil, want: []recorded{}},
 		{name: "a post's picture", path: picturePath, headers: nil, want: []recorded{}},
-		{name: "a page fetched ahead", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf, purposeHeader: "prefetch;prerender"}, want: []recorded{{page: "/", format: events.FormatHTML, detail: events.PageView{Prefetch: true}}}},
+		{name: "a page fetched ahead", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf, purposeHeader: "prefetch;prerender"}, want: []recorded{{page: "/", pageKind: resumeKind, format: events.FormatHTML, detail: events.PageView{Prefetch: true}}}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -250,7 +267,7 @@ func TestAPagesHeadIsNoPageRead(test *testing.T) {
 		request.RemoteAddr = readerRemote
 		request.Header.Set(acceptHeader, browserAcceptOf)
 		server.ServeHTTP(httptest.NewRecorder(), request)
-		want := []recorded{{page: "/", format: events.FormatHTML, detail: events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false, Took: 0}}}
+		want := []recorded{{page: "/", pageKind: resumeKind, format: events.FormatHTML, detail: events.Request{Status: http.StatusOK, Answer: events.AnswerHead, Prefetch: false, Took: 0}}}
 		if got := recordedOf(kept.all()); !slices.Equal(got, want) {
 			test.Errorf("HEAD / recorded %+v; want %+v", got, want)
 		}
@@ -326,7 +343,7 @@ func TestALetterTheInboxTakesIsRecorded(test *testing.T) {
 		fields url.Values
 		want   []recorded
 	}{
-		{name: "a letter taken", fields: goodFields(), want: []recorded{{page: contactPath, format: events.FormatNone, detail: events.LetterSent{}}}},
+		{name: "a letter taken", fields: goodFields(), want: []recorded{{page: contactPath, pageKind: contactKind, format: events.FormatNone, detail: events.LetterSent{}}}},
 		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, want: []recorded{}},
 		{name: "a letter in the trap", fields: trapped, want: []recorded{}},
 	}

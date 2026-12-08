@@ -1568,7 +1568,11 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   (`events.StopGrace`). The record knows visits (owner, 2026-12-07),
   as gap-based sessionization does: the recorder's one goroutine, as it
   takes each event, stamps it with its reader's visit, so an event and
-  its stamp never part and no second stream says a step twice. A visit is a
+  its stamp never part and no second stream says a step twice. Each
+  event says whether it is a step of its visit, and the kind of the
+  page it is on by the name the content's model gives it
+  (`document.PageKind`), so a dashboard copies neither the rule of a
+  step nor the paths of the routes. A visit is a
   reader's on one face, kept by the day's name on the web and by the
   session over SSH. It opens at a page read, a file fetched, never one
   fetched ahead, or an SSH session's opening, and closes after 30

@@ -16,19 +16,21 @@ import (
 
 // writtenLine is a line the sink wrote, as a collector reads it, by the keys a test reads.
 type writtenLine struct {
-	Kind    string          `json:"kind"`
-	Time    time.Time       `json:"time"`
-	Event   string          `json:"event"`
-	Schema  int             `json:"schema"`
-	ID      string          `json:"id"`
-	Face    Face            `json:"face"`
-	Page    string          `json:"page"`
-	Visitor string          `json:"visitor"`
-	Country string          `json:"country"`
-	Network NetworkKind     `json:"network_kind"`
-	Visit   string          `json:"visit"`
-	Session string          `json:"session"`
-	Detail  json.RawMessage `json:"detail"`
+	Kind     string          `json:"kind"`
+	Time     time.Time       `json:"time"`
+	Event    string          `json:"event"`
+	Schema   int             `json:"schema"`
+	ID       string          `json:"id"`
+	Face     Face            `json:"face"`
+	Page     string          `json:"page"`
+	PageKind PageKind        `json:"page_kind"`
+	Step     *bool           `json:"step"`
+	Visitor  string          `json:"visitor"`
+	Country  string          `json:"country"`
+	Network  NetworkKind     `json:"network_kind"`
+	Visit    string          `json:"visit"`
+	Session  string          `json:"session"`
+	Detail   json.RawMessage `json:"detail"`
 }
 
 // linesOf are the lines a sink wrote into a buffer so far, each read as a collector reads it.
@@ -103,10 +105,13 @@ type refusingSink struct{}
 
 func (refusingSink) Write([]Event) error { return errors.New("the journal is gone") }
 
+// The kind of page a test's page read is on, as a host hands it in
+const readKind PageKind = "post"
+
 // A page read on the web, as a test hands it in.
 func pageRead(page string) Event {
 	return Event{
-		Face: FaceWeb, Format: FormatHTML, Page: page, Language: "",
+		Face: FaceWeb, Format: FormatHTML, Page: page, PageKind: readKind, Language: "",
 		Visitor:  Visitor{ID: "a1b2", Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: "", Kind: NetworkHosting}, Agent: Agent{Kind: AgentBrowser, Name: "", Verification: Unchecked}},
 		Referrer: Referrer{Host: "", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: PageView{Prefetch: false},
 	}
@@ -136,8 +141,39 @@ func TestEachEventIsALineOfFlatKeys(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			got := testCase.line
-			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.Visitor != "a1b2" || got.Country != "CZ" || got.Network != NetworkHosting {
-				test.Errorf("the line reads %+v; want an event %q of the page %q by the visitor a1b2 from CZ, through a hosting provider's network", got, testCase.event, testCase.page)
+			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.PageKind != readKind || got.Visitor != "a1b2" || got.Country != "CZ" || got.Network != NetworkHosting {
+				test.Errorf("the line reads %+v; want an event %q of the page %q, a %q, by the visitor a1b2 from CZ, through a hosting provider's network", got, testCase.event, testCase.page, readKind)
+			}
+		})
+	}
+}
+
+// Each line says whether its event is a step of its visit, false as plainly as true, so a line that says neither was
+// written before the record said it: a page read or a file sent whole is a step, and nothing else is.
+func TestEachLineSaysWhetherItsEventIsAStep(test *testing.T) {
+	cases := []struct {
+		name   string
+		detail Detail
+		step   bool
+	}{
+		{name: "a page read", detail: PageView{Prefetch: false, Took: 0}, step: true},
+		{name: "a page fetched ahead", detail: PageView{Prefetch: true, Took: 0}, step: false},
+		{name: "a file sent", detail: Request{Status: statusSent, Answer: AnswerFile, Prefetch: false, Took: 0}, step: true},
+		{name: "a file the cache holds", detail: Request{Status: statusNotModified, Answer: AnswerFile, Prefetch: false, Took: 0}, step: false},
+		{name: "the page of no page", detail: Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false, Took: 0}, step: false},
+		{name: "a session's opening", detail: SessionOpen{Columns: 80, Rows: 24}, step: false},
+		{name: "a letter", detail: LetterSent{}, step: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			var written bytes.Buffer
+			event := pageRead("/")
+			event.Detail = testCase.detail
+			if err := NewLines(&written).Write([]Event{event}); err != nil {
+				test.Fatalf("write an event: %v", err)
+			}
+			if step := linesOf(test, &written)[0].Step; step == nil || *step != testCase.step {
+				test.Errorf("the line of %+v says it is a step: %v; want it to say %t", testCase.detail, step, testCase.step)
 			}
 		})
 	}

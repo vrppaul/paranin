@@ -76,22 +76,39 @@ const (
 	countedPage
 )
 
-// counting is what an answer counts as: for a page, the address it is known by, its language and the format sent.
+// counting is what an answer counts as: for a page, the address it is known by, its language and the format sent; for
+// a page or a file that is a page of the content, as the CV is, the page's kind.
 type counting struct {
 	kind     counted
 	page     string
+	pageKind events.PageKind
 	language string
 	format   events.Format
 }
 
 // countedAs is the counting of an answer that is no page.
 func countedAs(kind counted) counting {
-	return counting{kind: kind, page: "", language: "", format: events.FormatNone}
+	return counting{kind: kind, page: "", pageKind: noPage, language: "", format: events.FormatNone}
 }
 
-// readAs is an answer counted as a page read in a format, by the address the page is known by and its language.
+// fileOf is the counting of a file the site serves that is a page of the content of a kind, the CV or the index.
+func fileOf(kind document.PageKind) counting {
+	return counting{kind: countedFile, page: "", pageKind: events.PageKind(kind), language: "", format: events.FormatNone}
+}
+
+// readAs is an answer counted as a page read in a format, by the address the page is known by, its kind and its
+// language.
 func (sent answer) readAs(page document.Page, language string, format events.Format) answer {
-	sent.counted = counting{kind: countedPage, page: routes.Path(page, routes.FormatChosen), language: language, format: format}
+	sent.counted = counting{
+		kind: countedPage, page: routes.Path(page, routes.FormatChosen), pageKind: events.PageKind(page.Kind), language: language,
+		format: format,
+	}
+	return sent
+}
+
+// countedAsFileOf is an answer counted as a file the site serves that is a page of the content of a kind.
+func (sent answer) countedAsFileOf(kind document.PageKind) answer {
+	sent.counted = fileOf(kind)
 	return sent
 }
 
@@ -126,13 +143,13 @@ func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status
 	switch answered.kind {
 	case countedNever:
 	case countedFile:
-		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, answered.pageKind, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
 	case countedMoved:
-		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, "", noPage, "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
 	case countedMissing:
-		server.record(request, drawn, eventOf(events.FormatNone, "", "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, "", noPage, "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
 	case countedPage:
-		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch, took)))
+		server.record(request, drawn, eventOf(answered.format, answered.page, answered.pageKind, answered.language, pageDetailOf(request, status, prefetch, took)))
 	}
 }
 
@@ -144,10 +161,14 @@ func pageDetailOf(request *http.Request, status int, prefetch bool, took events.
 	return events.PageView{Prefetch: prefetch, Took: took}
 }
 
-// eventOf is an event of the web, in a format, on a page, in a language, of a detail, whose reader record names.
-func eventOf(format events.Format, page, language string, detail events.Detail) events.Event {
+// The kind of page an event on no page of the content is on
+const noPage = events.PageKind(document.PageNone)
+
+// eventOf is an event of the web, in a format, on a page of a kind, in a language, of a detail, whose reader record
+// names.
+func eventOf(format events.Format, page string, pageKind events.PageKind, language string, detail events.Detail) events.Event {
 	return events.Event{
-		Face: events.FaceWeb, Format: format, Page: page, Language: language, Detail: detail,
+		Face: events.FaceWeb, Format: format, Page: page, PageKind: pageKind, Language: language, Detail: detail,
 		Visitor: events.Visitor{
 			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: "", Kind: events.NetworkUnlisted},
 			Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked},

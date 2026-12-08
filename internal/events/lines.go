@@ -43,7 +43,8 @@ func (lines *Lines) Write(batch []Event) error {
 	return nil
 }
 
-// line is an event as a line writes it.
+// line is an event as a line writes it. Step, whether the event is a step of its visit, is written false as plainly as
+// true, so a line that says neither was written before the record said it.
 type line struct {
 	Kind           string       `json:"kind"`
 	Time           time.Time    `json:"time"`
@@ -56,6 +57,8 @@ type line struct {
 	Visit          string       `json:"visit,omitempty"`
 	Session        string       `json:"session,omitempty"`
 	Page           string       `json:"page,omitempty"`
+	PageKind       PageKind     `json:"page_kind,omitempty"`
+	Step           bool         `json:"step"`
 	Language       string       `json:"lang,omitempty"`
 	AgentKind      AgentKind    `json:"agent_kind,omitempty"`
 	AgentName      string       `json:"agent_name,omitempty"`
@@ -79,7 +82,7 @@ func lineOf(event Event) line {
 	return line{
 		Kind: eventKind, Time: event.at.UTC(), Event: named.event, Schema: named.schema, ID: event.id,
 		Face: event.Face, Format: event.Format, Visitor: visitor.ID, Visit: event.visit, Session: event.Session,
-		Page: bounded(event.Page), Language: bounded(event.Language),
+		Page: bounded(event.Page), PageKind: event.PageKind, Step: actOf(event.Detail) == actStep, Language: bounded(event.Language),
 		AgentKind: visitor.Agent.Kind, AgentName: bounded(visitor.Agent.Name), AgentVerified: visitor.Agent.Verification,
 		ReferrerHost: bounded(event.Referrer.Host), ReferrerPage: bounded(event.Referrer.Page),
 		CampaignSource: bounded(event.Campaign.Source), CampaignMedium: bounded(event.Campaign.Medium),

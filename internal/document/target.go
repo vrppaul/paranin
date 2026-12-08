@@ -36,32 +36,33 @@ type Page struct {
 // Untranslated is the translation of a page in the site's own language: none.
 const Untranslated = ""
 
-// PageKind is what a page of the site is.
-type PageKind int
+// PageKind is what a page of the site is, by the name the record of readers writes it by, which the dashboards read
+// (monitoring/dashboards): a name changed is a change to the record.
+type PageKind string
 
 const (
 	// PageNone is no page: a page left unset is none
-	PageNone PageKind = iota
+	PageNone PageKind = ""
 	// PageResume is the résumé, the site's first page; it has no slug
-	PageResume
+	PageResume PageKind = "resume"
 	// PageProject is a project's own page, by the project's slug
-	PageProject
+	PageProject PageKind = "project"
 	// PageIndex is the site's index, the list of its pages an agent reads first; it has no slug
-	PageIndex
+	PageIndex PageKind = "index"
 	// PagePost is a post of the blog, by its slug; it has no tabs
-	PagePost
+	PagePost PageKind = "post"
 	// PageBlog is the blog's list, its posts by year, or a view of it filtered by a tag; it has no slug and no tabs
-	PageBlog
+	PageBlog PageKind = "blog"
 	// PageBlogSeries is the blog's list, its posts by series; it has no slug and no tabs
-	PageBlogSeries
+	PageBlogSeries PageKind = "blog.series"
 	// PageContact is the page of the form that writes to the author; it has no slug and no tabs
-	PageContact
+	PageContact PageKind = "contact"
 	// PageCV is the CV, the résumé as cv.pdf prints it, which no browser reads as a page and no preview shows; it has
 	// no slug and no tabs
-	PageCV
+	PageCV PageKind = "cv"
 	// PageNotice is a notice, a page the site writes of itself, as the privacy page, by its name as its slug; it has no
 	// tabs
-	PageNotice
+	PageNotice PageKind = "notice"
 )
 
 // PageOf is the page of a kind that has no slug and is shown whole: the résumé, the index, the blog's

@@ -63,7 +63,7 @@ func (reading reader) through(network NetworkKind, referrer string) reader {
 // act is an event of the reader's, on a page, of a detail.
 func (reading reader) act(page string, detail Detail) Event {
 	return Event{
-		Face: reading.face, Format: FormatHTML, Page: page, Language: "", Session: reading.session,
+		Face: reading.face, Format: FormatHTML, Page: page, PageKind: readKind, Language: "", Session: reading.session,
 		Visitor: Visitor{
 			ID: reading.visitor, Place: Place{Country: "CZ", City: "Prague"},
 			Network: Network{Number: 0, Organization: "", Kind: reading.network},
@@ -248,8 +248,8 @@ func TestAGapOfHalfAnHourClosesAVisit(test *testing.T) {
 			test.Errorf("the visit ends %+v at %v, of the visit %q; want %+v at %v, of %q",
 				ended, closing.Time, closing.Visit, want, lastAct.Add(visitGap), lines[0].Visit)
 		}
-		if closing.Visitor != "" || closing.Page != "" || closing.Country != "CZ" || closing.Face != FaceWeb {
-			test.Errorf("the visit's end is %+v; want the web's, from CZ, of no reader's name and no page", closing)
+		if closing.Visitor != "" || closing.Page != "" || closing.PageKind != "" || closing.Country != "CZ" || closing.Face != FaceWeb {
+			test.Errorf("the visit's end is %+v; want the web's, from CZ, of no reader's name and no page of any kind", closing)
 		}
 		if lines[3].Visit == "" || lines[3].Visit == lines[0].Visit {
 			test.Errorf("the page after the gap is in the visit %q; want one other than %q", lines[3].Visit, lines[0].Visit)

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/visitors"
 )
@@ -86,21 +87,23 @@ func eventsOfASession(test *testing.T, variables ...variable) []events.Event {
 	return append(opened, second, kept.next(test))
 }
 
-// namesOf are events as a test reads them: their details' types, each with the page it was on.
+// namesOf are events as a test reads them: their details' types, each with the page it was on and the page's kind.
 func namesOf(kept []events.Event) []string {
 	names := []string{}
 	for _, event := range kept {
-		names = append(names, fmt.Sprintf("%T %s", event.Detail, event.Page))
+		names = append(names, fmt.Sprintf("%T %s %s", event.Detail, event.Page, event.PageKind))
 	}
 	return names
 }
 
 // A session is recorded as it opens on its first page, each page it shows, and as it closes, with how many it showed,
-// every event named by the session.
+// every event named by the session and on the kind of page it shows, the résumé's tabs here.
 func TestASessionIsRecordedOpeningShowingAndClosing(test *testing.T) {
 	kept := eventsOfASession(test)
+	const resume = " " + string(document.PageResume)
 	want := []string{
-		"events.SessionOpen /", "events.PageView /", "events.PageView " + secondTabPage, "events.SessionClose " + secondTabPage,
+		"events.SessionOpen /" + resume, "events.PageView /" + resume, "events.PageView " + secondTabPage + resume,
+		"events.SessionClose " + secondTabPage + resume,
 	}
 	if got := namesOf(kept); !slices.Equal(got, want) {
 		test.Fatalf("a session going to its second tab recorded %q; want %q", got, want)

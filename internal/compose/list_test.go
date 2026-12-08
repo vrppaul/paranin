@@ -148,7 +148,7 @@ func TestTheListsHeadNamesTheTagsOfTheListedPosts(test *testing.T) {
 		head := list.Document.Head
 		if head.Page.Kind != pages[index] || !reflect.DeepEqual(document.TagsOf(fixtures.KindOf[document.HeadList](test, head).Filters), want) || document.PlainText(head.Title) != snapshot.Own.Words.Blog ||
 			document.PlainText(head.Lead) != "What the writer reads, and how." || document.PlainText(head.Description()) != descriptions[index] {
-			test.Errorf("the list's head = %+v, want the page of kind %d, the tags %q, the blog's name and line, and the description %q",
+			test.Errorf("the list's head = %+v, want the page of kind %q, the tags %q, the blog's name and line, and the description %q",
 				head, pages[index], want, descriptions[index])
 		}
 	}

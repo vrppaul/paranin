@@ -155,10 +155,11 @@ func (record *sessionRecord) showedTUI() bool {
 	return !record.opened.IsZero()
 }
 
-// record records an event of the session, of the reader, on the page it shows.
+// record records an event of the session, of the reader, on the page it shows, by its address and its kind.
 func (record *sessionRecord) record(detail events.Detail) {
 	record.recorder.Record(events.Event{
 		Face: events.FaceSSH, Format: events.FormatTUI, Visitor: record.visitor, Page: routes.Path(record.shown, routes.FormatChosen),
+		PageKind: events.PageKind(record.shown.Kind),
 		Language: cmp.Or(record.shown.Translation, words.English), Referrer: events.Referrer{Host: "", Page: ""},
 		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: record.session, Detail: detail,
 	})

@@ -169,7 +169,8 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
 	if _, isSent := outcome.(letter.Sent); isSent {
-		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, "", events.LetterSent{}))
+		// a letter is posted to the contact page's address alone, from the page or from its dialog on any other
+		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, events.PageKind(document.PageContact), "", events.LetterSent{}))
 	}
 	return postedLetter{fields: fields, outcome: outcome}
 }

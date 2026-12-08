@@ -265,7 +265,7 @@ func (current *visit) expired(moment time.Time) bool {
 func (current *visit) ended(moment time.Time, cut bool) Event {
 	opening, judgement := current.opening, current.judged()
 	return Event{
-		Face: opening.Face, Format: opening.Format, Page: "", Language: opening.Language, Referrer: opening.Referrer,
+		Face: opening.Face, Format: opening.Format, Page: "", PageKind: "", Language: opening.Language, Referrer: opening.Referrer,
 		Campaign: opening.Campaign, Session: "",
 		Visitor: Visitor{ID: "", Place: opening.Visitor.Place, Network: opening.Visitor.Network, Agent: opening.Visitor.Agent},
 		Detail: visitEnd{

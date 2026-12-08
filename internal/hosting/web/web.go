@@ -383,7 +383,7 @@ func printedAs(file assets.File, site routes.Site) answer {
 	known := linkTo(site.Address(document.PageOf(document.PageResume), routes.FormatChosen), canonicalRelation)
 	return answer{
 		contentType: file.ContentType, links: []string{known}, robots: "", cacheControl: askEveryTime, policy: "", body: file.Body,
-		validator: validatorOf(file.Body), counted: countedAs(countedFile),
+		validator: validatorOf(file.Body), counted: fileOf(document.PageCV),
 	}
 }
 
@@ -756,7 +756,8 @@ func draw(composition *release.Composition) *drawing {
 	pageWriter := html.NewPageWriter(addresses, build, snapshot.Drawn, frame, moment)
 	served := answersOf()
 	written := textWriter{writing: text.Writing{Site: addresses, Words: frame.Words, Author: frame.SiteName}}
-	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnOnceAs(routes.PlainType, text.Markdown(site.Index, written.writing))
+	served.fixed[routes.Path(site.Index.Head.Page, routes.FormatMarkdown)] = drawnOnceAs(routes.PlainType, text.Markdown(site.Index, written.writing)).
+		countedAsFileOf(site.Index.Head.Page.Kind)
 	served.fixed[routes.CrawlerPath(routes.CrawlerRules)] = drawnOnceAs(routes.PlainType, feed.Robots(addresses))
 	served.fixed[routes.CrawlerPath(routes.CrawlerSitemap)] = drawnOnceAs(routes.SitemapType, feed.Sitemap(site.IndexedPages(), addresses))
 	for path, file := range build.Files() {

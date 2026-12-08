@@ -25,6 +25,7 @@ The order of work is `docs/FOUNDATION.md` §8; each item is one chunk, started o
 - At hosting, with the monitoring: the ceiling's alert, the keep's Error line "the ceiling on letters from everyone refused a letter" (`ceilingAlertLog`, `internal/inbox/inbox.go`), sent on to the owner's Telegram, as the log alone holds it now (owner, 2026-12-06).
 - The site's memory measured again under `runsc` with both IP databases read, beside the sessions' 1 GB.
 - Readers (`monitoring/dashboards/readers.json`) reads an event written before the record said `step` and `page_kind` by copies of the old rules, each behind `-step:*`: the hidden constant `steps`, the funnel's and Top posts' paths. They go once the journal holds no such event, 180 days after the deploy that first writes the keys.
+- Site's health (`monitoring/dashboards/health.json`) counts a move written before the record said `detail.move` as "before the record said", in Moves' query. That branch goes once the journal holds no such move, 180 days after the deploy that first writes the key.
 - Nothing moves the pins forward: the actions' commits in `.github/workflows/gates.yml`, the hooks' revs and Python packages in `.pre-commit-config.yaml`, the hashes of `.github/pre-commit-requirements.txt`. Dependabot for actions, pip, npm and gomod comes with the repository's remote, at hosting, since SEC-12 of `docs/REQUIREMENTS.md` asks for dependency updates in CI.
 - Phase 3 (§8, step 11).
 

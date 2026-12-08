@@ -1559,25 +1559,26 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   no line of their own.
 - **The record of readers** (owner, 2026-12-06): the site records what
   each reader does on every face, a page read, any other answer by its
-  status and kind, a move also by why it moved, to https or from a
-  known address, and the page of the site's own it concerns, never a
-  path the site does not serve, each answer of the web with how long
-  the site took to write it (owner, 2026-12-07), a letter taken, a
-  session over SSH,
-  its pages, commands, searches, the form's steps, a copy and the theme, as JSON
-  lines of flat keys (`internal/events`). It never waits on the sink: a
-  writer of its own hands the sink each batch, a count of what was
-  written and what dropped is logged each minute even while the sink is
-  stuck, and a stop waits for the sink 5 seconds at most
-  (`events.StopGrace`). The record knows visits (owner, 2026-12-07),
-  as gap-based sessionization does: the recorder's one goroutine, as it
-  takes each event, stamps it with its reader's visit, so an event and
-  its stamp never part and no second stream says a step twice. Each
-  event says whether it is a step of its visit, the kind of the page it
-  is on by the name the content's model gives it (`document.PageKind`),
-  and whether that page has an address of its own, as an older version
-  of a post has not (`document.Page.OwnAddress`), so a dashboard copies
-  neither the rule of a step nor the paths of the routes. A visit is a
+  status and kind, each answer of the web with how long the site took
+  to write it (owner, 2026-12-07), a letter taken, a session over SSH,
+  its pages, commands, searches, the form's steps, a copy and the
+  theme, as JSON lines of flat keys (`internal/events`). A move says
+  why it moved, to https or from a known address, and the page the
+  reader ends on, as reading that page records it; a path the site
+  does not serve is the asker's own text, and named by no page. The
+  record never waits on the sink: a writer of its own hands the sink
+  each batch, a count of what was written and what dropped is logged
+  each minute even while the sink is stuck, and a stop waits for the
+  sink 5 seconds at most (`events.StopGrace`). The record knows visits
+  (owner, 2026-12-07), as gap-based sessionization does: the
+  recorder's one goroutine, as it takes each event, stamps it with its
+  reader's visit, so an event and its stamp never part and no second
+  stream says a step twice. Each event says whether it is a step of
+  its visit, the kind of the page it is on by the name the content's
+  model gives it (`document.PageKind`), and whether that page has an
+  address of its own, as an older version of a post has not
+  (`document.Page.OwnAddress`), so a dashboard copies neither the rule
+  of a step nor the paths of the routes. A visit is a
   reader's on one face, kept by the day's name on the web and by the
   session over SSH. It opens at a page read, a file fetched, never one
   fetched ahead, or an SSH session's opening, and closes after 30

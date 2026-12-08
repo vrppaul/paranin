@@ -99,17 +99,42 @@ func pageRecorded(page document.Page, path string) recordedPage {
 	return recordedPage{path: path, kind: events.PageKind(page.Kind), ownAddress: page.OwnAddress()}
 }
 
-// pageServedAt is what the site serves at a path, as the record says it: a page of the content by the address it is
-// known by, its kind and whether that address is its own; a file by its path alone; and nothing where the site serves
-// nothing, since such a path is the asker's own text.
-func (server *Server) pageServedAt(drawn *drawing, path string) recordedPage {
-	if page, isPage := drawn.pages[path]; isPage {
-		return pageRecorded(page, path)
+// pageAt is the page of the site's own an address concerns: where the address moves, the page it sends to; otherwise
+// the page served at it.
+func (server *Server) pageAt(drawn *drawing, address *url.URL) recordedPage {
+	if moved, isMoved := server.movedFrom(drawn, address); isMoved {
+		return moved.page
 	}
-	if server.serves(drawn, path) {
-		return recordedPage{path: path, kind: "", ownAddress: false}
+	return server.pageServedAt(drawn, address)
+}
+
+// pageServedAt is the page a browser reads at an address, as reading it records it, by the answer served there: a file
+// of the site's own, or what the drawing serves at the path its query reaches, drawn first where it is drawn only once
+// asked for, as the reader sent on asks for it next. It is nothing where the site serves nothing, since such a path is
+// the asker's own text.
+func (server *Server) pageServedAt(drawn *drawing, address *url.URL) recordedPage {
+	path := address.Path
+	if file, isSiteFile := server.siteFiles[path]; isSiteFile {
+		return file.counted.recordedAt(path)
+	}
+	requested := drawn.filtered.Requested(path, address.Query())
+	if found, isFixed := drawn.served.fixedAt(requested); isFixed {
+		return found.counted.recordedAt(requested)
+	}
+	if found, isChosen := drawn.served.chosenAt(requested, routes.FormatChosen); isChosen {
+		return found.counted.recordedAt(requested)
 	}
 	return recordedPage{path: "", kind: "", ownAddress: false}
+}
+
+// recordedAt is the page an answer of this counting records, served at a path: a file by that path, a page read by the
+// address it is known by, and nothing for an answer that counts as no page.
+func (answered counting) recordedAt(path string) recordedPage {
+	recorded := answered.page
+	if answered.kind == countedFile {
+		recorded.path = path
+	}
+	return recorded
 }
 
 // countedAs is the counting of an answer that is no page and no move.
@@ -174,9 +199,7 @@ func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status
 	switch answered.kind {
 	case countedNever:
 	case countedFile:
-		served := answered.page
-		served.path = request.URL.Path
-		server.record(request, drawn, eventOf(events.FormatNone, served, "", events.Request{Status: status, Answer: events.AnswerFile, Move: events.MoveNone, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, answered.recordedAt(request.URL.Path), "", events.Request{Status: status, Answer: events.AnswerFile, Move: events.MoveNone, Prefetch: prefetch, Took: took}))
 	case countedMoved:
 		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMoved, Move: answered.move, Prefetch: prefetch, Took: took}))
 	case countedMissing:

@@ -968,7 +968,7 @@
     {
       "type": "bargauge",
       "title": "Moves",
-      "description": "The web's moves to another address, by their kind and the page of the site's own each concerns. https: a browser that came by plain http, sent to https at the same path, by the page served there, or no page of the site where the path is none of its own. address: a known address, a post's number or a path a slash ends, sent on to its page. Moves recorded before the record said their kind are counted apart. Every reader.",
+      "description": "The web's moves to another address, by their kind and the page of the site's own each concerns, as reading that page records it. https: a browser that came by plain http, sent to https at the same path. address: a known address, such as a post's number or a path a slash ends, sent on to its page. Either is named by the page the reader ends on, or no page of the site where the path asked is none of its own. Moves recorded before the record said their kind are counted apart. Every reader.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"

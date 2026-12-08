@@ -161,10 +161,10 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 	}
 }
 
-// A move is recorded by its kind and the page of the site's own it concerns: a browser by plain http sent to https,
-// by the page served at the path it asked for, where the site serves one; a known address sent on, by the page it
-// sends to, never the query asked with. A path the site does not serve is the asker's own text, and recorded by no
-// page.
+// A move is recorded by its kind and the page of the site's own it concerns, as reading that page records it: a
+// known address by the page it sends to, never the query asked with; a browser by plain http sent to https by the
+// same, at a known address, and otherwise by what the site serves at the path. A path the site does not serve is the
+// asker's own text, and recorded by no page.
 func TestAMoveIsRecordedByItsKindAndItsPage(test *testing.T) {
 	kept := newKeptEvents()
 	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
@@ -183,7 +183,13 @@ func TestAMoveIsRecordedByItsKindAndItsPage(test *testing.T) {
 		{name: "a page by plain http", scheme: plainScheme, path: "/blog?series=all", want: recorded{page: "/blog", pageKind: blogKind, format: events.FormatNone, detail: toHTTPS}},
 		{name: "a file by plain http", scheme: plainScheme, path: "/blog.atom", want: recorded{page: "/blog.atom", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
 		{name: "a path not served by plain http", scheme: plainScheme, path: probedPath, want: recorded{page: "", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
-		{name: "a known address by plain http", scheme: plainScheme, path: "/blog/1", want: recorded{page: "", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a filtered list by plain http", scheme: plainScheme, path: "/blog?tag=reading", want: recorded{page: "/blog?tag=reading", pageKind: blogKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a filter of nothing by plain http", scheme: plainScheme, path: "/blog?tag=" + readerAddress, want: recorded{page: "", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a page's markdown by plain http", scheme: plainScheme, path: "/blog/reading-slowly.md", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "the CV by plain http", scheme: plainScheme, path: printedCVPath, want: recorded{page: printedCVPath, pageKind: cvKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "an older version by plain http", scheme: plainScheme, path: "/blog/reading-slowly/2026-11-10", want: recorded{page: "/blog/reading-slowly/2026-11-10", pageKind: postKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a post's number by plain http", scheme: plainScheme, path: "/blog/1", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a path a slash ends by plain http", scheme: plainScheme, path: "/blog/reading-slowly/", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: toHTTPS}},
 		{name: "a post's number", scheme: secureScheme, path: "/blog/1", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: sentOnForGood}},
 		{name: "a post's current day in markdown", scheme: secureScheme, path: "/blog/reading-slowly/2026-11-12.md", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: sentOnForAWhile}},
 		{name: "a translation's folder", scheme: secureScheme, path: "/ru", want: recorded{page: "/ru/blog", pageKind: blogKind, format: events.FormatNone, detail: sentOnForGood}},

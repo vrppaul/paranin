@@ -271,8 +271,8 @@ func (drawn *drawing) notFoundAt(path string) byFormat[missingFormat] {
 // move is where a path sends its reader on to, and for how long: a post's number for good, as its slug is the post's
 // address, which a cache asks again for, since a folder may be renamed; its current version's day for a while, since
 // that day names an older version once the post is updated; a path with a slash at its end for good to the path
-// without it, or as that path moves (Server.movedFrom). Its page is the page of the site's own it sends to, as the
-// record says it, which no query the reader asked with reaches.
+// without it, or as that path moves (Server.movedFrom). Its page is the page it sends to, as reading that page
+// records it.
 type move struct {
 	location string
 	page     recordedPage
@@ -482,7 +482,7 @@ func (server *Server) answerPage(writer http.ResponseWriter, request *http.Reque
 		writer.Header().Set(varyHeader, chosenBy)
 		secure := secureAddressOpening + drawn.site.Host() + request.URL.RequestURI()
 		http.Redirect(writer, request, secure, http.StatusMovedPermanently) //nolint:gosec // the site's own host, which no request names
-		return movedTo(events.MoveHTTPS, server.pageServedAt(drawn, path))
+		return movedTo(events.MoveHTTPS, server.pageAt(drawn, request.URL))
 	}
 	if moved, isMoved := server.movedFrom(drawn, request.URL); isMoved {
 		writer.Header().Set(cacheControl, askEveryTime)
@@ -513,10 +513,8 @@ func (server *Server) movedFrom(drawn *drawing, address *url.URL) (move, bool) {
 			return moved, true
 		}
 		if server.serves(drawn, withoutSlash) {
-			return move{
-				location: (&url.URL{Path: withoutSlash, RawQuery: address.RawQuery}).String(), page: server.pageServedAt(drawn, withoutSlash),
-				status: http.StatusMovedPermanently,
-			}, true
+			moved := &url.URL{Path: withoutSlash, RawQuery: address.RawQuery}
+			return move{location: moved.String(), page: server.pageServedAt(drawn, moved), status: http.StatusMovedPermanently}, true
 		}
 	}
 	var stays move
@@ -534,22 +532,41 @@ func (server *Server) serves(drawn *drawing, path string) bool {
 // drawn only once asked for, or else the 404 page, quoting the path the request asked for, its query left out.
 // Where the reader chooses, the header says the answer hangs on Accept and User-Agent.
 func (served answers) answerTo(header http.Header, request *http.Request, path string, notFound byFormat[missingFormat]) (int, answer) {
-	if found, isFixed := served.fixed[path]; isFixed {
+	if found, isFixed := served.fixedAt(path); isFixed {
 		return http.StatusOK, found
-	}
-	if waiting, isLater := served.fixedLater[path]; isLater {
-		return http.StatusOK, waiting()
 	}
 	header.Set(varyHeader, chosenBy)
 	format := chosenFormat(request, negotiated(), ownFormatOf(request.UserAgent()))
-	if offered, isChosen := served.chosen[path]; isChosen {
-		return http.StatusOK, offered[format]
-	}
-	if offered, isLater := served.chosenLater[path]; isLater {
-		return http.StatusOK, offered[format]()
+	if found, isChosen := served.chosenAt(path, format); isChosen {
+		return http.StatusOK, found
 	}
 	missing := notFound[format]
 	return missingStatus, drawnPerRequestAs(missing.mediaType, missing.draw(request.URL.Path)).countedAs(countedMissing)
+}
+
+// fixedAt is the answer in the one format served at a path, drawn first where it is drawn only once asked for.
+func (served answers) fixedAt(path string) (answer, bool) {
+	if found, isFixed := served.fixed[path]; isFixed {
+		return found, true
+	}
+	if waiting, isLater := served.fixedLater[path]; isLater {
+		return waiting(), true
+	}
+	var none answer
+	return none, false
+}
+
+// chosenAt is the answer in a format at a path where the reader chooses, drawn first where it is drawn only once asked
+// for.
+func (served answers) chosenAt(path string, format routes.Format) (answer, bool) {
+	if offered, isChosen := served.chosen[path]; isChosen {
+		return offered[format], true
+	}
+	if offered, isLater := served.chosenLater[path]; isLater {
+		return offered[format](), true
+	}
+	var none answer
+	return none, false
 }
 
 // laterPage is a page in each format a reader may choose, its manual, its markdown and its HTML, each drawn the first

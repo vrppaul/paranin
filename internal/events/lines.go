@@ -83,7 +83,7 @@ func lineOf(event Event) line {
 	return line{
 		Kind: eventKind, Time: event.at.UTC(), Event: named.event, Schema: named.schema, ID: event.id,
 		Face: event.Face, Format: event.Format, Visitor: visitor.ID, Visit: event.visit, Session: event.Session,
-		Page: bounded(event.Page), PageKind: event.PageKind, OwnAddress: event.OwnAddress, Step: actOf(event.Detail) == actStep, Language: bounded(event.Language),
+		Page: bounded(event.Page), PageKind: event.PageKind, OwnAddress: event.OwnAddress, Step: event.step, Language: bounded(event.Language),
 		AgentKind: visitor.Agent.Kind, AgentName: bounded(visitor.Agent.Name), AgentVerified: visitor.Agent.Verification,
 		ReferrerHost: bounded(event.Referrer.Host), ReferrerPage: bounded(event.Referrer.Page),
 		CampaignSource: bounded(event.Campaign.Source), CampaignMedium: bounded(event.Campaign.Medium),

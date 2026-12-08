@@ -137,15 +137,16 @@ func keyOf(event Event) (visitKey, bool) {
 	return visitKey{face: event.Face, name: name}, name != ""
 }
 
-// take adds an event to a batch, stamped with its reader's visit: the visit a gap or its day's end has closed by the
-// event's moment ended first, a visit opened where the event opens one, and the visit a session's close ends ended
-// after it.
+// take adds an event to a batch, stamped with whether it is a step and with its reader's visit: the visit a gap or its
+// day's end has closed by the event's moment ended first, a visit opened where the event opens one, and the visit a
+// session's close ends ended after it.
 func (visits *visits) take(event Event, batch []Event) []Event {
+	acted := actOf(event.Detail)
+	event.step = acted == actStep
 	key, keyed := keyOf(event)
 	if !keyed {
 		return append(batch, event)
 	}
-	acted := actOf(event.Detail)
 	current, isOpen := visits.byReader[key]
 	if isOpen && current.expired(event.at) {
 		batch = append(batch, visits.closed(key, current.closes, false))
@@ -272,7 +273,7 @@ func (current *visit) ended(moment time.Time, cut bool, crawlerRules string) Eve
 			Steps: current.steps, Seconds: int64(current.lastAct.Sub(current.firstAct) / time.Second),
 			LetterSent: current.letterSent, Cut: cut, Verdict: judgement.verdict, Reason: judgement.reason,
 		},
-		at: moment, visit: current.id, id: "",
+		at: moment, visit: current.id, step: false, id: "",
 	}
 }
 

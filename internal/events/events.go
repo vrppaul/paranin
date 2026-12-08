@@ -27,10 +27,12 @@ type Event struct {
 	// Session names a session over SSH, made once as it begins; empty on the web
 	Session string
 	Detail  Detail
-	// at is when the recorder was handed the event; visit the visit it belongs to, empty where it belongs to none; id
-	// the name its sink writes it by, unique to it, so a collector that reads a line twice keeps it once
+	// at is when the recorder was handed the event; visit the visit it belongs to, empty where it belongs to none; step
+	// whether it is a step of its visit; id the name its sink writes it by, unique to it, so a collector that reads a
+	// line twice keeps it once
 	at    time.Time
 	visit string
+	step  bool
 	id    string
 }
 

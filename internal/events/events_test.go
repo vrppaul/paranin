@@ -173,7 +173,9 @@ func TestEachLineSaysWhetherItsEventIsAStep(test *testing.T) {
 			var written bytes.Buffer
 			event := pageRead("/")
 			event.Detail = testCase.detail
-			if err := NewLines(&written).Write([]Event{event}); err != nil {
+			readers := newVisits("")
+			recorded := readers.take(event, nil)
+			if err := NewLines(&written).Write(recorded[:1]); err != nil {
 				test.Fatalf("write an event: %v", err)
 			}
 			if step := linesOf(test, &written)[0].Step; step == nil || *step != testCase.step {

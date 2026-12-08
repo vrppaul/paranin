@@ -456,8 +456,8 @@ where it does not (owner, 2026-12-08). The server works it out from the text, as
 its longest cell where that is no wider than `table_phrase_least`, else the wider of its longest word and that least,
 so a phrase wraps into lines of a few words, which the table holds by giving a column of phrases that least as its
 width; the columns' needs and the `cell_2` between them sum to at most
-`phone_block_room`, the cells of the `small` style a post's block has across on a phone 390 pixels wide. A table that
-folds stands each row's cells one under another: the first cell, which names the row, in `strong` with no column name
+`phone_block_room`, the cells of the `small` style a post's block has across on a phone 390 pixels wide; on a
+narrower phone a table near that room scrolls inside itself. A table that folds stands each row's cells one under another: the first cell, which names the row, in `strong` with no column name
 over it, each other cell under its column's name in `caption` `muted`, a cell left empty with no name over it, rows
 set apart by the same hairline, `edge` in a post, and no rule over the first row, the naming row gone (owner,
 2026-12-08). A table that names no

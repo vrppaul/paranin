@@ -102,6 +102,9 @@ services:
     networks:
       paranin:
         gw_priority: 1
+    # no name looked up by DNS, as the site looks none up: Docker's own resolver, pointed at the site's own loopback
+    # where nothing listens, never asks the host's resolvers for a broken-in site (the keep's, below)
+    dns: ["127.0.0.1"]
     volumes:
       - host-key:/etc/paranin/ssh:ro
       - keep-socket:/run/paranin/keep

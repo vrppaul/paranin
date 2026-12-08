@@ -1536,8 +1536,10 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   opens no session, is a monitor's to run apart. The site has a network of
   its own with IPv6, so a reader's IPv6 connection keeps its address where
   Docker's proxy would hand it on as the gateway's, and its default route
-  goes by that network, whose bridge the host lets start no connection.
-  The keep is not on it: it has a network of its own, IPv4 alone, which
+  goes by that network, whose bridge the host lets start no connection;
+  it looks no name up, and its resolver forwards to its own loopback,
+  where nothing answers, as Docker's would ask the host's resolvers from
+  the host's side of the firewall. The keep is not on it: it has a network of its own, IPv4 alone, which
   carries its default route and whose one way out is the host's egress
   proxy, at `host-gateway`'s address, which lets out Telegram's API and
   IndexNow's alone (`HTTPS_PROXY`); the proxy resolves those names, and

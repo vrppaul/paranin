@@ -1420,6 +1420,7 @@ design/tokens.yaml       # the design's colours, lengths in cells, shares of the
 design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
 monitoring/dashboards/   # Grafana's Readers and Site's health, as Grafana exports them, which the platform provisions
+monitoring/totals.yaml   # the daily totals' LogsQL queries, which the platform runs each night over each day of the lines
 Dockerfile               # the one image the site and the keep run: the page, the drawings, the binary, on distroless static
 deploy/compose.yaml      # the site and the keep as Coolify builds them from main and deploys them: the build, users, the socket's group, volumes, bounds, runtime, health
 deploy/compose.local.yaml # a local run of it: the image built here under its own name, runc, a port and folders of the developer's own
@@ -1616,7 +1617,11 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   and the logs in VictoriaLogs by the datasource and the labels the
   platform's contract names. The platform copies the folder into a Grafana
   folder of the site's, read-only: a dashboard changes here, and one edited
-  in Grafana is exported and committed.
+  in Grafana is exported and committed. Beside them the site keeps the
+  definitions of its daily totals, `monitoring/totals.yaml`: each a name and
+  a LogsQL query the platform runs nightly over one UTC day of the site's
+  lines and keeps 13 months as `paranin_daily_<name>`, none holding a
+  reader's code.
 - **The pipeline** (`.github/workflows/gates.yml`, job `image`): the image
   built on every run, as Coolify builds it, by the compose file's build, so
   a change that breaks it fails there. CI pushes nothing and holds no

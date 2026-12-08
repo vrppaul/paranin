@@ -287,18 +287,29 @@ func TestACarriersAddressIsARelaysUntilItsListIsRead(test *testing.T) {
 	}
 }
 
-// A relay's list with a line that is no block is refused, and the list read before is kept.
+// A relay's list with a line that is no block, or with no block at all, is refused, and the list read before is kept.
 func TestARelaysListWrittenWrongLeavesTheOneReadBefore(test *testing.T) {
-	folder := listedNetworksFolder(test)
-	writeRelayList(test, folder, relayListWritten)
-	visitors := quietVisitors(test, folder)
-	writeRelayList(test, folder, relayListGarbled)
-	visitors.reload()
-	if got := visitors.Of(arrivalOf(publishedAddress, browserAgent)).Network.Kind; got != events.NetworkRelay {
-		test.Errorf("after the relay's list was garbled, a reader from an address it lists comes through a network of the kind %q; want %q, as read before", got, events.NetworkRelay)
+	cases := []struct {
+		name    string
+		written string
+	}{
+		{name: "a line that is no block", written: relayListGarbled},
+		{name: "an empty file", written: ""},
 	}
-	if got := visitors.Of(arrivalOf(hostingAddress, browserAgent)).Network.Kind; got != events.NetworkHosting {
-		test.Errorf("after the relay's list was garbled, a reader of its carrier it does not list comes through a network of the kind %q; want %q, as read before", got, events.NetworkHosting)
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := listedNetworksFolder(test)
+			writeRelayList(test, folder, relayListWritten)
+			visitors := quietVisitors(test, folder)
+			writeRelayList(test, folder, testCase.written)
+			visitors.reload()
+			if got := visitors.Of(arrivalOf(publishedAddress, browserAgent)).Network.Kind; got != events.NetworkRelay {
+				test.Errorf("after the relay's list was spoiled, a reader from an address it lists comes through a network of the kind %q; want %q, as read before", got, events.NetworkRelay)
+			}
+			if got := visitors.Of(arrivalOf(hostingAddress, browserAgent)).Network.Kind; got != events.NetworkHosting {
+				test.Errorf("after the relay's list was spoiled, a reader of its carrier it does not list comes through a network of the kind %q; want %q, as read before", got, events.NetworkHosting)
+			}
+		})
 	}
 }
 

@@ -65,6 +65,7 @@ var (
 	errNoRelayList    = errors.New("names a relay's addresses by no plain name of a CSV file")
 	errRelayListTwice = errors.New("names a relay's list twice")
 	errNoRelayAddress = errors.New("holds a line that is no block of addresses")
+	errEmptyRelayList = errors.New("holds no block of addresses")
 )
 
 // networksOf is what a table writes, each entry checked: a number of a network listed once, and for each relay's
@@ -173,6 +174,10 @@ func readRelayList(path string) (addressRanges, error) {
 	}
 	if err := lines.Err(); err != nil {
 		return nil, fmt.Errorf("read the list's lines: %w", err)
+	}
+	// a fetch that failed can leave a file of no block, which read would end the carriers' stand-in
+	if len(ranges) == 0 {
+		return nil, errEmptyRelayList
 	}
 	return merged(ranges), nil
 }

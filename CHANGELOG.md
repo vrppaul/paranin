@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- On a phone a post's text starts at the head's edge, with no margin for the paragraphs' numbers; a number the address or the keyboard shows stands over its paragraph's first line. A row of code fills with words before it breaks, and breaks after a path's slashes; on a phone the rows a line goes on in stand one tab stop in, and the spaces that set a line's words in a column close up to one.
+
 - The keep reaches Telegram's API and IndexNow and nothing else: it has a network of its own, whose one way out is the host's egress proxy, which lets out those two names alone, and it looks no name up itself. Neither does the site: Docker's resolver answers neither of them a name outside, under any runtime.
 
 - The daily total of readers counts people: crawlers, assistants, previews, monitors, libraries and automation are left out of it, and the total of readers per kind of agent still lists every kind.

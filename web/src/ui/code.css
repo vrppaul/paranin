@@ -3,10 +3,11 @@
   tab-size: var(--tab-stop);
 }
 
-/* a line goes on under itself where it is wider than the block, each row after its first two tab stops in. The browser
- * counts a tab's stops from the block's edge, not from the row's start, so a first row keeps a tab's stops only where
- * the indent is a whole number of them. Its line end stays a character of the text but draws no row, and a word wider
- * than the block breaks inside itself rather than scroll */
+/* a line goes on under itself where it is wider than the block, each row after its first two tab stops in, deeper
+ * than a line nested one level, so a row that goes on is not read as a line of its own. The browser counts a tab's
+ * stops from the indent, not from the row's start, so a first row keeps a tab's stops only where the indent is a whole
+ * number of them. Its line end stays a character of the text but draws no row, and a word wider than the block breaks
+ * inside itself rather than scroll */
 .code-line {
   position: relative;
   display: block;
@@ -14,6 +15,20 @@
   text-indent: calc(-2 * var(--tab-stop));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* on a phone, whose rows hold few cells, a row that goes on stands one tab stop in, the fewest that keep a tab's stops
+ * and still hold the hook; and the spaces that set a line's words in a column close up to one, so a row fills with
+ * words before it breaks rather than with the room a wider screen keeps for the column. The text copied keeps them */
+@media (width < 53.75rem) {
+  .code-line {
+    padding-left: var(--tab-stop);
+    text-indent: calc(-1 * var(--tab-stop));
+  }
+
+  .code-alignment {
+    white-space: normal;
+  }
 }
 
 /* the mark of a continued row, as the TUI's ↪ : a small hook in the edge's colour, quieter than a control's mark, in

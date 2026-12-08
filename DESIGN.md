@@ -221,7 +221,7 @@ other size: a control that seems to need one is the wrong control.
 - A position worked out from data (the career line) is an SVG attribute: the site's policy refuses inline styles.
 - A post's page is one grid from its head to its foot: the Outline, `rail` wide, then the paragraphs' numbers, the
   text at `column`, and the sources, `aside` wide. Below `wide` the Outline gives way; below `phone` one column, the
-  numbers in a narrow margin and the sources at the text's end.
+  text from the head's edge with no margin for the numbers, and the sources at the text's end (owner, 2026-12-08).
 - The blog's list is a grid of two columns: the groups' names, `group_name` wide, `group_name_mid` below `wide`, and
   the tiles, as many in a row as hold `tile` each. Below `phone` the name stands over its tiles and the tiles take one
   column.
@@ -463,8 +463,11 @@ In a line, Code on a `sunk` ground; on lines of its own, a block padded `row_hal
 wider than the block goes on under itself, never scrolling and never cut: it breaks between its words, a word alone
 wider than the row breaks inside itself, and each row after its first stands two tab stops in, a whole number of them
 so a tab on any row keeps the editor's stops, and opens with a small hook in `edge` in its first two cells, drawn as
-the page's marks are, as the TUI's `↪ ` opens a continued row (owner, 2026-12-04). A tab's stops are `tab_stop`
-apart, as an editor sets them, not the browser's eight cells; the manual writes a tab as the spaces to the same stops.
+the page's marks are, as the TUI's `↪ ` opens a continued row (owner, 2026-12-04). A row fills with words before it
+breaks (owner, 2026-12-08), and a path breaks after its slashes too (not approved). On a phone a row after the first stands one tab
+stop in, and the spaces that set a line's words in a column close up to one, so the words fill the row; the text
+copied keeps them (not approved). A tab's stops are `tab_stop` apart, as an editor sets them, not the browser's eight
+cells; the manual writes a tab as the spaces to the same stops.
 
 ### Contents and PageHead
 
@@ -636,7 +639,8 @@ A post's body, in the text's column.
   paragraph, under the pointer `text`, underlined in `accent`. The number is seen with the vim keys on. Without them
   it keeps its column and is seen only while the pointer is on its paragraph or on it, the keyboard is on it, or the
   address names its paragraph; it comes and goes in `quick`. On a phone, which has neither keys nor pointer, only the
-  keyboard or the address shows a number (owner, 2026-12-04). Headings: `h2` in `heading` a row below the block
+  keyboard or the address shows a number (owner, 2026-12-04), and with no margin it stands over its paragraph's first
+  line, at the text's edge (not approved). Headings: `h2` in `heading` a row below the block
   before it, `h3` in `strong` half a row below, since an article's blocks already stand a row apart. Code among the
   words stands at `code_in_words` of their size. A term where the post defines it is written as a Highlight and
   drawn in bold (owner, 2026-12-04).

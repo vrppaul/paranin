@@ -972,20 +972,27 @@ templ codeBlock(runs []document.CodeRun) {
 templ codeText(runs []document.CodeRun) {
 	for _, line := range codeLines(runs) {
 		<span class={ codeLineClass }>
-			@codeRuns(line)
+			for _, piece := range codePieces(line) {
+				@codePieceText(piece)
+				if piece.breaksAfter {
+					<wbr/>
+				}
+			}
 		</span>
 	}
 }
 
-// codeRuns are one line of code's runs as they are, each of a kind the stylesheet colours in a span its class names,
-// the rest as text: no space stands between two, since each run is drawn through a template of its own.
-templ codeRuns(runs []document.CodeRun) {
-	for _, run := range runs {
-		if class, coloured := codeClass(run.Kind); coloured {
-			<span class={ class }>{ run.Text }</span>
-		} else {
-			@text(run.Text)
-		}
+// codePieceText is a piece of a line of code: spaces that align its words in a span the stylesheet closes up on a
+// phone, a kind the stylesheet colours in a span its class names, the rest as text. No space stands between two
+// pieces, since each is drawn through a template of its own, and a break after one is a <wbr>, which the browser takes
+// only where the row is full.
+templ codePieceText(piece codePiece) {
+	if piece.aligns {
+		<span class={ codeAlignmentClass }>{ piece.run.Text }</span>
+	} else if class, coloured := codeClass(piece.run.Kind); coloured {
+		<span class={ class }>{ piece.run.Text }</span>
+	} else {
+		@text(piece.run.Text)
 	}
 }
 

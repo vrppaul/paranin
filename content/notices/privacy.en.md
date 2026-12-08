@@ -24,8 +24,8 @@ and looks up no country, city or network: your pages on the web then form no vis
 one.
 
 Each night my home server also counts totals from these records: pages read per page, per country and per kind of
-program, which crawlers were answered, and readers and visits per day by that guess. A total holds no reader's code and
-tells no reader from another.
+program, which crawlers were answered, readers per day and per kind of program, and visits per day by that guess. A
+total holds no reader's code and tells no reader from another.
 
 **Why:** to learn what is read and improve the site; my legitimate interest (GDPR Art. 6(1)(f)). **Kept:** each record
 180 days, the totals 13 months.

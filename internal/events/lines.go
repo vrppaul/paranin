@@ -69,6 +69,7 @@ type line struct {
 	City           string       `json:"city,omitempty"`
 	Network        uint32       `json:"asn,omitempty"`
 	Organization   string       `json:"org,omitempty"`
+	NetworkKind    NetworkKind  `json:"network_kind,omitempty"`
 	Detail         Detail       `json:"detail"`
 }
 
@@ -83,7 +84,8 @@ func lineOf(event Event) line {
 		ReferrerHost: bounded(event.Referrer.Host), ReferrerPage: bounded(event.Referrer.Page),
 		CampaignSource: bounded(event.Campaign.Source), CampaignMedium: bounded(event.Campaign.Medium),
 		CampaignName: bounded(event.Campaign.Name), Country: bounded(visitor.Place.Country), City: bounded(visitor.Place.City),
-		Network: visitor.Network.Number, Organization: bounded(visitor.Network.Organization), Detail: event.Detail,
+		Network: visitor.Network.Number, Organization: bounded(visitor.Network.Organization),
+		NetworkKind: visitor.Network.Kind, Detail: event.Detail,
 	}
 }
 

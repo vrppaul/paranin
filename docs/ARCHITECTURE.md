@@ -1399,7 +1399,7 @@ internal/content/        # the content folder: load, check; a post's markdown pa
 internal/atomicfile/     # a file of a folder written whole: beside it, then renamed over it
 internal/clients/        # who a client is: the address a connection came from, the block of addresses that counts as one client, the allocation that holds it, and which HTTP client is a terminal's
 internal/events/         # the record of what readers do: an event's envelope and its detail of each kind, the recorder that never waits, the sink of JSON lines
-internal/visitors/       # the one place an address enters the record: the reader named for the day, placed by DB-IP's databases, their agent by the embedded table, the address let go
+internal/visitors/       # the one place an address enters the record: the reader named for the day, placed by DB-IP's databases, their network's kind and their agent by the embedded tables, the address let go
 internal/words/          # the site's words in one language, a field for each, decoded strictly from its catalogue
 internal/look/           # what of the design a terminal draws by too, generated from design/tokens.yaml: its colours, lengths in cells, shares of the screen's height and counts; and its block fonts, written from design/letters.yaml
 internal/assets/         # the page's build and what Typst drew, the cards and the CV: each folder's manifest and files, read and checked; the drawn folder, the one writer of its format
@@ -1580,7 +1580,16 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   out from its own events alone, so it can be worked out again from the
   stored events. Its agent can make it a bot on any face; on the web so
   can the pace and the count of its steps, over SSH neither, as a step
-  there is a key press. The site keeps at most 4096 visits open, and the
+  there is a key press. On the web so can an entry by `robots.txt`,
+  which a crawler reads first, and a browser in a hosting provider's
+  network, where programs run: a table the site embeds as data
+  (`internal/visitors/networks.yaml`), written by hand from the record
+  and the well-known clouds, lists hosting networks by their numbers,
+  and the relays that carry people's browsers, iCloud Private Relay's
+  and companies' web gateways, apart, so none is taken for hosting.
+  Each event says its network's kind. A browser in a hosting network
+  that another site sent is unknown, as a person behind a VPN comes
+  so. The site keeps at most 4096 visits open, and the
   moments of at most 100 steps of each; a visit of more steps is a bot.
   No address is kept: the one place an address enters
   (`internal/visitors`) names the reader for the day by a keyed hash

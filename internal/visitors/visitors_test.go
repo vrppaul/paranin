@@ -44,24 +44,47 @@ const (
 	googlebotListFile = "googlebot.json"
 )
 
-// The tests' table of agents, and the block of the known address a database must place before it is taken
+// The tests' tables of agents and of networks, and the block of the known address a database must place before it is
+// taken
 const (
-	fixtureTable = "testdata/agents.yaml"
-	knownBlock   = "1.1.1.0/24"
+	fixtureAgentTable   = "testdata/agents.yaml"
+	fixtureNetworkTable = "testdata/networks.yaml"
+	knownBlock          = "1.1.1.0/24"
 )
 
-// fixtureVisitors are the visitors of the folders by the tests' table of agents, logging to a logger.
+// The blocks of addresses the tests' databases place in a hosting provider's network and in a relay's, an address in
+// each, and the numbers the tests' table of networks lists them by
+const (
+	hostingBlock   = "198.51.100.0/25"
+	hostingAddress = "198.51.100.9"
+	hostingNumber  = 64501
+	relayBlock     = "198.51.100.128/25"
+	relayAddress   = "198.51.100.200"
+	relayNumber    = 64502
+)
+
+// fixtureVisitors are the visitors of the folders by the tests' tables, logging to a logger.
 func fixtureVisitors(test *testing.T, folders Folders, logger *slog.Logger) *Visitors {
 	test.Helper()
-	written, err := os.ReadFile(fixtureTable)
-	if err != nil {
-		test.Fatalf("read the tests' table of agents: %v", err)
-	}
-	agents, err := agentsOf(written)
+	agents, err := agentsOf(fixtureFile(test, fixtureAgentTable))
 	if err != nil {
 		test.Fatalf("the tests' table of agents is refused: %v", err)
 	}
-	return visitorsOf(folders, agents, logger)
+	networks, err := networksOf(fixtureFile(test, fixtureNetworkTable))
+	if err != nil {
+		test.Fatalf("the tests' table of networks is refused: %v", err)
+	}
+	return visitorsOf(folders, tables{agents: agents, networks: networks}, logger)
+}
+
+// fixtureFile is a file of the tests' own, as written.
+func fixtureFile(test *testing.T, path string) []byte {
+	test.Helper()
+	written, err := os.ReadFile(path) //nolint:gosec // a file of the tests' own testdata
+	if err != nil {
+		test.Fatalf("read the tests' file %s: %v", path, err)
+	}
+	return written
 }
 
 // quietVisitors are the visitors of a folder of IP data by the tests' table, the salt in memory, logging nowhere.
@@ -171,11 +194,11 @@ func TestAnAddressIsPlacedByTheDatabasesWhereTheyAre(test *testing.T) {
 	}{
 		{
 			name: "the databases there", folder: placed, place: events.Place{Country: placedCountry, City: placedCity},
-			network: events.Network{Number: placedNumber, Organization: placedHolder},
+			network: events.Network{Number: placedNumber, Organization: placedHolder, Kind: events.NetworkUnlisted},
 		},
 		{
 			name: "no database", folder: test.TempDir(), place: events.Place{Country: "", City: ""},
-			network: events.Network{Number: 0, Organization: ""},
+			network: events.Network{Number: 0, Organization: "", Kind: events.NetworkUnlisted},
 		},
 	}
 	for _, testCase := range cases {
@@ -185,6 +208,57 @@ func TestAnAddressIsPlacedByTheDatabasesWhereTheyAre(test *testing.T) {
 			if got.Place != testCase.place || got.Network != testCase.network || origin.Place != testCase.place || origin.Network != testCase.network {
 				test.Errorf("the address is placed in %+v, %+v, and its origin in %+v; want %+v, %+v for both", got.Place, got.Network,
 					origin, testCase.place, testCase.network)
+			}
+		})
+	}
+}
+
+// A reader's network is of the kind the table of networks lists its number under, a hosting provider's or a relay's,
+// and of none where the table does not list it.
+func TestATableOfNetworksTellsANetworksKind(test *testing.T) {
+	folder := test.TempDir()
+	writeDatabases(test, folder)
+	placed := networkOf(placedNumber, placedHolder)
+	writeDatabase(test, filepath.Join(folder, networksFile), map[string]mmdbtype.Map{
+		knownBlock: placed, placedBlock: placed,
+		hostingBlock: networkOf(hostingNumber, "Example Hosting"), relayBlock: networkOf(relayNumber, "Example Relay"),
+	})
+	visitors := quietVisitors(test, folder)
+	cases := []struct {
+		name    string
+		address string
+		want    events.NetworkKind
+	}{
+		{name: "a hosting provider's", address: hostingAddress, want: events.NetworkHosting},
+		{name: "a relay's", address: relayAddress, want: events.NetworkRelay},
+		{name: "one the table does not list", address: placedAddress, want: events.NetworkUnlisted},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := visitors.Of(arrivalOf(testCase.address, browserAgent)).Network.Kind; got != testCase.want {
+				test.Errorf("a reader from %s comes through a network of the kind %q; want %q", testCase.address, got, testCase.want)
+			}
+		})
+	}
+}
+
+// A table of networks that names a kind there is none of, the number of no network, a network twice, or a number
+// that is none, is refused.
+func TestATableOfNetworksWrittenWrongIsRefused(test *testing.T) {
+	cases := []struct {
+		name    string
+		written string
+	}{
+		{name: "a kind there is none of", written: "office:\n  - 64501\n"},
+		{name: "the number of no network", written: "hosting:\n  - 0\n"},
+		{name: "a network twice under one kind", written: "hosting:\n  - 64501\n  - 64501\n"},
+		{name: "a network under two kinds", written: "hosting:\n  - 64501\nrelay:\n  - 64501\n"},
+		{name: "a number that is none", written: "hosting:\n  - AS64501\n"},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if _, err := networksOf([]byte(testCase.written)); err == nil {
+				test.Errorf("the table %q is taken; want it refused", testCase.written)
 			}
 		})
 	}

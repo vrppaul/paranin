@@ -27,20 +27,37 @@ const batchWritten = batchInterval
 
 // reader is who a test's events are of: on a face, by the day's name or a session, reading with an agent.
 type reader struct {
-	face    Face
-	visitor string
-	session string
-	agent   AgentKind
+	face     Face
+	visitor  string
+	session  string
+	agent    AgentKind
+	network  NetworkKind
+	referrer string
 }
 
-// browserReader is a reader of the web, by a day's name, in a browser.
+// The site a test's reader comes from, unless the test says otherwise
+const otherSite = "example.org"
+
+// browserReader is a reader of the web, by a day's name, in a browser, sent from another site.
 func browserReader(visitor string) reader {
-	return reader{face: FaceWeb, visitor: visitor, session: "", agent: AgentBrowser}
+	return reader{face: FaceWeb, visitor: visitor, session: "", agent: AgentBrowser, network: NetworkUnlisted, referrer: otherSite}
+}
+
+// withAgent is the reader reading with an agent of another kind.
+func (reading reader) withAgent(agent AgentKind) reader {
+	reading.agent = agent
+	return reading
 }
 
 // terminalReader is a reader over SSH, in a session, unnamed where they asked not to be counted.
 func terminalReader(visitor, session string) reader {
-	return reader{face: FaceSSH, visitor: visitor, session: session, agent: AgentTerminal}
+	return reader{face: FaceSSH, visitor: visitor, session: session, agent: AgentTerminal, network: NetworkUnlisted, referrer: ""}
+}
+
+// through is the reader come through a network of a kind, sent from a site, none where the host is empty.
+func (reading reader) through(network NetworkKind, referrer string) reader {
+	reading.network, reading.referrer = network, referrer
+	return reading
 }
 
 // act is an event of the reader's, on a page, of a detail.
@@ -48,10 +65,11 @@ func (reading reader) act(page string, detail Detail) Event {
 	return Event{
 		Face: reading.face, Format: FormatHTML, Page: page, Language: "", Session: reading.session,
 		Visitor: Visitor{
-			ID: reading.visitor, Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: ""},
-			Agent: Agent{Kind: reading.agent, Name: "", Verification: Unchecked},
+			ID: reading.visitor, Place: Place{Country: "CZ", City: "Prague"},
+			Network: Network{Number: 0, Organization: "", Kind: reading.network},
+			Agent:   Agent{Kind: reading.agent, Name: "", Verification: Unchecked},
 		},
-		Referrer: Referrer{Host: "example.org", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
+		Referrer: Referrer{Host: reading.referrer, Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
 	}
 }
 
@@ -413,8 +431,10 @@ func TestAStopWritesAVisitPastItsGapWhole(test *testing.T) {
 	})
 }
 
-// A visit's verdict rests on its agent, and on the web on how fast and how many its steps came: a person reads no
-// page in under a second, nor more pages than the cap.
+// A visit's verdict rests on its agent, and on the web on how fast and how many its steps came, on whether it entered
+// by robots.txt, and on the network a browser came through: a person reads no page in under a second, nor more pages
+// than the cap, enters by no crawler's file, and reads in no browser of a hosting provider's, unless another site sent
+// them, as it sends a person behind a VPN.
 func TestAVisitsVerdict(test *testing.T) {
 	const (
 		personsPace = 20 * time.Second
@@ -425,33 +445,45 @@ func TestAVisitsVerdict(test *testing.T) {
 		pastPace   = paceSpan/(paceRun-1) - time.Millisecond
 		atPace     = paceSpan / (paceRun - 1)
 		withinPace = paceSpan/(paceRun-1) + time.Millisecond
+		// the first page of a visit read by a person, and the file a crawler reads first
+		home  = "/"
+		rules = "/robots.txt"
 	)
 	cases := []struct {
 		name    string
 		reading reader
+		entry   string
 		steps   int
 		between time.Duration
 		want    writtenEnd
 	}{
-		{name: "a browser at a person's pace", reading: browserReader("a1b2"), steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a terminal on the web", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentTerminal}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a search crawler", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentSearchCrawler}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "an AI assistant", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentAssistant}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "a library", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentLibrary}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
-		{name: "an unknown agent", reading: reader{face: FaceWeb, visitor: "a1b2", session: "", agent: AgentUnknown}, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
-		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
-		{name: "a run of steps just under the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: pastPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictBot), Reason: string(reasonPace)}},
-		{name: "a run of steps spanning the pace's span exactly", reading: browserReader("a1b2"), steps: paceRun, between: atPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a run of steps just over the pace's span", reading: browserReader("a1b2"), steps: paceRun, between: withinPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Steps: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
-		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser at a person's pace", reading: browserReader("a1b2"), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a terminal on the web", reading: browserReader("a1b2").withAgent(AgentTerminal), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a search crawler", reading: browserReader("a1b2").withAgent(AgentSearchCrawler), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an AI assistant", reading: browserReader("a1b2").withAgent(AgentAssistant), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "a library", reading: browserReader("a1b2").withAgent(AgentLibrary), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonAgent)}},
+		{name: "an unknown agent", reading: browserReader("a1b2").withAgent(AgentUnknown), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonAgent)}},
+		{name: "a browser reading ten pages a second", reading: browserReader("a1b2"), entry: home, steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a run of steps just under the pace's span", reading: browserReader("a1b2"), entry: home, steps: paceRun, between: pastPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictBot), Reason: string(reasonPace)}},
+		{name: "a run of steps spanning the pace's span exactly", reading: browserReader("a1b2"), entry: home, steps: paceRun, between: atPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a run of steps just over the pace's span", reading: browserReader("a1b2"), entry: home, steps: paceRun, between: withinPace, want: writtenEnd{Steps: paceRun, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser past the cap on steps", reading: browserReader("a1b2"), entry: home, steps: mostStepsKept + 1, between: personsPace / 4, want: writtenEnd{Steps: mostStepsKept + 1, Verdict: string(verdictBot), Reason: string(reasonSteps)}},
+		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), entry: home, steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser entering by robots.txt", reading: browserReader("a1b2"), entry: rules, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonRobots)}},
+		{name: "a terminal entering by robots.txt", reading: browserReader("a1b2").withAgent(AgentTerminal), entry: rules, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonRobots)}},
+		{name: "a browser from a hosting provider's network", reading: browserReader("a1b2").through(NetworkHosting, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonNetwork)}},
+		{name: "a browser from a hosting provider's network, sent by another site", reading: browserReader("a1b2").through(NetworkHosting, otherSite), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
+		{name: "a browser through a relay", reading: browserReader("a1b2").through(NetworkRelay, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a terminal from a hosting provider's network", reading: browserReader("a1b2").withAgent(AgentTerminal).through(NetworkHosting, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				running := startedRecorder(test, slog.New(slog.DiscardHandler))
-				for range testCase.steps {
-					running.recorder.Record(testCase.reading.act("/", PageView{Prefetch: false}))
+				running.recorder.Record(testCase.reading.act(testCase.entry, PageView{Prefetch: false}))
+				time.Sleep(testCase.between)
+				for range testCase.steps - 1 {
+					running.recorder.Record(testCase.reading.act(home, PageView{Prefetch: false}))
 					time.Sleep(testCase.between)
 				}
 				lines := running.stopped(test)

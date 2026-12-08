@@ -2,7 +2,6 @@ package visitors
 
 import (
 	"bytes"
-	"embed"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -16,14 +15,8 @@ import (
 	"github.com/vrppaul/paranin/internal/events"
 )
 
-//go:embed agents.yaml
-var tableFiles embed.FS
-
-// The table's file among the embedded ones, and the extension of a file of published addresses
-const (
-	tableFile          = "agents.yaml"
-	publishedExtension = ".json"
-)
+// The extension of a file of published addresses
+const publishedExtension = ".json"
 
 // What a browser's User-Agent opens with, for historical reasons, in small letters as a match reads it
 const browserOpening = "mozilla/"
@@ -32,13 +25,6 @@ const browserOpening = "mozilla/"
 // browser.
 func crawlerWords() []string {
 	return []string{"bot", "crawl", "spider"}
-}
-
-// agentTable is the embedded table of agents, as written.
-func agentTable() []byte {
-	// a file embedded is there, so its read never fails
-	written, _ := tableFiles.ReadFile(tableFile)
-	return written
 }
 
 // listedAgents is the table of agents as its file writes it.

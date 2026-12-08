@@ -154,13 +154,16 @@ const (
 	verdictUnknown verdict = "unknown"
 )
 
-// reason is what a verdict rests on: the agent read with, the pace of the steps, or how many they were.
+// reason is what a verdict rests on: the agent read with, the pace of the steps, how many they were, the visit's entry
+// by robots.txt, or the network its browser came through.
 type reason string
 
 const (
-	reasonAgent reason = "agent"
-	reasonPace  reason = "pace"
-	reasonSteps reason = "steps"
+	reasonAgent   reason = "agent"
+	reasonPace    reason = "pace"
+	reasonSteps   reason = "steps"
+	reasonRobots  reason = "robots"
+	reasonNetwork reason = "network"
 )
 
 // The names of the events and the numbers of their schemas

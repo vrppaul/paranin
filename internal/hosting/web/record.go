@@ -148,7 +148,10 @@ func pageDetailOf(request *http.Request, status int, prefetch bool, took events.
 func eventOf(format events.Format, page, language string, detail events.Detail) events.Event {
 	return events.Event{
 		Face: events.FaceWeb, Format: format, Page: page, Language: language, Detail: detail,
-		Visitor:  events.Visitor{ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked}},
+		Visitor: events.Visitor{
+			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: "", Kind: events.NetworkUnlisted},
+			Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked},
+		},
 		Referrer: events.Referrer{Host: "", Page: ""}, Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: "",
 	}
 }

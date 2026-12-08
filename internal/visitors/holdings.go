@@ -253,11 +253,12 @@ func (visitors *Visitors) placeOf(address netip.Addr) events.Place {
 	return events.Place{Country: found.Country.Code, City: found.City.Names.English}
 }
 
-// networkOf is the network that holds an address, nothing where the database is not held or knows none.
+// networkOf is the network that holds an address, of the kind the table of networks lists it under, nothing where the
+// database is not held or knows none.
 func (visitors *Visitors) networkOf(address netip.Addr) events.Network {
 	var found networkRecord
 	visitors.lookUp(visitors.held.networks.told, networksFile, address, &found)
-	return events.Network{Number: found.Number, Organization: found.Organization}
+	return events.Network{Number: found.Number, Organization: found.Organization, Kind: visitors.networks[found.Number]}
 }
 
 // lookUp decodes what a database holds of an address into a record, which stays empty where it holds nothing or

@@ -1,0 +1,5 @@
+# The tests' table of networks: a hosting provider's and a relay's, by numbers of the range kept for documentation.
+hosting:
+  - 64501
+relay:
+  - 64502

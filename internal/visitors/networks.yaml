@@ -1,0 +1,101 @@
+# The networks the site judges a visit by, each by its autonomous system's number, as DB-IP's database of networks
+# names the one a reader comes through: under `hosting`, a hosting provider's, where programs run and no person's
+# browser does, so a browser there makes a visit a bot's; under `relay`, a relay's that carries people's browsers out
+# of a provider's data centres, listed so no one takes it for hosting. A kind is one of events.ListedNetworkKinds; a
+# number stands once.
+#
+# Written by hand: the hosting networks the site's record saw browsers come from, and the well-known clouds and
+# hosters, each checked to be a hosting provider's by its holder's name (RIPEstat), and by its type at ipinfo.io
+# where the name leaves it open. A public list was weighed and not taken: brianhama/bad-asn-list (MIT) holds home
+# ISPs and a university beside hosters and misses most networks the site sees; X4BNet's lists_vpn has no licence.
+#
+# Refreshed by hand from the record, by the networks of visits it judges a person's in a browser:
+#   event:=visit.end agent_kind:=browser detail.verdict:=human | stats by (asn, org) count() visits
+# A number is added where its holder is a hosting provider and no network of homes, offices or phones.
+hosting:
+  # Clouds. A company's own network, apart from its cloud's, is not listed, as its staff read from it: Microsoft's
+  # 3598, Google's 15169
+  - 16509  # Amazon Web Services
+  - 14618  # Amazon Web Services
+  - 8075   # Microsoft Azure
+  - 396982 # Google Cloud
+  - 31898  # Oracle Cloud
+  - 45102  # Alibaba Cloud
+  - 37963  # Alibaba Cloud
+  - 132203 # Tencent Cloud
+  - 45090  # Tencent Cloud
+  - 136907 # Huawei Cloud
+  - 36351  # IBM Cloud
+  - 63949  # Akamai Connected Cloud, once Linode
+  - 14061  # DigitalOcean
+  - 20473  # Vultr
+  - 40509  # Fly.io
+  - 54825  # Equinix Metal
+
+  # Hosters. Commercial VPNs rent their exits from many of these, M247, Datacamp and Leaseweb among them: a person on
+  # one is judged unknown where another site sent them, and a bot otherwise
+  - 24940  # Hetzner
+  - 212317 # Hetzner Cloud
+  - 213230 # Hetzner Cloud
+  - 16276  # OVH
+  - 12876  # Scaleway
+  - 51167  # Contabo
+  - 60781  # Leaseweb, Netherlands
+  - 28753  # Leaseweb, Germany
+  - 59253  # Leaseweb, Singapore
+  - 395954 # Leaseweb, United States
+  - 393886 # Leaseweb, United States
+  - 9009   # M247
+  - 212238 # Datacamp
+  - 60068  # Datacamp, CDN77
+  - 8560   # IONOS
+  - 47583  # Hostinger
+  - 199524 # G-Core Labs
+  - 197540 # netcup
+  - 31034  # Aruba
+  - 40676  # Psychz Networks
+  - 49505  # Selectel
+  - 9123   # Timeweb
+  - 33070  # Rackspace
+  - 19994  # Rackspace
+  - 54290  # Hostwinds
+  - 53667  # FranTech, BuyVM
+  - 62240  # Clouvider
+  - 21859  # Zenlayer
+  - 36352  # ColoCrossing
+  - 55286  # ServerMania
+  - 18779  # EGIHosting
+  - 29066  # velia.net
+
+  # Hosters the site's record saw browsers come from
+  - 197769 # VPS Dedicated
+  - 218785 # TC Datacenter
+  - 48090  # Techoff SRV, DMZHOST
+  - 62874  # Web2Objects
+  - 197170 # TechTies
+  - 203273 # NetCrafters
+  - 59711  # HZ Hosting
+  - 216014 # BestDC
+  - 209413 # Dedik Services
+  - 150895 # EZ Technology
+  - 215125 # Church of Cyberology
+  - 201814 # MEVSPACE
+  - 399629 # BL Networks
+  - 206092 # F.N.S. Holdings
+  - 216071 # Servers Tech, VDSINA
+  - 51765  # Crea Nova Hosting
+  - 43357  # Owl Limited
+  - 213412 # ONYPHE, a scanner of the internet
+
+relay:
+  # Relays of iCloud Private Relay, whose exits Cloudflare, Akamai and Fastly run, and Cloudflare's WARP
+  - 13335 # Cloudflare
+  - 36183 # Akamai, its Private Relay exits
+  - 54113 # Fastly
+  # Companies' web gateways, which carry their staff's browsers out
+  - 53813 # Zscaler
+  - 62044 # Zscaler, Switzerland
+  - 22616 # Zscaler
+  - 55256 # Netskope
+  - 36692 # Cisco Umbrella
+  - 44444 # Forcepoint

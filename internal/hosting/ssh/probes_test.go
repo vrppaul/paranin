@@ -270,7 +270,8 @@ func (placed placedOrigins) OriginOf(address netip.Addr) visitors.Origin {
 // originOf is where an address lies: a network held by an organization, in a country.
 func originOf(organization, country string) visitors.Origin {
 	return visitors.Origin{
-		Network: events.Network{Number: 0, Organization: organization}, Place: events.Place{Country: country, City: ""},
+		Network: events.Network{Number: 0, Organization: organization, Kind: events.NetworkUnlisted},
+		Place:   events.Place{Country: country, City: ""},
 	}
 }
 

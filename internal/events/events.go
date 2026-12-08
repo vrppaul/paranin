@@ -67,11 +67,30 @@ type Place struct {
 	City    string
 }
 
-// Network is the network a reader came through: its autonomous system's number, nothing where unknown, and the
-// organisation that holds it.
+// Network is the network a reader came through: its autonomous system's number, nothing where unknown, the
+// organisation that holds it, and its kind, where the site's table of networks lists it.
 type Network struct {
 	Number       uint32
 	Organization string
+	Kind         NetworkKind
+}
+
+// NetworkKind is the kind of network a reader came through, as far as the site's table of networks knows it.
+type NetworkKind string
+
+const (
+	// NetworkUnlisted is a network the table does not list, or no network known: a home's, an office's, a phone's
+	NetworkUnlisted NetworkKind = ""
+	// NetworkHosting is a hosting provider's, where programs run, and no person's browser
+	NetworkHosting NetworkKind = "hosting"
+	// NetworkRelay is a relay's that carries people's browsers, as iCloud Private Relay does, though it runs in a
+	// provider's data centres
+	NetworkRelay NetworkKind = "relay"
+)
+
+// ListedNetworkKinds are the kinds a table of networks lists a network under.
+func ListedNetworkKinds() []NetworkKind {
+	return []NetworkKind{NetworkHosting, NetworkRelay}
 }
 
 // Agent is what a reader reads with: its kind, its name where the site's table of agents names it, and whether its

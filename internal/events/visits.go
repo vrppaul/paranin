@@ -27,6 +27,10 @@ const (
 	paceSpan = 4 * time.Second
 )
 
+// The file a crawler reads first, to learn what it may read, at the root of every site (RFC 9309): no browser asks for
+// it, and a person curious to read it has most likely read a page of the site first
+const crawlerRulesPage = "/robots.txt"
+
 // The statuses of a file sent, whole or in part, as against one the reader's cache holds already
 const (
 	firstSent = 200
@@ -259,8 +263,7 @@ func (current *visit) expired(moment time.Time) bool {
 // ended is the event that ends the visit at a moment: of its opening event's envelope, with no reader's name and no
 // page, and what the visit came to.
 func (current *visit) ended(moment time.Time, cut bool) Event {
-	opening := current.opening
-	judgement := judged(opening.Face, opening.Visitor.Agent.Kind, current.stepMoments, current.steps)
+	opening, judgement := current.opening, current.judged()
 	return Event{
 		Face: opening.Face, Format: opening.Format, Page: "", Language: opening.Language, Referrer: opening.Referrer,
 		Campaign: opening.Campaign, Session: "",
@@ -280,22 +283,38 @@ type judgement struct {
 	reason  reason
 }
 
-// judged is what a visit is judged by its own facts alone, so it can be judged again from its stored events: its face,
-// its agent's kind, the moments of its steps and how many they were. An agent that is no person reading makes it a
-// bot; on the web, where a step is a request, so do more steps than a person reads, or a pace no person reads at;
-// otherwise its agent says whether a person read it.
-func judged(face Face, kind AgentKind, stepMoments []time.Time, steps int) judgement {
-	byAgent := agentVerdict(kind)
+// judged is what a visit is judged by its own facts alone, so it can be judged again from its stored events: its
+// opening event's face, agent, network and referrer, its entry, the moments of its steps and how many they were. An
+// agent that is no person reading makes it a bot; on the web, where a step is a request, so do more steps than a
+// person reads, a pace no person reads at, an entry by the file a crawler reads first, or a browser in a hosting
+// provider's network; otherwise its agent says whether a person read it.
+func (current *visit) judged() judgement {
+	opening := current.opening
+	byAgent := agentVerdict(opening.Visitor.Agent.Kind)
 	switch {
-	case byAgent == verdictBot || !pacedByRequests(face):
+	case byAgent == verdictBot || !pacedByRequests(opening.Face):
 		return judgement{verdict: byAgent, reason: reasonAgent}
-	case steps > mostStepsKept:
+	case current.steps > mostStepsKept:
 		return judgement{verdict: verdictBot, reason: reasonSteps}
-	case fasterThanReading(stepMoments):
+	case fasterThanReading(current.stepMoments):
 		return judgement{verdict: verdictBot, reason: reasonPace}
+	case current.entry == crawlerRulesPage:
+		return judgement{verdict: verdictBot, reason: reasonRobots}
+	case opening.Visitor.Agent.Kind == AgentBrowser && opening.Visitor.Network.Kind == NetworkHosting:
+		return judgement{verdict: hostedBrowserVerdict(opening.Referrer), reason: reasonNetwork}
 	default:
 		return judgement{verdict: byAgent, reason: reasonAgent}
 	}
+}
+
+// hostedBrowserVerdict is what a browser in a hosting provider's network says of who reads with it: a bot, which runs
+// there, unless another site sent it, as a search engine sends a person behind a VPN, whose exit is such a network;
+// then the site cannot tell, as a bot may name a site it never came from.
+func hostedBrowserVerdict(referrer Referrer) verdict {
+	if referrer.Host != "" {
+		return verdictUnknown
+	}
+	return verdictBot
 }
 
 // agentVerdict is what an agent's kind says of who reads with it: a person in a browser or a terminal, a bot in any

@@ -1,18 +1,20 @@
 // Package visitors is the one place a reader's address enters the record of what readers do, and it keeps none: of
 // the address and the agent a reader reads with it makes a visitor, a name for the day, the place and the network the
-// address lies in, and the agent, by the table the package embeds, verified against the addresses its owner
-// publishes; then it lets the address go. The day's name is a keyed hash under a salt made for each day, kept in a file
-// of the host's memory where a folder is named, so a restart keeps a reader's name for the day, and the day before's
-// removed: no day's name is matched to another's, nor to the address, once the salt is gone. The place and
-// the network come from DB-IP's free databases (CC BY 4.0), and the published addresses from the lists the host
-// fetches, all files of a folder the configuration names, read again as they change: a file missing leaves what it
-// would tell unsaid and stops nothing. A reader who asks not to be counted is named by their agent alone.
+// address lies in, the network's kind by the table of networks the package embeds, and the agent, by the table of
+// agents it embeds, verified against the addresses its owner publishes; then it lets the address go. The day's name
+// is a keyed hash under a salt made for each day, kept in a file of the host's memory where a folder is named, so a
+// restart keeps a reader's name for the day, and the day before's removed: no day's name is matched to another's, nor
+// to the address, once the salt is gone. The place and the network come from DB-IP's free databases (CC BY 4.0), and
+// the published addresses from the lists the host fetches, all files of a folder the configuration names, read again
+// as they change: a file missing leaves what it would tell unsaid and stops nothing. A reader who asks not to be
+// counted is named by their agent alone.
 package visitors
 
 import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"embed"
 	"encoding/hex"
 	"log/slog"
 	"net/netip"
@@ -41,12 +43,13 @@ type Arrival struct {
 	OptedOut bool
 }
 
-// Visitors makes a visitor of each arrival: the agents of the embedded table, the day's salt, and what the IP data's
-// files tell, read again by Run as they change.
+// Visitors makes a visitor of each arrival: the agents and the networks of the embedded tables, the day's salt, and
+// what the IP data's files tell, read again by Run as they change.
 type Visitors struct {
-	ipData string
-	logger *slog.Logger
-	agents []agent
+	ipData   string
+	logger   *slog.Logger
+	agents   []agent
+	networks networkKinds
 	// lists are the files of published addresses the agents name, each once
 	lists []string
 	salt  dailySalt
@@ -62,21 +65,46 @@ type Folders struct {
 	Salt   string
 }
 
-// New is the visitors of the IP data's files, read now, missing ones logged and left unsaid, by the embedded table of
-// agents, keeping the day's salt in its folder; a fault where the table does not read.
+//go:embed agents.yaml networks.yaml
+var tableFiles embed.FS
+
+// The tables' files among the embedded ones
+const (
+	agentTableFile   = "agents.yaml"
+	networkTableFile = "networks.yaml"
+)
+
+// New is the visitors of the IP data's files, read now, missing ones logged and left unsaid, by the embedded tables of
+// agents and networks, keeping the day's salt in its folder; a fault where a table does not read.
 func New(folders Folders, logger *slog.Logger) (*Visitors, error) {
-	agents, err := agentsOf(agentTable())
+	agents, err := agentsOf(embeddedTable(agentTableFile))
 	if err != nil {
 		return nil, err
 	}
-	return visitorsOf(folders, agents, logger), nil
+	networks, err := networksOf(embeddedTable(networkTableFile))
+	if err != nil {
+		return nil, err
+	}
+	return visitorsOf(folders, tables{agents: agents, networks: networks}, logger), nil
 }
 
-// visitorsOf are the visitors of the IP data's files, read now, by a table's agents, keeping the day's salt in its
-// folder.
-func visitorsOf(folders Folders, agents []agent, logger *slog.Logger) *Visitors {
+// embeddedTable is an embedded table, as written.
+func embeddedTable(file string) []byte {
+	// a file embedded is there, so its read never fails
+	written, _ := tableFiles.ReadFile(file)
+	return written
+}
+
+// tables are what the site's tables tell of a reader: their agent, and the kind of the network they come through.
+type tables struct {
+	agents   []agent
+	networks networkKinds
+}
+
+// visitorsOf are the visitors of the IP data's files, read now, by the tables, keeping the day's salt in its folder.
+func visitorsOf(folders Folders, read tables, logger *slog.Logger) *Visitors {
 	visitors := &Visitors{
-		ipData: folders.IPData, logger: logger, agents: agents, lists: listsOf(agents),
+		ipData: folders.IPData, logger: logger, agents: read.agents, networks: read.networks, lists: listsOf(read.agents),
 		salt:  dailySalt{folder: folders.Salt, logger: logger, mutex: sync.Mutex{}, day: time.Time{}, key: nil},
 		mutex: sync.RWMutex{}, held: emptyHoldings(),
 	}
@@ -107,7 +135,8 @@ func (visitors *Visitors) Of(arrival Arrival) events.Visitor {
 	agent := visitors.agentOf(arrival)
 	if arrival.OptedOut {
 		return events.Visitor{
-			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: ""}, Agent: agent,
+			ID: "", Place: events.Place{Country: "", City: ""}, Agent: agent,
+			Network: events.Network{Number: 0, Organization: "", Kind: events.NetworkUnlisted},
 		}
 	}
 	origin := visitors.originOf(arrival.Address)

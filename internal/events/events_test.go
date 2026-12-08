@@ -25,6 +25,7 @@ type writtenLine struct {
 	Page    string          `json:"page"`
 	Visitor string          `json:"visitor"`
 	Country string          `json:"country"`
+	Network NetworkKind     `json:"network_kind"`
 	Visit   string          `json:"visit"`
 	Session string          `json:"session"`
 	Detail  json.RawMessage `json:"detail"`
@@ -106,7 +107,7 @@ func (refusingSink) Write([]Event) error { return errors.New("the journal is gon
 func pageRead(page string) Event {
 	return Event{
 		Face: FaceWeb, Format: FormatHTML, Page: page, Language: "",
-		Visitor:  Visitor{ID: "a1b2", Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: ""}, Agent: Agent{Kind: AgentBrowser, Name: "", Verification: Unchecked}},
+		Visitor:  Visitor{ID: "a1b2", Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: "", Kind: NetworkHosting}, Agent: Agent{Kind: AgentBrowser, Name: "", Verification: Unchecked}},
 		Referrer: Referrer{Host: "", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: PageView{Prefetch: false},
 	}
 }
@@ -135,8 +136,8 @@ func TestEachEventIsALineOfFlatKeys(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			got := testCase.line
-			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.Visitor != "a1b2" || got.Country != "CZ" {
-				test.Errorf("the line reads %+v; want an event %q of the page %q by the visitor a1b2 from CZ", got, testCase.event, testCase.page)
+			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.Visitor != "a1b2" || got.Country != "CZ" || got.Network != NetworkHosting {
+				test.Errorf("the line reads %+v; want an event %q of the page %q by the visitor a1b2 from CZ, through a hosting provider's network", got, testCase.event, testCase.page)
 			}
 		})
 	}

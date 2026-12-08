@@ -389,6 +389,25 @@ func TestAnAgentIsKnownByTheTableAndVerifiedByItsList(test *testing.T) {
 	}
 }
 
+// The platform's outside probe names itself in the shipped table, a monitor, so its views count as no reader's.
+func TestThePlatformsOutsideProbeIsAMonitor(test *testing.T) {
+	const probeAgent = "platform-outside-probe/1"
+	agents, err := agentsOf(embeddedTable(agentTableFile))
+	if err != nil {
+		test.Fatalf("read the table of agents: %v", err)
+	}
+	networks, err := networksOf(fixtureFile(test, fixtureNetworkTable))
+	if err != nil {
+		test.Fatalf("the tests' table of networks is refused: %v", err)
+	}
+	folders := Folders{IPData: test.TempDir(), Salt: ""}
+	visitors := visitorsOf(folders, tables{agents: agents, networks: networks}, slog.New(slog.DiscardHandler))
+	want := events.Agent{Kind: events.AgentMonitor, Name: "Platform probe", Verification: events.Unchecked}
+	if got := visitors.Of(arrivalOf(pretenderAddress, probeAgent)).Agent; got != want {
+		test.Errorf("%q is %+v; want %+v", probeAgent, got, want)
+	}
+}
+
 // A table of agents that names no token, a kind there is none of, a list by a path, or a key it has not, is refused.
 func TestATableOfAgentsWrittenWrongIsRefused(test *testing.T) {
 	cases := []struct {

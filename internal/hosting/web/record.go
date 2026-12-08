@@ -100,7 +100,7 @@ func pageRecorded(page document.Page, path string) recordedPage {
 
 // countedAs is the counting of an answer that is no page.
 func countedAs(kind counted) counting {
-	return counting{kind: kind, page: pageRecorded(document.PageOf(document.PageNone), ""), language: "", format: events.FormatNone}
+	return counting{kind: kind, page: recordedPage{path: "", kind: "", ownAddress: false}, language: "", format: events.FormatNone}
 }
 
 // fileOf is the counting of a file the site serves that is a page of the content of a kind, the CV or the index, at

@@ -75,12 +75,12 @@ const groundSides = 2
 // the padding of both sides of the ground it stands on
 const diagramRoom = look.ColumnInSmallCells - groundSides*look.Cell2
 
-// The classes that show a drawing laid out for the column on the wide screens alone, and one laid out for a phone's on
-// phones alone, where the two differ; a drawing both share has neither, and stands on every screen
+// The classes of a drawing laid out for the column and of one laid out for a phone's, where the two differ, which the
+// stylesheet shows by the room the figure has; a drawing both share has neither, and stands in any room
 const (
-	wideScreensClass  = "diagram-wide"
-	phoneScreensClass = "diagram-phone"
-	everyScreenClass  = ""
+	columnLayoutClass = "diagram-column"
+	phoneLayoutClass  = "diagram-phone"
+	everyRoomClass    = ""
 )
 
 // drawnSize is how big a drawing stands on the page, in ems of the small text, so it grows with the text the reader
@@ -92,10 +92,10 @@ type drawnSize struct {
 	viewBox    string
 }
 
-// fittedDrawing is a drawing as a figure shows it: its size, the class of the screens it stands on, and its strokes.
+// fittedDrawing is a drawing as a figure shows it: its size, the class of the layout it is, and its strokes.
 type fittedDrawing struct {
 	size    drawnSize
-	screens string
+	layout  string
 	strokes templ.Component
 }
 
@@ -172,8 +172,8 @@ type drawnMessage struct {
 	isRefused bool
 }
 
-// diagramFigureOf is the drawings of a diagram's figure: laid out for the column and for a phone's, each on its own
-// screens, or one on every screen where both lay it out alike.
+// diagramFigureOf is the drawings of a diagram's figure: laid out for the column and for a phone's, each shown where
+// the figure's room suits it, or one in any room where both lay it out alike.
 func diagramFigureOf(drawing document.Drawing) []fittedDrawing {
 	return figureOf(fittedDiagramOf(compose.LayOut(drawing, diagramRoom)), fittedDiagramOf(compose.LayOut(drawing, look.DiagramPhoneRoom)))
 }
@@ -183,28 +183,28 @@ func chartFigureOf(chart document.Chart) []fittedDrawing {
 	return figureOf(fittedChartOf(compose.LayOutChart(chart, diagramRoom)), fittedChartOf(compose.LayOutChart(chart, look.DiagramPhoneRoom)))
 }
 
-// figureOf is the drawings a figure shows of the same drawing laid out for the column and for a phone's: the one the
-// column's is on the wide screens and the phone's on phones, or the column's alone on every screen where the two are
-// the same size, which they are only where the phone's room wraps nothing.
+// figureOf is the drawings a figure shows of the same drawing laid out for the column and for a phone's, each marked
+// by its layout, or the column's alone in any room where the two are the same size, which they are only where the
+// phone's room wraps nothing. A figure laid out twice is sent twice, the price of choosing a layout with no script.
 func figureOf(column, phone fittedDrawing) []fittedDrawing {
 	if column.size == phone.size {
-		column.screens = everyScreenClass
+		column.layout = everyRoomClass
 		return []fittedDrawing{column}
 	}
-	column.screens, phone.screens = wideScreensClass, phoneScreensClass
+	column.layout, phone.layout = columnLayoutClass, phoneLayoutClass
 	return []fittedDrawing{column, phone}
 }
 
-// fittedDiagramOf is a laid out diagram, a post's or a comparison's variant's, as a figure shows it, on every screen.
+// fittedDiagramOf is a laid out diagram, a post's or a comparison's variant's, as a figure shows it, in any room.
 func fittedDiagramOf(laid compose.LaidDrawing) fittedDrawing {
 	drawing := diagramDrawingOf(laid)
-	return fittedDrawing{size: drawing.size, screens: everyScreenClass, strokes: diagramStrokes(drawing)}
+	return fittedDrawing{size: drawing.size, layout: everyRoomClass, strokes: diagramStrokes(drawing)}
 }
 
-// fittedChartOf is a laid out chart as a figure shows it, on every screen.
+// fittedChartOf is a laid out chart as a figure shows it, in any room.
 func fittedChartOf(laid compose.LaidChart) fittedDrawing {
 	drawing := chartDrawingOf(laid)
-	return fittedDrawing{size: drawing.size, screens: everyScreenClass, strokes: chartStrokes(drawing)}
+	return fittedDrawing{size: drawing.size, layout: everyRoomClass, strokes: chartStrokes(drawing)}
 }
 
 // drawnSizeOf is the size of a drawing so many ems wide and tall: the least width a share of its width, and its viewBox

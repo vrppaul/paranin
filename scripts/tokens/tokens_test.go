@@ -776,7 +776,7 @@ func TestAFaceMeasuredFromNoFontIsRefused(test *testing.T) {
 	}
 	folder := fstest.MapFS{measuredFixture: &fstest.MapFile{Data: []byte("no font")}}
 	if err := measureFaces(folder, read.page.faces); !errors.Is(err, errNoOutlines) {
-		test.Errorf("measureAdvances of a file of no font = %v, want %v", err, errNoOutlines)
+		test.Errorf("measureFaces of a file of no font = %v, want %v", err, errNoOutlines)
 	}
 }
 

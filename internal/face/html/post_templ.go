@@ -3032,7 +3032,7 @@ func (writer PageWriter) widget(shown document.Widget) templ.Component {
 
 // drawnFigure is a post's drawing, a diagram's or a chart's (DESIGN.md, Article), named by its anchor for a link to
 // reach it: its ground, which a screen reader hears as one picture by its alt text, holding the drawing laid out for
-// each screen; its caption under it, where it has one.
+// each room; its caption under it, where it has one.
 func drawnFigure(live document.Anchor, alt, caption string, drawings []fittedDrawing) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -3117,10 +3117,10 @@ func drawnFigure(live document.Anchor, alt, caption string, drawings []fittedDra
 	})
 }
 
-// fittedSVG is a drawing on the screens it stands on, hidden from a screen reader, which hears its figure's words: an
-// SVG as wide as it is, which shrinks to its room down to its least width, past which its ground scrolls. An empty SVG
-// beside it holds that least width, since no stylesheet reads a drawing's own width; its words are set at as many units
-// as its viewBox counts to their em.
+// fittedSVG is a drawing marked by its layout, hidden from a screen reader, which hears its figure's words: an SVG as
+// wide as it is, which shrinks to its room down to its least width, past which its ground scrolls. An empty SVG beside
+// it holds that least width, since no stylesheet reads a drawing's own width; its words are set at as many units as its
+// viewBox counts to their em.
 func fittedSVG(drawing fittedDrawing) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -3146,7 +3146,7 @@ func fittedSVG(drawing fittedDrawing) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			var templ_7745c5c3_Var142 = []any{"diagram-fit", templ.KV(drawing.screens, drawing.screens != everyScreenClass)}
+			var templ_7745c5c3_Var142 = []any{"diagram-fit", templ.KV(drawing.layout, drawing.layout != everyRoomClass)}
 			templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var142...)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err

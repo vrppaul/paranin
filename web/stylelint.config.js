@@ -82,8 +82,7 @@ export default {
     },
     // A media query holds a width alone, in rem, and only the page's widths, since a custom property cannot stand in
     // one (DESIGN.md, Layout): the phone's, below which the page is one column, and the wide screen's, below which the
-    // first screen's brief narrows. The rule takes the first key that matches a feature. A container query is refused
-    // whole: it has no user
+    // first screen's brief narrows. The rule takes the first key that matches a feature
     "media-feature-name-unit-allowed-list": {
       width: ["rem"],
       "/.*/": [],
@@ -93,7 +92,9 @@ export default {
       width: ["53.75rem", "80rem"],
       pointer: ["coarse"],
     },
-    "at-rule-disallowed-list": ["container"],
+    // A container is a post's drawing alone, which picks its layout by the room it has (diagram.css); no rule here reads
+    // a container query's width, which the unit rule below still holds to rem
+    "container-name-pattern": "^diagram$",
     // Never a length fixed in pixels or another of CSS's absolute units, in a declaration or a media query, whatever
     // the lists above come to open: a size is in rem, the text size its reader set, or in a cell's ch, so the whole
     // page grows with it

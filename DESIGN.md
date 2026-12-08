@@ -676,19 +676,21 @@ A post's body, in the text's column.
   messages; its name `small` in `muted` set into its top edge at the left, never wrapped, the frame as wide as the name
   needs (owner, 2026-12-05). A lifeline in `quiet` from each box down to the foot. A row of air under the boxes, then
   each message on a row for each line of its label, its arrow along the foot of the last, then a row of air, so a
-  label reads with the arrow under it: its label `small` in `text`, two cells past the lesser of its lifelines, its
-  arrow a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open head of two strokes as the
-  site's marks are drawn; a message to itself a loop a row tall out of its lifeline and back. A name or a label is
-  centred on its row as a line of text is, its baseline set from the face's own measure. A message
+  label reads with the arrow under it (owner, 2026-12-08): its label `small` in `text`, two cells past the lesser of
+  its lifelines, its arrow a `hairline` of `edge` from the sender's lifeline to the receiver's, with an open head of
+  two strokes as the site's marks are drawn; a message to itself a loop a row tall out of its lifeline and back. A name
+  or a label is centred on its row as a line of text is, its baseline set from the face's own measure, a name in the
+  middle of its box (owner, 2026-12-08). A message
   new in this picture: its line and head in `accent`, its label in `accent_text`; a refusal, new or not, its line, head
   and label in `error` (owner, 2026-12-04). The whole on `sunk`, `radius`, padded
   `row_half` and `cell_2` as a block of code, as wide as it is, no bar and no words over it; its caption under it as a
   picture's. A diagram stands across the text's and the sources' columns above a phone, as wide as it is, so the room
   it is laid out for, the column at its full width, is there while the grid squeezes the column (owner, 2026-12-04).
-  On a phone it is laid out again for a phone's column, `diagram_phone_room` cells, wrapped as that asks. Wherever it
-  is wider than its room it shrinks to fit, its strokes kept a `hairline`, down to three quarters of its size, its text
-  then 10.5 pixels at the browser's default, about the least a phone reads unzoomed; past that it scrolls inside
-  itself (not approved). A screen reader hears it once, by its alt text (owner, 2026-12-03).
+  Wherever it is wider than its room it shrinks to fit, its strokes kept a `hairline`, down to three quarters of its
+  size, its text then 10.5 pixels at the browser's default, about the least a phone reads unzoomed; past that it
+  scrolls inside itself. Where its room is too narrow for the column's layout even at three quarters, as on a phone, it
+  stands laid out again for a phone's column, `diagram_phone_room` cells, wrapped as that asks; the page then carries
+  both layouts (not approved). A screen reader hears it once, by its alt text (owner, 2026-12-03).
 - A chart: drawn as a diagram is, on the same ground, its boxes, names, labels and arrows in the diagram's look, a
   part that is ours in `accent`, no lifelines (owner, 2026-12-04): its parts in a row, each step's arrow from a box's right
   edge to the next box's left with its label over it, a loop under its box with its label beside it, the return from

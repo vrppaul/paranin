@@ -1,17 +1,20 @@
-/* a diagram (DESIGN.md, Article): on the ground a shade below the page, padded and rounded as a block of code, as wide
- * as its drawing but never wider than its room, scrolling sideways inside it where the drawing shrunk to its least width
- * still is; above a phone it
+/* a diagram (DESIGN.md, Article): the whole room it has, which the drawing it shows is chosen by; above a phone it
  * takes the sources' column too, since it cites no note and nothing stands beside it in its row, which keeps it wider
  * than the column its drawing is laid out for while the grid squeezes the column */
 .diagram {
+  container: diagram / inline-size;
   min-width: 0;
   max-width: 100%;
-  justify-self: start;
 }
 
-/* the ground and the drawing on it in the small text, as a code block's, whose em the drawing's size is written in, and
- * whose cells its padding counts */
+/* the ground a shade below the page, padded and rounded as a block of code, as wide as its drawing but never wider than
+ * its room, scrolling sideways inside it where the drawing shrunk to its least width still is; the ground and the
+ * drawing on it in the small text, as a code block's, whose em the drawing's size is written in, and whose cells its
+ * padding counts */
 .diagram-scroll {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
   overflow-x: auto;
   font-size: var(--type-small-size);
   font-weight: var(--type-small-weight);
@@ -26,8 +29,7 @@
 }
 
 /* a drawing as wide as it is, shrinking to its room no further than the empty drawing beside it, which holds its least
- * width, past which its ground scrolls; its strokes as thick at any size it shrinks to. One laid out for the column
- * stands on the wide screens and one laid out for a phone's on phones, where the two differ */
+ * width, past which its ground scrolls; its strokes as thick at any size it shrinks to */
 .diagram-fit {
   min-width: min-content;
 }
@@ -46,13 +48,16 @@
   vector-effect: non-scaling-stroke;
 }
 
-@media (width < 53.75rem) {
-  .diagram-wide {
+/* where a drawing is laid out both for the column and for a phone's, the column's stands wherever it holds at its least
+ * width and the phone's where it does not: the column's room, 77 cells of the small text, 40.425rem, at three quarters
+ * (internal/face/html/diagram.go), and the ground's padding, 1.05rem either side, are 32.42rem, rounded up */
+@container diagram (width < 32.5rem) {
+  .diagram-column {
     display: none;
   }
 }
 
-@media (width >= 53.75rem) {
+@container diagram (width >= 32.5rem) {
   .diagram-phone {
     display: none;
   }

@@ -743,8 +743,12 @@ screen_shares:
 
 drawing_cells:
   - name: diagram_phone_room
-    about: the room a diagram or a chart is laid out for on a phone, the text's column of a phone 390 pixels wide in cells of the small text, less the padding of the ground it stands on
-    cells: 32
+    about: the room a diagram or a chart is laid out for on a phone, in cells of the small text, so it stands whole at its size on a phone 390 pixels wide
+    # that phone's 24.375rem, less the page's 2.25rem either side and the ground's 1.05rem, is 17.775rem, 33.86 cells
+    # of 0.525rem, rounded down; summed here, since the generator adds no tokens up and the page's room on a phone is
+    # the gutter and the article's indent together. A wider room, shrunk to fit, makes no drawing fit that this one
+    # leaves too wide, since a wider room never lays a drawing out narrower: it trades wrapped lines for smaller text
+    cells: 33
   - name: diagram_box_padding
     about: the air either side of a participant's name inside its box in a diagram, and of a part's in a chart
     cells: 1

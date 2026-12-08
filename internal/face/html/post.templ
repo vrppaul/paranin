@@ -538,7 +538,7 @@ templ (writer PageWriter) widget(shown document.Widget) {
 
 // drawnFigure is a post's drawing, a diagram's or a chart's (DESIGN.md, Article), named by its anchor for a link to
 // reach it: its ground, which a screen reader hears as one picture by its alt text, holding the drawing laid out for
-// each screen; its caption under it, where it has one.
+// each room; its caption under it, where it has one.
 templ drawnFigure(live document.Anchor, alt, caption string, drawings []fittedDrawing) {
 	<figure id={ live.Name } class="diagram">
 		<div class="diagram-scroll" role="img" aria-label={ alt }>
@@ -552,12 +552,12 @@ templ drawnFigure(live document.Anchor, alt, caption string, drawings []fittedDr
 	</figure>
 }
 
-// fittedSVG is a drawing on the screens it stands on, hidden from a screen reader, which hears its figure's words: an
-// SVG as wide as it is, which shrinks to its room down to its least width, past which its ground scrolls. An empty SVG
-// beside it holds that least width, since no stylesheet reads a drawing's own width; its words are set at as many units
-// as its viewBox counts to their em.
+// fittedSVG is a drawing marked by its layout, hidden from a screen reader, which hears its figure's words: an SVG as
+// wide as it is, which shrinks to its room down to its least width, past which its ground scrolls. An empty SVG beside
+// it holds that least width, since no stylesheet reads a drawing's own width; its words are set at as many units as its
+// viewBox counts to their em.
 templ fittedSVG(drawing fittedDrawing) {
-	<div class={ "diagram-fit", templ.KV(drawing.screens, drawing.screens != everyScreenClass) } aria-hidden="true">
+	<div class={ "diagram-fit", templ.KV(drawing.layout, drawing.layout != everyRoomClass) } aria-hidden="true">
 		<svg class="diagram-least" width={ drawing.size.leastWidth } height="0"></svg>
 		<svg class="diagram-drawing" width={ drawing.size.width } height={ drawing.size.height } viewBox={ drawing.size.viewBox }>
 			<g font-size={ strconv.Itoa(drawingUnitsPerFontSize) }>

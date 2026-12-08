@@ -65,11 +65,12 @@ type Recorder struct {
 	inHand atomic.Int64
 }
 
-// NewRecorder is a recorder that hands its events to a sink and logs its counts to a logger.
-func NewRecorder(sink Sink, logger *slog.Logger) *Recorder {
+// NewRecorder is a recorder that hands its events to a sink and logs its counts to a logger, judging a visit that
+// enters by the page of the crawler's rules, robots.txt at the address the host serves it, a crawler's.
+func NewRecorder(sink Sink, logger *slog.Logger, crawlerRules string) *Recorder {
 	return &Recorder{
 		pending: make(chan Event, pendingCapacity), batches: make(chan []Event), sink: sink, logger: logger,
-		visits: newVisits(), emitted: atomic.Int64{}, dropped: atomic.Int64{}, inHand: atomic.Int64{},
+		visits: newVisits(crawlerRules), emitted: atomic.Int64{}, dropped: atomic.Int64{}, inHand: atomic.Int64{},
 	}
 }
 

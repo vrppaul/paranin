@@ -1445,7 +1445,7 @@ variables: `paranin keep` reads them, and both read the IndexNow key
 | `PARANIN_HTTP_ADDR` | `localhost:8080` | HTTP listen address |
 | `PARANIN_INDEXNOW_KEY` | unset | the IndexNow key, 8 to 128 of `a–z`, `A–Z`, `0–9` and `-`: served at `/<key>.txt`, and IndexNow told each address that changes; none under `--drafts` |
 | `PARANIN_MESSAGES_PATH` | `data/messages.jsonl` | the journal the letters written to the owner are kept in for a year while it has room, his alone (0600): a line for each letter with the adapters to deliver it and, once compacted, those that delivered it, and a line for each delivery made; full, its oldest letters an adapter delivered and none waits for go first, and a letter still to deliver never (owner, 2026-12-05), nor one no adapter delivered, as one kept while none ran |
-| `PARANIN_IP_DATA` | `.paranin/ipdata` | the folder the record of readers reads its IP data from, as the host fetches them: DB-IP Lite's `dbip-city-lite.mmdb` and `dbip-asn-lite.mmdb`, and each list of published addresses the table of agents names (`internal/visitors/agents.yaml`), read again within ten minutes of a change, each whole into memory; a file missing or refused leaves what was read before, or nothing, and refuses no start |
+| `PARANIN_IP_DATA` | `.paranin/ipdata` | the folder the record of readers reads its IP data from, as the host fetches them: DB-IP Lite's `dbip-city-lite.mmdb` and `dbip-asn-lite.mmdb`, each list of published addresses the table of agents names (`internal/visitors/agents.yaml`), and each list of a relay's addresses the table of networks names (`internal/visitors/networks.yaml`), iCloud Private Relay's, about 12 MB, held as some 14 MB of runs, read again within ten minutes of a change, each whole into memory; a file missing or refused leaves what was read before, or nothing, and refuses no start |
 | `PARANIN_SALT_DIR` | unset | the folder the record of readers keeps the day's salt in, a file named by the UTC date, its owner's alone (0600), written whole and linked to its name, so the first written is the one every site of the day reads, and the days before's removed as a day's first reader comes, so a restart names a reader alike for the rest of the day; the host's memory (tmpfs), never a disk, so no salt outlives a boot; unset, the salt lives in the process's memory alone and a restart names the day's readers anew; a fault of the folder logs one warning a day and keeps that day's salt in memory, and refuses no start |
 | `PARANIN_PROBES_PATH` | unset | the file the SSH face writes each probe to, a refused connection or a session that showed no page, as a JSON line of its time, address, kind and the user name it tried, for the host's blocker; its owner's to write and its group's to read (0640); past 8 MiB moved aside to `<path>.1`, replacing the one there; the host's memory (tmpfs), never a disk; unset, none is written; a fault writing it logs a warning at most once a minute and refuses no connection and no start |
 | `PARANIN_TRUST_PROXY` | off | `1` counts a letter's rate by the client the proxy in front names last in `X-Forwarded-For`, which only a proxy the server sits behind may write; unset or empty trusts no proxy, and any other value refuses to start |
@@ -1584,16 +1584,26 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   out from its own events alone, so it can be worked out again from the
   stored events. Its agent can make it a bot on any face; on the web so
   can the pace and the count of its steps, over SSH neither, as a step
-  there is a key press. On the web so can an entry by `robots.txt`,
-  which a crawler reads first, and a browser in a hosting provider's
-  network, where programs run: a table the site embeds as data
-  (`internal/visitors/networks.yaml`), written by hand from the record
-  and the well-known clouds, lists hosting networks by their numbers,
-  and the relays that carry people's browsers, iCloud Private Relay's
-  and companies' web gateways, apart, so none is taken for hosting.
-  Each event says its network's kind. A browser in a hosting network
-  that another site sent is unknown, as a person behind a VPN comes
-  so. The site keeps at most 4096 visits open, and the
+  there is a key press. On the web so can a browser in a hosting
+  provider's network, where programs run, as the approved design asks
+  (infra's `docs/design/apps-and-security.md`, §4.2): a table the site
+  embeds as data (`internal/visitors/networks.yaml`), written by hand
+  from the record and the well-known clouds, lists hosting networks by
+  their numbers, and companies' web gateways with networks of their own
+  apart; an address iCloud Private Relay publishes, a file of the IP
+  data, is a relay's whoever's network holds it. Cloudflare, Akamai and
+  Fastly carry programs beside Private Relay, so their other addresses
+  are hosting: a person on Cloudflare's WARP, a commercial VPN, a
+  gateway leaving from a cloud, as Prisma Access does, or a desktop in
+  one, as AWS WorkSpaces and Azure Virtual Desktop, is judged a bot
+  unless a person's sign comes. Two refinements are the site's own: a
+  hosted browser is unknown where its visit bears a person's sign,
+  another site or a page of this one that sent it, a campaign's link
+  or a letter sent; and a visit that enters by `robots.txt`, which a
+  crawler reads first, at the address the composition root hands the
+  recorder, is a bot on any agent. Each event says its network's kind,
+  as a later table can tell hosting again by `asn` but not an address
+  a relay published. The site keeps at most 4096 visits open, and the
   moments of at most 100 steps of each; a visit of more steps is a bot.
   No address is kept: the one place an address enters
   (`internal/visitors`) names the reader for the day by a keyed hash

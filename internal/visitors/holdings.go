@@ -28,8 +28,11 @@ const (
 // or a network before it is taken: one cut short or of another kind places it nowhere
 const knownAddress = "1.1.1.1"
 
-// How a fault of the known address's lookup is said
-const knownLookupFault = "look the known address up: %w"
+// How a fault of the known address's lookup is said, and one of a list's read
+const (
+	knownLookupFault = "look the known address up: %w"
+	listReadFault    = "read the list: %w"
+)
 
 // What the log says of a file of the folder, and its keys
 const (
@@ -50,12 +53,13 @@ var (
 	errNoNetwork = errors.New("places the known address in no network")
 )
 
-// holdings are what the folder's files tell, as last read: the city of an address, the network that holds it, and the
-// addresses each owner publishes for its agent, by the list's file.
+// holdings are what the folder's files tell, as last read: the city of an address, the network that holds it, the
+// addresses each owner publishes for its agent, and those each relay publishes, by the list's file.
 type holdings struct {
 	cities    heldFile[database]
 	networks  heldFile[database]
 	published map[string]heldFile[[]netip.Prefix]
+	relays    map[string]heldFile[addressRanges]
 }
 
 // heldFile is a file of the folder as last read: what the folder showed of it, and what it told, kept from the read
@@ -85,6 +89,7 @@ func emptyHoldings() holdings {
 		cities:    heldFile[database]{stamp: unread, told: database{reader: nil, faultSaid: nil}},
 		networks:  heldFile[database]{stamp: unread, told: database{reader: nil, faultSaid: nil}},
 		published: map[string]heldFile[[]netip.Prefix]{},
+		relays:    map[string]heldFile[addressRanges]{},
 	}
 }
 
@@ -101,18 +106,26 @@ func (visitors *Visitors) reload() {
 	next := holdings{
 		cities:    refreshed(reader, held.cities, citiesFile, func(path string) (database, error) { return readDatabase(path, placesKnown) }),
 		networks:  refreshed(reader, held.networks, networksFile, func(path string) (database, error) { return readDatabase(path, holdsKnown) }),
-		published: make(map[string]heldFile[[]netip.Prefix], len(visitors.lists)),
-	}
-	for _, list := range visitors.lists {
-		previous, isHeld := held.published[list]
-		if !isHeld {
-			previous.stamp.size = sizeUnread
-		}
-		next.published[list] = refreshed(reader, previous, list, readPublished)
+		published: refreshedLists(reader, held.published, visitors.lists, readPublished),
+		relays:    refreshedLists(reader, held.relays, visitors.relayLists, readRelayList),
 	}
 	visitors.mutex.Lock()
 	visitors.held = next
 	visitors.mutex.Unlock()
+}
+
+// refreshedLists are files of the folder, each as it stands, by its name, read by a function where it changed since
+// it was held.
+func refreshedLists[Told any](reader folderReader, held map[string]heldFile[Told], lists []string, read func(path string) (Told, error)) map[string]heldFile[Told] {
+	next := make(map[string]heldFile[Told], len(lists))
+	for _, list := range lists {
+		previous, isHeld := held[list]
+		if !isHeld {
+			previous.stamp.size = sizeUnread
+		}
+		next[list] = refreshed(reader, previous, list, read)
+	}
+	return next
 }
 
 // refreshed is a file of the folder as it stands: as held where it has not changed, else read again by a function;
@@ -202,7 +215,7 @@ type publishedPrefix struct {
 func readPublished(path string) ([]netip.Prefix, error) {
 	written, err := os.ReadFile(path) //nolint:gosec // a file of the folder the configuration names, by the table's name
 	if err != nil {
-		return nil, fmt.Errorf("read the list: %w", err)
+		return nil, fmt.Errorf(listReadFault, err)
 	}
 	var list publishedList
 	if err := json.Unmarshal(written, &list); err != nil {
@@ -253,12 +266,26 @@ func (visitors *Visitors) placeOf(address netip.Addr) events.Place {
 	return events.Place{Country: found.Country.Code, City: found.City.Names.English}
 }
 
-// networkOf is the network that holds an address, of the kind the table of networks lists it under, nothing where the
-// database is not held or knows none.
+// networkOf is the network that holds an address, nothing where the database is not held or knows none: a relay's
+// where a relay publishes the address, whoever holds it, and else of the kind the table of networks lists it under.
 func (visitors *Visitors) networkOf(address netip.Addr) events.Network {
 	var found networkRecord
 	visitors.lookUp(visitors.held.networks.told, networksFile, address, &found)
-	return events.Network{Number: found.Number, Organization: found.Organization, Kind: visitors.networks[found.Number]}
+	kind := visitors.networks[found.Number]
+	if visitors.held.relayed(address) {
+		kind = events.NetworkRelay
+	}
+	return events.Network{Number: found.Number, Organization: found.Organization, Kind: kind}
+}
+
+// relayed is whether an address is among those a relay publishes, in any list held.
+func (held holdings) relayed(address netip.Addr) bool {
+	for _, list := range held.relays {
+		if list.told.contain(address) {
+			return true
+		}
+	}
+	return false
 }
 
 // lookUp decodes what a database holds of an address into a record, which stays empty where it holds nothing or

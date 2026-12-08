@@ -50,9 +50,11 @@ type Visitors struct {
 	logger   *slog.Logger
 	agents   []agent
 	networks networkKinds
-	// lists are the files of published addresses the agents name, each once
-	lists []string
-	salt  dailySalt
+	// lists are the files of published addresses the agents name, each once; relayLists, those of the addresses
+	// relays publish
+	lists      []string
+	relayLists []string
+	salt       dailySalt
 	// mutex guards held: a lookup reads it, and Run replaces it
 	mutex sync.RWMutex
 	held  holdings
@@ -98,13 +100,14 @@ func embeddedTable(file string) []byte {
 // tables are what the site's tables tell of a reader: their agent, and the kind of the network they come through.
 type tables struct {
 	agents   []agent
-	networks networkKinds
+	networks networkTable
 }
 
 // visitorsOf are the visitors of the IP data's files, read now, by the tables, keeping the day's salt in its folder.
-func visitorsOf(folders Folders, read tables, logger *slog.Logger) *Visitors {
+func visitorsOf(folders Folders, embedded tables, logger *slog.Logger) *Visitors {
 	visitors := &Visitors{
-		ipData: folders.IPData, logger: logger, agents: read.agents, networks: read.networks, lists: listsOf(read.agents),
+		ipData: folders.IPData, logger: logger, agents: embedded.agents, networks: embedded.networks.kinds,
+		lists: listsOf(embedded.agents), relayLists: embedded.networks.relayLists,
 		salt:  dailySalt{folder: folders.Salt, logger: logger, mutex: sync.Mutex{}, day: time.Time{}, key: nil},
 		mutex: sync.RWMutex{}, held: emptyHoldings(),
 	}

@@ -32,7 +32,8 @@ type reader struct {
 	session  string
 	agent    AgentKind
 	network  NetworkKind
-	referrer string
+	referrer Referrer
+	campaign Campaign
 }
 
 // The site a test's reader comes from, unless the test says otherwise
@@ -40,7 +41,10 @@ const otherSite = "example.org"
 
 // browserReader is a reader of the web, by a day's name, in a browser, sent from another site.
 func browserReader(visitor string) reader {
-	return reader{face: FaceWeb, visitor: visitor, session: "", agent: AgentBrowser, network: NetworkUnlisted, referrer: otherSite}
+	return reader{
+		face: FaceWeb, visitor: visitor, session: "", agent: AgentBrowser, network: NetworkUnlisted,
+		referrer: Referrer{Host: otherSite, Page: ""}, campaign: Campaign{Source: "", Medium: "", Name: ""},
+	}
 }
 
 // withAgent is the reader reading with an agent of another kind.
@@ -51,12 +55,27 @@ func (reading reader) withAgent(agent AgentKind) reader {
 
 // terminalReader is a reader over SSH, in a session, unnamed where they asked not to be counted.
 func terminalReader(visitor, session string) reader {
-	return reader{face: FaceSSH, visitor: visitor, session: session, agent: AgentTerminal, network: NetworkUnlisted, referrer: ""}
+	return reader{
+		face: FaceSSH, visitor: visitor, session: session, agent: AgentTerminal, network: NetworkUnlisted,
+		referrer: Referrer{Host: "", Page: ""}, campaign: Campaign{Source: "", Medium: "", Name: ""},
+	}
 }
 
-// through is the reader come through a network of a kind, sent from a site, none where the host is empty.
-func (reading reader) through(network NetworkKind, referrer string) reader {
-	reading.network, reading.referrer = network, referrer
+// through is the reader come through a network of a kind, sent from no page and by no campaign's link.
+func (reading reader) through(network NetworkKind) reader {
+	reading.network, reading.referrer = network, Referrer{Host: "", Page: ""}
+	return reading
+}
+
+// sentFrom is the reader sent from a page, of another site or of this one.
+func (reading reader) sentFrom(referrer Referrer) reader {
+	reading.referrer = referrer
+	return reading
+}
+
+// inCampaign is the reader brought by a campaign's link.
+func (reading reader) inCampaign(campaign Campaign) reader {
+	reading.campaign = campaign
 	return reading
 }
 
@@ -69,7 +88,7 @@ func (reading reader) act(page string, detail Detail) Event {
 			Network: Network{Number: 0, Organization: "", Kind: reading.network},
 			Agent:   Agent{Kind: reading.agent, Name: "", Verification: Unchecked},
 		},
-		Referrer: Referrer{Host: reading.referrer, Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: detail,
+		Referrer: reading.referrer, Campaign: reading.campaign, Detail: detail,
 	}
 }
 
@@ -113,7 +132,7 @@ func startedRecorder(test *testing.T, logger *slog.Logger) runningRecorder {
 	written := &bytes.Buffer{}
 	ctx, stop := context.WithCancel(test.Context())
 	running := runningRecorder{
-		recorder: NewRecorder(NewLines(written), logger), written: written, stop: stop, returned: make(chan struct{}),
+		recorder: NewRecorder(NewLines(written), logger, crawlerRules), written: written, stop: stop, returned: make(chan struct{}),
 	}
 	go runUntilStopped(ctx, running.recorder, running.returned)
 	return running
@@ -338,7 +357,7 @@ func TestNoBatchOutgrowsItsBound(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		var written bytes.Buffer
 		sink := &measuringSink{mutex: sync.Mutex{}, lines: NewLines(&written), largest: 0}
-		recorder := NewRecorder(sink, slog.New(slog.DiscardHandler))
+		recorder := NewRecorder(sink, slog.New(slog.DiscardHandler), crawlerRules)
 		ctx, stop := context.WithCancel(test.Context())
 		defer stop()
 		go recorder.Run(ctx)
@@ -447,7 +466,7 @@ func TestAVisitsVerdict(test *testing.T) {
 		withinPace = paceSpan/(paceRun-1) + time.Millisecond
 		// the first page of a visit read by a person, and the file a crawler reads first
 		home  = "/"
-		rules = "/robots.txt"
+		rules = crawlerRules
 	)
 	cases := []struct {
 		name    string
@@ -471,10 +490,9 @@ func TestAVisitsVerdict(test *testing.T) {
 		{name: "a terminal flipping tabs over SSH", reading: terminalReader("c3d4", "s1"), entry: home, steps: manySteps, between: botsPace, want: writtenEnd{Steps: manySteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 		{name: "a browser entering by robots.txt", reading: browserReader("a1b2"), entry: rules, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonRobots)}},
 		{name: "a terminal entering by robots.txt", reading: browserReader("a1b2").withAgent(AgentTerminal), entry: rules, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonRobots)}},
-		{name: "a browser from a hosting provider's network", reading: browserReader("a1b2").through(NetworkHosting, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonNetwork)}},
-		{name: "a browser from a hosting provider's network, sent by another site", reading: browserReader("a1b2").through(NetworkHosting, otherSite), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
-		{name: "a browser through a relay", reading: browserReader("a1b2").through(NetworkRelay, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
-		{name: "a terminal from a hosting provider's network", reading: browserReader("a1b2").withAgent(AgentTerminal).through(NetworkHosting, ""), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a browser from a hosting provider's network", reading: browserReader("a1b2").through(NetworkHosting), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictBot), Reason: string(reasonNetwork)}},
+		{name: "a browser through a relay", reading: browserReader("a1b2").through(NetworkRelay), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
+		{name: "a terminal from a hosting provider's network", reading: browserReader("a1b2").withAgent(AgentTerminal).through(NetworkHosting), entry: home, steps: someSteps, between: personsPace, want: writtenEnd{Steps: someSteps, Verdict: string(verdictHuman), Reason: string(reasonAgent)}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -490,6 +508,41 @@ func TestAVisitsVerdict(test *testing.T) {
 				ended := endOf(test, lines[len(lines)-1])
 				got := writtenEnd{Steps: ended.Steps, Verdict: ended.Verdict, Reason: ended.Reason}
 				if got != testCase.want {
+					test.Errorf("the visit is judged %+v; want %+v", got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// A browser in a hosting provider's network is a bot's, unless its visit bears a sign of a person behind a VPN: then
+// the site cannot tell. The signs are another site or a page of this one that sent it, a campaign's link, a letter.
+func TestAHostedBrowserWithAPersonsSignIsUnknown(test *testing.T) {
+	const readFor = 20 * time.Second
+	hosted := browserReader("a1b2").through(NetworkHosting)
+	newsletter := Campaign{Source: "newsletter", Medium: "", Name: ""}
+	cases := []struct {
+		name string
+		acts []Event
+		want writtenEnd
+	}{
+		{name: "no sign", acts: []Event{hosted.act("/", PageView{Prefetch: false, Took: 0})}, want: writtenEnd{Verdict: string(verdictBot), Reason: string(reasonNetwork)}},
+		{name: "sent by another site", acts: []Event{hosted.sentFrom(Referrer{Host: otherSite, Page: ""}).act("/", PageView{Prefetch: false, Took: 0})}, want: writtenEnd{Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
+		{name: "sent by a page of this site", acts: []Event{hosted.sentFrom(Referrer{Host: "", Page: "/blog"}).act("/", PageView{Prefetch: false, Took: 0})}, want: writtenEnd{Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
+		{name: "brought by a campaign", acts: []Event{hosted.inCampaign(newsletter).act("/", PageView{Prefetch: false, Took: 0})}, want: writtenEnd{Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
+		{name: "sending a letter", acts: []Event{hosted.act("/contact", PageView{Prefetch: false, Took: 0}), hosted.act("/contact", LetterSent{})}, want: writtenEnd{Verdict: string(verdictUnknown), Reason: string(reasonNetwork)}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				for _, acted := range testCase.acts {
+					running.recorder.Record(acted)
+					time.Sleep(readFor)
+				}
+				lines := running.stopped(test)
+				ended := endOf(test, lines[len(lines)-1])
+				if got := (writtenEnd{Verdict: ended.Verdict, Reason: ended.Reason}); got != testCase.want {
 					test.Errorf("the visit is judged %+v; want %+v", got, testCase.want)
 				}
 			})

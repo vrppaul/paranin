@@ -30,6 +30,7 @@ import (
 	"github.com/vrppaul/paranin/internal/indexnow"
 	"github.com/vrppaul/paranin/internal/keepapi"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/routes"
 	"github.com/vrppaul/paranin/internal/visitors"
 )
 
@@ -465,7 +466,8 @@ func serve(asked servingAsked) int {
 		logger.Error("the visitors cannot be made", errorKey, err)
 		return failed
 	}
-	record := readersRecord{recorder: events.NewRecorder(events.NewLines(os.Stdout), logger), visitors: readers}
+	recorder := events.NewRecorder(events.NewLines(os.Stdout), logger, routes.CrawlerPath(routes.CrawlerRules))
+	record := readersRecord{recorder: recorder, visitors: readers}
 	probes := ssh.NewProbes(os.Getenv(probesPathVariable), readers, logger)
 	sshServer, err := sshServerOf(store, logger, keep.letters, record, probes)
 	if err != nil {

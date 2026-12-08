@@ -105,8 +105,11 @@ type refusingSink struct{}
 
 func (refusingSink) Write([]Event) error { return errors.New("the journal is gone") }
 
-// The kind of page a test's page read is on, as a host hands it in
-const readKind PageKind = "post"
+// The kind of page a test's page read is on, and the address of the crawler's rules, as a host hands them in
+const (
+	readKind     PageKind = "post"
+	crawlerRules          = "/robots.txt"
+)
 
 // A page read on the web, as a test hands it in.
 func pageRead(page string) Event {
@@ -241,7 +244,7 @@ func TestAValuePastItsBoundIsCut(test *testing.T) {
 func TestTheRecorderHandsEachEventOnWithinASecond(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		var written bytes.Buffer
-		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler))
+		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler), crawlerRules)
 		ctx, stop := context.WithCancel(test.Context())
 		defer stop()
 		go recorder.Run(ctx)
@@ -266,7 +269,7 @@ func TestARecordNeverWaitsAndCountsTheDropped(test *testing.T) {
 		var written bytes.Buffer
 		const overflow = 3
 		log := &countingLog{mutex: sync.Mutex{}, records: nil}
-		recorder := NewRecorder(NewLines(&written), slog.New(log))
+		recorder := NewRecorder(NewLines(&written), slog.New(log), crawlerRules)
 		for range pendingCapacity + overflow {
 			recorder.Record(pageRead("/"))
 		}
@@ -286,7 +289,7 @@ func TestARecordNeverWaitsAndCountsTheDropped(test *testing.T) {
 func TestAStopWritesTheEventsStillWaiting(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		var written bytes.Buffer
-		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler))
+		recorder := NewRecorder(NewLines(&written), slog.New(slog.DiscardHandler), crawlerRules)
 		const waiting = largestBatch + 1
 		for range waiting {
 			recorder.Record(pageRead("/"))
@@ -304,7 +307,7 @@ func TestAStopWritesTheEventsStillWaiting(test *testing.T) {
 func TestABatchTheSinkRefusesIsCountedAsDropped(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		log := &countingLog{mutex: sync.Mutex{}, records: nil}
-		recorder := NewRecorder(refusingSink{}, slog.New(log))
+		recorder := NewRecorder(refusingSink{}, slog.New(log), crawlerRules)
 		ctx, stop := context.WithCancel(test.Context())
 		defer stop()
 		go recorder.Run(ctx)
@@ -365,7 +368,7 @@ func TestAStuckSinkStopsNeitherTheCountNorTheStop(test *testing.T) {
 		released := make(chan struct{})
 		defer close(released)
 		log := &countingLog{mutex: sync.Mutex{}, records: nil}
-		recorder := NewRecorder(blockingSink{released: released}, slog.New(log))
+		recorder := NewRecorder(blockingSink{released: released}, slog.New(log), crawlerRules)
 		ctx, stop := context.WithCancel(test.Context())
 		returned := make(chan struct{})
 		go runUntilStopped(ctx, recorder, returned)

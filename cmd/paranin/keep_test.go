@@ -22,6 +22,7 @@ import (
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/keepapi"
 	"github.com/vrppaul/paranin/internal/release"
+	"github.com/vrppaul/paranin/internal/routes"
 	"github.com/vrppaul/paranin/internal/visitors"
 )
 
@@ -71,7 +72,7 @@ func siteKeepingAt(test *testing.T) http.Handler {
 	}
 	site := web.New(store, web.Settings{
 		IndexNowKey: "", Letters: keep.letters, TrustProxy: false, Logger: logger,
-		Recorder: events.NewRecorder(events.NewLines(io.Discard), logger), Visitors: readers,
+		Recorder: events.NewRecorder(events.NewLines(io.Discard), logger, routes.CrawlerPath(routes.CrawlerRules)), Visitors: readers,
 	})
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)

@@ -1,5 +1,8 @@
-# The tests' table of networks: a hosting provider's and a relay's, by numbers of the range kept for documentation.
+# The tests' table of networks: a hosting provider's and a relay's, by numbers of the range kept for documentation,
+# and a file of the addresses a relay publishes.
 hosting:
   - 64501
 relay:
   - 64502
+relay_lists:
+  - relays.csv

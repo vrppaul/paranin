@@ -63,6 +63,14 @@ const (
 	relayNumber    = 64502
 )
 
+// The file of the addresses a relay publishes that the tests' table names, as Apple writes its list: a block a line,
+// one inside another; and an address of the hosting provider's network inside the outer block, outside the inner
+const (
+	relayListFile    = "relays.csv"
+	relayList        = "198.51.100.64/27,GB,GB-EN,London,\n198.51.100.66/31,GB,GB-SC,Aberdeen,\n2001:db8:5::/48,DE,DE-BE,Berlin,\n"
+	publishedAddress = "198.51.100.90"
+)
+
 // fixtureVisitors are the visitors of the folders by the tests' tables, logging to a logger.
 func fixtureVisitors(test *testing.T, folders Folders, logger *slog.Logger) *Visitors {
 	test.Helper()
@@ -213,8 +221,9 @@ func TestAnAddressIsPlacedByTheDatabasesWhereTheyAre(test *testing.T) {
 	}
 }
 
-// A reader's network is of the kind the table of networks lists its number under, a hosting provider's or a relay's,
-// and of none where the table does not list it.
+// A reader's network is a relay's where a relay publishes their address, whoever's network holds it; else of the kind
+// the table of networks lists its number under, a hosting provider's or a relay's, and of none where the table does
+// not list it.
 func TestATableOfNetworksTellsANetworksKind(test *testing.T) {
 	folder := test.TempDir()
 	writeDatabases(test, folder)
@@ -223,6 +232,9 @@ func TestATableOfNetworksTellsANetworksKind(test *testing.T) {
 		knownBlock: placed, placedBlock: placed,
 		hostingBlock: networkOf(hostingNumber, "Example Hosting"), relayBlock: networkOf(relayNumber, "Example Relay"),
 	})
+	if err := os.WriteFile(filepath.Join(folder, relayListFile), []byte(relayList), 0o600); err != nil {
+		test.Fatalf("write the relay's list: %v", err)
+	}
 	visitors := quietVisitors(test, folder)
 	cases := []struct {
 		name    string
@@ -230,7 +242,9 @@ func TestATableOfNetworksTellsANetworksKind(test *testing.T) {
 		want    events.NetworkKind
 	}{
 		{name: "a hosting provider's", address: hostingAddress, want: events.NetworkHosting},
-		{name: "a relay's", address: relayAddress, want: events.NetworkRelay},
+		{name: "a relay's by its number", address: relayAddress, want: events.NetworkRelay},
+		{name: "a relay's by the address it publishes, in a hosting provider's", address: publishedAddress, want: events.NetworkRelay},
+		{name: "a relay's by an IPv6 address it publishes", address: "2001:db8:5::7", want: events.NetworkRelay},
 		{name: "one the table does not list", address: placedAddress, want: events.NetworkUnlisted},
 	}
 	for _, testCase := range cases {
@@ -242,8 +256,8 @@ func TestATableOfNetworksTellsANetworksKind(test *testing.T) {
 	}
 }
 
-// A table of networks that names a kind there is none of, the number of no network, a network twice, or a number
-// that is none, is refused.
+// A table of networks that names a kind there is none of, the number of no network, a network twice, a number that is
+// none, or a relay's list by a path or of another type, is refused.
 func TestATableOfNetworksWrittenWrongIsRefused(test *testing.T) {
 	cases := []struct {
 		name    string
@@ -254,6 +268,8 @@ func TestATableOfNetworksWrittenWrongIsRefused(test *testing.T) {
 		{name: "a network twice under one kind", written: "hosting:\n  - 64501\n  - 64501\n"},
 		{name: "a network under two kinds", written: "hosting:\n  - 64501\nrelay:\n  - 64501\n"},
 		{name: "a number that is none", written: "hosting:\n  - AS64501\n"},
+		{name: "a relay's list by a path", written: "relay_lists:\n  - ../relays.csv\n"},
+		{name: "a relay's list of another type", written: "relay_lists:\n  - relays.json\n"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

@@ -27,10 +27,6 @@ const (
 	paceSpan = 4 * time.Second
 )
 
-// The file a crawler reads first, to learn what it may read, at the root of every site (RFC 9309): no browser asks for
-// it, and a person curious to read it has most likely read a page of the site first
-const crawlerRulesPage = "/robots.txt"
-
 // The statuses of a file sent, whole or in part, as against one the reader's cache holds already
 const (
 	firstSent = 200
@@ -70,11 +66,14 @@ type visits struct {
 	// crowdedOut counts, since the heartbeat last asked, the acts that would have opened a visit while mostOpenVisits
 	// were open
 	crowdedOut int64
+	// crawlerRules is the address of the file a crawler reads first to learn what it may read, robots.txt (RFC 9309):
+	// no browser asks for it, and a person curious to read it has most likely read a page of the site first
+	crawlerRules string
 }
 
-// newVisits are no visits open.
-func newVisits() visits {
-	return visits{byReader: make(map[visitKey]*visit), crowdedOut: 0}
+// newVisits are no visits open, which judge a visit entering by the crawler's rules at an address a crawler's.
+func newVisits(crawlerRules string) visits {
+	return visits{byReader: make(map[visitKey]*visit), crowdedOut: 0, crawlerRules: crawlerRules}
 }
 
 // act is what an event does to its reader's visit.
@@ -214,7 +213,7 @@ func (visits *visits) closeAll(moment time.Time, batch []Event) []Event {
 func (visits *visits) closed(key visitKey, moment time.Time, cut bool) Event {
 	ending := visits.byReader[key]
 	delete(visits.byReader, key)
-	return ending.ended(moment, cut)
+	return ending.ended(moment, cut, visits.crawlerRules)
 }
 
 // crowdedOutCounted is how many acts found no room for a visit since it was last asked, and counts again from none.
@@ -261,9 +260,9 @@ func (current *visit) expired(moment time.Time) bool {
 }
 
 // ended is the event that ends the visit at a moment: of its opening event's envelope, with no reader's name and no
-// page, and what the visit came to.
-func (current *visit) ended(moment time.Time, cut bool) Event {
-	opening, judgement := current.opening, current.judged()
+// page, and what the visit came to, judged by the address of the crawler's rules.
+func (current *visit) ended(moment time.Time, cut bool, crawlerRules string) Event {
+	opening, judgement := current.opening, current.judged(crawlerRules)
 	return Event{
 		Face: opening.Face, Format: opening.Format, Page: "", PageKind: "", Language: opening.Language, Referrer: opening.Referrer,
 		Campaign: opening.Campaign, Session: "",
@@ -284,11 +283,11 @@ type judgement struct {
 }
 
 // judged is what a visit is judged by its own facts alone, so it can be judged again from its stored events: its
-// opening event's face, agent, network and referrer, its entry, the moments of its steps and how many they were. An
-// agent that is no person reading makes it a bot; on the web, where a step is a request, so do more steps than a
-// person reads, a pace no person reads at, an entry by the file a crawler reads first, or a browser in a hosting
-// provider's network; otherwise its agent says whether a person read it.
-func (current *visit) judged() judgement {
+// opening event's face, agent, network, referrer and campaign, its entry, the moments of its steps and how many they
+// were, and whether it sent a letter. An agent that is no person reading makes it a bot; on the web, where a step is a
+// request, so do more steps than a person reads, a pace no person reads at, an entry by the crawler's rules, or a
+// browser in a hosting provider's network; otherwise its agent says whether a person read it.
+func (current *visit) judged(crawlerRules string) judgement {
 	opening := current.opening
 	byAgent := agentVerdict(opening.Visitor.Agent.Kind)
 	switch {
@@ -298,20 +297,24 @@ func (current *visit) judged() judgement {
 		return judgement{verdict: verdictBot, reason: reasonSteps}
 	case fasterThanReading(current.stepMoments):
 		return judgement{verdict: verdictBot, reason: reasonPace}
-	case current.entry == crawlerRulesPage:
+	case current.entry == crawlerRules:
 		return judgement{verdict: verdictBot, reason: reasonRobots}
 	case opening.Visitor.Agent.Kind == AgentBrowser && opening.Visitor.Network.Kind == NetworkHosting:
-		return judgement{verdict: hostedBrowserVerdict(opening.Referrer), reason: reasonNetwork}
+		return judgement{verdict: current.hostedBrowserVerdict(), reason: reasonNetwork}
 	default:
 		return judgement{verdict: byAgent, reason: reasonAgent}
 	}
 }
 
 // hostedBrowserVerdict is what a browser in a hosting provider's network says of who reads with it: a bot, which runs
-// there, unless another site sent it, as a search engine sends a person behind a VPN, whose exit is such a network;
-// then the site cannot tell, as a bot may name a site it never came from.
-func hostedBrowserVerdict(referrer Referrer) verdict {
-	if referrer.Host != "" {
+// there, unless the visit bears a sign of a person behind a VPN, whose exit is such a network: another site sent it,
+// or a page of this one, as a reader back after a gap comes, a campaign's link brought it, or it sent a letter. Then
+// the site cannot tell, as a bot may name a site or a campaign it never came from.
+func (current *visit) hostedBrowserVerdict() verdict {
+	opening := current.opening
+	referred := opening.Referrer.Host != "" || opening.Referrer.Page != ""
+	campaigned := opening.Campaign.Source != "" || opening.Campaign.Medium != "" || opening.Campaign.Name != ""
+	if referred || campaigned || current.letterSent {
 		return verdictUnknown
 	}
 	return verdictBot

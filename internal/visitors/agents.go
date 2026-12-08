@@ -85,10 +85,16 @@ func checkAgent(listed listedAgent) error {
 		return errNoToken
 	case !slices.Contains(events.AgentKinds(), listed.Kind):
 		return fmt.Errorf(faultOfValue, errNoSuchKind, listed.Kind)
-	case listed.Addresses != "" && (filepath.Base(listed.Addresses) != listed.Addresses || filepath.Ext(listed.Addresses) != publishedExtension):
+	case listed.Addresses != "" && !isPlainFileName(listed.Addresses, publishedExtension):
 		return fmt.Errorf(faultOfValue, errNoListFile, listed.Addresses)
 	}
 	return nil
+}
+
+// isPlainFileName is whether a name is a file's own name, in no folder, of an extension: a file of the IP data's
+// folder a table names.
+func isPlainFileName(name, extension string) bool {
+	return filepath.Base(name) == name && filepath.Ext(name) == extension
 }
 
 // How a fault of an agent of the table names the value it refuses

@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The files the host fetches for the record of readers are named in the repository, `deploy/fetches.yaml`: DB-IP Lite's databases, the crawlers' published addresses and, new, the exits of Apple's iCloud Private Relay, each with its URL, its format and its largest size, for the platform to fetch daily.
+
 - The site defines its daily totals, `monitoring/totals.yaml`: pages read per page, country and kind of agent, what crawlers were answered, readers and visits per day and verdict, none holding a reader's code, for the platform's nightly job to keep 13 months.
 - The privacy page says what the site keeps now: visits and the answer time, the day's code made of the address and kept in place of it, what Do Not Track and Global Privacy Control leave out, the SSH face's log without addresses, the probes' and the web's errors' addresses in the server's memory alone and coded before they leave it, and the owner's home server, which collects the statistics and the logs.
 - Each event of the record of readers says whether it is a step of its visit, the kind of its page, the résumé, a post, the contact page, and whether the page has an address of its own, as a post's older version has not; the Readers dashboard reads them in place of its own copies of the site's rules.

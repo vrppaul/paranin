@@ -1,0 +1,63 @@
+# The files the host fetches from the internet for the site, into the folder the site reads its IP data from
+# (PARANIN_IP_DATA, mounted read-only by compose.yaml). The platform reads this file as `main` holds it, asks each
+# source once a day for a copy newer than the one in place, and lays a file only once it reads in its format, within
+# its largest size; a file that fails keeps the copy before (the infra repository's docs/contract.md, "Fetched
+# files"). The names are those internal/visitors reads: its databases, the lists of agents.yaml and the relays'
+# lists of networks.yaml.
+folder: /srv/paranin/ipdata
+files:
+  # DB-IP Lite (CC BY 4.0), a month's file, published early in the month: the city and the country of an address
+  - file: dbip-city-lite.mmdb
+    url: https://download.db-ip.com/free/dbip-city-lite-{month}.mmdb.gz
+    unpack: gzip
+    format: mmdb
+    database_type: DBIP-City-Lite
+    largest_mib: 512 # some 125 MiB
+  # and the network that holds it
+  - file: dbip-asn-lite.mmdb
+    url: https://download.db-ip.com/free/dbip-asn-lite-{month}.mmdb.gz
+    unpack: gzip
+    format: mmdb
+    database_type: DBIP-ASN-Lite
+    largest_mib: 64 # some 10 MiB
+
+  # The addresses crawlers' owners publish, by which the site tells a real crawler from one that only names itself so;
+  # the largest is some 22 kB
+  - file: google-common-crawlers.json
+    url: https://developers.google.com/static/crawling/ipranges/common-crawlers.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: bingbot.json
+    url: https://www.bing.com/toolbox/bingbot.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: applebot.json
+    url: https://search.developer.apple.com/applebot.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: searchbot.json
+    url: https://openai.com/searchbot.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: gptbot.json
+    url: https://openai.com/gptbot.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: chatgpt-user.json
+    url: https://openai.com/chatgpt-user.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: perplexitybot.json
+    url: https://www.perplexity.com/perplexitybot.json
+    format: prefixes-json
+    largest_mib: 1
+  - file: perplexity-user.json
+    url: https://www.perplexity.com/perplexity-user.json
+    format: prefixes-json
+    largest_mib: 1
+
+  # iCloud Private Relay's exits, which Apple publishes, a block a line; some 12 MiB
+  - file: icloud-private-relay.csv
+    url: https://mask-api.icloud.com/egress-ip-ranges.csv
+    format: prefixes-csv
+    largest_mib: 64

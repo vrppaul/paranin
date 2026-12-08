@@ -1,21 +1,17 @@
 # The agents the site counts its readers by (owner, 2026-12-06): each by the product token its User-Agent, or an SSH
 # client's version, names it by, matched as a whole word in any case, the first entry that matches taken, so a
 # narrower token stands before a wider one. Its kind is one of events.AgentKinds. An agent anyone may name itself as
-# names the file of the addresses its owner publishes for it, which the host fetches into the folder of the IP data,
-# each in the form Google's lists write: {"prefixes": [{"ipv4Prefix": ...}, {"ipv6Prefix": ...}]}. A terminal's
+# names the file of the addresses its owner publishes for it, which the host fetches into the folder of the IP data
+# from the URL deploy/fetches.yaml gives it, each in the form Google's lists write: {"prefixes": [{"ipv4Prefix": ...}, {"ipv6Prefix": ...}]}. A terminal's
 # HTTP client is told apart by the one list of them (internal/clients), which the web chooses the manual by too; this
 # table chooses no format (docs/SEO.md, Formats).
 agents:
   # Search engines' crawlers
-  # https://developers.google.com/static/crawling/ipranges/common-crawlers.json
   - {token: Googlebot, name: Googlebot, kind: crawler.search, addresses: google-common-crawlers.json}
   # Google's crawler of its teams' research, which feeds no search, nearest of the kinds to one that gathers for models
   - {token: GoogleOther, name: GoogleOther, kind: crawler.ai, addresses: google-common-crawlers.json}
-  # https://www.bing.com/toolbox/bingbot.json
   - {token: bingbot, name: Bingbot, kind: crawler.search, addresses: bingbot.json}
-  # https://search.developer.apple.com/applebot.json
   - {token: Applebot, name: Applebot, kind: crawler.search, addresses: applebot.json}
-  # https://openai.com/searchbot.json
   - {token: OAI-SearchBot, name: OAI-SearchBot, kind: crawler.search, addresses: searchbot.json}
   - {token: Claude-SearchBot, name: Claude-SearchBot, kind: crawler.search}
   - {token: DuckDuckBot, name: DuckDuckBot, kind: crawler.search}
@@ -28,11 +24,9 @@ agents:
   - {token: MojeekBot, name: MojeekBot, kind: crawler.search}
 
   # Crawlers that gather pages for a model to learn from
-  # https://openai.com/gptbot.json
   - {token: GPTBot, name: GPTBot, kind: crawler.ai, addresses: gptbot.json}
   - {token: ClaudeBot, name: ClaudeBot, kind: crawler.ai}
   - {token: anthropic-ai, name: anthropic-ai, kind: crawler.ai}
-  # https://www.perplexity.com/perplexitybot.json
   - {token: PerplexityBot, name: PerplexityBot, kind: crawler.ai, addresses: perplexitybot.json}
   - {token: CCBot, name: CCBot, kind: crawler.ai}
   - {token: Bytespider, name: Bytespider, kind: crawler.ai}
@@ -45,10 +39,8 @@ agents:
   - {token: Timpibot, name: Timpibot, kind: crawler.ai}
 
   # Assistants that fetch a page as their user asks
-  # https://openai.com/chatgpt-user.json
   - {token: ChatGPT-User, name: ChatGPT-User, kind: assistant.ai, addresses: chatgpt-user.json}
   - {token: Claude-User, name: Claude-User, kind: assistant.ai}
-  # https://www.perplexity.com/perplexity-user.json
   - {token: Perplexity-User, name: Perplexity-User, kind: assistant.ai, addresses: perplexity-user.json}
   - {token: MistralAI-User, name: MistralAI-User, kind: assistant.ai}
   - {token: DuckAssistBot, name: DuckAssistBot, kind: assistant.ai}

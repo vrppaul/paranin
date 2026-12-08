@@ -1,12 +1,17 @@
 package html
 
 import (
+	"math"
+	"os"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	xhtml "golang.org/x/net/html"
 
 	"github.com/vrppaul/paranin/internal/document"
+	"github.com/vrppaul/paranin/internal/look"
 )
 
 // A post's diagram or chart is drawn on its page: its participants' or parts' names and its labels as words of the
@@ -44,6 +49,36 @@ func TestAPostsDrawingIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 		})
 	}
 }
+
+// The stylesheet turns from a drawing laid out for the column to one laid out for a phone's where the figure grows
+// narrower than the column's room at its least share, with its ground's padding: both of its container queries turn
+// there, in ems of the small text, to a hundredth, so the two never drift apart.
+func TestTheStylesheetTurnsToThePhonesLayoutWhereTheColumnsNoLongerHolds(test *testing.T) {
+	stylesheet, err := os.ReadFile(diagramStylesheet)
+	if err != nil {
+		test.Fatalf("read the diagram's stylesheet: %v", err)
+	}
+	turns := regexp.MustCompile(containerTurn).FindAllStringSubmatch(string(stylesheet), -1)
+	least := (diagramRoom*drawingLeastShare + groundSides*look.Cell2) * look.FaceAdvance
+	want := strconv.FormatFloat(math.Round(least*hundredths)/hundredths, 'f', -1, floatBits)
+	if len(turns) != containerQueries {
+		test.Fatalf("the stylesheet holds %d container queries of the diagram, want %d", len(turns), containerQueries)
+	}
+	for _, turn := range turns {
+		if turn[1] != want {
+			test.Errorf("a container query of the diagram turns at %qem, want %qem", turn[1], want)
+		}
+	}
+}
+
+// Where the diagram's stylesheet stands from this package, how a container query of the figure writes its width, how
+// many it holds, the column's hidden below the width and the phone's from it, and how finely it writes the width
+const (
+	diagramStylesheet = "../../../web/src/ui/diagram.css"
+	containerTurn     = `@container diagram \(width (?:<|>=) ([0-9.]+)em\)`
+	containerQueries  = 2
+	hundredths        = 100
+)
 
 // diagramOf is a diagram of one participant and a page, the boxes given round them, the participant saying a label to
 // the page.

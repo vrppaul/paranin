@@ -115,6 +115,9 @@ lengths:
   - name: cell
     about: the grid's one cell
     cells: 1
+  - name: gutter
+    about: the room either side of the content
+    rem: 1
   - name: tab_stop
     about: how far apart a tab's stops stand
     cells: 4
@@ -138,6 +141,12 @@ drawing_cells:
   - name: box_air
     about: the air between two boxes of a drawing
     cells: 2
+rooms:
+  - name: phone_room
+    about: what a block has across a phone
+    screen: 24.375
+    sides: [gutter, tab_stop]
+    cells_in: reading
 counts:
   - name: latest_posts
     about: how many posts stand in a row
@@ -756,6 +765,8 @@ func TestADrawingsCellAndRowsReachTheGoInEmsOfItsText(test *testing.T) {
 		{name: "how far the face's baseline stands below its line's middle", want: "FaceBaseline = 0.36", held: true},
 		{name: "a length in ems of the style it is drawn in", want: "RowInReading = 1.5 / 1.0625", held: true},
 		{name: "a length counted in whole cells, rounded down", want: "RoomInReadingCells = 31", held: true},
+		// a screen of 24.375rem less 1rem either side is 35.1 cells of 0.6375rem, 35 whole, less 4 either side
+		{name: "a room across a screen, less what stands either side of it", want: "PhoneRoomInReadingCells = 27", held: true},
 		{name: "no ems of a length only counted in cells", want: "RoomInReading = ", held: false},
 		{name: "a length of the page alone", want: "TabStop", held: false},
 	}
@@ -843,6 +854,10 @@ func TestAFaultyFileOfTokensIsRefused(test *testing.T) {
 		{name: "a length drawn in a style in no rem", original: "    cells: 4\n    terminal: true\n", replacement: "    cells: 4\n    terminal: true\n    drawn_in: body\n", want: errDrawnUnit},
 		{name: "a length counted in cells at no text style of the file", original: "    cells_in: reading\n", replacement: "    cells_in: caption\n", want: errNoDrawingStyle},
 		{name: "a length counted in cells at a style in no rem", original: "    cells: 4\n    terminal: true\n", replacement: "    cells: 4\n    terminal: true\n    cells_in: body\n", want: errDrawnUnit},
+		{name: "a room less a side the file names no length", original: "sides: [gutter, tab_stop]", replacement: "sides: [gutter, margin]", want: errUnknownSide},
+		{name: "a room less a side in neither rem nor cells", original: "sides: [gutter, tab_stop]", replacement: "sides: [gutter, code_in_words]", want: errSideUnit},
+		{name: "a room counted in cells at no text style of the file", original: "    cells_in: reading\ncounts:", replacement: "    cells_in: caption\ncounts:", want: errNoDrawingStyle},
+		{name: "a room across no screen", original: "    screen: 24.375\n", replacement: "", want: errMissing},
 		{name: "a face named as a colour is", original: "name: reading_face", replacement: "name: accent", want: errNamedTwice},
 		{name: "a text style drawn in no face of the file", original: "face: reading_face\n", replacement: "face: other_face\n", want: errUnknownFace},
 		{

@@ -1,24 +1,23 @@
-/* a diagram (DESIGN.md, Article): the whole room it has, which the drawing it shows is chosen by; above a phone it
- * takes the sources' column too, since it cites no note and nothing stands beside it in its row, which keeps it wider
- * than the column its drawing is laid out for while the grid squeezes the column */
+/* a diagram (DESIGN.md, Article): the whole room it has, which the drawing it shows is chosen by, in the small text, as
+ * a code block's, whose em the drawing's size and the room it is chosen by are written in, and whose cells its ground's
+ * padding counts; above a phone it takes the sources' column too, since it cites no note and nothing stands beside it
+ * in its row, which keeps it wider than the column its drawing is laid out for while the grid squeezes the column */
 .diagram {
   container: diagram / inline-size;
   min-width: 0;
   max-width: 100%;
+  font-size: var(--type-small-size);
+  font-weight: var(--type-small-weight);
+  line-height: var(--type-small-line);
 }
 
 /* the ground a shade below the page, padded and rounded as a block of code, as wide as its drawing but never wider than
- * its room, scrolling sideways inside it where the drawing shrunk to its least width still is; the ground and the
- * drawing on it in the small text, as a code block's, whose em the drawing's size is written in, and whose cells its
- * padding counts */
+ * its room, scrolling sideways inside it where the drawing shrunk to its least width still is */
 .diagram-scroll {
   box-sizing: border-box;
   width: fit-content;
   max-width: 100%;
   overflow-x: auto;
-  font-size: var(--type-small-size);
-  font-weight: var(--type-small-weight);
-  line-height: var(--type-small-line);
   scrollbar-width: thin;
 }
 
@@ -48,16 +47,16 @@
   vector-effect: non-scaling-stroke;
 }
 
-/* where a drawing is laid out both for the column and for a phone's, the column's stands wherever it holds at its least
- * width and the phone's where it does not: the column's room, 77 cells of the small text, 40.425rem, at three quarters
- * (internal/face/html/diagram.go), and the ground's padding, 1.05rem either side, are 32.42rem, rounded up */
-@container diagram (width < 32.5rem) {
+/* where a drawing is laid out both for the column and for a phone's, the phone's stands where the figure is narrower
+ * than the column's room at three quarters, with its ground's padding, and the column's elsewhere: 77 cells of 0.6em at
+ * three quarters and 2 cells either side, 37.05em, which a test of internal/face/html holds to its Go */
+@container diagram (width < 37.05em) {
   .diagram-column {
     display: none;
   }
 }
 
-@container diagram (width >= 32.5rem) {
+@container diagram (width >= 37.05em) {
   .diagram-phone {
     display: none;
   }

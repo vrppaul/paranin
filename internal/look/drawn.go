@@ -16,4 +16,6 @@ const (
 	ColumnInSmallCells = 81
 	// DiagramHeadSpreadInSmall is the diagram head spread in ems of the small text's size
 	DiagramHeadSpreadInSmall = 0.3 / 0.875
+	// PhoneBlockRoomInSmallCells is the phone block room in whole cells of the first face at the small text's size, rounded down
+	PhoneBlockRoomInSmallCells = 38
 )

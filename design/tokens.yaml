@@ -28,7 +28,9 @@
 # line a script and a terminal measure by and no stylesheet lays out by: it becomes a constant of internal/look and of
 # the page's script, and no custom property. A drawing's cell is a length in whole cells a drawing on the cell grid
 # lays out by, which the Go faces lay out, the page's SVG and a terminal's marks alike, and no stylesheet does: it
-# becomes a constant of internal/look, and no custom property. A count is how many of a thing the page and a terminal
+# becomes a constant of internal/look, and no custom property. A room is the whole cells of the first face at a text
+# style that fit across a screen of a width in rem, less the lengths named either side of it, each in rem or in cells
+# of that style, rounded down: it becomes a constant of internal/look, and no custom property. A count is how many of a thing the page and a terminal
 # both lay side by side, a whole number: it becomes a constant of internal/look and a custom property of tokens.css.
 # A length in rem a drawing set in a text style lays out by, marked `drawn_in` that style, becomes a constant of
 # internal/look in ems of that style's size too, for a drawing the Go faces write, as a diagram's SVG; and the page's
@@ -742,13 +744,6 @@ screen_shares:
     percent: 33
 
 drawing_cells:
-  - name: diagram_phone_room
-    about: the room a diagram or a chart is laid out for on a phone, in cells of the small text, so it stands whole at its size on a phone 390 pixels wide
-    # that phone's 24.375rem, less the page's 2.25rem either side and the ground's 1.05rem, is 17.775rem, 33.86 cells
-    # of 0.525rem, rounded down; summed here, since the generator adds no tokens up and the page's room on a phone is
-    # the gutter and the article's indent together. A wider room, shrunk to fit, makes no drawing fit that this one
-    # leaves too wide, since a wider room never lays a drawing out narrower: it trades wrapped lines for smaller text
-    cells: 33
   - name: diagram_box_padding
     about: the air either side of a participant's name inside its box in a diagram, and of a part's in a chart
     cells: 1
@@ -791,6 +786,15 @@ drawing_cells:
   - name: chart_loop_reach
     about: how far a loop's line runs out of its box's right side in a chart whose parts stand one under another, before it turns back
     cells: 2
+
+rooms:
+  - name: phone_block_room
+    about: the room a post's block has inside its ground on a phone, a diagram's, a chart's or a table's, so it stands whole at its size on a phone 390 pixels wide
+    # a phone of 390 pixels; a wider room, shrunk to fit, makes no drawing fit that this one leaves too wide, since a
+    # wider room never lays a drawing out narrower: it trades wrapped lines for smaller text
+    screen: 24.375
+    sides: [gutter_phone, cell_2]
+    cells_in: small
 
 counts:
   - name: latest_posts

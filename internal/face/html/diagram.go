@@ -175,12 +175,12 @@ type drawnMessage struct {
 // diagramFigureOf is the drawings of a diagram's figure: laid out for the column and for a phone's, each shown where
 // the figure's room suits it, or one in any room where both lay it out alike.
 func diagramFigureOf(drawing document.Drawing) []fittedDrawing {
-	return figureOf(fittedDiagramOf(compose.LayOut(drawing, diagramRoom)), fittedDiagramOf(compose.LayOut(drawing, look.DiagramPhoneRoom)))
+	return figureOf(fittedDiagramOf(compose.LayOut(drawing, diagramRoom)), fittedDiagramOf(compose.LayOut(drawing, look.PhoneBlockRoomInSmallCells)))
 }
 
 // chartFigureOf is the drawings of a chart's figure, laid out as a diagram's are.
 func chartFigureOf(chart document.Chart) []fittedDrawing {
-	return figureOf(fittedChartOf(compose.LayOutChart(chart, diagramRoom)), fittedChartOf(compose.LayOutChart(chart, look.DiagramPhoneRoom)))
+	return figureOf(fittedChartOf(compose.LayOutChart(chart, diagramRoom)), fittedChartOf(compose.LayOutChart(chart, look.PhoneBlockRoomInSmallCells)))
 }
 
 // figureOf is the drawings a figure shows of the same drawing laid out for the column and for a phone's, each marked

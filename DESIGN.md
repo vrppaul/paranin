@@ -688,9 +688,9 @@ A post's body, in the text's column.
   it is laid out for, the column at its full width, is there while the grid squeezes the column (owner, 2026-12-04).
   Wherever it is wider than its room it shrinks to fit, its strokes kept a `hairline`, down to three quarters of its
   size, its text then 10.5 pixels at the browser's default, about the least a phone reads unzoomed; past that it
-  scrolls inside itself. Where its room is too narrow for the column's layout even at three quarters, as on a phone, it
-  stands laid out again for a phone's column, `diagram_phone_room` cells, wrapped as that asks; the page then carries
-  both layouts (not approved). A screen reader hears it once, by its alt text (owner, 2026-12-03).
+  scrolls inside itself (not approved). Where its room is narrower than the column's room at three quarters, as on a
+  phone, it stands laid out again for a phone's column, `phone_block_room` cells, wrapped as that asks; the page then
+  carries both layouts (not approved). A screen reader hears it once, by its alt text (owner, 2026-12-03).
 - A chart: drawn as a diagram is, on the same ground, its boxes, names, labels and arrows in the diagram's look, a
   part that is ours in `accent`, no lifelines (owner, 2026-12-04): its parts in a row, each step's arrow from a box's right
   edge to the next box's left with its label over it, a loop under its box with its label beside it, the return from

@@ -92,8 +92,10 @@ export default {
       width: ["53.75rem", "80rem"],
       pointer: ["coarse"],
     },
-    // A container is a post's drawing alone, which picks its layout by the room it has (diagram.css); no rule here reads
-    // a container query's width, which the unit rule below still holds to rem
+    // A container is a post's drawing alone, which picks its layout by the room it has (diagram.css): this rule holds
+    // every container's name and a named container query's to it, and lets an unnamed query through; no rule here
+    // reads a container query's width or its unit, which a test of internal/face/html holds to the Go that lays the
+    // drawing out
     "container-name-pattern": "^diagram$",
     // Never a length fixed in pixels or another of CSS's absolute units, in a declaration or a media query, whatever
     // the lists above come to open: a size is in rem, the text size its reader set, or in a cell's ch, so the whole

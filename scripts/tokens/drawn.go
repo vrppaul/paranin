@@ -51,17 +51,22 @@ func readStyleSize(token lengthToken, style string, types []readType) (remSize, 
 	if token.Rem == nil {
 		return 0, fmt.Errorf("%w: %w: %q is set in %q, which a drawing reads from rem alone", errTokens, errDrawnUnit, token.Name, style)
 	}
+	return styleSizeOf(token.Name, style, types)
+}
+
+// styleSizeOf is the size of the text style a token is set in or counted at, which must be one of the file's.
+func styleSizeOf(token, style string, types []readType) (remSize, error) {
 	for _, candidate := range types {
 		if candidate.name == style {
 			return candidate.size, nil
 		}
 	}
-	return 0, fmt.Errorf("%w: %w: %q is set in %q, which is no text style of the file", errTokens, errNoDrawingStyle, token.Name, style)
+	return 0, fmt.Errorf("%w: %w: %q is set in %q, which is no text style of the file", errTokens, errNoDrawingStyle, token, style)
 }
 
 // drawnSource returns the Go of the lengths a drawing lays out by: each face's advance and baseline, where it is
-// measured, and each length drawn in a style, as its rem over the style's size, which Go works out exactly; formatted
-// as gofmt does.
+// measured, each length drawn in a style, as its rem over the style's size, which Go works out exactly, and each room
+// in whole cells; formatted as gofmt does.
 func drawnSource(read tokens) ([]byte, error) {
 	constants := []goConstant{}
 	for _, face := range read.page.faces {
@@ -79,7 +84,22 @@ func drawnSource(read tokens) ([]byte, error) {
 		}
 		constants = append(constants, drawn...)
 	}
+	for _, room := range read.page.rooms {
+		advance, err := firstAdvance(read.page.faces, room.name)
+		if err != nil {
+			return nil, err
+		}
+		constants = append(constants, roomConstant(room, advance))
+	}
 	return goConstantBlock(drawnOpening, constants)
+}
+
+// firstAdvance is the advance of the page's first face, which a token counted in its cells needs measured.
+func firstAdvance(faces []readFace, token string) (remSize, error) {
+	if len(faces) == 0 || faces[0].measure.advance <= 0 {
+		return 0, fmt.Errorf("%w: %w: %q is counted in the cells of the first face, which has none measured", errTokens, errNoAdvance, token)
+	}
+	return faces[0].measure.advance, nil
 }
 
 // drawnConstants are the constants of a length in rem a drawing lays out by: its ems of the style it is drawn in, and
@@ -101,10 +121,11 @@ func drawnConstants(length readLength, faces []readFace) ([]goConstant, error) {
 	if length.cellsIn == "" {
 		return constants, nil
 	}
-	if len(faces) == 0 || faces[0].measure.advance <= 0 {
-		return nil, fmt.Errorf("%w: %w: %q is counted in the cells of the first face, which has none measured", errTokens, errNoAdvance, length.name)
+	advance, err := firstAdvance(faces, length.name)
+	if err != nil {
+		return nil, err
 	}
-	cells := int(math.Floor(float64(rem) / float64(length.cellsInSize) / float64(faces[0].measure.advance)))
+	cells := int(math.Floor(float64(rem) / float64(length.cellsInSize) / float64(advance)))
 	return append(constants, goConstant{
 		name: length.name + drawnInJoint + length.cellsIn + cellsSuffix, about: fmt.Sprintf(cellsAbout, spoken, length.cellsIn), expression: strconv.Itoa(cells),
 	}), nil

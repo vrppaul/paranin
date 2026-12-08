@@ -48,6 +48,11 @@
   font-weight: var(--type-strong-weight);
 }
 
+/* the dot between two of the head's technologies, which only a phone's one line draws */
+.technology-join {
+  display: none;
+}
+
 /* the way back to every role on a view filtered by a technology, a row under the technologies put forward */
 .experience-all {
   grid-column: technologies;
@@ -277,9 +282,9 @@
   color: var(--muted);
 }
 
-/* on a phone the experience is one column, its three columns named on it: the line, then the technologies put forward;
- * each role's dates, its company, its title, the technologies it worked with, its points and the fold, half a row
- * apart, the bar thinner in the narrow gutter */
+/* on a phone the experience is one column, its three columns named on it: the line, then the technologies put forward,
+ * on one line joined by dots; each role with no career line, its company, title and dates one block, then its points,
+ * the fold and the technologies it worked with, each half a row under what stands above */
 @media (width < 53.75rem) {
   .experience {
     grid-template-columns:
@@ -303,20 +308,28 @@
     line-height: var(--type-lead-phone-line);
   }
 
-  .experience-technologies,
-  .position-technologies {
+  .experience-technologies {
     font-size: var(--type-body-size);
     font-weight: var(--type-body-weight);
     line-height: var(--type-body-line);
   }
 
-  .position {
-    row-gap: var(--row-half);
-    padding-block: var(--row);
+  /* the head's technologies in one line, breaking only between two: each name whole, its dot muted */
+  .experience-technologies li {
+    display: inline;
   }
 
-  .position-when {
-    line-height: var(--type-body-line);
+  .experience-technologies .technology {
+    white-space: nowrap;
+  }
+
+  .technology-join {
+    display: inline;
+    color: var(--muted);
+  }
+
+  .position {
+    padding-block: var(--row-half);
   }
 
   .position-body {
@@ -325,29 +338,45 @@
 
   .position-company {
     order: 1;
+    line-height: var(--type-body-line);
   }
 
   .position-title {
     order: 2;
   }
 
-  .position-technologies {
+  .position-when {
     order: 3;
+    line-height: var(--type-body-line);
   }
 
   .position-body .points {
     order: 4;
-    margin-top: 0;
+    margin-top: var(--row-half);
   }
 
   .fold {
     order: 5;
-    margin-top: 0;
+    margin-top: var(--row-half);
   }
 
+  .position-technologies {
+    order: 6;
+    margin-top: var(--row-half);
+    color: var(--muted);
+    font-size: var(--type-small-size);
+    font-weight: var(--type-small-weight);
+    line-height: var(--type-small-line);
+  }
+
+  /* the role still going on has no bar here, its dates in the accent's text colour instead, bold; a role a filtered
+   * view leaves out keeps the edge's colour */
   .position::before {
-    left: calc(-1 * var(--cell));
-    width: var(--span-thin);
+    display: none;
+  }
+
+  .position-now:not(.position-out) .position-when {
+    color: var(--accent-text);
   }
 
   /* each row of the end its name over its parts, a row apart */

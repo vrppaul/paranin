@@ -838,7 +838,8 @@ The experience tab's first screen, on its page's grid (owner, 2026-11-26). Its t
 own; under it, in the dates' and the positions' columns, the one line the author wants a reader to keep, in `lead`,
 held to `measure`; in the technologies' column, level with it, what he puts forward: each technology bold in `lead`,
 one a line, its name alone (owner, 2026-11-30). No rule under it: the first Position follows.
-On a phone the line, then the technologies.
+On a phone the line, then the technologies on one line joined by ` · `, wrapping between two names, each name bold and
+still a link (owner, 2026-12-08).
 
 ### Position
 
@@ -863,8 +864,11 @@ A role on the experience tab as a row of its page's grid, each row set apart by 
   `accent` wherever the page names it.
 - The CareerLine on its side: down the page's gutter, beside each role's row and as tall as it, a bar as thick as the
   line's, `edge`, the current role's `accent`, the bars of the roles meeting as one.
-- On a phone one column: the dates, the company, the title, the technologies joined by commas as on a wide page, the
-  points, the description's line; the bar thinner.
+- On a phone one column, the career line not drawn: the current role's dates are `accent_text`, bold. A role's head is
+  one block with no gap: the company in `heading` with the body's line height, the title under it in `muted`, the dates
+  under that in `muted`. Then, each `row_half` under what stands above, the points, the description's line, and the
+  technologies the role worked with, in `small` in `muted`, joined by commas, each still a link. A role has `row_half`
+  of air above and below, the hairline between roles kept (owner, 2026-12-08).
 
 ### ExperienceEnd
 

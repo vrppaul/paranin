@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- On a phone the experience tab draws no career line: the current role's dates are in the accent's text colour. A role's company, title and dates are one block, then its points, the description's line and the technologies it worked with, in small muted text, each half a row apart, the role with half a row of air above and below; the technologies put forward at the top stand on one line joined by dots.
+
 - On a phone a post's text starts at the head's edge and shows no paragraph's number; an address still reaches its paragraph. A row of code breaks after a path's slashes and never after a comment's bare mark; on a phone the spaces that set a line's trailing comment in a column close up to one, so the comment's words follow the code on its row.
 
 - A post's diagram and chart on the page: a name or a label stands in the middle of its row in every browser, Safari's among them, set on the face's own baseline; a message's label stands right over its arrow with a row of air under the arrow, and a message to itself loops a row under its label. Each shrinks to its room down to three quarters of its size, its text then 10.5 pixels at the browser's default, past which it scrolls; where its room is narrower than the column's room at three quarters, as on a phone, it stands laid out again for a phone's column. A comparison's diagrams shrink the same way.

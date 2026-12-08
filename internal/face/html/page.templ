@@ -813,8 +813,8 @@ templ (writer PageWriter) endName(depth int, title []document.Span) {
 
 // experienceHead is what the experience opens with (DESIGN.md, ExperienceHead): the line the author wants a reader to
 // keep, across the dates' and the positions' columns; level with it, in the technologies' column, each technology he
-// puts forward, one a line; under them, on a view filtered by a technology, the way back to every role (DESIGN.md,
-// Position).
+// puts forward, one a line, on a phone one line joined by dots, which a wide page does not draw; under
+// them, on a view filtered by a technology, the way back to every role (DESIGN.md, Position).
 templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
 	<div class="experience-head">
 		if len(head.Line) > 0 {
@@ -824,9 +824,13 @@ templ (writer PageWriter) experienceHead(head document.ExperienceHead) {
 		}
 		if len(head.Technologies) > 0 {
 			<ul class="experience-technologies">
-				for _, technology := range head.Technologies {
+				for index, technology := range head.Technologies {
 					<li>
 						@technologyLink(technology)
+						if index < len(head.Technologies)-1 {
+							<span class="technology-join" aria-hidden="true">{ partEnd }</span>
+							@text(wordSpace)
+						}
 					</li>
 				}
 			</ul>

@@ -50,10 +50,11 @@ type Visitors struct {
 	logger   *slog.Logger
 	agents   []agent
 	networks networkKinds
-	// lists are the files of published addresses the agents name, each once; relayLists, those of the addresses
-	// relays publish
+	// lists are the files of published addresses the agents name, each once; relayLists, the lists of the addresses
+	// relays publish, and relayFiles, their files
 	lists      []string
-	relayLists []string
+	relayLists []relayList
+	relayFiles []string
 	salt       dailySalt
 	// mutex guards held: a lookup reads it, and Run replaces it
 	mutex sync.RWMutex
@@ -108,8 +109,9 @@ func visitorsOf(folders Folders, embedded tables, logger *slog.Logger) *Visitors
 	visitors := &Visitors{
 		ipData: folders.IPData, logger: logger, agents: embedded.agents, networks: embedded.networks.kinds,
 		lists: listsOf(embedded.agents), relayLists: embedded.networks.relayLists,
-		salt:  dailySalt{folder: folders.Salt, logger: logger, mutex: sync.Mutex{}, day: time.Time{}, key: nil},
-		mutex: sync.RWMutex{}, held: emptyHoldings(),
+		relayFiles: relayListFiles(embedded.networks.relayLists),
+		salt:       dailySalt{folder: folders.Salt, logger: logger, mutex: sync.Mutex{}, day: time.Time{}, key: nil},
+		mutex:      sync.RWMutex{}, held: emptyHoldings(),
 	}
 	visitors.reload()
 	return visitors

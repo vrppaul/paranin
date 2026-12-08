@@ -20,7 +20,7 @@
 // manual as the page; a page no search engine indexes names none and tells one so (document.Head's Indexed): a
 // filtered list or tab, an older version and an unlisted post. A path with a slash at its end sends its reader on to
 // the path without it, where that is served, so a search engine counts one address. Any other address is answered
-// with the page of no page, in text or in HTML, chosen as a page's format is: drawn for each request, since it quotes
+// with the 404 page, in text or in HTML, chosen as a page's format is: drawn for each request, since it quotes
 // the address asked for, in the chosen format alone. Every answer, a refusal net/http writes among them, tells a
 // browser not to guess its type and to load nothing but the site's own files, so markup slipped into a page runs no
 // script but the site's own; a post's picture, to load and run nothing at all. Where the site has an IndexNow key, it
@@ -249,7 +249,7 @@ type Settings struct {
 type drawing struct {
 	served answers
 	moved  map[string]move
-	// notFound are the page of no page in each language, by the language a page is translated into, which names its
+	// notFound are the 404 page in each language, by the language a page is translated into, which names its
 	// folder (words.Words.Translation)
 	notFound map[string]byFormat[missingFormat]
 	site     routes.Site
@@ -261,7 +261,7 @@ type drawing struct {
 	pages map[string]document.Page
 }
 
-// notFoundAt is the page of no page for a path asked for: in the language whose folder opens it, the site's own where
+// notFoundAt is the 404 page for a path asked for: in the language whose folder opens it, the site's own where
 // no language's does.
 func (drawn *drawing) notFoundAt(path string) byFormat[missingFormat] {
 	translation, _ := drawn.site.LanguageFolderOf(path)
@@ -305,7 +305,7 @@ func answersOf() answers {
 	}
 }
 
-// missingFormat is a format the page of no page is served in: its media type, and how it is drawn for the path
+// missingFormat is a format the 404 page is served in: its media type, and how it is drawn for the path
 // asked for, which each request quotes in it.
 type missingFormat struct {
 	mediaType string
@@ -526,7 +526,7 @@ func (server *Server) serves(drawn *drawing, path string) bool {
 
 // answerTo is the status and the answer to a request for a path among the answers: its file or page in the one format
 // served there, the page in the format the request chooses where the reader chooses, each drawn first where it is
-// drawn only once asked for, or else the page of no page, quoting the path the request asked for, its query left out.
+// drawn only once asked for, or else the 404 page, quoting the path the request asked for, its query left out.
 // Where the reader chooses, the header says the answer hangs on Accept and User-Agent.
 func (served answers) answerTo(header http.Header, request *http.Request, path string, notFound byFormat[missingFormat]) (int, answer) {
 	if found, isFixed := served.fixed[path]; isFixed {
@@ -809,7 +809,7 @@ func pagesByPath(served []document.Document) map[string]document.Page {
 	return pages
 }
 
-// missingDrawing is what the page of no page is drawn from in any language: the site, the status the host answers
+// missingDrawing is what the 404 page is drawn from in any language: the site, the status the host answers
 // with, and the build it is drawn in.
 type missingDrawing struct {
 	site   routes.Site
@@ -817,7 +817,7 @@ type missingDrawing struct {
 	build  *assets.Build
 }
 
-// choice is the page of no page in a frame's language: as text, which no language changes, where the manual or
+// choice is the 404 page in a frame's language: as text, which no language changes, where the manual or
 // markdown is chosen, since it has no markdown of its own, and as HTML in the frame.
 func (missing missingDrawing) choice(frame compose.Frame) byFormat[missingFormat] {
 	plain := missingFormat{mediaType: routes.PlainType, draw: text.NewNotFound(missing.site, missing.status).For}

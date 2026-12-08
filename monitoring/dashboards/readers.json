@@ -1412,7 +1412,7 @@
     {
       "type": "table",
       "title": "Top posts",
-      "description": "Posts read in visits of the readers chosen above, in any language, an older version by its own address: the visits that read each, and its reads.",
+      "description": "Posts read in visits of the readers chosen above, in any language, their older versions left out: the visits that read each, and its reads.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -1425,7 +1425,7 @@
             "uid": "victoria-logs"
           },
           "editorMode": "code",
-          "expr": "app:$app $steps $readers (page_kind:post or (-step:* page:~\"^(/[a-z]{2})?/blog/[^/?]+$\" -page:~\"/series$\")) | $fold_filters | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
+          "expr": "app:$app $steps $readers ((page_kind:post own_address:true) or (-step:* page:~\"^(/[a-z]{2})?/blog/[^/?]+$\" -page:~\"/series$\")) | $fold_filters | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
           "queryType": "stats"
         }
       ],

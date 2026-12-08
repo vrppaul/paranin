@@ -68,7 +68,7 @@ const (
 	countedNever counted = iota
 	// countedFile is a file the site serves at its own path: a feed, a card, the CV, robots.txt or the sitemap
 	countedFile
-	// countedMoved is a move to another address, countedMissing the page of no page: neither keeps the path asked for,
+	// countedMoved is a move to another address, countedMissing the 404 page: neither keeps the path asked for,
 	// the asker's own text
 	countedMoved
 	countedMissing
@@ -76,32 +76,43 @@ const (
 	countedPage
 )
 
-// counting is what an answer counts as: for a page, the address it is known by, its language and the format sent; for
-// a page or a file that is a page of the content, as the CV is, the page's kind.
+// counting is what an answer counts as: for a page, the page as recorded, its language and the format sent; for a file
+// that is a page of the content, as the CV is, the page's kind.
 type counting struct {
 	kind     counted
-	page     string
-	pageKind events.PageKind
+	page     recordedPage
 	language string
 	format   events.Format
 }
 
+// recordedPage is the page of the content an event is on, as the record says it: the address it is known by, its
+// kind, and whether that address is its own.
+type recordedPage struct {
+	path       string
+	kind       events.PageKind
+	ownAddress bool
+}
+
+// pageRecorded is a page of the content as recorded, at an address.
+func pageRecorded(page document.Page, path string) recordedPage {
+	return recordedPage{path: path, kind: events.PageKind(page.Kind), ownAddress: page.OwnAddress()}
+}
+
 // countedAs is the counting of an answer that is no page.
 func countedAs(kind counted) counting {
-	return counting{kind: kind, page: "", pageKind: noPage, language: "", format: events.FormatNone}
+	return counting{kind: kind, page: pageRecorded(document.PageOf(document.PageNone), ""), language: "", format: events.FormatNone}
 }
 
-// fileOf is the counting of a file the site serves that is a page of the content of a kind, the CV or the index.
+// fileOf is the counting of a file the site serves that is a page of the content of a kind, the CV or the index, at
+// the path asked for.
 func fileOf(kind document.PageKind) counting {
-	return counting{kind: countedFile, page: "", pageKind: events.PageKind(kind), language: "", format: events.FormatNone}
+	return counting{kind: countedFile, page: pageRecorded(document.PageOf(kind), ""), language: "", format: events.FormatNone}
 }
 
-// readAs is an answer counted as a page read in a format, by the address the page is known by, its kind and its
-// language.
+// readAs is an answer counted as a page read in a format, by the address the page is known by, and in a language.
 func (sent answer) readAs(page document.Page, language string, format events.Format) answer {
 	sent.counted = counting{
-		kind: countedPage, page: routes.Path(page, routes.FormatChosen), pageKind: events.PageKind(page.Kind), language: language,
-		format: format,
+		kind: countedPage, page: pageRecorded(page, routes.Path(page, routes.FormatChosen)), language: language, format: format,
 	}
 	return sent
 }
@@ -136,20 +147,22 @@ func (writer *statusWriter) Unwrap() http.ResponseWriter {
 }
 
 // recordAnswer records what a request was answered with, where it counts, and how long the answer took: a page read; a
-// page asked for its head alone, or a file the site serves, by its address and status; a move or the page of no page by
+// page asked for its head alone, or a file the site serves, by its address and status; a move or the 404 page by
 // its status alone.
 func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status int, took events.AnswerTime, answered counting) {
 	prefetch := strings.Contains(request.Header.Get(purposeHeader), prefetchedWord)
 	switch answered.kind {
 	case countedNever:
 	case countedFile:
-		server.record(request, drawn, eventOf(events.FormatNone, request.URL.Path, answered.pageKind, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
+		served := answered.page
+		served.path = request.URL.Path
+		server.record(request, drawn, eventOf(events.FormatNone, served, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
 	case countedMoved:
-		server.record(request, drawn, eventOf(events.FormatNone, "", noPage, "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
 	case countedMissing:
-		server.record(request, drawn, eventOf(events.FormatNone, "", noPage, "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
 	case countedPage:
-		server.record(request, drawn, eventOf(answered.format, answered.page, answered.pageKind, answered.language, pageDetailOf(request, status, prefetch, took)))
+		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch, took)))
 	}
 }
 
@@ -161,14 +174,11 @@ func pageDetailOf(request *http.Request, status int, prefetch bool, took events.
 	return events.PageView{Prefetch: prefetch, Took: took}
 }
 
-// The kind of page an event on no page of the content is on
-const noPage = events.PageKind(document.PageNone)
-
-// eventOf is an event of the web, in a format, on a page of a kind, in a language, of a detail, whose reader record
-// names.
-func eventOf(format events.Format, page string, pageKind events.PageKind, language string, detail events.Detail) events.Event {
+// eventOf is an event of the web, in a format, on a page, in a language, of a detail, whose reader record names.
+func eventOf(format events.Format, page recordedPage, language string, detail events.Detail) events.Event {
 	return events.Event{
-		Face: events.FaceWeb, Format: format, Page: page, PageKind: pageKind, Language: language, Detail: detail,
+		Face: events.FaceWeb, Format: format, Page: page.path, PageKind: page.kind, OwnAddress: page.ownAddress,
+		Language: language, Detail: detail,
 		Visitor: events.Visitor{
 			ID: "", Place: events.Place{Country: "", City: ""}, Network: events.Network{Number: 0, Organization: "", Kind: events.NetworkUnlisted},
 			Agent: events.Agent{Kind: events.AgentUnknown, Name: "", Verification: events.Unchecked},

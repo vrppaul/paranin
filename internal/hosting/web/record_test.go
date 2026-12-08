@@ -162,6 +162,28 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 	}
 }
 
+// A page read is recorded as at an address of its own, and an older version of a post, a view of the post, as not.
+func TestAPostsOlderVersionIsRecordedAsNoAddressOfItsOwn(test *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		want bool
+	}{
+		{name: "a post", path: "/blog/reading-slowly", want: true},
+		{name: "an older version of the post", path: "/blog/reading-slowly/2026-11-10", want: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			read(server, readerRequest{path: testCase.path, headers: map[string]string{acceptHeader: browserAcceptOf}, remote: readerRemote})
+			recordedEvents := kept.all()
+			if len(recordedEvents) != 1 || recordedEvents[0].OwnAddress != testCase.want {
+				test.Errorf("GET %s recorded %+v; want one event whose address is its own: %t", testCase.path, recordedEvents, testCase.want)
+			}
+		})
+	}
+}
+
 // How long a test's writer takes to write each piece of an answer
 const writeTime = 3 * time.Millisecond
 
@@ -183,7 +205,7 @@ func (writer *slowWriter) Write(body []byte) (int, error) {
 	return writer.ResponseRecorder.Write(body)
 }
 
-// Every answer recorded, a page, a file, a move, the page of no page or a head, is recorded with the time from the
+// Every answer recorded, a page, a file, a move, a 404 or a head, is recorded with the time from the
 // handler taking the request to the answer written.
 func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 	cases := []struct {
@@ -210,7 +232,7 @@ func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 			},
 		},
 		{
-			name: "the page of no page", method: http.MethodGet, path: "/wp-login.php", headers: nil,
+			name: "a 404", method: http.MethodGet, path: "/wp-login.php", headers: nil,
 			detailOf: func(took events.AnswerTime) events.Detail {
 				return events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false, Took: took}
 			},

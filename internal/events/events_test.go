@@ -16,21 +16,22 @@ import (
 
 // writtenLine is a line the sink wrote, as a collector reads it, by the keys a test reads.
 type writtenLine struct {
-	Kind     string          `json:"kind"`
-	Time     time.Time       `json:"time"`
-	Event    string          `json:"event"`
-	Schema   int             `json:"schema"`
-	ID       string          `json:"id"`
-	Face     Face            `json:"face"`
-	Page     string          `json:"page"`
-	PageKind PageKind        `json:"page_kind"`
-	Step     *bool           `json:"step"`
-	Visitor  string          `json:"visitor"`
-	Country  string          `json:"country"`
-	Network  NetworkKind     `json:"network_kind"`
-	Visit    string          `json:"visit"`
-	Session  string          `json:"session"`
-	Detail   json.RawMessage `json:"detail"`
+	Kind       string          `json:"kind"`
+	Time       time.Time       `json:"time"`
+	Event      string          `json:"event"`
+	Schema     int             `json:"schema"`
+	ID         string          `json:"id"`
+	Face       Face            `json:"face"`
+	Page       string          `json:"page"`
+	PageKind   PageKind        `json:"page_kind"`
+	OwnAddress bool            `json:"own_address"`
+	Step       *bool           `json:"step"`
+	Visitor    string          `json:"visitor"`
+	Country    string          `json:"country"`
+	Network    NetworkKind     `json:"network_kind"`
+	Visit      string          `json:"visit"`
+	Session    string          `json:"session"`
+	Detail     json.RawMessage `json:"detail"`
 }
 
 // linesOf are the lines a sink wrote into a buffer so far, each read as a collector reads it.
@@ -114,7 +115,7 @@ const (
 // A page read on the web, as a test hands it in.
 func pageRead(page string) Event {
 	return Event{
-		Face: FaceWeb, Format: FormatHTML, Page: page, PageKind: readKind, Language: "",
+		Face: FaceWeb, Format: FormatHTML, Page: page, PageKind: readKind, OwnAddress: true, Language: "",
 		Visitor:  Visitor{ID: "a1b2", Place: Place{Country: "CZ", City: "Prague"}, Network: Network{Number: 0, Organization: "", Kind: NetworkHosting}, Agent: Agent{Kind: AgentBrowser, Name: "", Verification: Unchecked}},
 		Referrer: Referrer{Host: "", Page: ""}, Campaign: Campaign{Source: "", Medium: "", Name: ""}, Detail: PageView{Prefetch: false},
 	}
@@ -144,8 +145,8 @@ func TestEachEventIsALineOfFlatKeys(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			got := testCase.line
-			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.PageKind != readKind || got.Visitor != "a1b2" || got.Country != "CZ" || got.Network != NetworkHosting {
-				test.Errorf("the line reads %+v; want an event %q of the page %q, a %q, by the visitor a1b2 from CZ, through a hosting provider's network", got, testCase.event, testCase.page, readKind)
+			if got.Kind != eventKind || got.Event != testCase.event || got.Page != testCase.page || got.PageKind != readKind || !got.OwnAddress || got.Visitor != "a1b2" || got.Country != "CZ" || got.Network != NetworkHosting {
+				test.Errorf("the line reads %+v; want an event %q of the page %q, a %q at its own address, by the visitor a1b2 from CZ, through a hosting provider's network", got, testCase.event, testCase.page, readKind)
 			}
 		})
 	}
@@ -163,7 +164,7 @@ func TestEachLineSaysWhetherItsEventIsAStep(test *testing.T) {
 		{name: "a page fetched ahead", detail: PageView{Prefetch: true, Took: 0}, step: false},
 		{name: "a file sent", detail: Request{Status: statusSent, Answer: AnswerFile, Prefetch: false, Took: 0}, step: true},
 		{name: "a file the cache holds", detail: Request{Status: statusNotModified, Answer: AnswerFile, Prefetch: false, Took: 0}, step: false},
-		{name: "the page of no page", detail: Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false, Took: 0}, step: false},
+		{name: "a 404", detail: Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false, Took: 0}, step: false},
 		{name: "a session's opening", detail: SessionOpen{Columns: 80, Rows: 24}, step: false},
 		{name: "a letter", detail: LetterSent{}, step: false},
 	}

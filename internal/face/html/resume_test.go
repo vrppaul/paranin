@@ -618,14 +618,14 @@ func TestAMissingPageShowsItsPathQuotedAndLeadsToWhereTheSiteBegins(test *testin
 		test.Run(testCase.name, func(test *testing.T) {
 			page := missing.For(testCase.path)
 			if strings.Contains(page, controlCharacter) {
-				test.Errorf("the page of no page for %q carries the control character %q", testCase.path, controlCharacter)
+				test.Errorf("the 404 page for %q carries the control character %q", testCase.path, controlCharacter)
 			}
 			main := mainOf(test, page)
 			if shown := textContent(main); !strings.Contains(shown, testCase.escaped) {
-				test.Errorf("the page of no page for %q shows %q, want %q in it", testCase.path, shown, testCase.escaped)
+				test.Errorf("the 404 page for %q shows %q, want %q in it", testCase.path, shown, testCase.escaped)
 			}
 			if links := addressesOf(main); !slices.Equal(links, []string{start}) {
-				test.Errorf("the page of no page for %q leads to %q, want %q", testCase.path, links, start)
+				test.Errorf("the 404 page for %q leads to %q, want %q", testCase.path, links, start)
 			}
 		})
 	}

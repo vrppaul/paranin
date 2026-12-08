@@ -18,9 +18,12 @@ type Event struct {
 	Visitor  Visitor
 	Page     string
 	PageKind PageKind
-	Language string
-	Referrer Referrer
-	Campaign Campaign
+	// OwnAddress is whether the page has an address of its own (document.Page.OwnAddress): false for an older
+	// version of a post and a filtered view, which are views of another page
+	OwnAddress bool
+	Language   string
+	Referrer   Referrer
+	Campaign   Campaign
 	// Session names a session over SSH, made once as it begins; empty on the web
 	Session string
 	Detail  Detail

@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync/atomic"
 	"time"
 
@@ -36,12 +37,14 @@ const (
 
 // What the log says of a file of the folder, and its keys
 const (
-	fileMissingLog = "a file of the IP data is missing: what was read of it before, if anything, is kept"
-	fileRefusedLog = "a file of the IP data is refused: what was read of it before, if anything, is kept"
-	fileReadLog    = "a file of the IP data is read"
-	lookupFaultLog = "a lookup in a database of the IP data failed; its next faults go unsaid"
-	fileKey        = "file"
-	errorKey       = "error"
+	fileMissingLog     = "a file of the IP data is missing: what was read of it before, if anything, is kept"
+	fileRefusedLog     = "a file of the IP data is refused: what was read of it before, if anything, is kept"
+	fileReadLog        = "a file of the IP data is read"
+	lookupFaultLog     = "a lookup in a database of the IP data failed; its next faults go unsaid"
+	carriersStandInLog = "a relay's list is not read: every address of its carriers counts as a relay's until it is"
+	fileKey            = "file"
+	errorKey           = "error"
+	carriersKey        = "carriers"
 )
 
 // The size of a file not looked at yet, which no file the folder shows has
@@ -107,11 +110,23 @@ func (visitors *Visitors) reload() {
 		cities:    refreshed(reader, held.cities, citiesFile, func(path string) (database, error) { return readDatabase(path, placesKnown) }),
 		networks:  refreshed(reader, held.networks, networksFile, func(path string) (database, error) { return readDatabase(path, holdsKnown) }),
 		published: refreshedLists(reader, held.published, visitors.lists, readPublished),
-		relays:    refreshedLists(reader, held.relays, visitors.relayLists, readRelayList),
+		relays:    refreshedLists(reader, held.relays, visitors.relayFiles, readRelayList),
 	}
+	visitors.sayCarriersStandIn(held.relays, next.relays)
 	visitors.mutex.Lock()
 	visitors.held = next
 	visitors.mutex.Unlock()
+}
+
+// sayCarriersStandIn logs each relay's list that the first look finds unread, whose carriers' addresses then count as
+// a relay's: once, as a list never read is looked at again each time, and one read is kept.
+func (visitors *Visitors) sayCarriersStandIn(before, after map[string]heldFile[addressRanges]) {
+	for _, list := range visitors.relayLists {
+		_, looked := before[list.File]
+		if !looked && after[list.File].told == nil {
+			visitors.logger.Warn(carriersStandInLog, fileKey, list.File, carriersKey, list.Carriers)
+		}
+	}
 }
 
 // refreshedLists are files of the folder, each as it stands, by its name, read by a function where it changed since
@@ -272,16 +287,18 @@ func (visitors *Visitors) networkOf(address netip.Addr) events.Network {
 	var found networkRecord
 	visitors.lookUp(visitors.held.networks.told, networksFile, address, &found)
 	kind := visitors.networks[found.Number]
-	if visitors.held.relayed(address) {
+	if visitors.relayed(address, found.Number) {
 		kind = events.NetworkRelay
 	}
 	return events.Network{Number: found.Number, Organization: found.Organization, Kind: kind}
 }
 
-// relayed is whether an address is among those a relay publishes, in any list held.
-func (held holdings) relayed(address netip.Addr) bool {
-	for _, list := range held.relays {
-		if list.told.contain(address) {
+// relayed is whether an address, of a network, is a relay's by a relay's list: one read lists it, or one never read
+// names its network a carrier.
+func (visitors *Visitors) relayed(address netip.Addr, number uint32) bool {
+	for _, list := range visitors.relayLists {
+		held := visitors.held.relays[list.File].told
+		if held.contain(address) || (held == nil && slices.Contains(list.Carriers, number)) {
 			return true
 		}
 	}

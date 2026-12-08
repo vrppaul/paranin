@@ -159,7 +159,7 @@ func (record *sessionRecord) showedTUI() bool {
 func (record *sessionRecord) record(detail events.Detail) {
 	record.recorder.Record(events.Event{
 		Face: events.FaceSSH, Format: events.FormatTUI, Visitor: record.visitor, Page: routes.Path(record.shown, routes.FormatChosen),
-		PageKind: events.PageKind(record.shown.Kind),
+		PageKind: events.PageKind(record.shown.Kind), OwnAddress: record.shown.OwnAddress(),
 		Language: cmp.Or(record.shown.Translation, words.English), Referrer: events.Referrer{Host: "", Page: ""},
 		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: record.session, Detail: detail,
 	})

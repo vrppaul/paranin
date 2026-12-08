@@ -29,19 +29,18 @@ hosting:
   - 36351  # IBM Cloud
   - 63949  # Akamai Connected Cloud, once Linode
   - 14061  # DigitalOcean
-
-  # Networks that carry iCloud Private Relay's exits beside programs: Cloudflare's Workers and its rendering of
-  # browsers among them. An address Apple publishes for Private Relay is a relay's; any other here is hosting, so a
-  # person on Cloudflare's WARP is judged a bot where no sign of a person comes, as a VPN's
-  - 13335  # Cloudflare
-  - 36183  # Akamai
-  - 54113  # Fastly
   - 20473  # Vultr
   - 40509  # Fly.io
   - 54825  # Equinix Metal
 
+  # Networks that carry iCloud Private Relay's exits beside programs: Cloudflare's Workers and its rendering of
+  # browsers among them. An address Apple publishes for Private Relay is a relay's; any other here is hosting, so a
+  # person on Cloudflare's WARP is judged as on a VPN
+  - 13335  # Cloudflare
+  - 54113  # Fastly
+
   # Hosters. Commercial VPNs rent their exits from many of these, M247, Datacamp and Leaseweb among them: a person on
-  # one is judged unknown where another site sent them, and a bot otherwise
+  # one is judged unknown where their visit bears a sign of a person, and a bot otherwise
   - 24940  # Hetzner
   - 212317 # Hetzner Cloud
   - 213230 # Hetzner Cloud
@@ -96,6 +95,9 @@ hosting:
   - 213412 # ONYPHE, a scanner of the internet
 
 relay:
+  # Akamai's network for iCloud Private Relay, apart from its own, 20940 and 16625: Apple's exits lie in 158 of its
+  # 234 IPv4 blocks and 1359 of its 1657 IPv6 ones in DB-IP
+  - 36183 # Akamai, iCloud Private Relay
   # Companies' web gateways with networks of their own. One that leaves from a cloud, as Prisma Access does from
   # Google Cloud, or a desktop in a cloud, as AWS WorkSpaces and Azure Virtual Desktop, is judged a bot where no sign
   # of a person comes
@@ -107,5 +109,12 @@ relay:
   - 44444 # Forcepoint
 
 relay_lists:
-  # iCloud Private Relay's exits, which Apple publishes: https://mask-api.icloud.com/egress-ip-ranges.csv
-  - icloud-private-relay.csv
+  # iCloud Private Relay's exits, which Apple publishes: https://mask-api.icloud.com/egress-ip-ranges.csv. Its
+  # carriers are the networks its exits lie in; until the file is read, any address of theirs is a relay's, so a
+  # missing file judges no person a bot
+  - file: icloud-private-relay.csv
+    carriers:
+      - 13335 # Cloudflare
+      - 20940 # Akamai
+      - 36183 # Akamai, iCloud Private Relay
+      - 54113 # Fastly

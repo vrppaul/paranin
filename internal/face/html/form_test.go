@@ -61,7 +61,7 @@ const (
 
 // The primary button opens the Dialog on every page that shows it, the résumé's first screen, the experience and a
 // project's page, and the Dialog's form posts to the contact page. Every page of a document holds the Dialog in its
-// frame, one with no such button too; the page of no page, and the contact page, which draws the form itself, hold
+// frame, one with no such button too; the 404 page, and the contact page, which draws the form itself, hold
 // none.
 func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) {
 	pages := framedPagesOf(test)
@@ -77,7 +77,7 @@ func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) 
 		{name: "a project's page", page: pages.project, dialogs: 1, buttons: 1},
 		{name: "a post's page", page: pages.post, dialogs: 1, buttons: 0},
 		{name: "the contact page", page: pages.contact, dialogs: 0, buttons: 0},
-		{name: "the page of no page", page: pages.missing, dialogs: 0, buttons: 0},
+		{name: "the 404 page", page: pages.missing, dialogs: 0, buttons: 0},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

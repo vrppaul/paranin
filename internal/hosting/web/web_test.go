@@ -617,7 +617,7 @@ func TestAnAddressOfNoPageIsNotFound(test *testing.T) {
 }
 
 // Every answer tells a browser not to guess its type, to load nothing and send no form but from and to the site,
-// and to let no site frame it: a page in each format, the page of no page, and a refusal net/http writes itself.
+// and to let no site frame it: a page in each format, the 404 page, and a refusal net/http writes itself.
 func TestEveryAnswerTellsBrowsersWhatTheyMayDo(test *testing.T) {
 	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	const policy = "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
@@ -802,7 +802,7 @@ func TestNothingOfTheDrawnFolderIsServedButWhatTheManifestNames(test *testing.T)
 	}
 }
 
-// A page a browser reads, and the page of no page, load the build's stylesheet and its script.
+// A page a browser reads, and the 404 page, load the build's stylesheet and its script.
 func TestABrowsedPageLoadsTheStylesheetAndTheScript(test *testing.T) {
 	server := fixtureServer(test, fixtures.ContentFolder(test), false)
 	cases := []struct {

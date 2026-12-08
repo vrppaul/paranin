@@ -1569,10 +1569,11 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   as gap-based sessionization does: the recorder's one goroutine, as it
   takes each event, stamps it with its reader's visit, so an event and
   its stamp never part and no second stream says a step twice. Each
-  event says whether it is a step of its visit, and the kind of the
-  page it is on by the name the content's model gives it
-  (`document.PageKind`), so a dashboard copies neither the rule of a
-  step nor the paths of the routes. A visit is a
+  event says whether it is a step of its visit, the kind of the page it
+  is on by the name the content's model gives it (`document.PageKind`),
+  and whether that page has an address of its own, as an older version
+  of a post has not (`document.Page.OwnAddress`), so a dashboard copies
+  neither the rule of a step nor the paths of the routes. A visit is a
   reader's on one face, kept by the day's name on the web and by the
   session over SSH. It opens at a page read, a file fetched, never one
   fetched ahead, or an SSH session's opening, and closes after 30
@@ -1590,10 +1591,13 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   embeds as data (`internal/visitors/networks.yaml`), written by hand
   from the record and the well-known clouds, lists hosting networks by
   their numbers, and companies' web gateways with networks of their own
-  apart; an address iCloud Private Relay publishes, a file of the IP
-  data, is a relay's whoever's network holds it. Cloudflare, Akamai and
-  Fastly carry programs beside Private Relay, so their other addresses
-  are hosting: a person on Cloudflare's WARP, a commercial VPN, a
+  apart, Akamai's network for Private Relay among them; an address
+  iCloud Private Relay publishes, a file of the IP data, is a relay's
+  whoever's network holds it, and until that file is read every address
+  of the networks that carry it is, so a file not fetched judges no
+  person a bot. Cloudflare and Fastly carry programs beside Private
+  Relay, so their other addresses are hosting: a person on Cloudflare's
+  WARP, a commercial VPN, a
   gateway leaving from a cloud, as Prisma Access does, or a desktop in
   one, as AWS WorkSpaces and Azure Virtual Desktop, is judged a bot
   unless a person's sign comes. Two refinements are the site's own: a

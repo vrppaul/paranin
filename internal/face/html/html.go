@@ -10,7 +10,7 @@
 // of no page reads as NotFound: its status, the path asked for, quoted, and a link to where the site begins under
 // its name.
 //
-// Every page, the page of no page among them, includes what the build it is served with (assets) brings to run the
+// Every page, the 404 page among them, includes what the build it is served with (assets) brings to run the
 // site's script: the stylesheet, which styles its markup, what each part is, a heading by its depth, a period's
 // months as times; and the script, which runs the theme button in the foot line every page ends with (frame.go). A
 // page shows one tab of its document, as the TUI does. A page's title, and each tab's, stands in the design's block

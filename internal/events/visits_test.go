@@ -82,7 +82,7 @@ func (reading reader) inCampaign(campaign Campaign) reader {
 // act is an event of the reader's, on a page, of a detail.
 func (reading reader) act(page string, detail Detail) Event {
 	return Event{
-		Face: reading.face, Format: FormatHTML, Page: page, PageKind: readKind, Language: "", Session: reading.session,
+		Face: reading.face, Format: FormatHTML, Page: page, PageKind: readKind, OwnAddress: true, Language: "", Session: reading.session,
 		Visitor: Visitor{
 			ID: reading.visitor, Place: Place{Country: "CZ", City: "Prague"},
 			Network: Network{Number: 0, Organization: "", Kind: reading.network},
@@ -177,7 +177,7 @@ func TestAVisitOpensOnAPageAndStampsItsReadersLaterEvents(test *testing.T) {
 }
 
 // Of a reader's acts, a page read or a file fetched opens a visit, and a session's opening over SSH; a page fetched
-// ahead, a file the reader's cache holds, a move, the page of no page, a head or a letter open none.
+// ahead, a file the reader's cache holds, a move, a 404, a head or a letter open none.
 func TestWhichActsOpenAVisit(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -190,7 +190,7 @@ func TestWhichActsOpenAVisit(test *testing.T) {
 		{name: "a file fetched ahead", event: browserReader("a1b2").act("/cv.pdf", Request{Status: statusSent, Answer: AnswerFile, Prefetch: true}), opened: false},
 		{name: "a file the cache holds", event: browserReader("a1b2").act("/feed.xml", Request{Status: statusNotModified, Answer: AnswerFile, Prefetch: false}), opened: false},
 		{name: "a head", event: browserReader("a1b2").act("/", Request{Status: statusSent, Answer: AnswerHead, Prefetch: false}), opened: false},
-		{name: "the page of no page", event: browserReader("a1b2").act("", Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false}), opened: false},
+		{name: "a 404", event: browserReader("a1b2").act("", Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false}), opened: false},
 		{name: "a letter", event: browserReader("a1b2").act("/contact", LetterSent{}), opened: false},
 		{name: "a session's opening", event: terminalReader("c3d4", "s1").act("/", SessionOpen{Columns: 80, Rows: 24}), opened: true},
 		{name: "a command", event: terminalReader("c3d4", "s1").act("/", CommandRun{Command: CommandHelp}), opened: false},

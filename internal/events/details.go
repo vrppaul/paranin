@@ -29,7 +29,7 @@ type PageView struct {
 
 // Request is any other answer of the web, by its status and what it answered with, and how long it took: a page asked
 // for its head alone, a file the site serves, a feed, a card, the CV, robots.txt or the sitemap, by its path in the
-// envelope; a move to another address, or the page of no page, by no path, since a path the site does not serve is
+// envelope; a move to another address, or a 404, by no path, since a path the site does not serve is
 // the asker's own text.
 type Request struct {
 	Status   int        `json:"status"`

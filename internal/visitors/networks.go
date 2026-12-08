@@ -7,8 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
-	"sort"
-	"strings"
+	"slices"
 
 	"go.yaml.in/yaml/v3"
 
@@ -16,19 +15,26 @@ import (
 )
 
 // listedNetworks is the table of networks as its file writes it: the numbers of the autonomous systems of hosting
-// providers and of relays, and the files of the addresses relays publish, which the host fetches into the IP data's
-// folder.
+// providers and of relays, and the lists of the addresses relays publish.
 type listedNetworks struct {
-	Hosting    []uint32 `yaml:"hosting"`
-	Relay      []uint32 `yaml:"relay"`
-	RelayLists []string `yaml:"relay_lists"`
+	Hosting    []uint32    `yaml:"hosting"`
+	Relay      []uint32    `yaml:"relay"`
+	RelayLists []relayList `yaml:"relay_lists"`
+}
+
+// relayList is a list of the addresses a relay publishes: its file, which the host fetches into the IP data's folder,
+// and the networks its addresses lie in, whose every address counts as a relay's until the file is read, so a missing
+// file judges no person a bot.
+type relayList struct {
+	File     string   `yaml:"file"`
+	Carriers []uint32 `yaml:"carriers"`
 }
 
 // networkTable is what the table of networks tells: the kinds of the networks it lists, by their numbers, and the
-// files of the addresses relays publish.
+// lists of the addresses relays publish.
 type networkTable struct {
 	kinds      networkKinds
-	relayLists []string
+	relayLists []relayList
 }
 
 // networkKinds are the kinds of the networks a table lists, by their autonomous systems' numbers; a number it does not
@@ -49,6 +55,7 @@ const unknownNumber = 0
 const (
 	relayListExtension = ".csv"
 	relayListSeparator = ","
+	relayListLineEnd   = "\n"
 )
 
 // The faults of a table of networks and of a file of a relay's addresses
@@ -56,11 +63,13 @@ var (
 	errUnknownNumber  = errors.New("lists the number of no network")
 	errListedTwice    = errors.New("lists a network twice")
 	errNoRelayList    = errors.New("names a relay's addresses by no plain name of a CSV file")
+	errRelayListTwice = errors.New("names a relay's list twice")
 	errNoRelayAddress = errors.New("holds a line that is no block of addresses")
 )
 
-// networksOf is what a table writes, each entry checked: a number of a network listed once, and a plain name of a CSV
-// file for each relay's addresses; a fault naming the first that is not.
+// networksOf is what a table writes, each entry checked: a number of a network listed once, and for each relay's
+// addresses a plain name of a CSV file, named once, and carriers that are networks; a fault naming the first that is
+// not.
 func networksOf(written []byte) (networkTable, error) {
 	var table listedNetworks
 	var none networkTable
@@ -78,12 +87,37 @@ func networksOf(written []byte) (networkTable, error) {
 			}
 		}
 	}
+	named := map[string]bool{}
 	for _, list := range table.RelayLists {
-		if !isPlainFileName(list, relayListExtension) {
-			return none, fmt.Errorf(faultOfValue, errNoRelayList, list)
+		if err := list.checked(named); err != nil {
+			return none, fmt.Errorf(faultOfValue, err, list.File)
 		}
+		named[list.File] = true
 	}
 	return networkTable{kinds: kinds, relayLists: table.RelayLists}, nil
+}
+
+// checked is a fault where a relay's list is named by no plain name of a CSV file, by a name already named, or names a
+// carrier that is no network.
+func (list relayList) checked(named map[string]bool) error {
+	switch {
+	case !isPlainFileName(list.File, relayListExtension):
+		return errNoRelayList
+	case named[list.File]:
+		return errRelayListTwice
+	case slices.Contains(list.Carriers, unknownNumber):
+		return errUnknownNumber
+	}
+	return nil
+}
+
+// relayListFiles are the files of relays' lists.
+func relayListFiles(lists []relayList) []string {
+	files := make([]string, 0, len(lists))
+	for _, list := range lists {
+		files = append(files, list.File)
+	}
+	return files
 }
 
 // add lists a network's number under a kind; a fault where the number names no network or is listed already.
@@ -108,8 +142,12 @@ type addressRange struct {
 	last  netip.Addr
 }
 
-// The bits of a byte, by which a block's last address is worked out
-const bitsPerByte = 8
+// The bits of a byte, and the bits an IPv4 address follows in its IPv6 form, by which a block's last address is worked
+// out
+const (
+	bitsPerByte      = 8
+	ipv4MappedPrefix = 96
+)
 
 // readRelayList reads a file of the addresses a relay publishes, a block a line; a fault where it does not read, or a
 // line holds no block.
@@ -118,52 +156,59 @@ func readRelayList(path string) (addressRanges, error) {
 	if err != nil {
 		return nil, fmt.Errorf(listReadFault, err)
 	}
-	blocks := []netip.Prefix{}
+	// a run a line at most, so the runs are held in one slice, allocated once
+	ranges := make(addressRanges, 0, bytes.Count(written, []byte(relayListLineEnd))+1)
 	lines := bufio.NewScanner(bytes.NewReader(written))
 	for lineNumber := 1; lines.Scan(); lineNumber++ {
-		blockText, _, _ := strings.Cut(lines.Text(), relayListSeparator)
-		if strings.TrimSpace(blockText) == "" {
+		blockText, _, _ := bytes.Cut(lines.Bytes(), []byte(relayListSeparator))
+		blockText = bytes.TrimSpace(blockText)
+		if len(blockText) == 0 {
 			continue
 		}
-		block, err := netip.ParsePrefix(blockText)
+		block, err := netip.ParsePrefix(string(blockText))
 		if err != nil {
 			return nil, fmt.Errorf("line %d: %w: %w", lineNumber, errNoRelayAddress, err)
 		}
-		blocks = append(blocks, block)
+		ranges = append(ranges, addressRange{first: block.Masked().Addr(), last: lastOf(block)})
 	}
 	if err := lines.Err(); err != nil {
 		return nil, fmt.Errorf("read the list's lines: %w", err)
 	}
-	return rangesOf(blocks), nil
+	return merged(ranges), nil
 }
 
-// rangesOf are blocks of addresses merged into runs that do not overlap, ordered by their first address: a block
-// inside another, or overlapping it, joins its run.
-func rangesOf(blocks []netip.Prefix) addressRanges {
-	ranges := make(addressRanges, 0, len(blocks))
-	for _, block := range blocks {
-		ranges = append(ranges, addressRange{first: block.Masked().Addr(), last: lastOf(block)})
-	}
-	sort.Slice(ranges, func(left, right int) bool { return ranges[left].first.Less(ranges[right].first) })
-	merged := addressRanges{}
+// merged are runs of addresses ordered by their first address and merged in place, so none overlaps another: a run
+// inside another, or overlapping it, joins it.
+func merged(ranges addressRanges) addressRanges {
+	slices.SortFunc(ranges, func(left, right addressRange) int { return left.first.Compare(right.first) })
+	kept := ranges[:0]
 	for _, next := range ranges {
-		end := len(merged) - 1
-		if end >= 0 && next.first.Compare(merged[end].last) <= 0 {
-			merged[end].last = later(merged[end].last, next.last)
+		end := len(kept) - 1
+		if end >= 0 && next.first.Compare(kept[end].last) <= 0 {
+			kept[end].last = later(kept[end].last, next.last)
 			continue
 		}
-		merged = append(merged, next)
+		kept = append(kept, next)
 	}
-	return merged
+	return slices.Clip(kept)
 }
 
-// lastOf is the last address of a block.
+// lastOf is the last address of a block: its first, with every bit after the block's prefix set, worked out on the
+// IPv6 form of either family.
 func lastOf(block netip.Prefix) netip.Addr {
-	address := block.Masked().Addr().AsSlice()
-	for bit := block.Bits(); bit < len(address)*bitsPerByte; bit++ {
+	first := block.Masked().Addr()
+	prefix := block.Bits()
+	if first.Is4() {
+		prefix += ipv4MappedPrefix
+	}
+	address := first.As16()
+	for bit := prefix; bit < len(address)*bitsPerByte; bit++ {
 		address[bit/bitsPerByte] |= 1 << (bitsPerByte - 1 - bit%bitsPerByte)
 	}
-	last, _ := netip.AddrFromSlice(address)
+	last := netip.AddrFrom16(address)
+	if first.Is4() {
+		return last.Unmap()
+	}
 	return last
 }
 
@@ -175,9 +220,10 @@ func later(one, other netip.Addr) netip.Addr {
 	return one
 }
 
-// contain is whether an address lies in a run: the last that begins at it or before it.
+// contain is whether an address, an IPv4 one in its IPv6 form too, lies in a run: one that begins at it, or the last
+// that begins before it.
 func (ranges addressRanges) contain(address netip.Addr) bool {
 	address = address.Unmap()
-	after := sort.Search(len(ranges), func(place int) bool { return address.Less(ranges[place].first) })
-	return after > 0 && address.Compare(ranges[after-1].last) <= 0
+	place, beginsAt := slices.BinarySearchFunc(ranges, address, func(run addressRange, sought netip.Addr) int { return run.first.Compare(sought) })
+	return beginsAt || (place > 0 && address.Compare(ranges[place-1].last) <= 0)
 }

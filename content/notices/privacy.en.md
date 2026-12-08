@@ -15,11 +15,13 @@ The site groups your pages into a visit, which ends after 30 minutes without a p
 your terminal session closes. For each visit it notes the first and last page, how many pages, how long it lasted,
 whether you sent a letter, and a guess whether a person or a program read.
 
-The statistics keep no IP address. The site looks up your country, city and network from it, and makes of it and your
-program's name a code for the day: a keyed hash under a key that lives only in the server's memory and is replaced
-each UTC day. So you count once a day, and nobody can follow you from one day to the next. If your browser sends Do
-Not Track or Global Privacy Control, or your SSH client sets `DO_NOT_TRACK=1`, the site makes no code and looks up no
-country, city or network: your pages on the web then form no visit, while a terminal session is still one.
+The statistics keep no IP address. The site looks up your country, city and network from it, and makes of it (of an
+IPv6 address, its /64 block) and your program's name a code for the day: a keyed hash under a key that lives only in
+the server's memory and is replaced each UTC day. So you count once a day, and nobody can follow you from one day to
+the next. If your browser sends Do Not Track or Global Privacy Control, or your SSH client sets `DO_NOT_TRACK=1`, the
+site still records the page, where you came from and your program, and on the web the answer time, but makes no code
+and looks up no country, city or network: your pages on the web then form no visit, while a terminal session is still
+one.
 
 **Why:** to learn what is read and improve the site; my legitimate interest (GDPR Art. 6(1)(f)). **Kept:** 180 days.
 
@@ -28,9 +30,11 @@ country, city or network: your pages on the web then form no visit, while a term
 The site over SSH logs no IP address. A connection that never reaches the résumé, such as a bot's probe, is written
 with its address and the user name it tried to a file in the server's memory. The web's proxy writes each refused or
 failed request, such as a 404, to another such file, with its address, the page asked for and the program's name.
-These files never reach a disk: newer lines replace older ones as they fill, and a restart of the server wipes them.
+These files never reach a disk: newer lines replace older ones as they fill, and a reboot of the machine wipes them.
 Before their lines leave the server, each address becomes a code for the day, with its country, city and network. The
-server holds a letter's IP address in memory for up to an hour.
+server holds a letter's IP address in memory for up to an hour. Apart from the site, the server's administration log,
+of logins to its own SSH port and of `sudo`, keeps the address of everyone who tries to log in there whole; of these
+lines, my home server gets only a successful login's address whole.
 
 **Why:** to stop abuse; my legitimate interest. **Kept:** 180 days.
 

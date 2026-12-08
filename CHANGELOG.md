@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- Two Grafana dashboards, in `monitoring/dashboards/`: Readers, people apart from bots, where they come from, what they read, their paths and the way to a letter; and Site's health, errors and warnings, letters taken, kept and delivered, events dropped, and the answer time.
 - The SSH face logs no address: a session that showed the TUI is logged by its name as it closes, and a probe's address goes to a file in the host's memory for its blocker, the log summing the probes up once a minute.
 - The day's salt of the record of readers is kept in a file in the host's memory, so a deploy keeps a reader's code for the rest of the day; the day before's is removed as a new day begins.
 - The record of readers says how long the web took to answer each page and file it records, in microseconds.

@@ -1419,6 +1419,7 @@ design/fonts/            # the faces, each under its own licence, as released: t
 design/tokens.yaml       # the design's colours, lengths in cells, shares of the screen's height and counts, which internal/look and the page's tokens are written from, and the page's mixes of the colours, faces, text styles, other lengths, times and layers, which only the page takes
 design/letters.yaml      # the block fonts, which scripts/tokens checks and writes into internal/look/fonts.go (`go generate ./internal/look`)
 web/                     # the page: Vite, its stylesheet, the tokens' CSS; built into build/web
+monitoring/dashboards/   # Grafana's Readers and Site's health, as Grafana exports them, which the platform provisions
 Dockerfile               # the one image the site and the keep run: the page, the drawings, the binary, on distroless static
 deploy/compose.yaml      # the site and the keep as Coolify builds them from main and deploys them: the build, users, the socket's group, volumes, bounds, runtime, health
 deploy/compose.local.yaml # a local run of it: the image built here under its own name, runc, a port and folders of the developer's own
@@ -1609,6 +1610,13 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   host's reaches a lookup. The site reaches nothing outside. No browser
   beacon, no cookie, nothing of a third party; the collector beyond the
   journal is the owner's own.
+- **The dashboards** (owner, 2026-12-07): the site keeps its Grafana
+  dashboards, Readers and Site's health, in `monitoring/dashboards/` as
+  Grafana exports them, each by a fixed uid, reading the record of readers
+  and the logs in VictoriaLogs by the datasource and the labels the
+  platform's contract names. The platform copies the folder into a Grafana
+  folder of the site's, read-only: a dashboard changes here, and one edited
+  in Grafana is exported and committed.
 - **The pipeline** (`.github/workflows/gates.yml`, job `image`): the image
   built on every run, as Coolify builds it, by the compose file's build, so
   a change that breaks it fails there. CI pushes nothing and holds no

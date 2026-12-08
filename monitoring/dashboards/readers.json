@@ -1,0 +1,2531 @@
+{
+  "uid": "paranin-readers",
+  "title": "Readers",
+  "description": "Who reads paranin and how: people apart from bots, where they come from, what they read, the paths they take and the way to a letter. From the site's events in VictoriaLogs; kept in paranin's repository, never edited in Grafana.",
+  "tags": [
+    "paranin"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "fiscalYearStartMonth": 0,
+  "weekStart": "",
+  "links": [
+    {
+      "title": "IP location data by DB-IP",
+      "type": "link",
+      "url": "https://db-ip.com",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "CC BY 4.0",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "constant",
+        "name": "app",
+        "label": "App",
+        "query": "paranin",
+        "hide": 2,
+        "description": "The app whose lines every query reads."
+      },
+      {
+        "type": "custom",
+        "name": "readers",
+        "label": "Readers",
+        "description": "Whose visits the panels count, by the site's verdict on each, written as the visit ends: a visit still open counts in none.",
+        "query": "People : visit:in(app:$app event:visit.end detail.verdict:human | fields visit), Bots : visit:in(app:$app event:visit.end detail.verdict:bot | fields visit), Unknown : visit:in(app:$app event:visit.end detail.verdict:unknown | fields visit), Every visit : visit:*",
+        "current": {
+          "text": "People",
+          "value": "visit:in(app:$app event:visit.end detail.verdict:human | fields visit)"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": [
+          {
+            "text": "People",
+            "value": "visit:in(app:$app event:visit.end detail.verdict:human | fields visit)",
+            "selected": true
+          },
+          {
+            "text": "Bots",
+            "value": "visit:in(app:$app event:visit.end detail.verdict:bot | fields visit)",
+            "selected": false
+          },
+          {
+            "text": "Unknown",
+            "value": "visit:in(app:$app event:visit.end detail.verdict:unknown | fields visit)",
+            "selected": false
+          },
+          {
+            "text": "Every visit",
+            "value": "visit:*",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "custom",
+        "name": "fewest_steps",
+        "label": "One-page visits",
+        "description": "Whether the common paths show visits of one page.",
+        "query": "Hidden : 2, Shown : 1",
+        "current": {
+          "text": "Hidden",
+          "value": "2"
+        },
+        "multi": false,
+        "includeAll": false,
+        "options": [
+          {
+            "text": "Hidden",
+            "value": "2",
+            "selected": true
+          },
+          {
+            "text": "Shown",
+            "value": "1",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "query",
+        "name": "from_page",
+        "label": "From page",
+        "description": "The page the panel \"Where readers go next\" starts from.",
+        "datasource": {
+          "type": "victoriametrics-logs-datasource",
+          "uid": "victoria-logs"
+        },
+        "query": {
+          "type": "fieldValue",
+          "field": "page",
+          "query": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false))",
+          "limit": 200,
+          "refId": "pages"
+        },
+        "definition": "page values of app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false))",
+        "regex": "/^([^?]*)$/",
+        "refresh": 2,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "/",
+          "value": "/"
+        },
+        "options": []
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Visits",
+      "collapsed": false,
+      "panels": [],
+      "id": 1,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "title": "People, 24 hours",
+      "description": "Visits ended in the last 24 hours that the site judged a person's, each counted once.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "human_24h",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end detail.verdict:human | stats count_uniq(id) as visits",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "24h",
+      "hideTimeOverride": true,
+      "id": 2,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "People, 7 days",
+      "description": "Visits ended in the last 7 days that the site judged a person's, each counted once.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "human_7d",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end detail.verdict:human | stats count_uniq(id) as visits",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "7d",
+      "hideTimeOverride": true,
+      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 4,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Bots, 24 hours",
+      "description": "Visits ended in the last 24 hours that the site judged a bot's, each counted once.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "bot_24h",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end detail.verdict:bot | stats count_uniq(id) as visits",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "24h",
+      "hideTimeOverride": true,
+      "id": 4,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 8,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Bots, 7 days",
+      "description": "Visits ended in the last 7 days that the site judged a bot's, each counted once.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "bot_7d",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end detail.verdict:bot | stats count_uniq(id) as visits",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "7d",
+      "hideTimeOverride": true,
+      "id": 5,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Letters, 7 days",
+      "description": "Letters the site took, from the contact page or the SSH form, in the last 7 days.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "letters_week",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:letter.sent | stats count_uniq(id) as letters",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "7d",
+      "hideTimeOverride": true,
+      "id": 6,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Steps per visit",
+      "description": "The median count of steps, pages and files, in a visit of a person, over the visits ended in the last 7 days.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "steps_week",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end detail.verdict:human | stats median(detail.steps) as steps",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "7d",
+      "hideTimeOverride": true,
+      "id": 7,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Visits by verdict",
+      "description": "Visits ended in each hour, by the site's verdict: a person, a bot, or unknown. The site stamps visits since 2026-12-07 22:07 UTC; nothing before.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "visits_over_time",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end | stats by (detail.verdict) count_uniq(id) as visits",
+          "queryType": "statsRange",
+          "legendFormat": "{{detail.verdict}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "stacked"
+            }
+          },
+          "min": 0,
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "human"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "People"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "bot"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Bots"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "unknown"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Unknown"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "interval": "1h",
+      "id": 8,
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "Where readers come from",
+      "collapsed": false,
+      "panels": [],
+      "id": 9,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "type": "table",
+      "title": "Entries",
+      "description": "Where visits came from and the step each began on: the referring site, the campaign its link named, and the first page or file. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "entries",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | stats by (referrer_host, utm_source, detail.entry) count_uniq(id) as visits | sort by (visits desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visits"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "entries"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "entries"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "entries"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "referrer_host": 0,
+              "utm_source": 1,
+              "detail.entry": 2,
+              "visits": 3
+            },
+            "renameByName": {
+              "referrer_host": "From",
+              "utm_source": "Campaign",
+              "detail.entry": "First page",
+              "visits": "Visits"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Visits",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 10,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Countries",
+      "description": "Visits by the country their reader was placed in, the ten most. Readers as chosen above. IP location data by DB-IP (db-ip.com), CC BY 4.0.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "countries",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | format if (-country:*) \"none\" as country | stats by (country) count_uniq(id) as visits | sort by (visits desc) | limit 10",
+          "queryType": "stats",
+          "legendFormat": "{{country}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 11,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 12,
+        "y": 13
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Languages",
+      "description": "Visits by the language of the step they began on, none where it was a file. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "languages",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | format if (-lang:*) \"none\" as lang | stats by (lang) count_uniq(id) as visits | sort by (visits desc) | limit 10",
+          "queryType": "stats",
+          "legendFormat": "{{lang}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 9,
+        "w": 6,
+        "x": 18,
+        "y": 13
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "How they read",
+      "description": "Visits by face and format, by the step each began on: the web page, curl's manual, markdown, a file alone, or the TUI over SSH. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "formats",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | stats by (face, format) count_uniq(id) as visits | sort by (visits desc)",
+          "queryType": "stats",
+          "legendFormat": "{{face}} {{format}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web html"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Web page"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web manual"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "curl, as a manual"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web markdown"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Markdown"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "web "
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "A file alone"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "ssh tui"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "SSH"
+              }
+            ]
+          }
+        ]
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 22
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Agents",
+      "description": "Visits by the kind of agent read with: a browser, a terminal, a crawler, an assistant. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "agents",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | stats by (agent_kind) count_uniq(id) as visits | sort by (visits desc)",
+          "queryType": "stats",
+          "legendFormat": "{{agent_kind}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 14,
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 22
+      }
+    },
+    {
+      "type": "table",
+      "title": "Crawlers and assistants",
+      "description": "Answers to search and AI crawlers, AI assistants and link previews, by the agent's name and whether its address is one its owner publishes. All of them, whichever readers are chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "crawlers",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app kind:event agent_kind:in(crawler.search, crawler.ai, assistant.ai, preview) | stats by (agent_name, agent_kind, agent_verified) count_uniq(id) as answers | sort by (answers desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kind"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Address"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Answers"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "crawlers"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "crawlers"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "crawlers"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "agent_name": 0,
+              "agent_kind": 1,
+              "agent_verified": 2,
+              "answers": 3
+            },
+            "renameByName": {
+              "agent_name": "Agent",
+              "agent_kind": "Kind",
+              "agent_verified": "Address",
+              "answers": "Answers"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Answers",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 15,
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 22
+      }
+    },
+    {
+      "type": "row",
+      "title": "Pages",
+      "collapsed": false,
+      "panels": [],
+      "id": 16,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top pages",
+      "description": "Pages read and files fetched in visits of the readers chosen above, a page's filters folded into it: the visits that read each, and its reads.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "top_pages",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reads"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "top_pages"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "top_pages"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "top_pages"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "page": 0,
+              "visits": 1,
+              "reads": 2
+            },
+            "renameByName": {
+              "page": "Page",
+              "visits": "Visits",
+              "reads": "Reads"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Reads",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 17,
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 0,
+        "y": 30
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top posts",
+      "description": "Posts read in visits of the readers chosen above, in any language: the visits that read each, and its reads.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "top_posts",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers page:~\"^(/[a-z]{2})?/blog/[^/?]+$\" -page:~\"/series$\" | replace_regexp (\"[?].*\", \"\") at page | stats by (page) count_uniq(visit) as visits, count_uniq(id) as reads | sort by (reads desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reads"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "top_posts"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "top_posts"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "top_posts"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "page": 0,
+              "visits": 1,
+              "reads": 2
+            },
+            "renameByName": {
+              "page": "Post",
+              "visits": "Visits",
+              "reads": "Reads"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Reads",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 18,
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 8,
+        "y": 30
+      }
+    },
+    {
+      "type": "table",
+      "title": "Exits",
+      "description": "Where visits ended: for each page or file, the visits that read it, the share of them that left from it, and how many left. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "exits",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "(app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) or app:$app event:visit.end) $readers | format if (event:visit.end) \"<detail.exit>\" as page | replace_regexp (\"[?].*\", \"\") at page | stats by (page) count_uniq(visit) if (-event:visit.end) as visits, count_uniq(id) if (event:visit.end) as exits | math exits / visits as left_share | sort by (exits desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share left"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visits"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 65
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Share left"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Exits"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "exits"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "exits"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "exits"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "page": 0,
+              "visits": 1,
+              "left_share": 2,
+              "exits": 3
+            },
+            "renameByName": {
+              "page": "Page",
+              "visits": "Visits",
+              "left_share": "Share left",
+              "exits": "Exits"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Exits",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 19,
+      "gridPos": {
+        "h": 10,
+        "w": 8,
+        "x": 16,
+        "y": 30
+      }
+    },
+    {
+      "type": "table",
+      "title": "Answer time by page",
+      "description": "How long the site took to answer a page on the web, from the request taken to the answer written: the median and the 95th percentile. Every reader, people and bots alike, as the time is the site's own; SSH answers no request and has none.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "answer_time",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:page.view face:web detail.took_us:* | replace_regexp (\"[?].*\", \"\") at page | stats by (page) count_uniq(id) as answers, quantile(0.5, detail.took_us) as median_us, quantile(0.95, detail.took_us) as percentile_95_us | math median_us / 1e3 as median, percentile_95_us / 1e3 as percentile_95 | delete median_us, percentile_95_us | sort by (answers desc) | limit 20",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Median"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "95th percentile"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "answer_time"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "answer_time"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "answer_time"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "page": 0,
+              "median": 1,
+              "percentile_95": 2,
+              "answers": 3
+            },
+            "renameByName": {
+              "page": "Page",
+              "median": "Median",
+              "percentile_95": "95th percentile",
+              "answers": "Answers"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Answers",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 20,
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      }
+    },
+    {
+      "type": "row",
+      "title": "Paths",
+      "collapsed": false,
+      "panels": [],
+      "id": 21,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "From the résumé to a letter",
+      "description": "Visits that read the résumé (its opening or a tab of it), of those the visits that opened the contact page or the SSH form, and of those the visits that sent a letter. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "funnel",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or event:letter.sent or (event:form.step detail.step:opened)) $readers | stats by (visit) count() if (event:page.view page:~\"^(/[a-z]{2})?/(experience|projects)?([?].*)?$\") as resume_reads, count() if ((event:page.view page:~\"^(/[a-z]{2})?/contact$\") or event:form.step) as contact_reads, count() if (event:letter.sent) as letters | stats count() if (resume_reads:>0) as resume, count() if (resume_reads:>0 contact_reads:>0) as contact, count() if (resume_reads:>0 contact_reads:>0 letters:>0) as letter",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 40,
+        "maxVizHeight": 48,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "resume"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Read the résumé"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "contact"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Opened the contact"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "letter"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Sent a letter"
+              }
+            ]
+          }
+        ]
+      },
+      "id": 22,
+      "gridPos": {
+        "h": 9,
+        "w": 8,
+        "x": 0,
+        "y": 50
+      }
+    },
+    {
+      "type": "table",
+      "title": "Common paths",
+      "description": "The steps of a visit in order, its first 12 at most, a page's filters folded into it, and how many visits took that path. The switch above hides visits of one step. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "paths",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | stats by (visit) json_values(page) sort by (_time) limit 12 as path, count() as steps | filter steps:>=$fewest_steps | json_array_concat \" → \" from path | replace ('{\"page\":\"', '') at path | replace ('\"}', '') at path | stats by (path) count() as visits | sort by (visits desc) | limit 15",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Path"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visits"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "paths"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "paths"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "paths"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "path": 0,
+              "visits": 1
+            },
+            "renameByName": {
+              "path": "Path",
+              "visits": "Visits"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Visits",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 23,
+      "gridPos": {
+        "h": 9,
+        "w": 16,
+        "x": 8,
+        "y": 50
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Where readers go next",
+      "description": "From the page chosen above, the step each visit took next, and how many visits left the site from it. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "next_pages",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | join by (visit, step) (app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | math step + 1 as step | rename page as previous | fields visit, step, previous) inner | filter previous:in($from_page) | stats by (page) count() as moves | sort by (moves desc) | limit 12",
+          "queryType": "stats",
+          "legendFormat": "{{page}}"
+        },
+        {
+          "refId": "left_from",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers detail.exit:in($from_page) | stats count_uniq(id) as moves",
+          "queryType": "stats",
+          "legendFormat": "left the site"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 40,
+        "maxVizHeight": 48,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "left the site"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "left the site"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "id": 24,
+      "gridPos": {
+        "h": 14,
+        "w": 8,
+        "x": 0,
+        "y": 59
+      }
+    },
+    {
+      "type": "nodeGraph",
+      "title": "Moves between pages",
+      "description": "Pages and files as nodes, each with its reads; a move from one step to the next in a visit as an arrow, with how many times it was made. A page read again at once is left out. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | stats by (page) count_uniq(id) as mainstat | rename page as id | format \"<id>\" as title",
+          "queryType": "stats"
+        },
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | join by (visit, step) (app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) $readers | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | math step + 1 as step | rename page as previous | fields visit, step, previous) inner | filter -previous:eq_field(page) | rename previous as source, page as target | stats by (source, target) count() as mainstat | format \"<source> → <target>\" as id",
+          "queryType": "stats"
+        }
+      ],
+      "options": {
+        "nodes": {},
+        "edges": {}
+      },
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "nodes"
+          }
+        },
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns",
+            "valueLabel": "__name__"
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "edges"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {}
+          },
+          "filter": {
+            "id": "byRefId",
+            "options": "edges"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {},
+          "filter": {
+            "id": "byRefId",
+            "options": "edges"
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "mainstat",
+                "destinationType": "string"
+              }
+            ]
+          }
+        }
+      ],
+      "id": 25,
+      "gridPos": {
+        "h": 14,
+        "w": 16,
+        "x": 8,
+        "y": 59
+      }
+    },
+    {
+      "type": "table",
+      "title": "Latest visits",
+      "description": "The last 25 visits ended, one row each: when it began, the verdict, how it was read, from where, and its first 12 steps in order, each with the seconds until the next. Readers as chosen above.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "latest_visits",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:visit.end $readers | sort by (detail.start desc) | limit 25 | join by (visit) (app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) visit:* | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | join by (visit, step) (app:$app ((event:page.view detail.prefetch:false) or (event:request detail.answer:file detail.status:range[200, 300) detail.prefetch:false)) visit:* | replace_regexp (\"[?].*\", \"\") at page | running_stats by (visit) count() as step | math step - 1 as step | copy _time as next_at | fields visit, step, next_at) | math round((next_at - _time) / 1e9) as seconds | format if (next_at:*) \"<page> (<seconds> s)\" as step_text | format if (-next_at:*) \"<page>\" as step_text | stats by (visit) json_values(step_text) sort by (_time) limit 12 as chain | json_array_concat \" → \" from chain | replace ('{\"step_text\":\"', '') at chain | replace ('\"}', '') at chain) | fields detail.start, detail.verdict, face, format, agent_kind, country, referrer_host, detail.steps, detail.seconds, detail.letter_sent, chain",
+          "queryType": "instant",
+          "maxLines": 1000
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "empty",
+                "result": {
+                  "text": "none"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Path"
+            },
+            "properties": [
+              {
+                "id": "custom.wrapText",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Began"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Face"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 55
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Format"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Agent"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Country"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "From"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 140
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Steps"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seconds"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Letter"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "extractFields",
+          "options": {
+            "source": "labels",
+            "format": "json",
+            "replace": true
+          }
+        },
+        {
+          "id": "convertFieldType",
+          "options": {
+            "conversions": [
+              {
+                "targetField": "detail.start",
+                "destinationType": "time"
+              },
+              {
+                "targetField": "detail.steps",
+                "destinationType": "number"
+              },
+              {
+                "targetField": "detail.seconds",
+                "destinationType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "detail.start": 0,
+              "detail.verdict": 1,
+              "face": 2,
+              "format": 3,
+              "agent_kind": 4,
+              "country": 5,
+              "referrer_host": 6,
+              "detail.steps": 7,
+              "detail.seconds": 8,
+              "detail.letter_sent": 9,
+              "chain": 10
+            },
+            "renameByName": {
+              "detail.start": "Began",
+              "detail.verdict": "Verdict",
+              "face": "Face",
+              "format": "Format",
+              "agent_kind": "Agent",
+              "country": "Country",
+              "referrer_host": "From",
+              "detail.steps": "Steps",
+              "detail.seconds": "Seconds",
+              "detail.letter_sent": "Letter",
+              "chain": "Path"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Began",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 26,
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 73
+      }
+    }
+  ],
+  "schemaVersion": 42
+}

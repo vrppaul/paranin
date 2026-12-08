@@ -4,7 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
-- On a phone the experience tab draws no career line: the current role's dates are in the accent's text colour. A role's company, title and dates are one block, then its points, the description's line and the technologies it worked with, in small muted text, each half a row apart, the role with half a row of air above and below; the technologies put forward at the top stand on one line joined by dots.
+- On a phone the experience tab draws no career line: the current role's dates are in the accent's text colour. A role's company, title and dates are one block, then its points, the description's line and the technologies it worked with, in small muted text, each half a row apart, the role with half a row of air above and below; the technologies put forward at the top run on joined by dots, wrapping between two names.
 
 - On a phone a post's text starts at the head's edge and shows no paragraph's number; an address still reaches its paragraph. A row of code breaks after a path's slashes and never after a comment's bare mark; on a phone the spaces that set a line's trailing comment in a column close up to one, so the comment's words follow the code on its row.
 

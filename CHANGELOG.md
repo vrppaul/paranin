@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The daily total of readers counts people: crawlers, assistants, previews, monitors, libraries and automation are left out of it, and the total of readers per kind of agent still lists every kind.
+
 - The record of readers knows the platform's outside probe, `platform-outside-probe`, as a monitor named Platform probe, so its 4320 views a day are not one unknown reader.
 
 - The record of readers says why the web moved a request, to https or from a known address, and the page of the site's own the move concerns, never a path the site does not serve; the Site's health dashboard counts the moves by both in a Moves panel, and its Answers by status links to the Security dashboard's Paths, where the 404s' paths are.

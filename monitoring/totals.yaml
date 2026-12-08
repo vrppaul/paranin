@@ -23,11 +23,12 @@ totals:
     query: >-
       event:in(page.view, request) agent_kind:in(crawler.search, crawler.ai, assistant.ai, preview)
       | stats by (agent_kind) count_uniq(id) as total
-  # Readers of pages in the day, whatever they read with; a reader who asked not to be counted has no code and is no
-  # reader here.
+  # Readers of pages in the day, people apart from the programs known by name: crawlers, assistants, previews, monitors,
+  # libraries and automation; a reader who asked not to be counted has no code and is no reader here.
   - name: readers
     query: >-
       event:page.view detail.prefetch:false visitor:*
+      -agent_kind:in(crawler.search, crawler.ai, assistant.ai, preview, monitor, library, automation)
       | stats count_uniq(visitor) as total
   # The same readers by the kind of agent they read with; a reader who read with two kinds is in both.
   - name: readers_by_agent

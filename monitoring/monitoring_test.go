@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io/fs"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -94,22 +95,32 @@ func TestEveryLogMessageTheDashboardsSelectByIsWrittenByTheCode(test *testing.T)
 	}
 }
 
+// The prefix a query names a key of an event's detail by
+const detailPrefix = "detail."
+
 func TestEveryKeyTheQueriesNameIsOneALineWrites(test *testing.T) {
 	var written bytes.Buffer
 	event := events.Event{
-		Face: events.FaceWeb, Format: events.FormatHTML, Page: "/", PageKind: "post", OwnAddress: true, Language: "",
+		Face: events.FaceWeb, Format: events.FormatNone, Page: "/", PageKind: "post", OwnAddress: true, Language: "",
 		Visitor:  events.Visitor{ID: "a1b2", Agent: events.Agent{Kind: events.AgentBrowser}},
-		Referrer: events.Referrer{}, Campaign: events.Campaign{}, Session: "", Detail: events.PageView{Prefetch: false},
+		Referrer: events.Referrer{}, Campaign: events.Campaign{}, Session: "",
+		Detail: events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Move: events.MoveHTTPS, Prefetch: false, Took: 0},
 	}
 	if err := events.NewLines(&written).Write([]events.Event{event}); err != nil {
 		test.Fatalf("write an event: %v", err)
 	}
-	var line map[string]json.RawMessage
+	var line, detail map[string]json.RawMessage
 	if err := json.Unmarshal(written.Bytes(), &line); err != nil {
 		test.Fatalf("read the line %q: %v", written.String(), err)
 	}
+	if err := json.Unmarshal(line["detail"], &detail); err != nil {
+		test.Fatalf("read the detail of the line %q: %v", written.String(), err)
+	}
+	for key, value := range detail {
+		line[detailPrefix+key] = value
+	}
 	quoted := quotedFiles(test)
-	for _, key := range []string{"page_kind", "own_address", "step", "agent_kind"} {
+	for _, key := range []string{"page_kind", "own_address", "step", "agent_kind", "detail.answer", "detail.move"} {
 		if _, present := line[key]; !present {
 			test.Errorf("the queries name the key %q, which a line does not write", key)
 		}
@@ -132,6 +143,9 @@ func TestEveryValueTheQueriesGiveAKeyIsOneTheCodeWrites(test *testing.T) {
 		{key: "agent_kind", known: agentKinds()},
 		{key: "detail.step", known: []string{
 			string(events.StepOpened), string(events.StepAsked), string(events.StepSending), string(events.StepClosed),
+		}},
+		{key: "detail.answer", known: []string{
+			string(events.AnswerHead), string(events.AnswerFile), string(events.AnswerMoved), string(events.AnswerMissing),
 		}},
 	}
 	quoted := quotedFiles(test)

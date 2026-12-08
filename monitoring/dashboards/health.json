@@ -898,7 +898,7 @@
       "id": 16,
       "gridPos": {
         "h": 9,
-        "w": 16,
+        "w": 24,
         "x": 0,
         "y": 28
       }
@@ -906,7 +906,7 @@
     {
       "type": "bargauge",
       "title": "Answers by status",
-      "description": "Answers of the web other than pages, by their HTTP status: files, moves, and the page of no page. Every reader.",
+      "description": "Answers of the web other than pages, by their HTTP status: files, moves, and the page of no page. Every reader. The paths of the 404s are in the Security dashboard's [Paths](/d/platform-security?viewPanel=panel-23&${__url_time_range}) panel.",
       "datasource": {
         "type": "victoriametrics-logs-datasource",
         "uid": "victoria-logs"
@@ -959,10 +959,73 @@
       },
       "id": 17,
       "gridPos": {
-        "h": 9,
+        "h": 10,
         "w": 8,
-        "x": 16,
-        "y": 28
+        "x": 0,
+        "y": 37
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Moves",
+      "description": "The web's moves to another address, by their kind and the page of the site's own each concerns. https: a browser that came by plain http, sent to https at the same path, by the page served there, or no page of the site where the path is none of its own. address: a known address, a post's number or a path a slash ends, sent on to its page. Moves recorded before the record said their kind are counted apart. Every reader.",
+      "datasource": {
+        "type": "victoriametrics-logs-datasource",
+        "uid": "victoria-logs"
+      },
+      "targets": [
+        {
+          "refId": "moves",
+          "datasource": {
+            "type": "victoriametrics-logs-datasource",
+            "uid": "victoria-logs"
+          },
+          "editorMode": "code",
+          "expr": "app:$app event:request detail.answer:moved | format if (-detail.move:*) \"before the record said\" as moved | format if (detail.move:* page:*) \"<detail.move> → <page>\" as moved | format if (detail.move:* -page:*) \"<detail.move>, no page of the site\" as moved | stats by (moved) count_uniq(id) as moves | sort by (moves desc) | limit 20",
+          "queryType": "stats",
+          "legendFormat": "{{moved}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.moved}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 23,
+      "gridPos": {
+        "h": 10,
+        "w": 16,
+        "x": 8,
+        "y": 37
       }
     },
     {
@@ -975,7 +1038,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 37
+        "y": 47
       }
     },
     {
@@ -1032,7 +1095,7 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 38
+        "y": 48
       }
     },
     {
@@ -1088,7 +1151,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 38
+        "y": 48
       }
     },
     {
@@ -1149,7 +1212,7 @@
         "h": 4,
         "w": 12,
         "x": 0,
-        "y": 47
+        "y": 57
       }
     },
     {
@@ -1215,7 +1278,7 @@
         "h": 4,
         "w": 12,
         "x": 12,
-        "y": 47
+        "y": 57
       }
     }
   ],

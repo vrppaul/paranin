@@ -68,8 +68,8 @@ const (
 	countedNever counted = iota
 	// countedFile is a file the site serves at its own path: a feed, a card, the CV, robots.txt or the sitemap
 	countedFile
-	// countedMoved is a move to another address, countedMissing the 404 page: neither keeps the path asked for,
-	// the asker's own text
+	// countedMoved is a move to another address, kept by the page of the site's own it concerns; countedMissing the
+	// 404 page, which keeps no path, since the path asked for is the asker's own text
 	countedMoved
 	countedMissing
 	// countedPage is a page read
@@ -77,12 +77,13 @@ const (
 )
 
 // counting is what an answer counts as: for a page, the page as recorded, its language and the format sent; for a file
-// that is a page of the content, as the CV is, the page's kind.
+// that is a page of the content, as the CV is, the page's kind; for a move, its kind and the page it concerns.
 type counting struct {
 	kind     counted
 	page     recordedPage
 	language string
 	format   events.Format
+	move     events.Move
 }
 
 // recordedPage is the page of the content an event is on, as the record says it: the address it is known by, its
@@ -98,21 +99,40 @@ func pageRecorded(page document.Page, path string) recordedPage {
 	return recordedPage{path: path, kind: events.PageKind(page.Kind), ownAddress: page.OwnAddress()}
 }
 
-// countedAs is the counting of an answer that is no page.
+// pageServedAt is what the site serves at a path, as the record says it: a page of the content by the address it is
+// known by, its kind and whether that address is its own; a file by its path alone; and nothing where the site serves
+// nothing, since such a path is the asker's own text.
+func (server *Server) pageServedAt(drawn *drawing, path string) recordedPage {
+	if page, isPage := drawn.pages[path]; isPage {
+		return pageRecorded(page, path)
+	}
+	if server.serves(drawn, path) {
+		return recordedPage{path: path, kind: "", ownAddress: false}
+	}
+	return recordedPage{path: "", kind: "", ownAddress: false}
+}
+
+// countedAs is the counting of an answer that is no page and no move.
 func countedAs(kind counted) counting {
-	return counting{kind: kind, page: recordedPage{path: "", kind: "", ownAddress: false}, language: "", format: events.FormatNone}
+	return counting{kind: kind, page: recordedPage{path: "", kind: "", ownAddress: false}, language: "", format: events.FormatNone, move: events.MoveNone}
+}
+
+// movedTo is the counting of a move of a kind, by the page of the site's own it concerns.
+func movedTo(move events.Move, page recordedPage) counting {
+	return counting{kind: countedMoved, page: page, language: "", format: events.FormatNone, move: move}
 }
 
 // fileOf is the counting of a file the site serves that is a page of the content of a kind, the CV or the index, at
 // the path asked for.
 func fileOf(kind document.PageKind) counting {
-	return counting{kind: countedFile, page: pageRecorded(document.PageOf(kind), ""), language: "", format: events.FormatNone}
+	return counting{kind: countedFile, page: pageRecorded(document.PageOf(kind), ""), language: "", format: events.FormatNone, move: events.MoveNone}
 }
 
 // readAs is an answer counted as a page read in a format, by the address the page is known by, and in a language.
 func (sent answer) readAs(page document.Page, language string, format events.Format) answer {
 	sent.counted = counting{
 		kind: countedPage, page: pageRecorded(page, routes.Path(page, routes.FormatChosen)), language: language, format: format,
+		move: events.MoveNone,
 	}
 	return sent
 }
@@ -147,8 +167,8 @@ func (writer *statusWriter) Unwrap() http.ResponseWriter {
 }
 
 // recordAnswer records what a request was answered with, where it counts, and how long the answer took: a page read; a
-// page asked for its head alone, or a file the site serves, by its address and status; a move or the 404 page by
-// its status alone.
+// page asked for its head alone, or a file the site serves, by its address and status; a move by its status, its kind
+// and the page it concerns; the 404 page by its status alone.
 func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status int, took events.AnswerTime, answered counting) {
 	prefetch := strings.Contains(request.Header.Get(purposeHeader), prefetchedWord)
 	switch answered.kind {
@@ -156,11 +176,11 @@ func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status
 	case countedFile:
 		served := answered.page
 		served.path = request.URL.Path
-		server.record(request, drawn, eventOf(events.FormatNone, served, "", events.Request{Status: status, Answer: events.AnswerFile, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, served, "", events.Request{Status: status, Answer: events.AnswerFile, Move: events.MoveNone, Prefetch: prefetch, Took: took}))
 	case countedMoved:
-		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMoved, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMoved, Move: answered.move, Prefetch: prefetch, Took: took}))
 	case countedMissing:
-		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMissing, Prefetch: prefetch, Took: took}))
+		server.record(request, drawn, eventOf(events.FormatNone, answered.page, "", events.Request{Status: status, Answer: events.AnswerMissing, Move: events.MoveNone, Prefetch: prefetch, Took: took}))
 	case countedPage:
 		server.record(request, drawn, eventOf(answered.format, answered.page, answered.language, pageDetailOf(request, status, prefetch, took)))
 	}
@@ -169,7 +189,7 @@ func (server *Server) recordAnswer(request *http.Request, drawn *drawing, status
 // pageDetailOf is what a request answered with a page did: read it, or, asking for its head alone, read nothing of it.
 func pageDetailOf(request *http.Request, status int, prefetch bool, took events.AnswerTime) events.Detail {
 	if request.Method == http.MethodHead {
-		return events.Request{Status: status, Answer: events.AnswerHead, Prefetch: prefetch, Took: took}
+		return events.Request{Status: status, Answer: events.AnswerHead, Move: events.MoveNone, Prefetch: prefetch, Took: took}
 	}
 	return events.PageView{Prefetch: prefetch, Took: took}
 }

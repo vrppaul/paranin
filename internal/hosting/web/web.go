@@ -271,9 +271,11 @@ func (drawn *drawing) notFoundAt(path string) byFormat[missingFormat] {
 // move is where a path sends its reader on to, and for how long: a post's number for good, as its slug is the post's
 // address, which a cache asks again for, since a folder may be renamed; its current version's day for a while, since
 // that day names an older version once the post is updated; a path with a slash at its end for good to the path
-// without it, or as that path moves (Server.movedFrom).
+// without it, or as that path moves (Server.movedFrom). Its page is the page of the site's own it sends to, as the
+// record says it, which no query the reader asked with reaches.
 type move struct {
 	location string
+	page     recordedPage
 	status   int
 }
 
@@ -480,12 +482,12 @@ func (server *Server) answerPage(writer http.ResponseWriter, request *http.Reque
 		writer.Header().Set(varyHeader, chosenBy)
 		secure := secureAddressOpening + drawn.site.Host() + request.URL.RequestURI()
 		http.Redirect(writer, request, secure, http.StatusMovedPermanently) //nolint:gosec // the site's own host, which no request names
-		return countedAs(countedMoved)
+		return movedTo(events.MoveHTTPS, server.pageServedAt(drawn, path))
 	}
 	if moved, isMoved := server.movedFrom(drawn, request.URL); isMoved {
 		writer.Header().Set(cacheControl, askEveryTime)
 		http.Redirect(writer, request, moved.location, moved.status)
-		return countedAs(countedMoved)
+		return movedTo(events.MoveAddress, moved.page)
 	}
 	status, sent := drawn.served.answerTo(writer.Header(), request, drawn.filtered.Requested(path, request.URL.Query()), drawn.notFoundAt(path))
 	send(writer, request, status, sent)
@@ -511,7 +513,10 @@ func (server *Server) movedFrom(drawn *drawing, address *url.URL) (move, bool) {
 			return moved, true
 		}
 		if server.serves(drawn, withoutSlash) {
-			return move{location: (&url.URL{Path: withoutSlash, RawQuery: address.RawQuery}).String(), status: http.StatusMovedPermanently}, true
+			return move{
+				location: (&url.URL{Path: withoutSlash, RawQuery: address.RawQuery}).String(), page: server.pageServedAt(drawn, withoutSlash),
+				status: http.StatusMovedPermanently,
+			}, true
 		}
 	}
 	var stays move
@@ -841,8 +846,9 @@ type blogDrawing struct {
 func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, writer textWriter) {
 	served := drawn.served
 	if translation := blog.Frame.Words.Translation(); translation != document.Untranslated {
-		list := routes.Path(document.PageOf(document.PageBlog).InLanguage(translation), routes.FormatChosen)
-		drawn.moved[routes.LanguageFolder(translation)] = move{location: list, status: http.StatusMovedPermanently}
+		listPage := document.PageOf(document.PageBlog).InLanguage(translation)
+		list := routes.Path(listPage, routes.FormatChosen)
+		drawn.moved[routes.LanguageFolder(translation)] = move{location: list, page: pageRecorded(listPage, list), status: http.StatusMovedPermanently}
 	}
 	served.servePictures(blog.Pictures)
 	for _, post := range blog.Posts {
@@ -868,11 +874,13 @@ func (drawn blogDrawing) draw(blog compose.Blog, pageWriter html.PageWriter, wri
 // name its versions list it by, on to the same face at the post's own address, for a while.
 func postMoves(moved map[string]move, post document.Document, kind document.HeadPost) {
 	page := post.Head.Page
-	moved[routes.NumberPath(page.Translation, kind.Number)] = move{location: routes.Path(page, routes.FormatChosen), status: http.StatusMovedPermanently}
+	address := routes.Path(page, routes.FormatChosen)
+	recorded := pageRecorded(page, address)
+	moved[routes.NumberPath(page.Translation, kind.Number)] = move{location: address, page: recorded, status: http.StatusMovedPermanently}
 	for _, version := range document.VersionsOf(kind.Version) {
 		if version.Current {
 			for _, format := range routes.Formats() {
-				moved[routes.Path(page.OlderVersion(version.Name), format)] = move{location: routes.Path(page, format), status: sentOnForAWhile}
+				moved[routes.Path(page.OlderVersion(version.Name), format)] = move{location: routes.Path(page, format), page: recorded, status: sentOnForAWhile}
 			}
 		}
 	}

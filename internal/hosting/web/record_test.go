@@ -121,8 +121,8 @@ const (
 )
 
 // What a reader reads is recorded where it counts: a page read by the address it is known by and its kind, in the
-// format sent; the CV and the index by their path and kind; a feed or a card by its path and status; a move or an
-// address of no page by its status alone; a file a page loads, never.
+// format sent; the CV and the index by their path and kind; a feed or a card by its path and status; an address of no
+// page by its status alone; a file a page loads, never.
 func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 	notPrefetched := events.PageView{Prefetch: false}
 	servedFile := events.Request{Status: http.StatusOK, Answer: events.AnswerFile, Prefetch: false}
@@ -143,7 +143,6 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 		{name: "the blog's feed", path: "/blog.atom", headers: nil, want: []recorded{{page: "/blog.atom", pageKind: noPageKind, format: events.FormatNone, detail: servedFile}}},
 		{name: "a card", path: cardPath, headers: nil, want: []recorded{{page: cardPath, pageKind: noPageKind, format: events.FormatNone, detail: servedFile}}},
 		{name: "an address of no page", path: "/wp-login.php", headers: nil, want: []recorded{{page: "", pageKind: noPageKind, format: events.FormatNone, detail: events.Request{Status: http.StatusNotFound, Answer: events.AnswerMissing, Prefetch: false}}}},
-		{name: "a path a slash ends", path: "/blog/", headers: nil, want: []recorded{{page: "", pageKind: noPageKind, format: events.FormatNone, detail: events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false}}}},
 		{name: "the page's stylesheet", path: stylesheetPath, headers: nil, want: []recorded{}},
 		{name: "a post's picture", path: picturePath, headers: nil, want: []recorded{}},
 		{name: "a page fetched ahead", path: "/", headers: map[string]string{acceptHeader: browserAcceptOf, purposeHeader: "prefetch;prerender"}, want: []recorded{{page: "/", pageKind: resumeKind, format: events.FormatHTML, detail: events.PageView{Prefetch: true}}}},
@@ -158,6 +157,51 @@ func TestWhatAReaderReadsIsRecorded(test *testing.T) {
 					test.Errorf("GET %s recorded %+v; want %+v", testCase.path, got, testCase.want)
 				}
 			})
+		})
+	}
+}
+
+// A move is recorded by its kind and the page of the site's own it concerns: a browser by plain http sent to https,
+// by the page served at the path it asked for, where the site serves one; a known address sent on, by the page it
+// sends to, never the query asked with. A path the site does not serve is the asker's own text, and recorded by no
+// page.
+func TestAMoveIsRecordedByItsKindAndItsPage(test *testing.T) {
+	kept := newKeptEvents()
+	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: &fakeInbox{refusal: nil, taken: nil}, TrustProxy: true, Logger: slog.New(slog.DiscardHandler),
+		Recorder: kept, Visitors: testVisitors(test),
+	})
+	toHTTPS := events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Move: events.MoveHTTPS, Prefetch: false}
+	sentOnForGood := events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Move: events.MoveAddress, Prefetch: false}
+	sentOnForAWhile := events.Request{Status: http.StatusFound, Answer: events.AnswerMoved, Move: events.MoveAddress, Prefetch: false}
+	cases := []struct {
+		name   string
+		scheme string
+		path   string
+		want   recorded
+	}{
+		{name: "a page by plain http", scheme: plainScheme, path: "/blog?series=all", want: recorded{page: "/blog", pageKind: blogKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a file by plain http", scheme: plainScheme, path: "/blog.atom", want: recorded{page: "/blog.atom", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a path not served by plain http", scheme: plainScheme, path: probedPath, want: recorded{page: "", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a known address by plain http", scheme: plainScheme, path: "/blog/1", want: recorded{page: "", pageKind: noPageKind, format: events.FormatNone, detail: toHTTPS}},
+		{name: "a post's number", scheme: secureScheme, path: "/blog/1", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: sentOnForGood}},
+		{name: "a post's current day in markdown", scheme: secureScheme, path: "/blog/reading-slowly/2026-11-12.md", want: recorded{page: "/blog/reading-slowly", pageKind: postKind, format: events.FormatNone, detail: sentOnForAWhile}},
+		{name: "a translation's folder", scheme: secureScheme, path: "/ru", want: recorded{page: "/ru/blog", pageKind: blogKind, format: events.FormatNone, detail: sentOnForGood}},
+		{name: "a path a slash ends", scheme: secureScheme, path: "/blog/?series=all", want: recorded{page: "/blog", pageKind: blogKind, format: events.FormatNone, detail: sentOnForGood}},
+		{name: "a file's path a slash ends", scheme: secureScheme, path: "/blog.atom/", want: recorded{page: "/blog.atom", pageKind: noPageKind, format: events.FormatNone, detail: sentOnForGood}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			before := len(kept.all())
+			// in a bubble, whose clock stands while the answer is written, so the answer takes no time
+			synctest.Test(test, func(test *testing.T) {
+				read(server, readerRequest{
+					path: testCase.path, headers: map[string]string{acceptHeader: browserAcceptOf, forwardedProtoHeader: testCase.scheme}, remote: readerRemote,
+				})
+			})
+			if got := recordedOf(kept.all()[before:]); !slices.Equal(got, []recorded{testCase.want}) {
+				test.Errorf("GET %s by %s recorded %+v; want %+v", testCase.path, testCase.scheme, got, testCase.want)
+			}
 		})
 	}
 }
@@ -228,7 +272,7 @@ func TestAnAnswerIsRecordedWithTheTimeTaken(test *testing.T) {
 		{
 			name: "a move", method: http.MethodGet, path: "/blog/", headers: nil,
 			detailOf: func(took events.AnswerTime) events.Detail {
-				return events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Prefetch: false, Took: took}
+				return events.Request{Status: http.StatusMovedPermanently, Answer: events.AnswerMoved, Move: events.MoveAddress, Prefetch: false, Took: took}
 			},
 		},
 		{

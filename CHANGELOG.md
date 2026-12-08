@@ -4,6 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The record of readers says why the web moved a request, to https or from a known address, and the page of the site's own the move concerns, never a path the site does not serve; the Site's health dashboard counts the moves by both in a Moves panel, and its Answers by status links to the Security dashboard's Paths, where the 404s' paths are.
 - The Site's health dashboard has a Containers row: each service's memory against its bound and the bound itself, its processor time, and its restarts over the range, from the platform's container metrics.
 - The files the host fetches for the record of readers are named in the repository, `deploy/fetches.yaml`: DB-IP Lite's databases, the crawlers' published addresses and, new, the exits of Apple's iCloud Private Relay, each with its URL, its format and its largest size, for the platform to fetch daily.
 - The site defines its daily totals, `monitoring/totals.yaml`: pages read per page, country and kind of agent, what crawlers were answered, readers and visits per day and verdict, none holding a reader's code, for the platform's nightly job to keep 13 months.

@@ -29,11 +29,13 @@ type PageView struct {
 
 // Request is any other answer of the web, by its status and what it answered with, and how long it took: a page asked
 // for its head alone, a file the site serves, a feed, a card, the CV, robots.txt or the sitemap, by its path in the
-// envelope; a move to another address, or a 404, by no path, since a path the site does not serve is
-// the asker's own text.
+// envelope; a move by its kind and the page of the site's own it concerns, where there is one; a 404 by no path,
+// since a path the site does not serve is the asker's own text. A line leaves the move out of any other answer, so a
+// move that says none was written before the record said it.
 type Request struct {
 	Status   int        `json:"status"`
 	Answer   Answer     `json:"answer"`
+	Move     Move       `json:"move,omitempty"`
 	Prefetch bool       `json:"prefetch"`
 	Took     AnswerTime `json:"took_us"`
 }
@@ -57,6 +59,16 @@ const (
 	AnswerFile    Answer = "file"
 	AnswerMoved   Answer = "moved"
 	AnswerMissing Answer = "missing"
+)
+
+// Move is why the web sent a request on to another address: a browser that came by plain http, sent to https at the
+// same path, or a known address, sent to the page it names now; none for an answer that is no move.
+type Move string
+
+const (
+	MoveNone    Move = ""
+	MoveHTTPS   Move = "https"
+	MoveAddress Move = "address"
 )
 
 // LetterSent is a letter the inbox took, written on the web's contact page or in the TUI's form.

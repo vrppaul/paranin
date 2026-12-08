@@ -1,6 +1,7 @@
 # A local run of deploy/compose.yaml, for development and its checks, never a deploy: the image built from the working
 # tree under a name of its own, so main's is never taken, runc where gVisor is not installed, the TUI on a port of the
-# developer's own, and the letters and the token in folders the run names. Run as
+# developer's own, the letters and the token in folders the run names, and the keep going out straight, as no egress
+# proxy runs on a developer's machine and Docker's own resolver answers under runc. Run as
 #   docker compose -f deploy/compose.yaml -f deploy/compose.local.yaml --env-file <file> up --build
 # with the variables below set in the file, beside KEEP_TELEGRAM_CHAT.
 #   PARANIN_LOCAL_SSH_PORT       the port the TUI is published at
@@ -15,6 +16,9 @@ services:
   keep:
     image: paranin:local
     runtime: runc
+    environment:
+      HTTPS_PROXY: ""
+    dns: !reset []
 
 volumes:
   letters:
@@ -24,8 +28,3 @@ volumes:
 secrets:
   telegram_token:
     file: ${PARANIN_LOCAL_TOKEN_FILE:?}
-
-configs:
-  # the host's resolvers, as the repository writes them
-  keep-resolvers:
-    file: ./keep-resolv.conf

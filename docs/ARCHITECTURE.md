@@ -1537,9 +1537,12 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   its own with IPv6, so a reader's IPv6 connection keeps its address where
   Docker's proxy would hand it on as the gateway's, and its default route
   goes by that network, whose bridge the host lets start no connection.
-  The keep is not on it: it goes out by the network Coolify adds, and
-  finds names by two public resolvers its container is given, as under
-  gVisor Docker's own resolver answers nothing. They log to standard
+  The keep is not on it: it has a network of its own, IPv4 alone, which
+  carries its default route and whose one way out is the host's egress
+  proxy, at `host-gateway`'s address, which lets out Telegram's API and
+  IndexNow's alone (`HTTPS_PROXY`); the proxy resolves those names, and
+  the keep looks none up, as its resolver forwards to its own loopback,
+  where nothing answers. They log to standard
   error, JSON lines off a terminal and text on one, and the site writes
   the record of readers to standard output; Docker's journald driver
   hands both to the host's journal, each line tagged by its service,
@@ -1678,7 +1681,9 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
 - **The host**, as the owner's homelab builds it from cloud-init:
   Hetzner's firewall opens 22, 80 and 443 and the admin's `sshd` on 2222
   alone; the host lets no connection start from the site's network, whose
-  bridge `deploy/compose.yaml` names, nor from any container to the host
+  bridge `deploy/compose.yaml` names, nor from the keep's but to its
+  egress proxy, which tunnels to the names the platform's list of apps
+  gives the keep and no other, nor from any container to the host
   itself, and bounds the new connections one address opens to the TUI a
   minute (SEC-6); gVisor's `runsc` with `--host-uds`; Docker's `userland-proxy`
   off, so a connection to the published port keeps its source however it

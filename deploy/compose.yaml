@@ -137,6 +137,9 @@ services:
       PARANIN_TELEGRAM_CHAT: ${KEEP_TELEGRAM_CHAT:?}
       PARANIN_INDEXNOW_KEY: ${PARANIN_INDEXNOW_KEY:-}
       PARANIN_SITE_ADDRESS: https://paran.in
+      # Telegram and IndexNow through the host's egress proxy, the keep's network's one way out, which resolves their
+      # names and tunnels to them alone (infra's docs/contract.md, "Networks"); Go's client reads it
+      HTTPS_PROXY: http://egress-proxy:3128
       # measured with a full journal of 64 MB, its letters of the widest characters all waiting, and with one of the
       # longest letters all delivered, which a start's prune writes anew: the heap stays near 12 MB, as the index holds
       # no letter's words and the journal is read and written a line at a time (internal/inbox/file.go)
@@ -147,16 +150,24 @@ services:
       test: ["CMD", "/usr/local/bin/paranin", "health", "keep"]
       # a full journal is read and compacted before the socket listens
       start_period: 120s
-    # no ports: the keep takes no connection but the site's, on its socket; and no network named here, so it goes out
-    # by the one Coolify adds, or a local run's default
+    # no ports: the keep takes no connection but the site's, on its socket
+    # its own network, given the higher gateway priority, so its default route goes by the bridge whose one way out is
+    # the egress proxy (networks, below) and never by the network Coolify adds for Traefik
+    networks:
+      keep:
+        gw_priority: 1
+    # the egress proxy, on the host's address Docker's default bridge has, by a name the keep finds in /etc/hosts
+    extra_hosts:
+      - "egress-proxy:host-gateway"
+    # no name looked up by DNS: Docker's own resolver would ask the host's resolvers from the host's namespace, past
+    # the firewall, for any name the keep gives it; pointed at the keep's own loopback, where nothing listens, it
+    # answers none but the containers' names. Under gVisor it answers nothing at all; this holds under runc too
+    dns: ["127.0.0.1"]
     volumes:
       - letters:/var/lib/paranin/letters
       - keep-socket:/run/paranin/keep
     secrets:
       - telegram_token
-    configs:
-      - source: keep-resolvers
-        target: /etc/resolv.conf
     logging:
       driver: journald
       options:
@@ -184,6 +195,13 @@ networks:
     ipam:
       config:
         - subnet: fd52:7061:7261:6e69::/64
+  # The keep's network, which the site is not on. Its bridge's name is fixed, as the host's firewall names it: it lets
+  # no connection start from it but to the egress proxy's port, which lets out only the names the platform's list of
+  # apps gives it, Telegram's API and IndexNow's (SEC-17; docs/ARCHITECTURE.md, Deployment). IPv4 alone: the proxy
+  # listens on IPv4, and Coolify's network has no IPv6 to route by.
+  keep:
+    driver_opts:
+      com.docker.network.bridge.name: paranin-keep
 
 volumes:
   # the host key, made once on the host and never again (SEC-10); the site reads it, and a key missing refuses its start
@@ -204,12 +222,3 @@ secrets:
   # the bot's token, on the host, readable by the keep's user alone
   telegram_token:
     file: /srv/paranin/secrets/telegram_token
-
-configs:
-  # the resolvers the keep finds Telegram and IndexNow by: under gVisor, Docker's own resolver, 127.0.0.11, answers
-  # nothing, as Docker forwards it by a NAT rule of the container's network that gVisor's network stack never sees.
-  # The site, with no resolver it can reach, looks no name up at all. Two public resolvers of two companies, so one
-  # down leaves the other. A file of the host's, as the token's is: Docker writes no config of `content` into a
-  # read-only container, and Coolify runs compose where a file of the repository is no path of the host's.
-  keep-resolvers:
-    file: /srv/paranin/resolv.conf

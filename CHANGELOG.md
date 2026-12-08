@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- The keep reaches Telegram's API and IndexNow and nothing else: it has a network of its own, whose one way out is the host's egress proxy, which lets out those two names alone, and it looks no name up itself.
+
 - The daily total of readers counts people: crawlers, assistants, previews, monitors, libraries and automation are left out of it, and the total of readers per kind of agent still lists every kind.
 
 - The record of readers knows the platform's outside probe, `platform-outside-probe`, as a monitor named Platform probe, so its 4320 views a day are not one unknown reader.

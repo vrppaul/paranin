@@ -537,15 +537,14 @@ templ (writer PageWriter) widget(shown document.Widget) {
 }
 
 // drawnFigure is a post's drawing, a diagram's or a chart's (DESIGN.md, Article), named by its anchor for a link to
-// reach it: an SVG of the size its layout for the column gives, holding what it draws, which a screen reader hears as
-// one picture by its alt text, scrolling inside its ground where it is wider than its column even wrapped; its caption
-// under it, where it has one.
-templ drawnFigure(live document.Anchor, alt, caption, width, height string) {
+// reach it: its ground, which a screen reader hears as one picture by its alt text, holding the drawing laid out for
+// each screen; its caption under it, where it has one.
+templ drawnFigure(live document.Anchor, alt, caption string, drawings []fittedDrawing) {
 	<figure id={ live.Name } class="diagram">
-		<div class="diagram-scroll">
-			<svg class="diagram-drawing" role="img" aria-label={ alt } width={ width } height={ height }>
-				{ children... }
-			</svg>
+		<div class="diagram-scroll" role="img" aria-label={ alt }>
+			for _, drawing := range drawings {
+				@fittedSVG(drawing)
+			}
 		</div>
 		if caption != "" {
 			<figcaption>{ caption }</figcaption>
@@ -553,31 +552,36 @@ templ drawnFigure(live document.Anchor, alt, caption, width, height string) {
 	</figure>
 }
 
-// diagram is a post's diagram (DESIGN.md, Article), its strokes on the cell grid its layout gives.
-templ diagram(shown document.Diagram, drawing diagramDrawing) {
-	@drawnFigure(shown.Live, shown.Alt, shown.Caption, drawing.width, drawing.height) {
-		@diagramStrokes(drawing)
-	}
+// fittedSVG is a drawing on the screens it stands on, hidden from a screen reader, which hears its figure's words: an
+// SVG as wide as it is, which shrinks to its room down to its least width, past which its ground scrolls. An empty SVG
+// beside it holds that least width, since no stylesheet reads a drawing's own width; its words are set at as many units
+// as its viewBox counts to their em.
+templ fittedSVG(drawing fittedDrawing) {
+	<div class={ "diagram-fit", templ.KV(drawing.screens, drawing.screens != everyScreenClass) } aria-hidden="true">
+		<svg class="diagram-least" width={ drawing.size.leastWidth } height="0"></svg>
+		<svg class="diagram-drawing" width={ drawing.size.width } height={ drawing.size.height } viewBox={ drawing.size.viewBox }>
+			<g font-size={ strconv.Itoa(drawingUnitsPerFontSize) }>
+				@drawing.strokes
+			</g>
+		</svg>
+	</div>
 }
 
-// chart is a post's chart (DESIGN.md, Article) on the cell grid its layout gives, drawn as a diagram is: its strokes
-// first, so a box's edge stands over where a stroke leaves it and a head reaches it, then the boxes and their names,
-// then the labels.
-templ chart(shown document.Chart, drawing chartDrawing) {
-	@drawnFigure(shown.Live, shown.Alt, shown.Caption, drawing.width, drawing.height) {
-		for _, edge := range drawing.edges {
-			for _, stroke := range edge.shaft {
-				@diagramLine(diagramArrowClass, stroke)
-			}
-			@diagramLine(diagramHeadClass, edge.head.upper)
-			@diagramLine(diagramHeadClass, edge.head.lower)
+// chartStrokes is what a chart's SVG holds (DESIGN.md, Article), drawn as a diagram is: its strokes first, so a box's
+// edge stands over where a stroke leaves it and a head reaches it, then the boxes and their names, then the labels.
+templ chartStrokes(drawing chartDrawing) {
+	for _, edge := range drawing.edges {
+		for _, stroke := range edge.shaft {
+			@diagramLine(diagramArrowClass, stroke)
 		}
-		for _, box := range drawing.boxes {
-			@drawingBox(box)
-		}
-		for _, edge := range drawing.edges {
-			@drawnWords(diagramLabelClass, edge.label)
-		}
+		@diagramLine(diagramHeadClass, edge.head.upper)
+		@diagramLine(diagramHeadClass, edge.head.lower)
+	}
+	for _, box := range drawing.boxes {
+		@drawingBox(box)
+	}
+	for _, edge := range drawing.edges {
+		@drawnWords(diagramLabelClass, edge.label)
 	}
 }
 

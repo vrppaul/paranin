@@ -96,7 +96,7 @@ func modeOf(arguments []string) (writing, understood bool) {
 	}
 }
 
-// readFolderTokens reads the folder's tokens, the faces' files they name checked and their advances read from them.
+// readFolderTokens reads the folder's tokens, the faces' files they name checked and their measures read from them.
 func readFolderTokens(folder fs.FS) (tokens, error) {
 	data, err := fs.ReadFile(folder, tokensPath)
 	if err != nil {
@@ -109,7 +109,7 @@ func readFolderTokens(folder fs.FS) (tokens, error) {
 	if err := checkFaceFiles(folder, read.page.faces); err != nil {
 		return tokens{}, err
 	}
-	return read, measureAdvances(folder, read.page.faces)
+	return read, measureFaces(folder, read.page.faces)
 }
 
 // generate returns every file the folder's tokens make.

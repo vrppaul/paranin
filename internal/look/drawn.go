@@ -3,15 +3,15 @@
 package look
 
 // The lengths a drawing set in the page's text lays out by, in ems of that text's size, so it grows with the text the
-// reader set: each face's advance, a cell of it, and each length drawn in a text style, in the order
+// reader set: each face's advance, a cell of it, and its baseline, then each length drawn in a text style, in the order
 // design/tokens.yaml lists them.
 const (
 	// FaceAdvance is a cell of JetBrains Mono, each letter's advance
 	FaceAdvance = 0.6
+	// FaceBaseline is how far below the middle of its line a letter of JetBrains Mono stands on its baseline, as a line box sets it
+	FaceBaseline = 0.36
 	// RowInSmall is the row in ems of the small text's size
 	RowInSmall = 1.5 / 0.875
-	// RowHalfInSmall is the row half in ems of the small text's size
-	RowHalfInSmall = 0.75 / 0.875
 	// ColumnInSmallCells is the column in whole cells of the first face at the small text's size, rounded down
 	ColumnInSmallCells = 81
 	// DiagramHeadSpreadInSmall is the diagram head spread in ems of the small text's size

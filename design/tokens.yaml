@@ -32,7 +32,8 @@
 # both lay side by side, a whole number: it becomes a constant of internal/look and a custom property of tokens.css.
 # A length in rem a drawing set in a text style lays out by, marked `drawn_in` that style, becomes a constant of
 # internal/look in ems of that style's size too, for a drawing the Go faces write, as a diagram's SVG; and the page's
-# face's advance, each letter's width, which the generator reads from the face's own files, in ems. A length in rem
+# face's advance, each letter's width, and its baseline under a line's middle, which the generator reads from the
+# face's own files, in ems. A length in rem
 # marked `cells_in` a style becomes a constant of the whole cells of the first face that fit across it at that style's
 # size, rounded down, and no ems constant unless it is marked `drawn_in` too.
 # A mix is a colour of the file moved a share toward another in each theme, worked out as a blend is, and where it
@@ -363,7 +364,8 @@ faces:
   - name: face
     about: the face the page is written in, monospace as a terminal's, then what stands in for it where it is missing
     families: [JetBrains Mono, ui-monospace, SFMono-Regular, menlo, monospace]
-    # its letters' advance, a cell of the grid a drawing lays out by, read from the TTFs of the cuts the page draws in
+    # its letters' advance, a cell of the grid a drawing lays out by, and its baseline, which a drawing sets its words
+    # on, read from the TTFs of the cuts the page draws in
     measured: [fonts/jetbrains-mono/JetBrainsMono-Regular.ttf, fonts/jetbrains-mono/JetBrainsMono-Bold.ttf]
     # JetBrains Mono 2.304, its webfonts as JetBrains released them, under the OFL beside them; the ExtraBold, which
     # draws the mail alone, served cut to the characters a mail address holds, by scripts/cut_extrabold.py. Beside them
@@ -543,9 +545,8 @@ lengths:
     about: two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen
     rem: 3
   - name: row_half
-    about: half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram
+    about: half a row, the gap inside a component
     rem: 0.75
-    drawn_in: small
   - name: row_3
     about: three rows, between the name's column and the brief's, and under the first screen
     rem: 4.5
@@ -741,6 +742,9 @@ screen_shares:
     percent: 33
 
 drawing_cells:
+  - name: diagram_phone_room
+    about: the room a diagram or a chart is laid out for on a phone, the text's column of a phone 390 pixels wide in cells of the small text, less the padding of the ground it stands on
+    cells: 32
   - name: diagram_box_padding
     about: the air either side of a participant's name inside its box in a diagram, and of a part's in a chart
     cells: 1

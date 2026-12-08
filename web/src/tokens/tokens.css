@@ -238,7 +238,7 @@
   --row: 1.5rem;
   /* two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen */
   --row-2: 3rem;
-  /* half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram */
+  /* half a row, the gap inside a component */
   --row-half: 0.75rem;
   /* three rows, between the name's column and the brief's, and under the first screen */
   --row-3: 4.5rem;

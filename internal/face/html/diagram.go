@@ -4,22 +4,25 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/a-h/templ"
+
 	"github.com/vrppaul/paranin/internal/compose"
+	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/look"
 )
 
-// How a diagram stands on its rows (DESIGN.md, Article), counted in rows from its top, as the owner's storyboard stands
-// it: the boxes on as many rows as their longest name has lines; the first label centred a row clear of them; each
-// label's lines one row under another, its arrow a row under the last of them, and the next message's first line a
-// row under its arrow, or, under the last arrow, a row of air. Where the diagram has a box, a row is added before the
-// storyboard's rows for its frame's top edge, its name on a ground of that row, and one after the participants' boxes
+// How a diagram stands on its rows (DESIGN.md, Article), counted in rows from its top: the boxes on as many rows as
+// their longest name has lines, then a row of air; each message's label a row for each line, its arrow along the foot
+// of the last, so a label reads with the arrow under it and never the one above; a message to itself loops a row tall
+// out of that foot and back; then a row of air before the next message, and under the last. Where the diagram has a
+// box, a row is added before the boxes for its frame's top edge, its name on a ground of that row, and one after them
 // for its bottom edge. They count rows, not sizes: a row's size is the tokens'
 const (
 	frameTopRow     = 0
 	nameGroundRows  = 1
 	rowCentre       = 0.5
 	rowsBeforeLabel = 1
-	rowsToArrow     = 1
+	selfLoopRows    = 1
 	rowsAfterArrow  = 1
 )
 
@@ -55,6 +58,15 @@ const (
 // with the text the reader set: to a thousandth, under a fiftieth of a pixel at the small text's size
 const precisionInEms = 1000
 
+// The units of a drawing's viewBox in an em of its small text: a CSS pixel of that text at the browser's default size,
+// 0.875 of 16 pixels, so the corners the stylesheet rounds in rem stand at their size there. The SVG is as many ems
+// wide as its drawing, so it maps the units onto the reader's text at any size, and onto its room where it shrinks
+const drawingUnitsPerFontSize = 14
+
+// How far a drawing shrinks to its room, a share of its size: its small text to 10.5 pixels at the browser's default,
+// about the least a phone's screen reads without zooming, past which its ground scrolls instead
+const drawingLeastShare = 0.75
+
 // The sides of the ground a drawing stands on, left and right, each padded by the stylesheet (article.css), a diagram's
 // and a comparison's panel's alike
 const groundSides = 2
@@ -62,6 +74,30 @@ const groundSides = 2
 // diagramRoom is the cells a diagram's drawing has on the page: the article's column in cells of the small text, less
 // the padding of both sides of the ground it stands on
 const diagramRoom = look.ColumnInSmallCells - groundSides*look.Cell2
+
+// The classes that show a drawing laid out for the column on the wide screens alone, and one laid out for a phone's on
+// phones alone, where the two differ; a drawing both share has neither, and stands on every screen
+const (
+	wideScreensClass  = "diagram-wide"
+	phoneScreensClass = "diagram-phone"
+	everyScreenClass  = ""
+)
+
+// drawnSize is how big a drawing stands on the page, in ems of the small text, so it grows with the text the reader
+// set: its width and height, the least width it shrinks to, and its viewBox, which maps its own units onto them.
+type drawnSize struct {
+	width      string
+	height     string
+	leastWidth string
+	viewBox    string
+}
+
+// fittedDrawing is a drawing as a figure shows it: its size, the class of the screens it stands on, and its strokes.
+type fittedDrawing struct {
+	size    drawnSize
+	screens string
+	strokes templ.Component
+}
 
 // variantRoomOf is the cells each of a comparison's variants has on the page, standing side by side: the room of a
 // drawing less the panel's column gap between each two, shared among them.
@@ -71,8 +107,7 @@ func variantRoomOf(variantCount int) int {
 
 // diagramDrawing is a diagram as the page draws it on the grid its layout gives: its size, and what it draws.
 type diagramDrawing struct {
-	width     string
-	height    string
+	size      drawnSize
 	frames    []drawnFrame
 	boxes     []drawnBox
 	lifelines []drawnLine
@@ -106,7 +141,7 @@ type drawnBox struct {
 	ours   bool
 }
 
-// drawnText is a line of words and where it starts: its left edge across and its middle down.
+// drawnText is a line of words and where it starts: its left edge across and its baseline down.
 type drawnText struct {
 	words  string
 	across string
@@ -137,6 +172,55 @@ type drawnMessage struct {
 	isRefused bool
 }
 
+// diagramFigureOf is the drawings of a diagram's figure: laid out for the column and for a phone's, each on its own
+// screens, or one on every screen where both lay it out alike.
+func diagramFigureOf(drawing document.Drawing) []fittedDrawing {
+	return figureOf(fittedDiagramOf(compose.LayOut(drawing, diagramRoom)), fittedDiagramOf(compose.LayOut(drawing, look.DiagramPhoneRoom)))
+}
+
+// chartFigureOf is the drawings of a chart's figure, laid out as a diagram's are.
+func chartFigureOf(chart document.Chart) []fittedDrawing {
+	return figureOf(fittedChartOf(compose.LayOutChart(chart, diagramRoom)), fittedChartOf(compose.LayOutChart(chart, look.DiagramPhoneRoom)))
+}
+
+// figureOf is the drawings a figure shows of the same drawing laid out for the column and for a phone's: the one the
+// column's is on the wide screens and the phone's on phones, or the column's alone on every screen where the two are
+// the same size, which they are only where the phone's room wraps nothing.
+func figureOf(column, phone fittedDrawing) []fittedDrawing {
+	if column.size == phone.size {
+		column.screens = everyScreenClass
+		return []fittedDrawing{column}
+	}
+	column.screens, phone.screens = wideScreensClass, phoneScreensClass
+	return []fittedDrawing{column, phone}
+}
+
+// fittedDiagramOf is a laid out diagram, a post's or a comparison's variant's, as a figure shows it, on every screen.
+func fittedDiagramOf(laid compose.LaidDrawing) fittedDrawing {
+	drawing := diagramDrawingOf(laid)
+	return fittedDrawing{size: drawing.size, screens: everyScreenClass, strokes: diagramStrokes(drawing)}
+}
+
+// fittedChartOf is a laid out chart as a figure shows it, on every screen.
+func fittedChartOf(laid compose.LaidChart) fittedDrawing {
+	drawing := chartDrawingOf(laid)
+	return fittedDrawing{size: drawing.size, screens: everyScreenClass, strokes: chartStrokes(drawing)}
+}
+
+// drawnSizeOf is the size of a drawing so many ems wide and tall: the least width a share of its width, and its viewBox
+// as many units to the em as its words are written in.
+func drawnSizeOf(width, height float64) drawnSize {
+	return drawnSize{
+		width: lengthInEms(width), height: lengthInEms(height), leastWidth: lengthInEms(width * drawingLeastShare),
+		viewBox: viewBoxOf(drawingUnitsOf(width), drawingUnitsOf(height)),
+	}
+}
+
+// drawingUnitsOf is a length in ems in a drawing's own units, as finely as a length in ems is written.
+func drawingUnitsOf(ems float64) float64 {
+	return math.Round(ems*drawingUnitsPerFontSize*precisionInEms) / precisionInEms
+}
+
 // diagramDrawingOf is a laid out drawing as the page draws it, a diagram's or a comparison's variant's, every place in
 // ems from its layout's cells and rows.
 func diagramDrawingOf(laid compose.LaidDrawing) diagramDrawing {
@@ -147,7 +231,7 @@ func diagramDrawingOf(laid compose.LaidDrawing) diagramDrawing {
 	messages, endRow := drawnMessagesOf(laid, columns)
 	height, boxBottom := rowsDown(endRow), rowsDown(float64(laid.FrameRows+laid.BoxRows))
 	drawing := diagramDrawing{
-		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(height),
+		size:   drawnSizeOf(cellsAcross(float64(laid.Width)), height),
 		frames: make([]drawnFrame, 0, len(laid.Frames)), boxes: []drawnBox{}, lifelines: []drawnLine{}, messages: messages,
 	}
 	for _, frame := range laid.Frames {
@@ -177,7 +261,7 @@ func drawnFrameOf(frame compose.LaidFrame, edgeRows int) drawnFrame {
 			left: lengthInEms(cellsAcross(float64(groundLeft))), top: lengthInEms(rowsDown(frameTopRow)),
 			width: lengthInEms(cellsAcross(float64(groundWidth))), height: lengthInEms(rowsDown(nameGroundRows)),
 		},
-		name: drawnText{words: frame.Name, across: lengthInEms(cellsAcross(float64(frame.NameColumn))), down: lengthInEms(rowsDown(frameTopRow + rowCentre))},
+		name: drawnTextOf(frame.Name, cellsAcross(float64(frame.NameColumn)), frameTopRow+rowCentre),
 	}
 }
 
@@ -186,7 +270,7 @@ func drawnFrameOf(frame compose.LaidFrame, edgeRows int) drawnFrame {
 func drawnBoxOf(participant compose.LaidParticipant, top, boxRows int) drawnBox {
 	left := participant.Column - participant.Box/boxHalves
 	nameAcross := cellsAcross(float64(left + look.DiagramBoxPadding))
-	firstNameRow := float64(top) + float64(boxRows-len(participant.Lines))/centredHalves + rowCentre
+	firstNameRow := firstCentredRow(float64(top)+float64(boxRows)/centredHalves, len(participant.Lines))
 	return drawnBox{
 		left: lengthInEms(cellsAcross(float64(left))), top: lengthInEms(rowsDown(float64(top))),
 		width: lengthInEms(cellsAcross(float64(participant.Box))), height: lengthInEms(rowsDown(float64(boxRows))),
@@ -194,13 +278,27 @@ func drawnBoxOf(participant compose.LaidParticipant, top, boxRows int) drawnBox 
 	}
 }
 
-// drawnLinesOf are lines of words, one row under another, from a middle row, each at the same place across.
-func drawnLinesOf(lines []string, across, firstRow float64) []drawnText {
+// firstCentredRow is the middle of the first of so many lines, a row each, standing as a block centred on a place down,
+// in rows.
+func firstCentredRow(centre float64, lineCount int) float64 {
+	return centre - float64(lineCount-1)/centredHalves
+}
+
+// drawnLinesOf are lines of words, one row under another, from the middle of the first's row, each at the same place
+// across.
+func drawnLinesOf(lines []string, across, firstMiddleRow float64) []drawnText {
 	drawn := make([]drawnText, 0, len(lines))
 	for index, words := range lines {
-		drawn = append(drawn, drawnText{words: words, across: lengthInEms(across), down: lengthInEms(rowsDown(firstRow + float64(index)))})
+		drawn = append(drawn, drawnTextOf(words, across, firstMiddleRow+float64(index)))
 	}
 	return drawn
+}
+
+// drawnTextOf is a line of words starting at a place across, centred on a row's middle as a line box centres its text:
+// its baseline as far under the middle as the face sets it, so it needs no baseline of the browser's, which not every
+// browser hands from an SVG's text down to its lines.
+func drawnTextOf(words string, across, middleRow float64) drawnText {
+	return drawnText{words: words, across: lengthInEms(across), down: lengthInEms(rowsDown(middleRow) + look.FaceBaseline)}
 }
 
 // drawnMessagesOf are the messages of a drawing as the page draws them, by the columns of its participants' lifelines,
@@ -211,36 +309,38 @@ func drawnMessagesOf(laid compose.LaidDrawing, columns map[string]int) ([]drawnM
 	// the rows of the frames' top edges, of the boxes, and of the frames' bottom edges
 	labelRow := float64(laid.FrameRows + laid.BoxRows + laid.FrameRows + rowsBeforeLabel)
 	for _, message := range laid.Messages {
-		arrowRow := labelRow + float64(len(message.Lines)-1+rowsToArrow)
-		messages = append(messages, drawnMessageOf(message, labelRow, arrowRow, columns[message.From], columns[message.To]))
-		labelRow = arrowRow + rowsAfterArrow
+		drawn, endRow := drawnMessageOf(message, labelRow, columns[message.From], columns[message.To])
+		messages = append(messages, drawn)
+		labelRow = endRow + rowsAfterArrow
 	}
 	return messages, labelRow
 }
 
-// drawnMessageOf is a message as the page draws it, by the rows its label's first line and its arrow stand on and the
-// columns of its two participants' lifelines: its label's lines, and an arrow from the sender's lifeline to the
-// receiver's, or a loop out of the sender's and back.
-func drawnMessageOf(message compose.LaidMessage, labelRow, arrowRow float64, fromColumn, toColumn int) drawnMessage {
-	arrow := rowsDown(arrowRow)
+// drawnMessageOf is a message as the page draws it, by the row its label starts on and the columns of its two
+// participants' lifelines, and the row it ends on: its label's lines, and along their foot an arrow from the sender's
+// lifeline to the receiver's, or a loop out of the sender's a row down and back.
+func drawnMessageOf(message compose.LaidMessage, labelRow float64, fromColumn, toColumn int) (drawnMessage, float64) {
+	footRow := labelRow + float64(len(message.Lines))
+	arrow := rowsDown(footRow)
 	from, to := cellsAcross(float64(fromColumn)+cellMiddle), cellsAcross(float64(toColumn)+cellMiddle)
 	drawn := drawnMessage{
-		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow),
+		label: drawnLinesOf(message.Lines, cellsAcross(float64(message.LabelColumn)), labelRow+rowCentre),
 		shaft: []drawnLine{lineOf(from, arrow, to, arrow)}, head: headOf(to, arrow, compose.Direction{Across: rightward, Down: level}), isNew: message.New,
 		isRefused: message.Refused,
 	}
 	switch {
 	case message.From == message.To:
-		loopTop, loopBottom := arrow-look.RowHalfInSmall, arrow+look.RowHalfInSmall
+		loopBottom := rowsDown(footRow + selfLoopRows)
 		loopEnd := cellsAcross(float64(message.LabelColumn + look.DiagramSelfRoom))
 		drawn.shaft = []drawnLine{
-			lineOf(from, loopTop, loopEnd, loopTop), lineOf(loopEnd, loopTop, loopEnd, loopBottom), lineOf(loopEnd, loopBottom, to, loopBottom),
+			lineOf(from, arrow, loopEnd, arrow), lineOf(loopEnd, arrow, loopEnd, loopBottom), lineOf(loopEnd, loopBottom, to, loopBottom),
 		}
 		drawn.head = headOf(to, loopBottom, compose.Direction{Across: leftward, Down: level})
+		return drawn, footRow + selfLoopRows
 	case to < from:
 		drawn.head = headOf(to, arrow, compose.Direction{Across: leftward, Down: level})
 	}
-	return drawn
+	return drawn, footRow
 }
 
 // headOf is an open head with its tip at a place, in ems, the arrow coming to it going one way, across or down: its

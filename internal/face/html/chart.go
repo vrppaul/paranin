@@ -9,10 +9,9 @@ const lastCellOffset = 1
 
 // chartDrawing is a chart as the page draws it on the grid its layout gives: its size, its boxes and its edges.
 type chartDrawing struct {
-	width  string
-	height string
-	boxes  []drawnBox
-	edges  []drawnEdge
+	size  drawnSize
+	boxes []drawnBox
+	edges []drawnEdge
 }
 
 // drawnEdge is an edge: its stroke's lines, its head, and its label's lines.
@@ -27,7 +26,7 @@ type drawnEdge struct {
 // on the box's edge.
 func chartDrawingOf(laid compose.LaidChart) chartDrawing {
 	drawing := chartDrawing{
-		width: lengthInEms(cellsAcross(float64(laid.Width))), height: lengthInEms(rowsDown(float64(laid.Height))),
+		size:  drawnSizeOf(cellsAcross(float64(laid.Width)), rowsDown(float64(laid.Height))),
 		boxes: make([]drawnBox, 0, len(laid.Parts)), edges: make([]drawnEdge, 0, len(laid.Edges)),
 	}
 	for _, part := range laid.Parts {
@@ -40,14 +39,16 @@ func chartDrawingOf(laid compose.LaidChart) chartDrawing {
 }
 
 // drawnPartBoxOf is a part's box from the middle of its first cell to the middle of its last, across and down, and its
-// name's lines one under another.
+// name's lines one under another, at the column its layout gives and centred in the box down, which a terminal's
+// whole rows cannot always do.
 func drawnPartBoxOf(part compose.LaidPart) drawnBox {
 	box := part.Box
 	left, top := cellsAcross(float64(box.Left)+cellMiddle), rowsDown(float64(box.Top)+rowCentre)
 	right, bottom := cellsAcross(float64(box.Left+box.Width-lastCellOffset)+cellMiddle), rowsDown(float64(box.Top+box.Height-lastCellOffset)+rowCentre)
+	firstNameRow := firstCentredRow(float64(box.Top)+float64(box.Height)/centredHalves, len(part.Lines))
 	return drawnBox{
 		left: lengthInEms(left), top: lengthInEms(top), width: lengthInEms(right - left), height: lengthInEms(bottom - top),
-		name: drawnLinesOf(part.Lines, cellsAcross(float64(part.NameAt.Column)), float64(part.NameAt.Row)+rowCentre), ours: part.Ours,
+		name: drawnLinesOf(part.Lines, cellsAcross(float64(part.NameAt.Column)), firstNameRow), ours: part.Ours,
 	}
 }
 

@@ -33,7 +33,7 @@ func TestAPostsDrawingIsDrawnWithItsWordsAndHeardByItsAlt(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			root := parsedPage(test, postOf(test, fixtureWriter(test), seriesPost(testCase.block), nil))
 			heard := elementsWhere(root, func(node *xhtml.Node) bool {
-				return node.Data == drawingTag && attributeOf(node, roleAttribute) == drawnPictureRole && attributeOf(node, labelAttribute) == testCase.alt
+				return attributeOf(node, roleAttribute) == drawnPictureRole && attributeOf(node, labelAttribute) == testCase.alt
 			})
 			drawn := textContent(soleElement(test, heard, "the drawing heard by its alt"))
 			for _, word := range testCase.words {

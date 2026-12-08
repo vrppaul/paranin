@@ -106,9 +106,10 @@ func unitsOf(rectangle look.Rectangle) letterRectangle {
 	}
 }
 
-// viewBoxOf is a drawing's own units, a width and a height from its corner, as an SVG's viewBox writes them.
-func viewBoxOf(width, height int) string {
-	return "0 0 " + strconv.Itoa(width) + " " + strconv.Itoa(height)
+// viewBoxOf is a drawing's own units, a width and a height from its corner, as an SVG's viewBox writes them, in the
+// fewest decimals that write them.
+func viewBoxOf(width, height float64) string {
+	return "0 0 " + strconv.FormatFloat(width, 'f', shortestDecimals, floatBits) + " " + strconv.FormatFloat(height, 'f', shortestDecimals, floatBits)
 }
 
 // svgWidth is the drawing's width in font sizes, a cell one, as its SVG's width.

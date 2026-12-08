@@ -1,5 +1,6 @@
 /* a diagram (DESIGN.md, Article): on the ground a shade below the page, padded and rounded as a block of code, as wide
- * as its drawing but never wider than its room, scrolling sideways inside it where the drawing is; above a phone it
+ * as its drawing but never wider than its room, scrolling sideways inside it where the drawing shrunk to its least width
+ * still is; above a phone it
  * takes the sources' column too, since it cites no note and nothing stands beside it in its row, which keeps it wider
  * than the column its drawing is laid out for while the grid squeezes the column */
 .diagram {
@@ -8,8 +9,8 @@
   justify-self: start;
 }
 
-/* the ground and the drawing on it in the small text, as a code block's, whose em every length of the drawing is
- * written in, and whose cells its padding counts */
+/* the ground and the drawing on it in the small text, as a code block's, whose em the drawing's size is written in, and
+ * whose cells its padding counts */
 .diagram-scroll {
   overflow-x: auto;
   font-size: var(--type-small-size);
@@ -24,8 +25,37 @@
   }
 }
 
+/* a drawing as wide as it is, shrinking to its room no further than the empty drawing beside it, which holds its least
+ * width, past which its ground scrolls; its strokes as thick at any size it shrinks to. One laid out for the column
+ * stands on the wide screens and one laid out for a phone's on phones, where the two differ */
+.diagram-fit {
+  min-width: min-content;
+}
+
+.diagram-least,
 .diagram-drawing {
   display: block;
+}
+
+.diagram-drawing {
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram-drawing :is(line, rect) {
+  vector-effect: non-scaling-stroke;
+}
+
+@media (width < 53.75rem) {
+  .diagram-wide {
+    display: none;
+  }
+}
+
+@media (width >= 53.75rem) {
+  .diagram-phone {
+    display: none;
+  }
 }
 
 /* a box's frame round its participants' boxes, a hairline of the edge, no fill; its name muted, set into its top edge
@@ -43,11 +73,10 @@
 
 .diagram-frame-name {
   fill: var(--muted);
-  dominant-baseline: central;
 }
 
 /* a participant's box on the page's ground in a hairline of the edge, the one that is ours in the accent, thicker; its
- * name bold, centred on its row */
+ * name bold */
 .diagram-box {
   fill: var(--background);
   stroke: var(--edge);
@@ -63,7 +92,6 @@
 .diagram-name {
   fill: var(--text);
   font-weight: var(--type-strong-weight);
-  dominant-baseline: central;
 }
 
 /* a lifeline, quiet, from its box down */
@@ -72,12 +100,10 @@
   stroke-width: var(--hairline);
 }
 
-/* a message: its label in the text's colour, centred on its row; its arrow a hairline of the edge, its open head drawn
- * as the site's marks are; a message new in this picture in the accent, its label in the accent's text, a refusal in the
- * error's colour */
+/* a message: its label in the text's colour; its arrow a hairline of the edge, its open head drawn as the site's marks
+ * are; a message new in this picture in the accent, its label in the accent's text, a refusal in the error's colour */
 .diagram-label {
   fill: var(--text);
-  dominant-baseline: central;
 }
 
 .diagram-arrow,

@@ -80,9 +80,9 @@ type faceToken struct {
 	Name     string   `yaml:"name"`
 	About    string   `yaml:"about"`
 	Families []string `yaml:"families"`
-	// Measured are the files of a monospace face's cuts the generator reads its letters' advance from, which a drawing
-	// lays its cells by, each a TTF by its path from the tokens' folder, since a woff2's outlines are compressed; none
-	// for a face of letters of many widths
+	// Measured are the files of a monospace face's cuts the generator reads its letters' advance and baseline from,
+	// which a drawing lays its cells and words by, each a TTF by its path from the tokens' folder, since a woff2's
+	// outlines are compressed; none for a face of letters of many widths
 	Measured []string        `yaml:"measured"`
 	Files    []faceFileToken `yaml:"files"`
 }
@@ -102,10 +102,10 @@ type readFace struct {
 	name     string
 	about    string
 	families []string
-	// measured are the paths from the repository's root of the files its advance is read from; advance is that width
-	// in ems, which measureAdvances reads, 0 for a face measured from none
+	// measured are the paths from the repository's root of the files its measures are read from; measure is what
+	// measureFaces reads from them, none for a face measured from none
 	measured []string
-	advance  remSize
+	measure  faceMeasure
 	files    []readFaceFile
 }
 
@@ -165,7 +165,7 @@ func readFaceToken(token faceToken, named map[string]bool) (readFace, error) {
 		}
 		measured = append(measured, path.Join(path.Dir(tokensPath), written))
 	}
-	return readFace{name: token.Name, about: token.About, families: token.Families, measured: measured, advance: 0, files: files}, nil
+	return readFace{name: token.Name, about: token.About, families: token.Families, measured: measured, measure: faceMeasure{advance: 0, baseline: 0}, files: files}, nil
 }
 
 // checkFamilies refuses a face with no family, or a family name with anything but letters, digits, hyphens and spaces,

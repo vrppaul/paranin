@@ -20,10 +20,7 @@ templ (writer PageWriter) compare(shown document.Compare) {
 				{{ laidVariants, _ := compose.LayOutVariants(shown.Variants, variantRoomOf(len(shown.Variants))) }}
 				for index, laid := range laidVariants {
 					<div class={ "compare-drawing", templ.KV("compare-later", index > 0) }>
-						{{ drawing := diagramDrawingOf(laid) }}
-						<svg class="diagram-drawing" aria-hidden="true" width={ drawing.width } height={ drawing.height }>
-							@diagramStrokes(drawing)
-						</svg>
+						@fittedSVG(fittedDiagramOf(laid))
 					</div>
 				}
 				for _, row := range shown.Table.Rows {

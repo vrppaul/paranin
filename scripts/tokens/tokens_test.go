@@ -732,16 +732,16 @@ func TestACountReachesTheTerminalAndThePage(test *testing.T) {
 	}
 }
 
-// A drawing set in a text style lays out by the face's advance, a cell, read from the face's own file, and by each
-// length drawn in that style, both in ems of its size, which reach the faces' Go; a length of the page alone reaches
-// none.
+// A drawing set in a text style lays out by the face's advance, a cell, and its baseline, both read from the face's own
+// file, and by each length drawn in that style, all in ems of its size, which reach the faces' Go; a length of the page
+// alone reaches none.
 func TestADrawingsCellAndRowsReachTheGoInEmsOfItsText(test *testing.T) {
 	read, err := readTokens([]byte(fixtureTokens))
 	if err != nil {
 		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
 	}
-	if err := measureAdvances(os.DirFS(fixtureRoot(test)), read.page.faces); err != nil {
-		test.Fatalf("measureAdvances(fixture) = %v, want no fault", err)
+	if err := measureFaces(os.DirFS(fixtureRoot(test)), read.page.faces); err != nil {
+		test.Fatalf("measureFaces(fixture) = %v, want no fault", err)
 	}
 	written, err := drawnSource(read)
 	if err != nil {
@@ -753,6 +753,7 @@ func TestADrawingsCellAndRowsReachTheGoInEmsOfItsText(test *testing.T) {
 		held bool
 	}{
 		{name: "the face's advance", want: "FaceAdvance = 0.6", held: true},
+		{name: "how far the face's baseline stands below its line's middle", want: "FaceBaseline = 0.36", held: true},
 		{name: "a length in ems of the style it is drawn in", want: "RowInReading = 1.5 / 1.0625", held: true},
 		{name: "a length counted in whole cells, rounded down", want: "RoomInReadingCells = 31", held: true},
 		{name: "no ems of a length only counted in cells", want: "RoomInReading = ", held: false},
@@ -774,7 +775,7 @@ func TestAFaceMeasuredFromNoFontIsRefused(test *testing.T) {
 		test.Fatalf("readTokens(fixture) = %v, want no fault", err)
 	}
 	folder := fstest.MapFS{measuredFixture: &fstest.MapFile{Data: []byte("no font")}}
-	if err := measureAdvances(folder, read.page.faces); !errors.Is(err, errNoOutlines) {
+	if err := measureFaces(folder, read.page.faces); !errors.Is(err, errNoOutlines) {
 		test.Errorf("measureAdvances of a file of no font = %v, want %v", err, errNoOutlines)
 	}
 }

@@ -169,7 +169,7 @@
   row: 1.5,
   // two rows, how far clear of the foot line a part the keyboard reaches scrolls on a wide screen
   row_2: 3,
-  // half a row, the gap inside a component, and how far a message to itself loops over and under its arrow's row in a diagram
+  // half a row, the gap inside a component
   row_half: 0.75,
   // three rows, between the name's column and the brief's, and under the first screen
   row_3: 4.5,

@@ -639,10 +639,10 @@ A post's body, in the text's column.
   paragraph, under the pointer `text`, underlined in `accent`. The number is seen with the vim keys on. Without them
   it keeps its column and is seen only while the pointer is on its paragraph or on it, the keyboard is on it, or the
   address names its paragraph; it comes and goes in `quick`. On a phone no number is shown, whatever names its
-  paragraph, and the address still reaches the paragraph (owner, 2026-12-08). Headings: `h2` in `heading` a row below the block
-  before it, `h3` in `strong` half a row below, since an article's blocks already stand a row apart. Code among the
-  words stands at `code_in_words` of their size. A term where the post defines it is written as a Highlight and
-  drawn in bold (owner, 2026-12-04).
+  paragraph, and the address still reaches the paragraph (owner, 2026-12-08). Headings: `h2` in `heading` a row below
+  the block before it, `h3` in `strong` half a row below, since an article's blocks already stand a row apart. Code
+  among the words stands at `code_in_words` of their size. A term where the post defines it is written as a Highlight
+  and drawn in bold (owner, 2026-12-04).
 - A source: its number raised after the word, `caption` in `label`, no link; beside the text, at the line that first
   cites it, under a `quiet` hairline, its number in `label` and its words `source` in `muted`. On a phone none stands
   beside the text: the sources stand at its end, each once, under a `quiet` hairline, `small`.

@@ -120,12 +120,17 @@ func (span textSpan) holds(start, end int) bool {
 	return span.start <= start && end <= span.end
 }
 
+// anyHolds is whether any of spans holds a part of the text, from its first byte to the byte after its last.
+func anyHolds(spans []textSpan, start, end int) bool {
+	return slices.ContainsFunc(spans, func(span textSpan) bool { return span.holds(start, end) })
+}
+
 // lineCuts are where a line of code is cut for a narrow row, by bytes of its text: the spaces before its trailing
-// comment, empty where none align it, each comment's mark with its first word, and where a path may break.
+// comment, where any align it, each comment's mark with its first word's first letter, and where a path may break.
 type lineCuts struct {
-	commentAlignment textSpan
-	commentHeads     []textSpan
-	breaks           []int
+	commentAlignments []textSpan
+	commentHeads      []textSpan
+	breaks            []int
 }
 
 // codePieces are a line of code's runs cut where a narrow row treats them apart (lineCuts). The pieces' text joined
@@ -136,9 +141,9 @@ func codePieces(line []document.CodeRun) []codePiece {
 		text.WriteString(run.Text)
 	}
 	cuts := lineCuts{
-		commentAlignment: commentAlignment(line, text.String()),
-		commentHeads:     commentHeads(line),
-		breaks:           pathBreaks(text.String()),
+		commentAlignments: commentAlignments(line, text.String()),
+		commentHeads:      commentHeads(line),
+		breaks:            pathBreaks(text.String()),
 	}
 	pieces := []codePiece{}
 	offset := 0
@@ -153,7 +158,7 @@ func codePieces(line []document.CodeRun) []codePiece {
 func (cuts lineCuts) pieces(run document.CodeRun, offset int) []codePiece {
 	end := offset + len(run.Text)
 	bounds := []int{offset, end}
-	for _, span := range append([]textSpan{cuts.commentAlignment}, cuts.commentHeads...) {
+	for _, span := range slices.Concat(cuts.commentAlignments, cuts.commentHeads) {
 		bounds = append(bounds, span.start, span.end)
 	}
 	bounds = append(bounds, cuts.breaks...)
@@ -165,24 +170,24 @@ func (cuts lineCuts) pieces(run document.CodeRun, offset int) []codePiece {
 		start, stop := bounds[index], bounds[index+1]
 		pieces = append(pieces, codePiece{
 			run:           document.CodeRun{Kind: run.Kind, Text: run.Text[start-offset : stop-offset]},
-			alignsComment: cuts.commentAlignment.holds(start, stop),
-			keepsWhole:    slices.ContainsFunc(cuts.commentHeads, func(head textSpan) bool { return head.holds(start, stop) }),
+			alignsComment: anyHolds(cuts.commentAlignments, start, stop),
+			keepsWhole:    anyHolds(cuts.commentHeads, start, stop),
 			breaksAfter:   slices.Contains(cuts.breaks, stop),
 		})
 	}
 	return pieces
 }
 
-// commentAlignment is where a line of code holds two spaces or more between its words and the comment that ends it:
-// spaces that set the comment in a column with the lines around, empty where none do. Spaces before a comment on a
-// line of its own are its indent.
-func commentAlignment(line []document.CodeRun, text string) textSpan {
+// commentAlignments are where a line of code holds two spaces or more between its words and the comment that ends it,
+// one span or none: spaces that set the comment in a column with the lines around. Spaces before a comment on a line
+// of its own are its indent.
+func commentAlignments(line []document.CodeRun, text string) []textSpan {
 	commentStart, found := trailingCommentStart(line, text)
 	before := strings.TrimRight(text[:commentStart], alignmentSpace)
 	if !found || commentStart-len(before) < alignmentLeast || strings.TrimSpace(before) == "" {
-		return textSpan{start: 0, end: 0}
+		return []textSpan{}
 	}
-	return textSpan{start: len(before), end: commentStart}
+	return []textSpan{{start: len(before), end: commentStart}}
 }
 
 // trailingCommentStart is where the comment that ends a line of code starts in its text, and whether a comment ends
@@ -221,7 +226,7 @@ func commentHeads(line []document.CodeRun) []textSpan {
 func commentHead(comment string) (textSpan, bool) {
 	markStart := len(comment) - len(strings.TrimLeft(comment, codeWhitespace))
 	markEnd := wordEnd(comment, markStart)
-	if markEnd == markStart || strings.ContainsFunc(comment[markStart:markEnd], isWordLetter) {
+	if markEnd == markStart || strings.ContainsFunc(comment[markStart:markEnd], isWordCharacter) {
 		return textSpan{start: 0, end: 0}, false
 	}
 	wordStart := len(comment) - len(strings.TrimLeft(comment[markEnd:], alignmentSpace))
@@ -232,8 +237,8 @@ func commentHead(comment string) (textSpan, bool) {
 	return textSpan{start: markStart, end: wordStart + firstLetterSize}, true
 }
 
-// isWordLetter is whether a character is a letter or a digit, which a comment's mark has none of.
-func isWordLetter(character rune) bool {
+// isWordCharacter is whether a character is a letter or a digit, which a comment's mark has none of.
+func isWordCharacter(character rune) bool {
 	return unicode.IsLetter(character) || unicode.IsDigit(character)
 }
 

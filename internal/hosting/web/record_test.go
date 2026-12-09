@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -29,15 +30,20 @@ const (
 	browserAcceptOf = "text/html"
 )
 
-// keptEvents keeps every event a server records, in order.
+// keptEvents keeps every event a server records, in order, and says of every letter that it came too soon, or of none.
 type keptEvents struct {
-	mutex sync.Mutex
-	kept  []events.Event
+	mutex          sync.Mutex
+	kept           []events.Event
+	lettersTooSoon bool
 }
 
-// newKeptEvents keeps no event yet.
+// newKeptEvents keeps no event yet, and says of no letter that it came too soon.
 func newKeptEvents() *keptEvents {
-	return &keptEvents{mutex: sync.Mutex{}, kept: nil}
+	return &keptEvents{mutex: sync.Mutex{}, kept: nil, lettersTooSoon: false}
+}
+
+func (recorded *keptEvents) LetterTooSoon(context.Context, events.Event) bool {
+	return recorded.lettersTooSoon
 }
 
 func (recorded *keptEvents) Record(event events.Event) {
@@ -406,22 +412,30 @@ func TestWhereAReaderCameFromIsRecorded(test *testing.T) {
 	}
 }
 
-// A letter the inbox takes is recorded as sent; one it refuses, or one that fills the trap, is not.
-func TestALetterTheInboxTakesIsRecorded(test *testing.T) {
-	trapped := goodFields()
-	trapped.Set(letter.TrapName, "https://spam.example")
+// withheldFor is the record of a letter posted to the contact page and withheld as a bot's, for a reason.
+func withheldFor(reason events.Withholding) []recorded {
+	return []recorded{{page: contactPath, pageKind: contactKind, format: events.FormatNone, detail: events.LetterWithheld{Reason: reason}}}
+}
+
+// A letter the inbox takes is recorded as sent; one judged a bot's as withheld, by why, whether it reads or not; one
+// the inbox refuses is not.
+func TestALetterTheInboxTakesOrABotsIsRecorded(test *testing.T) {
 	cases := []struct {
-		name   string
-		fields url.Values
-		want   []recorded
+		name    string
+		fields  url.Values
+		tooSoon bool
+		want    []recorded
 	}{
-		{name: "a letter taken", fields: goodFields(), want: []recorded{{page: contactPath, pageKind: contactKind, format: events.FormatNone, detail: events.LetterSent{}}}},
-		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, want: []recorded{}},
-		{name: "a letter in the trap", fields: trapped, want: []recorded{}},
+		{name: "a letter taken", fields: goodFields(), tooSoon: false, want: []recorded{{page: contactPath, pageKind: contactKind, format: events.FormatNone, detail: events.LetterSent{}}}},
+		{name: "a letter with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, tooSoon: false, want: []recorded{}},
+		{name: "a letter in the trap", fields: trapped(goodFields()), tooSoon: false, want: withheldFor(events.WithheldTrap)},
+		{name: "a letter too soon", fields: goodFields(), tooSoon: true, want: withheldFor(events.WithheldTooSoon)},
+		{name: "a letter too soon with problems", fields: url.Values{letter.FieldMail.Name(): {badMail}}, tooSoon: true, want: withheldFor(events.WithheldTooSoon)},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			kept.lettersTooSoon = testCase.tooSoon
 			post(server, letterRequest{fields: testCase.fields, contentType: "", accept: "", referer: "", forwarded: nil, fetchSite: ""})
 			if got := recordedOf(kept.all()); !slices.Equal(got, testCase.want) {
 				test.Errorf("a letter posted recorded %+v; want %+v", got, testCase.want)

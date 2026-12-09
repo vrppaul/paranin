@@ -73,16 +73,12 @@ type ThemeSet struct {
 	Theme look.Theme
 }
 
-// LetterSent is a letter the form sent that the inbox took.
-type LetterSent struct{}
-
 func (PageShown) happening()   {}
 func (CommandRan) happening()  {}
 func (SearchRan) happening()   {}
 func (FormStepped) happening() {}
 func (Copied) happening()      {}
 func (ThemeSet) happening()    {}
-func (LetterSent) happening()  {}
 
 // shownPage is the page a tab shows, as an address names it: the view of the tab it shows, the page itself on its
 // first tab, else the page's tab.

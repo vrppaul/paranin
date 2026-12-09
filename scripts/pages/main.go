@@ -161,10 +161,12 @@ func (noLetters) Receive(_ context.Context, fields letter.Fields, offer letter.O
 	return letter.Sent{Letter: written}
 }
 
-// noReaders records nothing and names no one: the pages drawn are no reader's.
+// noReaders records nothing, names no one and judges no letter: the pages drawn are no reader's.
 type noReaders struct{}
 
 func (noReaders) Record(events.Event) {}
+
+func (noReaders) LetterTooSoon(context.Context, events.Event) bool { return false }
 
 func (noReaders) Of(visitors.Arrival) events.Visitor {
 	var nobody events.Visitor

@@ -19,9 +19,11 @@ import (
 	"github.com/vrppaul/paranin/internal/words"
 )
 
-// Recorder takes what a reader did, never making them wait. The events package's recorder is one.
+// Recorder takes what a reader did, never making them wait, and says whether a letter came too soon after its
+// reader's visit began, the letter waiting on it a moment at most. The events package's recorder is one.
 type Recorder interface {
 	Record(event events.Event)
+	LetterTooSoon(ctx context.Context, sending events.Event) bool
 }
 
 // Visitors names a reader by the address and the client they arrive with, keeping neither. The visitors package's
@@ -104,7 +106,7 @@ type sessionRecord struct {
 }
 
 // Saw records what the reader did: the session opened with the first page shown, and each page after; a command, a
-// search, a step of the form, a copy, a theme, a letter sent.
+// search, a step of the form, a copy, a theme.
 func (record *sessionRecord) Saw(happening tui.Happening) {
 	record.mutex.Lock()
 	defer record.mutex.Unlock()
@@ -121,9 +123,21 @@ func (record *sessionRecord) Saw(happening tui.Happening) {
 		record.record(events.Copy{Copied: typed.Found})
 	case tui.ThemeSet:
 		record.record(events.ThemeSet{Theme: themeNames()[typed.Theme]})
-	case tui.LetterSent:
-		record.record(events.LetterSent{})
 	}
+}
+
+// letterSending is the event of a letter the session sends, as the record asks whether it came too soon.
+func (record *sessionRecord) letterSending() events.Event {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	return record.eventOf(events.LetterSent{})
+}
+
+// letterRecorded records a letter of the session's, sent or withheld.
+func (record *sessionRecord) letterRecorded(detail events.Detail) {
+	record.mutex.Lock()
+	defer record.mutex.Unlock()
+	record.record(detail)
 }
 
 // pageShown records a page shown, the session's opening first where it is the first.
@@ -155,14 +169,19 @@ func (record *sessionRecord) showedTUI() bool {
 	return !record.opened.IsZero()
 }
 
-// record records an event of the session, of the reader, on the page it shows, by its address and its kind.
+// record records an event of the session's.
 func (record *sessionRecord) record(detail events.Detail) {
-	record.recorder.Record(events.Event{
+	record.recorder.Record(record.eventOf(detail))
+}
+
+// eventOf is an event of the session, of a detail, of the reader, on the page it shows, by its address and its kind.
+func (record *sessionRecord) eventOf(detail events.Detail) events.Event {
+	return events.Event{
 		Face: events.FaceSSH, Format: events.FormatTUI, Visitor: record.visitor, Page: routes.Path(record.shown, routes.FormatChosen),
 		PageKind: events.PageKind(record.shown.Kind), OwnAddress: record.shown.OwnAddress(),
 		Language: cmp.Or(record.shown.Translation, words.English), Referrer: events.Referrer{Host: "", Page: ""},
 		Campaign: events.Campaign{Source: "", Medium: "", Name: ""}, Session: record.session, Detail: detail,
-	})
+	}
 }
 
 // commandsRun are the record's commands, by what a line of the TUI's command line ran.

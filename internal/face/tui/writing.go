@@ -110,12 +110,8 @@ func (model Model) sent(form letterForm) tea.Cmd {
 }
 
 // answered is the model as what came of a letter leaves it: the form that sent it shows it, where it is open and waits
-// for that sending; anywhere else, a form closed or one sending again, the command line says it. The witness is told of
-// a letter the inbox took.
+// for that sending; anywhere else, a form closed or one sending again, the command line says it.
 func (model Model) answered(answer letterAnswered) Model {
-	if _, isSent := answer.outcome.(letter.Sent); isSent {
-		model.witness.Saw(LetterSent{})
-	}
 	if typing, writing := model.mode.(formMode); writing && typing.form.stage == formSending && typing.form.sending == answer.sending {
 		return model.withForm(typing.form.answered(answer.outcome))
 	}

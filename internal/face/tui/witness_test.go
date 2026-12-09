@@ -94,7 +94,7 @@ func TestTheThemeTheTerminalShowsIsTold(test *testing.T) {
 	}
 }
 
-// The form's steps are told, each question asked by its field, and a letter the inbox took; never what was written.
+// The form's steps are told, each question asked by its field; never what was written.
 func TestTheFormsStepsAreTold(test *testing.T) {
 	letters := &fakeLetters{outcome: letter.Sent{Letter: letter.Letter{}}, received: nil}
 	opened := writer(test, letters)
@@ -110,7 +110,6 @@ func TestTheFormsStepsAreTold(test *testing.T) {
 		FormStepped{Step: FormAsked, Field: letter.FieldAbout},
 		FormStepped{Step: FormAsked, Field: letter.FieldMessage},
 		FormStepped{Step: FormSending, Field: letter.FieldMessage},
-		LetterSent{},
 	}
 	if !slices.Equal(got, want) {
 		test.Errorf("the form written and sent told %+v; want %+v", got, want)

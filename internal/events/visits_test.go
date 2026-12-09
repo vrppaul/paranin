@@ -333,6 +333,93 @@ func TestAVisitsEndSaysALetterWasSent(test *testing.T) {
 	})
 }
 
+// A letter is too soon where it comes sooner after its reader's visit began than a person writes one, on any face;
+// never where its reader has no visit open, as a reader back after the visit's gap has none, nor one not counted.
+func TestALetterSoonerAfterItsVisitBeganThanAPersonWritesOneIsTooSoon(test *testing.T) {
+	const (
+		// as a bot posted straight after its first page, and a person who wrote for two minutes
+		straightAfter = 1100 * time.Millisecond
+		personsWrite  = 2 * time.Minute
+	)
+	browsing, terminal, uncounted := browserReader("a1b2"), terminalReader("c3d4", "s1"), browserReader("")
+	cases := []struct {
+		name    string
+		acts    []Event
+		after   time.Duration
+		sending Event
+		want    bool
+	}{
+		{name: "as the visit's first page is still waiting", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: 0, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "straight after the visit's first page", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: straightAfter, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "just under the least time", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: leastWritingTime - time.Millisecond, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "at the least time", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: leastWritingTime, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "after a person's writing", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: personsWrite, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "with no visit open", acts: []Event{}, after: 0, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "back after the visit's gap", acts: []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}, after: visitGap, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "of a reader not counted", acts: []Event{uncounted.act("/", PageView{Prefetch: false, Took: 0})}, after: straightAfter, sending: uncounted.act("/contact", LetterSent{}), want: false},
+		{name: "over SSH straight after the session opened", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: straightAfter, sending: terminal.act("/", LetterSent{}), want: true},
+		{name: "over SSH after a person's writing", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: personsWrite, sending: terminal.act("/", LetterSent{}), want: false},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				defer running.stop()
+				for _, acted := range testCase.acts {
+					running.recorder.Record(acted)
+				}
+				time.Sleep(testCase.after)
+				if got := running.recorder.LetterTooSoon(test.Context(), testCase.sending); got != testCase.want {
+					test.Errorf("a letter %s after %v is too soon: %t; want %t", testCase.name, testCase.after, got, testCase.want)
+				}
+			})
+		})
+	}
+}
+
+// A letter sent while the recorder runs no more goes on: no host waits for an answer that never comes.
+func TestALetterIsNotTooSoonWhereTheRecorderDoesNotAnswer(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		running := startedRecorder(test, slog.New(slog.DiscardHandler))
+		reading := browserReader("a1b2")
+		running.recorder.Record(reading.act("/", PageView{Prefetch: false, Took: 0}))
+		running.stopped(test)
+		if running.recorder.LetterTooSoon(test.Context(), reading.act("/contact", LetterSent{})) {
+			test.Errorf("a letter asked of a recorder stopped is too soon; want it to go on")
+		}
+	})
+}
+
+// A letter withheld as a bot's makes its visit a bot's, on any face and through any network, and is no person's sign as
+// a letter sent is.
+func TestAVisitWhoseLetterWasWithheldIsABots(test *testing.T) {
+	const readFor = 20 * time.Second
+	cases := []struct {
+		name    string
+		reading reader
+	}{
+		{name: "a browser", reading: browserReader("a1b2")},
+		{name: "a browser in a hosting provider's network, sent by another site", reading: browserReader("a1b2").through(NetworkHosting).sentFrom(Referrer{Host: otherSite, Page: ""})},
+		{name: "a terminal over SSH", reading: terminalReader("c3d4", "s1")},
+	}
+	want := writtenEnd{LetterSent: false, Verdict: string(verdictBot), Reason: string(reasonLetter)}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				running := startedRecorder(test, slog.New(slog.DiscardHandler))
+				running.recorder.Record(testCase.reading.act("/contact", PageView{Prefetch: false, Took: 0}))
+				time.Sleep(readFor)
+				running.recorder.Record(testCase.reading.act("/contact", LetterWithheld{Reason: WithheldTooSoon}))
+				lines := running.stopped(test)
+				ended := endOf(test, lines[len(lines)-1])
+				if got := (writtenEnd{LetterSent: ended.LetterSent, Verdict: ended.Verdict, Reason: ended.Reason}); got != want {
+					test.Errorf("a visit whose letter was withheld is judged %+v; want %+v", got, want)
+				}
+			})
+		})
+	}
+}
+
 // An act that comes after its visit's gap, before the recorder looks for visits to close, ends that visit and opens
 // another.
 func TestAnActPastItsVisitsGapOpensAnother(test *testing.T) {

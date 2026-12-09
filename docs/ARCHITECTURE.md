@@ -1153,7 +1153,9 @@ yield nothing, on one server (owner, 2026-12-05).
   most connections the client opens is the most the keep serves at once.
 - **The keep is the one authority on letters**: it reads each, holds it to
   the rates and the cap on one wording, keeps and delivers it. The site
-  checks nothing it hands on.
+  checks nothing it hands on; a letter it judges a bot's by its reader's
+  visit, which the site's record alone knows, it hands on not at all
+  (the record of readers, owner, 2026-12-09).
 - **The socket** is made by the keep at `PARANIN_KEEP_SOCKET`, mode 0660,
   in the group `PARANIN_KEEP_SOCKET_GROUP` names, the site's user's, so no
   other user opens it (`internal/hosting/keep`). The keep refuses to
@@ -1259,7 +1261,8 @@ each drawn by a face, so the hosts bring the faces and the release
 together. `face/pdf` prints the CV, which `hosting/web` serves at
 `/cv.pdf`. `inbox` stands beside the faces as well, on `letter`, which reads
 a letter against the content's offer, and `outbox`, which delivers it; a
-host hands it each letter written and draws what came of it. Run as the keep
+host hands it each letter written, but one its record judges a bot's, and
+draws what came of it. Run as the keep
 (ADR-0006), the inbox and IndexNow's pinger serve the site through `keepapi`
 on `hosting/keep`'s socket, and the site's hosts hand each letter and each set
 of changed addresses to the API's client in their place. The parts still
@@ -1593,7 +1596,8 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   name, its start and end, its entry and exit pages, its steps, whether
   a letter was sent, and a verdict, a person, a bot or unknown, worked
   out from its own events alone, so it can be worked out again from the
-  stored events. Its agent can make it a bot on any face; on the web so
+  stored events. Its agent can make it a bot on any face, and so can a
+  letter of its withheld as a bot's; on the web so
   can the pace and the count of its steps, over SSH neither, as a step
   there is a key press. On the web so can a browser in a hosting
   provider's network, where programs run, as the approved design asks
@@ -1619,6 +1623,22 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   as a later table can tell hosting again by `asn` but not an address
   a relay published. The site keeps at most 4096 visits open, and the
   moments of at most 100 steps of each; a visit of more steps is a bot.
+  A letter is judged by its reader's visit before a host hands it on
+  (owner, 2026-12-09), by the minimum fill time used against form spam:
+  one sent sooner after the visit began than a person writes one, three
+  seconds, five presses at least, one to open the form and one to pass
+  each of its four questions after reading it, is a bot's, as is one
+  that fills the field no reader sees, the trap. The time stands for the
+  form's steps, which the page asks in the browser alone and the TUI's
+  letter cannot skip. The recorder answers the host from its visits,
+  taking first the acts still waiting, and a host waits for it a second
+  at most; a reader with no visit open, back after the gap or not
+  counted, is never judged so, nor is a network a reason. A bot's letter
+  reaches no inbox: the host records `letter.withheld`, by why, answers
+  its sender as if the inbox took it, sent or refused for its problems,
+  so a bot learns nothing, and its visit is a bot's. The trap alone let
+  through a bot that leaves it empty; a captcha costs every person a step
+  and loads a third party's script, which the page's policy refuses.
   No address is kept: the one place an address enters
   (`internal/visitors`) names the reader for the day by a keyed hash
   of their client's block and agent under a salt made each day, places

@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- A letter sent less than three seconds after its reader's visit began, on the web or over SSH, is judged a bot's, as one that fills the trap field is: it never reaches Pavel, its sender sees what a delivered letter's sees, and the record of readers writes it as `letter.withheld`, by why, its visit then a bot's. A reader with no visit open, back after a gap or not counted, is never judged so.
+
 - In the TUI a post's picture is an image block: a frame like code's, `image` in its top edge, the alt text and the picture's whole address inside. j and k choose every link of a post as lynx does, its head's and its panes' too, j scrolling a line where no link is in sight below; Enter or a click opens a link to a page of the site and copies the address of any other to the reader's clipboard, the command line saying what was copied. A block of code is a stop too, and copies its code as written. A link in a post's text is underlined.
 
 - A project's page ends with the blog's series about it: the series' title and a link to its group on the list by series, then its parts out as the blog's tiles, newest first, each with the releases of the project it covers, first to last; in the TUI, the markdown and the man page as well. A series names its project, `project:` in its file, and a post the releases it covers, `releases:` in its front matter; the content's check refuses a project the profile lacks or one with no page, and releases where no series about a project holds the post.

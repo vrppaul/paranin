@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -13,9 +14,11 @@ import (
 	"github.com/vrppaul/paranin/internal/visitors"
 )
 
-// Recorder takes what a reader did, never making them wait. The events package's recorder is one.
+// Recorder takes what a reader did, never making them wait, and says whether a letter came too soon after its
+// reader's visit began, the letter waiting on it a moment at most. The events package's recorder is one.
 type Recorder interface {
 	Record(event events.Event)
+	LetterTooSoon(ctx context.Context, sending events.Event) bool
 }
 
 // Visitors names a reader by the address and the agent they arrive with, keeping neither. The visitors package's are
@@ -230,17 +233,24 @@ func eventOf(format events.Format, page recordedPage, language string, detail ev
 	}
 }
 
-// record records an event of a request, its reader, where they came from and the campaign they follow named, by the
-// drawing that answered it, unless the reader is the host's own check over loopback. The reader's address goes no
-// further than the visitor it names.
+// record records an event of a request, as its reader's, unless the reader is the host's own check over loopback.
 func (server *Server) record(request *http.Request, drawn *drawing, event events.Event) {
+	if readers, counted := server.readersEvent(request, drawn, event); counted {
+		server.recorder.Record(readers)
+	}
+}
+
+// readersEvent is an event of a request with its reader, where they came from and the campaign they follow named, by
+// the drawing that answered it; not counted where the reader is the host's own check over loopback. The reader's
+// address goes no further than the visitor it names.
+func (server *Server) readersEvent(request *http.Request, drawn *drawing, event events.Event) (events.Event, bool) {
 	client := server.clientOf(request)
 	if client.IsLoopback() {
-		return
+		return event, false
 	}
 	event.Visitor = server.visitors.Of(visitors.Arrival{Address: client, Agent: request.UserAgent(), OptedOut: refusesCounting(request.Header)})
 	event.Referrer, event.Campaign = drawn.referrerOf(request), campaignOf(request.URL)
-	server.recorder.Record(event)
+	return event, true
 }
 
 // refusesCounting is whether a reader's browser says they ask not to be counted.

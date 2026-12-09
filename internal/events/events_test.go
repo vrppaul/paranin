@@ -167,6 +167,7 @@ func TestEachLineSaysWhetherItsEventIsAStep(test *testing.T) {
 		{name: "a 404", detail: Request{Status: statusMissing, Answer: AnswerMissing, Prefetch: false, Took: 0}, step: false},
 		{name: "a session's opening", detail: SessionOpen{Columns: 80, Rows: 24}, step: false},
 		{name: "a letter", detail: LetterSent{}, step: false},
+		{name: "a letter withheld", detail: LetterWithheld{Reason: WithheldTrap}, step: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

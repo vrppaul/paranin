@@ -558,6 +558,13 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
 - Without the script every question stands at once over one Send, a line typed shown by a `quiet` rule under it,
   `error` where it is wrong; the salary still shows only once `A role` is chosen.
 - Sent: every question as its line, then FormStates' Sent, and Close.
+- A bot's letter never reaches Pavel (owner, 2026-12-09): one sent sooner after its reader's visit began than a person
+  writes one, three seconds, the form opened and its four questions passed at a press each, or one that fills the field
+  no reader sees. Its sender sees what the sender of a letter delivered sees, Sent or the problems, so a bot learns
+  nothing; the site records it as withheld, by why, and keeps its words nowhere. The time since the visit began stands
+  for the form's steps, which the page asks in the browser alone: a letter in the TUI comes only through them, and a
+  post straight from a bot comes in a second. A reader behind a VPN, back after a gap, or not counted is never judged a
+  bot's for that alone.
 
 ### Tooltip and Toast
 

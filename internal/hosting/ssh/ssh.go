@@ -160,12 +160,14 @@ func draw(composition *release.Composition) *tui.Holdings {
 }
 
 // open starts a session's TUI at the terminal's size, on the page its user's name reaches (D26), its form writing
-// from the client's address, witnessed by the session's record.
+// from the client's address, witnessed by the session's record, which judges each letter before the letters take it.
 func (opening sessions) open(session charmssh.Session) (tea.Model, []tea.ProgramOption) {
 	terminal, _, _ := session.Pty()
+	record := witnessIn(session.Context())
 	opened := tui.Session{
 		ReachedBy: session.User(), Width: terminal.Window.Width, Height: terminal.Window.Height, Today: time.Now(),
-		Letters: opening.letters, Client: clients.AddressOf(session.RemoteAddr().String()), Witness: witnessIn(session.Context()),
+		Letters: sessionLetters{letters: opening.letters, record: record}, Client: clients.AddressOf(session.RemoteAddr().String()),
+		Witness: record,
 	}
 	model := watchedModel{logger: opening.logger, model: tui.New(opening.drawn.Current(), opened), session: sessionNameOf(session.Context())}
 	return model, []tea.ProgramOption{tea.WithoutSignalHandler()}

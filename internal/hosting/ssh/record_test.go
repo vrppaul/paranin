@@ -2,6 +2,7 @@ package ssh
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -24,14 +25,20 @@ const (
 )
 
 // sessionEvents hands on every event a server records, in order, dropping none while a test reads them and any past
-// its room where none does, so a session never waits on a test.
+// its room where none does, so a session never waits on a test; it says of every letter that it came too soon, or of
+// none.
 type sessionEvents struct {
-	recorded chan events.Event
+	recorded       chan events.Event
+	lettersTooSoon bool
 }
 
-// newSessionEvents holds no event yet.
+// newSessionEvents holds no event yet, and says of no letter that it came too soon.
 func newSessionEvents() sessionEvents {
-	return sessionEvents{recorded: make(chan events.Event, eventsAtMost)}
+	return sessionEvents{recorded: make(chan events.Event, eventsAtMost), lettersTooSoon: false}
+}
+
+func (kept sessionEvents) LetterTooSoon(context.Context, events.Event) bool {
+	return kept.lettersTooSoon
 }
 
 func (kept sessionEvents) Record(event events.Event) {

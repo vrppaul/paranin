@@ -51,9 +51,6 @@ const (
 // The header a browser names the page a letter was written on in
 const refererHeader = "Referer"
 
-// What the log says of a letter a bot sent
-const trapLog = "a letter filled the trap and was kept nowhere"
-
 // notTakenStatuses are the status a letter that reads and was not taken is answered with, by why.
 func notTakenStatuses() map[letter.NotTaken]int {
 	return map[letter.NotTaken]int{
@@ -153,26 +150,41 @@ func formOf(request *http.Request) (postedForm, error) {
 // errNoForm is a letter's body of a kind no browser posts a form as.
 var errNoForm = errors.New("a letter's body is no form")
 
-// posted is a letter posted and what came of it: one filling the trap answered as sent, as its fields read, and kept
-// nowhere; one whose body ran past the bound refused, as it holds a message too long whatever the rest of it says; any
-// other handed to the inbox against the offer of the release served, and as the inbox answers, recorded where the
-// inbox took it.
+// posted is a letter posted and what came of it: one whose body ran past the bound refused, as it holds a message too
+// long whatever the rest of it says; one judged a bot's kept from the inbox, recorded as withheld, and answered as if
+// the inbox took it, so its sender learns nothing; any other handed to the inbox against the offer of the release
+// served, answered as the inbox answers, and recorded where the inbox took it.
 func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
 	fields := fieldsOf(form.fields)
-	switch {
-	case form.fields.Get(letter.TrapName) != "":
-		server.logger.InfoContext(request.Context(), trapLog)
-		written, _, _ := letter.Read(fields, drawn.offer)
-		return postedLetter{fields: fields, outcome: letter.Sent{Letter: written}}
-	case form.pastBound:
+	if form.pastBound {
 		return postedLetter{fields: fields, outcome: letter.Refused{First: letter.MessageTooLong, Others: letter.Problems{}}}
 	}
+	// a letter is posted to the contact page's address alone, from the page or from its dialog on any other
+	sending, counted := server.readersEvent(request, drawn, eventOf(events.FormatNone, pageRecorded(document.PageOf(document.PageContact), request.URL.Path), "", events.LetterSent{}))
+	if withheld := server.withholding(request.Context(), form, sending, counted); withheld != events.WithheldNone {
+		sending.Detail = events.LetterWithheld{Reason: withheld}
+		if counted {
+			server.recorder.Record(sending)
+		}
+		return postedLetter{fields: fields, outcome: letter.AsIfTaken(fields, drawn.offer)}
+	}
 	outcome := server.letters.Receive(request.Context(), fields, drawn.offer, server.clientOf(request))
-	if _, isSent := outcome.(letter.Sent); isSent {
-		// a letter is posted to the contact page's address alone, from the page or from its dialog on any other
-		server.record(request, drawn, eventOf(events.FormatNone, pageRecorded(document.PageOf(document.PageContact), request.URL.Path), "", events.LetterSent{}))
+	if _, isSent := outcome.(letter.Sent); isSent && counted {
+		server.recorder.Record(sending)
 	}
 	return postedLetter{fields: fields, outcome: outcome}
+}
+
+// withholding is why a letter posted is judged a bot's, and none where it goes on to the inbox: it fills the trap a
+// bot fills, or its reader, where counted, sent it sooner after their visit began than a person writes one.
+func (server *Server) withholding(ctx context.Context, form postedForm, sending events.Event, counted bool) events.Withholding {
+	switch {
+	case form.fields.Get(letter.TrapName) != "":
+		return events.WithheldTrap
+	case counted && server.recorder.LetterTooSoon(ctx, sending):
+		return events.WithheldTooSoon
+	}
+	return events.WithheldNone
 }
 
 // fieldsOf are a letter's fields as a browser posts them, each by the name the form names it by.

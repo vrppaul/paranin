@@ -27,6 +27,16 @@ const (
 	paceSpan = 4 * time.Second
 )
 
+// The least time a person takes from their visit's start to a letter sent: five presses at least, one to open the form
+// and one to pass each of the four questions it always asks, the mail, the name, what it is about and the message
+// (DESIGN.md, Form), every answer pasted or filled in by the browser; and before each press the question read, some
+// 600 ms, a choice reaction's time. A bot that posts straight after its first page sends within a second.
+const (
+	leastPresses     = 5
+	leastPressTime   = 600 * time.Millisecond
+	leastWritingTime = leastPresses * leastPressTime
+)
+
 // The statuses of a file sent, whole or in part, as against one the reader's cache holds already
 const (
 	firstSent = 200
@@ -57,6 +67,8 @@ type visit struct {
 	stepMoments []time.Time
 	steps       int
 	letterSent  bool
+	// letterWithheld is whether a letter of the visit's was judged a bot's
+	letterWithheld bool
 }
 
 // visits are the visits open, held by the recorder's Run alone, which takes every event through them: no lock, and no
@@ -88,6 +100,8 @@ const (
 	actOpening
 	// actLetter is a letter sent in the visit
 	actLetter
+	// actWithheld is a letter of the visit's withheld as a bot's
+	actWithheld
 	// actLeaving is a session's close, which closes its visit at once
 	actLeaving
 )
@@ -101,6 +115,8 @@ func actOf(detail Detail) act {
 		return stepIf(typed.Answer == AnswerFile && typed.Status >= firstSent && typed.Status <= lastSent && !typed.Prefetch)
 	case LetterSent:
 		return actLetter
+	case LetterWithheld:
+		return actWithheld
 	case SessionOpen:
 		return actOpening
 	case SessionClose:
@@ -176,7 +192,7 @@ func (visits *visits) opened(key visitKey, event Event) (*visit, bool) {
 	started := &visit{
 		id: rand.Text(), opening: event, entry: "", exit: "", firstAct: event.at, lastAct: time.Time{},
 		dayEnd: event.at.UTC().Truncate(visitDay).Add(visitDay), closes: time.Time{}, stepMoments: nil, steps: 0,
-		letterSent: false,
+		letterSent: false, letterWithheld: false,
 	}
 	visits.byReader[key] = started
 	return started, true
@@ -217,6 +233,13 @@ func (visits *visits) closed(key visitKey, moment time.Time, cut bool) Event {
 	return ending.ended(moment, cut, visits.crawlerRules)
 }
 
+// letterTooSoon is whether a reader's letter, come at a moment, came sooner after their visit began than a person
+// writes one: never where they have no visit open by then, as a reader back after the gap or one not counted has none.
+func (visits *visits) letterTooSoon(key visitKey, moment time.Time) bool {
+	current, isOpen := visits.byReader[key]
+	return isOpen && !current.expired(moment) && moment.Sub(current.firstAct) < leastWritingTime
+}
+
 // crowdedOutCounted is how many acts found no room for a visit since it was last asked, and counts again from none.
 func (visits *visits) crowdedOutCounted() int64 {
 	counted := visits.crowdedOut
@@ -237,6 +260,8 @@ func (current *visit) took(event Event, acted act) {
 		current.stepped(event)
 	case actLetter:
 		current.letterSent = true
+	case actWithheld:
+		current.letterWithheld = true
 	case actOther, actOpening, actLeaving:
 	}
 }
@@ -285,14 +310,19 @@ type judgement struct {
 
 // judged is what a visit is judged by its own facts alone, so it can be judged again from its stored events: its
 // opening event's face, agent, network, referrer and campaign, its entry, the moments of its steps and how many they
-// were, and whether it sent a letter. An agent that is no person reading makes it a bot; on the web, where a step is a
-// request, so do more steps than a person reads, a pace no person reads at, an entry by the crawler's rules, or a
-// browser in a hosting provider's network; otherwise its agent says whether a person read it.
+// were, and whether it sent a letter or had one withheld. An agent that is no person reading makes it a bot, and on any
+// face so does a letter withheld as a bot's; on the web, where a step is a request, so do more steps than a person
+// reads, a pace no person reads at, an entry by the crawler's rules, or a browser in a hosting provider's network;
+// otherwise its agent says whether a person read it.
 func (current *visit) judged(crawlerRules string) judgement {
 	opening := current.opening
 	byAgent := agentVerdict(opening.Visitor.Agent.Kind)
 	switch {
-	case byAgent == verdictBot || !pacedByRequests(opening.Face):
+	case byAgent == verdictBot:
+		return judgement{verdict: byAgent, reason: reasonAgent}
+	case current.letterWithheld:
+		return judgement{verdict: verdictBot, reason: reasonLetter}
+	case !pacedByRequests(opening.Face):
 		return judgement{verdict: byAgent, reason: reasonAgent}
 	case current.steps > mostStepsKept:
 		return judgement{verdict: verdictBot, reason: reasonSteps}

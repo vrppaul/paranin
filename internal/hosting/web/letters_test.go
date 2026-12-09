@@ -269,29 +269,56 @@ func TestALetterReachesTheInboxWithItsClient(test *testing.T) {
 	}
 }
 
-// A letter that fills the trap a bot fills is answered as sent, as its fields read, and reaches no inbox.
-func TestALetterInTheTrapIsAnsweredAsSentAndKeptNowhere(test *testing.T) {
-	letters := &fakeInbox{refusal: nil, taken: nil}
-	fields := goodFields()
-	fields.Set(letter.TrapName, "https://spam.example")
-	response := post(letterServer(test, letters, false), letterRequest{fields: fields, accept: browserAcceptForm})
-	answeredAt := sentMails(test, response.Body.String())
-	if response.Code != http.StatusOK || !slices.Equal(answeredAt, []string{goodMail}) || len(letters.taken) != 0 {
-		test.Errorf("a letter in the trap = %d, said answered at %q, the inbox taking %d; want %d, %q and none",
-			response.Code, answeredAt, len(letters.taken), http.StatusOK, goodMail)
-	}
+// What a bot fills the trap with
+const trapFilled = "https://spam.example"
+
+// trapped are a letter's fields with the trap filled.
+func trapped(fields url.Values) url.Values {
+	fields.Set(letter.TrapName, trapFilled)
+	return fields
 }
 
-// sentMails are the mails a contact page says a letter sent is answered at.
-func sentMails(test *testing.T, body string) []string {
-	test.Helper()
-	mails := []string{}
-	for _, part := range elementsNamed(parsedPage(test, body), "span") {
-		if attributeOf(part, "data-part") == "sent-mail" && part.FirstChild != nil {
-			mails = append(mails, part.FirstChild.Data)
+// judgingServer is a server of the fixture content that hands its letters to an inbox, its record saying every letter
+// came too soon after its visit began, or none did.
+func judgingServer(test *testing.T, letters *fakeInbox, tooSoon bool) *Server {
+	recorded := newKeptEvents()
+	recorded.lettersTooSoon = tooSoon
+	server, _ := servedWith(test, fixtures.ContentFolder(test), false, Settings{
+		IndexNowKey: "", Letters: letters, TrustProxy: false, Logger: slog.New(slog.DiscardHandler), Recorder: recorded,
+		Visitors: testVisitors(test),
+	})
+	return server
+}
+
+// A letter judged a bot's, for filling the trap or for coming too soon after its visit began, reaches no inbox, and its
+// sender is answered as the sender of a letter the inbox takes is, in either format: sent where it reads, refused for
+// its problems where not, so a bot learns nothing of it.
+func TestALetterJudgedABotsIsAnsweredAsATakenOneAndKeptFromTheInbox(test *testing.T) {
+	badFields := url.Values{letter.FieldMail.Name(): {badMail}}
+	cases := []struct {
+		name    string
+		fields  url.Values
+		tooSoon bool
+		sent    url.Values
+	}{
+		{name: "a letter in the trap", fields: trapped(goodFields()), tooSoon: false, sent: goodFields()},
+		{name: "a letter too soon", fields: goodFields(), tooSoon: true, sent: goodFields()},
+		{name: "a letter too soon with problems", fields: badFields, tooSoon: true, sent: badFields},
+	}
+	for _, testCase := range cases {
+		for _, accept := range []string{browserAcceptForm, jsonType} {
+			test.Run(testCase.name+", "+accept, func(test *testing.T) {
+				withheld := &fakeInbox{refusal: nil, taken: nil}
+				answered := post(judgingServer(test, withheld, testCase.tooSoon), letterRequest{fields: testCase.fields, accept: accept})
+				taken := post(judgingServer(test, &fakeInbox{refusal: nil, taken: nil}, false), letterRequest{fields: testCase.sent, accept: accept})
+				sameBody := answered.Body.String() == taken.Body.String()
+				if answered.Code != taken.Code || !sameBody || len(withheld.taken) != 0 {
+					test.Errorf("the letter is answered %d, its body a taken letter's: %t, the inbox taking %d; want %d, the same body, and none taken",
+						answered.Code, sameBody, len(withheld.taken), taken.Code)
+				}
+			})
 		}
 	}
-	return mails
 }
 
 // A letter is refused before it is read where a browser says it comes from another site, or its body is no form a

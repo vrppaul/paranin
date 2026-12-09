@@ -472,6 +472,16 @@ func Read(fields Fields, offer Offer) (Letter, Refused, bool) {
 	return letter, Refused{First: problems[0], Others: problems[1:]}, true
 }
 
+// AsIfTaken is what a letter kept from the inbox as a bot's is answered with: refused for its problems, as the inbox
+// refuses a letter, else sent, so its sender cannot tell it from a letter the inbox took.
+func AsIfTaken(fields Fields, offer Offer) Outcome {
+	written, refusal, refused := Read(fields, offer)
+	if refused {
+		return refusal
+	}
+	return Sent{Letter: written}
+}
+
 // CheckAnswer is what is wrong with the fields of the questions asked, in the order asked, none where they read: the
 // check Read makes of each field, made when a face's reader passes a question rather than when the letter is sent. The
 // salary's question is asked as FieldSalary, which holds the currency it belongs to.

@@ -74,6 +74,22 @@ const (
 // LetterSent is a letter the inbox took, written on the web's contact page or in the TUI's form.
 type LetterSent struct{}
 
+// LetterWithheld is a letter the host judged a bot's and kept from the inbox, by why: its sender was answered as if it
+// were taken, and it reaches the owner nowhere but here. Its words are kept nowhere, as no letter's are.
+type LetterWithheld struct {
+	Reason Withholding `json:"reason"`
+}
+
+// Withholding is why a letter is judged a bot's: it filled the field no reader sees (letter.TrapName), or it came
+// sooner after its reader's visit began than a person writes one (Recorder.LetterTooSoon); none where it goes on.
+type Withholding string
+
+const (
+	WithheldNone    Withholding = ""
+	WithheldTrap    Withholding = "trap"
+	WithheldTooSoon Withholding = "too_soon"
+)
+
 // SessionOpen is a session over SSH opened on its first page, in a terminal of a size, in cells.
 type SessionOpen struct {
 	Columns int `json:"columns"`
@@ -167,7 +183,7 @@ const (
 )
 
 // reason is what a verdict rests on: the agent read with, the pace of the steps, how many they were, the visit's entry
-// by robots.txt, or the network its browser came through.
+// by robots.txt, the network its browser came through, or a letter of the visit's withheld as a bot's.
 type reason string
 
 const (
@@ -176,40 +192,46 @@ const (
 	reasonSteps   reason = "steps"
 	reasonRobots  reason = "robots"
 	reasonNetwork reason = "network"
+	reasonLetter  reason = "letter"
 )
 
 // The names of the events and the numbers of their schemas
 const (
 	firstSchema = 1
 	// secondSchema is a page read's and a request's, which the answer time raised
-	secondSchema       = 2
-	pageViewName       = "page.view"
-	requestName        = "request"
-	letterSentName     = "letter.sent"
-	sessionOpenName    = "session.open"
-	sessionCloseName   = "session.close"
-	commandRunName     = "command.run"
-	searchRunName      = "search.run"
-	formStepName       = "form.step"
-	copyName           = "copy"
-	themeSetName       = "theme.set"
-	visitEndName       = "visit.end"
-	pageViewSchema     = secondSchema
-	requestSchema      = secondSchema
-	letterSentSchema   = firstSchema
-	sessionOpenSchema  = firstSchema
-	sessionCloseSchema = firstSchema
-	commandRunSchema   = firstSchema
-	searchRunSchema    = firstSchema
-	formStepSchema     = firstSchema
-	copySchema         = firstSchema
-	themeSetSchema     = firstSchema
-	visitEndSchema     = firstSchema
+	secondSchema         = 2
+	pageViewName         = "page.view"
+	requestName          = "request"
+	letterSentName       = "letter.sent"
+	letterWithheldName   = "letter.withheld"
+	sessionOpenName      = "session.open"
+	sessionCloseName     = "session.close"
+	commandRunName       = "command.run"
+	searchRunName        = "search.run"
+	formStepName         = "form.step"
+	copyName             = "copy"
+	themeSetName         = "theme.set"
+	visitEndName         = "visit.end"
+	pageViewSchema       = secondSchema
+	requestSchema        = secondSchema
+	letterSentSchema     = firstSchema
+	letterWithheldSchema = firstSchema
+	sessionOpenSchema    = firstSchema
+	sessionCloseSchema   = firstSchema
+	commandRunSchema     = firstSchema
+	searchRunSchema      = firstSchema
+	formStepSchema       = firstSchema
+	copySchema           = firstSchema
+	themeSetSchema       = firstSchema
+	visitEndSchema       = firstSchema
 )
 
-func (PageView) named() name     { return name{event: pageViewName, schema: pageViewSchema} }
-func (Request) named() name      { return name{event: requestName, schema: requestSchema} }
-func (LetterSent) named() name   { return name{event: letterSentName, schema: letterSentSchema} }
+func (PageView) named() name   { return name{event: pageViewName, schema: pageViewSchema} }
+func (Request) named() name    { return name{event: requestName, schema: requestSchema} }
+func (LetterSent) named() name { return name{event: letterSentName, schema: letterSentSchema} }
+func (LetterWithheld) named() name {
+	return name{event: letterWithheldName, schema: letterWithheldSchema}
+}
 func (SessionOpen) named() name  { return name{event: sessionOpenName, schema: sessionOpenSchema} }
 func (SessionClose) named() name { return name{event: sessionCloseName, schema: sessionCloseSchema} }
 func (CommandRun) named() name   { return name{event: commandRunName, schema: commandRunSchema} }

@@ -25,6 +25,10 @@ const mostEventsATake = 2
 // How often the log says how many events the sink took and how many were dropped since it last said
 const heartbeatInterval = time.Minute
 
+// The longest a host waits to learn whether a letter came too soon, past which the letter goes on: Run answers at once
+// while it runs, so only a recorder stopped makes a host wait this long
+const longestLetterAsking = time.Second
+
 // StopGrace is how long Run goes on handing the sink the events still waiting once its context ends: it returns by
 // then whatever the sink does, those it could not hand counted as dropped, so a stop never waits on a stuck sink.
 const StopGrace = 5 * time.Second
@@ -49,9 +53,11 @@ type Sink interface {
 // Recorder takes each event a host hands it at once, never making the host wait, gathers them into batches (Run),
 // each stamped with its reader's visit, and hands each to its sink from a writer of its own, so a sink that stalls
 // stops neither the gathering nor the count; it counts what the sink took and what was dropped, and logs both a
-// minute.
+// minute. It knows the visits open, so it tells a host whether a letter came too soon after its visit began.
 type Recorder struct {
 	pending chan Event
+	// letterAskings are the hosts' questions whether a letter came too soon, which Run answers from the visits
+	letterAskings chan letterAsking
 	// batches hands the writer a batch once it has written the last
 	batches chan []Event
 	sink    Sink
@@ -69,8 +75,41 @@ type Recorder struct {
 // enters by the page of the crawler's rules, robots.txt at the address the host serves it, a crawler's.
 func NewRecorder(sink Sink, logger *slog.Logger, crawlerRules string) *Recorder {
 	return &Recorder{
-		pending: make(chan Event, pendingCapacity), batches: make(chan []Event), sink: sink, logger: logger,
-		visits: newVisits(crawlerRules), emitted: atomic.Int64{}, dropped: atomic.Int64{}, inHand: atomic.Int64{},
+		pending: make(chan Event, pendingCapacity), letterAskings: make(chan letterAsking), batches: make(chan []Event),
+		sink: sink, logger: logger, visits: newVisits(crawlerRules), emitted: atomic.Int64{}, dropped: atomic.Int64{},
+		inHand: atomic.Int64{},
+	}
+}
+
+// letterAsking is a host's question whether a reader's letter, come at a moment, came too soon, and where Run puts the
+// answer, which has room for it, so Run never waits to answer.
+type letterAsking struct {
+	key    visitKey
+	moment time.Time
+	answer chan bool
+}
+
+// LetterTooSoon is whether a letter, of the reader its event names, came sooner after their visit began than a person
+// writes one, a bot's that posts straight after its first page: the minimum fill time against form spam, measured from
+// the visit's start, as the server sees no form's steps on the web. It is false where the reader has no visit open, as
+// a reader back after the visit's gap or one not counted has none, and where Run does not take the question within
+// longestLetterAsking, so a letter waits on the record no longer than that and is never withheld for its silence.
+func (recorder *Recorder) LetterTooSoon(ctx context.Context, sending Event) bool {
+	key, keyed := keyOf(sending)
+	if !keyed {
+		return false
+	}
+	asking := letterAsking{key: key, moment: time.Now(), answer: make(chan bool, 1)}
+	unanswered := time.NewTimer(longestLetterAsking)
+	defer unanswered.Stop()
+	select {
+	case recorder.letterAskings <- asking:
+		// Run answers in the same step that takes the question
+		return <-asking.answer
+	case <-unanswered.C:
+		return false
+	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -91,9 +130,10 @@ type gathering struct {
 }
 
 // Run gathers the events into batches, each stamped with its visit, and hands each to the writer until the context
-// ends, a batch as it fills or a second after its first event came; each second it ends the visits a gap or a day's
-// end has closed, and each minute it logs the counts. Then it ends every visit open, cutting those not yet closed,
-// hands on what waits, for StopGrace at most, logs the counts a last time, and returns. It runs once.
+// ends, a batch as it fills or a second after its first event came; it answers whether a letter came too soon as it
+// is asked; each second it ends the visits a gap or a day's end has closed, and each minute it logs the counts. Then
+// it ends every visit open, cutting those not yet closed, hands on what waits, for StopGrace at most, logs the counts a
+// last time, and returns. It runs once.
 //
 // The batching tick ends the visits too, those closed a batch's second before it, so an act Record stamped before its
 // visit closed, still waiting while a batch is handed on, finds the visit open; a visit's end comes two seconds late,
@@ -113,6 +153,9 @@ func (recorder *Recorder) Run(ctx context.Context) {
 			return
 		case event := <-gathered.room(recorder.pending):
 			gathered.batch = recorder.visits.take(event, gathered.batch)
+		case asking := <-recorder.letterAskings:
+			gathered.batch = recorder.caughtUp(gathered.batch)
+			asking.answer <- recorder.visits.letterTooSoon(asking.key, asking.moment)
 		case gathered.handedTo(recorder.batches) <- gathered.batch:
 			gathered = gathering{batch: make([]Event, 0, largestBatch), due: false}
 		case <-batching.C:
@@ -178,6 +221,21 @@ func (recorder *Recorder) drain(batch []Event, written <-chan struct{}) {
 	case <-grace.C:
 		recorder.dropped.Add(recorder.inHand.Swap(0))
 	}
+}
+
+// caughtUp is a batch with the events waiting added while it has room, each stamped with its visit, so a question
+// about a visit sees every act recorded before it: a page read just before a letter, still waiting, opens its visit
+// first. A batch full while the sink stalls leaves the rest waiting, and the question is answered from what was taken.
+func (recorder *Recorder) caughtUp(batch []Event) []Event {
+	for hasRoom(batch) {
+		select {
+		case event := <-recorder.pending:
+			batch = recorder.visits.take(event, batch)
+		default:
+			return batch
+		}
+	}
+	return batch
 }
 
 // withWaiting is a batch with every event still waiting added, each stamped with its visit.

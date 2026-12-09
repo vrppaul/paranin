@@ -5,6 +5,7 @@ description: Why I check my agent's rules with code, and why every finding has "
 status: published
 published: 2026-12-09T12:00+01:00
 tags: [claude-review, agents, code-review]
+releases: [1.9.0, 1.9.1]
 ---
 > Never write single-line proxy functions unless necessary.
 >

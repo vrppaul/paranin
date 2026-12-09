@@ -1,3 +1,4 @@
 title: Why claude-review is built this way
 line: "Posts on claude-review's releases: what changed, and why it is built that way."
+project: claude-review
 posts: [rules-a-model-forgets]

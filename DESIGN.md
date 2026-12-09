@@ -816,8 +816,7 @@ The body of a project's page, its sections in two groups (owner, 2026-11-26).
   built it, which stands only where he has written it. Then, under a `quiet` rule across the grid, the details a user
   looks up, their titles in `heading`; where a project has none, no rule.
 - What the side holds: a Clip; Links, one a line, `row_half` apart, each a link by its name, then a colon and its line
-  in `muted`, as Contents; a post the blog tags with the project's name, `in the blog` in `muted` over it as a small
-  Tile (LatestPosts).
+  in `muted`, as Contents. The posts about the project stand at its end (ProjectEnd).
 - Clip: a recording of the project at work, which the site never hosts: its still, a frame of the recording, the site's
   own small image, framed in a `quiet` hairline, a Link to the project's README on GitHub, where the recording plays at
   its top; under it `▶ watch on GitHub` bold, ▶ in `accent`, then what it shows, `small` in `muted`; no length. The

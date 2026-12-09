@@ -1,0 +1,62 @@
+/* a post's picture (DESIGN.md, Article): a button over the picture in the text, the cursor over it a zoom-in, which opens
+ * the picture alone over the page: the page behind it faded by the scrim and nothing else in sight. The window fills the
+ * screen and its one button fills the window, so a press or a tap anywhere closes it; the picture stands in its middle
+ * at its file's size at the scale the shots are taken at, shrunk to fit the screen. On a phone, where fitting would leave
+ * it as small as in the text, it keeps that size and the window scrolls to the rest of it */
+.picture-open {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+
+.picture-view {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: none;
+}
+
+.picture-view::backdrop {
+  background: var(--scrim);
+}
+
+.picture-view-close {
+  display: flex;
+  width: 100%;
+  min-height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+/* the focus ring stands inside the screen's edge, where the window has no room outside it */
+.picture-view-close:focus-visible {
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.article .picture-view img {
+  max-width: 100%;
+  max-height: 100dvh;
+  margin: auto;
+}
+
+@media (width < 53.75rem) {
+  .article .picture-view img {
+    flex: none;
+    max-width: none;
+    max-height: none;
+  }
+}

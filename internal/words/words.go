@@ -173,7 +173,8 @@ type Words struct {
 	FormSend     string `yaml:"form_send"`
 	FormOptional string `yaml:"form_optional"`
 	FormSkipped  string `yaml:"form_skipped"`
-	// FormClose names the button that closes the form's window, and FormCloseKey, its tooltip, the key that does too.
+	// FormClose names the button that closes the form's window, and a post's picture's, and FormCloseKey, the form's
+	// tooltip, the key that does too.
 	FormClose    string `yaml:"form_close"`
 	FormCloseKey string `yaml:"form_close_key"`
 	// FormBack leads from a letter sent back to the address the writer wrote from.

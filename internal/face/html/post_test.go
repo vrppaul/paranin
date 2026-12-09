@@ -437,7 +437,8 @@ func TestADatedPostsPageNamesItsDays(test *testing.T) {
 	}
 }
 
-// A picture of a post arrives with its address, its words for a reader who cannot see it, and its size.
+// A picture of a post arrives with its address, its words for a reader who cannot see it, and its size, in the button
+// that opens it.
 func TestAPostsPictureArrivesWithItsAddressWordsAndSize(test *testing.T) {
 	const (
 		address = "/blog/reading-slowly/margin.png"
@@ -447,10 +448,38 @@ func TestAPostsPictureArrivesWithItsAddressWordsAndSize(test *testing.T) {
 	)
 	post := fixturePost(test)
 	root := parsedPage(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
-	picture := soleElement(test, elementsNamed(root, postPictureTag), address)
+	opener := soleElement(test, partsNamed(root, pictureOpenPart), pictureOpenPart)
+	picture := soleElement(test, elementsNamed(opener, postPictureTag), address)
 	for attribute, want := range map[string]string{"src": address, postAltAttribute: alt, "width": width, "height": height} {
 		if got := attributeOf(picture, attribute); got != want {
 			test.Errorf("the picture's %s is %q, want %q", attribute, got, want)
+		}
+	}
+}
+
+// A picture opens as itself in a window that a form closes by its own method, the picture's words kept on it and the
+// close named for a screen reader, its file shown at the scale the post's shots are taken at.
+func TestAPostsPictureOpensInAWindowItsOwnButtonCloses(test *testing.T) {
+	const (
+		address = "/blog/reading-slowly/margin.png"
+		alt     = "A noted margin"
+		dense   = address + " 2x"
+	)
+	post := fixturePost(test)
+	root := parsedPage(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
+	window := soleElement(test, partsNamed(root, pictureViewPart), pictureViewPart)
+	form := soleElement(test, elementsNamed(window, formTag), formTag)
+	if method := attributeOf(form, methodAttribute); method != dialogTag {
+		test.Errorf("the window's form closes it by method %q, want %q", method, dialogTag)
+	}
+	closer := soleElement(test, elementsNamed(form, postButtonTag), postButtonTag)
+	if attributeOf(closer, labelAttribute) == "" {
+		test.Error("the button that closes the window has no name for a screen reader")
+	}
+	picture := soleElement(test, elementsNamed(closer, postPictureTag), address)
+	for attribute, want := range map[string]string{"src": address, postAltAttribute: alt, "srcset": dense} {
+		if got := attributeOf(picture, attribute); got != want {
+			test.Errorf("the open picture's %s is %q, want %q", attribute, got, want)
 		}
 	}
 }

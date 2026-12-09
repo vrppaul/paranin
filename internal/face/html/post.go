@@ -48,6 +48,15 @@ const (
 	outlineHeadingPart = "outline-heading"
 )
 
+// A post's picture opens over the page (DESIGN.md, Article): the parts the site's script finds, the button that opens
+// it and the window it opens, and the density its file is shown at in that window, the scale the post's shots are
+// taken at, so the window shows it at half the file's pixels
+const (
+	pictureOpenPart = "picture-open"
+	pictureViewPart = "picture-view"
+	pictureDensity  = "2x"
+)
+
 // Post writes a post, its document and the kind its head holds, as a page of HTML (DESIGN.md, Pages): what the page
 // says of itself, its record as linked data where it has one, then its head, its outline, its article, the panes at its
 // foot and the foot line. A post has no tabs: it is drawn whole, in the blog's session, its window the post's slug, its

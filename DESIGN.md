@@ -673,7 +673,13 @@ A post's body, in the text's column.
   punctuation `faint`, every other word `text`. Code in a language the site does not colour, or in none, stands in
   `text`.
 - A picture: a block of its own in the text's column, as wide as its file and never wider than the column, its shape
-  kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`.
+  kept and its room held before it comes; its caption under it, half a row below, `small` in `muted`. A press or a tap
+  on it, the cursor over it `zoom-in`, opens it as the picture alone on the page faded by `scrim`, over the page
+  (owner, 2026-12-09): no hint, frame, caption, status line or visible close button. Esc, and a press or a tap anywhere,
+  close it; a screen reader names the close. On a wide screen it is as large as fits the screen and never above its
+  file's pixels at the scale the shot is taken at, twice a CSS pixel; on a phone, where fitting would leave it as small
+  as in the text, it keeps that size, half the file's pixels, and scrolls sideways inside the view; pinch zoom is the
+  browser's own.
 - A diagram: an SVG in `face` at `small`, on the grid of cells its layout gives for the text's column, its labels and
   names wrapped to fit it, by words and a path after its slashes, never a word broken, sized in ems so it grows with
   the reader's text. The

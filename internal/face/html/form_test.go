@@ -82,7 +82,7 @@ func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) 
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			root := parsedPage(test, testCase.page)
-			dialogs := elementsNamed(root, dialogTag)
+			dialogs := partsNamed(root, writePart)
 			if len(dialogs) != testCase.dialogs {
 				test.Fatalf("the page holds %d dialogs, want %d", len(dialogs), testCase.dialogs)
 			}

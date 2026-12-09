@@ -10,6 +10,7 @@ import type { Component } from "svelte";
 import "../ui/ui.css";
 import { startTheme } from "../controllers/theme";
 import { startVimSwitch } from "../controllers/vimswitch";
+import { PICTURE_OPEN } from "../controllers/picturemarkup";
 import { WRITE_DIALOG } from "../controllers/writedialog";
 import { islandNames } from "../islands/markup";
 import type { WidgetProps } from "../islands/widgets";
@@ -64,6 +65,10 @@ if (document.querySelector(WRITE_DIALOG) !== null) {
   void import("../controllers/form").then(({ startForm }) =>
     startForm(document, (address, init) => fetch(address, init)),
   );
+}
+// a post's pictures open in a window over the page
+if (document.querySelector(PICTURE_OPEN) !== null) {
+  void import("../controllers/pictures").then(({ startPictures }) => startPictures(document));
 }
 void import("../controllers/copy").then(({ startCopying }) => startCopying(document, navigator.clipboard, TIMES.toast));
 void import("../controllers/technologies").then(({ startTechnologies }) => startTechnologies(document));

@@ -37,7 +37,7 @@ func newSessionEvents() sessionEvents {
 	return sessionEvents{recorded: make(chan events.Event, eventsAtMost), lettersTooSoon: false}
 }
 
-func (kept sessionEvents) LetterTooSoon(context.Context, events.Event, time.Duration) bool {
+func (kept sessionEvents) LetterTooSoon(context.Context, events.Event, events.Writing) bool {
 	return kept.lettersTooSoon
 }
 

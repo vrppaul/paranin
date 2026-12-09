@@ -129,12 +129,6 @@ func (field Field) Name() string {
 // fills it for a bot's. A bot fills a field named for a website most readily.
 const TrapName = "website"
 
-// FormOpenName is the name of a hidden field a face's form holds, empty, which the page's script fills as the letter
-// goes: how long the page the form stands on has been open, in whole milliseconds. A host believes a long time, so a
-// letter from a tab restored after a while, whose page opens a new visit, is never judged too soon; a form posted
-// with no script, or a bot posting straight, says nothing.
-const FormOpenName = "open_ms"
-
 // NotTaken is why a letter that reads was not taken, which an inbox says and a face words.
 type NotTaken int
 

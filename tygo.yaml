@@ -12,12 +12,14 @@ packages:
       letter.ProblemKind: ProblemKind
     frontmatter: |
       import type { ProblemKind } from "./letter";
-  # what letter holds once for the terminal's form, the face's markup and the script: the kinds of problem and the
-  # limits of the typo rule. A package is written to one file, so the two Go files share it.
+  # what letter holds once for the terminal's form, the face's markup and the script: the kinds of problem, the limits
+  # of the typo rule, and the fields the script says how a letter was written in. A package is written to one file, so
+  # the Go files share it.
   - path: github.com/vrppaul/paranin/internal/letter
     output_path: web/src/domain/letter.ts
     include_files:
       - problemkind.go
       - typolimits.go
+      - formsigns.go
     preserve_comments: none
     enum_style: union

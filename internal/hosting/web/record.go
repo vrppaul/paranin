@@ -6,7 +6,6 @@ import (
 	"net/netip"
 	"net/url"
 	"strings"
-	"time"
 	"unicode"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -16,11 +15,11 @@ import (
 )
 
 // Recorder takes what a reader did, never making them wait, and says whether a letter came too soon after its
-// reader's visit began, unless its form says it was open long enough, the letter waiting on it a moment at most. The
+// reader's visit began, unless its form says what a person's says, the letter waiting on it a moment at most. The
 // events package's recorder is one.
 type Recorder interface {
 	Record(event events.Event)
-	LetterTooSoon(ctx context.Context, sending events.Event, formOpen time.Duration) bool
+	LetterTooSoon(ctx context.Context, sending events.Event, said events.Writing) bool
 }
 
 // Visitors names a reader by the address and the agent they arrive with, keeping neither. The visitors package's are

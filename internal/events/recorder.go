@@ -89,17 +89,25 @@ type letterAsking struct {
 	answer chan bool
 }
 
+// Writing is what a letter's form says of how it was written, as the page's script says it: how long the form's page
+// had been open, and whether the form came back filled, its fields holding text before any input on the page's load,
+// as a reload restores them. A form posted with no script, and the TUI's, say neither.
+type Writing struct {
+	Open     time.Duration
+	Restored bool
+}
+
 // LetterTooSoon is whether a letter, of the reader its event names, came sooner after their visit began than a person
 // writes one, a bot's that posts straight after its first page: the minimum fill time against form spam, measured from
-// the visit's start, as the server sees no form's steps on the web. A form that says it was open the least time at
-// least, as the page's script says of its form, is believed whatever the visit's age, so a tab restored after the
-// visit's gap, whose page opens a new visit, is no bot's. It is false where the reader has no visit open: on the web a
-// reader back after the gap, or one not counted, has none, while a session over SSH has its visit whoever reads it. It
-// is false too where Run does not take the question within longestLetterAsking, so a letter waits on the record no
-// longer than that and is never withheld for its silence.
-func (recorder *Recorder) LetterTooSoon(ctx context.Context, sending Event, formOpen time.Duration) bool {
+// the visit's start, as the server sees no form's steps on the web. What its form says is believed whatever the
+// visit's age: a page open the least time at least, as a tab restored after the visit's gap says, whose page opens a
+// new visit, and a form come back filled, as a reload says, which starts the page's time again. It is false where the
+// reader has no visit open: on the web a reader back after the gap, or one not counted, has none, while a session over
+// SSH has its visit whoever reads it. It is false too where Run does not take the question within
+// longestLetterAsking, so a letter waits on the record no longer than that and is never withheld for its silence.
+func (recorder *Recorder) LetterTooSoon(ctx context.Context, sending Event, said Writing) bool {
 	key, keyed := keyOf(sending)
-	if !keyed || formOpen >= leastWritingTime {
+	if !keyed || said.Restored || said.Open >= leastWritingTime {
 		return false
 	}
 	asking := letterAsking{key: key, moment: time.Now(), answer: make(chan bool, 1)}

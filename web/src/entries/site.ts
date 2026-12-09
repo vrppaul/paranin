@@ -61,7 +61,7 @@ if (!RUNS_COMMANDS) {
   void import("../controllers/dialog").then(({ startDialogCommands }) => startDialogCommands(document));
 }
 // the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it; either
-// says how long its page has been open as its letter goes
+// says how its letter was written as it goes
 if (document.querySelector(WRITE_DIALOG) !== null) {
   void import("../controllers/form").then(({ startForm }) =>
     startForm(
@@ -71,7 +71,9 @@ if (document.querySelector(WRITE_DIALOG) !== null) {
     ),
   );
 } else if (document.querySelector(WRITE_FORM) !== null) {
-  void import("../controllers/formopen").then(({ startFormOpen }) => startFormOpen(document, () => performance.now()));
+  void import("../controllers/formsigns").then(({ startFormSigns }) =>
+    startFormSigns(document, () => performance.now()),
+  );
 }
 // a post's pictures open in a window over the page
 if (document.querySelector(PICTURE_OPEN) !== null) {

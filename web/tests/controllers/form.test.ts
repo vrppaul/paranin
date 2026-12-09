@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { LetterAnswer } from "../../src/domain/clientdata";
+import { FormOpenName } from "../../src/domain/letter";
 import { startForm, type Post } from "../../src/controllers/form";
 import { drawnPage } from "../drawn";
 
@@ -46,9 +47,7 @@ const TOO_MANY_STATUS = 429;
 // A status a host answers with where something went wrong it does not say
 const FAILED_STATUS = 500;
 
-// The field the host reads how long the form's page was open from, as it names it; how long a test's page has been
-// open, as performance.now says it, and as the field says it, in whole milliseconds
-const FORM_OPEN_FIELD = "open_ms";
+// How long a test's page has been open, as performance.now says it, and as the field says it, in whole milliseconds
 const PAGE_OPEN = 12345.4;
 const SAID_OPEN = "12345";
 
@@ -387,7 +386,7 @@ test("a letter goes saying how long its page has been open", () => {
   answerToMessage();
   type(MESSAGE, WRITTEN_MESSAGE);
   found(NEXT).click();
-  expect(postedFields(post)?.get(FORM_OPEN_FIELD)).toBe(SAID_OPEN);
+  expect(postedFields(post)?.get(FormOpenName)).toBe(SAID_OPEN);
 });
 
 test("a letter sent shows every question asked as its line, and where the answer goes with the focus on it", async () => {

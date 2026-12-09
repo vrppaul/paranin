@@ -563,9 +563,11 @@ where the letter goes, then asks one question at a time (owner, 2026-11-28).
   reader sees. Its sender sees what the sender of a letter delivered sees, Sent or the problems, so a bot learns
   nothing; the site records it as withheld, by why, and keeps its words nowhere. The time since the visit began stands
   for the form's steps, which the page asks in the browser alone: a letter in the TUI comes only through them, and a
-  post straight from a bot comes in a second. The page's script says how long the form's page has been open, which the
-  site believes over the visit, so a tab restored after a while is no bot's. A reader behind a VPN, back after a gap,
-  or not counted on the web is never judged a bot's for that alone.
+  post straight from a bot comes in a second. The page's script says how long the form's page has been open and
+  whether the form came back filled, which the site believes over the visit, so a tab restored after a while, or
+  reloaded with what was typed kept, is no bot's. A reader behind a VPN, back after a gap, or not counted on the web is
+  never judged a bot's for that alone. Left: a reader with no script whose tab comes back with the contact page's
+  answers kept and who sends within 2.4 seconds is judged a bot's.
 
 ### Tooltip and Toast
 

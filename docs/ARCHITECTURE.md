@@ -1632,11 +1632,16 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   one that fills the field no reader sees, the trap. The time stands for
   the form's steps, which the page asks in the browser alone and the
   TUI's letter cannot skip. The page's script writes into the letter how
-  long its page has been open, and a letter that says the least time at
-  least is never judged too soon, so a tab restored after the gap, whose
-  page opens a new visit, is believed. The recorder answers the host from
-  its visits, taking first the acts still waiting, a visit opened after
-  the letter came not counting, and a host waits for it a second at most.
+  it was written, in the form on any page and on the contact page alike,
+  and a host believes it: a page open the least time at least, as a tab
+  restored after the gap says, whose page opens a new visit; or a form
+  come back filled, its fields holding text before any input on the
+  page's load, as a reload, a discarded tab or a restored session says,
+  which starts the page's time again. Either is never judged too soon,
+  and a bot that runs no script says neither. The recorder answers the
+  host from its visits, taking first the acts still waiting, a visit
+  opened after the letter came not counting, and a host waits for it a
+  second at most.
   On the web a reader with no visit open, back after the gap or not
   counted, is never judged so; over SSH every session has its visit, a
   reader not counted too. A network is never a reason. A bot's letter
@@ -1648,8 +1653,8 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   policy refuses. What it lets through: a bot that posts with no page
   read first has no visit, nor does one that asks not to be counted, and
   both reach the inbox. What it may refuse: a person with no script whose
-  tab is restored after the gap, the contact page's answers kept, who
-  sends within 2.4 seconds.
+  tab comes back, by a reload or after the gap, the contact page's
+  answers kept, who sends within 2.4 seconds; with the script, no person.
   No address is kept: the one place an address enters
   (`internal/visitors`) names the reader for the day by a keyed hash
   of their client's block and agent under a salt made each day, places

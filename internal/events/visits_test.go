@@ -350,7 +350,7 @@ func incidentActs(reading reader) []Event {
 // A letter is too soon where it comes sooner after its reader's visit began than a person writes one, on any face, a
 // session over SSH of a reader not counted among them; never where its reader has no visit open, as a reader back
 // after the visit's gap has none, nor one not counted on the web; never where its form says it was open the least
-// time at least, as a tab restored after the gap says.
+// time at least, as a tab restored after the gap says, or that it came back filled, as a reload says.
 func TestALetterSoonerAfterItsVisitBeganThanAPersonWritesOneIsTooSoon(test *testing.T) {
 	const (
 		// as that bot posted after its first page, and a person who wrote for two minutes
@@ -360,28 +360,31 @@ func TestALetterSoonerAfterItsVisitBeganThanAPersonWritesOneIsTooSoon(test *test
 	browsing, terminal := browserReader("a1b2"), terminalReader("c3d4", "s1")
 	uncounted, terminalUncounted := browserReader(""), terminalReader("", "s2")
 	firstPage := []Event{browsing.act("/", PageView{Prefetch: false, Took: 0})}
+	// what a form posted with no script says of its writing, and the TUI's
+	unsaid := Writing{Open: 0, Restored: false}
 	cases := []struct {
-		name     string
-		acts     []Event
-		after    time.Duration
-		formOpen time.Duration
-		sending  Event
-		want     bool
+		name    string
+		acts    []Event
+		after   time.Duration
+		said    Writing
+		sending Event
+		want    bool
 	}{
-		{name: "as the visit's first page is still waiting", acts: firstPage, after: 0, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: true},
-		{name: "straight after the visit's first page", acts: firstPage, after: straightAfter, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: true},
-		{name: "after a page and a probe of missing paths, as a bot of a hosting network did", acts: incidentActs(browsing), after: straightAfter, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: true},
-		{name: "just under the least time", acts: firstPage, after: leastWritingTime - time.Millisecond, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: true},
-		{name: "at the least time", acts: firstPage, after: leastWritingTime, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: false},
-		{name: "after a person's writing", acts: firstPage, after: personsWrite, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: false},
-		{name: "from a form open just under the least time", acts: firstPage, after: straightAfter, formOpen: leastWritingTime - time.Millisecond, sending: browsing.act("/contact", LetterSent{}), want: true},
-		{name: "from a form open the least time, in a visit just begun", acts: firstPage, after: straightAfter, formOpen: leastWritingTime, sending: browsing.act("/contact", LetterSent{}), want: false},
-		{name: "with no visit open", acts: []Event{}, after: 0, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: false},
-		{name: "back after the visit's gap", acts: firstPage, after: visitGap, formOpen: 0, sending: browsing.act("/contact", LetterSent{}), want: false},
-		{name: "of a reader not counted on the web", acts: []Event{uncounted.act("/", PageView{Prefetch: false, Took: 0})}, after: straightAfter, formOpen: 0, sending: uncounted.act("/contact", LetterSent{}), want: false},
-		{name: "over SSH straight after the session opened", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: straightAfter, formOpen: 0, sending: terminal.act("/", LetterSent{}), want: true},
-		{name: "over SSH of a reader not counted", acts: []Event{terminalUncounted.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: straightAfter, formOpen: 0, sending: terminalUncounted.act("/", LetterSent{}), want: true},
-		{name: "over SSH after a person's writing", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: personsWrite, formOpen: 0, sending: terminal.act("/", LetterSent{}), want: false},
+		{name: "as the visit's first page is still waiting", acts: firstPage, after: 0, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "straight after the visit's first page", acts: firstPage, after: straightAfter, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "after a page and a probe of missing paths, as a bot of a hosting network did", acts: incidentActs(browsing), after: straightAfter, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "just under the least time", acts: firstPage, after: leastWritingTime - time.Millisecond, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "at the least time", acts: firstPage, after: leastWritingTime, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "after a person's writing", acts: firstPage, after: personsWrite, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "from a form open just under the least time", acts: firstPage, after: straightAfter, said: Writing{Open: leastWritingTime - time.Millisecond, Restored: false}, sending: browsing.act("/contact", LetterSent{}), want: true},
+		{name: "from a form open the least time, in a visit just begun", acts: firstPage, after: straightAfter, said: Writing{Open: leastWritingTime, Restored: false}, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "from a form come back filled on a reload, in a visit just begun", acts: firstPage, after: straightAfter, said: Writing{Open: straightAfter, Restored: true}, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "with no visit open", acts: []Event{}, after: 0, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "back after the visit's gap", acts: firstPage, after: visitGap, said: unsaid, sending: browsing.act("/contact", LetterSent{}), want: false},
+		{name: "of a reader not counted on the web", acts: []Event{uncounted.act("/", PageView{Prefetch: false, Took: 0})}, after: straightAfter, said: unsaid, sending: uncounted.act("/contact", LetterSent{}), want: false},
+		{name: "over SSH straight after the session opened", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: straightAfter, said: unsaid, sending: terminal.act("/", LetterSent{}), want: true},
+		{name: "over SSH of a reader not counted", acts: []Event{terminalUncounted.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: straightAfter, said: unsaid, sending: terminalUncounted.act("/", LetterSent{}), want: true},
+		{name: "over SSH after a person's writing", acts: []Event{terminal.act("/", SessionOpen{Columns: 80, Rows: 24})}, after: personsWrite, said: unsaid, sending: terminal.act("/", LetterSent{}), want: false},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -392,8 +395,8 @@ func TestALetterSoonerAfterItsVisitBeganThanAPersonWritesOneIsTooSoon(test *test
 					running.recorder.Record(acted)
 				}
 				time.Sleep(testCase.after)
-				if got := running.recorder.LetterTooSoon(test.Context(), testCase.sending, testCase.formOpen); got != testCase.want {
-					test.Errorf("a letter %s, %v after, its form open %v, is too soon: %t; want %t", testCase.name, testCase.after, testCase.formOpen, got, testCase.want)
+				if got := running.recorder.LetterTooSoon(test.Context(), testCase.sending, testCase.said); got != testCase.want {
+					test.Errorf("a letter %s, %v after, its form saying %+v, is too soon: %t; want %t", testCase.name, testCase.after, testCase.said, got, testCase.want)
 				}
 			})
 		})
@@ -422,7 +425,7 @@ func TestALetterIsNotTooSoonWhereTheRecorderDoesNotAnswer(test *testing.T) {
 		reading := browserReader("a1b2")
 		running.recorder.Record(reading.act("/", PageView{Prefetch: false, Took: 0}))
 		running.stopped(test)
-		if running.recorder.LetterTooSoon(test.Context(), reading.act("/contact", LetterSent{}), 0) {
+		if running.recorder.LetterTooSoon(test.Context(), reading.act("/contact", LetterSent{}), Writing{Open: 0, Restored: false}) {
 			test.Errorf("a letter asked of a recorder stopped is too soon; want it to go on")
 		}
 	})

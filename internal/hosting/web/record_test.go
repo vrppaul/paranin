@@ -31,32 +31,32 @@ const (
 	browserAcceptOf = "text/html"
 )
 
-// keptEvents keeps every event a server records, in order, and how long each letter's form said it was open; it says
+// keptEvents keeps every event a server records, in order, and what each letter's form said of its writing; it says
 // of every letter that it came too soon, or of none.
 type keptEvents struct {
 	mutex          sync.Mutex
 	kept           []events.Event
-	formOpens      []time.Duration
+	writings       []events.Writing
 	lettersTooSoon bool
 }
 
 // newKeptEvents keeps no event yet, and says of no letter that it came too soon.
 func newKeptEvents() *keptEvents {
-	return &keptEvents{mutex: sync.Mutex{}, kept: nil, formOpens: nil, lettersTooSoon: false}
+	return &keptEvents{mutex: sync.Mutex{}, kept: nil, writings: nil, lettersTooSoon: false}
 }
 
-func (recorded *keptEvents) LetterTooSoon(_ context.Context, _ events.Event, formOpen time.Duration) bool {
+func (recorded *keptEvents) LetterTooSoon(_ context.Context, _ events.Event, said events.Writing) bool {
 	recorded.mutex.Lock()
 	defer recorded.mutex.Unlock()
-	recorded.formOpens = append(recorded.formOpens, formOpen)
+	recorded.writings = append(recorded.writings, said)
 	return recorded.lettersTooSoon
 }
 
-// formsOpen are how long each letter's form said it was open, as the server handed them on.
-func (recorded *keptEvents) formsOpen() []time.Duration {
+// writingsSaid are what each letter's form said of its writing, as the server handed them on.
+func (recorded *keptEvents) writingsSaid() []events.Writing {
 	recorded.mutex.Lock()
 	defer recorded.mutex.Unlock()
-	return append([]time.Duration(nil), recorded.formOpens...)
+	return append([]events.Writing(nil), recorded.writings...)
 }
 
 func (recorded *keptEvents) Record(event events.Event) {
@@ -425,29 +425,34 @@ func TestWhereAReaderCameFromIsRecorded(test *testing.T) {
 	}
 }
 
-// A letter is judged by how long its form says its page was open, in milliseconds, as the page's script writes it;
-// a form that says nothing, or nothing that reads as a time to come, says no time at all.
-func TestALetterIsJudgedByHowLongItsFormSaysThePageWasOpen(test *testing.T) {
+// A letter is judged by what its form says of its writing, as the page's script writes it: how long its page was open,
+// in whole milliseconds, and whether it came back filled. A form that says nothing of either, or a time no page was
+// open, a word, a negative number or more milliseconds than any page is open, says no time; a restored field that
+// says anything but the script's word says the form did not come back filled.
+func TestALetterIsJudgedByWhatItsFormSaysOfItsWriting(test *testing.T) {
 	const restoredTab = 2*time.Hour + 345*time.Millisecond
 	cases := []struct {
-		name string
-		said []string
-		want time.Duration
+		name     string
+		open     []string
+		restored []string
+		want     events.Writing
 	}{
-		{name: "a tab open two hours", said: []string{strconv.FormatInt(restoredTab.Milliseconds(), 10)}, want: restoredTab},
-		{name: "no time, as a form posted with no script", said: nil, want: 0},
-		{name: "a word", said: []string{"soon"}, want: 0},
-		{name: "a time past", said: []string{"-2400"}, want: 0},
-		{name: "a time longer than any", said: []string{"99999999999999999999"}, want: 0},
+		{name: "a tab open two hours", open: []string{strconv.FormatInt(restoredTab.Milliseconds(), 10)}, restored: nil, want: events.Writing{Open: restoredTab, Restored: false}},
+		{name: "a form come back filled", open: []string{"900"}, restored: []string{letter.FormRestoredSaid}, want: events.Writing{Open: 900 * time.Millisecond, Restored: true}},
+		{name: "nothing, as a form posted with no script", open: nil, restored: nil, want: events.Writing{Open: 0, Restored: false}},
+		{name: "a word for the time", open: []string{"soon"}, restored: nil, want: events.Writing{Open: 0, Restored: false}},
+		{name: "a negative time", open: []string{"-2400"}, restored: nil, want: events.Writing{Open: 0, Restored: false}},
+		{name: "a time longer than any page is open", open: []string{"99999999999999999999"}, restored: nil, want: events.Writing{Open: 0, Restored: false}},
+		{name: "a word other than the script's for a form come back filled", open: nil, restored: []string{"yes"}, want: events.Writing{Open: 0, Restored: false}},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
 			fields := goodFields()
-			fields[letter.FormOpenName] = testCase.said
+			fields[letter.FormOpenName], fields[letter.FormRestoredName] = testCase.open, testCase.restored
 			post(server, letterRequest{fields: fields, contentType: "", accept: "", referer: "", forwarded: nil, fetchSite: ""})
-			if got := kept.formsOpen(); !slices.Equal(got, []time.Duration{testCase.want}) {
-				test.Errorf("a letter whose form said %q was judged as open %v; want %v", testCase.said, got, testCase.want)
+			if got := kept.writingsSaid(); !slices.Equal(got, []events.Writing{testCase.want}) {
+				test.Errorf("a letter whose form said %q open and %q restored was judged as %+v; want %+v", testCase.open, testCase.restored, got, testCase.want)
 			}
 		})
 	}

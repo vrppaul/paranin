@@ -40,9 +40,12 @@ const (
 	notSentPart   = "not-sent"
 )
 
-// The hidden field the site's script fills, as the letter goes, with how long the form's page has been open
-// (web/src/controllers/formopen.ts), found by its part
-const formOpenPart = "form-open"
+// The hidden fields the site's script fills as the letter goes, how long the form's page has been open and whether
+// the form came back filled (web/src/controllers/formsigns.ts), each found by its part
+const (
+	formOpenPart     = "form-open"
+	formRestoredPart = "form-restored"
+)
 
 // How the site's script asks the form one question at a time (web/src/controllers/form.ts): each question, by its
 // field and how it is answered; the line a question passed leaves, its marks of answered and skipped, its answer and

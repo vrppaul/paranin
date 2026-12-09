@@ -31,7 +31,7 @@ import {
 } from "../domain/form";
 import { suggestionOf } from "../domain/mailtypo";
 import { ProblemKindMalformed, ProblemKindMissing } from "../domain/letter";
-import { stampFormOpen, type Clock } from "./formopen";
+import { FormSigns, type Clock } from "./formsigns";
 import { WRITE_DIALOG, WRITE_FORM } from "./writedialog";
 
 // The parts as the server draws them: each question and the line it leaves, that line's marks of answered and skipped,
@@ -130,13 +130,13 @@ interface FormParts {
   sentMail: HTMLElement;
 }
 
-/** Asks the page's form one question at a time and sends its letter by a post, saying how long the page has been open
- * by a clock, where the page has the Dialog drawn whole; otherwise the form stays as the server drew it, every question
- * at once. */
+/** Asks the page's form one question at a time and sends its letter by a post, saying how it was written, its page's
+ * time read by a clock, where the page has the Dialog drawn whole; otherwise the form stays as the server drew it,
+ * every question at once. */
 export function startForm(page: Document, post: Post, clock: Clock): void {
   const parts = formPartsOf(page);
   if (parts !== undefined) {
-    new FormAsking(parts, post, clock).start();
+    new FormAsking(parts, post, new FormSigns(parts.form, clock)).start();
   }
 }
 
@@ -240,7 +240,7 @@ class FormAsking {
   constructor(
     private readonly parts: FormParts,
     private readonly post: Post,
-    private readonly clock: Clock,
+    private readonly signs: FormSigns,
   ) {
     this.asking = firstAsking(parts.first);
   }
@@ -483,11 +483,11 @@ class FormAsking {
     }
   }
 
-  /** What came of the letter posted as the form would post it, saying how long its page has been open: not sent, with
-   * nothing said why, where no answer came. */
+  /** What came of the letter posted as the form would post it, saying how it was written: not sent, with nothing said
+   * why, where no answer came. */
   private async posted(): Promise<PostedAnswer> {
     const { form } = this.parts;
-    stampFormOpen(form, this.clock);
+    this.signs.stamp();
     try {
       const response = await this.post(form.action, {
         method: POSTED,

@@ -1127,7 +1127,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   frame wraps it, over OSC 52 as y does, and the command line says `copied: ` and the code where it is one line, and
   how many lines in the site's words, `copied: 12 lines`, where it is more.
 - A link in a post's text and its sources stays underlined in `muted`, as the page's Link (owner, 2026-12-09). With
-  sixteen colours or none the one chosen is marked as the list marks its own there.
+  sixteen colours or none, where `sunk` has no colour of its own and the underline marks every text link at rest, the
+  one chosen is reversed as well, as what colour tells is told by reversing or underlining too; the list's tiles,
+  underlined only when chosen, keep their underline alone.
 - A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
 - A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
   participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its

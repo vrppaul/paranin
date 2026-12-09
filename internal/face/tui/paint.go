@@ -447,7 +447,13 @@ func (paint paint) linkStyle(style lipgloss.Style, piece run, pointed bool) lipg
 	if piece.linkPart.isWord() {
 		style = paint.underlined(style)
 	}
-	return paint.onPanel(style)
+	style = paint.onPanel(style)
+	// with sixteen colours or none the panel has no ground of its own, and a post's text link is underlined at rest
+	// already, so the one chosen is reversed as well; a tile, not underlined at rest, keeps its underline alone
+	if piece.linkPart == textLinkWord && paint.fewColours {
+		style = style.Reverse(true)
+	}
+	return style
 }
 
 // highlightedStyle is a result's look over the look of a run of a kind: underlined where the terminal shows no colours,

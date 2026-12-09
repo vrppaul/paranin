@@ -350,17 +350,14 @@ func (frame Frame) SSH() Way {
 }
 
 // SSHWayTo is the way a terminal reaches a page over ssh, giving what the page is. A page of the blog is reached as the
-// user the session opens it for (D26), the name :e opens it by too (blogPages): a post's current version by its
-// number, any other page of the blog by its path, each in its language's folder; a filtered list, which has no name of
-// its own, by the list it filters. Any other page is reached by the site's own command, which opens the résumé.
+// user the session opens it for (D26), the name :e opens it by too (blogPages): a post by its slug, any other page of
+// the blog by its path, each in its language's folder; a filtered list, which has no name of its own, by the list it
+// filters. Any other page is reached by the site's own command, which opens the résumé.
 func (frame Frame) SSHWayTo(head document.Head) Way {
 	page := head.Page
-	switch kind := head.Kind.(type) {
+	switch head.Kind.(type) {
 	case document.HeadPost:
 		path := routes.Path(page, routes.FormatChosen)
-		if page.Revision == "" {
-			path = routes.NumberPath(page.Translation, kind.Number)
-		}
 		return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHPostGives)
 	case document.HeadList:
 		unfiltered, _ := page.Unfiltered()

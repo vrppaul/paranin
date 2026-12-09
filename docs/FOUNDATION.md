@@ -45,7 +45,7 @@ Each decision carries one of three marks:
 | D23 | The blog holds the author's own thoughts and what he learned, each written up as an article; the original in English, translations beside it (D12). Interactive parts at least on the web, a reduced post over SSH (§5.4). | 2026-11-22 |
 | D24 | A post has revisions: the reader sees which date's version they read and can open an older one (§5.4, Revisions). | 2026-11-22 |
 | D25 | Posts group into series, and carry tags; the blog lists its posts by year or by series, and a tag filters the list (§5.4, Series, tags and lists; the tag alone, owner, 2026-11-24). | 2026-11-22 |
-| D26 | A post has a slug and a short number, both reached as `blog/…` in every face: `paran.in/blog/12`, `:e blog/12`, `ssh blog/12@paran.in` (§5.4, Addresses). | 2026-11-22 |
+| D26 | A post has a slug and a short number, both reached as `blog/…` in every face: `paran.in/blog/12`, `:e blog/12`, `ssh blog/12@paran.in`; the page offers the slug, `ssh blog/<slug>@paran.in` (§5.4, Addresses). | 2026-11-22, 2026-12-09 |
 | D27 | The whole site, the blog among it, has good SEO and Open Graph; its model is `docs/SEO.md` (owner, 2026-11-24). | 2026-11-22 |
 
 ## 2. What must hold whatever we build
@@ -844,7 +844,7 @@ and SSH to the host: "without a new binary" does not mean without a build.
   tag's place of the list's `:` menu shows it in the list's window.
 - **Over SSH** the user name is the address: `ssh blog@paran.in` opens the
   TUI on the list, `ssh blog/12@paran.in` and `ssh blog/<slug>@paran.in`
-  on the post. SSH has no path, and sends no host name a server could
+  on the post; a post's page offers the slug (owner, 2026-12-09). SSH has no path, and sends no host name a server could
   route by, but anyone may connect under any name (FR-1), and OpenSSH
   passes `blog/12` as it is written. A name that names no post opens the
   résumé, as a login name does.

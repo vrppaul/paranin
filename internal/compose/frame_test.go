@@ -8,7 +8,7 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// A page of the blog is reached over ssh as the user the session opens it for (D26): a post by its number, in its
+// A page of the blog is reached over ssh as the user the session opens it for (D26): a post by its slug, in its
 // language's folder, a list by its path; any other page by the site's own command, which opens the résumé.
 func TestAPageIsReachedOverSSHByTheNameItsSessionOpens(test *testing.T) {
 	site := SiteOf(Prepare(fixtures.LoadedContent(test)), publicOnTheDay())
@@ -22,8 +22,8 @@ func TestAPageIsReachedOverSSHByTheNameItsSessionOpens(test *testing.T) {
 		{name: "the list", page: document.PageOf(document.PageBlog), want: "ssh blog@example.test"},
 		{name: "the list by series", page: document.PageOf(document.PageBlogSeries), want: "ssh blog/series@example.test"},
 		{name: "the list filtered by a tag", page: document.PageOf(document.PageBlog).FilteredBy("reading"), want: "ssh blog@example.test"},
-		{name: "a post", page: document.PostPage(fixturePostSlug), want: "ssh blog/1@example.test"},
-		{name: "a translation", page: document.PostPage(fixturePostSlug).InLanguage("ru"), want: "ssh ru/blog/1@example.test"},
+		{name: "a post", page: document.PostPage(fixturePostSlug), want: "ssh blog/reading-slowly@example.test"},
+		{name: "a translation", page: document.PostPage(fixturePostSlug).InLanguage("ru"), want: "ssh ru/blog/reading-slowly@example.test"},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {

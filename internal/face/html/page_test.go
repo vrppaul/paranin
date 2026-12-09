@@ -614,7 +614,7 @@ func TestEveryPageEndsWithTheFootLine(test *testing.T) {
 			name: "a post's page", page: pages.post,
 			links:    []string{"/", "/blog", "/blog", "/blog/reading-slowly", "/blog/reading-slowly.md", printedCVPath},
 			current:  []string{"/blog/reading-slowly"},
-			commands: []string{"ssh blog/1@example.test", "curl https://example.test/blog/reading-slowly"},
+			commands: []string{"ssh blog/reading-slowly@example.test", "curl https://example.test/blog/reading-slowly"},
 		},
 		{
 			name: "the blog's list by year", page: pages.blogByYear,

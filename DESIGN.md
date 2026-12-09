@@ -340,7 +340,7 @@ scrolls `row_2` clear of it, `row_4` on a phone, and the line's own parts, alway
 ### Hint
 
 A window of tmux's over the foot line, which a way's chip opens: the way's command whole to copy and what it gives.
-`ssh` holds the command that opens the page shown over ssh (D26): on a post `ssh blog/1@…`, giving "This post in your
+`ssh` holds the command that opens the page shown over ssh (D26): on a post `ssh blog/<slug>@…` (owner, 2026-12-09), giving "This post in your
 terminal." (owner, 2026-11-25); on the blog's lists `ssh blog@…` or `ssh blog/series@…`, giving "The blog in your
 terminal." (owner, 2026-11-25); on any other page the site's `ssh …`, giving the résumé as an app. `curl` gives the page
 shown, whole, as a manual. The chip in the line reads `❯ ssh` on every page. It stands a `nudge` over the foot line's
@@ -971,7 +971,7 @@ page's 16px grown by 1.75.
 - One set of spaces and sizes on every card: 64px over the title, from the card's top or from the header's rule; one
   gap, 37.8px, between the title and its line; every word but a title at 42px; the way in, the command that reaches
   the page over ssh, `ssh paran.in` on the résumé and a project, the user the session opens a page of the blog for
-  on the blog's, `ssh blog@paran.in` on the list and `ssh blog/1@paran.in` on a post (D26), as the page's Command
+  on the blog's, `ssh blog@paran.in` on the list and `ssh blog/<slug>@paran.in` on a post (D26; owner, 2026-12-09), as the page's Command
   chip, ❯ in `prompt` and the command in `text` on `sunk` in a `muted` hairline with the `radius`, 36.96px of room
   at its sides and 23.1px over and under its words, 506px down; all of it from the left margin, 100.8px in.
 - Words longer than their lines, a post's title, a line, a lead, are cut after the last whole word that fits, an

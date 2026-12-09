@@ -188,7 +188,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(search_console_clicks{app=\"$app\"}[$__range])) / sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > -1",
+          "expr": "sum(sum_over_time(search_console_clicks{app=\"$app\"}[$__range])) / (sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > 0)",
           "range": false,
           "instant": true
         }
@@ -238,7 +238,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum(sum_over_time(search_console_position_sum{app=\"$app\"}[$__range])) / sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > 0",
+          "expr": "sum(sum_over_time(search_console_position_sum{app=\"$app\"}[$__range])) / (sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > 0)",
           "range": false,
           "instant": true
         }
@@ -337,7 +337,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum without (day) (search_console_clicks{app=\"$app\"})",
+          "expr": "sum without (day) (last_over_time(search_console_clicks{app=\"$app\"}[1d]))",
           "legendFormat": "Clicks",
           "range": true,
           "instant": false
@@ -349,7 +349,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum without (day) (search_console_impressions{app=\"$app\"})",
+          "expr": "sum without (day) (last_over_time(search_console_impressions{app=\"$app\"}[1d]))",
           "legendFormat": "Impressions",
           "range": true,
           "instant": false
@@ -450,7 +450,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum without (day) (search_console_clicks{app=\"$app\"}) / (sum without (day) (search_console_impressions{app=\"$app\"}) > 0)",
+          "expr": "sum without (day) (last_over_time(search_console_clicks{app=\"$app\"}[1d])) / (sum without (day) (last_over_time(search_console_impressions{app=\"$app\"}[1d])) > 0)",
           "legendFormat": "Click rate",
           "range": true,
           "instant": false
@@ -462,7 +462,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum without (day) (search_console_position_sum{app=\"$app\"}) / (sum without (day) (search_console_impressions{app=\"$app\"}) > 0)",
+          "expr": "sum without (day) (last_over_time(search_console_position_sum{app=\"$app\"}[1d])) / (sum without (day) (last_over_time(search_console_impressions{app=\"$app\"}[1d])) > 0)",
           "legendFormat": "Average position",
           "range": true,
           "instant": false
@@ -552,7 +552,7 @@
     {
       "type": "table",
       "title": "Top queries",
-      "description": "What people searched when Google showed the site, over the dashboard's range, the most shown first. Google leaves out the queries it keeps private for their few searchers, so these add up to less than the totals.",
+      "description": "What people searched when Google showed the site, over the dashboard's range: the 20 most shown, the most first. Google leaves out the queries it keeps private for their few searchers, so these add up to less than the totals.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria"
@@ -565,7 +565,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum by (query) (sum_over_time(search_console_impressions_by_query{app=\"$app\"}[$__range])) > 0",
+          "expr": "topk(20, sum by (query) (sum_over_time(search_console_impressions_by_query{app=\"$app\"}[$__range])) > 0)",
           "format": "table",
           "range": false,
           "instant": true
@@ -732,7 +732,7 @@
     {
       "type": "table",
       "title": "Top pages",
-      "description": "The pages Google showed in its results over the dashboard's range, the most shown first. Here an impression counts for each page a search showed, so two pages in one search count twice.",
+      "description": "The pages Google showed in its results over the dashboard's range: the 20 most shown, the most first. Here an impression counts for each page a search showed, so two pages in one search count twice.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria"
@@ -745,7 +745,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sum by (page) (sum_over_time(search_console_impressions_by_page{app=\"$app\"}[$__range])) > 0",
+          "expr": "topk(20, sum by (page) (sum_over_time(search_console_impressions_by_page{app=\"$app\"}[$__range])) > 0)",
           "format": "table",
           "range": false,
           "instant": true
@@ -912,7 +912,7 @@
     {
       "type": "bargauge",
       "title": "Countries",
-      "description": "Impressions over the dashboard's range by the searcher's country, as Google names it (ISO 3166-1, three letters).",
+      "description": "Impressions over the dashboard's range by the searcher's country, as Google names it (ISO 3166-1, three letters): the 10 with the most.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoria"
@@ -925,7 +925,7 @@
             "uid": "victoria"
           },
           "editorMode": "code",
-          "expr": "sort_desc(sum by (country) (sum_over_time(search_console_impressions_by_country{app=\"$app\"}[$__range])) > 0)",
+          "expr": "sort_desc(topk(10, sum by (country) (sum_over_time(search_console_impressions_by_country{app=\"$app\"}[$__range])) > 0))",
           "legendFormat": "{{country}}",
           "range": false,
           "instant": true

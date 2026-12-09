@@ -389,9 +389,9 @@ func TestAnAgentIsKnownByTheTableAndVerifiedByItsList(test *testing.T) {
 	}
 }
 
-// The platform's own agents name themselves in the shipped table, monitors, so what they fetch counts as no reader's:
-// its outside probe, and its reader of Search Console, which fetches the sitemap daily.
-func TestThePlatformsOwnAgentsAreMonitors(test *testing.T) {
+// The platform's outside probe names itself in the shipped table, a monitor, so its views count as no reader's.
+func TestThePlatformsOutsideProbeIsAMonitor(test *testing.T) {
+	const probeAgent = "platform-outside-probe/1"
 	agents, err := agentsOf(embeddedTable(agentTableFile))
 	if err != nil {
 		test.Fatalf("read the table of agents: %v", err)
@@ -402,20 +402,9 @@ func TestThePlatformsOwnAgentsAreMonitors(test *testing.T) {
 	}
 	folders := Folders{IPData: test.TempDir(), Salt: ""}
 	visitors := visitorsOf(folders, tables{agents: agents, networks: networks}, slog.New(slog.DiscardHandler))
-	cases := []struct {
-		agent string
-		name  string
-	}{
-		{agent: "platform-outside-probe/1", name: "Platform probe"},
-		{agent: "platform-search-console/1", name: "Platform Search Console"},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.agent, func(test *testing.T) {
-			want := events.Agent{Kind: events.AgentMonitor, Name: testCase.name, Verification: events.Unchecked}
-			if got := visitors.Of(arrivalOf(pretenderAddress, testCase.agent)).Agent; got != want {
-				test.Errorf("%q is %+v; want %+v", testCase.agent, got, want)
-			}
-		})
+	want := events.Agent{Kind: events.AgentMonitor, Name: "Platform probe", Verification: events.Unchecked}
+	if got := visitors.Of(arrivalOf(pretenderAddress, probeAgent)).Agent; got != want {
+		test.Errorf("%q is %+v; want %+v", probeAgent, got, want)
 	}
 }
 

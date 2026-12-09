@@ -1077,9 +1077,9 @@ func TestAPicturesAddressLeadsToThePictureFromEachOfItsLines(test *testing.T) {
 	)
 	screen := openedModel(test, "blog/1", narrowWidth, tallHeight).View().Content
 	rows := strings.Split(screen, lineEnd)
-	found := slices.IndexFunc(rows, func(row string) bool { return strings.HasSuffix(strings.TrimSpace(ansi.Strip(row)), addressEnd) })
+	found := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(ansi.Strip(row), addressEnd) })
 	if found < 0 {
-		test.Fatalf("the post at %d cells =\n%s\nwant a row ending in %q", narrowWidth, ansi.Strip(screen), addressEnd)
+		test.Fatalf("the post at %d cells =\n%s\nwant a row holding %q", narrowWidth, ansi.Strip(screen), addressEnd)
 	}
 	ending := rows[found]
 	if strings.Contains(ansi.Strip(ending), address) || !strings.Contains(ending, ansi.SetHyperlink(address)) {

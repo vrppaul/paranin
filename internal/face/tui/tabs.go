@@ -49,9 +49,10 @@ type tab struct {
 // laidTab is a tab laid out for a size: what the keys move through on it, and what stays in sight over it.
 type laidTab struct {
 	lines []line
-	// links are what a key goes to, in reading order, none on a tab the keys scroll
+	// links are what a key goes to, in reading order, none on a tab the keys scroll; and how the keys go over them
 	links []laidLink
-	// opening is the place among the links of the one the keys stand on as the tab opens
+	walk  linkWalk
+	// opening is the place among the links of the one the keys stand on as the tab opens, noLink where none is chosen
 	opening int
 	// opensAtTop is whether the tab stays at its top, that link out of sight, till a key stands on a link, as the
 	// résumé's first screen does
@@ -66,9 +67,6 @@ type laidTab struct {
 	outline laidOutline
 	// margin are the marks the lines hang in the page's margin, the experience's career's bar
 	margin []marginMark
-	// folds are the lines that open or shut a fold on a tab the keys scroll, a post's: Enter on one in sight, or a
-	// click, does what the line says, as the keys that walk links do on a tab with links
-	folds []laidLink
 }
 
 // overLines are the spans of a tab's lines what stays in sight may stand over: each group's of the blog's list, and
@@ -196,9 +194,10 @@ type layout struct {
 	today time.Time
 	// unfolded are the roles whose description and the quotes whose rest the reader opened on the page laid out
 	unfolded foldSet
-	// highlightsAreTerms is whether a highlight among the words is a term where a post defines it, drawn strong as well:
-	// in a post's text and its sources (DESIGN.md, Article); elsewhere a highlight is a result worth seeing first
-	highlightsAreTerms bool
+	// inPostText is whether the words are a post's text or its sources (DESIGN.md, Article), where a highlight is a term
+	// the post defines, drawn strong as well, and a link stays underlined and copies its address; elsewhere a highlight
+	// is a result worth seeing first
+	inPostText bool
 }
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then
@@ -231,7 +230,7 @@ func (layout layout) tab(shown tab) laidTab {
 // linesAlone is a tab laid out in lines, with no link, no group of the blog's list, no named section and no mark in
 // the margin.
 func linesAlone(lines []line) laidTab {
-	return laidTab{lines: lines, links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil, folds: nil}
+	return laidTab{lines: lines, links: nil, walk: linkToLink, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: nil, outline: noOutline(), margin: nil}
 }
 
 // stacked is lines above others, a blank row between the two where both hold lines.
@@ -376,7 +375,7 @@ func (layout layout) block(block document.Block, indent int) linkedLines {
 		// a section's side under its words (DESIGN.md, The TUI)
 		return layout.blocks(typed.Blocks, indent)
 	case document.Clip:
-		// a recording, which a cell cannot hold, drawn as a picture is (DESIGN.md, The TUI)
+		// a recording, which a cell cannot hold, stood in for by what it shows and its address (DESIGN.md, The TUI)
 		lines = layout.standIn(typed.Plays, document.PlainText(typed.Shows), indent)
 	case document.Reference:
 		// the details set apart from the story by the quiet rule a post's sources stand under
@@ -517,7 +516,7 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 func commandRows(command string, width int) []line {
 	words := []word{}
 	for written := range strings.FieldsSeq(command) {
-		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, action: nil, goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, action: nil, inPart: false}})
+		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, action: nil, linkPart: linkWord, inPart: false}})
 	}
 	prompt := line{plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth)}
 	return packed(prompt, line{plainRun(codeGoesOnMark, kindFaint)}, words, width)
@@ -525,7 +524,7 @@ func commandRows(command string, width int) []line {
 
 // boxRun is a piece of a box's edge, muted as the page draws the Command's hairline, so the box shows on any ground.
 func boxRun(edge string) run {
-	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, goesOnLink: false}
+	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
 }
 
 // table lays out a table's rows a line each, each cell in a column as wide as the widest cell of its own, the last

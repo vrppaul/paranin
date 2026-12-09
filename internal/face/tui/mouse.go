@@ -31,7 +31,7 @@ func (model Model) clicked(click tea.Mouse) (Model, tea.Cmd) {
 		return model.footerClicked(click.X)
 	}
 	clicked, action := model.screen.clickedOn(click.Y, click.X)
-	return model.withScreen(clicked).followed(action), nil
+	return model.withScreen(clicked).followed(action)
 }
 
 // footerClicked is the model after a click on a column of the footer: a window chosen, as its digit chooses it; a

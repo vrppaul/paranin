@@ -15,8 +15,7 @@ const (
 )
 
 // copiedValue copies the value on the line the search found, as Neovim's yy yanks a line: the match a search or n
-// showed stands in for the cursor this TUI has not. The value goes to the reader's clipboard over OSC 52, which the
-// terminal at their end takes. The witness is told whether it found one.
+// showed stands in for the cursor this TUI has not. The witness is told whether it found one.
 func (model Model) copiedValue() (Model, tea.Cmd) {
 	value, found := model.screen.valueFound()
 	model.witness.Saw(Copied{Found: found})
@@ -24,6 +23,12 @@ func (model Model) copiedValue() (Model, tea.Cmd) {
 		model.said = commandMessage{text: nothingToCopyOpening + searchKey + nothingToCopyClosing, failed: true}
 		return model, nil
 	}
+	return model.copied(value)
+}
+
+// copied is the model after a value went to the reader's clipboard over OSC 52, which the terminal at their end takes,
+// the command line saying what went: y's value found, or the address of a post's link Enter or a click took.
+func (model Model) copied(value string) (Model, tea.Cmd) {
 	// the command line is one line, so each run of spaces, tabs and line ends in a value, as a post's code holds, is
 	// said as one space
 	model.said = commandMessage{text: copiedOpening + strings.Join(strings.Fields(value), space), failed: false}

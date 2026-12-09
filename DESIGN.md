@@ -1030,7 +1030,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   ProjectHead writes it, words joined by ` · `, not chips.
 - A project's page as the page's, as far as a terminal can draw it (owner, 2026-11-26): in one column, its name, then
   what it is, what gets it and what tells about it, then its sections and their sides, each side under its section's
-  words, then its end; one window. A Clip, which a cell cannot hold, is drawn as a picture is: what it shows in
+  words, then its end; one window. A Clip, which a cell cannot hold, stands in by a line each: what it shows in
   `text`, its address in `faint`, both links to it.
 - The projects tab as the page's ProjectList (owner, 2026-11-27): the featured projects as the blog's list lays its
   tiles, as many in a row as hold one, their edges shared; in each the name bold, a link to its page, its line under
@@ -1104,8 +1104,25 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   in sight as the post scrolls, the heading read marked `▌` in `accent` hanging before it in the page's margin, as the
   page marks it (Outline). The panes side by side, filling the text's and the sources' columns, on a page 106 cells
   wide, one under the other narrower, the next first.
-- A picture, which a cell cannot hold, is a line each: its alt text in `text`, its address in `faint`, both links to
-  the picture, and its caption in `muted`, as the page sets it.
+- A picture, which a cell cannot hold, is an image block (owner, 2026-12-09): a code frame's square `quiet` frame
+  across the text's column, `image` in `faint` set into its top edge as a code frame's language, a row of room
+  inside, its alt text in `text` wrapped to the frame, then its whole address in `faint`, a link to the picture by
+  OSC 8, broken after its slashes where it is wider than the frame, a row of room and the bottom edge; its caption
+  `muted` under the frame, as the page sets it.
+- A post's links are chosen as lynx chooses them (owner, 2026-12-09): a link of its text or of its sources, an image
+  block, which is its address, and a quote's fold. j chooses the next link where it is in sight below the one chosen,
+  or below the page's top where none is; where none is in sight below, j scrolls a line, so text with no link reads as
+  before; k the same upward. The post opens with none chosen. The link chosen is marked as the list marks its own, on
+  `sunk` with its words underlined in `accent`, an image block on `sunk` across its inside, its address underlined;
+  a move that takes it out of sight chooses the link in sight nearest where the page went, and none where none is in
+  sight. Enter on the link chosen, or a plain click on a link or anywhere inside an image block, copies its address to
+  the reader's clipboard over OSC 52, as y copies a value, and the command line says `copied: ` and the address, as
+  y's does; on a fold it opens or shuts it. The server cannot open the reader's browser; Ctrl or Cmd, with Shift where
+  the TUI takes the mouse, and a click stays the terminal's own OSC 8. The head's links and the panes' are followed by
+  that click alone.
+- A link in a post's text and its sources stays underlined, in its own colour, as the page's Link (owner,
+  2026-12-09). With sixteen colours or none, which give `sunk` no colour of its own, the one chosen is reversed as well
+  (not approved).
 - A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
 - A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
   participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its
@@ -1122,7 +1139,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   the room the page gives it, from the text's left edge to the sources' right edge where they stand beside the text,
   starting a blank row below the last row a source beside the text above takes, the sources' column empty beside its
   own rows; the text's column alone where the sources stand at the text's end. One wider than that room even wrapped
-  stands in as a picture does, its alt text and the address of the post's page, since a wrapped picture is no picture.
+  stands in by a line each, its alt text in `text` and the address of the post's page in `faint`, both links there,
+  since a wrapped picture is no picture.
   The manual writes the same rows as text, in its page's width, and stands in on the same rule.
 - A chart is drawn in the diagram's box marks, its colours and its rule for the room (owner, 2026-12-04): each part a box
   `┌─┐` `│ name │` `└─┘`; each arrow leaves its box by a tee, `├──▶` across or `┬` `│` `▼` down, a loop `┬` `└─┘` `▲`
@@ -1141,9 +1159,8 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   and its words, drawn as the signature's are (owner, 2026-12-05).
 - A quote that folds shows the blocks before its fold, then a line as a role's fold stands, `▸` bold in the accent and
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
-  opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; a post's
-  keys scroll as they do and walk no link, so Enter takes the first fold whose line is in sight, and the window of
-  keys names it. What the reader opened lasts as a role's fold does, till the session ends. The manual writes the quote whole, with no fold.
+  opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; with no
+  link chosen, Enter takes the first fold whose line is in sight, and the window of keys names it. What the reader opened lasts as a role's fold does, till the session ends. The manual writes the quote whole, with no fold.
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
   Article draws (owner, 2026-12-03), its caption under the table. The diagrams stand side by side, a gap of four cells
   between them, each wrapped to its share of the room a diagram may take, where that holds them; else one under the
@@ -1158,7 +1175,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The TUI takes the mouse, as Neovim and tmux do with theirs on (owner, 2026-11-25). A click on a window of the footer
   chooses it, as its digit does; on the session not shown, `[blog]` or `[paran.in]`, shows it as the reader left it,
   as tmux switches a client; on `? keys` opens the window of keys. A click on a link of the blog's list stands the keys
-  on it and follows it, as Enter does. The wheel scrolls three lines a step, as Neovim's `mousescroll`. The mouse
+  on it and follows it, as Enter does; one on a post's link chooses it and copies its address. The wheel scrolls three lines a step, as Neovim's `mousescroll`. The mouse
   works in normal mode alone: typing after `:` or `/` a click does nothing, and with the window of keys open a click
   closes it. A reader selects text with Shift held, and follows a link with Shift added to the terminal's own click
   for it, Option in iTerm2, as in any terminal program that takes the mouse.

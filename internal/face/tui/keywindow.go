@@ -29,21 +29,12 @@ func windowKeys() []string {
 	return []string{keyWindowKey, spaceKey}
 }
 
-// keyNotes are the rows of the window of keys on a tab, the keys of normal mode in the order a reader learns them: on
-// a tab with links j and k go from link to link, as the list's ways, tags and posts, and Enter follows one; the keys
-// between tabs only where more than one tab shows; the key that switches the session only where there is a session to
-// switch to; and what q does on the tab's page. On a tab the keys scroll that holds a fold, Enter opens or shuts the
-// one in sight. The arrows, Home, End, Shift+Tab and Ctrl+C, which only stand in for keys the window names, are left
-// out.
+// keyNotes are the rows of the window of keys on a tab, the keys of normal mode in the order a reader learns them: how
+// j, k and Enter go over the tab's links (movingNotes); the keys between tabs only where more than one tab shows; the
+// key that switches the session only where there is a session to switch to; and what q does on the tab's page. The
+// arrows, Home, End, Shift+Tab and Ctrl+C, which only stand in for keys the window names, are left out.
 func (screen screen) keyNotes(place int, switchable bool) []hint {
-	moving := []hint{{key: downKey + space + upKey, does: "line down / up"}}
-	switch {
-	case len(screen.laid[place].links) > 0:
-		moving = []hint{{key: downKey + space + upKey, does: "link after / before"}, {key: enterMark, does: "follow the link"}}
-	case len(screen.laid[place].folds) > 0:
-		moving = append(moving, hint{key: enterMark, does: "open / shut a fold"})
-	}
-	notes := append(moving, hint{key: topKey + topKey + space + bottomKey, does: "top / bottom"})
+	notes := append(screen.movingNotes(place), hint{key: topKey + topKey + space + bottomKey, does: "top / bottom"})
 	if lastTab := len(screen.tabs) - 1 + firstTabNumber; lastTab > firstTabNumber {
 		notes = append(notes,
 			hint{key: previousKey + space + nextKey, does: "tab before / after"},
@@ -62,6 +53,30 @@ func (screen screen) keyNotes(place int, switchable bool) []hint {
 		hint{key: escapeKey, does: "end the search"},
 		hint{key: quitKey, does: closingHint(screen.tabs[place].page)},
 	)
+}
+
+// movingNotes are the rows of the window of keys that say how j, k and Enter go on a tab: on a tab with no link they
+// scroll; on one whose keys stand on a link always, as the list's ways, tags and posts, j and k go from link to link
+// and Enter follows one; on one whose links are chosen in sight, a post's, j and k choose a link in sight or scroll,
+// and Enter copies a link's address and opens or shuts a fold, each where the tab holds one.
+func (screen screen) movingNotes(place int) []hint {
+	movingKeys, laid := downKey+space+upKey, screen.laid[place]
+	if len(laid.links) == 0 {
+		return []hint{{key: movingKeys, does: "line down / up"}}
+	}
+	switch laid.walk {
+	case linkToLink:
+		return []hint{{key: movingKeys, does: "link after / before"}, {key: enterMark, does: "follow the link"}}
+	case linkInSight:
+	}
+	notes := []hint{{key: movingKeys, does: "link, else a line"}}
+	if slices.ContainsFunc(laid.links, copiesAddress) {
+		notes = append(notes, hint{key: enterMark, does: "copy the link"})
+	}
+	if slices.ContainsFunc(laid.links, togglesFold) {
+		notes = append(notes, hint{key: enterMark, does: "open / shut a fold"})
+	}
+	return notes
 }
 
 // openKeys opens the window of keys where it shows whole on the screen; where it does not, the keys stay in normal

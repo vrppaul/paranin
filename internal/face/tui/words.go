@@ -134,8 +134,8 @@ const (
 // and, for a kind painted in several colours, its tone: which of them it takes, going along the name's gradient; and
 // where it is a note's number citing the note, the note's number, by which a post's source stands beside the line that
 // cites it; and what the link it is part of does on Enter, the spaces between the link's words too, where the keys
-// stand on it on a tab that walks its links, none on any other run; and whether it opens its line going on the link
-// the line before ends in, a line breaking that link's words.
+// stand on it on a tab that walks its links, none on any other run, and what part of that link it is; and whether it
+// opens its line going on the link the line before ends in, a line breaking that link's words.
 type run struct {
 	text        string
 	kind        kind
@@ -145,15 +145,29 @@ type run struct {
 	tone        int
 	cites       int
 	action      linkAction
+	linkPart    linkPart
 	goesOnLink  bool
 }
+
+// linkPart is what a run of a link is to it, which says how the paint marks it.
+type linkPart int
+
+const (
+	// linkWord is a word of the link, or a space between two, underlined where the keys stand on it
+	linkWord linkPart = iota
+	// textLinkWord is a word of a link in a post's text, underlined always, as the page's Link
+	textLinkWord
+	// linkGround is room the link takes beside its words, as the inside of an image block's frame: on the panel's
+	// ground where the keys stand on it, and never underlined
+	linkGround
+)
 
 // The note a run that cites none names, since a note's number counts from one
 const noCitation = 0
 
 // plainRun is a text of a kind, as one run with no mark of its own.
 func plainRun(text string, shown kind) run {
-	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, goesOnLink: false}
+	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
 }
 
 // linkRun is a text of a kind as one run of a link that does an action where the keys stand on it, none where the
@@ -180,24 +194,25 @@ type word struct {
 
 // wordSpace is the space between two words, one column wide: of the text's kind but inside words shown as one, as a
 // filter chosen, reversed whole, which may break at its spaces; highlighted where it lay in a highlight; doing what
-// the link it lay in does, none outside a link; and whether it lies inside a part, where a line breaks only when the
-// part is wider than the line.
+// the link it lay in does, none outside a link, and what part of the link it is; and whether it lies inside a part,
+// where a line breaks only when the part is wider than the line.
 type wordSpace struct {
 	kind        kind
 	highlighted bool
 	action      linkAction
+	linkPart    linkPart
 	inPart      bool
 }
 
 // textSpace is the space between two words that lay in no mark and no link.
 func textSpace() wordSpace {
-	return wordSpace{kind: kindText, highlighted: false, action: nil, inPart: false}
+	return wordSpace{kind: kindText, highlighted: false, action: nil, linkPart: linkWord, inPart: false}
 }
 
 // run is the space laid on a line.
 func (gap wordSpace) run() run {
 	laid := linkRun(space, gap.kind, gap.action)
-	laid.highlighted = gap.highlighted
+	laid.highlighted, laid.linkPart = gap.highlighted, gap.linkPart
 	return laid
 }
 
@@ -210,12 +225,14 @@ func (layout layout) words(spans []document.Span, base kind) []word {
 // valueWords are the words of a fact's value, read as text, each run carrying the value they read as, which y
 // copies from any line of them.
 func (layout layout) valueWords(value []document.Span) []word {
-	return layout.formWords(value, run{text: "", kind: kindText, highlighted: false, address: "", copied: document.PlainText(value), tone: 0, cites: noCitation, action: nil, goesOnLink: false})
+	form := plainRun("", kindText)
+	form.copied = document.PlainText(value)
+	return layout.formWords(value, form)
 }
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, highlightsAreTerms: layout.highlightsAreTerms, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	reader := wordReader{site: layout.site, inPostText: layout.inPostText, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -234,13 +251,13 @@ func wordOf(text string, shown kind) word {
 	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
-// wordReader gathers words from spans read one by one: a word goes on until a space ends it; a highlight's words
-// strong as well where its highlights are terms, as the layout it reads for says.
+// wordReader gathers words from spans read one by one: a word goes on until a space ends it; in a post's text, as the
+// layout it reads for says, a highlight's words strong as well and a link's copying its address.
 type wordReader struct {
-	site               routes.Site
-	highlightsAreTerms bool
-	words              []word
-	current            word
+	site       routes.Site
+	inPostText bool
+	words      []word
+	current    word
 }
 
 // read takes spans in the form a run gives them, each kind of span changing a copy of it as the span stands for.
@@ -268,7 +285,13 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			if linked.copied == "" {
 				linked.copied = linked.address
 			}
-			if page, isPage := typed.Target.(document.Page); isPage {
+			// a post's link copies its address, as the server opens no browser of the reader's; elsewhere a link to a page
+			// of the site opens it
+			page, isPage := typed.Target.(document.Page)
+			switch {
+			case reader.inPostText:
+				linked.action, linked.linkPart = copyingAddress{address: linked.address}, textLinkWord
+			case isPage:
 				linked.action = pageAction(page)
 			}
 			reader.read(typed.Spans, linked)
@@ -300,11 +323,11 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 	}
 }
 
-// highlighted is the form a highlight's words take: highlighted, and strong as well where the reader's highlights are
-// terms a post defines (DESIGN.md, Article).
+// highlighted is the form a highlight's words take: highlighted, and strong as well in a post's text, where a highlight
+// is a term the post defines (DESIGN.md, Article).
 func (reader *wordReader) highlighted(form run) run {
 	form.highlighted = true
-	if reader.highlightsAreTerms {
+	if reader.inPostText {
 		form.kind = kindStrong
 	}
 	return form
@@ -334,7 +357,8 @@ func (reader *wordReader) letters(text string, form run) {
 	for _, letter := range text {
 		if unicode.IsSpace(letter) {
 			reader.end()
-			reader.current.spaceBefore.highlighted, reader.current.spaceBefore.action = form.highlighted, form.action
+			before := &reader.current.spaceBefore
+			before.highlighted, before.action, before.linkPart = form.highlighted, form.action, form.linkPart
 			continue
 		}
 		reader.keep(string(letter), form)
@@ -356,7 +380,7 @@ func (reader *wordReader) keep(text string, form run) {
 func (reader *wordReader) parts(parts document.Parts, form run) {
 	groups := make([][]word, 0, len(parts.List))
 	for _, part := range parts.List {
-		inside := wordReader{site: reader.site, highlightsAreTerms: reader.highlightsAreTerms, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+		inside := wordReader{site: reader.site, inPostText: reader.inPostText, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 		inside.read(part, form)
 		groups = append(groups, inside.done())
 	}

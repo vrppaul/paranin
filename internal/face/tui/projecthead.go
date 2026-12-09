@@ -131,7 +131,7 @@ func (layout layout) repositoryWords(repository *document.Repository) []word {
 		return nil
 	}
 	written := repository.Address.URL
-	link := run{text: written, kind: kindText, highlighted: false, address: layout.site.Address(repository.Address, routes.FormatChosen), copied: written, tone: 0, cites: noCitation, action: nil, goesOnLink: false}
+	link := run{text: written, kind: kindText, highlighted: false, address: layout.site.Address(repository.Address, routes.FormatChosen), copied: written, tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
 	_, owner, name, parted := repository.Parts()
 	if !parted {
 		return []word{{runs: []run{link}, spaceBefore: textSpace()}}

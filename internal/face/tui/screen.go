@@ -142,7 +142,7 @@ func openingScreen(width, height int) screen {
 func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
 	return layout{
 		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: given.today,
-		unfolded: given.unfolded[page], highlightsAreTerms: false,
+		unfolded: given.unfolded[page], inPostText: false,
 	}
 }
 
@@ -212,10 +212,10 @@ func (screen screen) placeOf(wanted tab) int {
 }
 
 // withChosenRelaid is the screen with the chosen tab laid out and painted anew, as a fold opened or shut leaves it, on
-// a tab with links the keys on the link they stood on, held as a link a key stood on.
+// a tab with links the keys on the link they stood on, if any, held as a link a key stood on.
 func (screen screen) withChosenRelaid(given screenInputs) screen {
 	position := screen.positions[screen.chosen]
-	if screen.walksLinks() {
+	if screen.standsOnLink(screen.chosen) {
 		position.link = chosenLinkOf(screen.laid[screen.chosen].links, position.linkPlace)
 	}
 	screen = screen.withTabLaidOut(screen.chosen, given).withPosition(screen.chosen, position)

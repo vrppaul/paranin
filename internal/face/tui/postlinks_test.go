@@ -1,0 +1,208 @@
+package tui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/vrppaul/paranin/internal/document"
+)
+
+// The addresses of a hand-made post's two links in its text and of its picture, and the picture's alt text
+const (
+	firstLinkAddress  = "https://first.example.test/reading"
+	secondLinkAddress = "https://second.example.test/slowly"
+	pictureAddress    = "https://example.test/blog/reading-slowly/shelf.svg"
+	pictureAlt        = "A shelf of books read twice"
+)
+
+// linkedParagraph is a paragraph of a post holding a link to an address among its words.
+func linkedParagraph(before, linked, address string) document.Paragraph {
+	return document.Paragraph{Spans: []document.Span{
+		document.Text{Text: before + " "},
+		document.Link{Target: document.Address{URL: address}, Spans: textOf(linked)},
+		document.Text{Text: " and words after it."},
+	}}
+}
+
+// handPicture is a picture of a post, by its file's name, its alt text and its caption.
+func handPicture(name, alt, caption string) document.Figure {
+	return document.Figure{Picture: document.File{Page: document.PostPage("reading-slowly"), Name: name}, Alt: alt, Caption: caption, Width: 1, Height: 1}
+}
+
+// linksPost is a hand-made post, on a screen that shows it whole, of a paragraph with a link, another with another,
+// and a picture.
+func linksPost(test *testing.T) Model {
+	return handPost(test, commonWidth, tallHeight,
+		linkedParagraph("Read", "the first", firstLinkAddress),
+		linkedParagraph("Then", "the second", secondLinkAddress),
+		handPicture("shelf.svg", pictureAlt, ""),
+	)
+}
+
+// copiedBy is what the command a message to a model gives, as copying an address to the reader's clipboard gives it,
+// none where no command comes.
+func copiedBy(model Model, message tea.Msg) tea.Msg {
+	_, command := model.Update(message)
+	if command == nil {
+		return nil
+	}
+	return command()
+}
+
+// copyOf is what the command that copies an address to the reader's clipboard gives.
+func copyOf(address string) tea.Msg {
+	return tea.SetClipboard(address)()
+}
+
+// In a post j and k choose its links in sight as lynx does (DESIGN.md, The TUI): j the next link below the one chosen,
+// or from the page's top where none is, k the one before, or from its foot; past the last j and k stay on it. Enter
+// copies the address of the link chosen, a link's in the text or a picture's; with none chosen it copies nothing.
+func TestAPostsKeysChooseItsLinksInSight(test *testing.T) {
+	cases := []struct {
+		name   string
+		keys   []string
+		copied tea.Msg
+	}{
+		{name: "none chosen", keys: nil, copied: nil},
+		{name: "j, the first link", keys: []string{"j"}, copied: copyOf(firstLinkAddress)},
+		{name: "j twice, the second", keys: []string{"j", "j"}, copied: copyOf(secondLinkAddress)},
+		{name: "j to the picture", keys: []string{"j", "j", "j"}, copied: copyOf(pictureAddress)},
+		{name: "j past the last", keys: []string{"j", "j", "j", "j"}, copied: copyOf(pictureAddress)},
+		{name: "j twice and k back", keys: []string{"j", "j", "k"}, copied: copyOf(firstLinkAddress)},
+		{name: "k from the page's foot, the last", keys: []string{"k"}, copied: copyOf(pictureAddress)},
+		{name: "the arrows", keys: []string{"down", "down", "up"}, copied: copyOf(firstLinkAddress)},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := copiedBy(pressed(test, linksPost(test), testCase.keys...), keyPress(test, "enter")); got != testCase.copied {
+				test.Errorf("after %q Enter gave %v, want %v", testCase.keys, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// Where no link is in sight below, j scrolls the post a line, as on text with no link, and chooses none; once a link
+// comes in sight, j and k choose it. A move that takes the link chosen out of sight moves the choice to the link in
+// sight nearest where the page went, and drops it where none is in sight.
+func TestAPostsKeysScrollWhereNoLinkIsInSight(test *testing.T) {
+	// the post's title, on its first row
+	const title = "Coded"
+	words := slices.Repeat([]document.Block{document.Paragraph{Spans: textOf("Words with no link.")}}, commonHeight)
+	cases := []struct {
+		name   string
+		blocks []document.Block
+		keys   []string
+		lacks  string
+		copied tea.Msg
+	}{
+		{name: "j scrolls a line", blocks: append(slices.Clone(words), linkedParagraph("At", "the end", secondLinkAddress)), keys: []string{"j"}, lacks: title, copied: nil},
+		{name: "G and k choose the link in sight", blocks: append(slices.Clone(words), linkedParagraph("At", "the end", secondLinkAddress)), keys: []string{"G", "k"}, lacks: title, copied: copyOf(secondLinkAddress)},
+		{
+			name: "the first chosen, then G moves the choice to the last", keys: []string{"j", "G"}, lacks: title, copied: copyOf(secondLinkAddress),
+			blocks: slices.Concat([]document.Block{linkedParagraph("At", "the start", firstLinkAddress)}, words, []document.Block{linkedParagraph("At", "the end", secondLinkAddress)}),
+		},
+		{
+			name: "the first chosen, then G drops the choice", keys: []string{"j", "G"}, lacks: title, copied: nil,
+			blocks: append([]document.Block{linkedParagraph("At", "the start", firstLinkAddress)}, words...),
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, handPost(test, commonWidth, commonHeight, testCase.blocks...), testCase.keys...)
+			if screen := screenOf(test, model); strings.Contains(aboveTheFooter(screen), testCase.lacks) {
+				test.Errorf("after %q the screen =\n%s\nwant the post scrolled past %q", testCase.keys, screen, testCase.lacks)
+			}
+			if got := copiedBy(model, keyPress(test, "enter")); got != testCase.copied {
+				test.Errorf("after %q Enter gave %v, want %v", testCase.keys, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// A plain click on a link of a post's text, or anywhere inside a picture's frame, copies its address, as Enter on it
+// does; a click on words of no link copies nothing.
+func TestAClickOnAPostsLinkCopiesItsAddress(test *testing.T) {
+	post := linksPost(test)
+	screen := screenOf(test, post)
+	// the row of room inside the picture's frame, over its alt text
+	insideTheFrame := cellOf(test, screen, pictureAlt)
+	insideTheFrame.row--
+	cases := []struct {
+		name    string
+		clicked screenCell
+		copied  tea.Msg
+	}{
+		{name: "a link's words", clicked: cellOf(test, screen, "the second"), copied: copyOf(secondLinkAddress)},
+		{name: "a picture's alt text", clicked: cellOf(test, screen, pictureAlt), copied: copyOf(pictureAddress)},
+		{name: "a picture's frame, over its alt text", clicked: insideTheFrame, copied: copyOf(pictureAddress)},
+		{name: "words of no link", clicked: cellOf(test, screen, "words after it"), copied: nil},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := copiedBy(post, clickOn(testCase.clicked, tea.MouseLeft)); got != testCase.copied {
+				test.Errorf("a click on %v gave %v, want %v", testCase.clicked, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// The command line says what Enter or a click copied: the address handed to the clipboard.
+func TestTheCommandLineSaysTheAddressCopied(test *testing.T) {
+	cases := []struct {
+		name   string
+		copied Model
+	}{
+		{name: "Enter", copied: pressed(test, linksPost(test), "j", "enter")},
+		{name: "a click", copied: clickedOn(test, linksPost(test), "the first")},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if said := commandLineOf(screenOf(test, testCase.copied)); !strings.Contains(said, firstLinkAddress) {
+				test.Errorf("after %s the command line = %q, want %q in it", testCase.name, said, firstLinkAddress)
+			}
+		})
+	}
+}
+
+// A picture in a post stands in a frame as its alt text whole, its address whole, a link to the picture, and its
+// caption: on a screen of 100 cells and of 80, with a short alt text and a long one, and an address wider than the
+// frame.
+func TestAPictureHoldsItsAltTextAndItsAddress(test *testing.T) {
+	const (
+		narrowScreen = 80
+		caption      = "The shelf by the window"
+		longName     = "a-picture-whose-name-runs-on-past-the-frame-of-a-narrow-screen/shelf.svg"
+	)
+	longAlt := strings.Repeat("a shelf of books read twice and again, ", 4) + "slowly"
+	cases := []struct {
+		name    string
+		screen  int
+		alt     string
+		file    string
+		address string
+	}{
+		{name: "100 cells", screen: commonWidth, alt: pictureAlt, file: "shelf.svg", address: pictureAddress},
+		{name: "80 cells", screen: narrowScreen, alt: pictureAlt, file: "shelf.svg", address: pictureAddress},
+		{name: "a long alt text", screen: narrowScreen, alt: longAlt, file: "shelf.svg", address: pictureAddress},
+		{name: "an address wider than the frame", screen: narrowScreen, alt: pictureAlt, file: longName, address: "https://example.test/blog/reading-slowly/" + longName},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := handPost(test, testCase.screen, tallHeight, handPicture(testCase.file, testCase.alt, caption))
+			// the frame's words read joined, without its sides, so a text broken across its rows reads whole
+			read := strings.Join(strings.Fields(strings.ReplaceAll(aboveTheFooter(screenOf(test, model)), frameDown, "")), "")
+			for _, want := range []string{testCase.alt, testCase.address, caption} {
+				if !strings.Contains(read, strings.Join(strings.Fields(want), "")) {
+					test.Errorf("the post read joined = %q, want %q in it", read, want)
+				}
+			}
+			if leads := strings.Count(model.View().Content, ansi.SetHyperlink(testCase.address)); leads == 0 {
+				test.Errorf("the post =\n%q\nwant its rows leading to %q", model.View().Content, testCase.address)
+			}
+		})
+	}
+}

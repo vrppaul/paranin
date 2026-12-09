@@ -9,7 +9,8 @@ import (
 )
 
 // linkAction is what a link a key goes to does on Enter: open a page of the site, open or shut a role's description
-// or a quote's rest under its fold, or open the form, as the primary button does. A run of no link does nothing, nil.
+// or a quote's rest under its fold, open the form, as the primary button does, or copy an address. A run of no link
+// does nothing, nil.
 //
 //sumtype:decl
 type linkAction interface {
@@ -30,9 +31,29 @@ type togglingFold struct {
 // openingForm opens the form a reader writes to the author in.
 type openingForm struct{}
 
-func (openingPage) linkAction()  {}
-func (togglingFold) linkAction() {}
-func (openingForm) linkAction()  {}
+// copyingAddress copies an address to the reader's clipboard: a post's link's, since the server cannot open the
+// reader's browser.
+type copyingAddress struct {
+	address string
+}
+
+func (openingPage) linkAction()    {}
+func (togglingFold) linkAction()   {}
+func (openingForm) linkAction()    {}
+func (copyingAddress) linkAction() {}
+
+// linkWalk is how j and k go over a tab's links.
+type linkWalk int
+
+const (
+	// linkToLink keeps the keys on a link always, j and k going from link to link and the page scrolled to show the
+	// one chosen, as on the blog's list
+	linkToLink linkWalk = iota
+	// linkInSight chooses a link only in sight, as lynx does: j the next link where it shows, else the page a line
+	// down, and k the same upward; none is chosen as the tab opens, and a move that leaves none in sight drops the
+	// choice, as on a post
+	linkInSight
+)
 
 // pageAction is what a link to a page does, open it; none for PageNone, where a technology no role names leads, nor for
 // the CV, a PDF no terminal shows, whose address the link shows alone.
@@ -255,10 +276,15 @@ const noLink = -1
 // chosenLink is the link the keys stand on in a tab by what it is, so a layout for another size finds it again, though
 // links come and go with the width: what it does, the page it opens or the role it folds, and how many of the tab's
 // links before it do that too. The zero chosen link, which does nothing, is the link the tab opens on, which no key has
-// stood on yet.
+// stood on yet, or none on a tab whose links are chosen in sight.
 type chosenLink struct {
 	action linkAction
 	before int
+}
+
+// noChosenLink is the zero chosen link.
+func noChosenLink() chosenLink {
+	return chosenLink{action: nil, before: 0}
 }
 
 // chosen is whether a key or a click stood on the link, or a layout put the keys on it for one it holds no more; the
@@ -296,56 +322,135 @@ func (laid laidTab) placeOf(chosen chosenLink) int {
 	return noLink
 }
 
-// linkStoodOn is the place among a tab's links of the one the keys stand on, as the tab is laid out now.
+// linkStoodOn is the place among a tab's links of the one the keys stand on, as the tab is laid out now, noLink where
+// they stand on none.
 func (screen screen) linkStoodOn(place int) int {
 	return screen.positions[place].linkPlace
 }
 
-// pointedLink is the link the keys stand on in a tab, the zero link where the tab holds no links.
-func (screen screen) pointedLink(place int) laidLink {
-	links := screen.laid[place].links
-	if len(links) == 0 {
-		return laidLink{action: nil, top: 0, bottom: 0, ground: nil}
-	}
-	return links[screen.linkStoodOn(place)]
+// standsOnLink is whether the keys stand on a link of a tab: on a tab with links always, but where its links are
+// chosen in sight and none is.
+func (screen screen) standsOnLink(place int) bool {
+	return len(screen.laid[place].links) > 0 && screen.linkStoodOn(place) != noLink
 }
 
-// withLinksPlaced is the screen with the link the keys stand on found among each tab's links, once a layout is made;
-// where the layout holds it no more, as a small tile on a screen too narrow for one, the keys stand on the link nearest
-// the top of the page shown, among those in sight where any is, as a move off a link chooses.
+// noLaidLink is the zero link, which is none.
+func noLaidLink() laidLink {
+	return laidLink{action: nil, top: 0, bottom: 0, ground: nil}
+}
+
+// pointedLink is the link the keys stand on in a tab, the zero link where they stand on none.
+func (screen screen) pointedLink(place int) laidLink {
+	if !screen.standsOnLink(place) {
+		return noLaidLink()
+	}
+	return screen.laid[place].links[screen.linkStoodOn(place)]
+}
+
+// pointedLines are the lines of the link the keys stand on in a tab, none where they stand on none.
+func (screen screen) pointedLines(place int) []int {
+	if !screen.standsOnLink(place) {
+		return nil
+	}
+	pointed := screen.pointedLink(place)
+	return linesBetween(pointed.top, pointed.bottom)
+}
+
+// withLinksPlaced is the screen with the link the keys stand on found among each tab's links, once a layout is made.
+// Where the layout holds it no more, as a small tile on a screen too narrow for one, the keys stand on the link nearest
+// the top of the page shown, among those in sight where any is, as a move off a link chooses; on a tab whose links are
+// chosen in sight, on none.
 func (screen screen) withLinksPlaced() screen {
 	screen.positions = slices.Clone(screen.positions)
 	for place, laid := range screen.laid {
 		position := &screen.positions[place]
 		position.linkPlace = laid.placeOf(position.link)
-		if len(laid.links) > 0 && position.linkPlace == noLink {
+		if len(laid.links) == 0 || position.linkPlace != noLink {
+			continue
+		}
+		switch laid.walk {
+		case linkToLink:
 			position.linkPlace = screen.nearestLink(place, spot{line: position.scroll, column: 0})
 			position.link = chosenLinkOf(laid.links, position.linkPlace)
+		case linkInSight:
+			position.link = noChosenLink()
 		}
 	}
 	return screen
 }
 
-// walksLinks is whether the keys go from link to link on the tab chosen: whether it holds any.
+// walksLinks is whether the keys go over links on the tab chosen: whether it holds any.
 func (screen screen) walksLinks() bool {
 	return len(screen.laid[screen.chosen].links) > 0
 }
 
-// movedBy is the screen a step on or back: on a tab with links a link; where the link the keys stand on shows not, as
-// the first screen's under a short screen's last row, that link brought in sight by a step toward it, and a line
-// scrolled by a step away; on any other tab a line.
+// movedBy is the screen a step on or back: on a tab whose links are chosen in sight, as steppedInSight goes; on any
+// other tab with links a link, and where the link the keys stand on shows not, as the first screen's under a short
+// screen's last row, that link brought in sight by a step toward it, and a line scrolled by a step away; on a tab with
+// no links a line.
 func (screen screen) movedBy(step int) screen {
-	pointed, scroll := screen.pointedLink(screen.chosen), screen.positions[screen.chosen].scroll
+	scroll := screen.chosenScroll()
+	if !screen.walksLinks() {
+		return screen.scrolledTo(scroll + step)
+	}
+	switch screen.laid[screen.chosen].walk {
+	case linkInSight:
+		return screen.steppedInSight(step)
+	case linkToLink:
+	}
+	pointed := screen.pointedLink(screen.chosen)
 	// a link out of sight lies under the page where it starts below its top, else above it
 	linkBelow, stepDown := pointed.top >= scroll, step > 0
 	switch {
-	case !screen.walksLinks():
 	case screen.inSight(screen.chosen, pointed):
 		return screen.toLink(screen.linkStoodOn(screen.chosen) + step)
 	case linkBelow == stepDown:
 		return screen.broughtInSight()
 	}
 	return screen.scrolledTo(scroll + step)
+}
+
+// steppedInSight is the screen a step on or back on a tab whose links are chosen in sight, as lynx goes: the next link
+// that way chosen where it shows, the page scrolled as little as shows it whole; else the page a line that way.
+func (screen screen) steppedInSight(step int) screen {
+	next := screen.nextInSight(step)
+	if next == noLink {
+		return screen.scrolledTo(screen.chosenScroll() + step)
+	}
+	screen = screen.choseLink(next)
+	return screen.scrolledTo(screen.scrollShowing(screen.chosen, screen.laid[screen.chosen].links[next]))
+}
+
+// nextInSight is the place among the chosen tab's links of the one a step on or back from the link the keys stand on,
+// or from the page's edge where they stand on none (firstFromEdge), where it shows; noLink where none such shows.
+func (screen screen) nextInSight(step int) int {
+	links, next := screen.laid[screen.chosen].links, screen.linkStoodOn(screen.chosen)+step
+	if !screen.standsOnLink(screen.chosen) {
+		next = screen.firstFromEdge(step)
+	}
+	if next < 0 || next >= len(links) || !screen.inSight(screen.chosen, links[next]) {
+		return noLink
+	}
+	return next
+}
+
+// firstFromEdge is the place among the chosen tab's links of the first a step meets from the page's edge: going down,
+// the first that starts at its top or under it; going up, the last that ends above its foot; noLink where none does.
+func (screen screen) firstFromEdge(step int) int {
+	links, scroll := screen.laid[screen.chosen].links, screen.chosenScroll()
+	if step > 0 {
+		if first := slices.IndexFunc(links, func(link laidLink) bool { return link.top >= scroll }); first >= 0 {
+			return first
+		}
+		return noLink
+	}
+	last, foot := noLink, scroll+screen.frame.rows
+	for index, link := range links {
+		if link.bottom < foot {
+			last = index
+		}
+	}
+	return last
 }
 
 // toLink has the keys stand on a link of the chosen tab, by its place in reading order, and the page scrolled to show
@@ -365,22 +470,38 @@ func (screen screen) toLink(wanted int) screen {
 // again and no other line.
 func (screen screen) choseLink(chosen int) screen {
 	laid := screen.laid[screen.chosen]
-	left, link := screen.pointedLink(screen.chosen), laid.links[chosen]
+	left, link := screen.pointedLines(screen.chosen), laid.links[chosen]
 	marks := screen.drawn.tabs[screen.chosen].marks
 	marks.pointed = link
 	position := screen.positions[screen.chosen]
 	position.link, position.linkPlace = chosenLinkOf(laid.links, chosen), chosen
 	screen = screen.withPosition(screen.chosen, position)
-	return screen.repaintedLines(slices.Concat(linesBetween(left.top, left.bottom), linesBetween(link.top, link.bottom)), marks)
+	return screen.repaintedLines(slices.Concat(left, linesBetween(link.top, link.bottom)), marks)
+}
+
+// leftLink has the keys stand on no link of the chosen tab, whose links are chosen in sight, the link left painted
+// again and no other line.
+func (screen screen) leftLink() screen {
+	left := screen.pointedLines(screen.chosen)
+	marks := screen.drawn.tabs[screen.chosen].marks
+	marks.pointed = noLaidLink()
+	position := screen.positions[screen.chosen]
+	position.link, position.linkPlace = noChosenLink(), noLink
+	return screen.withPosition(screen.chosen, position).repaintedLines(left, marks)
 }
 
 // withChosenLinkNear is the screen where, on a tab with links chosen, the link the keys stand on has gone out of
-// sight: the keys stand on the link nearest a spot the page went to, among those in sight where any is.
+// sight: the keys stand on the link nearest a spot the page went to, among those in sight where any is; where none is
+// on a tab whose links are chosen in sight, on none.
 func (screen screen) withChosenLinkNear(near spot) screen {
-	if !screen.walksLinks() || screen.inSight(screen.chosen, screen.pointedLink(screen.chosen)) {
+	if !screen.standsOnLink(screen.chosen) || screen.inSight(screen.chosen, screen.pointedLink(screen.chosen)) {
 		return screen
 	}
-	return screen.choseLink(screen.nearestLink(screen.chosen, near))
+	nearest := screen.nearestLink(screen.chosen, near)
+	if screen.laid[screen.chosen].walk == linkInSight && !screen.inSight(screen.chosen, screen.laid[screen.chosen].links[nearest]) {
+		return screen.leftLink()
+	}
+	return screen.choseLink(nearest)
 }
 
 // nearestLink is the place among a tab's links of the one nearest a spot, among those in sight where any is.
@@ -401,11 +522,12 @@ func (screen screen) nearestLink(place int, near spot) int {
 	return nearest
 }
 
-// withFirstLinkFrom is the screen, on a tab with links chosen, with the keys on the first link at or after a line,
-// where any is.
+// withFirstLinkFrom is the screen, on a tab chosen whose keys stand on a link always, with the keys on the first link
+// at or after a line, where any is.
 func (screen screen) withFirstLinkFrom(line int) screen {
-	first := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.top >= line })
-	if first < 0 || first == screen.linkStoodOn(screen.chosen) {
+	laid := screen.laid[screen.chosen]
+	first := slices.IndexFunc(laid.links, func(link laidLink) bool { return link.top >= line })
+	if laid.walk != linkToLink || first < 0 || first == screen.linkStoodOn(screen.chosen) {
 		return screen
 	}
 	return screen.choseLink(first)
@@ -424,7 +546,7 @@ func (screen screen) withLinksInSight() screen {
 	screen.positions = slices.Clone(screen.positions)
 	for place, laid := range screen.laid {
 		pointed, position := screen.pointedLink(place), screen.positions[place]
-		if len(laid.links) > 0 && !screen.inSight(place, pointed) && (position.link.chosen() || !laid.opensAtTop) {
+		if screen.standsOnLink(place) && !screen.inSight(place, pointed) && (position.link.chosen() || !laid.opensAtTop) {
 			screen.positions[place].scroll = screen.scrollShowing(place, pointed)
 		}
 	}
@@ -440,11 +562,11 @@ func (screen screen) broughtInSight() screen {
 	return screen.scrolledTo(screen.scrollShowing(screen.chosen, screen.pointedLink(screen.chosen)))
 }
 
-// withMatchLinkTop is the screen, on a tab with links, with the page scrolled up where it shows a line of the link
-// the keys stand on but not its first, so a tile shows its date, as j shows it.
+// withMatchLinkTop is the screen, where the keys stand on a link, with the page scrolled up where it shows a line of
+// that link but not its first, so a tile shows its date, as j shows it.
 func (screen screen) withMatchLinkTop(line int) screen {
 	link := screen.pointedLink(screen.chosen)
-	if !screen.walksLinks() || line < link.top || line > link.bottom || link.top >= screen.positions[screen.chosen].scroll {
+	if !screen.standsOnLink(screen.chosen) || line < link.top || line > link.bottom || link.top >= screen.positions[screen.chosen].scroll {
 		return screen
 	}
 	return screen.scrolledTo(link.top)
@@ -465,13 +587,13 @@ func (screen screen) scrollShowing(place int, link laidLink) int {
 	return min(max(screen.positions[place].scroll, link.bottom+1-screen.frame.rows), link.top)
 }
 
-// following is the screen as Enter leaves it, and what the link the keys stand on does, for the root to do: on a tab
-// with links, that link brought in sight where it is out of it, and what it does once it is; on a tab the keys scroll,
-// the first fold whose line shows, none where none does.
+// following is the screen as Enter leaves it, and what the link the keys stand on does, for the root to do: that link
+// brought in sight where it is out of it, and what it does once it is; where the keys stand on none, the first fold
+// whose line shows, none where none does.
 func (screen screen) following() (screen, linkAction) {
 	pointed := screen.pointedLink(screen.chosen)
 	switch {
-	case !screen.walksLinks():
+	case !screen.standsOnLink(screen.chosen):
 		return screen, screen.foldInSight()
 	case !screen.inSight(screen.chosen, pointed):
 		return screen.broughtInSight(), nil
@@ -479,29 +601,30 @@ func (screen screen) following() (screen, linkAction) {
 	return screen, pointed.action
 }
 
-// foldInSight is what the first fold of the chosen tab whose line shows does, nothing where none shows.
+// foldInSight is what the first fold among the chosen tab's links whose line shows does, nothing where none shows.
 func (screen screen) foldInSight() linkAction {
-	for _, fold := range screen.laid[screen.chosen].folds {
-		if screen.inSight(screen.chosen, fold) {
-			return fold.action
+	for _, link := range screen.laid[screen.chosen].links {
+		if togglesFold(link) && screen.inSight(screen.chosen, link) {
+			return link.action
 		}
 	}
 	return nil
 }
 
-// foldAt is what the fold of the chosen tab a spot lies on does, nothing where it lies on none.
-func (screen screen) foldAt(at spot) linkAction {
-	folds := screen.laid[screen.chosen].folds
-	found := slices.IndexFunc(folds, func(fold laidLink) bool { return fold.holds(at) })
-	if found < 0 {
-		return nil
-	}
-	return folds[found].action
+// togglesFold is whether a link opens or shuts a fold.
+func togglesFold(link laidLink) bool {
+	_, toggles := link.action.(togglingFold)
+	return toggles
+}
+
+// copiesAddress is whether a link copies an address.
+func copiesAddress(link laidLink) bool {
+	_, copies := link.action.(copyingAddress)
+	return copies
 }
 
 // clickedOn is the screen after a click on a row and a column of the screen, and what Enter on the link there does:
-// on a tab with links, the link there stood on, as j and k stand on it, and followed; on a tab the keys scroll, a
-// fold's line there opened or shut; nothing anywhere else.
+// the link there stood on, as j and k stand on it, and followed; nothing anywhere else.
 func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction) {
 	row := screenRow - screen.frame.pageTop()
 	if row < 0 || row >= screen.frame.rows {
@@ -510,7 +633,7 @@ func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction)
 	at := spot{line: screen.chosenScroll() + row, column: screenColumn - screen.frame.left}
 	found := slices.IndexFunc(screen.laid[screen.chosen].links, func(link laidLink) bool { return link.holds(at) })
 	if found < 0 {
-		return screen, screen.foldAt(at)
+		return screen, nil
 	}
 	if found != screen.linkStoodOn(screen.chosen) {
 		screen = screen.choseLink(found)
@@ -521,19 +644,21 @@ func (screen screen) clickedOn(screenRow, screenColumn int) (screen, linkAction)
 // followLink is Enter's: on a tab with links it does what the link the keys stand on does, once that link is in sight.
 func (model Model) followLink() (Model, tea.Cmd) {
 	followed, action := model.screen.following()
-	return model.withScreen(followed).followed(action), nil
+	return model.withScreen(followed).followed(action)
 }
 
-// followed is the model after a link's action: a page of the site shown, a role's description opened or shut, or the
-// form opened; nothing where the link does nothing.
-func (model Model) followed(action linkAction) Model {
+// followed is the model after a link's action: a page of the site shown, a role's description opened or shut, the
+// form opened, or an address copied; nothing where the link does nothing.
+func (model Model) followed(action linkAction) (Model, tea.Cmd) {
 	switch action := action.(type) {
 	case openingPage:
-		return model.showing(action.page)
+		return model.showing(action.page), nil
 	case togglingFold:
-		return model.toggled(action.fold)
+		return model.toggled(action.fold), nil
 	case openingForm:
-		return model.formOpened()
+		return model.formOpened(), nil
+	case copyingAddress:
+		return model.copied(action.address)
 	}
-	return model
+	return model, nil
 }

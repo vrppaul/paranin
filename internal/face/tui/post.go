@@ -152,7 +152,7 @@ func (layout layout) article(composed document.Document, shape postShape, facts,
 	width := shape.width(layout.width)
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
-	numbered.highlightsAreTerms = true
+	numbered.inPostText = true
 	head := slices.Concat(headed.articleHead(composed.Head, facts, shape), make([]line, partRows))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
 	if shape.sourcesBeside() {
@@ -173,8 +173,8 @@ func (layout layout) article(composed document.Document, shape postShape, facts,
 		lines = slices.Concat(lines, make([]line, partRows), shiftedLines(panes, shape.articleStart()))
 	}
 	shift := (layout.width - width) / sides
-	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, opening: 0, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil, folds: nil}
-	laid.folds = foldLinks(laid.lines)
+	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, walk: linkInSight, opening: noLink, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil}
+	laid.links = articleLinks(laid.lines)
 	if shape == outlinedPost {
 		outlined := layout
 		outlined.width = marginHang + look.Rail
@@ -183,15 +183,19 @@ func (layout layout) article(composed document.Document, shape postShape, facts,
 	return laid
 }
 
-// foldLinks are the lines among lines that open or shut a fold, in reading order.
-func foldLinks(lines []line) []laidLink {
-	folds := []laidLink{}
+// articleLinks are the links among an article's lines j and k choose, in reading order: its text's and its sources',
+// its image blocks and its folds, which copy an address or open a fold; its head's and its panes' links the terminal's
+// own click follows alone (DESIGN.md, The TUI).
+func articleLinks(lines []line) []laidLink {
+	chosen := []laidLink{}
 	for _, link := range wordLinks(lines) {
-		if _, isFold := link.action.(togglingFold); isFold {
-			folds = append(folds, link)
+		switch link.action.(type) {
+		case copyingAddress, togglingFold:
+			chosen = append(chosen, link)
+		case openingPage, openingForm:
 		}
 	}
-	return folds
+	return chosen
 }
 
 // shiftedLines are lines standing a number of columns further in.
@@ -287,7 +291,7 @@ func (layout layout) languageWords(languages []document.Language) []word {
 // the arrow in the accent, then the note's words, a link to that version, bold on the tint. An older version's note
 // names the newer that stands over it, and a translation's older than its original names the original.
 func (layout layout) versionNoteWords(note []document.Span) []word {
-	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, action: nil, goesOnLink: false}
+	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
 	return append([]word{wordOf(look.VersionNoteMark, kindLookMark)}, layout.formWords(note, form)...)
 }
 
@@ -404,7 +408,7 @@ func (writing *article) textBlock(block document.Block, column int, numbered boo
 	case document.Pause:
 		return layout.pause(column)
 	case document.Figure:
-		return layout.captionedStandIn(typed.Picture, typed.Alt, typed.Caption, column)
+		return layout.framedStandIn(imageLabel, typed.Picture, typed.Alt, typed.Caption, column)
 	case document.Widget:
 		return layout.widget(typed, column)
 	case document.Card:
@@ -532,11 +536,59 @@ func (layout layout) pause(column int) []line {
 	return slices.Concat(make([]line, pauseAir), []line{stars}, make([]line, pauseAir))
 }
 
-// captionedStandIn lays out a picture, or a diagram or a chart too wide to draw, from a column as a terminal, which
-// draws none of them, shows it (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page
-// sets it.
+// captionedStandIn lays out a diagram or a chart too wide to draw from a column as a terminal, which draws neither,
+// shows it (docs/FOUNDATION.md §5.4): what stands in for it, then its caption muted, as the page sets it.
 func (layout layout) captionedStandIn(target document.Target, alt, caption string, column int) []line {
 	return append(layout.standIn(target, alt, column), layout.fill(textWords(caption, kindMuted), column)...)
+}
+
+// The label a picture's block sets into its top edge, as a code frame sets its language: the TUI's own word for what
+// the block stands in for
+const imageLabel = "image"
+
+// framedStandIn lays out what a terminal cannot draw, a picture, from a column as a block in a quiet frame across the
+// text's column, as code's (DESIGN.md, The TUI): a label saying what it stands in for set into the top edge; inside,
+// its alt text, then its address faint, broken after its slashes where it is wider than the frame; its caption under
+// the frame, muted. The frame's inside is one link, which copies the address, its rows each a link there by the
+// terminal's own click too.
+func (layout layout) framedStandIn(label string, target document.Target, alt, caption string, column int) []line {
+	address := layout.site.Address(target, routes.FormatChosen)
+	copying := copyingAddress{address: address}
+	inside := layout
+	inside.width = layout.frameRoom(column)
+	described := plainRun("", kindText)
+	described.copied, described.action, described.linkPart = address, copying, linkGround
+	rows := append(inside.fill(inside.formWords([]document.Span{document.Text{Text: alt}}, described), 0), addressLines(address, inside.width, copying)...)
+	frame := textFrame{left: line{plainRun(space+label+space, kindFaint)}, right: line{}, edge: kindQuietLine, leads: copying}
+	return append(layout.framed(column, frame, rows), layout.fill(textWords(caption, kindMuted), column)...)
+}
+
+// addressLines are an address in lines of a width, faint, a link to it that copies it: broken after its slashes where
+// it is wider, as print breaks a path, and a piece wider than a line where the line ends, so none of it is lost.
+func addressLines(address string, width int, copying copyingAddress) []line {
+	width = max(width, spaceWidth)
+	rows, current := []string{}, ""
+	for _, piece := range compose.SplitAfterSlashes(address) {
+		if current != "" && textWidth(current+piece) > width {
+			rows, current = append(rows, current), ""
+		}
+		current += piece
+		for textWidth(current) > width {
+			head := ansi.Truncate(current, width, "")
+			// a letter wider than the width stands alone on its line, as a terminal shows it
+			if head == "" {
+				head, _ = ansi.FirstGraphemeCluster(current, ansi.GraphemeWidth)
+			}
+			rows, current = append(rows, head), strings.TrimPrefix(current, head)
+		}
+	}
+	lines := make([]line, 0, len(rows)+1)
+	for _, row := range append(rows, current) {
+		shown := plainRun(row, kindFaint)
+		shown.address, shown.copied, shown.action = address, address, copying
+		lines = append(lines, line{gapRun(0), shown})
+	}
+	return lines
 }
 
 // drawn lays out a diagram's or a chart's box marks from a column (DESIGN.md, The TUI), each row of its marks a line,
@@ -611,27 +663,30 @@ func accentWhere(markedOut bool) kind {
 // the word that say it runs at the right; inside, what stands in for it; its caption under the frame, muted, as the
 // page sets it.
 func (layout layout) widget(widget document.Widget, column int) []line {
-	edges := frameEdges{
+	frame := textFrame{
 		left:  line{plainRun(space+widget.Name+space, kindStrong)},
 		right: line{plainRun(space+look.LiveMark, kindLiveMark), plainRun(space+layout.siteFrame.Words.Live+space, kindMuted)},
 		edge:  kindMuted,
+		leads: nil,
 	}
 	inside := layout
 	inside.width = layout.frameRoom(column)
-	return append(layout.framed(column, edges, inside.standIn(widget.Live, widget.Alt, 0)), layout.fill(textWords(widget.Caption, kindMuted), column)...)
+	return append(layout.framed(column, frame, inside.standIn(widget.Live, widget.Alt, 0)), layout.fill(textWords(widget.Caption, kindMuted), column)...)
 }
 
-// standIn lays out what stands in a terminal for a picture, a widget or a diagram from a column, each part from a line
-// of its own: its alt text, then the address of the picture or of the post's page at the widget or the diagram, faint,
-// each a link there, so an address broken across lines leads there from each.
+// standIn lays out what stands in a terminal for a widget, a diagram or a Clip from a column, each part from a line of
+// its own: its alt text, then the address of the post's page at it or the Clip's, faint, each a link there by the
+// terminal's own click alone, so an address broken across lines leads there from each.
 func (layout layout) standIn(target document.Target, alt string, column int) []line {
 	address := layout.site.Address(target, routes.FormatChosen)
-	return slices.Concat(layout.fill(layout.words(linkTo(target, alt), kindText), column), layout.fill(layout.words(linkTo(target, address), kindFaint), column))
+	return slices.Concat(layout.fill(layout.addressedWords(alt, address, kindText), column), layout.fill(layout.addressedWords(address, address, kindFaint), column))
 }
 
-// linkTo is words as a link to a target.
-func linkTo(target document.Target, words string) []document.Span {
-	return []document.Span{document.Link{Target: target, Spans: []document.Span{document.Text{Text: words}}}}
+// addressedWords are a text's words of a kind, a link to an address no key goes to, which y copies.
+func (layout layout) addressedWords(text, address string, shown kind) []word {
+	addressed := plainRun("", shown)
+	addressed.address, addressed.copied = address, address
+	return layout.formWords([]document.Span{document.Text{Text: text}}, addressed)
 }
 
 // codeFrame lays out a block of code from a column in a quiet frame across the text's column (DESIGN.md, The TUI): its
@@ -639,19 +694,31 @@ func linkTo(target document.Target, words string) []document.Span {
 // and a line wider than the frame going on under itself after the mark that says so, so no letter is lost; each line
 // carries the whole block for y to copy once a search finds it.
 func (layout layout) codeFrame(block document.CodeBlock, column int) []line {
-	edges := frameEdges{left: line{}, right: line{}, edge: kindQuietLine}
+	frame := textFrame{left: line{}, right: line{}, edge: kindQuietLine, leads: nil}
 	if block.Language != "" {
-		edges.left = line{plainRun(space+block.Language+space, kindFaint)}
+		frame.left = line{plainRun(space+block.Language+space, kindFaint)}
 	}
-	return layout.framed(column, edges, codeRows(block, layout.frameRoom(column)))
+	return layout.framed(column, frame, codeRows(block, layout.frameRoom(column)))
 }
 
-// frameEdges are what a frame of a post's text sets into its top edge, at its left and at its right, and the kind of
-// line its edge is.
-type frameEdges struct {
+// textFrame is a frame of a post's text: what it sets into its top edge, at its left and at its right, the kind of
+// line its edge is, and what its inside does as a link, none where it is no link.
+type textFrame struct {
 	left  line
 	right line
 	edge  kind
+	leads linkAction
+}
+
+// room is blanks a width wide inside the frame: where the frame is a link, of its ground, going on it from the row
+// above where it does.
+func (frame textFrame) room(width int, goesOn bool) run {
+	blanks := gapRun(width)
+	if frame.leads == nil {
+		return blanks
+	}
+	blanks.action, blanks.linkPart, blanks.goesOnLink = frame.leads, linkGround, goesOn
+	return blanks
 }
 
 // frameRoom is how wide the rows inside a frame across the text's column from a column stand.
@@ -659,26 +726,26 @@ func (layout layout) frameRoom(column int) int {
 	return layout.width - column - sides*(textWidth(frameDown)+framePadding)
 }
 
-// framed lays out rows in a frame across the text's column from a column, as tmux frames a pane: its edges set into its
-// top edge, each as far in from its corner, and a row of room above and below the rows, which stand as wide as
-// frameRoom says.
-func (layout layout) framed(column int, edges frameEdges, rows []line) []line {
+// framed lays out rows in a frame across the text's column from a column, as tmux frames a pane: what the frame sets
+// into its top edge, each as far in from its corner, and a row of room above and below the rows, which stand as wide
+// as frameRoom says; where the frame is a link, every row inside it one link, its room the link's ground.
+func (layout layout) framed(column int, frame textFrame, rows []line) []line {
 	across := layout.width - column - sides*textWidth(frameDown)
 	inset := strings.Repeat(frameAcross, frameNameInset)
 	room := max(across-sides*frameNameInset, 0)
-	left := cutRuns(edges.left, room)
-	right := cutRuns(edges.right, room-runsWidth(left))
+	left := cutRuns(frame.left, room)
+	right := cutRuns(frame.right, room-runsWidth(left))
 	between := strings.Repeat(frameAcross, room-runsWidth(left)-runsWidth(right))
 	top := slices.Concat(
-		line{gapRun(column), plainRun(frameTopLeft+inset, edges.edge)}, left, line{plainRun(between, edges.edge)}, right,
-		line{plainRun(inset+frameTopRight, edges.edge)},
+		line{gapRun(column), plainRun(frameTopLeft+inset, frame.edge)}, left, line{plainRun(between, frame.edge)}, right,
+		line{plainRun(inset+frameTopRight, frame.edge)},
 	)
 	lines := []line{top}
-	for _, shown := range slices.Concat(make([]line, frameRowsRound), rows, make([]line, frameRowsRound)) {
-		row := append(line{gapRun(framePadding)}, shown...)
-		lines = append(lines, slices.Concat(line{gapRun(column), plainRun(frameDown, edges.edge)}, row, line{gapRun(across - runsWidth(row)), plainRun(frameDown, edges.edge)}))
+	for index, shown := range slices.Concat(make([]line, frameRowsRound), rows, make([]line, frameRowsRound)) {
+		row := append(line{frame.room(framePadding, index > 0)}, shown...)
+		lines = append(lines, slices.Concat(line{gapRun(column), plainRun(frameDown, frame.edge)}, row, line{frame.room(across-runsWidth(row), false), plainRun(frameDown, frame.edge)}))
 	}
-	bottom := plainRun(frameBottomLeft+strings.Repeat(frameAcross, max(across, 0))+frameBottomRight, edges.edge)
+	bottom := plainRun(frameBottomLeft+strings.Repeat(frameAcross, max(across, 0))+frameBottomRight, frame.edge)
 	return append(lines, line{gapRun(column), bottom})
 }
 
@@ -689,7 +756,7 @@ func codeRows(block document.CodeBlock, width int) []line {
 	copied := block.Text()
 	rows := codeRowing{width: max(width, textWidth(codeGoesOnMark)+spaceWidth), rows: []line{}, current: line{}, used: 0, column: 0}
 	for _, written := range block.Runs {
-		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, action: nil, goesOnLink: false}
+		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
 		for _, letter := range written.Text {
 			rows.add(letter, shown)
 		}

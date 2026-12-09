@@ -81,7 +81,7 @@ func (layout layout) list(head document.Head, list document.HeadList, blocks []d
 	column := nameColumnOf(layout.width)
 	headLines := layout.blogHead(head, list, column)
 	links := wordLinks(headLines)
-	laid := laidTab{lines: headLines, links: links, opening: 0, opensAtTop: false, groups: []laidGroup{}, split: 0, sections: map[string]int{}, outline: noOutline(), margin: nil, folds: nil}
+	laid := laidTab{lines: headLines, links: links, walk: linkToLink, opening: 0, opensAtTop: false, groups: []laidGroup{}, split: 0, sections: map[string]int{}, outline: noOutline(), margin: nil}
 	if column > 0 {
 		laid.split = column + nameGap
 	}

@@ -427,6 +427,31 @@ func (paint paint) line(shown []matchedRun, from, width int, faded color.Color, 
 	return builder.String(), used - from
 }
 
+// linkStyle is a run's look marked as the link it is part of: underlined in its own colour where it is a word of a link
+// in a post's text; where the keys stand on the link, on the panel's ground and underlined in the accent where it is
+// one of the link's words, or the primary button's look reversed.
+func (paint paint) linkStyle(style lipgloss.Style, piece run, pointed bool) lipgloss.Style {
+	textLink := piece.linkPart == textLinkWord
+	if textLink {
+		style = style.Underline(true)
+	}
+	switch {
+	case !pointed:
+		return style
+	case piece.kind == kindButton:
+		return paint.pointedButton
+	case piece.isLink() && piece.linkPart != linkGround:
+		style = paint.underlined(style)
+	}
+	style = paint.onPanel(style)
+	// with sixteen colours or none, which give the panel no ground of its own, a post's link chosen is reversed, as its
+	// underline tells it at rest
+	if textLink && paint.fewColours {
+		style = style.Reverse(true)
+	}
+	return style
+}
+
 // highlightedStyle is a result's look over the look of a run of a kind: underlined where the terminal shows no colours,
 // and on the highlight's ground, but code, which keeps its own inside a result, as the page sets code inside a mark.
 func (paint paint) highlightedStyle(style lipgloss.Style, shown kind) lipgloss.Style {
@@ -441,10 +466,9 @@ func (paint paint) highlightedStyle(style lipgloss.Style, shown kind) lipgloss.S
 	return style
 }
 
-// style is the look of a run: its kind's, its text in a faded colour where one is given, highlighted where it is a
-// result, on the panel's ground where it lies in the link the keys stand on, underlined where it is part of the link's
-// words, marked where it matches the search, apart where it is the match the count names, carrying its address where
-// it links.
+// style is the look of a run: its kind's, its text in a faded colour where one is given, marked as the link it is part
+// of (linkStyle), highlighted where it is a result, marked where it matches the search, apart where it is the match
+// the count names, carrying its address where it links.
 func (paint paint) style(piece matchedRun, faded color.Color, named, pointed bool) lipgloss.Style {
 	style := paint.kinds[piece.kind]
 	if tones := paint.tonesOf(piece.kind); len(tones) > 0 {
@@ -453,15 +477,7 @@ func (paint paint) style(piece matchedRun, faded color.Color, named, pointed boo
 	if faded != nil {
 		style = style.Foreground(faded)
 	}
-	switch {
-	case pointed && piece.kind == kindButton:
-		style = paint.pointedButton
-	case pointed:
-		if piece.isLink() {
-			style = paint.underlined(style)
-		}
-		style = paint.onPanel(style)
-	}
+	style = paint.linkStyle(style, piece.run, pointed)
 	if piece.highlighted {
 		style = paint.highlightedStyle(style, piece.kind)
 	}

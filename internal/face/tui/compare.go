@@ -70,7 +70,7 @@ func (writing *article) compare(compare document.Compare, column int) laidBlock 
 	layout := writing.layout
 	laid := laidComparisonIn(compare, writing.drawingRoom)
 	drawn := layout.comparedVariants(compare, laid, column)
-	lines := slices.Concat(drawn, layout.articleTable(compare.Table, column), layout.fill(textWords(compare.Caption, kindMuted), column))
+	lines := slices.Concat(drawn, layout.table(compare.Table, column), layout.fill(textWords(compare.Caption, kindMuted), column))
 	return laidBlock{lines: lines, drawnWidth: laid.across}
 }
 

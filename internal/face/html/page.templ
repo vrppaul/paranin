@@ -949,7 +949,7 @@ templ (writer PageWriter) table(table document.Table) {
 				<thead role="rowgroup">
 					<tr role="row">
 						for columnIndex, cell := range table.Header.Cells {
-							<th scope="col" role="columnheader" class={ templ.KV("table-phrase", layout.holdsPhrases(columnIndex)) }>
+							<th scope="col" role="columnheader" class={ templ.KV("table-phrase", layout.Columns.HoldsPhrases(columnIndex)) }>
 								@writer.spans(cell.Spans)
 							</th>
 						}
@@ -962,7 +962,7 @@ templ (writer PageWriter) table(table document.Table) {
 						for columnIndex, cell := range row.Cells {
 							<td
 								role="cell"
-								class={ templ.KV("table-phrase", layout.holdsPhrases(columnIndex)) }
+								class={ templ.KV("table-phrase", layout.Columns.HoldsPhrases(columnIndex)) }
 								if layout.NamesColumns && !layout.FitsPhone && columnIndex > 0 {
 									data-column={ document.PlainText(table.Header.Cells[columnIndex].Spans) }
 								}

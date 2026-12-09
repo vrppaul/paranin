@@ -109,10 +109,13 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 	accentMark := markColourOf(colour(look.ColourAccent), fewColours)
 	return paint{
 		kinds: map[kind]lipgloss.Style{
-			kindText:   plain.Foreground(colour(look.ColourText)),
-			kindMuted:  plain.Foreground(colour(look.ColourMuted)),
-			kindFaint:  plain.Foreground(colour(look.ColourFaint)).Faint(noColours),
-			kindStrong: plain.Foreground(colour(look.ColourText)).Bold(true),
+			kindText:  plain.Foreground(colour(look.ColourText)),
+			kindMuted: plain.Foreground(colour(look.ColourMuted)),
+			// muted, which sixteen colours or none show in the text's own colour, so dimmed there to stay apart from
+			// the value beside it
+			kindColumnName: plain.Foreground(colour(look.ColourMuted)).Faint(fewColours),
+			kindFaint:      plain.Foreground(colour(look.ColourFaint)).Faint(noColours),
+			kindStrong:     plain.Foreground(colour(look.ColourText)).Bold(true),
 			// code in the text's colour on the panel's ground, as the page sets it, the accent reading too faint as small
 			// text in the light theme; reversed where the terminal shows sixteen colours or none, whose panel is the
 			// terminal's own ground
@@ -243,7 +246,7 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 	switch shown {
 	case kindName, kindHeading:
 		return paint.gradient
-	case kindText, kindMuted, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
+	case kindText, kindMuted, kindColumnName, kindFaint, kindStrong, kindCode, kindCursor, kindLabel,
 		kindMailbox, kindHost, kindCurrent, kindPast, kindOwner, kindRepository, kindPrompt, kindEmphasis,
 		kindChosen, kindQuietLine, kindOff, kindQuoteBar, kindLookMark, kindLiveMark, kindStatusOpen, kindStatusClosed, kindButton,
 		kindQuietButton, kindWaitingButton, kindAskedMark, kindDoneMark, kindError, kindSuggestion, kindFoldMark, kindFilter, kindFilterStrong, kindFilteredOut, kindDiagramAccent, kindDiagramNewLabel, kindDiagramRefused, kindCodeKeyword, kindCodeString, kindCodeNumber,

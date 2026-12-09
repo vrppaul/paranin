@@ -1180,6 +1180,17 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   the site's words for the rest, a link, under the bar with them (owner, 2026-12-03). Enter, or a click, on that line
   opens it, `▾` in its place with the site's word `hide` and the folded blocks under it, and again shuts it; with no
   link chosen, Enter takes the first fold whose line is in sight, and the window of keys names it. What the reader opened lasts as a role's fold does, till the session ends. The manual writes the quote whole, with no fold.
+- A table as the page's (owner, 2026-12-09), by the page's rule for when it stands as a table, in the room from the
+  table's left edge to the text's right edge, its cells `cell_3` apart. Where its columns fit, it stands across that
+  room: each column at least its least, as the page gives it, the cells left over shared in proportion to how much
+  wider than that least its longest cell is, so each cell wraps by words inside its own column; the naming row in
+  `strong`, a `quiet` rule of `─` across the table under it, then the rows a blank row apart, each its first cell in
+  `strong`, as it names the row, the others in `text`. Where they do not fit, it folds, the naming row gone: each row
+  its first cell in `strong` on a line of its own, then each other cell, a cell left empty passed over, on a line of
+  its column's name in `muted`, padded to the widest name of the table and `cell_2`, then the value in `text`, wrapping
+  under itself; the rows a blank row apart. Where that leaves a value less room than `table_phrase_least`, each value
+  stands under its name, as the page folds it. A table that names no columns always folds, its values one under
+  another. With sixteen colours or none, where `muted` is the text's own colour, a column's name is dimmed too.
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
   Article draws (owner, 2026-12-03), its caption under the table. The diagrams stand side by side, a gap of four cells
   between them, each wrapped to its share of the room a diagram may take, where that holds them; else one under the

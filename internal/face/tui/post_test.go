@@ -2,6 +2,7 @@ package tui
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -172,6 +173,77 @@ func TestAComparisonHoldsItsTitlesItsTableAndItsDiagrams(test *testing.T) {
 			unwanted := slices.ContainsFunc(testCase.lacks, func(lacking string) bool { return strings.Contains(read, lacking) })
 			if unwanted || slices.ContainsFunc(testCase.holds, func(wanted string) bool { return !strings.Contains(read, wanted) }) {
 				test.Errorf("the post =\n%s\nwant all of %q on it and none of %q", read, testCase.holds, testCase.lacks)
+			}
+		})
+	}
+}
+
+// How many words a test's table's cell holds, enough to make it a phrase that wraps in its column
+const cellPhraseWords = 8
+
+// cellPhrase is a cell's words a test hands in, each a word no other cell holds, so the test finds each whole wherever
+// its cell wraps.
+func cellPhrase(cell string) string {
+	words := make([]string, 0, cellPhraseWords)
+	for wordIndex := range cellPhraseWords {
+		words = append(words, cell+"w"+strconv.Itoa(wordIndex))
+	}
+	return strings.Join(words, space)
+}
+
+// phraseRow is a table's row of phrases, one to each cell's name.
+func phraseRow(cells ...string) document.Row {
+	phrases := make([]string, 0, len(cells))
+	for _, cell := range cells {
+		phrases = append(phrases, cellPhrase(cell))
+	}
+	return rowOfCells(phrases...)
+}
+
+// A post's table whose columns fit the text's column names each column once, over its rows; one whose columns do not
+// fit folds, naming each value's column beside it in every row, and the first column's name nowhere, as its cell names
+// the row; one that names no columns folds with no names. Every word of every cell reaches the screen.
+func TestAPostsTableNamesItsColumnsOverItsRowsOrBesideEachValue(test *testing.T) {
+	cases := []struct {
+		name       string
+		table      document.Table
+		nameCounts map[string]int
+	}{
+		{
+			name:       "two columns of phrases fit",
+			table:      document.Table{Header: rowOfCells("Firstname", "Secondname"), Rows: []document.Row{phraseRow("r1c1", "r1c2"), phraseRow("r2c1", "r2c2")}},
+			nameCounts: map[string]int{"Firstname": 1, "Secondname": 1},
+		},
+		{
+			name: "four columns of phrases fold",
+			table: document.Table{
+				Header: rowOfCells("Firstname", "Secondname", "Thirdname", "Fourthname"),
+				Rows:   []document.Row{phraseRow("r1c1", "r1c2", "r1c3", "r1c4"), phraseRow("r2c1", "r2c2", "r2c3", "r2c4")},
+			},
+			nameCounts: map[string]int{"Firstname": 0, "Secondname": 2, "Thirdname": 2, "Fourthname": 2},
+		},
+		{
+			name:       "a table that names no columns folds",
+			table:      document.Table{Header: document.Row{Cells: nil}, Rows: []document.Row{phraseRow("r1c1", "r1c2"), phraseRow("r2c1", "r2c2")}},
+			nameCounts: map[string]int{},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			read := readRows(aboveTheFooter(screenOf(test, handPost(test, commonWidth, tallHeight, testCase.table))))
+			for columnName, count := range testCase.nameCounts {
+				if named := strings.Count(read, columnName); named != count {
+					test.Errorf("the post =\n%s\nnames the column %q %d times, want %d", read, columnName, named, count)
+				}
+			}
+			for _, row := range testCase.table.Rows {
+				for _, cell := range row.Cells {
+					for word := range strings.FieldsSeq(document.PlainText(cell.Spans)) {
+						if !strings.Contains(read, word) {
+							test.Errorf("the post =\n%s\nwant the cell's word %q on it", read, word)
+						}
+					}
+				}
 			}
 		})
 	}

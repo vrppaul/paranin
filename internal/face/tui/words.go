@@ -34,6 +34,8 @@ const (
 	kindText kind = iota
 	// kindMuted stands beside the text and says less
 	kindMuted
+	// kindColumnName is a column's name beside each of its values in a table folded, muted as it says less than they
+	kindColumnName
 	// kindFaint may be passed over: a mark, a gap still to fill
 	kindFaint
 	// kindStrong is a title

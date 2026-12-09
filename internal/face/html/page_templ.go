@@ -5755,7 +5755,7 @@ func (writer PageWriter) table(table document.Table) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var263 = []any{templ.KV("table-phrase", layout.holdsPhrases(columnIndex))}
+					var templ_7745c5c3_Var263 = []any{templ.KV("table-phrase", layout.Columns.HoldsPhrases(columnIndex))}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var263...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
@@ -5819,7 +5819,7 @@ func (writer PageWriter) table(table document.Table) templ.Component {
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err
 					}
-					var templ_7745c5c3_Var265 = []any{templ.KV("table-phrase", layout.holdsPhrases(columnIndex))}
+					var templ_7745c5c3_Var265 = []any{templ.KV("table-phrase", layout.Columns.HoldsPhrases(columnIndex))}
 					templ_7745c5c3_Err = templ.RenderCSSItems(ctx, templ_7745c5c3_ElementWriter, templ_7745c5c3_Var265...)
 					if templ_7745c5c3_Err != nil {
 						return templ_7745c5c3_Err

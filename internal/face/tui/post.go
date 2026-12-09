@@ -399,7 +399,7 @@ func (writing *article) textBlock(block document.Block, column int, numbered boo
 		lead := line{gapRun(column - numberGap - textWidth(number)), plainRun(number, kindFaint), gapRun(numberGap)}
 		return layout.continued(lead, words, column)
 	case document.Table:
-		return layout.articleTable(typed, column)
+		return layout.table(typed, column)
 	case document.CodeBlock:
 		return layout.codeFrame(typed, column)
 	case document.List:
@@ -432,19 +432,6 @@ func (writing *article) drawnOrStoodIn(marked compose.MarkedDrawing, live docume
 		return undrawn(writing.layout.captionedStandIn(live, alt, caption, column))
 	}
 	return laidBlock{lines: writing.layout.drawn(marked.Marks, caption, column), drawnWidth: marked.Width}
-}
-
-// articleTable lays out a table of a post from a column, its header over its rows.
-func (layout layout) articleTable(table document.Table, column int) []line {
-	return layout.table(document.Table{Header: table.Header, Rows: slices.Concat(headerRows(table.Header), table.Rows)}, column)
-}
-
-// headerRows are a table's header as rows over its own, none where it has none.
-func headerRows(header document.Row) []document.Row {
-	if len(header.Cells) == 0 {
-		return nil
-	}
-	return []document.Row{header}
 }
 
 // list lays out a list from a column, inside the text's, so its marks never read as the paragraphs' numbers: each

@@ -12,14 +12,13 @@ import (
 )
 
 // How a tab lays its blocks out: how far what nests under a title stands in, how far a point's lines after its
-// first stand in under its text, the gap after the widest label and between columns, the least room a table's last
-// column may have, about two words of a place it names, and how many lines of nothing part two blocks
+// first stand in under its text, the gap after the widest label and between columns, and how many lines of nothing
+// part two blocks
 const (
-	nestIndent          = 2
-	bulletHang          = 2
-	columnGap           = 2
-	narrowestLastColumn = 16
-	blockGap            = 1
+	nestIndent = 2
+	bulletHang = 2
+	columnGap  = 2
+	blockGap   = 1
 )
 
 // The marks of the layout itself: what parts a subtitle from its place, and a listing's title from its line, as the
@@ -539,74 +538,6 @@ func commandRows(command string, width int) []line {
 // boxRun is a piece of a box's edge, muted as the page draws the Command's hairline, so the box shows on any ground.
 func boxRun(edge string) run {
 	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}
-}
-
-// table lays out a table's rows a line each, each cell in a column as wide as the widest cell of its own, the last
-// wrapping under itself. Where the columns would leave the last less room than it needs, each row is words that
-// wrap, its cells parted by the place mark and its lines after the first standing in under it, as a point's do, so a
-// narrow terminal cuts no cell off and each row shows where it starts.
-func (layout layout) table(table document.Table, indent int) []line {
-	widths := layout.columnWidths(table.Rows)
-	lastColumn := indent
-	for _, width := range widths[:max(len(widths)-1, 0)] {
-		lastColumn += width + columnGap
-	}
-	columned := layout.width-lastColumn >= narrowestLastColumn
-	lines := []line{}
-	for _, row := range table.Rows {
-		lead := line{gapRun(indent)}
-		if columned {
-			lines = append(lines, layout.columnedRow(lead, row.Cells, widths, indent)...)
-			continue
-		}
-		lines = append(lines, layout.continued(lead, layout.flowingCells(row.Cells), indent+bulletHang)...)
-	}
-	return lines
-}
-
-// columnedRow lays out a row's cells after its lead, each but the last padded to its column's width, the last
-// wrapping under itself.
-func (layout layout) columnedRow(lead line, cells []document.Cell, widths []int, column int) []line {
-	for place, cell := range cells {
-		words := layout.words(cell.Spans, cellLook(place))
-		if place == len(cells)-1 {
-			return layout.continued(lead, words, column)
-		}
-		lead = append(append(lead, wordRuns(words)...), gapRun(widths[place]+columnGap-wordsWidth(words)))
-		column += widths[place] + columnGap
-	}
-	return []line{lead}
-}
-
-// flowingCells are a row's cells as words in a line, the place mark between two cells.
-func (layout layout) flowingCells(cells []document.Cell) []word {
-	words := []word{}
-	for place, cell := range cells {
-		words = markedWords(words, layout.words(cell.Spans, cellLook(place)), placeMark)
-	}
-	return words
-}
-
-// cellLook is how a cell of a row reads (DESIGN.md, Table): the first names the row, and the rest read as text.
-func cellLook(place int) kind {
-	if place == 0 {
-		return kindStrong
-	}
-	return kindText
-}
-
-// columnWidths are the widths of the rows' columns, each as wide as its widest cell laid in a line.
-func (layout layout) columnWidths(rows []document.Row) []int {
-	widths := []int{}
-	for _, row := range rows {
-		for place, cell := range row.Cells {
-			if place == len(widths) {
-				widths = append(widths, 0)
-			}
-			widths[place] = max(widths[place], wordsWidth(layout.words(cell.Spans, kindText)))
-		}
-	}
-	return widths
 }
 
 // bullet lays out words as a point: its mark, then the words, the lines after the first standing in under them.

@@ -1120,6 +1120,10 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   y's does; on a fold it opens or shuts it. The server cannot open the reader's browser; Ctrl or Cmd, with Shift where
   the TUI takes the mouse, and a click stays the terminal's own OSC 8. The head's links and the panes' are followed by
   that click alone.
+- A post's block of code is a stop as a link is (owner, 2026-12-09): j and k choose it, marked as an image block is,
+  on `sunk` across its inside; Enter on it, or a plain click inside its frame, copies its code as written, not as the
+  frame wraps it, over OSC 52 as y does, and the command line says `copied: ` and the code where it is one line, and
+  how many lines in the site's words, `copied: 12 lines`, where it is more.
 - A link in a post's text and its sources stays underlined, in its own colour, as the page's Link (owner,
   2026-12-09). With sixteen colours or none, which give `sunk` no colour of its own, the one chosen is reversed as well
   (not approved).

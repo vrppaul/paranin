@@ -4,7 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
-- In the TUI a post's picture is an image block: a frame like code's, `image` in its top edge, the alt text and the picture's whole address inside. j and k choose a post's links as lynx does, a link of the text, an image block or a fold, j scrolling a line where no link is in sight below; Enter or a click on a link copies its address to the reader's clipboard, and the command line says what was copied. A link in a post's text is underlined.
+- In the TUI a post's picture is an image block: a frame like code's, `image` in its top edge, the alt text and the picture's whole address inside. j and k choose a post's links as lynx does, a link of the text, an image block or a fold, j scrolling a line where no link is in sight below; Enter or a click on a link copies its address to the reader's clipboard, and the command line says what was copied. A block of code is a stop too, and copies its code as written. A link in a post's text is underlined.
 
 - A project's page ends with the blog's series about it: the series' title and a link to its group on the list by series, then its parts out as the blog's tiles, newest first, each with the releases of the project it covers, first to last; in the TUI, the markdown and the man page as well. A series names its project, `project:` in its file, and a post the releases it covers, `releases:` in its front matter; the content's check refuses a project the profile lacks or one with no page, and releases where no series about a project holds the post.
 

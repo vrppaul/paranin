@@ -184,13 +184,13 @@ func (layout layout) article(composed document.Document, shape postShape, facts,
 }
 
 // articleLinks are the links among an article's lines j and k choose, in reading order: its text's and its sources',
-// its image blocks and its folds, which copy an address or open a fold; its head's and its panes' links the terminal's
-// own click follows alone (DESIGN.md, The TUI).
+// its image blocks, its code and its folds, which copy a text or open a fold; its head's and its panes' links the
+// terminal's own click follows alone (DESIGN.md, The TUI).
 func articleLinks(lines []line) []laidLink {
 	chosen := []laidLink{}
 	for _, link := range wordLinks(lines) {
 		switch link.action.(type) {
-		case copyingAddress, togglingFold:
+		case copyingText, togglingFold:
 			chosen = append(chosen, link)
 		case openingPage, openingForm:
 		}
@@ -549,15 +549,15 @@ const imageLabel = "image"
 // framedStandIn lays out what a terminal cannot draw, a picture, from a column as a block in a quiet frame across the
 // text's column, as code's (DESIGN.md, The TUI): a label saying what it stands in for set into the top edge; inside,
 // its alt text, then its address faint, broken after its slashes where it is wider than the frame; its caption under
-// the frame, muted. The frame's inside is one link, which copies the address, its rows each a link there by the
-// terminal's own click too.
+// the frame, muted. The frame's inside is one link, which copies the address, its address's rows each a link there by
+// the terminal's own click too.
 func (layout layout) framedStandIn(label string, target document.Target, alt, caption string, column int) []line {
 	address := layout.site.Address(target, routes.FormatChosen)
-	copying := copyingAddress{address: address}
+	copying := copyingWhole(address)
 	inside := layout
 	inside.width = layout.frameRoom(column)
 	described := plainRun("", kindText)
-	described.copied, described.action, described.linkPart = address, copying, linkGround
+	described.copied = address
 	rows := append(inside.fill(inside.formWords([]document.Span{document.Text{Text: alt}}, described), 0), addressLines(address, inside.width, copying)...)
 	frame := textFrame{left: line{plainRun(space+label+space, kindFaint)}, right: line{}, edge: kindQuietLine, leads: copying}
 	return append(layout.framed(column, frame, rows), layout.fill(textWords(caption, kindMuted), column)...)
@@ -565,7 +565,7 @@ func (layout layout) framedStandIn(label string, target document.Target, alt, ca
 
 // addressLines are an address in lines of a width, faint, a link to it that copies it: broken after its slashes where
 // it is wider, as print breaks a path, and a piece wider than a line where the line ends, so none of it is lost.
-func addressLines(address string, width int, copying copyingAddress) []line {
+func addressLines(address string, width int, copying copyingText) []line {
 	width = max(width, spaceWidth)
 	rows, current := []string{}, ""
 	for _, piece := range compose.SplitAfterSlashes(address) {
@@ -692,13 +692,24 @@ func (layout layout) addressedWords(text, address string, shown kind) []word {
 // codeFrame lays out a block of code from a column in a quiet frame across the text's column (DESIGN.md, The TUI): its
 // language set into the top edge, each kind of word in its colour, a tab standing to the next of look.TabStop's stops,
 // and a line wider than the frame going on under itself after the mark that says so, so no letter is lost; each line
-// carries the whole block for y to copy once a search finds it.
+// carries the whole block for y to copy once a search finds it. The frame's inside is one link, which copies the code
+// as written.
 func (layout layout) codeFrame(block document.CodeBlock, column int) []line {
-	frame := textFrame{left: line{}, right: line{}, edge: kindQuietLine, leads: nil}
+	frame := textFrame{left: line{}, right: line{}, edge: kindQuietLine, leads: layout.copyingCode(block.Text())}
 	if block.Language != "" {
 		frame.left = line{plainRun(space+block.Language+space, kindFaint)}
 	}
 	return layout.framed(column, frame, codeRows(block, layout.frameRoom(column)))
+}
+
+// copyingCode copies a block's code as written: the command line naming a line of it by the code itself, and more by
+// how many lines they are, in the site's words.
+func (layout layout) copyingCode(code string) copyingText {
+	lines := strings.Count(strings.TrimSuffix(code, lineEnd), lineEnd) + 1
+	if lines == 1 {
+		return copyingWhole(code)
+	}
+	return copyingText{text: code, named: layout.siteFrame.Words.CopiedLines.Of(lines)}
 }
 
 // textFrame is a frame of a post's text: what it sets into its top edge, at its left and at its right, the kind of
@@ -719,6 +730,21 @@ func (frame textFrame) room(width int, goesOn bool) run {
 	}
 	blanks.action, blanks.linkPart, blanks.goesOnLink = frame.leads, linkGround, goesOn
 	return blanks
+}
+
+// inside is a row inside the frame: where the frame is a link, each run of it that is part of no link of its own taken
+// into the frame's ground, as an image block's alt text and a line of code; the row as it is where the frame is none.
+func (frame textFrame) inside(row line) line {
+	if frame.leads == nil {
+		return row
+	}
+	taken := slices.Clone(row)
+	for index := range taken {
+		if !taken[index].isLink() {
+			taken[index].action, taken[index].linkPart = frame.leads, linkGround
+		}
+	}
+	return taken
 }
 
 // frameRoom is how wide the rows inside a frame across the text's column from a column stand.
@@ -742,7 +768,7 @@ func (layout layout) framed(column int, frame textFrame, rows []line) []line {
 	)
 	lines := []line{top}
 	for index, shown := range slices.Concat(make([]line, frameRowsRound), rows, make([]line, frameRowsRound)) {
-		row := append(line{frame.room(framePadding, index > 0)}, shown...)
+		row := append(line{frame.room(framePadding, index > 0)}, frame.inside(shown)...)
 		lines = append(lines, slices.Concat(line{gapRun(column), plainRun(frameDown, frame.edge)}, row, line{frame.room(across-runsWidth(row), false), plainRun(frameDown, frame.edge)}))
 	}
 	bottom := plainRun(frameBottomLeft+strings.Repeat(frameAcross, max(across, 0))+frameBottomRight, frame.edge)

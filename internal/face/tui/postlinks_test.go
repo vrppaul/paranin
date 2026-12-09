@@ -168,6 +168,70 @@ func TestTheCommandLineSaysTheAddressCopied(test *testing.T) {
 	}
 }
 
+// The code of a hand-made post's two blocks: one of a line, and one of several, a tab and a line wider than any frame
+// among them, as written
+const (
+	oneLineCode  = "go install example.test/tidy@latest"
+	severalLines = "func slowly(page string) int {\n\treturn len(page) * 2 // " + "a comment that runs on past the frame's right edge, wrapped on the screen\n}"
+	// how many lines the block of several lines holds
+	severalLinesCount = 3
+)
+
+// codeBlockOf is a post's block of code, as written.
+func codeBlockOf(code string) document.CodeBlock {
+	return document.CodeBlock{Language: "go", Runs: []document.CodeRun{{Kind: document.CodePlain, Text: code}}}
+}
+
+// codePost is a hand-made post, on a screen that shows it whole, of a paragraph, a block of code of a line and one of
+// several.
+func codePost(test *testing.T) Model {
+	return handPost(test, commonWidth, tallHeight, document.Paragraph{Spans: textOf("Words before the code.")}, codeBlockOf(oneLineCode), codeBlockOf(severalLines))
+}
+
+// A post's block of code is a stop as a link is: j chooses it, and Enter on it, or a plain click inside its frame,
+// copies its code as written, whole, whatever the frame wrapped of it on the screen.
+func TestAPostsCodeIsChosenAndCopied(test *testing.T) {
+	post := codePost(test)
+	screen := screenOf(test, post)
+	cases := []struct {
+		name    string
+		message tea.Msg
+		shown   Model
+		copied  tea.Msg
+	}{
+		{name: "j and Enter, a line", shown: pressed(test, post, "j"), message: keyPress(test, "enter"), copied: copyOf(oneLineCode)},
+		{name: "j twice and Enter, several lines", shown: pressed(test, post, "j", "j"), message: keyPress(test, "enter"), copied: copyOf(severalLines)},
+		{name: "a click on a line's code", shown: post, message: clickOn(cellOf(test, screen, "go install"), tea.MouseLeft), copied: copyOf(oneLineCode)},
+		{name: "a click on several lines' code", shown: post, message: clickOn(cellOf(test, screen, "func slowly"), tea.MouseLeft), copied: copyOf(severalLines)},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := copiedBy(testCase.shown, testCase.message); got != testCase.copied {
+				test.Errorf("after %v the command gave %v, want %v", testCase.message, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// The command line says what copying a block of code copied: a line's code itself, and of several lines how many.
+func TestTheCommandLineSaysTheCodeCopied(test *testing.T) {
+	cases := []struct {
+		name string
+		keys []string
+		said string
+	}{
+		{name: "a line", keys: []string{"j", "enter"}, said: oneLineCode},
+		{name: "several lines", keys: []string{"j", "j", "enter"}, said: fixtureFrame(test).Words.CopiedLines.Of(severalLinesCount)},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if said := commandLineOf(screenOf(test, pressed(test, codePost(test), testCase.keys...))); !strings.Contains(said, testCase.said) {
+				test.Errorf("after %q the command line = %q, want %q in it", testCase.keys, said, testCase.said)
+			}
+		})
+	}
+}
+
 // A picture in a post stands in a frame as its alt text whole, its address whole, a link to the picture, and its
 // caption: on a screen of 100 cells and of 80, with a short alt text and a long one, and an address wider than the
 // frame.

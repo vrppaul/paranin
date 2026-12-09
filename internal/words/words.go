@@ -229,6 +229,8 @@ type Words struct {
 	ManualAuthor      string `yaml:"manual_author"`
 	// Live is the word on a widget's edge that says it runs.
 	Live string `yaml:"live"`
+	// CopiedLines is how the TUI's command line names a post's code of several lines it copied.
+	CopiedLines Count `yaml:"copied_lines"`
 }
 
 // Tag is the BCP 47 tag of the language: "en".

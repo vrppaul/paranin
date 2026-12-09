@@ -290,7 +290,7 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			page, isPage := typed.Target.(document.Page)
 			switch {
 			case reader.inPostText:
-				linked.action, linked.linkPart = copyingAddress{address: linked.address}, textLinkWord
+				linked.action, linked.linkPart = copyingWhole(linked.address), textLinkWord
 			case isPage:
 				linked.action = pageAction(page)
 			}

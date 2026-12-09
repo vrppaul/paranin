@@ -70,8 +70,8 @@ func (screen screen) movingNotes(place int) []hint {
 	case linkInSight:
 	}
 	notes := []hint{{key: movingKeys, does: "link, else a line"}}
-	if slices.ContainsFunc(laid.links, copiesAddress) {
-		notes = append(notes, hint{key: enterMark, does: "copy the link"})
+	if slices.ContainsFunc(laid.links, copiesText) {
+		notes = append(notes, hint{key: enterMark, does: "copy link or code"})
 	}
 	if slices.ContainsFunc(laid.links, togglesFold) {
 		notes = append(notes, hint{key: enterMark, does: "open / shut a fold"})

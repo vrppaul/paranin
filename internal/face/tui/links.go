@@ -9,7 +9,7 @@ import (
 )
 
 // linkAction is what a link a key goes to does on Enter: open a page of the site, open or shut a role's description
-// or a quote's rest under its fold, open the form, as the primary button does, or copy an address. A run of no link
+// or a quote's rest under its fold, open the form, as the primary button does, or copy a text. A run of no link
 // does nothing, nil.
 //
 //sumtype:decl
@@ -31,16 +31,17 @@ type togglingFold struct {
 // openingForm opens the form a reader writes to the author in.
 type openingForm struct{}
 
-// copyingAddress copies an address to the reader's clipboard: a post's link's, since the server cannot open the
-// reader's browser.
-type copyingAddress struct {
-	address string
+// copyingText copies a text to the reader's clipboard, the command line naming it as named says: a post's link's
+// address, since the server cannot open the reader's browser, or a post's code as written.
+type copyingText struct {
+	text  string
+	named string
 }
 
-func (openingPage) linkAction()    {}
-func (togglingFold) linkAction()   {}
-func (openingForm) linkAction()    {}
-func (copyingAddress) linkAction() {}
+func (openingPage) linkAction()  {}
+func (togglingFold) linkAction() {}
+func (openingForm) linkAction()  {}
+func (copyingText) linkAction()  {}
 
 // linkWalk is how j and k go over a tab's links.
 type linkWalk int
@@ -617,9 +618,9 @@ func togglesFold(link laidLink) bool {
 	return toggles
 }
 
-// copiesAddress is whether a link copies an address.
-func copiesAddress(link laidLink) bool {
-	_, copies := link.action.(copyingAddress)
+// copiesText is whether a link copies a text.
+func copiesText(link laidLink) bool {
+	_, copies := link.action.(copyingText)
 	return copies
 }
 
@@ -657,8 +658,8 @@ func (model Model) followed(action linkAction) (Model, tea.Cmd) {
 		return model.toggled(action.fold), nil
 	case openingForm:
 		return model.formOpened(), nil
-	case copyingAddress:
-		return model.copied(action.address)
+	case copyingText:
+		return model.copied(action)
 	}
 	return model, nil
 }

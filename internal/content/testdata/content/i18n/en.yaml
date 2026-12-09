@@ -104,6 +104,9 @@ manual_notes: Notes
 manual_author: Author
 outdated: older than the original
 live: live
+copied_lines:
+  one: "{} line"
+  other: "{} lines"
 card_signature: domain signature
 card_signature_failed: signature does not match
 card_no_signature: no signature

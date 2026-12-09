@@ -23,16 +23,21 @@ func (model Model) copiedValue() (Model, tea.Cmd) {
 		model.said = commandMessage{text: nothingToCopyOpening + searchKey + nothingToCopyClosing, failed: true}
 		return model, nil
 	}
-	return model.copied(value)
+	return model.copied(copyingWhole(value))
 }
 
-// copied is the model after a value went to the reader's clipboard over OSC 52, which the terminal at their end takes,
-// the command line saying what went: y's value found, or the address of a post's link Enter or a click took.
-func (model Model) copied(value string) (Model, tea.Cmd) {
-	// the command line is one line, so each run of spaces, tabs and line ends in a value, as a post's code holds, is
-	// said as one space
-	model.said = commandMessage{text: copiedOpening + strings.Join(strings.Fields(value), space), failed: false}
-	return model, tea.SetClipboard(value)
+// copied is the model after a text went to the reader's clipboard over OSC 52, which the terminal at their end takes,
+// the command line saying what went, as the copy names it: y's value found, or what a post's link or code Enter or a
+// click took.
+func (model Model) copied(copying copyingText) (Model, tea.Cmd) {
+	model.said = commandMessage{text: copiedOpening + copying.named, failed: false}
+	return model, tea.SetClipboard(copying.text)
+}
+
+// copyingWhole copies a text named by itself: the command line is one line, so each run of spaces, tabs and line ends
+// in it, as a post's code holds, is said as one space.
+func copyingWhole(text string) copyingText {
+	return copyingText{text: text, named: strings.Join(strings.Fields(text), space)}
 }
 
 // valueFound is the first value the line of the match standing on the chosen tab carries from where the match starts

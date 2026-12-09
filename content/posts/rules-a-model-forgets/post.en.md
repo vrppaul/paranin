@@ -38,7 +38,7 @@ So both are needed: a script that finds every candidate, and a person who decide
 
 Since version 1.9.0 the review has rules. A rule reads the added lines and underlines what breaks it, as an editor does. At the edge of the line there is a mark with the rule's name, and a click opens a card: what is wrong and why.
 
-![TODO alt text](1-finding.png)
+![A diff in claude-review with load_user and send_alert underlined, and the card of the rule "Passes its call on" open for load_user: "Goes with round" pressed, "Not useful" beside it.](1-finding.png)
 
 What a rule's findings do is chosen in the settings, once for all reviews:
 
@@ -46,13 +46,13 @@ What a rule's findings do is chosen in the settings, once for all reviews:
 - **Show:** the findings are visible on the line, and go to the agent only if I send them by hand;
 - **Off:** the rule stays silent.
 
-![TODO alt text](2-settings.png)
+![The settings of claude-review: the rules on added lines for JavaScript and TypeScript and for Python, each set to Send, Show or Off; "Passes its call on" is on Send for Python.](2-settings.png)
 
 In 1.9.1 the rules were split by language: the proxy rule for Python and for TypeScript are set separately. And the finding's card got buttons: send the finding even if the rule only shows; hold it even if the rule sends by itself; hide it if it is useless.
 
 I keep the proxy rule on Send: almost every finding of it is right, and the agent gets them without me. And when `send_alert` turns up, I hold that finding on its card, and one exception is no reason to turn the rule off.
 
-Where it came to:
+Where this leaves us:
 
 | Problem | Solution |
 |---|---|
@@ -67,7 +67,7 @@ The second thing from 1.9.0 is smaller, but I use it every day. I read a diff, s
 
 Now the file header has a commit icon. It turns on a column before the line numbers: who last changed the line, how long ago, and the commit's title. A click opens the history of those lines, from the newest commit to the oldest, with each commit's message and what it changed in them.
 
-![TODO alt text](3-blame.png)
+![A column before the line numbers with each line's last commit and its age, and the history of lines 14 and 15 open on a commit that changed WINDOW and LOCKS_TO_REPORT.](3-blame.png)
 
 The answer is already on screen and the agent need not be interrupted: it keeps working while I find out myself.
 

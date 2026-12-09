@@ -103,7 +103,7 @@ func (read blog) seriesAndNeighbours(post content.Post) (*document.Series, docum
 		})
 	}
 	neighbours := document.Neighbours{Before: partNeighbour(parts, reading-1), After: partNeighbour(parts, reading+1)}
-	return &document.Series{Title: textSpans(series.Title), Parts: documentParts}, neighbours
+	return &document.Series{Title: textSpans(series.Title), Parts: documentParts, Group: read.seriesGroup(series)}, neighbours
 }
 
 // partsOf are a series' parts in their order, as its list or the reader of one of its posts holds them: each post it

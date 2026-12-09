@@ -81,7 +81,7 @@ func (screen screen) movingNotes(place int) []hint {
 // or shuts a fold, each where the links hold one.
 func inSightNotes(links []laidLink, movingKeys string) []hint {
 	notes := []hint{{key: movingKeys, does: "link, else a line"}}
-	if slices.ContainsFunc(links, opensPage) {
+	if slices.ContainsFunc(links, leadsInSite) {
 		notes = append(notes, hint{key: enterMark, does: followingNote})
 	}
 	if slices.ContainsFunc(links, copiesText) {

@@ -448,9 +448,10 @@ func (paint paint) linkStyle(style lipgloss.Style, piece run, pointed bool) lipg
 		style = paint.underlined(style)
 	}
 	style = paint.onPanel(style)
-	// with sixteen colours or none the panel has no ground of its own, and a post's text link is underlined at rest
-	// already, so the one chosen is reversed as well; a tile, not underlined at rest, keeps its underline alone
-	if piece.linkPart == textLinkWord && paint.fewColours {
+	// with sixteen colours or none the panel has no ground of its own: a post's text link, underlined at rest already,
+	// and the ground of a block of code or a picture, which no underline marks, are reversed where chosen; a tile, not
+	// underlined at rest, keeps its underline alone
+	if paint.fewColours && (piece.linkPart == textLinkWord || piece.linkPart == linkGround) {
 		style = style.Reverse(true)
 	}
 	return style

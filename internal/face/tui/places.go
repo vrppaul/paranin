@@ -204,7 +204,7 @@ func (model Model) atPlace(lead placeLead) (Model, tea.Cmd) {
 	case tabLead:
 		return model.withScreen(model.screen.choose(target.shown)), nil
 	case ownLead:
-		return model.wentTo(target.place), nil
+		return model.atSection(document.Anchor{Page: target.place.Page, Name: target.place.Section}), nil
 	case pageLead:
 		return model.edit(target.name)
 	case keysLead:

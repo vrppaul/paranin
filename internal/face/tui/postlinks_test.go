@@ -59,8 +59,8 @@ func copyOf(address string) tea.Msg {
 }
 
 // In a post j and k choose its links in sight as lynx does (DESIGN.md, The TUI): j the next link below the one chosen,
-// or from the page's top where none is, k the one before, or from its foot; past the last j and k stay on it. Enter
-// copies the address of the link chosen, a link's in the text or a picture's; with none chosen it copies nothing.
+// or from the page's top where none is, k the one before, or from its foot, where the way to all posts is the last.
+// Enter copies the address of the link chosen, a link's in the text or a picture's; with none chosen it copies nothing.
 func TestAPostsKeysChooseItsLinksInSight(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -71,9 +71,9 @@ func TestAPostsKeysChooseItsLinksInSight(test *testing.T) {
 		{name: "j, the first link", keys: []string{"j"}, copied: copyOf(firstLinkAddress)},
 		{name: "j twice, the second", keys: []string{"j", "j"}, copied: copyOf(secondLinkAddress)},
 		{name: "j to the picture", keys: []string{"j", "j", "j"}, copied: copyOf(pictureAddress)},
-		{name: "j past the last", keys: []string{"j", "j", "j", "j"}, copied: copyOf(pictureAddress)},
+		{name: "j past the picture and k back", keys: []string{"j", "j", "j", "j", "k"}, copied: copyOf(pictureAddress)},
 		{name: "j twice and k back", keys: []string{"j", "j", "k"}, copied: copyOf(firstLinkAddress)},
-		{name: "k from the page's foot, the last", keys: []string{"k"}, copied: copyOf(pictureAddress)},
+		{name: "k twice from the page's foot", keys: []string{"k", "k"}, copied: copyOf(pictureAddress)},
 		{name: "the arrows", keys: []string{"down", "down", "up"}, copied: copyOf(firstLinkAddress)},
 	}
 	for _, testCase := range cases {
@@ -86,8 +86,8 @@ func TestAPostsKeysChooseItsLinksInSight(test *testing.T) {
 }
 
 // Where no link is in sight below, j scrolls the post a line, as on text with no link, and chooses none; once a link
-// comes in sight, j and k choose it. A move that takes the link chosen out of sight moves the choice to the link in
-// sight nearest where the page went, and drops it where none is in sight.
+// comes in sight, j and k choose it, k from the foot the way to all posts first. A move that takes the link chosen out
+// of sight moves the choice to the link in sight nearest where the page went: G to the foot's last.
 func TestAPostsKeysScrollWhereNoLinkIsInSight(test *testing.T) {
 	// the post's title, on its first row
 	const title = "Coded"
@@ -100,14 +100,10 @@ func TestAPostsKeysScrollWhereNoLinkIsInSight(test *testing.T) {
 		copied tea.Msg
 	}{
 		{name: "j scrolls a line", blocks: append(slices.Clone(words), linkedParagraph("At", "the end", secondLinkAddress)), keys: []string{"j"}, lacks: title, copied: nil},
-		{name: "G and k choose the link in sight", blocks: append(slices.Clone(words), linkedParagraph("At", "the end", secondLinkAddress)), keys: []string{"G", "k"}, lacks: title, copied: copyOf(secondLinkAddress)},
+		{name: "G and k twice choose the text's link in sight", blocks: append(slices.Clone(words), linkedParagraph("At", "the end", secondLinkAddress)), keys: []string{"G", "k", "k"}, lacks: title, copied: copyOf(secondLinkAddress)},
 		{
-			name: "the first chosen, then G moves the choice to the last", keys: []string{"j", "G"}, lacks: title, copied: copyOf(secondLinkAddress),
+			name: "the first chosen, then G moves the choice to the last, k to the one before", keys: []string{"j", "G", "k"}, lacks: title, copied: copyOf(secondLinkAddress),
 			blocks: slices.Concat([]document.Block{linkedParagraph("At", "the start", firstLinkAddress)}, words, []document.Block{linkedParagraph("At", "the end", secondLinkAddress)}),
-		},
-		{
-			name: "the first chosen, then G drops the choice", keys: []string{"j", "G"}, lacks: title, copied: nil,
-			blocks: append([]document.Block{linkedParagraph("At", "the start", firstLinkAddress)}, words...),
 		},
 	}
 	for _, testCase := range cases {
@@ -118,6 +114,29 @@ func TestAPostsKeysScrollWhereNoLinkIsInSight(test *testing.T) {
 			}
 			if got := copiedBy(model, keyPress(test, "enter")); got != testCase.copied {
 				test.Errorf("after %q Enter gave %v, want %v", testCase.keys, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// A move that takes the link chosen out of sight, where no other link is in sight, drops the choice: the post's first
+// link chosen, going to a heading far below it leaves none chosen, so back at the top Enter copies nothing.
+func TestAMoveThatLeavesNoLinkInSightDropsTheChoice(test *testing.T) {
+	words := slices.Repeat([]document.Block{document.Paragraph{Spans: textOf("Words with no link.")}}, commonHeight)
+	later := document.Section{Title: textOf("Later on"), Name: "later-on", Blocks: words}
+	post := handPost(test, commonWidth, commonHeight, slices.Concat([]document.Block{linkedParagraph("At", "the start", firstLinkAddress)}, words, []document.Block{later})...)
+	cases := []struct {
+		name   string
+		moved  Model
+		copied tea.Msg
+	}{
+		{name: "the link kept in sight", moved: pressed(test, post, "j", "g", "g"), copied: copyOf(firstLinkAddress)},
+		{name: "a heading gone to, and back", moved: pressed(test, commanded(test, pressed(test, post, "j"), later.Name), "g", "g"), copied: nil},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := copiedBy(testCase.moved, keyPress(test, "enter")); got != testCase.copied {
+				test.Errorf("after the move Enter gave %v, want %v", got, testCase.copied)
 			}
 		})
 	}
@@ -169,7 +188,8 @@ func TestTheCommandLineSaysTheAddressCopied(test *testing.T) {
 }
 
 // A link a line breaks beside a source with a link of its own stays one link, and so does the source's: on a screen
-// with the sources beside the text, j chooses the text's link, the next j the source's, and a third stays there.
+// with the sources beside the text, j chooses the text's link, the next j the source's, and k back from the link after
+// it the source's again.
 func TestALinkBesideASourceStaysOneLink(test *testing.T) {
 	const sourceAddress = "https://source.example.test/reading"
 	// words enough that each link runs on over several lines of its column
@@ -192,7 +212,7 @@ func TestALinkBesideASourceStaysOneLink(test *testing.T) {
 	}{
 		{name: "j, the text's link", keys: []string{"j"}, copied: copyOf(firstLinkAddress)},
 		{name: "j twice, the source's", keys: []string{"j", "j"}, copied: copyOf(sourceAddress)},
-		{name: "j three times, still the source's", keys: []string{"j", "j", "j"}, copied: copyOf(sourceAddress)},
+		{name: "j past the source's and k back", keys: []string{"j", "j", "j", "k"}, copied: copyOf(sourceAddress)},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
@@ -217,24 +237,34 @@ func TestAPostsLinkToThePagesOfTheSiteOpensThem(test *testing.T) {
 }
 
 // j and k reach a post's every link, its head's and its foot's too, so the way on is found without a mouse: j from the
-// top the head's first, the translation's, which Enter opens; from the foot k the pane of the post before, which
-// Enter opens.
+// top the head's first, the translation's, and then its tag, which Enter opens; from the foot k the pane of the post
+// before, then the way to all posts, the blog's list, or to all parts, the series' group on the list by series.
 func TestAPostsKeysReachItsHeadAndItsFoot(test *testing.T) {
+	// what tells the lists apart: the older post's tile, which the list of the newer post's tag lacks, and the title
+	// of a part to come, which only the list by series holds
+	const (
+		olderPost  = "Reading slowly"
+		seriesOnly = "Reading aloud"
+	)
 	drawing := sessionDrawing(contentWith(test, secondPost()), false)
 	cases := []struct {
 		name    string
 		opening string
 		keys    []string
 		footer  string
+		holds   string
 	}{
-		{name: "the head's translation", opening: "blog/1", keys: []string{"j", "enter"}, footer: russianListBesidePost},
-		{name: "the foot's pane", opening: "blog/3", keys: []string{"G", "k", "enter"}, footer: postRead},
+		{name: "the head's translation", opening: "blog/1", keys: []string{"j", "enter"}, footer: russianListBesidePost, holds: ""},
+		{name: "the head's tag", opening: "blog/1", keys: []string{"j", "j", "enter"}, footer: listAlone, holds: olderPost},
+		{name: "the foot's pane", opening: "blog/3", keys: []string{"G", "k", "enter"}, footer: postRead, holds: ""},
+		{name: "the way to all posts", opening: "blog/3", keys: []string{"G", "k", "k", "enter"}, footer: listAlone, holds: olderPost},
+		{name: "the way to all parts", opening: "blog/1", keys: []string{"G", "k", "k", "enter"}, footer: listAlone, holds: seriesOnly},
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			model := pressed(test, New(HoldingsOf(drawing), sessionOf(testCase.opening, roomyWidth, roomyHeight)), testCase.keys...)
-			if footer := footerOf(screenOf(test, model)); !strings.Contains(footer, testCase.footer) {
-				test.Errorf("on %s after %q the footer = %q, want %q", testCase.opening, testCase.keys, footer, testCase.footer)
+			screen := screenOf(test, pressed(test, New(HoldingsOf(drawing), sessionOf(testCase.opening, roomyWidth, roomyHeight)), testCase.keys...))
+			if footer := footerOf(screen); !strings.Contains(footer, testCase.footer) || !strings.Contains(screen, testCase.holds) {
+				test.Errorf("on %s after %q the screen =\n%s\nwant %q in the footer and %q on it", testCase.opening, testCase.keys, screen, testCase.footer, testCase.holds)
 			}
 		})
 	}

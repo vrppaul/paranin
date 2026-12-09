@@ -23,7 +23,7 @@ func (model Model) copiedValue() (Model, tea.Cmd) {
 		model.said = commandMessage{text: nothingToCopyOpening + searchKey + nothingToCopyClosing, failed: true}
 		return model, nil
 	}
-	return model.copied(copyingWhole(value))
+	return model.copied(textCopy(value))
 }
 
 // copied is the model after a text went to the reader's clipboard over OSC 52, which the terminal at their end takes,
@@ -34,9 +34,9 @@ func (model Model) copied(copying copyingText) (Model, tea.Cmd) {
 	return model, tea.SetClipboard(copying.text)
 }
 
-// copyingWhole copies a text named by itself: the command line is one line, so each run of spaces, tabs and line ends
-// in it, as a post's code holds, is said as one space.
-func copyingWhole(text string) copyingText {
+// textCopy is the copy of a text the command line names by the text itself: the command line is one line, so each run
+// of spaces, tabs and line ends in it, as a post's code holds, is said as one space.
+func textCopy(text string) copyingText {
 	return copyingText{text: text, named: strings.Join(strings.Fields(text), space)}
 }
 

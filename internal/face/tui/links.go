@@ -38,10 +38,34 @@ type copyingText struct {
 	named string
 }
 
-func (openingPage) linkAction()  {}
-func (togglingFold) linkAction() {}
-func (openingForm) linkAction()  {}
-func (copyingText) linkAction()  {}
+// goingToSection goes to a section of a page of the site, the page shown first where another is, as the command line
+// goes to a place: a post's link to a heading, the way from a post to its series' group on the list.
+type goingToSection struct {
+	section document.Anchor
+}
+
+func (openingPage) linkAction()    {}
+func (togglingFold) linkAction()   {}
+func (openingForm) linkAction()    {}
+func (copyingText) linkAction()    {}
+func (goingToSection) linkAction() {}
+
+// siteAction is what a link to a target of the site does: a page opens, a section is gone to; none for a page no tab
+// shows, and for an address off the site, a file, a feed or a mailbox.
+func siteAction(target document.Target) linkAction {
+	switch typed := target.(type) {
+	case document.Page:
+		return pageAction(typed)
+	case document.Anchor:
+		if pageAction(typed.Page) == nil {
+			return nil
+		}
+		return goingToSection{section: typed}
+	case document.Address, document.File, document.Feed, document.Mail:
+		return nil
+	}
+	return nil
+}
 
 // linkWalk is how j and k go over a tab's links.
 type linkWalk int
@@ -622,10 +646,15 @@ func togglesFold(link laidLink) bool {
 	return toggles
 }
 
-// opensPage is whether a link opens a page of the site.
-func opensPage(link laidLink) bool {
-	_, opens := link.action.(openingPage)
-	return opens
+// leadsInSite is whether a link leads to a page of the site or a section of one.
+func leadsInSite(link laidLink) bool {
+	switch link.action.(type) {
+	case openingPage, goingToSection:
+		return true
+	case togglingFold, openingForm, copyingText:
+		return false
+	}
+	return false
 }
 
 // copiesText is whether a link copies a text.
@@ -658,12 +687,14 @@ func (model Model) followLink() (Model, tea.Cmd) {
 	return model.withScreen(followed).followed(action)
 }
 
-// followed is the model after a link's action: a page of the site shown, a role's description opened or shut, the
-// form opened, or an address copied; nothing where the link does nothing.
+// followed is the model after a link's action: a page of the site shown or a section of one gone to, a role's
+// description opened or shut, the form opened, or a text copied; nothing where the link does nothing.
 func (model Model) followed(action linkAction) (Model, tea.Cmd) {
 	switch action := action.(type) {
 	case openingPage:
 		return model.showing(action.page), nil
+	case goingToSection:
+		return model.atSection(action.section), nil
 	case togglingFold:
 		return model.toggled(action.fold), nil
 	case openingForm:

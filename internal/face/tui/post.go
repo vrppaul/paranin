@@ -264,7 +264,7 @@ func (layout layout) postFacts(post document.HeadPost) []line {
 	if len(post.Filters) > 0 {
 		tags := []word{}
 		for _, filter := range post.Filters {
-			tags = append(tags, filterWord(filter, document.PageOf(document.PageNone)))
+			tags = append(tags, filterWord(filter, filter.Page))
 		}
 		facts = append(facts, postFact{label: labels.Tags, value: tags})
 	}
@@ -554,7 +554,7 @@ const imageLabel = "image"
 // lead to the picture by the terminal's own click as well.
 func (layout layout) framedStandIn(label string, target document.Target, alt, caption string, column int) []line {
 	address := layout.site.Address(target, routes.FormatChosen)
-	copying := copyingWhole(address)
+	copying := textCopy(address)
 	inside := layout
 	inside.width = layout.frameRoom(column)
 	described := plainRun("", kindText)
@@ -710,7 +710,7 @@ func (layout layout) codeFrame(block document.CodeBlock, column int) []line {
 func (layout layout) copyingCode(code string) copyingText {
 	lines := strings.Count(strings.TrimSuffix(code, lineEnd), lineEnd) + 1
 	if lines == 1 {
-		return copyingWhole(code)
+		return textCopy(code)
 	}
 	return copyingText{text: code, named: layout.siteFrame.Words.CopiedLines.Of(lines)}
 }
@@ -955,18 +955,20 @@ type paneSide struct {
 }
 
 // panes lays out a post's foot (DESIGN.md, Panes) from the text's column: a heading saying where its panes lead and
-// the way to all of them, then the two panes, side by side or one under the other; then where the post is discussed.
+// the way to all of them, the blog's list or the series' group on the list by series, then the two panes, side by side
+// or one under the other; then where the post is discussed.
 func (layout layout) panes(place document.PostPlace, sideBySide bool) linkedLines {
 	frame := layout.siteFrame
-	foot, all := compose.FootOf(frame.Words, place), frame.Words.AllPosts
+	foot := compose.FootOf(frame.Words, place)
+	all := document.Link{Target: document.PageOf(document.PageBlog).InLanguage(frame.Words.Translation()), Spans: []document.Span{document.Text{Text: frame.Words.AllPosts}}}
 	if series := place.Series; series != nil {
-		all = frame.Words.AllParts.Of(len(series.Parts))
+		all = document.Link{Target: series.Group, Spans: []document.Span{document.Text{Text: frame.Words.AllParts.Of(len(series.Parts))}}}
 	}
 	sides := foot.Sides
 	after := paneSide{name: compose.PaneName(frame.Words, sides.After, place.Neighbours.After), neighbour: place.Neighbours.After, none: sides.After.None}
 	before := paneSide{name: compose.PaneName(frame.Words, sides.Before, place.Neighbours.Before), neighbour: place.Neighbours.Before, none: sides.Before.None}
-	title := line{gapRun(textColumn), plainRun(foot.Heading, kindStrong), gapRun(headingGap), plainRun(all, kindMuted)}
-	lines := stackedLinks(unlinked([]line{title}), layout.paneGrid(after, before, sideBySide).standingIn(textColumn))
+	title := slices.Concat(line{gapRun(textColumn), plainRun(foot.Heading, kindStrong), gapRun(headingGap)}, wordRuns(layout.words([]document.Span{all}, kindMuted)))
+	lines := stackedLinks(wordLinked([]line{title}), layout.paneGrid(after, before, sideBySide).standingIn(textColumn))
 	if len(place.Discussions) == 0 {
 		return lines
 	}

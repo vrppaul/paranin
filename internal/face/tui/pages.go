@@ -317,14 +317,14 @@ func openedPages(pages []compose.OpenedPage) map[string]document.Page {
 	return opened
 }
 
-// wentTo is the model at a place of a page's own: its page shown, where the tab chosen shows another, then scrolled to
-// the place's section, where it names one the page lays out, which it keeps as the section gone to; on the blog's
-// list the keys on the section's first tile.
-func (model Model) wentTo(place document.Place) Model {
-	if model.screen.chosenTab().page != place.Page {
-		model = model.showing(place.Page)
+// atSection is the model at a section of a page, by its anchor, as a place of a page's own or a link leads: the page
+// shown, where the tab chosen shows another, then scrolled to the section, where the page lays one out by that name,
+// which it keeps as the section gone to; on the blog's list the keys on the section's first tile.
+func (model Model) atSection(section document.Anchor) Model {
+	if model.screen.chosenTab().page != section.Page {
+		model = model.showing(section.Page)
 	}
-	return model.withScreen(model.screen.wentToSection(place.Section))
+	return model.withScreen(model.screen.wentToSection(section.Name))
 }
 
 // notFound is what the command line says of a name no page goes by, as Neovim says it of a file.

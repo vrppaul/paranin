@@ -1110,8 +1110,9 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   OSC 8, broken after its slashes where it is wider than the frame, a row of room and the bottom edge; its caption
   `muted` under the frame, as the page sets it.
 - A post's links are chosen as lynx chooses them (owner, 2026-12-09): every link of the post in reading order, its
-  head's, its text's, its sources', its image blocks, which are their address, its quotes' folds, its panes and the
-  places it is discussed, so the way on is reached without a mouse; where the sources stand beside the text each column
+  head's, its tags opening the list they filter, its text's, its sources', its image blocks, which are their address,
+  its quotes' folds, the way to all posts, to the blog's list, or to all parts, to the series' group on the list by
+  series, its panes and the places it is discussed, so the way on is reached without a mouse; where the sources stand beside the text each column
   keeps its own links whole. j chooses the next link where it is in sight below the one chosen, or below the page's top
   where none is; where none is in sight below, j scrolls a line, so text with no link reads as before; k the same
   upward. The post opens with none chosen. The link chosen is marked as the list marks its own, on `sunk` with its
@@ -1126,10 +1127,11 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   on `sunk` across its inside; Enter on it, or a plain click inside its frame, copies its code as written, not as the
   frame wraps it, over OSC 52 as y does, and the command line says `copied: ` and the code where it is one line, and
   how many lines in the site's words, `copied: 12 lines`, where it is more.
-- A link in a post's text and its sources stays underlined in `muted`, as the page's Link (owner, 2026-12-09). With
-  sixteen colours or none, where `sunk` has no colour of its own and the underline marks every text link at rest, the
-  one chosen is reversed as well, as what colour tells is told by reversing or underlining too; the list's tiles,
-  underlined only when chosen, keep their underline alone.
+- A link in a post's text and its sources stays underlined (owner, 2026-12-09), in `muted`, as the page's Link. With
+  sixteen colours or none, where `sunk` has no colour of its own, what colour tells is told by reversing or
+  underlining too: the text link chosen, which the underline marks at rest, and the inside of the block of code or
+  the image block chosen, which no underline marks, are reversed; the list's tiles and the panes, underlined only when
+  chosen, keep their underline alone.
 - A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
 - A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
   participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its

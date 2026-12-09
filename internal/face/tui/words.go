@@ -330,39 +330,22 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 	}
 }
 
-// linkOf is what a link to a target at an address does on Enter, as the place its words stand in says, and what part
-// of the link its words are, underlined always in a post's text: a link to a page of the site opens it; in a post a
-// link to a section opens its page, and any other link, which leads off the site, to a file, a feed or a mailbox,
-// copies its address; elsewhere such a link does nothing a key reaches, none.
+// linkOf is what a link to a target at an address does on Enter, and what part of the link its words are: a link to a
+// page of the site, or a section of one, leads there (siteAction); any other copies its address in a post, the server
+// opening no browser of the reader's, and elsewhere does nothing a key reaches, none. A post's text's links stay
+// underlined.
 func (reader *wordReader) linkOf(target document.Target, address string) (linkAction, linkPart) {
 	part := linkWord
 	if reader.place == wordsInPostText {
 		part = textLinkWord
 	}
-	if page, isPage := target.(document.Page); reader.place == wordsOnPage {
-		if !isPage {
-			return nil, notLink
-		}
-		return pageAction(page), part
+	if leads := siteAction(target); leads != nil {
+		return leads, part
 	}
-	if opens := pageAction(sitePageOf(target)); opens != nil {
-		return opens, part
+	if reader.place == wordsOnPage {
+		return nil, notLink
 	}
-	return copyingWhole(address), part
-}
-
-// sitePageOf is the page of the site a link to a target opens in a post, as :e opens it: the page, or the page a
-// section stands in; none for an address off the site, a file, a feed or a mailbox, which no tab shows.
-func sitePageOf(target document.Target) document.Page {
-	switch typed := target.(type) {
-	case document.Page:
-		return typed
-	case document.Anchor:
-		return typed.Page
-	case document.Address, document.File, document.Feed, document.Mail:
-		return document.PageOf(document.PageNone)
-	}
-	return document.PageOf(document.PageNone)
+	return textCopy(address), part
 }
 
 // highlighted is the form a highlight's words take: highlighted, and strong as well in a post's text, where a highlight

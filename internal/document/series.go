@@ -13,11 +13,12 @@ type PostPlace struct {
 	Listed bool
 }
 
-// Series is a run of posts read in order (D25), as a post that is a part of it shows it: its title, and every part,
-// those out and those to come, in their order.
+// Series is a run of posts read in order (D25), as a post that is a part of it shows it: its title, every part, those
+// out and those to come, in their order, and its group on the blog's list by series.
 type Series struct {
 	Title []Span
 	Parts []Part
+	Group Anchor
 }
 
 // Reading is the number of the part read, which compose marks once; 0 where no part is read.

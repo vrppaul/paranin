@@ -490,19 +490,20 @@ templ pause() {
 }
 
 // figure is a picture of a post (DESIGN.md, Article): the picture by its size, which the stylesheet narrows to the
-// text's column in its own shape, so its room is kept before it comes, fetched as it nears the screen, and a button
-// that opens it alone over the page; its caption under it, where it has one. The window is a dialog the picture's
-// own button closes by a form that closes its dialog, which a browser does with no script and a screen reader names
-// by the close button's label; its picture is fetched as the window opens.
+// text's column in its own shape, so its room is kept before it comes, fetched as it nears the screen, in a link to the
+// picture's file, which the site's script turns into the picture alone over the page; its caption under it, where it
+// has one. The window is a dialog named by the picture's words, which a form closes by its own method, as a browser
+// does with no script; its close button's label names that for a screen reader, and its picture is fetched as the
+// window opens.
 templ (writer PageWriter) figure(shown document.Figure) {
 	{{ address := routes.Reference(shown.Picture, routes.FormatChosen) }}
 	<figure>
-		<button type="button" class="picture-open" data-part={ pictureOpenPart }>
+		<a href={ address } class="picture-open" data-part={ pictureOpenPart }>
 			<img src={ address } alt={ shown.Alt } width={ strconv.Itoa(shown.Width) } height={ strconv.Itoa(shown.Height) } loading="lazy" decoding="async"/>
-		</button>
-		<dialog class="picture-view" data-part={ pictureViewPart }>
+		</a>
+		<dialog class="picture-view" aria-label={ shown.Alt } data-part={ pictureViewPart }>
 			<form method="dialog">
-				<button class="picture-view-close" aria-label={ writer.frame.Words.FormClose }>
+				<button class="picture-view-close" aria-label={ writer.frame.Words.PictureClose }>
 					<img src={ address } srcset={ address + wordSpace + pictureDensity } alt={ shown.Alt } loading="lazy" decoding="async"/>
 				</button>
 			</form>

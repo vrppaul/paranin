@@ -140,6 +140,7 @@ form_optional: по желанию
 form_skipped: пропущено
 form_close: Закрыть
 form_close_key: Esc делает то же
+picture_close: Закрыть картинку
 form_back: "Назад на {}"
 form_mail_label: почта
 form_mail_question: Куда мне ответить?

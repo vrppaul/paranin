@@ -10,15 +10,36 @@ const postPage = drawnPage("/blog/reading-slowly");
 // The window a picture opens, as the server draws it
 const PICTURE_VIEW = '[data-part="picture-view"]';
 
-afterEach(() => {
-  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
-});
+/** What a press on the picture's link did: whether the browser was left to follow the link, and the windows opened. */
+interface Pressed {
+  followed: boolean;
+  shown: ReturnType<typeof vi.fn<(this: HTMLDialogElement) => void>>;
+  view: Element | null;
+}
 
-test("a press on a picture opens that picture's window over the page", () => {
+/** The fixture post's page, its pictures started, and its first picture's link pressed with the modifiers given. */
+function pressed(modifiers: MouseEventInit): Pressed {
   const page = new DOMParser().parseFromString(postPage, "text/html");
   const shown = vi.fn<(this: HTMLDialogElement) => void>();
   HTMLDialogElement.prototype.showModal = shown;
   startPictures(page);
-  page.querySelector<HTMLElement>(PICTURE_OPEN)?.click();
-  expect(shown.mock.contexts).toEqual([page.querySelector(PICTURE_VIEW)]);
+  const press = new MouseEvent("click", { bubbles: true, cancelable: true, ...modifiers });
+  page.querySelector(PICTURE_OPEN)?.dispatchEvent(press);
+  return { followed: !press.defaultPrevented, shown, view: page.querySelector(PICTURE_VIEW) };
+}
+
+afterEach(() => {
+  Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+});
+
+test("a press on a picture opens that picture's window over the page and leaves its file unfollowed", () => {
+  const { followed, shown, view } = pressed({});
+  expect(shown.mock.contexts).toEqual([view]);
+  expect(followed).toBe(false);
+});
+
+test("a press with a modifier key held follows the picture's link and opens no window", () => {
+  const { followed, shown } = pressed({ ctrlKey: true });
+  expect(shown).not.toHaveBeenCalled();
+  expect(followed).toBe(true);
 });

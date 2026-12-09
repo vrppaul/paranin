@@ -1,16 +1,12 @@
-/* a post's picture (DESIGN.md, Article): a button over the picture in the text, the cursor over it a zoom-in, which opens
+/* a post's picture (DESIGN.md, Article): a link over the picture in the text, the cursor over it a zoom-in, which opens
  * the picture alone over the page: the page behind it faded by the scrim and nothing else in sight. The window fills the
  * screen and its one button fills the window, so a press or a tap anywhere closes it; the picture stands in its middle
  * at its file's size at the scale the shots are taken at, shrunk to fit the screen. On a phone, where fitting would leave
  * it as small as in the text, it keeps that size and the window scrolls to the rest of it */
 .picture-open {
   display: block;
+  width: fit-content;
   max-width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
   cursor: zoom-in;
 }
 

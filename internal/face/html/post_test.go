@@ -31,12 +31,14 @@ const (
 	postAsideTag      = "aside"
 	postCitationTag   = "sup"
 	postPictureTag    = "img"
+	postLinkTag       = "a"
 )
 
 // The attributes a test reads a post by beyond the page's: the words a picture stands for, the language a link leads
 // to the page in, and what a button does to the window it names, with the action that only closes it
 const (
 	postAltAttribute          = "alt"
+	postHrefAttribute         = "href"
 	postLanguageAttribute     = "hreflang"
 	postWindowActionAttribute = "popovertargetaction"
 	postClosingAction         = "hide"
@@ -437,8 +439,8 @@ func TestADatedPostsPageNamesItsDays(test *testing.T) {
 	}
 }
 
-// A picture of a post arrives with its address, its words for a reader who cannot see it, and its size, in the button
-// that opens it.
+// A picture of a post arrives with its address, its words for a reader who cannot see it, and its size, in a link to
+// its file, which opens it where the site's script does not run.
 func TestAPostsPictureArrivesWithItsAddressWordsAndSize(test *testing.T) {
 	const (
 		address = "/blog/reading-slowly/margin.png"
@@ -449,6 +451,9 @@ func TestAPostsPictureArrivesWithItsAddressWordsAndSize(test *testing.T) {
 	post := fixturePost(test)
 	root := parsedPage(test, postOf(test, fixtureWriter(test), post.Document, post.Record))
 	opener := soleElement(test, partsNamed(root, pictureOpenPart), pictureOpenPart)
+	if opener.Data != postLinkTag || attributeOf(opener, postHrefAttribute) != address {
+		test.Errorf("the picture opens by <%s href=%q>, want <%s href=%q>", opener.Data, attributeOf(opener, postHrefAttribute), postLinkTag, address)
+	}
 	picture := soleElement(test, elementsNamed(opener, postPictureTag), address)
 	for attribute, want := range map[string]string{"src": address, postAltAttribute: alt, "width": width, "height": height} {
 		if got := attributeOf(picture, attribute); got != want {
@@ -471,6 +476,9 @@ func TestAPostsPictureOpensInAWindowItsOwnButtonCloses(test *testing.T) {
 	form := soleElement(test, elementsNamed(window, formTag), formTag)
 	if method := attributeOf(form, methodAttribute); method != dialogTag {
 		test.Errorf("the window's form closes it by method %q, want %q", method, dialogTag)
+	}
+	if attributeOf(window, labelAttribute) != alt {
+		test.Errorf("the window is named %q, want the picture's words %q", attributeOf(window, labelAttribute), alt)
 	}
 	closer := soleElement(test, elementsNamed(form, postButtonTag), postButtonTag)
 	if attributeOf(closer, labelAttribute) == "" {

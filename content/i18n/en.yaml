@@ -177,6 +177,7 @@ form_optional: optional
 form_skipped: skipped
 form_close: Close
 form_close_key: Esc does the same
+picture_close: Close the picture
 form_back: "Back to {}"
 form_mail_label: mail
 form_mail_question: Where can I answer?

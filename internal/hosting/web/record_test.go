@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -30,20 +31,32 @@ const (
 	browserAcceptOf = "text/html"
 )
 
-// keptEvents keeps every event a server records, in order, and says of every letter that it came too soon, or of none.
+// keptEvents keeps every event a server records, in order, and how long each letter's form said it was open; it says
+// of every letter that it came too soon, or of none.
 type keptEvents struct {
 	mutex          sync.Mutex
 	kept           []events.Event
+	formOpens      []time.Duration
 	lettersTooSoon bool
 }
 
 // newKeptEvents keeps no event yet, and says of no letter that it came too soon.
 func newKeptEvents() *keptEvents {
-	return &keptEvents{mutex: sync.Mutex{}, kept: nil, lettersTooSoon: false}
+	return &keptEvents{mutex: sync.Mutex{}, kept: nil, formOpens: nil, lettersTooSoon: false}
 }
 
-func (recorded *keptEvents) LetterTooSoon(context.Context, events.Event) bool {
+func (recorded *keptEvents) LetterTooSoon(_ context.Context, _ events.Event, formOpen time.Duration) bool {
+	recorded.mutex.Lock()
+	defer recorded.mutex.Unlock()
+	recorded.formOpens = append(recorded.formOpens, formOpen)
 	return recorded.lettersTooSoon
+}
+
+// formsOpen are how long each letter's form said it was open, as the server handed them on.
+func (recorded *keptEvents) formsOpen() []time.Duration {
+	recorded.mutex.Lock()
+	defer recorded.mutex.Unlock()
+	return append([]time.Duration(nil), recorded.formOpens...)
 }
 
 func (recorded *keptEvents) Record(event events.Event) {
@@ -407,6 +420,34 @@ func TestWhereAReaderCameFromIsRecorded(test *testing.T) {
 			read(server, readerRequest{path: testCase.path, headers: map[string]string{refererHeader: testCase.referer}, remote: readerRemote})
 			if got := kept.all(); len(got) != 1 || got[0].Referrer != testCase.referrer || got[0].Campaign != testCase.campaign {
 				test.Errorf("GET %s from %q recorded %+v; want one event from %+v, of %+v", testCase.path, testCase.referer, got, testCase.referrer, testCase.campaign)
+			}
+		})
+	}
+}
+
+// A letter is judged by how long its form says its page was open, in milliseconds, as the page's script writes it;
+// a form that says nothing, or nothing that reads as a time to come, says no time at all.
+func TestALetterIsJudgedByHowLongItsFormSaysThePageWasOpen(test *testing.T) {
+	const restoredTab = 2*time.Hour + 345*time.Millisecond
+	cases := []struct {
+		name string
+		said []string
+		want time.Duration
+	}{
+		{name: "a tab open two hours", said: []string{strconv.FormatInt(restoredTab.Milliseconds(), 10)}, want: restoredTab},
+		{name: "no time, as a form posted with no script", said: nil, want: 0},
+		{name: "a word", said: []string{"soon"}, want: 0},
+		{name: "a time past", said: []string{"-2400"}, want: 0},
+		{name: "a time longer than any", said: []string{"99999999999999999999"}, want: 0},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			server, kept := recordingServer(test, &fakeInbox{refusal: nil, taken: nil})
+			fields := goodFields()
+			fields[letter.FormOpenName] = testCase.said
+			post(server, letterRequest{fields: fields, contentType: "", accept: "", referer: "", forwarded: nil, fetchSite: ""})
+			if got := kept.formsOpen(); !slices.Equal(got, []time.Duration{testCase.want}) {
+				test.Errorf("a letter whose form said %q was judged as open %v; want %v", testCase.said, got, testCase.want)
 			}
 		})
 	}

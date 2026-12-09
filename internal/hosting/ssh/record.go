@@ -20,11 +20,15 @@ import (
 )
 
 // Recorder takes what a reader did, never making them wait, and says whether a letter came too soon after its
-// reader's visit began, the letter waiting on it a moment at most. The events package's recorder is one.
+// reader's visit began, unless its form says it was open long enough, the letter waiting on it a moment at most. The
+// events package's recorder is one.
 type Recorder interface {
 	Record(event events.Event)
-	LetterTooSoon(ctx context.Context, sending events.Event) bool
+	LetterTooSoon(ctx context.Context, sending events.Event, formOpen time.Duration) bool
 }
+
+// How long the TUI's form says it was open: nothing, as the session is its visit and no tab outlives it
+const formOpenUnsaid time.Duration = 0
 
 // Visitors names a reader by the address and the client they arrive with, keeping neither. The visitors package's
 // are one.
@@ -126,11 +130,14 @@ func (record *sessionRecord) Saw(happening tui.Happening) {
 	}
 }
 
-// letterSending is the event of a letter the session sends, as the record asks whether it came too soon.
-func (record *sessionRecord) letterSending() events.Event {
+// letterTooSoon is whether the session's letter, sent now, came sooner after the session's visit began than a person
+// writes one, as the recorder judges it.
+func (record *sessionRecord) letterTooSoon(ctx context.Context) bool {
 	record.mutex.Lock()
-	defer record.mutex.Unlock()
-	return record.eventOf(events.LetterSent{})
+	sending := record.eventOf(events.LetterSent{})
+	// the recorder may take a moment to answer, and the session's other acts are not held while it does
+	record.mutex.Unlock()
+	return record.recorder.LetterTooSoon(ctx, sending, formOpenUnsaid)
 }
 
 // letterRecorded records a letter of the session's, sent or withheld.

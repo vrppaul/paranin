@@ -103,9 +103,10 @@ func TestThePrimaryButtonOpensTheFormThatPostsToTheContactPage(test *testing.T) 
 }
 
 // The form names each field as a letter names it, by which a host reads the letter from what a browser sends, and the
-// trap a bot fills by the name a host knows it by; the contact page's form as the Dialog's.
+// trap a bot fills and the time the page's script says the form was open by the names a host knows them by; the
+// contact page's form as the Dialog's.
 func TestTheFormNamesEachFieldAsTheLetterDoes(test *testing.T) {
-	want := []string{letter.TrapName}
+	want := []string{letter.TrapName, letter.FormOpenName}
 	for _, field := range letter.All() {
 		want = append(want, field.Name())
 	}

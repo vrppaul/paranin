@@ -91,12 +91,15 @@ type letterAsking struct {
 
 // LetterTooSoon is whether a letter, of the reader its event names, came sooner after their visit began than a person
 // writes one, a bot's that posts straight after its first page: the minimum fill time against form spam, measured from
-// the visit's start, as the server sees no form's steps on the web. It is false where the reader has no visit open, as
-// a reader back after the visit's gap or one not counted has none, and where Run does not take the question within
-// longestLetterAsking, so a letter waits on the record no longer than that and is never withheld for its silence.
-func (recorder *Recorder) LetterTooSoon(ctx context.Context, sending Event) bool {
+// the visit's start, as the server sees no form's steps on the web. A form that says it was open the least time at
+// least, as the page's script says of its form, is believed whatever the visit's age, so a tab restored after the
+// visit's gap, whose page opens a new visit, is no bot's. It is false where the reader has no visit open: on the web a
+// reader back after the gap, or one not counted, has none, while a session over SSH has its visit whoever reads it. It
+// is false too where Run does not take the question within longestLetterAsking, so a letter waits on the record no
+// longer than that and is never withheld for its silence.
+func (recorder *Recorder) LetterTooSoon(ctx context.Context, sending Event, formOpen time.Duration) bool {
 	key, keyed := keyOf(sending)
-	if !keyed {
+	if !keyed || formOpen >= leastWritingTime {
 		return false
 	}
 	asking := letterAsking{key: key, moment: time.Now(), answer: make(chan bool, 1)}

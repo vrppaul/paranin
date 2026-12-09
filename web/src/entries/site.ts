@@ -11,7 +11,7 @@ import "../ui/ui.css";
 import { startTheme } from "../controllers/theme";
 import { startVimSwitch } from "../controllers/vimswitch";
 import { PICTURE_OPEN } from "../controllers/picturemarkup";
-import { WRITE_DIALOG } from "../controllers/writedialog";
+import { WRITE_DIALOG, WRITE_FORM } from "../controllers/writedialog";
 import { islandNames } from "../islands/markup";
 import type { WidgetProps } from "../islands/widgets";
 import { SCREEN_SHARES } from "../tokens/shares";
@@ -60,11 +60,18 @@ void Promise.all([import("../controllers/commandline"), import("../controllers/s
 if (!RUNS_COMMANDS) {
   void import("../controllers/dialog").then(({ startDialogCommands }) => startDialogCommands(document));
 }
-// the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it
+// the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it; either
+// says how long its page has been open as its letter goes
 if (document.querySelector(WRITE_DIALOG) !== null) {
   void import("../controllers/form").then(({ startForm }) =>
-    startForm(document, (address, init) => fetch(address, init)),
+    startForm(
+      document,
+      (address, init) => fetch(address, init),
+      () => performance.now(),
+    ),
   );
+} else if (document.querySelector(WRITE_FORM) !== null) {
+  void import("../controllers/formopen").then(({ startFormOpen }) => startFormOpen(document, () => performance.now()));
 }
 // a post's pictures open in a window over the page
 if (document.querySelector(PICTURE_OPEN) !== null) {

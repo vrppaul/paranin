@@ -31,12 +31,12 @@ import {
 } from "../domain/form";
 import { suggestionOf } from "../domain/mailtypo";
 import { ProblemKindMalformed, ProblemKindMissing } from "../domain/letter";
-import { WRITE_DIALOG } from "./writedialog";
+import { stampFormOpen, type Clock } from "./formopen";
+import { WRITE_DIALOG, WRITE_FORM } from "./writedialog";
 
-// The parts as the server draws them: the Dialog's form; each question and the line it leaves, that line's marks of
-// answered and skipped, its answer and its skipped word; the words of a problem and of a letter not sent; the form's
-// foot and its two buttons; the keys that send from the message; and what a letter sent shows, the writer's mail in it
-const FORM = '[data-part="write-form"]';
+// The parts as the server draws them: each question and the line it leaves, that line's marks of answered and skipped,
+// its answer and its skipped word; the words of a problem and of a letter not sent; the form's foot and its two
+// buttons; the keys that send from the message; and what a letter sent shows, the writer's mail in it
 const QUESTION = '[data-part="question"]';
 const ANSWERED = '[data-part="answered"]';
 const ANSWERED_MARK = '[data-part="answered-mark"]';
@@ -130,19 +130,20 @@ interface FormParts {
   sentMail: HTMLElement;
 }
 
-/** Asks the page's form one question at a time and sends its letter by a post, where the page has the Dialog drawn
- * whole; otherwise the form stays as the server drew it, every question at once. */
-export function startForm(page: Document, post: Post): void {
+/** Asks the page's form one question at a time and sends its letter by a post, saying how long the page has been open
+ * by a clock, where the page has the Dialog drawn whole; otherwise the form stays as the server drew it, every question
+ * at once. */
+export function startForm(page: Document, post: Post, clock: Clock): void {
   const parts = formPartsOf(page);
   if (parts !== undefined) {
-    new FormAsking(parts, post).start();
+    new FormAsking(parts, post, clock).start();
   }
 }
 
 /** The parts of the page's Dialog, none where any is missing. */
 function formPartsOf(page: Document): FormParts | undefined {
   const dialog = page.querySelector(WRITE_DIALOG);
-  const form = dialog?.querySelector<HTMLFormElement>(FORM) ?? null;
+  const form = dialog?.querySelector<HTMLFormElement>(WRITE_FORM) ?? null;
   if (dialog === null || form === null) {
     return undefined;
   }
@@ -239,6 +240,7 @@ class FormAsking {
   constructor(
     private readonly parts: FormParts,
     private readonly post: Post,
+    private readonly clock: Clock,
   ) {
     this.asking = firstAsking(parts.first);
   }
@@ -481,9 +483,11 @@ class FormAsking {
     }
   }
 
-  /** What came of the letter posted as the form would post it: not sent, with nothing said why, where no answer came. */
+  /** What came of the letter posted as the form would post it, saying how long its page has been open: not sent, with
+   * nothing said why, where no answer came. */
   private async posted(): Promise<PostedAnswer> {
     const { form } = this.parts;
+    stampFormOpen(form, this.clock);
     try {
       const response = await this.post(form.action, {
         method: POSTED,

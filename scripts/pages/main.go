@@ -24,6 +24,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/vrppaul/paranin/internal/atomicfile"
@@ -166,7 +167,7 @@ type noReaders struct{}
 
 func (noReaders) Record(events.Event) {}
 
-func (noReaders) LetterTooSoon(context.Context, events.Event) bool { return false }
+func (noReaders) LetterTooSoon(context.Context, events.Event, time.Duration) bool { return false }
 
 func (noReaders) Of(visitors.Arrival) events.Visitor {
 	var nobody events.Visitor

@@ -27,12 +27,13 @@ const (
 	paceSpan = 4 * time.Second
 )
 
-// The least time a person takes from their visit's start to a letter sent: five presses at least, one to open the form
-// and one to pass each of the four questions it always asks, the mail, the name, what it is about and the message
-// (DESIGN.md, Form), every answer pasted or filled in by the browser; and before each press the question read, some
-// 600 ms, a choice reaction's time. A bot that posts straight after its first page sends within a second.
+// The least time a person takes from their visit's start to a letter sent, on its quickest way: the contact page
+// entered straight, its form open with every question at once, the mail taken from the browser's offer, the message
+// field chosen, the message pasted, Send; four presses, the optional questions left blank. The Dialog asks more: one
+// press to open it and one Next for each of its four questions. Before each press what to press is read, some 600 ms,
+// a choice reaction's time. A bot that posts straight after its first page sends within a second.
 const (
-	leastPresses     = 5
+	leastPresses     = 4
 	leastPressTime   = 600 * time.Millisecond
 	leastWritingTime = leastPresses * leastPressTime
 )
@@ -234,10 +235,12 @@ func (visits *visits) closed(key visitKey, moment time.Time, cut bool) Event {
 }
 
 // letterTooSoon is whether a reader's letter, come at a moment, came sooner after their visit began than a person
-// writes one: never where they have no visit open by then, as a reader back after the gap or one not counted has none.
+// writes one: never where they have no visit open at that moment, as a reader back after the gap has none, nor where
+// their visit opened after it, by a page read once the letter came, which a late question finds already taken.
 func (visits *visits) letterTooSoon(key visitKey, moment time.Time) bool {
 	current, isOpen := visits.byReader[key]
-	return isOpen && !current.expired(moment) && moment.Sub(current.firstAct) < leastWritingTime
+	begunBy := isOpen && !current.firstAct.After(moment) && !current.expired(moment)
+	return begunBy && moment.Sub(current.firstAct) < leastWritingTime
 }
 
 // crowdedOutCounted is how many acts found no room for a visit since it was last asked, and counts again from none.

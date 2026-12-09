@@ -19,7 +19,7 @@ type sessionLetters struct {
 }
 
 func (taking sessionLetters) Receive(ctx context.Context, fields letter.Fields, offer letter.Offer, client netip.Addr) letter.Outcome {
-	if taking.record.recorder.LetterTooSoon(ctx, taking.record.letterSending()) {
+	if taking.record.letterTooSoon(ctx) {
 		taking.record.letterRecorded(events.LetterWithheld{Reason: events.WithheldTooSoon})
 		return letter.AsIfTaken(fields, offer)
 	}

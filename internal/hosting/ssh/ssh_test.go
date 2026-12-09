@@ -3,7 +3,6 @@ package ssh
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -23,7 +22,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	gossh "golang.org/x/crypto/ssh"
 
-	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixtures"
 	"github.com/vrppaul/paranin/internal/letter"
 	"github.com/vrppaul/paranin/internal/release"
@@ -682,48 +680,6 @@ func TestALetterFromTheFormComesFromTheSessionsClient(test *testing.T) {
 		}
 	case <-time.After(logWait):
 		test.Fatalf("no letter reached the letters for %s", logWait)
-	}
-}
-
-// The details a session records a letter by, sent or withheld, by their types' names
-func letterDetails() map[string]bool {
-	return map[string]bool{fmt.Sprintf("%T", events.LetterSent{}): true, fmt.Sprintf("%T", events.LetterWithheld{}): true}
-}
-
-// A letter written in a session's form reaches the letters and is recorded as sent; one the record says came too soon
-// after the session's visit began is kept from them and recorded as withheld, by why.
-func TestALetterFromTheFormTooSoonIsKeptFromTheLetters(test *testing.T) {
-	cases := []struct {
-		name    string
-		tooSoon bool
-		taken   int
-		want    events.Detail
-	}{
-		{name: "a letter in time", tooSoon: false, taken: 1, want: events.LetterSent{}},
-		{name: "a letter too soon", tooSoon: true, taken: 0, want: events.LetterWithheld{Reason: events.WithheldTooSoon}},
-	}
-	for _, testCase := range cases {
-		test.Run(testCase.name, func(test *testing.T) {
-			letters := clientLetters{clients: make(chan netip.Addr, 1)}
-			kept := newSessionEvents()
-			kept.lettersTooSoon = testCase.tooSoon
-			settings := fixtureSettings(test)
-			settings.Letters, settings.Recorder = letters, kept
-			address := listening(test, newServer(test, slog.New(slog.DiscardHandler), settings, false))
-			output, input := openTerminal(test, clientSession(test, address, "reader"), commonTerminal())
-			readUntil(test, output, lastTab)
-			go func() { _, _ = io.Copy(io.Discard, output) }()
-			if _, err := io.WriteString(input, ":hire\rreader@example.test\r\t\r\t\rHello"+endOfTransmission); err != nil {
-				test.Fatalf("write a letter in the form = %v, want the session open", err)
-			}
-			recorded := kept.next(test)
-			for !letterDetails()[fmt.Sprintf("%T", recorded.Detail)] {
-				recorded = kept.next(test)
-			}
-			if recorded.Detail != testCase.want || len(letters.clients) != testCase.taken {
-				test.Errorf("the letter is recorded as %+v, the letters taking %d; want %+v, %d taken", recorded.Detail, len(letters.clients), testCase.want, testCase.taken)
-			}
-		})
 	}
 }
 

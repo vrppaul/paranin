@@ -4,7 +4,7 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
-- A letter sent less than three seconds after its reader's visit began, on the web or over SSH, is judged a bot's, as one that fills the trap field is: it never reaches Pavel, its sender sees what a delivered letter's sees, and the record of readers writes it as `letter.withheld`, by why, its visit then a bot's. A reader with no visit open, back after a gap or not counted, is never judged so.
+- A letter sent less than 2.4 seconds after its reader's visit began, on the web or over SSH, is judged a bot's, as one that fills the trap field is: it never reaches Pavel, its sender sees what a delivered letter's sees, the site logs it, and the record of readers writes it as `letter.withheld`, by why, its visit then a bot's. The page's script says how long the form's page has been open, and a letter whose page was open that long is believed, as from a tab restored after a while. On the web a reader with no visit open, back after a gap or not counted, is never judged so.
 
 - In the TUI a post's picture is an image block: a frame like code's, `image` in its top edge, the alt text and the picture's whole address inside. j and k choose every link of a post as lynx does, its head's and its panes' too, j scrolling a line where no link is in sight below; Enter or a click opens a link to a page of the site and copies the address of any other to the reader's clipboard, the command line saying what was copied. A block of code is a stop too, and copies its code as written. A link in a post's text is underlined.
 

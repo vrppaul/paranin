@@ -46,6 +46,12 @@ const TOO_MANY_STATUS = 429;
 // A status a host answers with where something went wrong it does not say
 const FAILED_STATUS = 500;
 
+// The field the host reads how long the form's page was open from, as it names it; how long a test's page has been
+// open, as performance.now says it, and as the field says it, in whole milliseconds
+const FORM_OPEN_FIELD = "open_ms";
+const PAGE_OPEN = 12345.4;
+const SAID_OPEN = "12345";
+
 /** A stub of the host, posted to as fetch is. */
 type StubbedPost = ReturnType<typeof vi.fn<Post>>;
 
@@ -54,12 +60,12 @@ function started(status: number, answer: LetterAnswer): StubbedPost {
   return startedWith(answering(status, answer));
 }
 
-/** The résumé's first screen, its form started, posting to a stub. */
+/** The résumé's first screen, its form started, posting to a stub, the page open as long as the test's clock says. */
 function startedWith(post: StubbedPost): StubbedPost {
   const parsed = new DOMParser().parseFromString(resumePage, "text/html");
   document.documentElement.innerHTML = parsed.documentElement.innerHTML;
   found(DIALOG).toggleAttribute("open", true);
-  startForm(document, post);
+  startForm(document, post, () => PAGE_OPEN);
   return post;
 }
 
@@ -374,6 +380,14 @@ test("Enter in the message starts a new line, Ctrl+Enter sends the letter", () =
     mail: WRITTEN_MAIL,
     message: WRITTEN_MESSAGE,
   });
+});
+
+test("a letter goes saying how long its page has been open", () => {
+  const post = started(SENT_STATUS, {});
+  answerToMessage();
+  type(MESSAGE, WRITTEN_MESSAGE);
+  found(NEXT).click();
+  expect(postedFields(post)?.get(FORM_OPEN_FIELD)).toBe(SAID_OPEN);
 });
 
 test("a letter sent shows every question asked as its line, and where the answer goes with the focus on it", async () => {

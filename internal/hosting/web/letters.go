@@ -6,11 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/vrppaul/paranin/internal/clients"
 	"github.com/vrppaul/paranin/internal/document"
@@ -50,6 +53,19 @@ const (
 
 // The header a browser names the page a letter was written on in
 const refererHeader = "Referer"
+
+// What the log says of a letter judged a bot's, and the key it says why under
+const (
+	withheldLog = "a letter judged a bot's was kept from the inbox"
+	withheldKey = "reason"
+)
+
+// How a form's time open is written, decimal milliseconds, and the bits of the most it may say: 2^43 ms, some 278
+// years, which a time.Duration still holds in nanoseconds
+const (
+	decimalBase      = 10
+	millisecondsBits = 44
+)
 
 // notTakenStatuses are the status a letter that reads and was not taken is answered with, by why.
 func notTakenStatuses() map[letter.NotTaken]int {
@@ -151,9 +167,10 @@ func formOf(request *http.Request) (postedForm, error) {
 var errNoForm = errors.New("a letter's body is no form")
 
 // posted is a letter posted and what came of it: one whose body ran past the bound refused, as it holds a message too
-// long whatever the rest of it says; one judged a bot's kept from the inbox, recorded as withheld, and answered as if
-// the inbox took it, so its sender learns nothing; any other handed to the inbox against the offer of the release
-// served, answered as the inbox answers, and recorded where the inbox took it.
+// long whatever the rest of it says; one judged a bot's kept from the inbox, logged and recorded as withheld, and
+// answered as if the inbox took it, so its sender learns nothing; any other handed to the inbox against the offer of
+// the release served, answered as the inbox answers, and recorded where the inbox took it. The log keeps a trace of a
+// bot's letter the record does not, from the host's own address.
 func (server *Server) posted(request *http.Request, drawn *drawing, form postedForm) postedLetter {
 	fields := fieldsOf(form.fields)
 	if form.pastBound {
@@ -161,7 +178,8 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 	}
 	// a letter is posted to the contact page's address alone, from the page or from its dialog on any other
 	sending, counted := server.readersEvent(request, drawn, eventOf(events.FormatNone, pageRecorded(document.PageOf(document.PageContact), request.URL.Path), "", events.LetterSent{}))
-	if withheld := server.withholding(request.Context(), form, sending, counted); withheld != events.WithheldNone {
+	if withheld := server.withholding(request.Context(), form, sending); withheld != events.WithheldNone {
+		server.logger.InfoContext(request.Context(), withheldLog, slog.String(withheldKey, string(withheld)))
 		sending.Detail = events.LetterWithheld{Reason: withheld}
 		if counted {
 			server.recorder.Record(sending)
@@ -176,15 +194,26 @@ func (server *Server) posted(request *http.Request, drawn *drawing, form postedF
 }
 
 // withholding is why a letter posted is judged a bot's, and none where it goes on to the inbox: it fills the trap a
-// bot fills, or its reader, where counted, sent it sooner after their visit began than a person writes one.
-func (server *Server) withholding(ctx context.Context, form postedForm, sending events.Event, counted bool) events.Withholding {
+// bot fills, or its reader sent it sooner after their visit began than a person writes one, and its form says its page
+// was open less than that.
+func (server *Server) withholding(ctx context.Context, form postedForm, sending events.Event) events.Withholding {
 	switch {
 	case form.fields.Get(letter.TrapName) != "":
 		return events.WithheldTrap
-	case counted && server.recorder.LetterTooSoon(ctx, sending):
+	case server.recorder.LetterTooSoon(ctx, sending, formOpenOf(form.fields)):
 		return events.WithheldTooSoon
 	}
 	return events.WithheldNone
+}
+
+// formOpenOf is how long a letter's form says its page was open, as the page's script writes it in whole
+// milliseconds; none where it says nothing, or nothing that reads as a time that has passed.
+func formOpenOf(form url.Values) time.Duration {
+	milliseconds, err := strconv.ParseInt(form.Get(letter.FormOpenName), decimalBase, millisecondsBits)
+	if err != nil || milliseconds < 0 {
+		return 0
+	}
+	return time.Duration(milliseconds) * time.Millisecond
 }
 
 // fieldsOf are a letter's fields as a browser posts them, each by the name the form names it by.

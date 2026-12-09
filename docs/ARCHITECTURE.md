@@ -1625,20 +1625,31 @@ Let's Encrypt, and no cache holds an answer whose format `Accept` chooses.
   moments of at most 100 steps of each; a visit of more steps is a bot.
   A letter is judged by its reader's visit before a host hands it on
   (owner, 2026-12-09), by the minimum fill time used against form spam:
-  one sent sooner after the visit began than a person writes one, three
-  seconds, five presses at least, one to open the form and one to pass
-  each of its four questions after reading it, is a bot's, as is one
-  that fills the field no reader sees, the trap. The time stands for the
-  form's steps, which the page asks in the browser alone and the TUI's
-  letter cannot skip. The recorder answers the host from its visits,
-  taking first the acts still waiting, and a host waits for it a second
-  at most; a reader with no visit open, back after the gap or not
-  counted, is never judged so, nor is a network a reason. A bot's letter
-  reaches no inbox: the host records `letter.withheld`, by why, answers
-  its sender as if the inbox took it, sent or refused for its problems,
-  so a bot learns nothing, and its visit is a bot's. The trap alone let
-  through a bot that leaves it empty; a captcha costs every person a step
-  and loads a third party's script, which the page's policy refuses.
+  one sent sooner after the visit began than a person writes one, 2.4
+  seconds, four presses on the quickest way, the contact page's form
+  open at once, the mail taken from the browser's offer, the message
+  pasted and sent, each after reading what to press, is a bot's, as is
+  one that fills the field no reader sees, the trap. The time stands for
+  the form's steps, which the page asks in the browser alone and the
+  TUI's letter cannot skip. The page's script writes into the letter how
+  long its page has been open, and a letter that says the least time at
+  least is never judged too soon, so a tab restored after the gap, whose
+  page opens a new visit, is believed. The recorder answers the host from
+  its visits, taking first the acts still waiting, a visit opened after
+  the letter came not counting, and a host waits for it a second at most.
+  On the web a reader with no visit open, back after the gap or not
+  counted, is never judged so; over SSH every session has its visit, a
+  reader not counted too. A network is never a reason. A bot's letter
+  reaches no inbox: the host records `letter.withheld`, by why, and logs
+  it, answers its sender as if the inbox took it, sent or refused for
+  its problems, so a bot learns nothing, and its visit is a bot's. The
+  trap alone let through a bot that leaves it empty; a captcha costs
+  every person a step and loads a third party's script, which the page's
+  policy refuses. What it lets through: a bot that posts with no page
+  read first has no visit, nor does one that asks not to be counted, and
+  both reach the inbox. What it may refuse: a person with no script whose
+  tab is restored after the gap, the contact page's answers kept, who
+  sends within 2.4 seconds.
   No address is kept: the one place an address enters
   (`internal/visitors`) names the reader for the day by a keyed hash
   of their client's block and agent under a salt made each day, places

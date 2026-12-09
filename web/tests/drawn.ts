@@ -13,6 +13,7 @@ export const DRAWN_PATHS = [
   "/projects/tidy-tool",
   "/blog",
   "/blog/reading-slowly",
+  "/contact",
 ] as const;
 
 /** A path of the site the tests draw. */

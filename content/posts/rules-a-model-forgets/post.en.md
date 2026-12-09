@@ -20,7 +20,7 @@ def load_user(user_id):
 
 Models hold rules well, but not a hundred percent. The longer the session and the more rules there are, the more often one slips through. I find such a function in review, tell the agent "remove the proxy", it removes it, and an hour later it writes a new one. Deterministic code does not err like that: a rule written in code finds every violation in every diff, however many rules lie beside it.
 
-## 1. Why not just a script
+## Why not just a script
 
 My first thought: write a linter that finds all such functions and blocks the commit. But not all proxies are equally bad.
 
@@ -33,7 +33,7 @@ Formally this is a proxy too: it passes the call on and fills in one value. But 
 
 So both are needed: a script that finds every candidate, and a person who decides which of the findings go to the agent.
 
-## 2. Rules in claude-review
+## Rules in claude-review
 
 [claude-review](https://github.com/vrppaul/claude-review) opens an agent's changes in the browser: I read the diff, comment on lines and send the agent a round of remarks.
 
@@ -62,7 +62,7 @@ Where this leaves us:
 | Some rules have no exceptions, others do | Each rule has its own mode: Send, Show or Off |
 | An exception in one particular place | Buttons on the card: send, hold, hide |
 
-## 3. Who wrote this line
+## Who wrote this line
 
 The second thing from 1.9.0 is smaller, but I use it every day. I read a diff, see a strange piece next to the change and want to know where it came from. I used to ask the agent who wrote it and why. The agent went to git, read the history and retold it, and I waited.
 

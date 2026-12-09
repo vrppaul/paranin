@@ -971,7 +971,7 @@ page's 16px grown by 1.75.
 - One set of spaces and sizes on every card: 64px over the title, from the card's top or from the header's rule; one
   gap, 37.8px, between the title and its line; every word but a title at 42px; the way in, the command that reaches
   the page over ssh, `ssh paran.in` on the résumé and a project, the user the session opens a page of the blog for
-  on the blog's, `ssh blog@paran.in` on the list and `ssh blog/<slug>@paran.in` on a post (D26; owner, 2026-12-09), as the page's Command
+  on the blog's, `ssh blog@paran.in` on the list and `ssh blog/1@paran.in` on a post by its number, which a reader types from an image and a slug would run past the card's edge (D26), as the page's Command
   chip, ❯ in `prompt` and the command in `text` on `sunk` in a `muted` hairline with the `radius`, 36.96px of room
   at its sides and 23.1px over and under its words, 506px down; all of it from the left margin, 100.8px in.
 - Words longer than their lines, a post's title, a line, a lead, are cut after the last whole word that fits, an

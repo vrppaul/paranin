@@ -26,8 +26,8 @@ const (
 const (
 	fixtureWayIn  = "ssh example.test"
 	listWay       = "ssh blog@example.test"
-	postWay       = "ssh blog/reading-slowly@example.test"
-	translatedWay = "ssh ru/blog/reading-slowly@example.test"
+	postWay       = "ssh blog/1@example.test"
+	translatedWay = "ssh ru/blog/1@example.test"
 )
 
 // Each page a preview shows has the facts of its card, read off its document, the command that reaches it over ssh its

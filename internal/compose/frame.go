@@ -368,6 +368,13 @@ func (frame Frame) SSHWayTo(head document.Head) Way {
 	return frame.SSH()
 }
 
+// SSHWayToPostByNumber is the way a terminal reaches a post over ssh by its number, which a card carries since a reader
+// types it from an image, where a slug runs past the card's edge.
+func (frame Frame) SSHWayToPostByNumber(post document.HeadPost, translation string) Way {
+	path := routes.NumberPath(translation, post.Number)
+	return frame.Way(sshCommand(frame.sshHost, routes.TerminalName(path)), frame.Words.SSHPostGives)
+}
+
 // SSHWayToSession is the way a terminal opens a session over ssh where it starts, as a foot line that names each
 // session with its command gives it: the blog's as the user its list is reached as, the site's own by its command.
 func (frame Frame) SSHWayToSession(session Session) Way {

@@ -167,7 +167,7 @@ func EmptyProject() document.HeadProject {
 	return document.HeadProject{
 		Subtitle: nil, Description: nil,
 		Project: document.Project{
-			Repository: nil, Install: "", Alternatives: nil, Stack: nil, Release: nil, Licence: "", Others: nil,
+			Repository: nil, Install: "", Alternatives: nil, Stack: nil, Release: nil, Licence: "", Series: nil, Others: nil,
 			Contact: document.Contact{Title: nil, Mail: document.Mail{Address: ""}},
 			Labels:  document.ProjectLabels{Install: "", Stack: "", Release: "", Licence: ""},
 		},
@@ -198,7 +198,7 @@ func RolesAlone(roles ...document.Entry) document.Experience {
 func LatestPost(slug string, daysBefore int) document.LatestPost {
 	tile := document.PostTile{
 		Title: []document.Span{document.Text{Text: slug}}, Lead: nil, Part: nil, Series: nil,
-		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil,
+		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil, Releases: nil,
 	}
 	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: fixturesite.Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
 }

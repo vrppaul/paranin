@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- A project's page ends with the blog's series about it: the series' title and a link to its group on the list by series, then its parts out as the blog's tiles, newest first, each with the releases of the project it covers, first to last; in the TUI, the markdown and the man page as well. A series names its project, `project:` in its file, and a post the releases it covers, `releases:` in its front matter; the content's check refuses a project the profile lacks or one with no page, and releases where no series about a project holds the post.
+
 - On a phone the experience tab draws no career line: the current role's dates are in the accent's text colour. A role's company, title and dates are one block, then its points, the description's line and the technologies it worked with, in small muted text, each half a row apart, the role with half a row of air above and below; the technologies put forward at the top run on joined by dots, wrapping between two names.
 
 - On a phone a post's text starts at the head's edge and shows no paragraph's number; an address still reaches its paragraph. A row of code breaks after a path's slashes and never after a comment's bare mark; on a phone the spaces that set a line's trailing comment in a column close up to one, so the comment's words follow the code on its row.

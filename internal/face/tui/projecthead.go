@@ -51,16 +51,25 @@ func (layout layout) projectAbout(project document.Project) []line {
 }
 
 // projectEnd lays out where a project's reader goes next, after its sections, in one column (DESIGN.md, ProjectEnd),
-// under a quiet rule: where it has others, the heading over them, strong, the way to them all beside it, then the
-// others on the blog's grid of tiles; then the author's mail, parted as the brief parts it, with no word over it, as
-// the page draws it.
+// under a quiet rule: each series about it, its title, strong, the way to its group beside it, then its parts out on
+// the blog's grid of tiles, as its group draws them; where it has others, the heading over them and the way to them
+// all, then the others on the grid; then the author's mail, parted as the brief parts it, with no word over it, as the
+// page draws it.
 func (layout layout) projectEnd(project document.Project) []line {
-	others := []line{}
-	if panes := project.Others; panes != nil {
-		lead := line{plainRun(document.PlainText(panes.Title), kindStrong), gapRun(headingGap)}
-		others = slices.Concat(layout.continued(lead, layout.words([]document.Span{panes.All}, kindText), 0), blankLines(), layout.otherTiles(panes.List).lines)
+	end := []line{quietRule(0, layout.width)}
+	for _, series := range project.Series {
+		end = stacked(end, slices.Concat(layout.endHeading(series.Title, series.All), blankLines(), layout.tiles(series.Posts).lines))
 	}
-	return stacked(stacked([]line{quietRule(0, layout.width)}, others), []line{layout.mailLine(project.Contact.Mail)})
+	if panes := project.Others; panes != nil {
+		end = stacked(end, slices.Concat(layout.endHeading(panes.Title, panes.All), blankLines(), layout.otherTiles(panes.List).lines))
+	}
+	return stacked(end, []line{layout.mailLine(project.Contact.Mail)})
+}
+
+// endHeading is the heading over a group at a project's end, strong, the way to all it names beside it.
+func (layout layout) endHeading(title []document.Span, all document.Link) []line {
+	lead := line{plainRun(document.PlainText(title), kindStrong), gapRun(headingGap)}
+	return layout.continued(lead, layout.words([]document.Span{all}, kindText), 0)
 }
 
 // mailLine is the author's mail, parted as the brief parts it, a link that writes to them: at a page's end, and where

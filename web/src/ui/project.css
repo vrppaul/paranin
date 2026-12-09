@@ -200,8 +200,9 @@
 }
 
 /* where a project's reader goes next (DESIGN.md, ProjectEnd): under a quiet rule across the grid, in the text's column
- * the heading over the other projects, the way to them all beside it, then their panes; in the side's the mail level
- * with the heading, a nudge down as the approved canvas sets it, and the button level with the panes' top */
+ * each series about the project, its title, the way to its group beside it, then its parts as the blog's tiles, and the
+ * heading over the other projects, the way to them all beside it, then their panes; in the side's the mail level with
+ * the first heading, a nudge down as the approved canvas sets it, and the button level with the first tiles' top */
 .project-end {
   display: grid;
   grid-column: 1 / -1;
@@ -214,6 +215,11 @@
 
 .project-end > :is(.panes-heading, .tile-grid) {
   grid-column: 1;
+}
+
+/* a heading after a series' tiles opens a group of its own, two rows under them */
+.project-end > .tiles + .panes-heading {
+  margin-top: var(--row-2);
 }
 
 .project-end > .mail {

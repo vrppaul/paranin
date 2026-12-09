@@ -41,6 +41,7 @@ type Words struct {
 	Licence       string `yaml:"licence"`
 	OtherProjects string `yaml:"other_projects"`
 	AllProjects   string `yaml:"all_projects"`
+	PartsInBlog   Count  `yaml:"parts_in_blog"`
 	EndProjects   string `yaml:"end_projects"`
 	EndBlogLine   string `yaml:"end_blog_line"`
 	Contact       string `yaml:"contact"`

@@ -58,6 +58,8 @@ const (
 	updatedProblem             = "%q comes before the day the post was published, %q"
 	tagProblem                 = "%q is no tag: " + slugForm
 	sharedTagProblem           = "%q is a tag of the post already"
+	sharedReleaseProblem       = "%q is a release the post covers already"
+	projectlessReleasesProblem = "show nowhere, since no series about a project holds the post: its series names the project, project: <slug>"
 	strayPostProblem           = "is no post's folder: the posts' folder holds a folder for each post"
 	noWordsProblem             = "is in a language the site has no words for: its catalogue, " + wordsFolder + "/<language>" + yamlEnding + ", comes first"
 	noTextProblem              = "is a revision of a text the post has not in its language"
@@ -162,6 +164,8 @@ const (
 	unknownPostProblem        = "%q names no post"
 	sharedPartProblem         = "%q is a part of the series already"
 	otherSeriesProblem        = "%q is a part of another series, %q"
+	unknownProjectProblem     = "%q names no project"
+	pagelessProjectProblem    = "%q is a project with no page of its own to show the series on: only a featured project has one"
 	untranslatedSeriesProblem = "translates no series: its original, %s, comes first"
 	englishSeriesProblem      = "translates a series into English, which its original, <name>" + yamlEnding + ", is written in"
 	noSourceProblem           = "is empty: a translation names the text of its original it was made from, now %s"

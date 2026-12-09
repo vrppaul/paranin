@@ -315,10 +315,12 @@ func TestAPostLeadsToThePostsBesideThePost(test *testing.T) {
 }
 
 // withPostsAndSeries is the fixture content with posts of a case's own beside its post, and series of its own, one of
-// them the fixture's written over, loaded.
+// them the fixture's written over, about no project, loaded. The fixture's post covers no release, since a release
+// shows only where a series about a project holds the post.
 func withPostsAndSeries(test *testing.T, posts []writtenPost, series []writtenSeries) *content.Snapshot {
 	test.Helper()
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+	fixtures.ReplaceIn(test, folder, fixturePostFile, fixturePostReleases, "")
 	for _, post := range posts {
 		text := fmt.Sprintf(postTextLayout, post.id, post.slug, post.slug, post.status, post.published, post.tags)
 		fixtures.WriteIn(test, folder, fmt.Sprintf(postFileLayout, post.slug), text)

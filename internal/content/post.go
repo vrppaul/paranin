@@ -65,6 +65,8 @@ type Post struct {
 	Tags        []string     `yaml:"tags"`
 	Discussions []Discussion `yaml:"discussions"`
 	Body        Markdown     `yaml:"-"`
+	// Releases are the releases of its series' project the post covers, by their names, in the order they came out
+	Releases []string `yaml:"releases"`
 	// Pictures are the pictures its body and its revisions show, files of the post's folder, by their names
 	Pictures map[string]Picture `yaml:"-"`
 	// Widgets are the widgets its body and its revisions show, each where its file shows it, which only a release,
@@ -109,7 +111,7 @@ func fileLanguage(translation string) string {
 }
 
 // translatedFields are a translation's front matter: its own text and dates, and the text of its original it was made
-// from; its number and tags are its original's.
+// from; its number, tags and releases are its original's.
 type translatedFields struct {
 	Title       string `yaml:"title"`
 	Description string `yaml:"description"`
@@ -212,7 +214,7 @@ func decodePost(file string, frontMatter []byte, translation string) (writtenPos
 	fields, document, faults := decodeStrictly[translatedFields](file, frontMatter)
 	post := Post{
 		Slug: "", Translation: translation, ID: 0, Title: fields.Title, Description: fields.Description, Status: fields.Status,
-		Published: fields.Published, Updated: fields.Updated, Tags: nil, Discussions: nil, Body: Markdown{Source: nil, Tree: nil},
+		Published: fields.Published, Updated: fields.Updated, Tags: nil, Releases: nil, Discussions: nil, Body: Markdown{Source: nil, Tree: nil},
 		Pictures: nil, Widgets: nil, SiteLinks: nil, Revisions: nil, Stale: false,
 	}
 	return writtenPost{file: file, post: post, translated: fields, frontMatter: document, bodyLine: 0, revisions: nil}, faults
@@ -291,10 +293,11 @@ type inspectedTranslation struct {
 	warnings Faults
 }
 
-// inspectTranslation checks a translation as inspectText does, with its original's number, tags and discussions, and
-// the source it names, which finds it stale or not.
+// inspectTranslation checks a translation as inspectText does, with its original's number, tags, releases and
+// discussions, and the source it names, which finds it stale or not.
 func inspectTranslation(folder fs.FS, site WebAddress, original Post, written writtenPost) inspectedTranslation {
 	written.post.ID, written.post.Tags, written.post.Discussions = original.ID, original.Tags, original.Discussions
+	written.post.Releases = original.Releases
 	places := indexPlaces(&written.translated, written.frontMatter)
 	translationInspection := &inspection{file: written.file, places: places, faults: nil}
 	warnings := &inspection{file: written.file, places: places, faults: nil}
@@ -322,6 +325,7 @@ func inspectPostFields(inspection *inspection, post *Post) {
 	}
 	inspectTextFields(inspection, postTextFields(post))
 	inspectTags(inspection, post.Tags)
+	inspectReleases(inspection, post.Releases)
 	for index := range post.Discussions {
 		discussion := &post.Discussions[index]
 		inspection.requireLine(&discussion.Site)
@@ -394,5 +398,19 @@ func inspectTags(inspection *inspection, tags []string) {
 			inspection.add(at(inspection, tag), FaultNamedTwice, sharedTagProblem, *tag)
 		}
 		seen[*tag] = true
+	}
+}
+
+// inspectReleases holds each release a post covers to a name on one line, named once; that a series about a project
+// holds the post is inspectSeries' to check, which knows the series.
+func inspectReleases(inspection *inspection, releases []string) {
+	seen := map[string]bool{}
+	for index := range releases {
+		release := &releases[index]
+		inspection.requireLine(release)
+		if seen[*release] {
+			inspection.add(at(inspection, release), FaultNamedTwice, sharedReleaseProblem, *release)
+		}
+		seen[*release] = true
 	}
 }

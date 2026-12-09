@@ -128,7 +128,7 @@ func Load(folder fs.FS) (*Snapshot, error) {
 	inspected := inspectPosts(folder, profile.Site.BaseURL, posts)
 	faults = append(faults, inspected.faults...)
 	faults = append(faults, misplacedSeries...)
-	faults = append(faults, inspectSeries(series, posts)...)
+	faults = append(faults, inspectSeries(series, posts, profile.Projects.List)...)
 	noticesIn, noticeFaults := inspectNotices(folder, profile.Site.BaseURL, notices)
 	faults = append(faults, noticeFaults...)
 	faults = append(faults, misplacedNotices...)

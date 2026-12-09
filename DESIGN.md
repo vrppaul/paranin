@@ -770,7 +770,8 @@ the series' Pick, or `Other posts` with a link to the list; then two panes as tm
   into its top edge, `small` in `muted`, or in a series' group its part, bold in `text`, then the date. Its title bold,
   balanced; its lead `small` in `muted`. At its foot, apart from the post, where it stands: its series where the
   group does not say it, `part 6 · stint`, the part bold in `text`, the dot `faint`, the name `text`, a long name
-  wrapping, the name a Link to the series' group on the list by series, standing over the tile's; then its Tags. The
+  wrapping, the name a Link to the series' group on the list by series, standing over the tile's; then its Tags, or on
+  a project's page the releases it covers in their place (ProjectEnd). The
   whole tile is the link, its title's, which holds its date set into the edge, stretched over it, `sunk` under the pointer, its title underlined in `accent`; the keyboard's
   ring parts where the date is set in, as the frame does. A
   part to come: framed in `quiet_half`, its date and title `faint`, not bold, no link.
@@ -827,10 +828,15 @@ The body of a project's page, its sections in two groups (owner, 2026-11-26).
 ### ProjectEnd
 
 Where a project's reader goes next, under a `quiet` rule, on the page's grid (owner, 2026-11-26). In the text's column
-`Other projects` in `strong` and `all projects`, a Link to the projects' tab, then each other project with a page of
-its own as a pane of Panes: its name, its tagline `small` in `muted`, its stack `caption` in `faint` at its foot. In
-the side's column the Mail in `mail` and under it the primary Button, "Write to me". On a phone the panes, then the
-Mail and the Button.
+first each series of the blog about the project, the series' file naming it: its title in `strong` and `all 3 parts in
+the blog`, a Link to its group on the list by series, then its parts out as the blog's Tiles, newest first, each its
+part and its day set into its top edge, its title and its lead, and at its foot the releases of the project it covers,
+the first and the last joined as a range, `1.9.0 – 1.9.1`, in `muted`; no tags, no part to come; with no series about
+the project, none of it (owner, 2026-12-09). Then, `row_2` under the tiles, `Other projects` in `strong` and `all
+projects`, a Link to the projects' tab, then each other project with a page of its own as a pane of Panes: its name,
+its tagline `small` in `muted`, its stack `caption` in `faint` at its foot. In the side's column the Mail in `mail`,
+level with the first heading, and under it the primary Button, "Write to me". On a phone the series' tiles one under
+another, the panes, then the Mail and the Button.
 
 ### ExperienceHead
 

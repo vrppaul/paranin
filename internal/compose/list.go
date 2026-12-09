@@ -249,8 +249,7 @@ func (read blog) tileOutside(post content.Post, siteWords words.Words) document.
 		return tile
 	}
 	parts := read.partsOf(series, read.audience.lists)
-	index := slices.IndexFunc(parts, func(part listedPart) bool { return part.post != nil && part.post.Slug == post.Slug })
-	tile.Part = textSpans(siteWords.Part.Fill(strconv.Itoa(partNumber(index))))
+	tile.Part = textSpans(siteWords.Part.Fill(strconv.Itoa(partNumber(partIndex(parts, post.Slug)))))
 	tile.Series, tile.SeriesGroup = textSpans(series.Title), read.seriesGroup(series)
 	return tile
 }
@@ -265,7 +264,7 @@ func (read blog) seriesGroup(series content.Series) document.Anchor {
 func partInItsGroup(part listedPart, number int, group document.Anchor, siteWords words.Words) document.ListedPost {
 	partWords := textSpans(siteWords.Part.Fill(strconv.Itoa(number)))
 	if part.post == nil {
-		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil}
+		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil, Releases: nil}
 		return document.ListedPost{Readiness: document.ComingPart{Coming: textSpans(siteWords.Soon)}, PostTile: toCome}
 	}
 	tile := postTile(*part.post)
@@ -299,5 +298,7 @@ func postOut(post content.Post) document.PostOut {
 // postTile is what a post's tile says of it in no series: its title, its lead and its tags.
 func postTile(post content.Post) document.PostTile {
 	outside := document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}
-	return document.PostTile{Title: textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags)}
+	return document.PostTile{
+		Title: textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags), Releases: nil,
+	}
 }

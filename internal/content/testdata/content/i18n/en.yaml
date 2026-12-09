@@ -16,6 +16,9 @@ changelog: changelog
 licence: licence
 other_projects: Other projects
 all_projects: all projects
+parts_in_blog:
+  one: "{} part in the blog"
+  other: "all {} parts in the blog"
 end_projects: projects
 end_blog_line: "[what the writer learns, in the blog]"
 contact: contact

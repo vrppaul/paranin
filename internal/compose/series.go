@@ -89,7 +89,7 @@ func (read blog) seriesAndNeighbours(post content.Post) (*document.Series, docum
 	parts := read.partsOf(series, func(part content.Post) bool {
 		return read.audience.lists(part) || part.Slug == post.Slug && read.audience.showsItsSeries(part)
 	})
-	reading := slices.IndexFunc(parts, func(part listedPart) bool { return part.post != nil && part.post.Slug == post.Slug })
+	reading := partIndex(parts, post.Slug)
 	if !inSeries || reading < 0 {
 		return nil, read.byDate(post)
 	}
@@ -121,6 +121,11 @@ func (read blog) partsOf(series content.Series, shows func(content.Post) bool) [
 		parts = append(parts, listedPart{title: title, post: nil})
 	}
 	return parts
+}
+
+// partIndex is where the post of a slug stands among a series' parts, -1 where none of them is that post.
+func partIndex(parts []listedPart, slug string) int {
+	return slices.IndexFunc(parts, func(part listedPart) bool { return part.post != nil && part.post.Slug == slug })
 }
 
 // byDate are the posts the lists name before and after a post by the time it comes out, or at the same moment and

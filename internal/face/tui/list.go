@@ -356,7 +356,7 @@ type tileWords struct {
 
 // tileWordsOf lays out a tile's words (DESIGN.md, Tile): a post out by its title bold and its lead muted, a part to
 // come by its title faint and not bold; at its foot its part and its series where its group does not name the series,
-// and its tags, faint. A post out's title opens it.
+// the releases it covers, muted, on a project's page, and its tags, faint. A post out's title opens it.
 func (layout layout) tileWordsOf(post document.ListedPost) tileWords {
 	top := []line{}
 	switch typed := post.Readiness.(type) {
@@ -370,6 +370,9 @@ func (layout layout) tileWordsOf(post document.ListedPost) tileWords {
 	if len(post.Series) > 0 {
 		series := []word{wordOf(document.PlainText(post.Part), kindStrong), wordOf(placeMark, kindFaint)}
 		foot = append(foot, layout.fill(append(series, layout.words(post.Series, kindText)...), 0)...)
+	}
+	if len(post.Releases) > 0 {
+		foot = append(foot, layout.fill(textWords(strings.Join(post.Releases, space+rangeMark+space), kindMuted), 0)...)
 	}
 	return tileWords{top: top, foot: append(foot, layout.fill(tagWords(post.Tags, kindFaint), 0)...)}
 }

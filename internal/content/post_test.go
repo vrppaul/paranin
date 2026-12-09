@@ -79,6 +79,7 @@ const (
 	sampleSeriesFile = "series/tools.yaml"
 	samplePostSlug   = "sample-post"
 	fixturePostSlug  = "reading-slowly"
+	fixtureProject   = "tidy-tool"
 )
 
 // postFields are the fields of a loaded post a test reads, its times as RFC 3339 writes them.
@@ -90,6 +91,7 @@ type postFields struct {
 	Published   string
 	Updated     string
 	Tags        []string
+	Releases    []string
 	Discussions []discussionFields
 }
 
@@ -115,14 +117,14 @@ func TestAPostLoadsWithItsFieldsAndItsBodyParsed(test *testing.T) {
 	got := postFields{
 		ID: post.ID, Title: post.Title, Description: post.Description, Status: post.Status,
 		Published: post.Published.At().Format(time.RFC3339), Updated: post.Updated.Start().Format(time.DateOnly),
-		Tags: post.Tags, Discussions: nil,
+		Tags: post.Tags, Releases: post.Releases, Discussions: nil,
 	}
 	for _, discussion := range post.Discussions {
 		got.Discussions = append(got.Discussions, discussionFields{Site: discussion.Site, Address: discussion.Address.Written()})
 	}
 	want := postFields{
 		ID: 1, Title: "Reading slowly", Description: "Why a page read twice is read once.", Status: StatusPublished,
-		Published: "2026-11-10T09:00:00+01:00", Updated: "2026-11-12", Tags: []string{"reading", "terminals"},
+		Published: "2026-11-10T09:00:00+01:00", Updated: "2026-11-12", Tags: []string{"reading", "terminals"}, Releases: []string{"1.0.0", "1.1.0"},
 		Discussions: []discussionFields{{Site: "Lobsters", Address: "https://lobsters.example.test/s/slow"}},
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -140,7 +142,8 @@ func TestAPostLoadsWithItsFieldsAndItsBodyParsed(test *testing.T) {
 }
 
 // A translation loads as the content in its language: the language's words, and each post translated into it, its own
-// title, lead, status, dates and body, and its original's number, tags and discussions, which are the post's alone.
+// title, lead, status, dates and body, and its original's number, tags, releases and discussions, which are the post's
+// alone.
 func TestATranslationLoadsWithItsOwnTextAndItsOriginalsFacts(test *testing.T) {
 	snapshot, err := Load(fixtureFolder(test))
 	if err != nil {
@@ -157,14 +160,15 @@ func TestATranslationLoadsWithItsOwnTextAndItsOriginalsFacts(test *testing.T) {
 	post := postNamed(test, snapshot, russian, fixturePostSlug)
 	got := postFields{
 		ID: post.ID, Title: post.Title, Description: post.Description, Status: post.Status,
-		Published: post.Published.At().Format(time.RFC3339), Updated: post.Updated.Written(), Tags: post.Tags, Discussions: nil,
+		Published: post.Published.At().Format(time.RFC3339), Updated: post.Updated.Written(), Tags: post.Tags, Releases: post.Releases,
+		Discussions: nil,
 	}
 	for _, discussion := range post.Discussions {
 		got.Discussions = append(got.Discussions, discussionFields{Site: discussion.Site, Address: discussion.Address.Written()})
 	}
 	want := postFields{
 		ID: 1, Title: "Медленное чтение", Description: "Почему страницу, прочитанную дважды, читают один раз.", Status: StatusPublished,
-		Published: "2026-11-15T10:00:00+03:00", Updated: "", Tags: []string{"reading", "terminals"},
+		Published: "2026-11-15T10:00:00+03:00", Updated: "", Tags: []string{"reading", "terminals"}, Releases: []string{"1.0.0", "1.1.0"},
 		Discussions: []discussionFields{{Site: "Lobsters", Address: "https://lobsters.example.test/s/slow"}},
 	}
 	if !reflect.DeepEqual(got, want) || post.Translation != "ru" {
@@ -225,7 +229,7 @@ func TestThePostsComeInTheOrderOfTheirSlugs(test *testing.T) {
 }
 
 // A series loads in each language with its parts in order: its title, line and parts to come as its file in the
-// language writes them, its original's where it has none there, and its posts its original's.
+// language writes them, its original's where it has none there, and its project and its posts its original's.
 func TestASeriesLoadsInEachLanguageWithItsPartsInOrder(test *testing.T) {
 	cases := []struct {
 		name   string
@@ -235,15 +239,15 @@ func TestASeriesLoadsInEachLanguageWithItsPartsInOrder(test *testing.T) {
 		{
 			name: "a series written in Russian too", folder: fixtureFolder(test),
 			want: map[string][]Series{
-				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
-				russian:       {{Name: "reading", Title: "Чтение", Line: "Как читатель удерживает прочитанное.", Posts: []string{fixturePostSlug}, ToCome: []string{"Чтение вслух"}}},
+				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Project: fixtureProject, Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				russian:       {{Name: "reading", Title: "Чтение", Line: "Как читатель удерживает прочитанное.", Project: fixtureProject, Posts: []string{fixturePostSlug}, ToCome: []string{"Чтение вслух"}}},
 			},
 		},
 		{
 			name: "a series written in English alone", folder: withoutFile(fixtureFolder(test), fixtureSeriesTranslation),
 			want: map[string][]Series{
-				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
-				russian:       {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				words.English: {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Project: fixtureProject, Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
+				russian:       {{Name: "reading", Title: "Reading", Line: "How a reader keeps what they read.", Project: fixtureProject, Posts: []string{fixturePostSlug}, ToCome: []string{"Reading aloud"}}},
 			},
 		},
 	}
@@ -586,6 +590,26 @@ func TestEveryFaultOfAPostOrASeriesStandsAtItsPlace(test *testing.T) {
 		{name: "a series naming no post", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, no-such-post]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 3, kind: FaultNamesNothing}},
 		{name: "a post twice in a series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [notes-on-tools, notes-on-tools]", want: placedFault{file: sampleSeriesFile, field: "posts[1]", line: 3, kind: FaultNamedTwice}},
 		{name: "a post in two series", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: [reading-slowly]", want: placedFault{file: sampleSeriesFile, field: "posts[0]", line: 3, kind: FaultInOtherSeries}},
+		{
+			name: "a series about no project", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]",
+			replacement: "posts: [notes-on-tools]\nproject: no-such-tool", want: placedFault{file: sampleSeriesFile, field: "project", line: 4, kind: FaultNamesNothing},
+		},
+		{
+			name: "a series about a project with no page", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]",
+			replacement: "posts: [notes-on-tools]\nproject: other-tool", want: placedFault{file: sampleSeriesFile, field: "project", line: 4, kind: FaultNoPage},
+		},
+		{
+			name: "a release twice", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\nreleases: [1.0.0, 1.0.0]",
+			want: placedFault{file: samplePostFile, field: "releases[1]", line: 6, kind: FaultNamedTwice},
+		},
+		{
+			name: "a release of no name", sample: samplePost, file: samplePostFile, original: "status: published", replacement: "status: published\nreleases: [\"\"]",
+			want: placedFault{file: samplePostFile, field: "releases[0]", line: 6, kind: FaultEmpty},
+		},
+		{
+			name: "releases of a post in no series about a project", sample: samplePost, file: samplePostFile, original: "status: published",
+			replacement: "status: published\nreleases: [1.0.0]", want: placedFault{file: samplePostFile, field: "releases", line: 6, kind: FaultIdleMark},
+		},
 		{name: "a series of no posts", sample: sampleSeries, file: sampleSeriesFile, original: "posts: [notes-on-tools]", replacement: "posts: []", want: placedFault{file: sampleSeriesFile, field: "posts", line: 3, kind: FaultEmpty}},
 		{name: "a series with no title", sample: sampleSeries, file: sampleSeriesFile, original: "title: Tools", replacement: `title: ""`, want: placedFault{file: sampleSeriesFile, field: "title", line: 1, kind: FaultEmpty}},
 		{name: "a series with no line", sample: sampleSeries, file: sampleSeriesFile, original: "line: On the tools a writer keeps.\n", replacement: "", want: placedFault{file: sampleSeriesFile, field: "line", line: 1, kind: FaultEmpty}},

@@ -1,6 +1,9 @@
 package document
 
-import "strings"
+import (
+	"slices"
+	"strings"
+)
 
 // Phrases are every text of a document a face must show, in its order: the leaves of its spans, its labels, tags and
 // places, the word for what still goes on, and the words an older version of a post says a newer stands by; not the
@@ -122,13 +125,13 @@ func oneBlockPhrases(phrases []string, block Block) []string {
 }
 
 // listedPhrases are what each post a list names says of it: the word saying a part comes, its title, its lead, where
-// it stands, its series and its tags; when a post came out is each face's to write.
+// it stands, its series, its tags and the ends of the releases it covers; when a post came out is each face's to write.
 func listedPhrases(phrases []string, posts []ListedPost) []string {
 	for _, post := range posts {
 		phrases = spanPhrases(readinessPhrases(phrases, post.Readiness), post.Title)
 		phrases = spanPhrases(spanPhrases(spanPhrases(phrases, post.Lead), post.Part), post.Series)
-		for _, tag := range post.Tags {
-			phrases = textPhrase(phrases, tag)
+		for _, word := range slices.Concat(post.Tags, post.Releases) {
+			phrases = textPhrase(phrases, word)
 		}
 	}
 	return phrases
@@ -160,10 +163,14 @@ func projectPhrases(phrases []string, project Project) []string {
 	return endPhrases(phrases, project)
 }
 
-// endPhrases are what a project's end says: where it has others, their heading, the way to them all and each one's name
-// and tagline, not what it is made of, which its own page says; and the author's mail. Not the site's word for contact
-// over the mail, which a face leaves out where the mail's place says it.
+// endPhrases are what a project's end says: each series about it, its title, the way to its group and what its parts
+// out say as a list names them; where it has others, their heading, the way to them all and each one's name and
+// tagline, not what it is made of, which its own page says; and the author's mail. Not the site's word for contact over
+// the mail, which a face leaves out where the mail's place says it.
 func endPhrases(phrases []string, project Project) []string {
+	for _, series := range project.Series {
+		phrases = listedPhrases(spanPhrases(spanPhrases(phrases, series.Title), []Span{series.All}), series.Posts)
+	}
 	if others := project.Others; others != nil {
 		phrases = spanPhrases(spanPhrases(phrases, others.Title), []Span{others.All})
 		phrases = listingPhrases(phrases, others.Listings())

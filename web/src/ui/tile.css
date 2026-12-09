@@ -90,6 +90,11 @@
   color: var(--faint);
 }
 
+/* on a project's page the releases its post covers, muted, where a tile of the blog's list has its tags */
+.tile-releases {
+  color: var(--muted);
+}
+
 .tile-foot .tags {
   gap: 0 var(--cell);
   color: var(--faint);

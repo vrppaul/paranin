@@ -36,6 +36,9 @@ type PostTile struct {
 	// SeriesGroup is its series' group on the list by series (DESIGN.md, Tile); the zero anchor outside a series
 	SeriesGroup Anchor
 	Tags        []string
+	// Releases are the first and the last of the releases of its project the post covers, or the one it covers, which a
+	// face joins as a range, where the tile stands on the project's page; none elsewhere
+	Releases []string
 }
 
 // Group is a group of the blog's list: its title, what a place reaches it by, a series' name and none for another

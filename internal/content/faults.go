@@ -103,11 +103,11 @@ const (
 	FaultHardBreak             FaultKind = "hard-break"              // a line broken hard
 	FaultOwnAddress            FaultKind = "own-address"             // a link to the site written with its own address
 	FaultLinkTitle             FaultKind = "link-title"              // a link's title, which no face shows
-	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV, a closed status's work or month, a diagram's %% before no line it marks
+	FaultIdleMark              FaultKind = "idle-mark"               // a mark that changes nothing: an auxiliary project's in the CV, a closed status's work or month, a diagram's %% before no line it marks, releases of a post no series about a project holds
 	FaultNotASource            FaultKind = "not-a-source"            // a translation's source that names no text of its original
 	FaultStale                 FaultKind = "stale"                   // a translation made from an older text than its original's
 	FaultLaterPost             FaultKind = "later-post"              // a link to a post that comes out after the post linking it
-	FaultNoPage                FaultKind = "no-page"                 // a link inside the site to no page it serves
+	FaultNoPage                FaultKind = "no-page"                 // a link inside the site to no page it serves, or a series about a project with no page
 	FaultNoSection             FaultKind = "no-section"              // a link to a section its page has not
 	FaultRefusedProps          FaultKind = "refused-props"           // a widget's props its schema refuses
 )

@@ -3,7 +3,8 @@ package document
 // Project is what a project's page says of it beside its name and lines (DESIGN.md, ProjectHead): what gets the
 // project, where its code lives, how it is installed and when another way is taken instead; and what tells about it,
 // what it is made of, where its releases are read and its licence, each as far as the profile gives it. Then where its
-// reader goes next (DESIGN.md, ProjectEnd): the author's other projects, the way to them all, and the author's mail.
+// reader goes next (DESIGN.md, ProjectEnd): the series about it, the author's other projects, the way to them all,
+// and the author's mail.
 type Project struct {
 	// Repository is where the project's code lives; none where the profile names no place
 	Repository *Repository
@@ -18,11 +19,22 @@ type Project struct {
 	Release *Release
 	// Licence is the project's licence, a word; none where the profile names none
 	Licence string
+	// Series are the series about the project with a part out, in their names' order; none where no series is about it
+	Series []ProjectSeries
 	// Others are the author's other projects with a page of their own; none where the author has no other
 	Others  *ProjectPanes
 	Contact Contact
 	// Labels are the site's words over each part, for a face that labels them
 	Labels ProjectLabels
+}
+
+// ProjectSeries is a series about a project as the project's page shows it at its end (DESIGN.md, ProjectEnd): its
+// title; the way to its group on the blog's list by series, saying how many parts it holds; and its parts out, newest
+// first, each as its tile in its series' own group, with the releases it covers.
+type ProjectSeries struct {
+	Title []Span
+	All   Link
+	Posts []ListedPost
 }
 
 // OtherProject is a project with a page of its own as a pane that leads to its page.
@@ -54,19 +66,24 @@ type ProjectLabels struct {
 	Licence string
 }
 
-// EndSections are where a project's reader goes next as a face that writes them as more of the page's sections: where
-// the project has others, under the heading over them, the way to them all and each other project, a link by its name
-// with its tagline; then, under the site's word for contact, the author's mail.
+// EndSections are where a project's reader goes next as a face that writes them as more of the page's sections: each
+// series about it, under its title, the way to its group on the blog's list and its parts out as the list names them;
+// where the project has others, under the heading over them, the way to them all and each other project, a link by its
+// name with its tagline; then, under the site's word for contact, the author's mail.
 func (project Project) EndSections() []Section {
+	sections := []Section{}
+	for _, series := range project.Series {
+		sections = append(sections, Section{
+			Title: series.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{series.All}}, Posts{Line: nil, Count: nil, List: series.Posts}},
+		})
+	}
+	if others := project.Others; others != nil {
+		sections = append(sections, Section{
+			Title: others.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{others.All}}, Contents{Listings: others.Listings()}},
+		})
+	}
 	contact := Section{Title: project.Contact.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{project.Contact.Mail.Link()}}}}
-	others := project.Others
-	if others == nil {
-		return []Section{contact}
-	}
-	return []Section{
-		{Title: others.Title, Name: "", Blocks: []Block{Paragraph{Spans: []Span{others.All}}, Contents{Listings: others.Listings()}}},
-		contact,
-	}
+	return append(sections, contact)
 }
 
 // Listings are the panes as a face that lists pages by their titles and lines lists them.

@@ -127,7 +127,7 @@ const (
 	dot = " · "
 	// dash separates a title and its subtitle, and the cells of a row.
 	dash = " — "
-	// rangeDash separates the start and the end of a period.
+	// rangeDash separates the start and the end of a period, and the first and the last release a post covers.
 	rangeDash = " – "
 	// labelEnd follows a label.
 	labelEnd = ": "
@@ -330,7 +330,8 @@ func (writer markdownWriter) block(chunks []string, block document.Block, depth 
 	return chunks
 }
 
-// listedPost writes one post of the blog's list as an entry.
+// listedPost writes one post of the blog's list, or of a series on a project's page, as an entry: its title, a line of
+// where it stands, its day, its part, its series and the releases it covers, then its tags and its lead.
 func (writer markdownWriter) listedPost(chunks []string, post document.ListedPost, depth int) []string {
 	title, when := post.Title, ""
 	switch typed := post.Readiness.(type) {
@@ -340,7 +341,8 @@ func (writer markdownWriter) listedPost(chunks []string, post document.ListedPos
 		when = writer.spans(typed.Coming)
 	}
 	chunks = appendChunk(chunks, heading(depth, writer.spans(title)))
-	chunks = appendLine(chunks, joined(dot, when, writer.spans(post.Part), writer.spans(post.Series)))
+	releases := writer.text(strings.Join(post.Releases, rangeDash))
+	chunks = appendLine(chunks, joined(dot, when, writer.spans(post.Part), writer.spans(post.Series), releases))
 	tags := make([]string, 0, len(post.Tags))
 	for _, tag := range post.Tags {
 		tags = append(tags, writer.text(tag))

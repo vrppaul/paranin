@@ -279,11 +279,11 @@ func TestANewSearchForgetsTheMatchesShown(test *testing.T) {
 }
 
 // A resize forgets the matches shown, which were lines of the layout gone: n starts by the page's top again. A
-// project's page holds an e 55 times, two of them on its top line.
+// project's page holds an e 63 times, two of them on its top line.
 func TestAResizeForgetsTheMatchesShown(test *testing.T) {
 	model := pressed(test, toProjectPage(test, commonWidth, shortHeight), "/")
 	resized, _ := pressed(test, typed(test, model, "e"), "enter").Update(tea.WindowSizeMsg{Width: commonWidth, Height: shortHeight})
-	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/55]") {
+	if screen := screenOf(test, pressed(test, as[Model](test, resized), "n")); !strings.Contains(screen, "/e [1/63]") {
 		test.Errorf("after a resize and n the screen =\n%s\nwant the match on the top line", screen)
 	}
 }

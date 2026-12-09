@@ -520,6 +520,117 @@ func TestAProjectsPageEndsWhereItsReaderGoesNext(test *testing.T) {
 	}
 }
 
+// What a case writes of the fixture to show the series about a project: the fixture's series' file and the lines a
+// case writes over, the fixture post's releases, and a newer part, its file and its text, out before the tests' day,
+// covering three releases
+const (
+	fixtureSeriesFile    = "series/reading.yaml"
+	fixtureSeriesParts   = "posts: [reading-slowly]"
+	fixtureSeriesProject = "project: tidy-tool\n"
+	fixturePostReleases  = "releases: [1.0.0, 1.1.0]\n"
+	newerPartFile        = "posts/reading-fast/post.en.md"
+	newerPartText        = "---\nid: 3\ntitle: Reading fast\ndescription: Why a page read fast is read again.\nstatus: published\n" +
+		"published: " + later + "\nreleases: [1.2.0, 1.2.1, 1.3.0]\n---\nIts text.\n"
+)
+
+// seenSeriesTile is a part of a series as a project's page shows it, as a test reads it: what the blog's list would
+// read of it, and the releases it covers.
+type seenSeriesTile struct {
+	listed   seenListed
+	releases []string
+}
+
+// seenProjectSeries is a series about a project as its page shows it, as a test reads it: its title, the way to its
+// group on the blog's list, and its parts.
+type seenProjectSeries struct {
+	title string
+	all   document.Link
+	parts []seenSeriesTile
+}
+
+// A project's page ends with each series about it with a part out, under its title, the way to its group on the list
+// by series saying how many parts the group holds, and its parts out, newest first, each by its part, its title and
+// the first and the last release it covers, with no series' title and no tags; a draft is left out, and a series with
+// no part out, or none about the project, shows nothing.
+func TestAProjectsPageEndsWithItsSeries(test *testing.T) {
+	tidyTool := document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}
+	group := document.Anchor{Page: document.PageOf(document.PageBlogSeries), Name: fixtureSeriesName}
+	slowly := seenSeriesTile{
+		listed: seenListed{
+			readiness: outAt(test, fixturePostSlug, fixturePostMoment), title: fixturePostTitle, part: "part 1", series: "", seriesName: fixtureSeriesName, tags: "",
+		},
+		releases: []string{"1.0.0", "1.1.0"},
+	}
+	fast := seenSeriesTile{
+		listed:   seenListed{readiness: outAt(test, "reading-fast", later), title: "Reading fast", part: "part 2", series: "", seriesName: fixtureSeriesName, tags: ""},
+		releases: []string{"1.2.0", "1.3.0"},
+	}
+	cases := []struct {
+		name   string
+		change func(*testing.T, string)
+		want   []seenProjectSeries
+	}{
+		{
+			name: "the fixture's series, a part out and one to come", change: fixtures.KeepFolder,
+			want: []seenProjectSeries{{title: fixtureSeriesTitle, all: partsInTheBlog(group, "all 2 parts in the blog"), parts: []seenSeriesTile{slowly}}},
+		},
+		{
+			name: "a newer part and a draft between them", change: newerPartAndDraft,
+			want: []seenProjectSeries{{title: fixtureSeriesTitle, all: partsInTheBlog(group, "all 3 parts in the blog"), parts: []seenSeriesTile{fast, slowly}}},
+		},
+		{name: "a series of a draft alone", change: seriesOfADraft, want: []seenProjectSeries{}},
+		{name: "no series about the project", change: seriesAboutNoProject, want: []seenProjectSeries{}},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			folder := fixtures.Copy(test, fixtures.ContentFolder(test))
+			testCase.change(test, folder)
+			pages := DocumentsOf(SiteOf(Prepare(fixtures.LoadedFrom(test, folder)), publicOnTheDay()).Pages)
+			project := fixtures.KindOf[document.HeadProject](test, fixtures.DocumentOf(test, pages, tidyTool).Head).Project
+			got := []seenProjectSeries{}
+			for _, series := range project.Series {
+				got = append(got, seenProjectSeriesOf(series))
+			}
+			if !reflect.DeepEqual(got, testCase.want) {
+				test.Errorf("tidy-tool's page shows the series %+v, want %+v", got, testCase.want)
+			}
+		})
+	}
+}
+
+// partsInTheBlog is the way to a series' group on the blog's list by series, in words a case writes.
+func partsInTheBlog(group document.Anchor, words string) document.Link {
+	return document.Link{Target: group, Spans: []document.Span{document.Text{Text: words}}}
+}
+
+// seenProjectSeriesOf is a series about a project as a test reads it.
+func seenProjectSeriesOf(series document.ProjectSeries) seenProjectSeries {
+	parts := []seenSeriesTile{}
+	for _, post := range series.Posts {
+		parts = append(parts, seenSeriesTile{listed: seenListedOf(post), releases: post.Releases})
+	}
+	return seenProjectSeries{title: document.PlainText(series.Title), all: series.All, parts: parts}
+}
+
+// newerPartAndDraft writes a newer part of the fixture's series after the fixture's draft, which it names between the
+// two.
+func newerPartAndDraft(test *testing.T, folder string) {
+	fixtures.WriteIn(test, folder, newerPartFile, newerPartText)
+	fixtures.ReplaceIn(test, folder, fixtureSeriesFile, fixtureSeriesParts, "posts: [reading-slowly, notes-on-tools, reading-fast]")
+}
+
+// seriesOfADraft makes the fixture's series hold the fixture's draft alone, its post covering no release.
+func seriesOfADraft(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, fixturePostFile, fixturePostReleases, "")
+	fixtures.ReplaceIn(test, folder, fixtureSeriesFile, fixtureSeriesParts, "posts: [notes-on-tools]")
+}
+
+// seriesAboutNoProject makes the fixture's series about no project, its post covering no release.
+func seriesAboutNoProject(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, fixturePostFile, fixturePostReleases, "")
+	fixtures.ReplaceIn(test, folder, fixtureSeriesFile, fixtureSeriesProject, "")
+}
+
 // The index lists each page under the site's word for its kind, by the title and the line its own page opens
 // with, so an agent finds each page by what it is called there; the CV after the résumé, by its file's name.
 func TestTheIndexListsEachPageUnderItsWord(test *testing.T) {

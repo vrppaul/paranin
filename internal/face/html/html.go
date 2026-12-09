@@ -110,7 +110,7 @@ const (
 	// what ends a technology a role worked with but the last, outside its link, the space after it the line's only
 	// break
 	technologyEnd = ","
-	// the start and the end of a period
+	// the start and the end of a period, and the first and the last release a post covers
 	rangeDash = " – "
 	// a listing's title and its line
 	labelEnd = ": "

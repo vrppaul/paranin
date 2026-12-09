@@ -1,6 +1,8 @@
 package html
 
 import (
+	"strings"
+
 	"github.com/vrppaul/paranin/internal/document"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -120,7 +122,7 @@ templ (writer PageWriter) tileToCome(post document.ListedPost, toCome document.C
 // tileParts are what a tile holds: its edge and its title, a link to its post where it has an address, the edge
 // inside it, so the link's name opens with the day and the edge leads to the post too; its lead; and at its foot where
 // it stands, its part and its series' title, a link to the series' group on the list by series, where its group is no
-// series' own, and its tags, words of the tile.
+// series' own, the releases it covers on a project's page, and its tags, words of the tile.
 templ (writer PageWriter) tileParts(post document.ListedPost, when templ.Component, address string) {
 	// the title and the space a reader of the page's text reads it apart from the lead by, joined, as templ writes no
 	// space after a template it calls
@@ -130,7 +132,7 @@ templ (writer PageWriter) tileParts(post document.ListedPost, when templ.Compone
 			@writer.spans(post.Lead)
 		</span>
 	}
-	if len(post.Series) > 0 || len(post.Tags) > 0 {
+	if len(post.Series) > 0 || len(post.Releases) > 0 || len(post.Tags) > 0 {
 		<div class="tile-foot">
 			if len(post.Series) > 0 {
 				<span class="tile-series">
@@ -139,6 +141,9 @@ templ (writer PageWriter) tileParts(post document.ListedPost, when templ.Compone
 						@writer.spans(post.Series)
 					</a>
 				</span>
+			}
+			if len(post.Releases) > 0 {
+				<span class="tile-releases">{ strings.Join(post.Releases, rangeDash) }</span>
 			}
 			if len(post.Tags) > 0 {
 				@tags(post.Tags)

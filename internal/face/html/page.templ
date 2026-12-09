@@ -533,11 +533,23 @@ templ (writer PageWriter) projectMain(head document.Head, kind document.HeadProj
 }
 
 // projectEnd is where a project's reader goes next (DESIGN.md, ProjectEnd), under a quiet rule on the project's grid:
-// where the project has others, in the text's column the heading over them and the way to them all, then each a pane;
-// in the side's the author's mail, heading as the brief's does, with no word over it, and the primary button that
-// opens the form, as the first screen's.
+// in the text's column each series about the project, its title, the way to its group on the blog's list beside it,
+// then its parts out as the blog's tiles; where the project has others, the heading over them and the way to them all,
+// then each a pane; in the side's the author's mail, heading as the brief's does, with no word over it, and the primary
+// button that opens the form, as the first screen's.
 templ (writer PageWriter) projectEnd(project document.Project) {
 	<footer class="project-end">
+		for _, series := range project.Series {
+			<div class="panes-heading">
+				<h2 class="panes-title">
+					@writer.spans(series.Title)
+				</h2>
+				<a class="panes-all" href={ routes.Reference(series.All.Target, routes.FormatChosen) } { linkMarks(series.All.Target)... }>
+					@writer.spans(series.All.Spans)
+				</a>
+			</div>
+			@writer.tiles(series.Posts)
+		}
 		if others := project.Others; others != nil {
 			<div class="panes-heading">
 				<h2 id={ ownID(othersHeadingID) } class="panes-title">

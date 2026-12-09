@@ -25,6 +25,9 @@ type Series struct {
 	Title string `yaml:"title"`
 	// Line is a line about the series
 	Line string `yaml:"line"`
+	// Project is the slug of the project the series is about, whose page shows its posts; none for a series about no
+	// project. The series names its project, and the project lists nothing, so a series is added in one file
+	Project string `yaml:"project"`
 	// Posts are its posts' slugs in their order, written once, so a part put in the middle renumbers nothing
 	Posts []string `yaml:"posts"`
 	// ToCome are the titles of the parts announced and not yet out, a drafted part's among them until it is out
@@ -96,14 +99,16 @@ func readSeries(folder fs.FS, languages []string) (seriesFiles, Faults, Faults) 
 	return written, unreadable, misplaced
 }
 
-// inspectSeries checks every series by itself, and that its parts are posts, each in one series alone; then each
-// translation, which translates a series of the content.
-func inspectSeries(series seriesFiles, posts []writtenFolder) Faults {
+// inspectSeries checks every series by itself, that its parts are posts, each in one series alone, and that the
+// project it is about, where it names one, is a project of the profile with a page; then that each post covering
+// releases is a part of a series about a project; then each translation, which translates a series of the content.
+func inspectSeries(series seriesFiles, posts []writtenFolder, projects []Project) Faults {
 	slugs := map[string]bool{}
 	for _, written := range posts {
 		slugs[written.slug] = true
 	}
 	seriesOfPost := map[string]string{}
+	aboutProject := map[string]bool{}
 	faults := Faults{}
 	names := map[string]bool{}
 	for _, written := range series.originals {
@@ -111,8 +116,15 @@ func inspectSeries(series seriesFiles, posts []writtenFolder) Faults {
 		inspection.requireName(written.series.Name)
 		inspectSeriesText(inspection, seriesWordsOf(&written.series))
 		inspectParts(inspection, &written.series, slugs, seriesOfPost)
+		inspectProject(inspection, &written.series, projects)
 		faults = slices.Concat(faults, inspection.faults, inspectCharacters(written.file, written.document))
 		names[written.series.Name] = true
+		for _, slug := range written.series.Posts {
+			aboutProject[slug] = aboutProject[slug] || written.series.Project != ""
+		}
+	}
+	for _, written := range posts {
+		faults = append(faults, inspectCoveredReleases(written.original, aboutProject)...)
 	}
 	for _, written := range series.translations {
 		inspection := &inspection{file: written.file, places: indexPlaces(&written.text, written.document), faults: nil}
@@ -172,6 +184,33 @@ func inspectParts(inspection *inspection, series *Series, slugs map[string]bool,
 			seriesOfPost[*slug] = series.Name
 		}
 	}
+}
+
+// inspectProject holds the project a series is about, where it names one, to a project of the profile with a page of
+// its own, which shows the series' posts.
+func inspectProject(inspection *inspection, series *Series, projects []Project) {
+	if series.Project == "" {
+		return
+	}
+	named := slices.IndexFunc(projects, func(project Project) bool { return project.Slug == series.Project })
+	switch {
+	case named < 0:
+		inspection.add(at(inspection, &series.Project), FaultNamesNothing, unknownProjectProblem, series.Project)
+	case projects[named].Level != ProjectFeatured:
+		inspection.add(at(inspection, &series.Project), FaultNoPage, pagelessProjectProblem, series.Project)
+	}
+}
+
+// inspectCoveredReleases holds the releases a post covers, where it names any, to a series about a project holding the
+// post, whose project's releases they are.
+func inspectCoveredReleases(written writtenPost, aboutProject map[string]bool) Faults {
+	post := written.post
+	if len(post.Releases) == 0 || aboutProject[post.Slug] {
+		return nil
+	}
+	inspection := &inspection{file: written.file, places: indexPlaces(&post, written.frontMatter), faults: nil}
+	inspection.add(at(inspection, &post.Releases), FaultIdleMark, projectlessReleasesProblem)
+	return inspection.faults
 }
 
 // seriesIn are the series a load read as a language reads them, in their names' order: each with its own words in the

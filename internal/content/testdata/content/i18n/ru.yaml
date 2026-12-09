@@ -16,6 +16,10 @@ changelog: история изменений
 licence: лицензия
 other_projects: Другие проекты
 all_projects: все проекты
+parts_in_blog:
+  one: "все {} часть в блоге"
+  few: "все {} части в блоге"
+  many: "все {} частей в блоге"
 end_projects: проекты
 end_blog_line: "[чему автор учится, в блоге]"
 contact: связь

@@ -6,6 +6,7 @@ status: published
 published: 2026-11-10T09:00+01:00
 updated: 2026-11-12
 tags: [reading, terminals]
+releases: [1.0.0, 1.1.0]
 discussions:
   - {site: Lobsters, address: "https://lobsters.example.test/s/slow"}
 ---

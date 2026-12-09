@@ -31,13 +31,15 @@ type Composed struct {
 
 // pagesOf are the pages a snapshot makes for a person to read, each with its record: the résumé, naming the blog's feed
 // as the blog reads it, so a feed reader handed the site's address finds it, and ending its first screen with the
-// blog's latest posts; then the page of each project that has one. The site's index lists them.
+// blog's latest posts; then the page of each project that has one, ending with the series about it as the blog reads
+// them. The site's index lists them.
 func pagesOf(snapshot *content.Snapshot, read blog) []Composed {
 	profile, siteWords := snapshot.Profile, snapshot.Own.Words
 	pages := []Composed{composedPage(Resume(snapshot, read.feedLinks(noSeries), read.latestPosts()), personRecord(profile), siteWords)}
 	author := authorOf(profile.Person)
 	for _, project := range projectsWithPages(profile.Projects.List) {
-		pages = append(pages, composedPage(projectDocument(project, profile, siteWords), workRecord(project, author), siteWords))
+		composed := projectDocument(project, profile, siteWords, read.projectSeries(project.Slug))
+		pages = append(pages, composedPage(composed, workRecord(project, author), siteWords))
 	}
 	return pages
 }
@@ -202,7 +204,7 @@ func indexOf(snapshot *content.Snapshot, read blog, translations []blog) documen
 	blocks := []document.Block{section(siteWords.Resume, document.Contents{Listings: resumeListings})}
 	projects := []document.Listing{}
 	for _, project := range projectsWithPages(snapshot.Profile.Projects.List) {
-		projects = append(projects, listing(projectHead(project, snapshot.Profile, siteWords)))
+		projects = append(projects, listing(projectHead(project, snapshot.Profile, siteWords, read.projectSeries(project.Slug))))
 	}
 	if len(projects) > 0 {
 		blocks = append(blocks, section(siteWords.Projects, document.Contents{Listings: projects}))
@@ -449,8 +451,8 @@ func projectList(projects content.Projects) document.ProjectList {
 }
 
 // projectDocument is a project's own page, one of the profile's: its head, then its story's sections, then its details,
-// where it has any, all named from one set of anchors, so no two share a name.
-func projectDocument(project content.Project, profile content.Profile, siteWords words.Words) document.Document {
+// where it has any, all named from one set of anchors, so no two share a name; its end shows the series about it.
+func projectDocument(project content.Project, profile content.Profile, siteWords words.Words, series []document.ProjectSeries) document.Document {
 	blocks, taken, page := make([]document.Block, 0, len(project.Sections)+1), anchors{}, projectPage(project)
 	for _, section := range project.Sections {
 		blocks = append(blocks, projectSection(section, page, taken))
@@ -462,7 +464,7 @@ func projectDocument(project content.Project, profile content.Profile, siteWords
 		}
 		blocks = append(blocks, document.Reference{Sections: details})
 	}
-	return document.Document{Head: projectHead(project, profile, siteWords), Blocks: blocks}
+	return document.Document{Head: projectHead(project, profile, siteWords, series), Blocks: blocks}
 }
 
 // projectSection is a section of a project's page, named by its title from the page's anchors as a post's headings
@@ -533,22 +535,23 @@ func linkListings(links []content.Link) []document.Listing {
 }
 
 // projectHead is the head of a project's page, in the language of the site's words: its name, what it is in a
-// line, what it does, its description, what gets it and tells about it, and where its reader goes next.
-func projectHead(project content.Project, profile content.Profile, siteWords words.Words) document.Head {
+// line, what it does, its description, what gets it and tells about it, and where its reader goes next, the series
+// about it first.
+func projectHead(project content.Project, profile content.Profile, siteWords words.Words, series []document.ProjectSeries) document.Head {
 	description := markedSpans(project.Description)
 	return document.Head{
 		Page: projectPage(project), Language: siteWords.Tag(), Title: markedSpans(project.Name), Lead: description,
 		Kind: document.HeadProject{
-			Subtitle: markedSpans(project.Tagline), Description: description, Project: projectPart(project, profile, siteWords),
+			Subtitle: markedSpans(project.Tagline), Description: description, Project: projectPart(project, profile, siteWords, series),
 		},
 	}
 }
 
 // projectPart is what a project's head says of it beside its name and lines, each part under the site's word: where
 // its code lives; its install's command and the other ways, each note as prose and each command as written; what it is
-// made of, where its releases are read and its licence; and where its reader goes next, the profile's other projects
-// with a page, the way to them all on the résumé's tab of them, and the author's mail.
-func projectPart(project content.Project, profile content.Profile, siteWords words.Words) document.Project {
+// made of, where its releases are read and its licence; and where its reader goes next, the series about it, the
+// profile's other projects with a page, the way to them all on the résumé's tab of them, and the author's mail.
+func projectPart(project content.Project, profile content.Profile, siteWords words.Words, series []document.ProjectSeries) document.Project {
 	install, alternatives := projectInstall(project.Install)
 	return document.Project{
 		Repository:   projectRepository(project, siteWords),
@@ -557,6 +560,7 @@ func projectPart(project content.Project, profile content.Profile, siteWords wor
 		Stack:        projectMadeOf(project),
 		Release:      projectRelease(project.Release, siteWords),
 		Licence:      project.Licence,
+		Series:       series,
 		Others:       projectPanes(profile.Projects.List, project.Slug, siteWords.OtherProjects, siteWords),
 		Contact:      contactOf(profile.Person, siteWords),
 		Labels: document.ProjectLabels{

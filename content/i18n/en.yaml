@@ -1,8 +1,9 @@
 # The site's own words in English, which every face shows beside the facts: the titles of the résumé's
 # sections and of the index's, the greeting before the author's name, the labels of the ways to reach the author
 # and of what gets a project and tells about it, the links to its newest release and its history, the heading over
-# a project's other projects and the way to them all, the name of the experience end's row of projects, which a
-# language may write otherwise than the projects' tab's title, and the line over its blog, the word over where to write
+# a project's other projects and the way to them all, the way from a project's page to a series about it in the blog,
+# the name of the experience end's row of projects, which a language may write otherwise than the projects' tab's
+# title, and the line over its blog, the word over where to write
 # to the author, the end of what still goes on, the way back to every role from the experience filtered by a
 # technology, and the page's frame: the name of its theme button, which is pressed while the page is dark, a command's
 # button that copies it: the word on it, the word it turns to once it has, its name and what the toast says then; the
@@ -36,8 +37,8 @@
 # site's host, which the line of an address of no page links to the start, the author's mail, which the contact page's
 # leads and the form's lines for a letter not sent name, the writer's mail, which the line for a letter sent answers
 # at, the address a letter sent leads back to, the salary's period, an amount in thousands, and the month the author
-# is free from. A count, how many posts, all the parts of a series and those out, is written in each form the language
-# gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its number in its first
+# is free from. A count, how many posts, all the parts of a series, those in the blog and those out, is written in each
+# form the language gives a whole number, as CLDR names them, English one and other, Russian one, few and many, its number in its first
 # place. The contact page's words and the contact form's, each question's and each problem's among them, are all
 # required too. `paranin check content` requires every one of them.
 
@@ -57,6 +58,9 @@ changelog: changelog
 licence: licence
 other_projects: Other projects
 all_projects: all projects
+parts_in_blog:
+  one: "{} part in the blog"
+  other: "all {} parts in the blog"
 end_projects: projects
 end_blog_line: What I build and what I learn building it, I write in the blog.
 contact: contact

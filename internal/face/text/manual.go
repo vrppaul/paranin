@@ -407,17 +407,19 @@ func (writer manualWriter) partWords(parts document.Parts) []manualWord {
 	return words
 }
 
-// posts writes a group of the blog's list: its line and count, then each post after a blank line.
+// posts writes a group of the blog's list: its line and count, then each post after a blank line; a series' parts on a
+// project's page, which have neither, open with the first post.
 func (writer manualWriter) posts(indent int, posts document.Posts) []string {
 	lines := paragraph(indent, 0, writer.words(posts.Line))
 	lines = append(lines, paragraph(indent, 0, writer.words(posts.Count))...)
 	for _, post := range posts.List {
 		lines = append(append(lines, ""), writer.listedPost(indent, post)...)
 	}
-	return lines
+	return trimBlank(lines)
 }
 
-// listedPost writes one post of the blog's list as an entry: title and day, then the lines that say what it is.
+// listedPost writes one post of the blog's list, or of a series on a project's page, as an entry: title and day, then
+// the lines that say what it is, where it stands and the releases it covers among them.
 func (writer manualWriter) listedPost(indent int, post document.ListedPost) []string {
 	when, address := []manualWord{}, ""
 	switch typed := post.Readiness.(type) {
@@ -429,7 +431,8 @@ func (writer manualWriter) listedPost(indent int, post document.ListedPost) []st
 	lines := titleLine(indent, writer.words(post.Title), when)
 	inner := indent + sectionIndent
 	lines = append(lines, paragraph(inner, 0, writer.words(post.Lead))...)
-	lines = append(lines, paragraph(inner, 0, joinedWords(dotWord, writer.words(post.Part), writer.words(post.Series)))...)
+	releases := fieldWords(strings.Join(post.Releases, rangeDash))
+	lines = append(lines, paragraph(inner, 0, joinedWords(dotWord, writer.words(post.Part), writer.words(post.Series), releases))...)
 	tags := make([][]manualWord, 0, len(post.Tags))
 	for _, tag := range post.Tags {
 		tags = append(tags, fieldWords(tag))

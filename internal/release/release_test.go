@@ -232,7 +232,7 @@ func pictureLinkedOut(test *testing.T, folders Folders) {
 // the build's manifest
 const (
 	postFile   = "posts/reading-slowly/post.en.md"
-	widgetLine = 32
+	widgetLine = 33
 	widgetKey  = `"src/widgets/ReadingPace.svelte": {`
 )
 

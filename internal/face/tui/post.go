@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -126,6 +127,7 @@ func (shape postShape) sourcesStart() int {
 // post lays out a post (DESIGN.md, The TUI) as an article in the columns it has room for, its facts in its head, beside
 // its title or under its lead, and the panes at its foot.
 func (layout layout) post(post document.Document, kind document.HeadPost) laidTab {
+	layout.place = wordsAroundPost
 	shape := postShapeOf(layout.width)
 	width := shape.width(layout.width)
 	factsLaid := layout
@@ -141,61 +143,59 @@ func (layout layout) post(post document.Document, kind document.HeadPost) laidTa
 // notice lays out a notice (DESIGN.md, The TUI) as a post's article is laid out, with no facts in its head and no panes
 // at its foot.
 func (layout layout) notice(notice document.Document) laidTab {
-	return layout.article(notice, postShapeOf(layout.width), nil, nil)
+	layout.place = wordsAroundPost
+	return layout.article(notice, postShapeOf(layout.width), nil, unlinked(nil))
 }
 
 // article lays out an article, a post's or a notice's, in the middle of the page, in the columns of a shape: its head
 // with its facts; its body numbered in the margin, its sources beside the lines that cite them or at its end under a
 // rule; the panes at its foot, where it has any; with the line each heading stands at, and the Outline, which stands in
-// sight beside its body as it scrolls.
-func (layout layout) article(composed document.Document, shape postShape, facts, panes []line) laidTab {
+// sight beside its body as it scrolls. Its links, which j and k choose in sight, are gathered column by column, so a
+// link a line breaks stays one beside another, and stand in reading order.
+func (layout layout) article(composed document.Document, shape postShape, facts []line, panes linkedLines) laidTab {
 	width := shape.width(layout.width)
 	headed, numbered := layout, layout
 	headed.width, numbered.width = width, min(width, articleWidth)
-	numbered.inPostText = true
-	head := slices.Concat(headed.articleHead(composed.Head, facts, shape), make([]line, partRows))
+	numbered.place = wordsInPostText
+	head := headed.articleHead(composed.Head, facts, shape).followedBy(unlinked(make([]line, partRows)))
 	body := article{layout: numbered, paragraphs: 0, headings: map[string]int{}, drawingRoom: numbered.width - textColumn, reaching: nil}
 	if shape.sourcesBeside() {
 		body.drawingRoom += sourcesGap + look.Aside
 	}
-	lines := slices.Concat(head, shiftedLines(body.body(composed.Blocks, len(head)), shape.articleStart()))
+	lines := slices.Concat(head.lines, shiftedLines(body.body(composed.Blocks, len(head.lines)), shape.articleStart()))
 	notes := document.NotesOf(composed.Blocks)
+	var laidOut linkedLines
 	if shape.sourcesBeside() {
 		sourced := numbered
 		sourced.width = look.Aside
-		moved, beside := sourced.sourcesBeside(lines, len(head), notes, body.reaching, body.headings)
-		lines = besideLines(moved, shape.sourcesStart(), beside)
+		moved, beside := sourced.sourcesBeside(lines, len(head.lines), notes, body.reaching, body.headings)
+		laidOut = besideLinks(head.followedBy(wordLinked(moved[len(head.lines):])), shape.sourcesStart(), wordLinked(beside))
 	} else {
-		lines = stacked(lines, numbered.sources(notes))
+		laidOut = head.followedBy(wordLinked(stacked(lines, numbered.sources(notes))[len(head.lines):]))
 	}
-	bodyEnd := len(lines)
-	if len(panes) > 0 {
-		lines = slices.Concat(lines, make([]line, partRows), shiftedLines(panes, shape.articleStart()))
+	bodyEnd := len(laidOut.lines)
+	if len(panes.lines) > 0 {
+		laidOut = laidOut.followedBy(unlinked(make([]line, partRows))).followedBy(panes.standingIn(shape.articleStart()))
 	}
 	shift := (layout.width - width) / sides
-	laid := laidTab{lines: shiftedLines(lines, shift), links: nil, walk: linkInSight, opening: noLink, opensAtTop: false, groups: nil, split: 0, sections: body.headings, outline: noOutline(), margin: nil}
-	laid.links = articleLinks(laid.lines)
+	laid := linkedTab(laidOut.standingIn(shift))
+	laid.links, laid.walk, laid.opening, laid.sections = inReadingOrder(laid.links), linkInSight, noLink, body.headings
 	if shape == outlinedPost {
 		outlined := layout
 		outlined.width = marginHang + look.Rail
-		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(composed.Blocks, body.headings, len(head), bodyEnd)
+		laid.split, laid.outline = shift+shape.articleStart(), outlined.outline(composed.Blocks, body.headings, len(head.lines), bodyEnd)
 	}
 	return laid
 }
 
-// articleLinks are the links among an article's lines j and k choose, in reading order: its text's and its sources',
-// its image blocks, its code and its folds, which copy a text or open a fold; its head's and its panes' links the
-// terminal's own click follows alone (DESIGN.md, The TUI).
-func articleLinks(lines []line) []laidLink {
-	chosen := []laidLink{}
-	for _, link := range wordLinks(lines) {
-		switch link.action.(type) {
-		case copyingText, togglingFold:
-			chosen = append(chosen, link)
-		case openingPage, openingForm:
-		}
-	}
-	return chosen
+// inReadingOrder are links gathered column by column in reading order: line by line from the top, and on a line from
+// the left.
+func inReadingOrder(links []laidLink) []laidLink {
+	ordered := slices.Clone(links)
+	slices.SortStableFunc(ordered, func(first, second laidLink) int {
+		return cmp.Or(cmp.Compare(first.top, second.top), cmp.Compare(first.across().start, second.across().start))
+	})
+	return ordered
 }
 
 // shiftedLines are lines standing a number of columns further in.
@@ -209,15 +209,16 @@ func shiftedLines(lines []line, by int) []line {
 
 // articleHead is an article's head (DESIGN.md, PostHead): its title bold, a few words a line, its lead under it, and
 // its facts laid out, a post's the day it came out, its series and where it stands in it, and its tags: beside the
-// title in the sources' column where the article has one, under the lead where not.
-func (layout layout) articleHead(head document.Head, facts []line, shape postShape) []line {
+// title in the sources' column where the article has one, under the lead where not; the links among them gathered
+// column by column.
+func (layout layout) articleHead(head document.Head, facts []line, shape postShape) linkedLines {
 	titled, led := layout, layout
 	titled.width, led.width = min(layout.width, titleMeasure), min(layout.width, look.PostLead)
 	intro := stacked(titled.fill(layout.words(head.Title, kindStrong), 0), led.fill(layout.words(head.Lead, kindText), 0))
 	if !shape.sourcesBeside() {
-		return stacked(intro, facts)
+		return wordLinked(stacked(intro, facts))
 	}
-	return besideLines(intro, shape.sourcesStart(), facts)
+	return besideLinks(wordLinked(intro), shape.sourcesStart(), wordLinked(facts))
 }
 
 // postFact is a fact of a post's head: its label, and its value's words.
@@ -291,7 +292,7 @@ func (layout layout) languageWords(languages []document.Language) []word {
 // the arrow in the accent, then the note's words, a link to that version, bold on the tint. An older version's note
 // names the newer that stands over it, and a translation's older than its original names the original.
 func (layout layout) versionNoteWords(note []document.Span) []word {
-	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
+	form := run{text: "", kind: kindStrong, highlighted: true, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}
 	return append([]word{wordOf(look.VersionNoteMark, kindLookMark)}, layout.formWords(note, form)...)
 }
 
@@ -549,8 +550,8 @@ const imageLabel = "image"
 // framedStandIn lays out what a terminal cannot draw, a picture, from a column as a block in a quiet frame across the
 // text's column, as code's (DESIGN.md, The TUI): a label saying what it stands in for set into the top edge; inside,
 // its alt text, then its address faint, broken after its slashes where it is wider than the frame; its caption under
-// the frame, muted. The frame's inside is one link, which copies the address, its address's rows each a link there by
-// the terminal's own click too.
+// the frame, muted. The frame's inside is one link, which copies the address; of its rows, those of the address alone
+// lead to the picture by the terminal's own click as well.
 func (layout layout) framedStandIn(label string, target document.Target, alt, caption string, column int) []line {
 	address := layout.site.Address(target, routes.FormatChosen)
 	copying := copyingWhole(address)
@@ -566,29 +567,31 @@ func (layout layout) framedStandIn(label string, target document.Target, alt, ca
 // addressLines are an address in lines of a width, faint, a link to it that copies it: broken after its slashes where
 // it is wider, as print breaks a path, and a piece wider than a line where the line ends, so none of it is lost.
 func addressLines(address string, width int, copying copyingText) []line {
+	shown := linkRun("", kindFaint, copying)
+	shown.address, shown.copied = address, address
 	width = max(width, spaceWidth)
-	rows, current := []string{}, ""
+	lines, current := []line{}, ""
 	for _, piece := range compose.SplitAfterSlashes(address) {
 		if current != "" && textWidth(current+piece) > width {
-			rows, current = append(rows, current), ""
+			lines, current = append(lines, addressLine(current, shown)), ""
 		}
 		current += piece
 		for textWidth(current) > width {
-			head := ansi.Truncate(current, width, "")
-			// a letter wider than the width stands alone on its line, as a terminal shows it
-			if head == "" {
-				head, _ = ansi.FirstGraphemeCluster(current, ansi.GraphemeWidth)
-			}
-			rows, current = append(rows, head), strings.TrimPrefix(current, head)
+			shown.text = current
+			head, rest := cutWord(word{runs: []run{shown}, spaceBefore: textSpace()}, width)
+			lines, current = append(lines, append(line{gapRun(0)}, head.runs...)), runsText(rest.runs)
 		}
 	}
-	lines := make([]line, 0, len(rows)+1)
-	for _, row := range append(rows, current) {
-		shown := plainRun(row, kindFaint)
-		shown.address, shown.copied, shown.action = address, address, copying
-		lines = append(lines, line{gapRun(0), shown})
+	if current == "" && len(lines) > 0 {
+		return lines
 	}
-	return lines
+	return append(lines, addressLine(current, shown))
+}
+
+// addressLine is a line of an address, its text in the form of the address's runs.
+func addressLine(text string, shown run) line {
+	shown.text = text
+	return line{gapRun(0), shown}
 }
 
 // drawn lays out a diagram's or a chart's box marks from a column (DESIGN.md, The TUI), each row of its marks a line,
@@ -782,7 +785,7 @@ func codeRows(block document.CodeBlock, width int) []line {
 	copied := block.Text()
 	rows := codeRowing{width: max(width, textWidth(codeGoesOnMark)+spaceWidth), rows: []line{}, current: line{}, used: 0, column: 0}
 	for _, written := range block.Runs {
-		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
+		shown := run{text: "", kind: codeKindOf(written.Kind), highlighted: false, address: "", copied: copied, tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}
 		for _, letter := range written.Text {
 			rows.add(letter, shown)
 		}
@@ -953,7 +956,7 @@ type paneSide struct {
 
 // panes lays out a post's foot (DESIGN.md, Panes) from the text's column: a heading saying where its panes lead and
 // the way to all of them, then the two panes, side by side or one under the other; then where the post is discussed.
-func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
+func (layout layout) panes(place document.PostPlace, sideBySide bool) linkedLines {
 	frame := layout.siteFrame
 	foot, all := compose.FootOf(frame.Words, place), frame.Words.AllPosts
 	if series := place.Series; series != nil {
@@ -963,7 +966,7 @@ func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
 	after := paneSide{name: compose.PaneName(frame.Words, sides.After, place.Neighbours.After), neighbour: place.Neighbours.After, none: sides.After.None}
 	before := paneSide{name: compose.PaneName(frame.Words, sides.Before, place.Neighbours.Before), neighbour: place.Neighbours.Before, none: sides.Before.None}
 	title := line{gapRun(textColumn), plainRun(foot.Heading, kindStrong), gapRun(headingGap), plainRun(all, kindMuted)}
-	lines := slices.Concat([]line{title}, blankLines(), shiftedLines(layout.paneGrid(after, before, sideBySide), textColumn))
+	lines := stackedLinks(unlinked([]line{title}), layout.paneGrid(after, before, sideBySide).standingIn(textColumn))
 	if len(place.Discussions) == 0 {
 		return lines
 	}
@@ -972,13 +975,14 @@ func (layout layout) panes(place document.PostPlace, sideBySide bool) []line {
 		discussed = markedWords(discussed, layout.words([]document.Span{link}, kindText), placeMark)
 	}
 	lead := line{gapRun(textColumn), plainRun(frame.Words.Discuss, kindMuted), gapRun(discussGap)}
-	return stacked(lines, layout.continued(lead, discussed, runsWidth(lead)))
+	return stackedLinks(lines, wordLinked(layout.continued(lead, discussed, runsWidth(lead))))
 }
 
 // paneGrid are a post's two panes as tmux splits a window, across the width the layout leaves after the text's column,
 // sharing the line between them as the blog's tiles do, filling the width: side by side, the side before at the left,
-// as the page sets them; else one under the other, the side after first.
-func (layout layout) paneGrid(after, before paneSide, sideBySide bool) []line {
+// as the page sets them; else one under the other, the side after first. A pane that leads to a post is a link to it,
+// as a tile of the blog's list is.
+func (layout layout) paneGrid(after, before paneSide, sideBySide bool) linkedLines {
 	sides, columns := []paneSide{after, before}, oneUnderAnother
 	if sideBySide {
 		sides, columns = []paneSide{before, after}, len(sides)
@@ -986,19 +990,19 @@ func (layout layout) paneGrid(after, before paneSide, sideBySide bool) []line {
 	grid := filledGrid(columns, layout.width-textColumn)
 	inside := layout
 	inside.width = grid.inside()
-	return grid.framed(inside.paneCells(sides)).lines
+	return grid.framed(inside.paneCells(sides))
 }
 
 // paneCells are sides of a post's foot as its grid's cells: each its name set into its top edge, bold where the pane
-// leads somewhere, faint where not, and what it holds.
+// leads somewhere, faint where not, what it holds, and the post it opens, none where it leads to none out.
 func (layout layout) paneCells(sides []paneSide) []gridCell {
 	cells := make([]gridCell, 0, len(sides))
 	for _, side := range sides {
-		nameKind := kindStrong
-		if side.neighbour == nil {
-			nameKind = kindFaint
+		nameKind, opens := kindFaint, document.PageOf(document.PageNone)
+		if side.neighbour != nil {
+			nameKind, opens = kindStrong, side.neighbour.Page
 		}
-		cells = append(cells, gridCell{label: line{plainRun(side.name, nameKind)}, words: tileWords{top: layout.paneWordsOf(side), foot: nil}, leads: side.neighbour != nil, opens: document.PageOf(document.PageNone)})
+		cells = append(cells, gridCell{label: line{plainRun(side.name, nameKind)}, words: tileWords{top: layout.paneWordsOf(side), foot: nil}, leads: side.neighbour != nil, opens: opens})
 	}
 	return cells
 }

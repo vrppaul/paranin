@@ -382,11 +382,7 @@ func (layout layout) tileWordsOf(post document.ListedPost) tileWords {
 func titleLines(lines []line, page document.Page) []line {
 	whole := make([]line, 0, len(lines))
 	for _, shown := range lines {
-		var text strings.Builder
-		for _, piece := range shown[1:] {
-			text.WriteString(piece.text)
-		}
-		whole = append(whole, line{shown[0], linkRun(text.String(), kindStrong, pageAction(page))})
+		whole = append(whole, line{shown[0], linkRun(runsText(shown[1:]), kindStrong, pageAction(page))})
 	}
 	return whole
 }

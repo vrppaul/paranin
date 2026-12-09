@@ -49,9 +49,10 @@ type tab struct {
 // laidTab is a tab laid out for a size: what the keys move through on it, and what stays in sight over it.
 type laidTab struct {
 	lines []line
-	// links are what a key goes to, in reading order, none on a tab the keys scroll; and how the keys go over them
+	// links are what a key goes to, in reading order, none on a tab the keys scroll
 	links []laidLink
-	walk  linkWalk
+	// walk is how j and k go over the links: from link to link, or choosing one in sight, as on a post
+	walk linkWalk
 	// opening is the place among the links of the one the keys stand on as the tab opens, noLink where none is chosen
 	opening int
 	// opensAtTop is whether the tab stays at its top, that link out of sight, till a key stands on a link, as the
@@ -194,11 +195,24 @@ type layout struct {
 	today time.Time
 	// unfolded are the roles whose description and the quotes whose rest the reader opened on the page laid out
 	unfolded foldSet
-	// inPostText is whether the words are a post's text or its sources (DESIGN.md, Article), where a highlight is a term
-	// the post defines, drawn strong as well, and a link stays underlined and copies its address; elsewhere a highlight
-	// is a result worth seeing first
-	inPostText bool
+	// place is where on a page the words laid out stand, which says what their links do and how a highlight reads
+	place wordPlace
 }
+
+// wordPlace is where on a page words stand (DESIGN.md, The TUI).
+type wordPlace int
+
+const (
+	// wordsOnPage are on any page but a post's: a highlight among them is a result worth seeing first, a link to a page
+	// of the site opens it, and any other leads by the terminal's own click alone
+	wordsOnPage wordPlace = iota
+	// wordsAroundPost are a post's head and foot: a link to a page of the site opens it, and any other copies its
+	// address, as the server opens no browser of the reader's
+	wordsAroundPost
+	// wordsInPostText are a post's text and its sources (DESIGN.md, Article): their links do as those around the post,
+	// staying underlined, and a highlight among them is a term the post defines, drawn strong as well
+	wordsInPostText
+)
 
 // tab lays out a tab as its body says: the résumé's brief alone, as about.go lays it out; another opening's head, then
 // its blocks; a section under its title, in the titles' font; another section as it is; the blog's list, a post and a
@@ -516,7 +530,7 @@ func (layout layout) commandBox(fact document.Fact, indent int) []line {
 func commandRows(command string, width int) []line {
 	words := []word{}
 	for written := range strings.FieldsSeq(command) {
-		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, action: nil, linkPart: linkWord, inPart: false}})
+		words = append(words, word{runs: []run{{text: written, kind: kindCode, highlighted: false, address: "", copied: command, tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}}, spaceBefore: wordSpace{kind: kindCode, highlighted: false, action: nil, linkPart: notLink, inPart: false}})
 	}
 	prompt := line{plainRun(look.PromptMark, kindPrompt), gapRun(spaceWidth)}
 	return packed(prompt, line{plainRun(codeGoesOnMark, kindFaint)}, words, width)
@@ -524,7 +538,7 @@ func commandRows(command string, width int) []line {
 
 // boxRun is a piece of a box's edge, muted as the page draws the Command's hairline, so the box shows on any ground.
 func boxRun(edge string) run {
-	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
+	return run{text: edge, kind: kindMuted, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}
 }
 
 // table lays out a table's rows a line each, each cell in a column as wide as the widest cell of its own, the last

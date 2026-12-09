@@ -362,7 +362,7 @@ func (layout layout) wayLines(ways []document.Link) []line {
 // buttonLine is the primary button, a link that opens the form as :hire does (DESIGN.md, The TUI).
 func buttonLine(words string) line {
 	button := buttonRun(words, kindButton)
-	button.action = openingForm{}
+	button.action, button.linkPart = openingForm{}, linkWord
 	return line{gapRun(0), button}
 }
 

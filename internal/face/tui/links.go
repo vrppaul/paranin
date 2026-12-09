@@ -385,21 +385,25 @@ func (screen screen) walksLinks() bool {
 	return len(screen.laid[screen.chosen].links) > 0
 }
 
-// movedBy is the screen a step on or back: on a tab whose links are chosen in sight, as steppedInSight goes; on any
-// other tab with links a link, and where the link the keys stand on shows not, as the first screen's under a short
-// screen's last row, that link brought in sight by a step toward it, and a line scrolled by a step away; on a tab with
-// no links a line.
+// movedBy is the screen a step on or back: on a tab with links as its walk goes, on a tab with none a line.
 func (screen screen) movedBy(step int) screen {
-	scroll := screen.chosenScroll()
 	if !screen.walksLinks() {
-		return screen.scrolledTo(scroll + step)
+		return screen.scrolledTo(screen.chosenScroll() + step)
 	}
 	switch screen.laid[screen.chosen].walk {
 	case linkInSight:
 		return screen.steppedInSight(step)
 	case linkToLink:
+		return screen.steppedToLink(step)
 	}
-	pointed := screen.pointedLink(screen.chosen)
+	return screen
+}
+
+// steppedToLink is the screen a step on or back on a tab whose keys stand on a link always: a link; where the link the
+// keys stand on shows not, as the first screen's under a short screen's last row, that link brought in sight by a step
+// toward it, and a line scrolled by a step away.
+func (screen screen) steppedToLink(step int) screen {
+	pointed, scroll := screen.pointedLink(screen.chosen), screen.chosenScroll()
 	// a link out of sight lies under the page where it starts below its top, else above it
 	linkBelow, stepDown := pointed.top >= scroll, step > 0
 	switch {
@@ -616,6 +620,12 @@ func (screen screen) foldInSight() linkAction {
 func togglesFold(link laidLink) bool {
 	_, toggles := link.action.(togglingFold)
 	return toggles
+}
+
+// opensPage is whether a link opens a page of the site.
+func opensPage(link laidLink) bool {
+	_, opens := link.action.(openingPage)
+	return opens
 }
 
 // copiesText is whether a link copies a text.

@@ -79,6 +79,9 @@ type paint struct {
 	// the accent, or in the terminal's own colour where it shows few colours or none, whose panel is the terminal's own
 	// ground; so does the stop the keys stand on in the form's window
 	pointedUnderline color.Color
+	// a link of a post's text stays underlined in muted, as the page's Link, or in the terminal's own colour where it
+	// shows few colours or none
+	linkUnderline color.Color
 	// a button on the accent, the primary and the form's Next, the keys stand on is its look reversed: the panel's
 	// ground, its words bold in the accent; underlined too with sixteen colours or none, where a button resting is
 	// reversed and the one the keys stand on, not reversed, would otherwise differ by that alone
@@ -103,7 +106,7 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 	panel := plain.Background(colour(look.ColourSunk))
 	// with no colours the menu has no ground to part it from the page, so it is reversed
 	menu := plain.Background(colour(look.ColourQuiet)).Reverse(noColours)
-	accentMark := accentWhereColourful(colour(look.ColourAccent), fewColours)
+	accentMark := markColourOf(colour(look.ColourAccent), fewColours)
 	return paint{
 		kinds: map[kind]lipgloss.Style{
 			kindText:   plain.Foreground(colour(look.ColourText)),
@@ -214,6 +217,7 @@ func paintFor(theme look.Theme, profile colorprofile.Profile) paint {
 		highlightGround:  colour(look.ColourTint),
 		highlightText:    colour(look.ColourOnAccent),
 		pointedUnderline: accentMark,
+		linkUnderline:    markColourOf(colour(look.ColourMuted), fewColours),
 		pointedButton:    panel.Foreground(colour(look.ColourAccent)).Bold(true).Underline(fewColours),
 		matchGround:      colour(look.ColourAccent),
 		matchText:        colour(look.ColourOnAccent),
@@ -249,15 +253,15 @@ func (paint paint) tonesOf(shown kind) []color.Color {
 	return nil
 }
 
-// accentWhereColourful is the accent, or none, the terminal's own colour, where the terminal shows few colours: the
-// colour of its cursor and of an underline. A terminal takes the cursor's colour as red, green and blue, with sixteen
-// colours the standard ones, not the reader's theme's, and with none lipgloss's absent colour would read as black;
-// and a coloured underline is one more thing a terminal of few colours may not draw.
-func accentWhereColourful(accent color.Color, fewColours bool) color.Color {
+// markColourOf is the colour of the terminal's cursor or of an underline: a colour, or none, the terminal's own, where
+// the terminal shows few colours. A terminal takes the cursor's colour as red, green and blue, with sixteen colours the
+// standard ones, not the reader's theme's, and with none lipgloss's absent colour would read as black; and a coloured
+// underline is one more thing a terminal of few colours may not draw.
+func markColourOf(colour color.Color, fewColours bool) color.Color {
 	if fewColours {
 		return nil
 	}
-	return accent
+	return colour
 }
 
 // buttonStyle is the primary button's look: its words bold on the accent, as the page's; where the terminal shows few
@@ -431,25 +435,19 @@ func (paint paint) line(shown []matchedRun, from, width int, faded color.Color, 
 // in a post's text; where the keys stand on the link, on the panel's ground and underlined in the accent where it is
 // one of the link's words, or the primary button's look reversed.
 func (paint paint) linkStyle(style lipgloss.Style, piece run, pointed bool) lipgloss.Style {
-	textLink := piece.linkPart == textLinkWord
-	if textLink {
-		style = style.Underline(true)
+	if piece.linkPart == textLinkWord {
+		style = style.Underline(true).UnderlineColor(paint.linkUnderline)
 	}
 	switch {
 	case !pointed:
 		return style
 	case piece.kind == kindButton:
 		return paint.pointedButton
-	case piece.isLink() && piece.linkPart != linkGround:
+	}
+	if piece.linkPart.isWord() {
 		style = paint.underlined(style)
 	}
-	style = paint.onPanel(style)
-	// with sixteen colours or none, which give the panel no ground of its own, a post's link chosen is reversed, as its
-	// underline tells it at rest
-	if textLink && paint.fewColours {
-		style = style.Reverse(true)
-	}
-	return style
+	return paint.onPanel(style)
 }
 
 // highlightedStyle is a result's look over the look of a run of a kind: underlined where the terminal shows no colours,

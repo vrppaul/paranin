@@ -153,8 +153,10 @@ type run struct {
 type linkPart int
 
 const (
+	// notLink is a run of no link a key goes to
+	notLink linkPart = iota
 	// linkWord is a word of the link, or a space between two, underlined where the keys stand on it
-	linkWord linkPart = iota
+	linkWord
 	// textLinkWord is a word of a link in a post's text, underlined always, as the page's Link
 	textLinkWord
 	// linkGround is room the link takes beside its words, as the inside of an image block's frame: on the panel's
@@ -162,19 +164,30 @@ const (
 	linkGround
 )
 
+// isWord is whether a run of the part is one of its link's words, which the keys standing on the link underline.
+func (part linkPart) isWord() bool {
+	switch part {
+	case linkWord, textLinkWord:
+		return true
+	case notLink, linkGround:
+		return false
+	}
+	return false
+}
+
 // The note a run that cites none names, since a note's number counts from one
 const noCitation = 0
 
 // plainRun is a text of a kind, as one run with no mark of its own.
 func plainRun(text string, shown kind) run {
-	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: linkWord, goesOnLink: false}
+	return run{text: text, kind: shown, highlighted: false, address: "", copied: "", tone: 0, cites: noCitation, action: nil, linkPart: notLink, goesOnLink: false}
 }
 
-// linkRun is a text of a kind as one run of a link that does an action where the keys stand on it, none where the
-// action is none.
+// linkRun is a text of a kind as one run of a link's words that does an action where the keys stand on it, none where
+// the action is none.
 func linkRun(text string, shown kind, action linkAction) run {
 	linked := plainRun(text, shown)
-	linked.action = action
+	linked.action, linked.linkPart = action, linkWord
 	return linked
 }
 
@@ -206,7 +219,7 @@ type wordSpace struct {
 
 // textSpace is the space between two words that lay in no mark and no link.
 func textSpace() wordSpace {
-	return wordSpace{kind: kindText, highlighted: false, action: nil, linkPart: linkWord, inPart: false}
+	return wordSpace{kind: kindText, highlighted: false, action: nil, linkPart: notLink, inPart: false}
 }
 
 // run is the space laid on a line.
@@ -232,7 +245,7 @@ func (layout layout) valueWords(value []document.Span) []word {
 
 // formWords are the words of spans read in the form a run gives them.
 func (layout layout) formWords(spans []document.Span, form run) []word {
-	reader := wordReader{site: layout.site, inPostText: layout.inPostText, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+	reader := wordReader{site: layout.site, place: layout.place, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 	reader.read(spans, form)
 	return reader.done()
 }
@@ -251,13 +264,13 @@ func wordOf(text string, shown kind) word {
 	return word{runs: []run{plainRun(text, shown)}, spaceBefore: textSpace()}
 }
 
-// wordReader gathers words from spans read one by one: a word goes on until a space ends it; in a post's text, as the
-// layout it reads for says, a highlight's words strong as well and a link's copying its address.
+// wordReader gathers words from spans read one by one: a word goes on until a space ends it; its highlights and links
+// read as the place on the page the words stand in says.
 type wordReader struct {
-	site       routes.Site
-	inPostText bool
-	words      []word
-	current    word
+	site    routes.Site
+	place   wordPlace
+	words   []word
+	current word
 }
 
 // read takes spans in the form a run gives them, each kind of span changing a copy of it as the span stands for.
@@ -285,14 +298,8 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 			if linked.copied == "" {
 				linked.copied = linked.address
 			}
-			// a post's link copies its address, as the server opens no browser of the reader's; elsewhere a link to a page
-			// of the site opens it
-			page, isPage := typed.Target.(document.Page)
-			switch {
-			case reader.inPostText:
-				linked.action, linked.linkPart = copyingWhole(linked.address), textLinkWord
-			case isPage:
-				linked.action = pageAction(page)
+			if action, part := reader.linkOf(typed.Target, linked.address); action != nil {
+				linked.action, linked.linkPart = action, part
 			}
 			reader.read(typed.Spans, linked)
 		case document.Emphasis:
@@ -323,11 +330,46 @@ func (reader *wordReader) read(spans []document.Span, form run) {
 	}
 }
 
+// linkOf is what a link to a target at an address does on Enter, as the place its words stand in says, and what part
+// of the link its words are, underlined always in a post's text: a link to a page of the site opens it; in a post a
+// link to a section opens its page, and any other link, which leads off the site, to a file, a feed or a mailbox,
+// copies its address; elsewhere such a link does nothing a key reaches, none.
+func (reader *wordReader) linkOf(target document.Target, address string) (linkAction, linkPart) {
+	part := linkWord
+	if reader.place == wordsInPostText {
+		part = textLinkWord
+	}
+	if page, isPage := target.(document.Page); reader.place == wordsOnPage {
+		if !isPage {
+			return nil, notLink
+		}
+		return pageAction(page), part
+	}
+	if opens := pageAction(sitePageOf(target)); opens != nil {
+		return opens, part
+	}
+	return copyingWhole(address), part
+}
+
+// sitePageOf is the page of the site a link to a target opens in a post, as :e opens it: the page, or the page a
+// section stands in; none for an address off the site, a file, a feed or a mailbox, which no tab shows.
+func sitePageOf(target document.Target) document.Page {
+	switch typed := target.(type) {
+	case document.Page:
+		return typed
+	case document.Anchor:
+		return typed.Page
+	case document.Address, document.File, document.Feed, document.Mail:
+		return document.PageOf(document.PageNone)
+	}
+	return document.PageOf(document.PageNone)
+}
+
 // highlighted is the form a highlight's words take: highlighted, and strong as well in a post's text, where a highlight
 // is a term the post defines (DESIGN.md, Article).
 func (reader *wordReader) highlighted(form run) run {
 	form.highlighted = true
-	if reader.inPostText {
+	if reader.place == wordsInPostText {
 		form.kind = kindStrong
 	}
 	return form
@@ -380,7 +422,7 @@ func (reader *wordReader) keep(text string, form run) {
 func (reader *wordReader) parts(parts document.Parts, form run) {
 	groups := make([][]word, 0, len(parts.List))
 	for _, part := range parts.List {
-		inside := wordReader{site: reader.site, inPostText: reader.inPostText, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
+		inside := wordReader{site: reader.site, place: reader.place, words: []word{}, current: word{runs: nil, spaceBefore: textSpace()}}
 		inside.read(part, form)
 		groups = append(groups, inside.done())
 	}
@@ -579,6 +621,15 @@ func wordRuns(words []word) line {
 // wordsWidth is how many columns words take on one line, a space between each two.
 func wordsWidth(words []word) int {
 	return runsWidth(wordRuns(words))
+}
+
+// runsText is the text of runs, one after another.
+func runsText(runs []run) string {
+	var builder strings.Builder
+	for _, piece := range runs {
+		builder.WriteString(piece.text)
+	}
+	return builder.String()
 }
 
 // runsWidth is how many columns runs take.

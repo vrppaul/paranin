@@ -125,7 +125,7 @@ func openingScreen(width, height int) screen {
 		frame:    frame{width: 0, height: 0, left: 0, inner: 0, above: 0, rows: 0, under: 0, crosses: false},
 		tabs:     nil,
 		laid:     nil,
-		paint:    paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedUnderline: nil, pointedButton: lipgloss.NewStyle(), matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
+		paint:    paint{kinds: nil, parts: nil, gradient: nil, fadedLess: nil, fadedMost: nil, highlightGround: nil, highlightText: nil, pointedUnderline: nil, linkUnderline: nil, pointedButton: lipgloss.NewStyle(), matchGround: nil, matchText: nil, matchUnderline: nil, cursorColour: nil, fewColours: false, noColours: false},
 		drawn: drawnScreen{
 			tabs: nil, crossRow: "", blankRow: "", track: "", thumb: "",
 			footer: paintedFooter{place: footerPlace{margin: 0, keysShown: false, room: 0}, gutter: "", keys: footerBar{painted: paintedBar{text: "", width: 0}, spots: nil}},
@@ -142,7 +142,7 @@ func openingScreen(width, height int) screen {
 func (screen screen) layoutOf(page document.Page, given screenInputs) layout {
 	return layout{
 		site: given.site, siteFrame: given.frames[page.Translation], width: screen.frame.inner, pageRows: screen.frame.rows, today: given.today,
-		unfolded: given.unfolded[page], inPostText: false,
+		unfolded: given.unfolded[page], place: wordsOnPage,
 	}
 }
 

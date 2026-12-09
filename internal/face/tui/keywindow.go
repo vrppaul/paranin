@@ -21,6 +21,9 @@ const keysPlace = "help"
 // The mark between the first tab's number and the last's
 const keyRangeMark = "-"
 
+// What the window of keys says Enter does on a link to a page
+const followingNote = "follow the link"
+
 // What the command line says where the window of keys has no room on the screen, as Neovim says it of a window
 const notEnoughRoom = "E36: Not enough room"
 
@@ -66,14 +69,25 @@ func (screen screen) movingNotes(place int) []hint {
 	}
 	switch laid.walk {
 	case linkToLink:
-		return []hint{{key: movingKeys, does: "link after / before"}, {key: enterMark, does: "follow the link"}}
+		return []hint{{key: movingKeys, does: "link after / before"}, {key: enterMark, does: followingNote}}
 	case linkInSight:
+		return inSightNotes(laid.links, movingKeys)
 	}
+	return nil
+}
+
+// inSightNotes are the rows of the window of keys on a tab whose links are chosen in sight, a post's: j and k, the keys
+// that move given, choose a link in sight or scroll; Enter follows a link, copies a link's address or code, and opens
+// or shuts a fold, each where the links hold one.
+func inSightNotes(links []laidLink, movingKeys string) []hint {
 	notes := []hint{{key: movingKeys, does: "link, else a line"}}
-	if slices.ContainsFunc(laid.links, copiesText) {
+	if slices.ContainsFunc(links, opensPage) {
+		notes = append(notes, hint{key: enterMark, does: followingNote})
+	}
+	if slices.ContainsFunc(links, copiesText) {
 		notes = append(notes, hint{key: enterMark, does: "copy link or code"})
 	}
-	if slices.ContainsFunc(laid.links, togglesFold) {
+	if slices.ContainsFunc(links, togglesFold) {
 		notes = append(notes, hint{key: enterMark, does: "open / shut a fold"})
 	}
 	return notes

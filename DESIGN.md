@@ -1109,24 +1109,25 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   inside, its alt text in `text` wrapped to the frame, then its whole address in `faint`, a link to the picture by
   OSC 8, broken after its slashes where it is wider than the frame, a row of room and the bottom edge; its caption
   `muted` under the frame, as the page sets it.
-- A post's links are chosen as lynx chooses them (owner, 2026-12-09): a link of its text or of its sources, an image
-  block, which is its address, and a quote's fold. j chooses the next link where it is in sight below the one chosen,
-  or below the page's top where none is; where none is in sight below, j scrolls a line, so text with no link reads as
-  before; k the same upward. The post opens with none chosen. The link chosen is marked as the list marks its own, on
-  `sunk` with its words underlined in `accent`, an image block on `sunk` across its inside, its address underlined;
-  a move that takes it out of sight chooses the link in sight nearest where the page went, and none where none is in
-  sight. Enter on the link chosen, or a plain click on a link or anywhere inside an image block, copies its address to
-  the reader's clipboard over OSC 52, as y copies a value, and the command line says `copied: ` and the address, as
-  y's does; on a fold it opens or shuts it. The server cannot open the reader's browser; Ctrl or Cmd, with Shift where
-  the TUI takes the mouse, and a click stays the terminal's own OSC 8. The head's links and the panes' are followed by
-  that click alone.
+- A post's links are chosen as lynx chooses them (owner, 2026-12-09): every link of the post in reading order, its
+  head's, its text's, its sources', its image blocks, which are their address, its quotes' folds, its panes and the
+  places it is discussed, so the way on is reached without a mouse; where the sources stand beside the text each column
+  keeps its own links whole. j chooses the next link where it is in sight below the one chosen, or below the page's top
+  where none is; where none is in sight below, j scrolls a line, so text with no link reads as before; k the same
+  upward. The post opens with none chosen. The link chosen is marked as the list marks its own, on `sunk` with its
+  words underlined in `accent`, an image block on `sunk` across its inside, its address underlined, a pane as the
+  list's tile; a move that takes it out of sight chooses the link in sight nearest where the page went, and none where
+  none is in sight. Enter on the link chosen, or a plain click on a link or anywhere inside an image block, does what
+  the link leads to: a link to a page of the site, or to a section of one, opens that page as `:e` does; any other,
+  which the server cannot open in the reader's browser, copies its address to the reader's clipboard over OSC 52, as y
+  copies a value, and the command line says `copied: ` and the address, as y's does; a fold opens or shuts. Ctrl or
+  Cmd, with Shift where the TUI takes the mouse, and a click stays the terminal's own OSC 8.
 - A post's block of code is a stop as a link is (owner, 2026-12-09): j and k choose it, marked as an image block is,
   on `sunk` across its inside; Enter on it, or a plain click inside its frame, copies its code as written, not as the
   frame wraps it, over OSC 52 as y does, and the command line says `copied: ` and the code where it is one line, and
   how many lines in the site's words, `copied: 12 lines`, where it is more.
-- A link in a post's text and its sources stays underlined, in its own colour, as the page's Link (owner,
-  2026-12-09). With sixteen colours or none, which give `sunk` no colour of its own, the one chosen is reversed as well
-  (not approved).
+- A link in a post's text and its sources stays underlined in `muted`, as the page's Link (owner, 2026-12-09). With
+  sixteen colours or none the one chosen is marked as the list marks its own there.
 - A widget is its frame, its name and `● live` in the edge, and inside its alt text and the address of the live one.
 - A diagram is drawn in box marks on the cells the page's drawing stands on, in `muted` (owner, 2026-12-03): each
   participant a box of a top, a row for each line of the longest name, and a bottom, `┌─┐`, `│name│`, `└─┬─┘`, its
@@ -1179,7 +1180,7 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
 - The TUI takes the mouse, as Neovim and tmux do with theirs on (owner, 2026-11-25). A click on a window of the footer
   chooses it, as its digit does; on the session not shown, `[blog]` or `[paran.in]`, shows it as the reader left it,
   as tmux switches a client; on `? keys` opens the window of keys. A click on a link of the blog's list stands the keys
-  on it and follows it, as Enter does; one on a post's link chooses it and copies its address. The wheel scrolls three lines a step, as Neovim's `mousescroll`. The mouse
+  on it and follows it, as Enter does; one on a post's link chooses it and does what Enter on it does. The wheel scrolls three lines a step, as Neovim's `mousescroll`. The mouse
   works in normal mode alone: typing after `:` or `/` a click does nothing, and with the window of keys open a click
   closes it. A reader selects text with Shift held, and follows a link with Shift added to the terminal's own click
   for it, Option in iTerm2, as in any terminal program that takes the mouse.

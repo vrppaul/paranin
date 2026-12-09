@@ -168,6 +168,78 @@ func TestTheCommandLineSaysTheAddressCopied(test *testing.T) {
 	}
 }
 
+// A link a line breaks beside a source with a link of its own stays one link, and so does the source's: on a screen
+// with the sources beside the text, j chooses the text's link, the next j the source's, and a third stays there.
+func TestALinkBesideASourceStaysOneLink(test *testing.T) {
+	const sourceAddress = "https://source.example.test/reading"
+	// words enough that each link runs on over several lines of its column
+	longWords := strings.TrimSpace(strings.Repeat("the words of a link that runs on ", 6))
+	source := document.Note{Number: 1, Spans: []document.Span{
+		document.Text{Text: "See "},
+		document.Link{Target: document.Address{URL: sourceAddress}, Spans: textOf(longWords)},
+	}}
+	paragraph := document.Paragraph{Spans: []document.Span{
+		document.Text{Text: "Read"},
+		source,
+		document.Text{Text: " "},
+		document.Link{Target: document.Address{URL: firstLinkAddress}, Spans: textOf(longWords)},
+	}}
+	post := handPost(test, sourcedWidth, tallHeight, paragraph)
+	cases := []struct {
+		name   string
+		keys   []string
+		copied tea.Msg
+	}{
+		{name: "j, the text's link", keys: []string{"j"}, copied: copyOf(firstLinkAddress)},
+		{name: "j twice, the source's", keys: []string{"j", "j"}, copied: copyOf(sourceAddress)},
+		{name: "j three times, still the source's", keys: []string{"j", "j", "j"}, copied: copyOf(sourceAddress)},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			if got := copiedBy(pressed(test, post, testCase.keys...), keyPress(test, "enter")); got != testCase.copied {
+				test.Errorf("after %q Enter gave %v, want %v", testCase.keys, got, testCase.copied)
+			}
+		})
+	}
+}
+
+// A post's link to a page of the site opens that page, as :e does, where a link off the site copies its address.
+func TestAPostsLinkToThePagesOfTheSiteOpensThem(test *testing.T) {
+	resume := document.Page{Kind: document.PageResume, Slug: "", Tab: "", Filter: "", Revision: "", Translation: ""}
+	post := handPost(test, commonWidth, tallHeight, document.Paragraph{Spans: []document.Span{
+		document.Text{Text: "Back to "}, document.Link{Target: resume, Spans: textOf("the résumé")},
+	}})
+	// the footer's window of the hand-made résumé, named as handPost names it
+	const resumeShown = "1:home*"
+	if footer := footerOf(screenOf(test, pressed(test, post, "j", "enter"))); !strings.Contains(footer, resumeShown) {
+		test.Errorf("after j and Enter on a link to the résumé the footer = %q, want %q", footer, resumeShown)
+	}
+}
+
+// j and k reach a post's every link, its head's and its foot's too, so the way on is found without a mouse: j from the
+// top the head's first, the translation's, which Enter opens; from the foot k the pane of the post before, which
+// Enter opens.
+func TestAPostsKeysReachItsHeadAndItsFoot(test *testing.T) {
+	drawing := sessionDrawing(contentWith(test, secondPost()), false)
+	cases := []struct {
+		name    string
+		opening string
+		keys    []string
+		footer  string
+	}{
+		{name: "the head's translation", opening: "blog/1", keys: []string{"j", "enter"}, footer: russianListBesidePost},
+		{name: "the foot's pane", opening: "blog/3", keys: []string{"G", "k", "enter"}, footer: postRead},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			model := pressed(test, New(HoldingsOf(drawing), sessionOf(testCase.opening, roomyWidth, roomyHeight)), testCase.keys...)
+			if footer := footerOf(screenOf(test, model)); !strings.Contains(footer, testCase.footer) {
+				test.Errorf("on %s after %q the footer = %q, want %q", testCase.opening, testCase.keys, footer, testCase.footer)
+			}
+		})
+	}
+}
+
 // The code of a hand-made post's two blocks: one of a line, and one of several, a tab and a line wider than any frame
 // among them, as written
 const (

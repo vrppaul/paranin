@@ -24,5 +24,6 @@ The rules for Go are in `.claude/rules/go.md`.
 - What the reader types reaches the screen only as letters a terminal shows as they are: a control character typed is passed over, never echoed.
 - The layout says what a piece of text is, a kind; the paint says how each kind looks. No colour, weight or style is written in the layout.
 - With sixteen colours or none, what colour alone would tell is told by reversing or underlining as well.
+- With sixteen colours or none, a word that says less than the one beside it, as a column's name beside its value, is told by faint, since reversing already means chosen and underlining a link.
 - The facts and the site's words come from the document.
 - The TUI's own words are its frame's, as Neovim's and tmux's are: the ruler, the footer's marks round the session and the tabs, the keys it names, the kinds its menu names, `help`.

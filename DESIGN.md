@@ -1187,10 +1187,11 @@ second face, a hover, it leaves out; what the page and the TUI both draw, they d
   `strong`, a `quiet` rule of `─` across the table under it, then the rows a blank row apart, each its first cell in
   `strong`, as it names the row, the others in `text`. Where they do not fit, it folds, the naming row gone: each row
   its first cell in `strong` on a line of its own, then each other cell, a cell left empty passed over, on a line of
-  its column's name in `muted`, padded to the widest name of the table and `cell_2`, then the value in `text`, wrapping
-  under itself; the rows a blank row apart. Where that leaves a value less room than `table_phrase_least`, each value
-  stands under its name, as the page folds it. A table that names no columns always folds, its values one under
-  another. With sixteen colours or none, where `muted` is the text's own colour, a column's name is dimmed too.
+  its column's name in `muted`, padded to the widest of those names and `cell_2`, then the value in `text`, wrapping
+  under itself; the rows a blank row apart. The first column's name is never shown in a fold, as its cell names the
+  row. Where the names leave a value less room than `table_phrase_least`, each value stands under its name, as the
+  page folds it (not approved). A table that names no columns always folds, its values one under another. With
+  sixteen colours or none, where `muted` is the text's own colour, a column's name is dimmed too (not approved).
 - A comparison is its variants' diagrams, each under its title in bold, then a `quiet` rule of `─` and the table the
   Article draws (owner, 2026-12-03), its caption under the table. The diagrams stand side by side, a gap of four cells
   between them, each wrapped to its share of the room a diagram may take, where that holds them; else one under the

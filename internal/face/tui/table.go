@@ -18,9 +18,8 @@ const (
 // table lays out a table from a column by the rule every face shares (compose.TableColumns): as a table where its
 // columns fit the room to the layout's edge, else folded, row by row.
 func (layout layout) table(table document.Table, column int) []line {
-	columns := compose.MeasureColumns(table)
-	if room := layout.width - column; columns.Fits(room, tableColumnGap) {
-		return layout.columnedTable(table, columns.Widths(room, tableColumnGap), column)
+	if widths, fits := compose.MeasureColumns(table).Widths(layout.width-column, tableColumnGap); fits {
+		return layout.columnedTable(table, widths, column)
 	}
 	return layout.foldedTable(table, column)
 }

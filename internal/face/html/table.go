@@ -20,9 +20,7 @@ type tableLayout struct {
 // tableLayoutOf reads a table's layout off its text.
 func tableLayoutOf(table document.Table) tableLayout {
 	columns := compose.MeasureColumns(table)
-	return tableLayout{
-		NamesColumns: len(table.Header.Cells) > 0,
-		FitsPhone:    columns.Fits(look.PhoneBlockRoomInSmallCells, look.Cell2),
-		Columns:      columns,
-	}
+	// the browser shares the phone's room among the columns itself, so the page keeps whether they fit alone
+	_, fitsPhone := columns.Widths(look.PhoneBlockRoomInSmallCells, look.Cell2)
+	return tableLayout{NamesColumns: len(table.Header.Cells) > 0, FitsPhone: fitsPhone, Columns: columns}
 }

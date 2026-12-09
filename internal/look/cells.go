@@ -23,7 +23,7 @@ const (
 	Card = 38
 	// TabStop is how far apart a tab's stops stand in code, as an editor sets them, not a browser's or a terminal's eight
 	TabStop = 4
-	// TablePhraseLeast is the least width a column of phrases is given in a table on a phone, so its words wrap in a line of a few words, not one a row; a column of short values has none
+	// TablePhraseLeast is the least width a column of phrases is given in a table on a phone and in a terminal, so its words wrap in a line of a few words, not one a row, and the least room a folded table's value has beside its column's name in a terminal; a column of short values has none
 	TablePhraseLeast = 16
 	// DiagramBoxPadding is the air either side of a participant's name inside its box in a diagram, and of a part's in a chart
 	DiagramBoxPadding = 1

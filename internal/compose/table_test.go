@@ -116,8 +116,8 @@ func TestATableFitsARoomByTheWidthItsTextNeeds(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			columns := MeasureColumns(testCase.table)
-			if fits := columns.Fits(testCase.room, testCase.gap); fits != testCase.fits {
-				test.Errorf("MeasureColumns(%q).Fits(%d, %d) = %t, want %t", testCase.name, testCase.room, testCase.gap, fits, testCase.fits)
+			if _, fits := columns.Widths(testCase.room, testCase.gap); fits != testCase.fits {
+				test.Errorf("MeasureColumns(%q).Widths(%d, %d) fits = %t, want %t", testCase.name, testCase.room, testCase.gap, fits, testCase.fits)
 			}
 			phraseColumns := []bool{}
 			for columnIndex := range testCase.phraseColumns {
@@ -132,13 +132,21 @@ func TestATableFitsARoomByTheWidthItsTextNeeds(test *testing.T) {
 
 // A room a table fits is shared among its columns: a column takes its longest cell where the room holds every longest
 // cell; else each takes at least its least and at most its longest cell, and the columns with the gaps between them
-// fill the room.
+// fill the room. A room the columns do not fit gives them no widths.
 func TestATablesColumnsShareTheRoomTheyFit(test *testing.T) {
 	cases := []struct {
 		name   string
 		table  document.Table
 		widths []int
 	}{
+		{
+			name: "columns of short values wider together than the room have no widths",
+			table: document.Table{
+				Header: tableRow("Way", "Fee", "Time", "Refund", "Limit"),
+				Rows:   []document.Row{tableRow("bank transfer", "zero point five", "two working days", "thirty days", "ten thousand")},
+			},
+			widths: nil,
+		},
 		{
 			name:   "columns whose longest cells fit take those",
 			table:  document.Table{Header: tableRow("Way", "Fee"), Rows: []document.Row{tableRow("Transfer", "0.5%")}},
@@ -160,7 +168,7 @@ func TestATablesColumnsShareTheRoomTheyFit(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			if widths := MeasureColumns(testCase.table).Widths(terminalRoom, terminalGap); !slices.Equal(widths, testCase.widths) {
+			if widths, _ := MeasureColumns(testCase.table).Widths(terminalRoom, terminalGap); !slices.Equal(widths, testCase.widths) {
 				test.Errorf("MeasureColumns(%q).Widths(%d, %d) = %v, want %v", testCase.name, terminalRoom, terminalGap, widths, testCase.widths)
 			}
 		})

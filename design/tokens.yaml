@@ -651,7 +651,7 @@ lengths:
     about: the least width of a pick's window, a part's number, a title of a few words and its state on one line
     cells: 48
   - name: table_phrase_least
-    about: the least width a column of phrases is given in a table on a phone, so its words wrap in a line of a few words, not one a row; a column of short values has none
+    about: the least width a column of phrases is given in a table on a phone and in a terminal, so its words wrap in a line of a few words, not one a row, and the least room a folded table's value has beside its column's name in a terminal; a column of short values has none
     # below it a phrase falls apart one word a row, as a browser's auto layout gives a column what the others leave; two
     # columns of phrases and the gap between them, 2 x 16 + 2, fit phone_block_room, three do not
     cells: 16

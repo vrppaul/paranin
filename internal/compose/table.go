@@ -37,31 +37,22 @@ func MeasureColumns(table document.Table) TableColumns {
 	return TableColumns{columns: measures}
 }
 
-// Fits is whether the columns stand as a table in a room of cells, a gap of cells between each two: each column's
-// least and the gaps sum to no more than the room. A table that names no columns fits none: it has no names for its
-// values to stand under, and folds.
-func (measured TableColumns) Fits(room, gap int) bool {
-	if len(measured.columns) == 0 {
-		return false
-	}
-	needed := (len(measured.columns) - 1) * gap
-	for _, column := range measured.columns {
-		needed += column.least()
-	}
-	return needed <= room
-}
-
 // HoldsPhrases is whether a column holds phrases, which a least width holds to lines of a few words; a column of
 // short values, and any column of a table that names none, holds none.
 func (measured TableColumns) HoldsPhrases(columnIndex int) bool {
 	return columnIndex < len(measured.columns) && measured.columns[columnIndex].longestCell > look.TablePhraseLeast
 }
 
-// Widths share a room the columns fit among them, a gap of cells between each two, as a browser's automatic table
-// layout shares it: each column its least, then the cells left over in proportion to how much wider its longest cell
-// is than that least, so none is wider than its longest cell; the cells a rounding leaves go one each to the first
-// columns that can take one.
-func (measured TableColumns) Widths(room, gap int) []int {
+// Widths are the columns' widths in a room of cells, a gap of cells between each two, and whether they stand as a
+// table there: they do where each column's least and the gaps sum to no more than the room, and a table that names
+// no columns stands in none, as it has no names for its values to stand under and folds. Where they stand, the room
+// is shared as a browser's automatic table layout shares it: each column its least, then the cells left over in
+// proportion to how much wider its longest cell is than that least, so none is wider than its longest cell; the cells
+// a rounding leaves go one each to the first columns that can take one. Where they do not, there are no widths.
+func (measured TableColumns) Widths(room, gap int) ([]int, bool) {
+	if len(measured.columns) == 0 {
+		return nil, false
+	}
 	widths := make([]int, len(measured.columns))
 	spare, growth := room-(len(measured.columns)-1)*gap, 0
 	for columnIndex, column := range measured.columns {
@@ -69,6 +60,17 @@ func (measured TableColumns) Widths(room, gap int) []int {
 		spare -= widths[columnIndex]
 		growth += column.longestCell - widths[columnIndex]
 	}
+	if spare < 0 {
+		return nil, false
+	}
+	return measured.widened(widths, spare, growth), true
+}
+
+// widened are the columns' least widths with the cells spare beyond them shared out, where growth is how many cells
+// wider than their leasts their longest cells are together: each column its longest cell where the spare cells reach
+// it, else a share in proportion to its own growth.
+func (measured TableColumns) widened(leasts []int, spare, growth int) []int {
+	widths := slices.Clone(leasts)
 	if spare >= growth {
 		for columnIndex, column := range measured.columns {
 			widths[columnIndex] = column.longestCell
@@ -77,7 +79,7 @@ func (measured TableColumns) Widths(room, gap int) []int {
 	}
 	leftByRounding := spare
 	for columnIndex, column := range measured.columns {
-		share := (column.longestCell - widths[columnIndex]) * spare / growth
+		share := (column.longestCell - leasts[columnIndex]) * spare / growth
 		widths[columnIndex] += share
 		leftByRounding -= share
 	}

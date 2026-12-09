@@ -1,7 +1,6 @@
 package compose
 
 import (
-	"slices"
 	"strconv"
 
 	"github.com/vrppaul/paranin/internal/content"
@@ -35,15 +34,19 @@ func (read blog) projectSeries(project string) []document.ProjectSeries {
 func (read blog) partOnProjectPage(post content.Post, number int, group document.Anchor) document.ListedPost {
 	tile := postTile(post)
 	tile.Part, tile.SeriesGroup = textSpans(read.words.Part.Fill(strconv.Itoa(number))), group
-	tile.Tags, tile.Releases = nil, releaseEnds(post.Releases)
+	tile.Tags, tile.Releases = nil, releaseRangeOf(post.Releases)
 	return document.ListedPost{Readiness: postOut(post), PostTile: tile}
 }
 
-// releaseEnds are the first and the last of the releases a post covers, or the one it covers, which a face joins as a
-// range; none where it covers none.
-func releaseEnds(releases []string) []string {
-	if len(releases) <= 1 {
-		return slices.Clone(releases)
+// releaseRangeOf is the range of the releases a post covers, in the order they came out: from the first to the last,
+// the first alone where it covers one, since the content names each release once; none where it covers none.
+func releaseRangeOf(releases []string) document.ReleaseRange {
+	if len(releases) == 0 {
+		return document.NoReleases()
 	}
-	return []string{releases[0], releases[len(releases)-1]}
+	first, last := releases[0], releases[len(releases)-1]
+	if last == first {
+		last = ""
+	}
+	return document.ReleaseRange{First: first, Last: last}
 }

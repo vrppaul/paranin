@@ -202,7 +202,8 @@
 /* where a project's reader goes next (DESIGN.md, ProjectEnd): under a quiet rule across the grid, in the text's column
  * each series about the project, its title, the way to its group beside it, then its parts as the blog's tiles, and the
  * heading over the other projects, the way to them all beside it, then their panes; in the side's the mail level with
- * the first heading, a nudge down as the approved canvas sets it, and the button level with the first tiles' top */
+ * the first heading, a nudge down as the approved canvas sets it, and the button level with the top line of the first
+ * tiles or panes */
 .project-end {
   display: grid;
   grid-column: 1 / -1;
@@ -232,6 +233,12 @@
   grid-row: 2;
   grid-column: 2;
   justify-self: start;
+}
+
+/* a series' tiles, first where the project has one, keep half a row clear over their frame for the days set into it
+ * (.tiles): the button stands down as far, level with the frame */
+.project-end:has(> .tiles) > .button-primary {
+  margin-top: var(--row-half);
 }
 
 /* on a phone one column: the name, the tagline and the description, then the side's two groups; a section's title,
@@ -269,5 +276,9 @@
 
   .project-end > .mail {
     margin-top: var(--row);
+  }
+
+  .project-end:has(> .tiles) > .button-primary {
+    margin-top: 0;
   }
 }

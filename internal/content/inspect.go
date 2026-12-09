@@ -59,7 +59,7 @@ const (
 	tagProblem                 = "%q is no tag: " + slugForm
 	sharedTagProblem           = "%q is a tag of the post already"
 	sharedReleaseProblem       = "%q is a release the post covers already"
-	projectlessReleasesProblem = "show nowhere, since no series about a project holds the post: its series names the project, project: <slug>"
+	projectlessReleasesProblem = "show nowhere: releases show on a project's page, for a post in a series that names the project, project: <slug>"
 	strayPostProblem           = "is no post's folder: the posts' folder holds a folder for each post"
 	noWordsProblem             = "is in a language the site has no words for: its catalogue, " + wordsFolder + "/<language>" + yamlEnding + ", comes first"
 	noTextProblem              = "is a revision of a text the post has not in its language"

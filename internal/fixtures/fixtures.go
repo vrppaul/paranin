@@ -198,7 +198,7 @@ func RolesAlone(roles ...document.Entry) document.Experience {
 func LatestPost(slug string, daysBefore int) document.LatestPost {
 	tile := document.PostTile{
 		Title: []document.Span{document.Text{Text: slug}}, Lead: nil, Part: nil, Series: nil,
-		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil, Releases: nil,
+		SeriesGroup: document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}, Tags: nil, Releases: document.NoReleases(),
 	}
 	return document.LatestPost{Out: document.PostOut{Page: document.PostPage(slug), Published: fixturesite.Day().AddDate(0, 0, -daysBefore)}, PostTile: tile}
 }

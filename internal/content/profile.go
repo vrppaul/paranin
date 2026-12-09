@@ -171,6 +171,11 @@ type Project struct {
 	Details     []Section    `yaml:"details"`
 }
 
+// HasPage is whether the project has a page of its own, which a featured project alone has.
+func (project Project) HasPage() bool {
+	return project.Level == ProjectFeatured
+}
+
 // ProjectLevel is how far the projects' tab puts a project forward (DESIGN.md, ProjectList).
 type ProjectLevel string
 

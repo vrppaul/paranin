@@ -132,7 +132,7 @@ templ (writer PageWriter) tileParts(post document.ListedPost, when templ.Compone
 			@writer.spans(post.Lead)
 		</span>
 	}
-	if len(post.Series) > 0 || len(post.Releases) > 0 || len(post.Tags) > 0 {
+	if len(post.Series) > 0 || len(post.Releases.Ends()) > 0 || len(post.Tags) > 0 {
 		<div class="tile-foot">
 			if len(post.Series) > 0 {
 				<span class="tile-series">
@@ -142,8 +142,8 @@ templ (writer PageWriter) tileParts(post document.ListedPost, when templ.Compone
 					</a>
 				</span>
 			}
-			if len(post.Releases) > 0 {
-				<span class="tile-releases">{ strings.Join(post.Releases, rangeDash) }</span>
+			if ends := post.Releases.Ends(); len(ends) > 0 {
+				<span class="tile-releases">{ strings.Join(ends, rangeDash) }</span>
 			}
 			if len(post.Tags) > 0 {
 				@tags(post.Tags)

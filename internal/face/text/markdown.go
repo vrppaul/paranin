@@ -341,7 +341,7 @@ func (writer markdownWriter) listedPost(chunks []string, post document.ListedPos
 		when = writer.spans(typed.Coming)
 	}
 	chunks = appendChunk(chunks, heading(depth, writer.spans(title)))
-	releases := writer.text(strings.Join(post.Releases, rangeDash))
+	releases := writer.text(strings.Join(post.Releases.Ends(), rangeDash))
 	chunks = appendLine(chunks, joined(dot, when, writer.spans(post.Part), writer.spans(post.Series), releases))
 	tags := make([]string, 0, len(post.Tags))
 	for _, tag := range post.Tags {

@@ -371,8 +371,8 @@ func (layout layout) tileWordsOf(post document.ListedPost) tileWords {
 		series := []word{wordOf(document.PlainText(post.Part), kindStrong), wordOf(placeMark, kindFaint)}
 		foot = append(foot, layout.fill(append(series, layout.words(post.Series, kindText)...), 0)...)
 	}
-	if len(post.Releases) > 0 {
-		foot = append(foot, layout.fill(textWords(strings.Join(post.Releases, space+rangeMark+space), kindMuted), 0)...)
+	if ends := post.Releases.Ends(); len(ends) > 0 {
+		foot = append(foot, layout.fill(textWords(strings.Join(ends, space+rangeMark+space), kindMuted), 0)...)
 	}
 	return tileWords{top: top, foot: append(foot, layout.fill(tagWords(post.Tags, kindFaint), 0)...)}
 }

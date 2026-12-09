@@ -120,7 +120,7 @@ func inspectSeries(series seriesFiles, posts []writtenFolder, projects []Project
 		faults = slices.Concat(faults, inspection.faults, inspectCharacters(written.file, written.document))
 		names[written.series.Name] = true
 		for _, slug := range written.series.Posts {
-			aboutProject[slug] = aboutProject[slug] || written.series.Project != ""
+			aboutProject[slug] = written.series.Project != ""
 		}
 	}
 	for _, written := range posts {
@@ -196,7 +196,7 @@ func inspectProject(inspection *inspection, series *Series, projects []Project) 
 	switch {
 	case named < 0:
 		inspection.add(at(inspection, &series.Project), FaultNamesNothing, unknownProjectProblem, series.Project)
-	case projects[named].Level != ProjectFeatured:
+	case !projects[named].HasPage():
 		inspection.add(at(inspection, &series.Project), FaultNoPage, pagelessProjectProblem, series.Project)
 	}
 }

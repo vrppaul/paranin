@@ -36,9 +36,35 @@ type PostTile struct {
 	// SeriesGroup is its series' group on the list by series (DESIGN.md, Tile); the zero anchor outside a series
 	SeriesGroup Anchor
 	Tags        []string
-	// Releases are the first and the last of the releases of its project the post covers, or the one it covers, which a
-	// face joins as a range, where the tile stands on the project's page; none elsewhere
-	Releases []string
+	// Releases are the releases of its project the post covers, where the tile stands on the project's page; none
+	// elsewhere
+	Releases ReleaseRange
+}
+
+// ReleaseRange is the releases of a project a post covers, from the first to the last; the last is empty where it
+// covers one release, and the zero range, NoReleases, is none.
+type ReleaseRange struct {
+	First string
+	Last  string
+}
+
+// NoReleases is the range of a post that covers no release.
+//
+//wrapper:names the zero range as none, which a tile off a project's page holds
+func NoReleases() ReleaseRange {
+	return ReleaseRange{First: "", Last: ""}
+}
+
+// Ends are the range's releases a face writes, the first alone or the first and the last, which it joins as a range;
+// none where the range is none.
+func (covered ReleaseRange) Ends() []string {
+	switch {
+	case covered.First == "":
+		return nil
+	case covered.Last == "":
+		return []string{covered.First}
+	}
+	return []string{covered.First, covered.Last}
 }
 
 // Group is a group of the blog's list: its title, what a place reaches it by, a series' name and none for another

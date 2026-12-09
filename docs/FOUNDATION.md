@@ -748,6 +748,14 @@ and SSH to the host: "without a new binary" does not mean without a build.
   renumbers nothing. A post is in one series at most. A post of a series
   shows "part 3 of 11" with the parts before and after; a part to come may
   stand in the list grouped by series.
+- **A series about a project** names it, `project: claude-review`, a
+  project with a page of its own; the project lists nothing, so a series
+  is added in one file. The project's page ends with the series' parts
+  out (DESIGN.md, ProjectEnd). A post of such a series names the releases
+  it covers, in the order they came out, `releases: [1.9.0, 1.9.1]`; its
+  translations take them from it. The check refuses a project the profile
+  lacks or one with no page, and releases no series about a project shows
+  (built 2026-12-09).
 - **What a series and a post's foot list.** A part published is out; the
   parts to come are the titles under `to_come`, which the author chose to
   announce. A part not yet published, a draft or one dated later, is

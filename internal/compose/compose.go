@@ -68,7 +68,7 @@ func tabDocuments(composed document.Document) []document.Document {
 
 // projectsWithPages are the projects that have a page of their own, the featured ones, in their order.
 func projectsWithPages(projects []content.Project) []content.Project {
-	return slices.DeleteFunc(slices.Clone(projects), func(project content.Project) bool { return project.Level != content.ProjectFeatured })
+	return slices.DeleteFunc(slices.Clone(projects), func(project content.Project) bool { return !project.HasPage() })
 }
 
 // Resume is the résumé as one document: its head, naming the feeds a reader handed the site's address finds and ending
@@ -204,7 +204,8 @@ func indexOf(snapshot *content.Snapshot, read blog, translations []blog) documen
 	blocks := []document.Block{section(siteWords.Resume, document.Contents{Listings: resumeListings})}
 	projects := []document.Listing{}
 	for _, project := range projectsWithPages(snapshot.Profile.Projects.List) {
-		projects = append(projects, listing(projectHead(project, snapshot.Profile, siteWords, read.projectSeries(project.Slug))))
+		// the index names a page by its head's title and subtitle alone, which no series about the project changes
+		projects = append(projects, listing(projectHead(project, snapshot.Profile, siteWords, nil)))
 	}
 	if len(projects) > 0 {
 		blocks = append(blocks, section(siteWords.Projects, document.Contents{Listings: projects}))
@@ -608,7 +609,7 @@ func projectMadeOf(project content.Project) []string {
 
 // projectPage is a project's own page, a featured one's, or no page where it has none.
 func projectPage(project content.Project) document.Page {
-	if project.Level != content.ProjectFeatured {
+	if !project.HasPage() {
 		return document.PageOf(document.PageNone)
 	}
 	return document.Page{Kind: document.PageProject, Slug: project.Slug, Tab: "", Filter: "", Revision: "", Translation: document.Untranslated}

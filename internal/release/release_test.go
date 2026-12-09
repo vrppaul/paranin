@@ -127,6 +127,7 @@ type placedFault struct {
 // props the widget's schema refuses, in any of its versions and translations: each is a fault of its kind where the
 // post's file shows it.
 func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
+	widgetLine := firstWidgetLine(test)
 	cases := []struct {
 		name   string
 		change func(test *testing.T, folders Folders)
@@ -228,13 +229,29 @@ func pictureLinkedOut(test *testing.T, folders Folders) {
 	}
 }
 
-// Where the fixture post shows its widget first, at its file and the line of the block's fence, and the widget's key in
-// the build's manifest
+// The fixture post's file, what opens a widget block's fence, the number a fault gives the file's first line, and the
+// widget's key in the build's manifest
 const (
-	postFile   = "posts/reading-slowly/post.en.md"
-	widgetLine = 33
-	widgetKey  = `"src/widgets/ReadingPace.svelte": {`
+	postFile    = "posts/reading-slowly/post.en.md"
+	widgetFence = "```widget "
+	firstLine   = 1
+	widgetKey   = `"src/widgets/ReadingPace.svelte": {`
 )
+
+// firstWidgetLine is the line of the fixture post's file where its first widget block's fence opens, as a fault
+// counts it.
+func firstWidgetLine(test *testing.T) int {
+	test.Helper()
+	written, err := os.ReadFile(filepath.Join(fixtures.ContentFolder(test), postFile))
+	if err != nil {
+		test.Fatalf("read the fixture post: %v", err)
+	}
+	fence := slices.IndexFunc(strings.Split(string(written), "\n"), func(line string) bool { return strings.HasPrefix(line, widgetFence) })
+	if fence < 0 {
+		test.Fatalf("the fixture post holds no line opening with %q", widgetFence)
+	}
+	return fence + firstLine
+}
 
 // A widget the build holds no code for; the fixture post's older version and its translation, a line of each that a
 // case writes the widget over, and where each then shows it

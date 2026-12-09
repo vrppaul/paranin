@@ -18,7 +18,7 @@ licence: лицензия
 other_projects: Другие проекты
 all_projects: все проекты
 parts_in_blog:
-  one: "все {} часть в блоге"
+  one: "{} часть в блоге"
   few: "все {} части в блоге"
   many: "все {} частей в блоге"
 end_projects: проекты
@@ -58,7 +58,7 @@ next: дальше
 soon: скоро
 other_parts: "Другие части: {}"
 all_parts:
-  one: "все {} часть"
+  one: "{} часть"
   few: "все {} части"
   many: "все {} частей"
 part: "часть {}"

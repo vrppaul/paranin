@@ -130,7 +130,7 @@ func listedPhrases(phrases []string, posts []ListedPost) []string {
 	for _, post := range posts {
 		phrases = spanPhrases(readinessPhrases(phrases, post.Readiness), post.Title)
 		phrases = spanPhrases(spanPhrases(spanPhrases(phrases, post.Lead), post.Part), post.Series)
-		for _, word := range slices.Concat(post.Tags, post.Releases) {
+		for _, word := range slices.Concat(post.Tags, post.Releases.Ends()) {
 			phrases = textPhrase(phrases, word)
 		}
 	}

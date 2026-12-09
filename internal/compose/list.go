@@ -264,7 +264,7 @@ func (read blog) seriesGroup(series content.Series) document.Anchor {
 func partInItsGroup(part listedPart, number int, group document.Anchor, siteWords words.Words) document.ListedPost {
 	partWords := textSpans(siteWords.Part.Fill(strconv.Itoa(number)))
 	if part.post == nil {
-		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil, Releases: nil}
+		toCome := document.PostTile{Title: textSpans(part.title), Lead: nil, Part: partWords, Series: nil, SeriesGroup: group, Tags: nil, Releases: document.NoReleases()}
 		return document.ListedPost{Readiness: document.ComingPart{Coming: textSpans(siteWords.Soon)}, PostTile: toCome}
 	}
 	tile := postTile(*part.post)
@@ -299,6 +299,7 @@ func postOut(post content.Post) document.PostOut {
 func postTile(post content.Post) document.PostTile {
 	outside := document.Anchor{Page: document.PageOf(document.PageNone), Name: ""}
 	return document.PostTile{
-		Title: textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags), Releases: nil,
+		Title: textSpans(post.Title), Lead: textSpans(post.Description), Part: nil, Series: nil, SeriesGroup: outside, Tags: slices.Clone(post.Tags),
+		Releases: document.NoReleases(),
 	}
 }

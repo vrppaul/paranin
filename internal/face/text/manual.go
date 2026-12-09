@@ -431,7 +431,7 @@ func (writer manualWriter) listedPost(indent int, post document.ListedPost) []st
 	lines := titleLine(indent, writer.words(post.Title), when)
 	inner := indent + sectionIndent
 	lines = append(lines, paragraph(inner, 0, writer.words(post.Lead))...)
-	releases := fieldWords(strings.Join(post.Releases, rangeDash))
+	releases := fieldWords(strings.Join(post.Releases.Ends(), rangeDash))
 	lines = append(lines, paragraph(inner, 0, joinedWords(dotWord, writer.words(post.Part), writer.words(post.Series), releases))...)
 	tags := make([][]manualWord, 0, len(post.Tags))
 	for _, tag := range post.Tags {

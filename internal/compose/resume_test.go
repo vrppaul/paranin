@@ -537,7 +537,7 @@ const (
 // read of it, and the releases it covers.
 type seenSeriesTile struct {
 	listed   seenListed
-	releases []string
+	releases document.ReleaseRange
 }
 
 // seenProjectSeries is a series about a project as its page shows it, as a test reads it: its title, the way to its
@@ -550,8 +550,8 @@ type seenProjectSeries struct {
 
 // A project's page ends with each series about it with a part out, under its title, the way to its group on the list
 // by series saying how many parts the group holds, and its parts out, newest first, each by its part, its title and
-// the first and the last release it covers, with no series' title and no tags; a draft is left out, and a series with
-// no part out, or none about the project, shows nothing.
+// the first and the last release it covers, or the one, with no series' title and no tags; a draft is left out, and a
+// series with no part out, or none about the project, shows nothing.
 func TestAProjectsPageEndsWithItsSeries(test *testing.T) {
 	tidyTool := document.Page{Kind: document.PageProject, Slug: "tidy-tool", Tab: ""}
 	group := document.Anchor{Page: document.PageOf(document.PageBlogSeries), Name: fixtureSeriesName}
@@ -559,11 +559,13 @@ func TestAProjectsPageEndsWithItsSeries(test *testing.T) {
 		listed: seenListed{
 			readiness: outAt(test, fixturePostSlug, fixturePostMoment), title: fixturePostTitle, part: "part 1", series: "", seriesName: fixtureSeriesName, tags: "",
 		},
-		releases: []string{"1.0.0", "1.1.0"},
+		releases: document.ReleaseRange{First: "1.0.0", Last: "1.1.0"},
 	}
+	slowlyOfOneRelease := slowly
+	slowlyOfOneRelease.releases = document.ReleaseRange{First: "1.0.0", Last: ""}
 	fast := seenSeriesTile{
 		listed:   seenListed{readiness: outAt(test, "reading-fast", later), title: "Reading fast", part: "part 2", series: "", seriesName: fixtureSeriesName, tags: ""},
-		releases: []string{"1.2.0", "1.3.0"},
+		releases: document.ReleaseRange{First: "1.2.0", Last: "1.3.0"},
 	}
 	cases := []struct {
 		name   string
@@ -577,6 +579,10 @@ func TestAProjectsPageEndsWithItsSeries(test *testing.T) {
 		{
 			name: "a newer part and a draft between them", change: newerPartAndDraft,
 			want: []seenProjectSeries{{title: fixtureSeriesTitle, all: partsInTheBlog(group, "all 3 parts in the blog"), parts: []seenSeriesTile{fast, slowly}}},
+		},
+		{
+			name: "a part covering one release", change: fixturePostOfOneRelease,
+			want: []seenProjectSeries{{title: fixtureSeriesTitle, all: partsInTheBlog(group, "all 2 parts in the blog"), parts: []seenSeriesTile{slowlyOfOneRelease}}},
 		},
 		{name: "a series of a draft alone", change: seriesOfADraft, want: []seenProjectSeries{}},
 		{name: "no series about the project", change: seriesAboutNoProject, want: []seenProjectSeries{}},
@@ -617,6 +623,13 @@ func seenProjectSeriesOf(series document.ProjectSeries) seenProjectSeries {
 func newerPartAndDraft(test *testing.T, folder string) {
 	fixtures.WriteIn(test, folder, newerPartFile, newerPartText)
 	fixtures.ReplaceIn(test, folder, fixtureSeriesFile, fixtureSeriesParts, "posts: [reading-slowly, notes-on-tools, reading-fast]")
+}
+
+// fixturePostOfOneRelease makes the fixture's post cover its first release alone.
+//
+//wrapper:a case of the table names the change it writes
+func fixturePostOfOneRelease(test *testing.T, folder string) {
+	fixtures.ReplaceIn(test, folder, fixturePostFile, fixturePostReleases, "releases: [1.0.0]\n")
 }
 
 // seriesOfADraft makes the fixture's series hold the fixture's draft alone, its post covering no release.

@@ -76,6 +76,7 @@ agents:
   - {token: Better Uptime Bot, name: Better Stack, kind: monitor}
   - {token: Gatus, name: Gatus, kind: monitor}
   - {token: platform-outside-probe, name: Platform probe, kind: monitor}
+  - {token: platform-search-console, name: Platform Search Console, kind: monitor}
 
   # Tools of search engine optimisation, and browsers driven by a program
   - {token: AhrefsBot, name: AhrefsBot, kind: automation}

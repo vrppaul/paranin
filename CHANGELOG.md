@@ -24,6 +24,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 - The record of readers knows the platform's outside probe, `platform-outside-probe`, as a monitor named Platform probe, so its 4320 views a day are not one unknown reader.
 
+- A Search dashboard shows how Google's web search shows the site, from Search Console as the platform reads it each day: clicks, impressions, click rate and average position over the range and by day, the top queries and pages, countries and devices, the sitemap's pages submitted, indexed and not, and each page's index state with Google's reason. The record of readers knows the platform's reader of Search Console, `platform-search-console`, which fetches the sitemap daily, as a monitor.
+
 - The record of readers says why the web moved a request, to https or from a known address, and the page of the site's own the move concerns, never a path the site does not serve; the Site's health dashboard counts the moves by both in a Moves panel, and its Answers by status links to the Security dashboard's Paths, where the 404s' paths are.
 - The Site's health dashboard has a Containers row: each service's memory against its bound and the bound itself, its processor time, and its restarts over the range, from the platform's container metrics.
 - The files the host fetches for the record of readers are named in the repository, `deploy/fetches.yaml`: DB-IP Lite's databases, the crawlers' published addresses and, new, the exits of Apple's iCloud Private Relay, each with its URL, its format and its largest size, for the platform to fetch daily.

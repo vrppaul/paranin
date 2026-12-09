@@ -1,0 +1,1545 @@
+{
+  "uid": "paranin-search",
+  "title": "Search",
+  "description": "How Google's web search shows paranin: the searches that showed its pages and the clicks they brought, what people searched, where from and on what, and whether Google has indexed each page of the sitemap. From Google Search Console, read by the platform once a day into VictoriaMetrics (the infra repository's docs/contract.md, \"Search Console\"); Google's days are Pacific time and its last two or three still settle. Kept in paranin's repository, never edited in Grafana.",
+  "tags": [
+    "paranin"
+  ],
+  "timezone": "browser",
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "1h",
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "fiscalYearStartMonth": 0,
+  "weekStart": "",
+  "links": [
+    {
+      "title": "Search Console",
+      "type": "link",
+      "url": "https://search.google.com/search-console?resource_id=sc-domain%3Aparan.in",
+      "targetBlank": true,
+      "icon": "external link",
+      "tooltip": "Google's own view of the property",
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "constant",
+        "name": "app",
+        "label": "App",
+        "query": "paranin",
+        "hide": 2,
+        "description": "The app whose series every query reads."
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Searches",
+      "collapsed": false,
+      "panels": [],
+      "id": 1,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Clicks",
+      "description": "Clicks from Google's web search to the site over the dashboard's range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "clicks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(search_console_clicks{app=\"$app\"}[$__range]))",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "id": 2,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Impressions",
+      "description": "Searches whose results showed a page of the site over the dashboard's range, counted once a search however many of its pages it showed.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "impressions",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range]))",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "id": 3,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 5,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Click rate",
+      "description": "Clicks over impressions over the dashboard's range. None while no search has shown the site.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "click_rate",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(search_console_clicks{app=\"$app\"}[$__range])) / sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > -1",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none",
+          "decimals": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "id": 4,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 10,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Average position",
+      "description": "The site's topmost place in the results, averaged over every impression of the dashboard's range: 1 is the first result. None while no search has shown the site.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "position",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time(search_console_position_sum{app=\"$app\"}[$__range])) / sum(sum_over_time(search_console_impressions{app=\"$app\"}[$__range])) > 0",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "none",
+          "decimals": 1,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "id": 5,
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 15,
+        "y": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Last read",
+      "description": "When the platform last read Search Console whole; it reads once a day, and Telegram hears \"Search Console stale\" past 26 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "last_read",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "max(max_over_time(search_console_last_success_timestamp_seconds{app=\"$app\"}[30d])) * 1000",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "never",
+          "unit": "dateTimeFromNow"
+        },
+        "overrides": []
+      },
+      "id": 6,
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Clicks and impressions by day",
+      "description": "Each of Google's days: the clicks to the site, and on the right axis the searches that showed it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "clicks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum without (day) (search_console_clicks{app=\"$app\"})",
+          "legendFormat": "Clicks",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "impressions",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum without (day) (search_console_impressions{app=\"$app\"})",
+          "legendFormat": "Impressions",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Clicks"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Impressions"
+            },
+            "properties": [
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 10
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "interval": "1d",
+      "id": 7,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Click rate and position by day",
+      "description": "Each of Google's days: clicks over impressions, and on the right axis the average position, 1 the first result, drawn downward so higher is better. A day no search showed the site has neither.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "click_rate",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum without (day) (search_console_clicks{app=\"$app\"}) / (sum without (day) (search_console_impressions{app=\"$app\"}) > 0)",
+          "legendFormat": "Click rate",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "position",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum without (day) (search_console_position_sum{app=\"$app\"}) / (sum without (day) (search_console_impressions{app=\"$app\"}) > 0)",
+          "legendFormat": "Average position",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "lineWidth": 1,
+            "pointSize": 5,
+            "showPoints": "always",
+            "spanNulls": false
+          },
+          "min": 0,
+          "unit": "percentunit",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Average position"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "min",
+                "value": 1
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "interval": "1d",
+      "id": 8,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 5
+      }
+    },
+    {
+      "type": "row",
+      "title": "What people searched",
+      "collapsed": false,
+      "panels": [],
+      "id": 9,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top queries",
+      "description": "What people searched when Google showed the site, over the dashboard's range, the most shown first. Google leaves out the queries it keeps private for their few searchers, so these add up to less than the totals.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "impressions",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (query) (sum_over_time(search_console_impressions_by_query{app=\"$app\"}[$__range])) > 0",
+          "format": "table",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "clicks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (query) (sum_over_time(search_console_clicks_by_query{app=\"$app\"}[$__range]))",
+          "format": "table",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "position",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (query) (sum_over_time(search_console_position_sum_by_query{app=\"$app\"}[$__range])) / (sum by (query) (sum_over_time(search_console_impressions_by_query{app=\"$app\"}[$__range])) > 0)",
+          "format": "table",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Impressions"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Clicks"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Position"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "Value #impressions",
+                "config": {
+                  "id": "greater",
+                  "options": {
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "query": 0,
+              "Value #impressions": 1,
+              "Value #clicks": 2,
+              "Value #position": 3
+            },
+            "renameByName": {
+              "query": "Query",
+              "Value #impressions": "Impressions",
+              "Value #clicks": "Clicks",
+              "Value #position": "Position"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Impressions",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 10,
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 14
+      }
+    },
+    {
+      "type": "table",
+      "title": "Top pages",
+      "description": "The pages Google showed in its results over the dashboard's range, the most shown first. Here an impression counts for each page a search showed, so two pages in one search count twice.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "impressions",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (page) (sum_over_time(search_console_impressions_by_page{app=\"$app\"}[$__range])) > 0",
+          "format": "table",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "clicks",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (page) (sum_over_time(search_console_clicks_by_page{app=\"$app\"}[$__range]))",
+          "format": "table",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "position",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum by (page) (sum_over_time(search_console_position_sum_by_page{app=\"$app\"}[$__range])) / (sum by (page) (sum_over_time(search_console_impressions_by_page{app=\"$app\"}[$__range])) > 0)",
+          "format": "table",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Impressions"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 140
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Clicks"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Position"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "filterByValue",
+          "options": {
+            "type": "include",
+            "match": "any",
+            "filters": [
+              {
+                "fieldName": "Value #impressions",
+                "config": {
+                  "id": "greater",
+                  "options": {
+                    "value": 0
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "page": 0,
+              "Value #impressions": 1,
+              "Value #clicks": 2,
+              "Value #position": 3
+            },
+            "renameByName": {
+              "page": "Page",
+              "Value #impressions": "Impressions",
+              "Value #clicks": "Clicks",
+              "Value #position": "Position"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Impressions",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "id": 11,
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 14
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Countries",
+      "description": "Impressions over the dashboard's range by the searcher's country, as Google names it (ISO 3166-1, three letters).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "countries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(sum by (country) (sum_over_time(search_console_impressions_by_country{app=\"$app\"}[$__range])) > 0)",
+          "legendFormat": "{{country}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 12,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Devices",
+      "description": "Impressions over the dashboard's range by the kind of device searched on.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "devices",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sort_desc(sum by (device) (sum_over_time(search_console_impressions_by_device{app=\"$app\"}[$__range])) > 0)",
+          "legendFormat": "{{device}}",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "sizing": "manual",
+        "minVizHeight": 20,
+        "maxVizHeight": 28,
+        "text": {
+          "titleSize": 12,
+          "valueSize": 14
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "id": 13,
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      }
+    },
+    {
+      "type": "row",
+      "title": "Index",
+      "collapsed": false,
+      "panels": [],
+      "id": 14,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 33
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Submitted in the sitemap",
+      "description": "The pages the sitemaps Google holds list, as Google last read them.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "submitted",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(search_console_sitemap_submitted_urls{app=\"$app\"}[3d]))",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "id": 15,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 0,
+        "y": 34
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Indexed",
+      "description": "The sitemap's pages Google has indexed, by its verdict on each in URL Inspection at the last read. Google's own count in the sitemap reads 0 whatever is indexed, so it is not shown.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "indexed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "count(label_match(topk by (page) (1, tlast_over_time(search_console_page_index_state{app=\"$app\"}[3d])), \"verdict\", \"PASS\"))",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "id": 16,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 6,
+        "y": 34
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Not indexed",
+      "description": "The sitemap's pages Google has not indexed at the last read; each one's reason is in the table below.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "not_indexed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "count(label_mismatch(topk by (page) (1, tlast_over_time(search_console_page_index_state{app=\"$app\"}[3d])), \"verdict\", \"PASS\"))",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 17,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 12,
+        "y": 34
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Sitemap errors and warnings",
+      "description": "What Google found wrong in the sitemaps it holds when it last downloaded them.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "errors",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(search_console_sitemap_errors{app=\"$app\"}[3d]))",
+          "legendFormat": "Errors",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "warnings",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "sum(last_over_time(search_console_sitemap_warnings{app=\"$app\"}[3d]))",
+          "legendFormat": "Warnings",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "0",
+          "decimals": 0,
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "id": 18,
+      "gridPos": {
+        "h": 4,
+        "w": 6,
+        "x": 18,
+        "y": 34
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Pages by Google's reason",
+      "description": "Each UTC day, the sitemap's pages by Google's reason for their index state at that day's last read, today's among them: \"Submitted and indexed\", or why not, such as \"Discovered - currently not indexed\".",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "reasons",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "count by (coverage_state) (topk by (page) (1, tlast_over_time(search_console_page_index_state{app=\"$app\"}[1d] offset -1d)))",
+          "legendFormat": "{{coverage_state}}",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 1,
+            "pointSize": 4,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "stacked"
+            }
+          },
+          "min": 0,
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Submitted and indexed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "interval": "1d",
+      "id": 19,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      }
+    },
+    {
+      "type": "table",
+      "title": "Each page's index state",
+      "description": "Every page of the sitemap as URL Inspection last saw it: Google's verdict, its reason, whether it may index the page and could fetch it, the canonical it chose against the page's own, and when it last crawled it. A field Google leaves out is blank.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoria"
+      },
+      "targets": [
+        {
+          "refId": "states",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "topk by (page) (1, tlast_over_time(search_console_page_index_state{app=\"$app\"}[3d]))",
+          "format": "table",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "crawls",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoria"
+          },
+          "editorMode": "code",
+          "expr": "last_over_time(search_console_page_last_crawl_timestamp_seconds{app=\"$app\"}[3d]) * 1000",
+          "format": "table",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Page",
+            "desc": false
+          }
+        ]
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last crawled"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              },
+              {
+                "id": "noValue",
+                "value": "never"
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Verdict"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "PASS": {
+                        "text": "indexed",
+                        "color": "green"
+                      },
+                      "NEUTRAL": {
+                        "text": "not indexed",
+                        "color": "orange"
+                      },
+                      "PARTIAL": {
+                        "text": "partly",
+                        "color": "orange"
+                      },
+                      "FAIL": {
+                        "text": "failed",
+                        "color": "red"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value #states": true,
+              "__name__": true,
+              "app": true
+            },
+            "indexByName": {
+              "page": 0,
+              "verdict": 1,
+              "coverage_state": 2,
+              "indexing_state": 3,
+              "page_fetch_state": 4,
+              "robots_txt_state": 5,
+              "google_canonical": 6,
+              "user_canonical": 7,
+              "Value #crawls": 8
+            },
+            "renameByName": {
+              "page": "Page",
+              "verdict": "Verdict",
+              "coverage_state": "Google's reason",
+              "indexing_state": "Indexing allowed",
+              "page_fetch_state": "Fetch",
+              "robots_txt_state": "robots.txt",
+              "google_canonical": "Google's canonical",
+              "user_canonical": "Page's canonical",
+              "Value #crawls": "Last crawled"
+            }
+          }
+        }
+      ],
+      "id": 20,
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      }
+    }
+  ],
+  "schemaVersion": 42
+}

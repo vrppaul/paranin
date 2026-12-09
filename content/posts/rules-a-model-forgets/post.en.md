@@ -68,7 +68,7 @@ The second thing from 1.9.0 is smaller, but I use it every day. I read a diff, s
 
 Now the file header has a commit icon. It turns on a column before the line numbers: who last changed the line, how long ago, and the commit's title. A click opens the history of those lines, from the newest commit to the oldest, with each commit's message and what it changed in them.
 
-![A column before the line numbers with each line's last commit and its age, and the history of lines 14 and 15 open on a commit that changed WINDOW and LOCKS_TO_REPORT.](3-blame.png)
+![A column before the line numbers with the age of each line's last change, and the history of lines 14 and 15 open on a commit that changed WINDOW and LOCKS_TO_REPORT.](3-blame.png)
 
 The answer is already on screen and the agent need not be interrupted: it keeps working while I find out myself.
 

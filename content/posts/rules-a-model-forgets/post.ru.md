@@ -2,7 +2,7 @@
 title: Правило, которое модель забывает
 description: Почему правила для агента я проверяю кодом и зачем у каждой находки кнопки «отправить» и «придержать».
 status: published
-published: 2026-12-09T12:00+01:00
+published: 2026-12-09T10:35+01:00
 source: en@5e69f37c3186
 ---
 > Never write single-line proxy functions unless necessary.

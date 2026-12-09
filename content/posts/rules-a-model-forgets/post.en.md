@@ -3,7 +3,7 @@ id: 2
 title: The rule a model forgets
 description: Why I check my agent's rules with code, and why every finding has "send" and "hold" buttons.
 status: published
-published: 2026-12-09T12:00+01:00
+published: 2026-12-09T10:35+01:00
 tags: [claude-review, agents, code-review]
 releases: [1.9.0, 1.9.1]
 ---

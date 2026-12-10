@@ -679,7 +679,8 @@ A post's body, in the text's column.
   hangs its mark beside that block's top, as the TUI stands it on the block's first line.
 - Code: in a line, Code; on lines of its own, Code's block in `small`, its language in `faint` and `copy` in `muted`
   at its top right, under the pointer `text` underlined in `accent`, copying as a Command does, as wide before a copy
-  as after; the page copies by the button alone, so a reader selects the lines. Each kind of word in its colour (Colour): a keyword mauve, a
+  as after; the page copies by the button alone, so a reader selects the lines. Each kind of word in its colour
+  (Colour): a keyword mauve, a
   string green, a number or a constant teal, a function's name and a YAML key blue, a type yellow, a builtin red, an
   operator sky, a shell's variable maroon, a line a diff adds green and one it takes away red, a comment `muted`,
   punctuation `faint`, every other word `text`. Code in a language the site does not colour, or in none, stands in

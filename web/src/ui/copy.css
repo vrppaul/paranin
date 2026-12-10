@@ -1,9 +1,9 @@
 /* the button that copies a command or a block of code (DESIGN.md, Command and Article) holds both its words in one
  * cell of a grid, so it is as wide as the wider whatever the language, and turns from one to the other without a
  * change of width; the one not shown stays hidden, which hides it from a screen reader too, the button's label
- * naming it either way */
-.command-copy,
-.code-copy {
+ * naming it either way. Until the script shows it the button stays hidden, so the grid is for a shown one alone */
+.command-copy:not([hidden]),
+.code-copy:not([hidden]) {
   display: inline-grid;
 }
 

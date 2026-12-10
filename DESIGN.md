@@ -678,9 +678,8 @@ A post's body, in the text's column.
   place, standing to their right edge. An item that opens with a block, a picture, code, a quote, a table or a list,
   hangs its mark beside that block's top, as the TUI stands it on the block's first line.
 - Code: in a line, Code; on lines of its own, Code's block in `small`, its language in `faint` and `copy` in `muted`
-  at its top right, under the pointer `text` underlined in `accent`, copying as a Command does, its width the same
-  before and after; the page copies by
-  the button alone, so a reader selects the lines. Each kind of word in its colour (Colour): a keyword mauve, a
+  at its top right, under the pointer `text` underlined in `accent`, copying as a Command does, as wide before a copy
+  as after; the page copies by the button alone, so a reader selects the lines. Each kind of word in its colour (Colour): a keyword mauve, a
   string green, a number or a constant teal, a function's name and a YAML key blue, a type yellow, a builtin red, an
   operator sky, a shell's variable maroon, a line a diff adds green and one it takes away red, a comment `muted`,
   punctuation `faint`, every other word `text`. Code in a language the site does not colour, or in none, stands in
@@ -804,7 +803,8 @@ The blog under the résumé's first screen, a hint of it, not a part of the rés
   posts as a small Tile, newest first; fewer posts stand in the first places, as wide. The Tiles' top edge stands level
   with the top of `blog`'s letters.
 - A small Tile: its date set into its top edge, as a Tile's; its title alone, bold, at its left and in its middle
-  height, a row clear above, from the line its date is set into, and below (owner, 2026-12-10), on one line, cut with `…` where it runs longer, so every Tile stays one height.
+  height, a row clear above it, from the line its date is set into, and a row below (owner, 2026-12-10); on one line,
+  cut with `…` where it runs longer, so every Tile stays one height.
   No lead, no series, no tags. The whole Tile is the link to its post, as a Tile's.
 - With no post out, no LatestPosts.
 - On a phone `blog` and `all posts` stand over the Tiles, which take the width one under another.

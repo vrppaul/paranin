@@ -804,7 +804,7 @@ The blog under the résumé's first screen, a hint of it, not a part of the rés
   posts as a small Tile, newest first; fewer posts stand in the first places, as wide. The Tiles' top edge stands level
   with the top of `blog`'s letters.
 - A small Tile: its date set into its top edge, as a Tile's; its title alone, bold, at its left and in its middle
-  height, a row clear above and below, on one line, cut with `…` where it runs longer, so every Tile stays one height.
+  height, a row clear above, from the line its date is set into, and below (owner, 2026-12-10), on one line, cut with `…` where it runs longer, so every Tile stays one height.
   No lead, no series, no tags. The whole Tile is the link to its post, as a Tile's.
 - With no post out, no LatestPosts.
 - On a phone `blog` and `all posts` stand over the Tiles, which take the width one under another.

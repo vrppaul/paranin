@@ -54,7 +54,11 @@
 }
 
 /* a small tile, under the résumé's first screen (.latest), holds its title alone, on one line, cut where it runs
- * longer, so every small tile stands one height; the pane's padding keeps a row clear above it and below */
+ * longer, so every small tile stands one height; a row clear above it, from the line its day is set into, and below */
+.latest .tile {
+  padding-top: var(--row);
+}
+
 .latest .tile-title {
   overflow: hidden;
   text-overflow: ellipsis;

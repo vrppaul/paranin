@@ -1,6 +1,7 @@
 package html
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/vrppaul/paranin/internal/document"
@@ -30,12 +31,14 @@ const (
 // The class of the role still held, which the stylesheet marks out
 const currentRoleClass = "career-now"
 
-// careerDrawing is the résumé's career as the first screen draws it: each role, the year the line starts in, and
-// what stands at its end, the site's word for the present where a role is still held, else the year it ends in.
+// careerDrawing is the résumé's career as the first screen draws it: each role oldest first, as the line stands them,
+// the same roles newest first, as the phone's list does, the year the line starts in, and what stands at its end, the
+// site's word for the present where a role is still held, else the year it ends in.
 type careerDrawing struct {
-	roles []careerRole
-	start string
-	end   string
+	roles  []careerRole
+	listed []careerRole
+	start  string
+	end    string
 }
 
 // careerRole is a role as the line and the phone's list draw it: its company and its years; where its span starts
@@ -74,7 +77,9 @@ func careerDrawingOf(career document.Career) careerDrawing {
 	if end == "" {
 		end = strconv.Itoa(career.Last.Year())
 	}
-	return careerDrawing{roles: roles, start: strconv.Itoa(career.First.Year()), end: end}
+	listed := slices.Clone(roles)
+	slices.Reverse(listed)
+	return careerDrawing{roles: roles, listed: listed, start: strconv.Itoa(career.First.Year()), end: end}
 }
 
 // nameBaselines are the rows the roles' names alternate on, in turn.

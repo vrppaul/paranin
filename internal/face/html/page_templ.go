@@ -3004,9 +3004,9 @@ func (writer PageWriter) introduction(head document.Head, resume document.HeadRe
 
 // careerLine is every role of the résumé on one line of time (DESIGN.md, CareerLine), each as long as it lasted, its
 // company over it on one of two rows in turn, the one still held marked; the year the line starts and the word it ends
-// in under it. A phone shows the roles as a list instead: their years, the company and a bar as long as the role
-// beside the longest. A screen reader skips both, at any width: they picture the roles the experience section holds
-// in words.
+// in under it. A phone shows the roles as a list instead, newest first: their years, the company and a bar as long as
+// the role beside the longest. A screen reader skips both, at any width: they picture the roles the experience
+// section holds in words.
 func careerLine(career careerDrawing) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -3210,7 +3210,7 @@ func careerLine(career careerDrawing) templ.Component {
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
-		for _, role := range career.roles {
+		for _, role := range career.listed {
 			{
 				templ_7745c5c3_ElementWriter := templ_7745c5c3_Buffer
 				templ_7745c5c3_Buffer := templ.GetBuffer()

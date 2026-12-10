@@ -220,8 +220,8 @@ type listedRole struct {
 	to      string
 }
 
-// The first screen lists the résumé's roles along the career line, in the order they started, each with its company
-// and its years: a role that ended to the year of its last month, the one still held to the words for the present.
+// The first screen lists the résumé's roles for a phone, newest first, each with its company and its years: a role
+// that ended to the year of its last month, the one still held to the words for the present.
 func TestTheCareerLineHoldsTheRoles(test *testing.T) {
 	const present = "present"
 	about := document.Section{
@@ -234,7 +234,7 @@ func TestTheCareerLineHoldsTheRoles(test *testing.T) {
 		roleOf("Southwind", monthOf(2020, time.January), monthOf(2022, time.December)),
 	)}}
 	main := mainOf(test, fixtureWriter(test).Page(resumeOf(about, work), blankPerson(), ""))
-	want := []listedRole{{company: "Southwind", from: "2020", to: "2022"}, {company: "Northwind", from: "2023", to: present}}
+	want := []listedRole{{company: "Northwind", from: "2023", to: present}, {company: "Southwind", from: "2020", to: "2022"}}
 	items := elementsNamed(soleElement(test, elementsNamed(main, orderedListTag), orderedListTag), listItemTag)
 	if len(items) != len(want) {
 		test.Fatalf("the career line lists %d roles, want %d", len(items), len(want))

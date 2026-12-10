@@ -433,9 +433,9 @@ templ (writer PageWriter) introduction(head document.Head, resume document.HeadR
 
 // careerLine is every role of the résumé on one line of time (DESIGN.md, CareerLine), each as long as it lasted, its
 // company over it on one of two rows in turn, the one still held marked; the year the line starts and the word it ends
-// in under it. A phone shows the roles as a list instead: their years, the company and a bar as long as the role
-// beside the longest. A screen reader skips both, at any width: they picture the roles the experience section holds
-// in words.
+// in under it. A phone shows the roles as a list instead, newest first: their years, the company and a bar as long as
+// the role beside the longest. A screen reader skips both, at any width: they picture the roles the experience
+// section holds in words.
 templ careerLine(career careerDrawing) {
 	<div class="career">
 		<svg class="career-line" aria-hidden="true" width={ wholeLength } height={ careerLineHeight }>
@@ -452,7 +452,7 @@ templ careerLine(career careerDrawing) {
 		</svg>
 		<p class="career-ends" aria-hidden="true"><span>{ career.start }</span><span>{ career.end }</span></p>
 		<ol class="career-list" aria-hidden="true">
-			for _, role := range career.roles {
+			for _, role := range career.listed {
 				<li
 					if role.current {
 						class={ currentRoleClass }

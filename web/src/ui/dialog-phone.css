@@ -1,7 +1,7 @@
 /* on a phone the Dialog is a sheet across the screen's foot, under the thumb, the page in sight above it, four rows
  * of it; it rises from the screen's foot as it opens and goes back down as it closes, motion that answers a press, at
  * once with reduced motion. Its buttons stand at its foot across its width, clear of the phone's own bar. It stands in
- * the part of the screen a keyboard leaves, whose top and height the script hands it (controllers/visibleviewport.ts):
+ * the part of the screen a keyboard leaves, whose top and height the script hands it (controllers/overkeyboard.ts):
  * its foot lifted from the layout viewport's to that part's, its four rows of page inside that part; with no keyboard,
  * or no script, that part is the whole screen */
 @media (width < 53.75rem) {

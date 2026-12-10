@@ -1,5 +1,7 @@
 // What a browser shows a page by that jsdom lacks, or that a test turns as a reader would: a question put to the
-// reader's system, the part of the page a phone's screen shows, a canvas's pen, and the box an element is laid out at.
+// reader's system, the part of the page a phone's screen shows, an element's animation, a canvas's pen, and the box an
+// element is laid out at.
+import { VIEWPORT_RESIZED, VIEWPORT_SCROLLED, type VisibleViewport } from "../src/controllers/overkeyboard";
 import type { SystemScheme } from "../src/controllers/theme";
 
 /** A question put to the reader's system, as their dark scheme or their ask for still motion, which a test turns. */
@@ -17,27 +19,57 @@ export class FakeSystem extends EventTarget implements SystemScheme {
   }
 }
 
-// What a visual viewport says as it changes size and as it moves over the layout viewport
-const VIEWPORT_RESIZED = "resize";
-const VIEWPORT_SCROLLED = "scroll";
+/** A part of the layout viewport a screen shows, in CSS pixels. */
+export interface ViewportPart {
+  offsetTop: number;
+  height: number;
+}
 
 /** The part of the layout viewport a phone's screen shows, which a test moves and resizes as a keyboard would. */
-export class FakeVisualViewport extends EventTarget {
+export class FakeVisualViewport extends EventTarget implements VisibleViewport {
   offsetTop: number;
   height: number;
 
-  constructor(offsetTop: number, height: number) {
+  constructor(shown: ViewportPart) {
     super();
-    this.offsetTop = offsetTop;
-    this.height = height;
+    this.offsetTop = shown.offsetTop;
+    this.height = shown.height;
   }
 
   /** Shows another part of the layout viewport, as a keyboard rising or the reader panning does, and says so. */
-  show(offsetTop: number, height: number): void {
-    this.offsetTop = offsetTop;
-    this.height = height;
+  show(shown: ViewportPart): void {
+    this.offsetTop = shown.offsetTop;
+    this.height = shown.height;
     this.dispatchEvent(new Event(VIEWPORT_RESIZED));
     this.dispatchEvent(new Event(VIEWPORT_SCROLLED));
+  }
+}
+
+// The name of the fault an animation's finished promise rejects with once the animation is cancelled
+const ABORTED = "AbortError";
+
+/** An animation running on an element, as a transition, which a test ends or cancels as a browser would; jsdom runs
+ * no animations. */
+export class FakeAnimation {
+  readonly finished: Promise<Animation>;
+  readonly #settles: PromiseWithResolvers<Animation>;
+
+  constructor() {
+    this.#settles = Promise.withResolvers<Animation>();
+    this.finished = this.#settles.promise;
+  }
+
+  end(): void {
+    this.#settles.resolve(this.asAnimation());
+  }
+
+  cancel(): void {
+    this.#settles.reject(new DOMException("the animation was cancelled", ABORTED));
+  }
+
+  /** The animation as an element's getAnimations hands it out. */
+  asAnimation(): Animation {
+    return this as unknown as Animation;
   }
 }
 

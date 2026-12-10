@@ -63,8 +63,8 @@ if (!RUNS_COMMANDS) {
 // the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it; either
 // says how its letter was written as it goes
 if (document.querySelector(WRITE_DIALOG) !== null) {
-  void import("../controllers/visibleviewport").then(({ startVisibleViewport }) =>
-    startVisibleViewport(document, window.visualViewport),
+  void import("../controllers/overkeyboard").then(({ keepDialogOverKeyboard }) =>
+    keepDialogOverKeyboard(document, window.visualViewport),
   );
   void import("../controllers/form").then(({ startForm }) =>
     startForm(

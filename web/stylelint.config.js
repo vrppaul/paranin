@@ -66,7 +66,8 @@ export default {
       "/^min-height$/": ["dvh"],
       // the command line's menu holds as many whole rows as the screen has over the foot line (DESIGN.md, CommandLine)
       "/^max-height$/": ["dvh"],
-      // the toast stands over the foot line it hangs from, however tall the line is
+      // the toast stands over the foot line it hangs from, however tall the line is, and the Dialog on a phone over the
+      // keyboard, however tall the layout viewport it is laid out in
       "/^bottom$/": ["%"],
       // the Dialog on a phone rises from under the screen's foot by its own height, however tall it is
       "/^translate$/": ["%"],

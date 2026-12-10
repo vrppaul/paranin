@@ -2,10 +2,10 @@
 // is drawn in, then the theme, which the page is first seen in, and the switch of the vim keys, which the foot line is
 // first seen with; the controllers a page needs only once it is seen load after, by a dynamic import of their own,
 // each handed what it waits on from the design's times, and the outline the reading line it measures by; the one that
-// runs the buttons' commands on the form's Dialog only in a browser that runs none itself, and the one that asks its
-// form a question at a time only on a page that has it. A page that shows a widget loads the islands, Svelte with
-// them, and at once the code of each widget it shows, found by its name among the widgets the build holds, each a
-// chunk of its own.
+// runs the buttons' commands on the form's Dialog only in a browser that runs none itself, and the ones that keep it
+// over a phone's keyboard and ask its form a question at a time only on a page that has it. A page that shows a widget
+// loads the islands, Svelte with them, and at once the code of each widget it shows, found by its name among the
+// widgets the build holds, each a chunk of its own.
 import type { Component } from "svelte";
 import "../ui/ui.css";
 import { startTheme } from "../controllers/theme";
@@ -63,6 +63,9 @@ if (!RUNS_COMMANDS) {
 // the form's Dialog stands on every page but the contact page, whose form is posted as the server draws it; either
 // says how its letter was written as it goes
 if (document.querySelector(WRITE_DIALOG) !== null) {
+  void import("../controllers/visibleviewport").then(({ startVisibleViewport }) =>
+    startVisibleViewport(document, window.visualViewport),
+  );
   void import("../controllers/form").then(({ startForm }) =>
     startForm(
       document,

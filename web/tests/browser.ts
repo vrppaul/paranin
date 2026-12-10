@@ -1,5 +1,5 @@
 // What a browser shows a page by that jsdom lacks, or that a test turns as a reader would: a question put to the
-// reader's system, a canvas's pen, and the box an element is laid out at.
+// reader's system, the part of the page a phone's screen shows, a canvas's pen, and the box an element is laid out at.
 import type { SystemScheme } from "../src/controllers/theme";
 
 /** A question put to the reader's system, as their dark scheme or their ask for still motion, which a test turns. */
@@ -14,6 +14,30 @@ export class FakeSystem extends EventTarget implements SystemScheme {
   turn(matches: boolean): void {
     this.matches = matches;
     this.dispatchEvent(new Event("change"));
+  }
+}
+
+// What a visual viewport says as it changes size and as it moves over the layout viewport
+const VIEWPORT_RESIZED = "resize";
+const VIEWPORT_SCROLLED = "scroll";
+
+/** The part of the layout viewport a phone's screen shows, which a test moves and resizes as a keyboard would. */
+export class FakeVisualViewport extends EventTarget {
+  offsetTop: number;
+  height: number;
+
+  constructor(offsetTop: number, height: number) {
+    super();
+    this.offsetTop = offsetTop;
+    this.height = height;
+  }
+
+  /** Shows another part of the layout viewport, as a keyboard rising or the reader panning does, and says so. */
+  show(offsetTop: number, height: number): void {
+    this.offsetTop = offsetTop;
+    this.height = height;
+    this.dispatchEvent(new Event(VIEWPORT_RESIZED));
+    this.dispatchEvent(new Event(VIEWPORT_SCROLLED));
   }
 }
 

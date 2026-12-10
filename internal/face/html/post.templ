@@ -662,7 +662,7 @@ templ copyableCode(code document.CodeBlock, button compose.CopyButton) {
 			if code.Language != "" {
 				<span class="code-language">{ code.Language }</span>
 			}
-			<button type="button" class="code-copy" data-part={ copyPart } aria-label={ button.CopyName } data-copied={ button.Copied } data-toast={ button.Toast } hidden>{ button.Copy }</button>
+			@copyButton("code-copy", button)
 		</p>
 		<pre class="code-block">
 			<code data-part={ codeWordsPart }>

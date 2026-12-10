@@ -8,7 +8,7 @@
 // window left open: an error is never a toast, and the selection shows what to copy.
 
 // The parts as the server draws them: a command's chip and the words it copies, a block of code and the code it
-// copies, and the button of either, which carries the word it turns to and what the toast says; the toast, the place
+// copies, and the button of either, which carries what the toast says; the toast, the place
 // its words go and the template each word is drawn from; the hint's window a chip may stand in
 const CHIP = '[data-part="command"]';
 const COMMAND_WORDS = '[data-part="command-words"]';
@@ -21,7 +21,8 @@ const TOAST_WORD = '[data-part="toast-word"]';
 const HINT = '[data-part="hint"]';
 // What parts the toast's words, and the one place its lines break: never at a command's hyphens
 const SPACE = " ";
-// The attribute that says a button has just copied, which the stylesheet colours, and its value
+// The attribute that says a button has just copied, which the stylesheet shows the button's other word and colours by,
+// and its value
 const STATE = "data-state";
 const COPIED_STATE = "copied";
 
@@ -81,13 +82,6 @@ class Toast {
   }
 }
 
-/** The words of a part's button, before a copy and after it, and what the toast says it copied. */
-interface ButtonWords {
-  copy: string;
-  copied: string;
-  toastSays: string;
-}
-
 /** A part a page copies from, which copies its text on a press and says so for the toast's time from the last press. */
 class CopiedPart {
   private turningBack: ReturnType<typeof setTimeout> | undefined;
@@ -97,7 +91,7 @@ class CopiedPart {
     private readonly text: HTMLElement,
     private readonly button: HTMLButtonElement,
     private readonly pressedWhole: boolean,
-    private readonly words: ButtonWords,
+    private readonly toastSays: string,
     private readonly clipboard: TextClipboard,
     private readonly toast: Toast,
     private readonly toastTime: number,
@@ -126,15 +120,13 @@ class CopiedPart {
       return;
     }
     clearTimeout(this.turningBack);
-    this.button.textContent = this.words.copied;
     this.button.setAttribute(STATE, COPIED_STATE);
     this.part.closest<HTMLElement>(HINT)?.hidePopover();
-    this.toast.show(this.words.toastSays);
+    this.toast.show(this.toastSays);
     this.turningBack = setTimeout(() => this.turnBack(), this.toastTime);
   }
 
   private turnBack(): void {
-    this.button.textContent = this.words.copy;
     this.button.removeAttribute(STATE);
   }
 }
@@ -147,13 +139,11 @@ function startKind(page: Document, kind: CopiedKind, clipboard: TextClipboard, t
   for (const part of page.querySelectorAll<HTMLElement>(kind.part)) {
     const text = part.querySelector<HTMLElement>(kind.words);
     const button = part.querySelector<HTMLButtonElement>(COPY);
-    const copied = button?.dataset.copied;
     const toastSays = button?.dataset.toast;
-    if (text === null || button === null || copied === undefined || toastSays === undefined) {
+    if (text === null || button === null || toastSays === undefined) {
       continue;
     }
-    const words = { copy: button.textContent, copied, toastSays };
-    new CopiedPart(part, text, button, kind.pressedWhole, words, clipboard, toast, toastTime).start();
+    new CopiedPart(part, text, button, kind.pressedWhole, toastSays, clipboard, toast, toastTime).start();
   }
 }
 

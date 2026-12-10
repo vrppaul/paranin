@@ -479,8 +479,18 @@ templ command(command compose.Copyable) {
 				}
 			}
 		</code>
-		<button type="button" class="command-copy" data-part={ copyPart } aria-label={ command.Button.CopyName } data-copied={ command.Button.Copied } data-toast={ command.Button.Toast } hidden>{ command.Button.Copy }</button>
+		@copyButton("command-copy", command.Button)
 	</div>
+}
+
+// copyButton is the button that copies a command or a block of code, hidden until the site's script shows it. It
+// holds both its words, the one it says and the one it turns to once it has copied, stacked in one place, so it is as
+// wide as the wider and does not change width when it turns; the stylesheet shows the one the state names. Its
+// accessible name is its label, which names what it copies.
+templ copyButton(class string, button compose.CopyButton) {
+	<button type="button" class={ class } data-part={ copyPart } aria-label={ button.CopyName } data-toast={ button.Toast } hidden>
+		<span class="copy-word">{ button.Copy }</span><span class="copy-done">{ button.Copied }</span>
+	</button>
 }
 
 // toast says what was done (DESIGN.md, Tooltip and Toast): the tick, then the words the site's script puts in, each

@@ -296,7 +296,8 @@ Does one thing its words say, verb first.
 A command the reader can run: ❯ in `prompt`, the command in `text`, then "copy" in `text` and `small` after a `muted`
 rule. `sunk` ground and a `muted` hairline, so it shows on any ground; under the pointer the hairline turns `text` and
 the ground `deep`. The whole chip is the button; the command stays selectable text. On copy the word turns to "copied"
-in `passed` and a Toast says what was copied. A command longer than its column goes on under itself between its
+in `passed` and a Toast says what was copied; the button is as wide as the wider of the two words, so the chip keeps its
+width when the word turns (owner, 2026-12-10). A command longer than its column goes on under itself between its
 words, each line after the first two cells in, as a terminal wraps a long line, "copy" in sight at its right; a word
 alone wider than the line, an address, breaks inside itself; a command is never cut (owner, 2026-11-26). The
 button inside it is what a keyboard reaches, and its focus rings the whole chip; without the script the button is
@@ -677,7 +678,8 @@ A post's body, in the text's column.
   place, standing to their right edge. An item that opens with a block, a picture, code, a quote, a table or a list,
   hangs its mark beside that block's top, as the TUI stands it on the block's first line.
 - Code: in a line, Code; on lines of its own, Code's block in `small`, its language in `faint` and `copy` in `muted`
-  at its top right, under the pointer `text` underlined in `accent`, copying as a Command does; the page copies by
+  at its top right, under the pointer `text` underlined in `accent`, copying as a Command does, its width the same
+  before and after; the page copies by
   the button alone, so a reader selects the lines. Each kind of word in its colour (Colour): a keyword mauve, a
   string green, a number or a constant teal, a function's name and a YAML key blue, a type yellow, a builtin red, an
   operator sky, a shell's variable maroon, a line a diff adds green and one it takes away red, a comment `muted`,

@@ -128,7 +128,7 @@ func TestAPostComingOutIsDrawnOnceAndSwappedIn(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store, counted, drawn := comingPostStore(test, panicsNever)
 		swaps := store.Swaps()
-		go store.Run(test.Context(), slog.New(slog.DiscardHandler))
+		go store.Run(test.Context(), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		synctest.Wait()
 		before, servedBefore := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
 		time.Sleep(comingIn)
@@ -141,13 +141,13 @@ func TestAPostComingOutIsDrawnOnceAndSwappedIn(test *testing.T) {
 	})
 }
 
-// A post's coming out refused, a drawing panicking, is logged once and tried no more: the release served stays until
-// the next reload, and the store waits for it rather than spin.
+// A post's coming out refused, a drawing panicking, is logged and told the owner once and tried no more: the release
+// served stays until the next reload, and the store waits for it rather than spin.
 func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store, counted, drawn := comingPostStore(test, panicsThroughTheFifth)
-		records := make(chan slog.Record, readsEach)
-		go store.Run(test.Context(), slog.New(fixtures.RecordedLog{Records: records}))
+		records, teller := make(chan slog.Record, readsEach), fixtures.NewRecordedTeller()
+		go store.Run(test.Context(), slog.New(fixtures.RecordedLog{Records: records}), teller)
 		time.Sleep(comingIn)
 		synctest.Wait()
 		time.Sleep(comingIn)
@@ -157,9 +157,11 @@ func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 			levels = append(levels, (<-records).Level)
 		}
 		runs, served := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
-		if runs != panicsOnTheSecond || served || !slices.Equal(levels, []slog.Level{slog.LevelError}) {
-			test.Errorf("drawn %d times, serving the post %t, logging %v; want twice, the post not served, logging %v",
-				runs, served, levels, []slog.Level{slog.LevelError})
+		told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "release-refused"}}
+		if runs != panicsOnTheSecond || served || !slices.Equal(levels, []slog.Level{slog.LevelError}) ||
+			!slices.Equal(teller.Tellings(), told) {
+			test.Errorf("drawn %d times, serving the post %t, logging %v, telling %+v; want twice, the post not served, "+
+				"logging %v, telling %+v", runs, served, levels, teller.Tellings(), []slog.Level{slog.LevelError}, told)
 		}
 	})
 }
@@ -184,7 +186,7 @@ func TestAStoresRunEndsWithItsContext(test *testing.T) {
 
 // runThenClose runs the store until the context ends, then closes the channel.
 func runThenClose(ctx context.Context, store *Store, ended chan<- struct{}) {
-	store.Run(ctx, slog.New(slog.DiscardHandler))
+	store.Run(ctx, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	close(ended)
 }
 

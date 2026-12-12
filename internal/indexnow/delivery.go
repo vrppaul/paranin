@@ -89,7 +89,7 @@ func (held *changes) Pending(string) []string {
 
 // Find is the submission of every address held, on the site as served now, which the attempt in hand sends; none where
 // it holds none.
-func (held *changes) Find(id, _ string) (submission, bool) {
+func (held *changes) Find(_ context.Context, id, _ string) (submission, bool) {
 	held.mutex.Lock()
 	defer held.mutex.Unlock()
 	if id != changesID || len(held.waiting) == 0 {

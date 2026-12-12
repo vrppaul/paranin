@@ -904,8 +904,10 @@ and web routes.
   and the inbox read one list of fields (owner, 2026-11-29); `routes` on
   `document`; `compose` on the foundation and `letter`, whose questions it
   asks, and on `routes`, through which it finds two pages at one address
-  and reads a post's links inside the site back into targets; `outbox`, on
-  the foot with `words`, on nothing of ours, which delivers what leaves the
+  and reads a post's links inside the site back into targets; `alert`, the
+  platform's alert contract, by which the inbox, the outbox and the release
+  tell the owner of a happening or a problem, on nothing of ours; `outbox`, on
+  the foot with `words`, on `alert` alone, which delivers what leaves the
   process, retrying a failed attempt until it takes or is refused for good,
   over a store its caller owns; `inbox`, which keeps a letter in its
   journal, each delivery a mark appended to it and a compaction its one
@@ -1248,6 +1250,7 @@ cmd/paranin
         letter
           document · content · look · assets
             words · typst · outbox
+              alert
 ```
 
 Each part builds only on those below it, as ADR-0003 draws them; what each
@@ -1395,6 +1398,7 @@ internal/compose/        # content → documents and their records
 internal/routes/         # every address of the site
 internal/inbox/          # a letter kept in its journal, then handed to the outbox for each adapter, each delivery a mark appended; a refusal no retry mends waits for the next start
 internal/outbox/         # delivery over a store the caller owns: a worker and a queue for each adapter, waits that grow, a refusal that stops
+internal/alert/          # the platform's alert contract: a happening told once, a problem fired, told again while it lasts and resolved, each a line of the log
 internal/letter/         # what a hirer's letter holds and how each field is checked
 internal/release/        # the content, the build and what was drawn as one snapshot: load and check, a card for every page a preview shows among it, the store that composes and draws each release before it swaps it in, the watch
 internal/document/       # the face-neutral model

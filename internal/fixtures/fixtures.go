@@ -11,10 +11,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	"github.com/vrppaul/paranin/internal/assets"
 	"github.com/vrppaul/paranin/internal/content"
 	"github.com/vrppaul/paranin/internal/document"
@@ -463,3 +465,56 @@ func (counter ErrorCounter) Handle(_ context.Context, record slog.Record) error 
 func (counter ErrorCounter) WithAttrs([]slog.Attr) slog.Handler { return counter }
 
 func (counter ErrorCounter) WithGroup(string) slog.Handler { return counter }
+
+// Telling is one thing a part told its alert.Teller: how, and the key it told it by.
+type Telling struct {
+	Way TellingWay
+	Key string
+}
+
+// TellingWay is how a part told an alert: once, fired or resolved.
+type TellingWay string
+
+const (
+	ToldOnce TellingWay = "once"
+	Fired    TellingWay = "fired"
+	Resolved TellingWay = "resolved"
+)
+
+// RecordedTeller is an alert.Teller that keeps what it is told, so a test reads what a part told by its keys, never by
+// its words.
+type RecordedTeller struct {
+	mutex    sync.Mutex
+	tellings []Telling
+}
+
+// NewRecordedTeller is a teller that has been told nothing yet.
+func NewRecordedTeller() *RecordedTeller {
+	return &RecordedTeller{mutex: sync.Mutex{}, tellings: nil}
+}
+
+func (teller *RecordedTeller) Once(_ context.Context, told alert.Alert) {
+	teller.keep(Telling{Way: ToldOnce, Key: told.Key})
+}
+
+func (teller *RecordedTeller) Fire(_ context.Context, problem alert.Alert) {
+	teller.keep(Telling{Way: Fired, Key: problem.Key})
+}
+
+func (teller *RecordedTeller) Resolve(_ context.Context, key string) {
+	teller.keep(Telling{Way: Resolved, Key: key})
+}
+
+// keep keeps one telling.
+func (teller *RecordedTeller) keep(told Telling) {
+	teller.mutex.Lock()
+	defer teller.mutex.Unlock()
+	teller.tellings = append(teller.tellings, told)
+}
+
+// Tellings are what the teller was told so far, in order.
+func (teller *RecordedTeller) Tellings() []Telling {
+	teller.mutex.Lock()
+	defer teller.mutex.Unlock()
+	return slices.Clone(teller.tellings)
+}

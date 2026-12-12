@@ -52,7 +52,7 @@ func keepServing(test *testing.T, lettersPath string) string {
 		test.Fatalf("Listen(%q) = %v, want no error", socket, err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	served := keephost.New(keepapi.Handler(inbox.New(lettersPath, logger), nil, logger), logger)
+	served := keephost.New(keepapi.Handler(inbox.New(lettersPath, logger, fixtures.NewRecordedTeller()), nil, logger), logger)
 	go func() { _ = served.Serve(listener) }()
 	test.Cleanup(func() { _ = served.Shutdown(context.Background()) })
 	return socket
@@ -62,7 +62,7 @@ func keepServing(test *testing.T, lettersPath string) string {
 func siteKeepingAt(test *testing.T) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
 	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
-	keep, err := keepingOf(logger, "", store)
+	keep, err := keepingOf(logger, fixtures.NewRecordedTeller(), "", store)
 	if err != nil {
 		test.Fatalf("keepingOf() = %v, want no error", err)
 	}
@@ -145,7 +145,7 @@ func TestASiteReachingTheKeepRefusesTheKeepsOwnVariables(test *testing.T) {
 			clearKeepsOwn(test)
 			test.Setenv(variable, socketName)
 			store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
-			if _, err := keepingOf(slog.New(slog.DiscardHandler), "", store); !errors.Is(err, errKeepsOwn) {
+			if _, err := keepingOf(slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), "", store); !errors.Is(err, errKeepsOwn) {
 				test.Errorf("keepingOf() with %s set = %v, want %v", variable, err, errKeepsOwn)
 			}
 		})
@@ -174,7 +174,7 @@ func TestTheKeepsPingerIsOfTheSiteAddressNamed(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			test.Setenv(indexNowKeyVariable, testCase.key)
 			test.Setenv(siteAddressVariable, testCase.address)
-			pinger, err := keepPingerOf(slog.New(slog.DiscardHandler))
+			pinger, err := keepPingerOf(slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 			if (pinger != nil) != testCase.pinger || !errors.Is(err, testCase.fault) || (testCase.fault == nil) != (err == nil) {
 				test.Errorf("keepPingerOf() = %v, %v; want a pinger %t and %v", pinger, err, testCase.pinger, testCase.fault)
 			}

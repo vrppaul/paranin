@@ -82,7 +82,7 @@ func readJournal(test *testing.T, path string) []byte {
 // same on a full journal as on an empty one.
 func TestAMarkAppendsOneLineAndRewritesNothing(test *testing.T) {
 	path := lettersPath(test)
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	keepAll(test, kept, keptAt(test, firstLetter, time.Now(), firstAdapter, secondAdapter))
 	before := readJournal(test, path)
 	markAll(test, kept, deliveryMark{ID: firstLetter, Adapter: firstAdapter})
@@ -96,7 +96,7 @@ func TestAMarkAppendsOneLineAndRewritesNothing(test *testing.T) {
 // its own has taken it out of, as the store that wrote them did.
 func TestAReplayLeavesPendingWhatTheMarksLeft(test *testing.T) {
 	path := lettersPath(test)
-	writer := newStore(path, slog.New(slog.DiscardHandler))
+	writer := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	now := time.Now()
 	keepAll(test, writer,
 		keptAt(test, firstLetter, now, firstAdapter, secondAdapter),
@@ -106,7 +106,7 @@ func TestAReplayLeavesPendingWhatTheMarksLeft(test *testing.T) {
 		deliveryMark{ID: firstLetter, Adapter: firstAdapter},
 		deliveryMark{ID: secondLetter, Adapter: firstAdapter},
 		deliveryMark{ID: secondLetter, Adapter: secondAdapter})
-	reader := newStore(path, slog.New(slog.DiscardHandler))
+	reader := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	if _, err := reader.load(context.Background()); err != nil {
 		test.Fatalf("load = %v, want the journal replayed", err)
 	}
@@ -122,10 +122,10 @@ func TestAReplayLeavesPendingWhatTheMarksLeft(test *testing.T) {
 // is logged as an error, never passed over in silence.
 func TestATornMarkLeavesItsLetterPendingAndIsLogged(test *testing.T) {
 	path := lettersPath(test)
-	keepAll(test, newStore(path, slog.New(slog.DiscardHandler)), keptAt(test, firstLetter, time.Now(), firstAdapter))
+	keepAll(test, newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller()), keptAt(test, firstLetter, time.Now(), firstAdapter))
 	appendTo(test, path, tornMarkOf(firstLetter))
 	logged := fixtures.ErrorCounter{Count: &atomic.Int32{}}
-	reader := newStore(path, slog.New(logged))
+	reader := newStore(path, slog.New(logged), fixtures.NewRecordedTeller())
 	if _, err := reader.load(context.Background()); err != nil {
 		test.Fatalf("load = %v, want the journal replayed", err)
 	}
@@ -139,7 +139,7 @@ func TestATornMarkLeavesItsLetterPendingAndIsLogged(test *testing.T) {
 // with no mark line, so it frees what the marks and the old letters took; the old letters leave what is pending.
 func TestAPruneKeepsTheLettersOfTheYearAndFoldsTheMarks(test *testing.T) {
 	path := lettersPath(test)
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	now := time.Now()
 	since := now.AddDate(-keptYears, 0, 0)
 	keepAll(test, kept,
@@ -175,7 +175,7 @@ func TestAPruneKeepsTheLettersOfTheYearAndFoldsTheMarks(test *testing.T) {
 // short, which the owner reads.
 func TestAPruneDropsATornMarkAndKeepsATornLetter(test *testing.T) {
 	path := lettersPath(test)
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	keepAll(test, kept, keptAt(test, firstLetter, time.Now(), firstAdapter))
 	letterLine := readJournal(test, path)
 	appendTo(test, path, slices.Concat(tornMarkOf(firstLetter), []byte{lineEnd}, []byte(tornLetter), []byte{lineEnd}))
@@ -199,7 +199,7 @@ func keptSaying(test *testing.T, id, message string) keptLetter {
 // findsAsKept fails the test where a store does not find a letter as it was kept, for the first adapter.
 func findsAsKept(test *testing.T, kept *store, letter keptLetter, when string) {
 	test.Helper()
-	if found, isFound := kept.Find(letter.ID, firstAdapter); !isFound || !reflect.DeepEqual(found, letter.Letter) {
+	if found, isFound := kept.Find(context.Background(), letter.ID, firstAdapter); !isFound || !reflect.DeepEqual(found, letter.Letter) {
 		test.Errorf("%s, Find(%s) = %+v, %t; want %+v", when, letter.ID, found, isFound, letter.Letter)
 	}
 }
@@ -228,8 +228,29 @@ func TestAWorkerFindsTheLetterAsKeptWhereverItsLineLies(test *testing.T) {
 	}
 	findsAsKept(test, kept, second, "after a compaction")
 	findsAsKept(test, loaded(test, path), second, "after a load")
-	if _, isFound := kept.Find(first.ID, firstAdapter); isFound {
+	if _, isFound := kept.Find(context.Background(), first.ID, firstAdapter); isFound {
 		test.Errorf("Find(%s) of a letter delivered found it, want none", first.ID)
+	}
+}
+
+// A letter whose line cannot be read as its delivery comes is found as none, so it waits for the next start, and the
+// owner is told.
+func TestALetterUnreadAsItsDeliveryComesIsToldTheOwner(test *testing.T) {
+	path := lettersPath(test)
+	teller := fixtures.NewRecordedTeller()
+	kept := newStore(path, slog.New(slog.DiscardHandler), teller)
+	if _, err := kept.load(context.Background()); err != nil {
+		test.Fatalf("load = %v, want an empty journal", err)
+	}
+	keepAll(test, kept, keptAt(test, firstLetter, time.Now(), firstAdapter))
+	if err := os.Truncate(path, 0); err != nil {
+		test.Fatalf("empty the letters' journal: %v", err)
+	}
+	_, isFound := kept.Find(context.Background(), firstLetter, firstAdapter)
+	told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "letter-unread"}}
+	if isFound || !slices.Equal(teller.Tellings(), told) {
+		test.Errorf("Find of a letter whose line is gone found it %t and told the owner %+v; want not found and %+v",
+			isFound, teller.Tellings(), told)
 	}
 }
 
@@ -239,7 +260,7 @@ func TestAJournalOfLettersAloneLoadsUnchanged(test *testing.T) {
 	folder := test.TempDir()
 	path := filepath.Join(folder, lettersFile)
 	fixtures.WriteIn(test, folder, lettersFile, letterOnlyJournal)
-	reader := newStore(path, slog.New(slog.DiscardHandler))
+	reader := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	if _, err := reader.load(context.Background()); err != nil {
 		test.Fatalf("load = %v, want the journal replayed", err)
 	}
@@ -276,7 +297,7 @@ func TestAFullJournalStillTakesEveryMarkOfItsLetters(test *testing.T) {
 		lettersSize += len(line)
 	}
 	fillFileTo(test, path, fileBound-int64(lettersSize))
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	keepAll(test, kept, held...)
 	if err := kept.keep(context.Background(), keptAt(test, oldLetter, now, firstAdapter)); !errors.Is(err, errFull) {
 		test.Fatalf("keep past the bound = %v, want %v", err, errFull)
@@ -311,7 +332,7 @@ func writtenLetterLine(id, pending, deliveredBy string, messageBytes int) string
 
 // loaded is a store of the journal at a path, the journal loaded.
 func loaded(test *testing.T, path string) *store {
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	if _, err := kept.load(context.Background()); err != nil {
 		test.Fatalf("load = %v, want the journal replayed", err)
 	}

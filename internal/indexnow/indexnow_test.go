@@ -107,7 +107,7 @@ func submissionOf(addresses ...string) submission {
 // ends; it is made in a synctest bubble, so its waits pass on the bubble's clock.
 func pinging(test *testing.T, toldAt endpoint, logged slog.Handler) *Pinger {
 	site := fixtures.Site(fixtures.LoadedContent(test))
-	pinger := NewPinger(slog.New(logged), Settings{
+	pinger := NewPinger(slog.New(logged), fixtures.NewRecordedTeller(), Settings{
 		Key: testKey, Site: func() routes.Site { return site }, Endpoint: "https://indexnow.test/indexnow",
 		Client: &http.Client{Transport: toldAt},
 	})

@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/letter"
 )
@@ -81,6 +82,20 @@ const keptYears = 1
 // What ends each line of the journal
 const lineEnd = '\n'
 
+// What the owner is told, by its key, of a start that finds lines of the journal that do not decode
+const (
+	undecodedKey     = "letters-journal-undecoded"
+	undecodedSummary = "Lines of the letters' journal do not decode: any letter on them is never delivered."
+	undecodedAction  = "The errors beside it name each line's letter where they can; read a letter cut short in the journal."
+)
+
+// What the owner is told, by its key, of a letter to deliver whose line was not read
+const (
+	unreadKey     = "letter-unread"
+	unreadSummary = "A letter to deliver was not read from the letters' journal: it waits for the next start."
+	unreadAction  = "The error beside it says why the journal was not read."
+)
+
 // errFull is the fault of a letter the journal has no room left for.
 var errFull = errors.New("the letters' journal holds as many bytes as it may")
 
@@ -137,12 +152,13 @@ type lineKind struct {
 type store struct {
 	path    string
 	logger  *slog.Logger
+	teller  alert.Teller
 	writing sync.Mutex
 	index   journalIndex
 }
 
-func newStore(path string, logger *slog.Logger) *store {
-	return &store{path: path, logger: logger, writing: sync.Mutex{}, index: newJournalIndex()}
+func newStore(path string, logger *slog.Logger, teller alert.Teller) *store {
+	return &store{path: path, logger: logger, teller: teller, writing: sync.Mutex{}, index: newJournalIndex()}
 }
 
 // keep appends a letter to the journal as one line, making the journal and its folder where there are none; where the
@@ -423,7 +439,8 @@ func readLineAt(journal *os.File, line scannedLine) ([]byte, error) {
 }
 
 // load scans the letters' journal once, at the start, into the store's index, and gives back the letters an adapter
-// has still to deliver, in the journal's order. Each line that does not decode is logged, and all of them counted.
+// has still to deliver, in the journal's order. Each line that does not decode is logged, all of them counted, and
+// the owner told.
 func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	store.writing.Lock()
 	defer store.writing.Unlock()
@@ -451,6 +468,7 @@ func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	store.index = indexOfScan(scanned)
 	if undecoded > 0 {
 		store.logger.ErrorContext(ctx, "lines of the letters' journal do not decode", slog.Int(keyCount, undecoded))
+		store.teller.Once(ctx, alert.Alert{Key: undecodedKey, Summary: undecodedSummary, Action: undecodedAction})
 	}
 	return pending, nil
 }
@@ -506,8 +524,8 @@ func (store *store) Pending(adapter string) []string {
 // Find is the letter of an id that an adapter has still to deliver: the store's index owns what is pending, and a
 // worker asks it before each attempt, which reads the letter's line from the journal where the index says it lies. A
 // letter that is gone, delivered, or none waits for no adapter; one whose line cannot be read is logged, and found at
-// the next start.
-func (store *store) Find(id, adapter string) (letter.Letter, bool) {
+// the next start, and told the owner.
+func (store *store) Find(ctx context.Context, id, adapter string) (letter.Letter, bool) {
 	store.writing.Lock()
 	defer store.writing.Unlock()
 	held, isWaiting := store.index.waitingLine(id, adapter)
@@ -516,7 +534,8 @@ func (store *store) Find(id, adapter string) (letter.Letter, bool) {
 	}
 	found, err := store.readLetter(held)
 	if err != nil {
-		store.logger.Error("a letter to deliver was not read from the journal", slog.String(keyID, id), slog.Any(keyError, err))
+		store.logger.ErrorContext(ctx, "a letter to deliver was not read from the journal", slog.String(keyID, id), slog.Any(keyError, err))
+		store.teller.Once(ctx, alert.Alert{Key: unreadKey, Summary: unreadSummary, Action: unreadAction})
 		return letter.Letter{}, false
 	}
 	return found, true

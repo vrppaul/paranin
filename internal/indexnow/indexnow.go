@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	"github.com/vrppaul/paranin/internal/outbox"
 	"github.com/vrppaul/paranin/internal/routes"
 )
@@ -88,10 +89,10 @@ type Pinger struct {
 }
 
 // NewPinger returns a pinger of the settings' key, site and endpoint, which logs each submission's attempts through the
-// logger.
-func NewPinger(logger *slog.Logger, settings Settings) *Pinger {
+// logger and tells the owner where IndexNow refuses them or they fail for long.
+func NewPinger(logger *slog.Logger, teller alert.Teller, settings Settings) *Pinger {
 	held := newChanges(settings.Key, settings.Site)
-	return &Pinger{changes: held, outbox: outbox.New(held, logger, sender{settings: settings})}
+	return &Pinger{changes: held, outbox: outbox.New(held, logger, teller, sender{settings: settings})}
 }
 
 // Submit has the addresses sent to IndexNow with the ones the pinger holds: ErrNotOfSite where one is not the site's,

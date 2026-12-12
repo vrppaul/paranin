@@ -9,6 +9,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
 // How many random steps the index is tested through, and the seeds of their randomness, fixed so a failure comes back
@@ -46,7 +48,7 @@ func adapterChoices() [][]string {
 func TestTheIndexIsWhatALoadOfTheJournalBuilds(test *testing.T) {
 	random := rand.New(rand.NewPCG(indexSeed, indexStream))
 	path := lettersPath(test)
-	kept := newStore(path, slog.New(slog.DiscardHandler))
+	kept := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	steps := journalSteps()
 	for step := range indexSteps {
 		steps[random.IntN(len(steps))](test, kept, random, step)

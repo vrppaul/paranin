@@ -10,6 +10,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
 // The adapter names and the item id the tests use.
@@ -61,7 +63,7 @@ func (store *memoryStore) Pending(adapter string) []string {
 	return ids
 }
 
-func (store *memoryStore) Find(id, adapter string) (string, bool) {
+func (store *memoryStore) Find(_ context.Context, id, adapter string) (string, bool) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	return id, slices.Contains(store.waiting[id], adapter)
@@ -150,7 +152,7 @@ func TestAStartDeliversWhatTheStoreHoldsPendingForEachAdapter(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), first, second))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), first, second))
 		synctest.Wait()
 		stop()
 		<-ended
@@ -165,7 +167,7 @@ func TestAQueuedItemGoesToTheAdaptersTheStoreHoldsPending(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter, "unknown"}})
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
-		outbox := New(store, slog.New(slog.DiscardHandler), first, second)
+		outbox := New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), first, second)
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, outbox)
 		outbox.Queue(someItem)
@@ -184,7 +186,7 @@ func TestOneAdaptersStuckAttemptDelaysNoOther(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter, secondAdapter}})
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), blockedAdapter{}, adapterOf(secondAdapter, succeeds)))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), blockedAdapter{}, adapterOf(secondAdapter, succeeds)))
 		synctest.Wait()
 		stillWaiting := store.waitingFor(someItem)
 		stop()
@@ -201,7 +203,7 @@ func TestAFailedAttemptWaitsLongerEachTimeUpToACeiling(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		failing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("fails attempt %d", attempt) })
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), failing))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), failing))
 		waits := expectedWaits()
 		time.Sleep(time.Duration(len(waits)) * WaitCeiling)
 		stop()
@@ -233,7 +235,7 @@ func TestAnItemQueuedDuringAFailingAttemptWaitsItsBackoff(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		failing := adapterOf(firstAdapter, failsSlowly)
-		outbox := New(store, slog.New(slog.DiscardHandler), failing)
+		outbox := New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), failing)
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, outbox)
 		time.Sleep(attemptLasts / 2)
@@ -261,7 +263,7 @@ func TestAnAdapterSaysHowLongToWait(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		asking := adapterOf(firstAdapter, askingOnce)
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), asking))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), asking))
 		time.Sleep(askedWait)
 		stop()
 		<-ended
@@ -279,20 +281,107 @@ func askingOnce(attempt int) error {
 	return &RetryAfter{After: askedWait, Err: errors.New("the adapter is busy")}
 }
 
-// An item refused for good is attempted once, and the store is told.
+// An item refused for good is attempted once, the store is told, and the owner told once by the adapter's key.
 func TestARefusedItemIsAttemptedOnceAndTheStoreTold(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
-		refusing := adapterOf(firstAdapter, func(int) error { return &Refusal{Err: errors.New("the adapter is set up wrong")} })
+		refusing := adapterOf(firstAdapter, refuses)
+		teller := fixtures.NewRecordedTeller()
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), refusing))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), teller, refusing))
 		time.Sleep(pastTheCeiling)
 		stop()
 		<-ended
-		if attempts := len(refusing.attemptTimes()); attempts != 1 || !slices.Equal(store.refused, []string{someItem}) {
-			test.Errorf("a refused item was attempted %d times and the store told of %q, want once and of %q", attempts, store.refused, someItem)
+		told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: refusedKey}}
+		if attempts := len(refusing.attemptTimes()); attempts != 1 || !slices.Equal(store.refused, []string{someItem}) ||
+			!slices.Equal(teller.Tellings(), told) {
+			test.Errorf("a refused item was attempted %d times, the store told of %q and the owner %+v; want once, %q and %+v",
+				attempts, store.refused, teller.Tellings(), someItem, told)
 		}
 	})
+}
+
+// refuses is the answer of an adapter that refuses every item for good.
+func refuses(int) error {
+	return &Refusal{Err: errors.New("the adapter is set up wrong")}
+}
+
+// The keys the first adapter's deliveries are told by: refused for good, and failing for long
+const (
+	refusedKey = "delivery-refused:" + firstAdapter
+	failingKey = "deliveries-failing:" + firstAdapter
+)
+
+// How many attempts at an item fail within the threshold of failing for long: by the waits that double from 30
+// seconds, the fifth comes 7 and a half minutes after the first, the sixth 15 and a half, past it
+const failedWithinTheThreshold = 5
+
+// failsPastTheThreshold is the answer of an adapter whose attempts fail past the threshold of failing for long, then
+// deliver.
+func failsPastTheThreshold(attempt int) error {
+	if attempt > failedWithinTheThreshold+1 {
+		return nil
+	}
+	return fmt.Errorf("fails attempt %d", attempt)
+}
+
+// failsWithinTheThreshold is the answer of an adapter whose attempts fail no longer than the threshold of failing for
+// long, then deliver.
+func failsWithinTheThreshold(attempt int) error {
+	if attempt > failedWithinTheThreshold {
+		return nil
+	}
+	return fmt.Errorf("fails attempt %d", attempt)
+}
+
+// failsPastTheThresholdThenRefuses is the answer of an adapter whose attempts fail past the threshold of failing for
+// long, then refuse the item for good.
+func failsPastTheThresholdThenRefuses(attempt int) error {
+	if attempt > failedWithinTheThreshold+1 {
+		return refuses(attempt)
+	}
+	return fmt.Errorf("fails attempt %d", attempt)
+}
+
+// An adapter's deliveries failing for longer than the threshold fire a problem by the adapter's key, and the next
+// attempt that ends an item, a delivery or a refusal, resolves it; failing for less fires nothing.
+func TestDeliveriesFailingForLongFireUntilAnAttemptEndsAnItem(test *testing.T) {
+	cases := []struct {
+		name   string
+		answer func(attempt int) error
+		told   []fixtures.Telling
+	}{
+		{
+			name: "failing past the threshold, then delivered", answer: failsPastTheThreshold,
+			told: []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}, {Way: fixtures.Resolved, Key: failingKey}},
+		},
+		{
+			name: "failing within the threshold, then delivered", answer: failsWithinTheThreshold,
+			told: []fixtures.Telling{{Way: fixtures.Resolved, Key: failingKey}},
+		},
+		{
+			name: "failing past the threshold, then refused", answer: failsPastTheThresholdThenRefuses,
+			told: []fixtures.Telling{
+				{Way: fixtures.Fired, Key: failingKey}, {Way: fixtures.ToldOnce, Key: refusedKey}, {Way: fixtures.Resolved, Key: failingKey},
+			},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				store := storeOf(map[string][]string{someItem: {firstAdapter}})
+				teller := fixtures.NewRecordedTeller()
+				ctx, stop := context.WithCancel(context.Background())
+				ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), teller, adapterOf(firstAdapter, testCase.answer)))
+				time.Sleep(pastTheCeiling)
+				stop()
+				<-ended
+				if got := teller.Tellings(); !slices.Equal(got, testCase.told) {
+					test.Errorf("the owner was told %+v, want %+v", got, testCase.told)
+				}
+			})
+		})
+	}
 }
 
 // An item the store has dropped is never attempted again.
@@ -301,7 +390,7 @@ func TestADroppedItemIsNeverAttemptedAgain(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		failing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("fails attempt %d", attempt) })
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), failing))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), failing))
 		time.Sleep(time.Minute)
 		store.drop(someItem)
 		attemptsBefore := len(failing.attemptTimes())
@@ -320,7 +409,7 @@ func TestAnItemStaysPendingWhenTheOutboxStops(test *testing.T) {
 		store := storeOf(map[string][]string{someItem: {firstAdapter}})
 		blocked := blockedAdapter{}
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), blocked))
+		ended := startRun(ctx, New(store, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), blocked))
 		synctest.Wait()
 		stop()
 		<-ended

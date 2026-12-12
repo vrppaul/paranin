@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	keephost "github.com/vrppaul/paranin/internal/hosting/keep"
 	"github.com/vrppaul/paranin/internal/hosting/reindex"
 	"github.com/vrppaul/paranin/internal/indexnow"
@@ -101,12 +102,12 @@ func (keep keeping) start(ctx context.Context) {
 }
 
 // keepingOf is where the site the store serves hands its letters and changed addresses: the keep at the socket the
-// environment names, or a keep in process where it names none; a fault where it names the socket and a variable of the
-// keep's own, or where the keep in process cannot be made.
-func keepingOf(logger *slog.Logger, indexNowKey string, store *release.Store) (keeping, error) {
+// environment names, or a keep in process where it names none, which tells the owner through the teller; a fault where
+// it names the socket and a variable of the keep's own, or where the keep in process cannot be made.
+func keepingOf(logger *slog.Logger, teller alert.Teller, indexNowKey string, store *release.Store) (keeping, error) {
 	socket := os.Getenv(keepSocketVariable)
 	if socket == "" {
-		return keepingInProcess(logger, indexNowKey, store)
+		return keepingInProcess(logger, teller, indexNowKey, store)
 	}
 	for _, variable := range keepsOwnVariables() {
 		if os.Getenv(variable) != "" {
@@ -132,14 +133,14 @@ func keepingAt(socket string, logger *slog.Logger) keeping {
 
 // keepingInProcess keeps the letters and tells IndexNow in the site's own process: the inbox the environment names and
 // an IndexNow pinger of the key for the site as the store serves it now, each run beside the site.
-func keepingInProcess(logger *slog.Logger, indexNowKey string, store *release.Store) (keeping, error) {
-	letters, err := inboxOf(logger)
+func keepingInProcess(logger *slog.Logger, teller alert.Teller, indexNowKey string, store *release.Store) (keeping, error) {
+	letters, err := inboxOf(logger, teller)
 	if err != nil {
 		// a site with no keep does not start, so it never reads this one
 		var none keeping
 		return none, err
 	}
-	pinger := pingerOf(logger, indexNowKey, func() routes.Site { return store.Current().Site.Addresses })
+	pinger := pingerOf(logger, teller, indexNowKey, func() routes.Site { return store.Current().Site.Addresses })
 	return keeping{
 		letters: letters,
 		changes: pinger,
@@ -150,13 +151,13 @@ func keepingInProcess(logger *slog.Logger, indexNowKey string, store *release.St
 
 // pingerOf is an IndexNow pinger of a key for a site, which sends to the endpoint every search engine that reads
 // IndexNow shares.
-func pingerOf(logger *slog.Logger, indexNowKey string, site func() routes.Site) *indexnow.Pinger {
-	return indexnow.NewPinger(logger, indexnow.Settings{Key: indexNowKey, Site: site, Endpoint: indexNowEndpoint, Client: &http.Client{}})
+func pingerOf(logger *slog.Logger, teller alert.Teller, indexNowKey string, site func() routes.Site) *indexnow.Pinger {
+	return indexnow.NewPinger(logger, teller, indexnow.Settings{Key: indexNowKey, Site: site, Endpoint: indexNowEndpoint, Client: &http.Client{}})
 }
 
 // keepPingerOf is the keep's IndexNow pinger, of the key and for the site at the address the environment names; none
 // where it names no key, and a fault where it names a key and no address a site is served at.
-func keepPingerOf(logger *slog.Logger) (*indexnow.Pinger, error) {
+func keepPingerOf(logger *slog.Logger, teller alert.Teller) (*indexnow.Pinger, error) {
 	indexNowKey, err := indexNowKeyOf(false)
 	if err != nil || indexNowKey == "" {
 		return nil, err
@@ -167,7 +168,7 @@ func keepPingerOf(logger *slog.Logger) (*indexnow.Pinger, error) {
 	}
 	// the keep names no feed and serves no translation, so the site's tag authority and languages are none of its
 	site := routes.New(address, "", nil)
-	return pingerOf(logger, indexNowKey, func() routes.Site { return site }), nil
+	return pingerOf(logger, teller, indexNowKey, func() routes.Site { return site }), nil
 }
 
 // siteAddressOf is the address a site is served at as written: an origin of http or https, with no path but a slash;
@@ -192,9 +193,9 @@ func logKeepHealth(ctx context.Context, client *keepapi.Client, logger *slog.Log
 	logger.InfoContext(ctx, "the keep answers")
 }
 
-// keep runs the keep: the inbox the environment names, which keeps and delivers the letters, and an IndexNow pinger
-// where it names a key, both served to the site on the socket it names, until a stop; a fault where the socket is not
-// named or cannot be made, or a part cannot be.
+// keep runs the keep: the inbox the environment names, which keeps and delivers the letters, telling the owner of one
+// lost or late, and an IndexNow pinger where it names a key, both served to the site on the socket it names, until a
+// stop; a fault where the socket is not named or cannot be made, or a part cannot be.
 func keep() int {
 	stopping, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -204,12 +205,13 @@ func keep() int {
 		logger.Error("the keep's socket is refused", errorKey, err)
 		return failed
 	}
-	letters, err := inboxOf(logger)
+	teller := alert.NewLines(logger)
+	letters, err := inboxOf(logger, teller)
 	if err != nil {
 		logger.Error(inboxUnmade, errorKey, err)
 		return failed
 	}
-	pinger, err := keepPingerOf(logger)
+	pinger, err := keepPingerOf(logger, teller)
 	if err != nil {
 		logger.Error("IndexNow's pinger cannot be made", errorKey, err)
 		return failed
@@ -227,6 +229,7 @@ func keep() int {
 	}
 	keepServer := keephost.New(keepapi.Handler(letters, changes, logger), logger)
 	failures := make(chan error, 1)
+	go teller.Run(stopping)
 	go deliverLetters(stopping, letters, logger)
 	go func() { failures <- keepServer.Serve(listener) }()
 	logger.Info("keeping", keepSocketKey, settings.SocketPath, groupKey, settings.GroupID, adaptersKey, letters.Adapters(),

@@ -177,7 +177,7 @@ func (discardingWriter) WriteHeader(int) {}
 // answers it as sent and keeps it once.
 func TestALetterSentAgainAfterALostAnswerIsKeptOnce(test *testing.T) {
 	path := filepath.Join(test.TempDir(), "messages.jsonl")
-	letters := inbox.New(path, slog.New(slog.DiscardHandler))
+	letters := inbox.New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	client := serving(test, &losingFirstAnswer{handler: Handler(letters, nil, slog.New(slog.DiscardHandler)), mutex: sync.Mutex{}, served: 0})
 	offer, from := offerOf(test), netip.MustParseAddr(testClient)
 	first := client.Receive(context.Background(), fieldsOf(fixtureMail), offer, from)
@@ -193,7 +193,7 @@ func TestALetterSentAgainAfterALostAnswerIsKeptOnce(test *testing.T) {
 // A letter with problems is refused by the keep for them, as the keep alone reads a letter, and the site is answered
 // each problem.
 func TestALetterWithProblemsIsRefusedByTheKeep(test *testing.T) {
-	letters := inbox.New(filepath.Join(test.TempDir(), "messages.jsonl"), slog.New(slog.DiscardHandler))
+	letters := inbox.New(filepath.Join(test.TempDir(), "messages.jsonl"), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	client := serving(test, Handler(letters, nil, slog.New(slog.DiscardHandler)))
 	got := client.Receive(context.Background(), fieldsOf(badMail), offerOf(test), netip.MustParseAddr(testClient))
 	if want := letter.Outcome(letter.Refused{First: letter.MailMalformed, Others: letter.Problems{}}); !reflect.DeepEqual(got, want) {
@@ -233,7 +233,7 @@ func TestChangedAddressesReachTheKeepsPinger(test *testing.T) {
 // and more than the pinger holds with 503, as it holds less once IndexNow takes them.
 func TestChangedAddressesRefusedAreAnsweredByWhy(test *testing.T) {
 	site := fixtures.Site(fixtures.LoadedContent(test))
-	pinger := indexnow.NewPinger(slog.New(slog.DiscardHandler), indexnow.Settings{
+	pinger := indexnow.NewPinger(slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), indexnow.Settings{
 		Key: changedKey, Site: func() routes.Site { return site }, Endpoint: "", Client: nil,
 	})
 	full := &stubChanges{fault: indexnow.ErrFull, mutex: sync.Mutex{}, handed: nil}

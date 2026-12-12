@@ -183,7 +183,7 @@ func journalOf(test *testing.T, path string) writtenJournal {
 	if err != nil {
 		test.Fatalf("read the letters' journal: %v", err)
 	}
-	reader := newStore(path, slog.New(slog.DiscardHandler))
+	reader := newStore(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	written := writtenJournal{letters: []keptLetter{}, marks: []deliveryMark{}}
 	for line := range bytes.Lines(journal) {
 		record, isDecoded := reader.decode(context.Background(), line)
@@ -212,7 +212,7 @@ func startRun(ctx context.Context, inbox *Inbox) <-chan error {
 func TestALetterTakenIsKeptInAFileOnlyItsOwnerReads(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds))
 		taken := letterOf(test, fieldsOfARole())
 		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
@@ -238,7 +238,7 @@ func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler), first, second)
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), first, second)
 		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
@@ -266,7 +266,7 @@ func TestAKeptLetterIsDeliveredByEveryAdapter(test *testing.T) {
 func TestALetterRefusedAsTooManyLeavesNoLine(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
 			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
@@ -288,7 +288,7 @@ func TestARunFailsWhereTheLettersFileIsUnreadable(test *testing.T) {
 		test.Fatalf("put a folder in the letters' file's place: %v", err)
 	}
 	adapter := adapterOf(firstAdapter, succeeds)
-	inbox := New(path, slog.New(slog.DiscardHandler), adapter)
+	inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), adapter)
 	if err := inbox.Run(context.Background()); !errors.Is(err, syscall.EISDIR) || adapter.deliveries != 0 {
 		test.Errorf("Run over an unreadable file = %v after %d deliveries, want the fault %v and none", err, adapter.deliveries, syscall.EISDIR)
 	}
@@ -300,13 +300,13 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		quiet := slog.New(slog.DiscardHandler)
-		before := New(path, quiet, adapterOf(firstAdapter, succeeds))
+		before := New(path, quiet, fixtures.NewRecordedTeller(), adapterOf(firstAdapter, succeeds))
 		if got := before.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		first, second := adapterOf(firstAdapter, succeeds), adapterOf(secondAdapter, succeeds)
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(path, quiet, first, second))
+		ended := startRun(ctx, New(path, quiet, fixtures.NewRecordedTeller(), first, second))
 		synctest.Wait()
 		stop()
 		if err := <-ended; err != nil {
@@ -322,12 +322,12 @@ func TestAStartSendsWhatIsPendingToTheAdapterThatIsNamed(test *testing.T) {
 	})
 }
 
-// A line of the file that does not decode is logged as an error and never passed over in silence, and the letters
-// round it are delivered.
+// A line of the file that does not decode is logged as an error and told the owner, never passed over in silence, and
+// the letters round it are delivered.
 func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
+		before := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), adapterOf(firstAdapter, succeeds))
 		if got := before.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
@@ -336,13 +336,16 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
 		adapter, logged := adapterOf(firstAdapter, succeeds), fixtures.ErrorCounter{Count: &atomic.Int32{}}
+		teller := fixtures.NewRecordedTeller()
 		ctx, stop := context.WithCancel(context.Background())
-		ended := startRun(ctx, New(path, slog.New(logged), adapter))
+		ended := startRun(ctx, New(path, slog.New(logged), teller, adapter))
 		synctest.Wait()
 		stop()
 		<-ended
-		if adapter.deliveries != 2 || logged.Count.Load() == 0 {
-			test.Errorf("the start delivered %d letters and logged %d errors; want two and some", adapter.deliveries, logged.Count.Load())
+		told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "letters-journal-undecoded"}}
+		if adapter.deliveries != 2 || logged.Count.Load() == 0 || !slices.Equal(teller.Tellings(), told) {
+			test.Errorf("the start delivered %d letters, logged %d errors and told the owner %+v; want two, some and %+v",
+				adapter.deliveries, logged.Count.Load(), teller.Tellings(), told)
 		}
 	})
 }
@@ -352,7 +355,7 @@ func TestALineThatDoesNotDecodeIsLoggedAndTheOthersDeliver(test *testing.T) {
 func TestAStartRemovesWhatAStoppedWriteLeftBesideTheLettersFile(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		before := New(path, slog.New(slog.DiscardHandler), adapterOf(firstAdapter, succeeds))
+		before := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), adapterOf(firstAdapter, succeeds))
 		if got := before.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
@@ -360,7 +363,7 @@ func TestAStartRemovesWhatAStoppedWriteLeftBesideTheLettersFile(test *testing.T)
 		fixtures.WriteIn(test, filepath.Dir(path), filepath.Base(leftover), "half of a rewrite")
 		ctx, stop := context.WithCancel(context.Background())
 		// no adapter runs, so no delivery rewrites the file and takes the leftover's place
-		ended := startRun(ctx, New(path, slog.New(slog.DiscardHandler)))
+		ended := startRun(ctx, New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller()))
 		synctest.Wait()
 		stop()
 		<-ended
@@ -375,7 +378,7 @@ func TestAStartRemovesWhatAStoppedWriteLeftBesideTheLettersFile(test *testing.T)
 func TestADroppedLetterIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		refusing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("refuses attempt %d", attempt) })
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), refusing)
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), refusing)
 		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
@@ -399,7 +402,7 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		path := lettersPath(test)
 		quiet := slog.New(slog.DiscardHandler)
 		refusing := adapterOf(firstAdapter, func(int) error { return &outbox.Refusal{Err: errors.New("the adapter is set up wrong")} })
-		inbox := New(path, quiet, refusing)
+		inbox := New(path, quiet, fixtures.NewRecordedTeller(), refusing)
 		if got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive = %+v, want it sent", got)
 		}
@@ -417,7 +420,7 @@ func TestARefusedLetterIsTriedAgainAtTheNextStart(test *testing.T) {
 		}
 		mended := adapterOf(firstAdapter, succeeds)
 		ctx, stop = context.WithCancel(context.Background())
-		ended = startRun(ctx, New(path, quiet, mended))
+		ended = startRun(ctx, New(path, quiet, fixtures.NewRecordedTeller(), mended))
 		synctest.Wait()
 		stop()
 		<-ended
@@ -446,7 +449,7 @@ func TestALetterReceivedComesOutSentAsReadOrRefusedByItsProblems(test *testing.T
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				path := lettersPath(test)
-				inbox := New(path, slog.New(slog.DiscardHandler))
+				inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 				got := inbox.Receive(context.Background(), testCase.fields, offerOf(test), netip.MustParseAddr(firstClient))
 				if !reflect.DeepEqual(got, testCase.want) {
 					test.Errorf("Receive(%+v) = %+v, want %+v", testCase.fields, got, testCase.want)
@@ -470,17 +473,21 @@ func TestALetterNotKeptIsToldAndSentByNoAdapter(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				path := lettersPath(test)
 				testCase.prepare(test, path)
-				adapter := adapterOf(firstAdapter, succeeds)
-				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
+				adapter, teller := adapterOf(firstAdapter, succeeds), fixtures.NewRecordedTeller()
+				inbox := New(path, slog.New(slog.DiscardHandler), teller, adapter)
 				got := inbox.Receive(context.Background(), fieldsOfARole(), offerOf(test), netip.MustParseAddr(firstClient))
+				// the journal filled with holes reads as a line that does not decode, which the run tells of too
+				toldOfTheLetter := teller.Tellings()
 				ctx, stop := context.WithCancel(context.Background())
 				ended := startRun(ctx, inbox)
 				synctest.Wait()
 				stop()
 				<-ended
 				notKept := letter.NotSent{Reason: letter.NotKept}
-				if got != letter.Outcome(notKept) || len(adapter.attemptTimes()) != 0 {
-					test.Errorf("Receive = %+v after %d attempts; want %+v and no attempt", got, len(adapter.attemptTimes()), notKept)
+				told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "letter-not-kept"}}
+				if got != letter.Outcome(notKept) || len(adapter.attemptTimes()) != 0 || !slices.Equal(toldOfTheLetter, told) {
+					test.Errorf("Receive = %+v after %d attempts, the owner told %+v; want %+v, no attempt and %+v",
+						got, len(adapter.attemptTimes()), toldOfTheLetter, notKept, told)
 				}
 			})
 		})
@@ -514,7 +521,7 @@ func blockFolder(test *testing.T, path string) {
 func TestAStartDropsTheLettersOfMoreThanAYear(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		start := time.Now()
 		if got := inbox.Receive(context.Background(), fieldsNumbered(0), offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 			test.Fatalf("Receive of the older letter = %+v, want it sent", got)
@@ -568,7 +575,7 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
 				adapter := adapterOf(firstAdapter, succeeds)
 				path := lettersPath(test)
-				inbox := New(path, slog.New(slog.DiscardHandler), adapter)
+				inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), adapter)
 				taken := fieldsNumbered(0)
 				if got := inbox.Receive(context.Background(), taken, offerOf(test), netip.MustParseAddr(firstClient)); !isSent(got) {
 					test.Fatalf("Receive = %+v, want it sent", got)
@@ -593,7 +600,7 @@ func TestAResentLetterIsKeptAndDeliveredOnce(test *testing.T) {
 // A letter sent again costs its client no rate, so as many other letters as the rate allows are still taken.
 func TestAResentLetterCostsNoRate(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		client := netip.MustParseAddr(firstClient)
 		for range clientLetters + 1 {
 			if got := inbox.Receive(context.Background(), fieldsNumbered(0), offerOf(test), client); !isSent(got) {
@@ -611,7 +618,7 @@ func TestAResentLetterCostsNoRate(test *testing.T) {
 // A client at its rate that sends its last letter again is told it is kept, not told it writes too much.
 func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+		inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters {
 			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), client); !isSent(got) {
@@ -628,7 +635,7 @@ func TestAResentLetterIsToldKeptAtTheRate(test *testing.T) {
 func TestALetterSentAtOnceSeveralTimesIsKeptOnce(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		taken := fieldsNumbered(0)
 		var sending sync.WaitGroup
 		for range clientLetters {
@@ -652,7 +659,7 @@ func expectTaken(test *testing.T, inbox *Inbox, taken letter.Fields, client neti
 func TestARunDropsALetterAYearOldAfterADay(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
-		inbox := New(path, slog.New(slog.DiscardHandler))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		start := time.Now()
 		ctx, stop := context.WithCancel(context.Background())
 		ended := startRun(ctx, inbox)
@@ -678,7 +685,7 @@ func TestALetterNotKeptCostsNoRate(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
 		path := lettersPath(test)
 		blockFolder(test, path)
-		inbox := New(path, slog.New(slog.DiscardHandler))
+		inbox := New(path, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 		client := netip.MustParseAddr(firstClient)
 		for number := range clientLetters + 1 {
 			notKept := letter.NotSent{Reason: letter.NotKept}
@@ -747,7 +754,7 @@ func TestTheRatesHoldEachClientAndEachAllocation(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
-				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 				for number, client := range testCase.earlier {
 					if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), netip.MustParseAddr(client)); !isSent(got) {
 						test.Fatalf("Receive from %s = %+v, want it sent", client, got)
@@ -800,7 +807,7 @@ func TestTheCapHoldsLettersOfOneWording(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			synctest.Test(test, func(test *testing.T) {
-				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler))
+				inbox := New(lettersPath(test), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 				senders := clientsOf(ownAllocations, identicalLetters+1)
 				fields := fieldsOfARole()
 				fields.Message = oneWording
@@ -823,11 +830,11 @@ func TestTheCapHoldsLettersOfOneWording(test *testing.T) {
 
 // Letters from everyone together are taken three hundred an hour, each client and allocation within its own rates, as
 // a site broken into names any client it likes: the next, a minute short of the hour, is told as too many and alerts
-// once, at Error, a second refused alerts no more, and once the hour is out a letter is taken again.
+// once, at Error and to the owner, a second refused alerts no more, and once the hour is out a letter is taken again.
 func TestTheCeilingHoldsLettersFromEveryone(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		logged := fixtures.ErrorCounter{Count: &atomic.Int32{}}
-		inbox := New(lettersPath(test), slog.New(logged))
+		logged, teller := fixtures.ErrorCounter{Count: &atomic.Int32{}}, fixtures.NewRecordedTeller()
+		inbox := New(lettersPath(test), slog.New(logged), teller)
 		senders := clientsOf(manyAllocations, everyoneLetters+2)
 		for number, sender := range senders[:everyoneLetters] {
 			if got := inbox.Receive(context.Background(), fieldsNumbered(number), offerOf(test), netip.MustParseAddr(sender)); !isSent(got) {
@@ -843,9 +850,10 @@ func TestTheCeilingHoldsLettersFromEveryone(test *testing.T) {
 		time.Sleep(time.Minute)
 		later := inbox.Receive(context.Background(), fieldsNumbered(len(senders)), offerOf(test), netip.MustParseAddr(senders[0]))
 		tooMany := letter.Outcome(letter.NotSent{Reason: letter.TooMany})
-		if !slices.Equal(refused, []letter.Outcome{tooMany, tooMany}) || alerts != 1 || !isSent(later) {
-			test.Errorf("past the ceiling = %+v with %d alerts, an hour on %+v; want too many twice, one alert, then sent",
-				refused, alerts, later)
+		told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "letters-ceiling"}}
+		if !slices.Equal(refused, []letter.Outcome{tooMany, tooMany}) || alerts != 1 || !slices.Equal(teller.Tellings(), told) || !isSent(later) {
+			test.Errorf("past the ceiling = %+v with %d alerts and the owner told %+v, an hour on %+v; "+
+				"want too many twice, one alert, %+v, then sent", refused, alerts, teller.Tellings(), later, told)
 		}
 	})
 }

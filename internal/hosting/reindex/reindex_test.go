@@ -148,7 +148,7 @@ func notify(test *testing.T, handedTo recorder, start func(test *testing.T, fold
 	}
 	running, stop := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
-	go store.Run(running, slog.New(slog.DiscardHandler))
+	go store.Run(running, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	go runNotifier(running, notifier, stopped)
 	test.Cleanup(func() { stopNotifier(stop, stopped) })
 	return site

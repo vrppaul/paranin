@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	"github.com/vrppaul/paranin/internal/compose"
 )
 
@@ -18,6 +19,18 @@ const faultsKey = "faults"
 
 // What a store refuses to reload before its first load, which Open alone makes
 var errNotOpen = errors.New("the store reloads only once it is open")
+
+// What the owner is told, by its key, of a new release refused, by a reload or by a post coming out
+const (
+	refusedKey     = "release-refused"
+	refusedSummary = "A new release was refused, and the site serves the one before it."
+	refusedAction  = "The error beside it holds the faults: mend the content, then reload."
+)
+
+// RefusedAlert is what the owner is told of a new release refused, which leaves the site serving the one before it.
+func RefusedAlert() alert.Alert {
+	return alert.Alert{Key: refusedKey, Summary: refusedSummary, Action: refusedAction}
+}
 
 // Composition is a snapshot composed for the audience a store serves, at the moment it was composed: what every
 // drawing a host registers draws from.
@@ -135,8 +148,9 @@ func (store *Store) load() error {
 }
 
 // Run swaps the release in again, composed and drawn anew, each time a post dated later comes out, until the context
-// ends. A post's coming out that fails is logged, and the release served stays until the next reload.
-func (store *Store) Run(ctx context.Context, logger *slog.Logger) {
+// ends. A post's coming out that fails is logged and told the owner, and the release served stays until the next
+// reload.
+func (store *Store) Run(ctx context.Context, logger *slog.Logger, teller alert.Teller) {
 	swaps := store.Swaps()
 	refused := time.Time{}
 	for {
@@ -148,6 +162,7 @@ func (store *Store) Run(ctx context.Context, logger *slog.Logger) {
 		case <-comingOut(comesOut, refused):
 			if err := store.comeOut(); err != nil {
 				logger.Error("the site is not drawn again as a post comes out", faultsKey, err.Error())
+				teller.Once(ctx, RefusedAlert())
 				refused = comesOut
 			}
 		}

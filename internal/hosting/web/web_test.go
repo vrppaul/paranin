@@ -1134,7 +1134,7 @@ func servedWith(test *testing.T, folder string, drafts bool, settings Settings) 
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	go store.Run(test.Context(), slog.New(slog.DiscardHandler))
+	go store.Run(test.Context(), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
 	return server, store
 }
 

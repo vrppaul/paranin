@@ -1,5 +1,6 @@
-// Package outbox delivers items out of the process, one worker per adapter, and retries what fails. It keeps no
-// file and opens no connection: the caller's store holds what is pending, and its adapters make the attempts.
+// Package outbox delivers items out of the process, one worker per adapter, and retries what fails, telling the owner
+// of a delivery refused for good and of deliveries failing for long. It keeps no file and opens no connection: the
+// caller's store holds what is pending, and its adapters make the attempts.
 package outbox
 
 import (
@@ -7,6 +8,8 @@ import (
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/vrppaul/paranin/internal/alert"
 )
 
 // The keys of the log lines' values.
@@ -31,7 +34,7 @@ type Store[Payload any] interface {
 	// Pending returns the ids of the items the adapter has still to deliver.
 	Pending(adapter string) []string
 	// Find returns the payload before each attempt, and false when the item is gone or the adapter has delivered it.
-	Find(id, adapter string) (Payload, bool)
+	Find(ctx context.Context, id, adapter string) (Payload, bool)
 	// Delivered records that the adapter has delivered the item.
 	Delivered(ctx context.Context, id, adapter string) error
 	// Refused records that the adapter refused the item for good; the store keeps it pending for the next start, or
@@ -45,11 +48,12 @@ type Outbox[Payload any] struct {
 	workers []*worker[Payload]
 }
 
-// New returns an outbox of the adapters over the store. It delivers nothing until Run.
-func New[Payload any](store Store[Payload], logger *slog.Logger, adapters ...Adapter[Payload]) *Outbox[Payload] {
+// New returns an outbox of the adapters over the store, which tells the owner of an adapter's deliveries refused or
+// failing for long. It delivers nothing until Run.
+func New[Payload any](store Store[Payload], logger *slog.Logger, teller alert.Teller, adapters ...Adapter[Payload]) *Outbox[Payload] {
 	outbox := &Outbox[Payload]{store: store, workers: make([]*worker[Payload], 0, len(adapters))}
 	for _, adapter := range adapters {
-		outbox.workers = append(outbox.workers, &worker[Payload]{adapter: adapter, queue: newQueue(), store: store, logger: logger})
+		outbox.workers = append(outbox.workers, newWorker(adapter, store, logger, teller))
 	}
 	return outbox
 }

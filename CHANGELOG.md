@@ -4,6 +4,8 @@ Nothing has been released. The site is being rebuilt on the foundation of `docs/
 
 ## Unreleased
 
+- Pavel is told when a letter is lost or late, now that an error line alone tells him nothing: the site writes an alert event, as the platform's contract asks, beside the error. Once each for a letter not kept, the ceiling on letters from everyone refusing one, lines of the letters' journal that do not decode, a letter to deliver that could not be read, a delivery refused for good, and a new release refused. Deliveries by Telegram or to IndexNow failing for more than ten minutes are told as a problem, again every twenty minutes while it lasts, and its end once one goes through. Each alert line is counted among the events written, so the platform sees one lost on its way.
+
 - On a phone the résumé's list of roles stands newest first, as the experience tab does. A copy button, a command's or a block of code's, keeps its width when its word turns to the one for a copy done, so nothing beside it moves. A small tile of the latest posts keeps a row clear above its title, from the line its day is set into, as below it.
 
 - On a phone the "write me" sheet stands over the on-screen keyboard, in iOS Safari too, which leaves the page's layout as it was and only shrinks what the screen shows: the sheet's foot rests on the keyboard's top, the whole sheet fits the part of the screen left above it, and the field typed in scrolls into sight inside the sheet.

@@ -240,8 +240,9 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin/internal/letter
               desc: a letter's model builds on content, never the other way
-        # The word catalogues and the delivery stand on nothing of ours: the catalogues are read by the parts above them,
-        # and the delivery is handed what to store and how to attempt, so it reads no file and reaches no network
+        # The word catalogues stand on nothing of ours, and the delivery on the alert contract alone: the catalogues are
+        # read by the parts above them, and the delivery is handed what to store, how to attempt and whom to tell, so it
+        # reads no file and reaches no network
         words-on-nothing:
           list-mode: lax
           files:
@@ -286,6 +287,17 @@ linters:
               desc: the record of what readers do stands on nothing of ours
             - pkg: net
               desc: an event names no address; the visitors package reads one and keeps none
+        # The inbox, the outbox and the release tell the owner through the platform's alert contract, so it stands under
+        # them all on nothing of ours
+        alert-on-nothing:
+          list-mode: lax
+          files:
+            - "**/internal/alert/**"
+          allow:
+            - github.com/vrppaul/paranin/internal/alert
+          deny:
+            - pkg: github.com/vrppaul/paranin
+              desc: the alert contract stands on nothing of ours
         # Who a reader is stands on who a client is and the record's model alone: it is the one place an address enters
         # the record, and it keeps none
         visitors-on-clients-and-events:
@@ -329,17 +341,20 @@ linters:
           deny:
             - pkg: github.com/vrppaul/paranin
               desc: Typst's run stands on nothing of ours; a face hands it a template and its facts
-        outbox-on-nothing:
+        outbox-on-the-alert-contract:
           list-mode: lax
           files:
             - "**/internal/outbox/**"
             - "!**/internal/outbox/overhttp/**"
           allow:
             - github.com/vrppaul/paranin/internal/outbox
+            - github.com/vrppaul/paranin/internal/alert
           deny:
             - pkg: github.com/vrppaul/paranin
-              desc: &outbox-alone the delivery stands on nothing of ours; its caller hands it a store and adapters
+              desc: the delivery stands on the alert contract alone; its caller hands it a store, adapters and a teller
             - pkg: os
+              desc: &outbox-alone the delivery reads no file and reaches no network; its caller hands it a store and adapters
+            - pkg: net
               desc: *outbox-alone
             - pkg: net
               desc: *outbox-alone
@@ -373,9 +388,10 @@ linters:
             - github.com/vrppaul/paranin/internal/indexnow
             - github.com/vrppaul/paranin/internal/outbox
             - github.com/vrppaul/paranin/internal/routes
+            - github.com/vrppaul/paranin/internal/alert
           deny:
             - pkg: github.com/vrppaul/paranin
-              desc: IndexNow's pinger stands on the outbox and routes alone; whoever holds the releases hands it what changed
+              desc: IndexNow's pinger stands on the outbox, routes and the alert contract alone; whoever holds the releases hands it what changed
         # The private API between the site and the keep carries a letter and the changed addresses, so it stands on
         # their models alone; the composition root hands its handler the keep's parts. Its tests run a real inbox
         keepapi-on-the-letter:

@@ -28,6 +28,16 @@ const (
 	refusedAction  = "The error beside it holds the faults: mend the content, then reload."
 )
 
+// refusal is what raised the alert of a release refused: a reload, whose folders stay unloaded until a reload loads
+// them, or a post's coming out, which a later coming out or a reload mends; none while the alert is not open.
+type refusal int
+
+const (
+	refusedByNone refusal = iota
+	refusedByReload
+	refusedByComingOut
+)
+
 // Teller tells the owner of a problem with an end: fired while it lasts, resolved when it ends.
 type Teller interface {
 	Fire(ctx context.Context, problem alert.Alert)
@@ -61,6 +71,8 @@ type Store struct {
 	// drafts is whether the site is composed for its author, who reads the drafts too
 	drafts bool
 	teller Teller
+	// refusedBy is what raised the alert of a release refused that is open, which says what ends it
+	refusedBy refusal
 	// drawers and swaps are what the hosts registered, each read at every swap
 	drawers []drawer
 	swaps   []chan<- struct{}
@@ -74,8 +86,8 @@ type Store struct {
 // opens.
 func NewStore(folders Folders, drafts bool, teller Teller) *Store {
 	return &Store{
-		folders: folders, drafts: drafts, teller: teller, drawers: nil, swaps: nil, current: atomic.Pointer[served]{},
-		changing: sync.Mutex{},
+		folders: folders, drafts: drafts, teller: teller, refusedBy: refusedByNone, drawers: nil, swaps: nil,
+		current: atomic.Pointer[served]{}, changing: sync.Mutex{},
 	}
 }
 
@@ -138,16 +150,31 @@ func (store *Store) Reload(ctx context.Context) error {
 		return errNotOpen
 	}
 	if err := store.load(); err != nil {
-		store.tellRefused(ctx, err)
+		store.tellRefused(ctx, err, refusedByReload)
 		return err
 	}
-	store.teller.Resolve(ctx, refusedKey)
+	store.endRefused(ctx)
 	return nil
 }
 
-// tellRefused tells the owner the site serves an older release, as a new one was refused for a fault.
-func (store *Store) tellRefused(ctx context.Context, err error) {
+// tellRefused tells the owner the site serves an older release, as a new one was refused for a fault by a reload or a
+// coming out, and keeps what raised it: a refused reload stays the cause until a reload loads. Its caller holds
+// changing.
+func (store *Store) tellRefused(ctx context.Context, err error, cause refusal) {
+	if store.refusedBy != refusedByReload {
+		store.refusedBy = cause
+	}
 	store.teller.Fire(ctx, alert.Alert{Key: refusedKey, Summary: refusedSummary, Action: refusedAction, Fault: err})
+}
+
+// endRefused tells the owner the site serves its newest release again, where he was told it did not. Its caller holds
+// changing.
+func (store *Store) endRefused(ctx context.Context) {
+	if store.refusedBy == refusedByNone {
+		return
+	}
+	store.refusedBy = refusedByNone
+	store.teller.Resolve(ctx, refusedKey)
 }
 
 // load loads the folders and swaps the release in, its site the one the check composed where the public reads it. Its
@@ -179,9 +206,8 @@ func (store *Store) Run(ctx context.Context, logger *slog.Logger) {
 			return
 		case <-swaps:
 		case <-comingOut(comesOut, refused):
-			if err := store.comeOut(); err != nil {
-				logger.Error("the site is not drawn again as a post comes out", faultsKey, err.Error())
-				store.tellRefused(ctx, err)
+			if err := store.comeOut(ctx); err != nil {
+				logger.ErrorContext(ctx, "the site is not drawn again as a post comes out", faultsKey, err.Error())
 				refused = comesOut
 			}
 		}
@@ -198,8 +224,9 @@ func comingOut(comesOut, refused time.Time) <-chan time.Time {
 }
 
 // comeOut composes and draws the snapshot served again once a post dated later has come out, and swaps it in; nothing
-// where a reload since composed a site past that moment.
-func (store *Store) comeOut() error {
+// where a reload since composed a site past that moment. A coming out refused is told the owner, and one swapped in
+// ends what a refused coming out told, never what a refused reload did, as the folders still are not loaded.
+func (store *Store) comeOut(ctx context.Context) error {
 	store.changing.Lock()
 	defer store.changing.Unlock()
 	last, moment := store.Current(), time.Now()
@@ -207,7 +234,15 @@ func (store *Store) comeOut() error {
 		return nil
 	}
 	audience := compose.Audience{At: moment, Drafts: store.drafts}
-	return store.swapIn(&Composition{Snapshot: last.Snapshot, Audience: audience, Site: compose.SiteOf(last.Snapshot.Prepared, audience)})
+	composition := &Composition{Snapshot: last.Snapshot, Audience: audience, Site: compose.SiteOf(last.Snapshot.Prepared, audience)}
+	if err := store.swapIn(composition); err != nil {
+		store.tellRefused(ctx, err, refusedByComingOut)
+		return err
+	}
+	if store.refusedBy == refusedByComingOut {
+		store.endRefused(ctx)
+	}
+	return nil
 }
 
 // swapIn runs every drawing over a composition and swaps the whole in, waking whoever waits on a swap; where a drawing

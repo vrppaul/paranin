@@ -424,6 +424,89 @@ func TestADroppedItemEndsItsFailing(test *testing.T) {
 	})
 }
 
+// A failing goes on while any item that failed is queued: another item delivered meanwhile ends nothing, and the
+// failing item delivered at last ends it.
+func TestAFailingLastsWhileAFailedItemIsQueued(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store := storeOf(map[string][]string{someItem: {firstAdapter}})
+		teller, adapter := fixtures.NewRecordedTeller(), failingAdapterOf(someItem)
+		outbox := New(store, slog.New(slog.DiscardHandler), teller, adapter)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, outbox)
+		time.Sleep(pastTheFiringAttempt)
+		store.put(otherItem, firstAdapter)
+		outbox.Queue(otherItem)
+		synctest.Wait()
+		whileFailing := teller.Tellings()
+		adapter.mend()
+		time.Sleep(pastTheNextAttempt)
+		stop()
+		<-ended
+		fired := []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}}
+		told := []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}, {Way: fixtures.Resolved, Key: failingKey}}
+		if !slices.Equal(whileFailing, fired) || !slices.Equal(teller.Tellings(), told) || len(store.waitingFor(otherItem)) != 0 {
+			test.Errorf("with another item delivered the owner was told %+v, at last %+v; want %+v, then %+v",
+				whileFailing, teller.Tellings(), fired, told)
+		}
+	})
+}
+
+// How long a test lets an item fail before it queues the item again, between its fifth attempt and its sixth
+const queuedAgainAfter = 8 * time.Minute
+
+// An item queued again while it fails keeps its first failure, so the owner is told at the first attempt past the
+// threshold counted from it.
+func TestAnItemQueuedAgainKeepsItsFirstFailure(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store := storeOf(map[string][]string{someItem: {firstAdapter}})
+		teller := fixtures.NewRecordedTeller()
+		failing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("fails attempt %d", attempt) })
+		outbox := New(store, slog.New(slog.DiscardHandler), teller, failing)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, outbox)
+		time.Sleep(queuedAgainAfter)
+		outbox.Queue(someItem)
+		time.Sleep(pastTheFiringAttempt - queuedAgainAfter)
+		stop()
+		<-ended
+		if told := []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}}; !slices.Equal(teller.Tellings(), told) {
+			test.Errorf("the owner was told %+v, want %+v", teller.Tellings(), told)
+		}
+	})
+}
+
+// failingAdapter is the first adapter, which fails each attempt at one item until it is mended and delivers every
+// other.
+type failingAdapter struct {
+	failingItem string
+	mutex       sync.Mutex
+	isMended    bool
+}
+
+func failingAdapterOf(failingItem string) *failingAdapter {
+	return &failingAdapter{failingItem: failingItem, mutex: sync.Mutex{}, isMended: false}
+}
+
+func (*failingAdapter) Name() string {
+	return firstAdapter
+}
+
+func (adapter *failingAdapter) Deliver(_ context.Context, payload string) error {
+	adapter.mutex.Lock()
+	defer adapter.mutex.Unlock()
+	if payload == adapter.failingItem && !adapter.isMended {
+		return fmt.Errorf("fails the item %q", payload)
+	}
+	return nil
+}
+
+// mend has the adapter deliver the item it failed.
+func (adapter *failingAdapter) mend() {
+	adapter.mutex.Lock()
+	defer adapter.mutex.Unlock()
+	adapter.isMended = true
+}
+
 // An item the store has dropped is never attempted again.
 func TestADroppedItemIsNeverAttemptedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {

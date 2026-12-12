@@ -136,6 +136,76 @@ func TestARefusedReleaseIsToldUntilAReloadLoads(test *testing.T) {
 	}
 }
 
+// A release refused by a coming out ends at a later coming out taken or a reload, and one refused by a reload ends at a
+// reload alone, as a coming out still serves the folders before it.
+func TestWhatEndsARefusedRelease(test *testing.T) {
+	cases := []struct {
+		name          string
+		panicsThrough int64
+		refuse        func(test *testing.T, store *Store)
+		mend          func(test *testing.T, store *Store)
+		told          []fixtures.Telling
+	}{
+		{
+			name: "a refused reload, then a coming out", panicsThrough: panicsNever, refuse: reloadRefused, mend: comeOutTaken,
+			told: []fixtures.Telling{{Way: fixtures.Fired, Key: "release-refused"}},
+		},
+		{
+			name: "a refused coming out, then a coming out", panicsThrough: panicsOnTheSecond, refuse: comeOutRefused,
+			mend: comeOutTaken,
+			told: []fixtures.Telling{{Way: fixtures.Fired, Key: "release-refused"}, {Way: fixtures.Resolved, Key: "release-refused"}},
+		},
+		{
+			name: "a refused coming out, then a reload", panicsThrough: panicsOnTheSecond, refuse: comeOutRefused,
+			mend: reloadTaken,
+			told: []fixtures.Telling{{Way: fixtures.Fired, Key: "release-refused"}, {Way: fixtures.Resolved, Key: "release-refused"}},
+		},
+	}
+	for _, testCase := range cases {
+		test.Run(testCase.name, func(test *testing.T) {
+			synctest.Test(test, func(test *testing.T) {
+				teller := fixtures.NewRecordedTeller()
+				store, _, _ := comingPostStore(test, testCase.panicsThrough, teller)
+				time.Sleep(comingIn)
+				testCase.refuse(test, store)
+				testCase.mend(test, store)
+				if got := teller.Tellings(); !slices.Equal(got, testCase.told) {
+					test.Errorf("the owner was told %+v, want %+v", got, testCase.told)
+				}
+			})
+		})
+	}
+}
+
+// reloadRefused reloads a store whose author has lost his name, which its check refuses.
+func reloadRefused(test *testing.T, store *Store) {
+	fixtures.ReplaceIn(test, store.folders.Content, profileFile, authorName, nameless)
+	if err := store.Reload(test.Context()); err == nil {
+		test.Fatalf("Reload of a nameless author = no error, want a refusal")
+	}
+}
+
+// reloadTaken reloads a store's folders, which load.
+func reloadTaken(test *testing.T, store *Store) {
+	if err := store.Reload(test.Context()); err != nil {
+		test.Fatalf("Reload = %v, want no error", err)
+	}
+}
+
+// comeOutRefused has the post dated later come out, which a drawing that panics refuses.
+func comeOutRefused(test *testing.T, store *Store) {
+	if err := store.comeOut(test.Context()); err == nil {
+		test.Fatalf("a coming out whose drawing panics = no error, want a refusal")
+	}
+}
+
+// comeOutTaken has the post dated later come out, which is swapped in.
+func comeOutTaken(test *testing.T, store *Store) {
+	if err := store.comeOut(test.Context()); err != nil {
+		test.Fatalf("a coming out = %v, want no error", err)
+	}
+}
+
 // A store reloads only once Open has loaded it first.
 func TestAStoreNotOpenIsNotReloaded(test *testing.T) {
 	if err := NewStore(fixtureCopies(test), false, fixtures.NewRecordedTeller()).Reload(context.Background()); !errors.Is(err, errNotOpen) {

@@ -61,7 +61,7 @@ func keepServing(test *testing.T, lettersPath string) string {
 // siteKeepingAt is the web of the fixture site whose letters go where the environment names, which a test has named.
 func siteKeepingAt(test *testing.T) http.Handler {
 	logger := slog.New(slog.DiscardHandler)
-	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
+	store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false, fixtures.NewRecordedTeller())
 	keep, err := keepingOf(logger, fixtures.NewRecordedTeller(), "", store)
 	if err != nil {
 		test.Fatalf("keepingOf() = %v, want no error", err)
@@ -144,7 +144,7 @@ func TestASiteReachingTheKeepRefusesTheKeepsOwnVariables(test *testing.T) {
 			test.Setenv(keepSocketVariable, fixtures.SocketIn(test))
 			clearKeepsOwn(test)
 			test.Setenv(variable, socketName)
-			store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false)
+			store := release.NewStore(fixtureRelease(test, fixtures.ContentFolder(test)), false, fixtures.NewRecordedTeller())
 			if _, err := keepingOf(slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller(), "", store); !errors.Is(err, errKeepsOwn) {
 				test.Errorf("keepingOf() with %s set = %v, want %v", variable, err, errKeepsOwn)
 			}

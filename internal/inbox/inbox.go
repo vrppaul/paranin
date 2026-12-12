@@ -42,20 +42,25 @@ const notKeptLog = "a letter was not kept"
 // What the owner is told of a letter not kept, by its key, which its writer is told was not sent
 const (
 	notKeptKey     = "letter-not-kept"
-	notKeptSummary = "A letter was not kept, and its writer was told it was not sent."
+	notKeptSummary = "A letter written to you was lost: its writer was told it was not sent."
 	notKeptAction  = "The error beside it says why: the letters' journal full of letters still to deliver, or its disk."
 )
 
-// What the log says, at Error, the first time in its window the ceiling on everyone refuses a letter: an alert, as
-// real mail never meets it, a monitor reading it by its words, which stay as they are
-const ceilingAlertLog = "the ceiling on letters from everyone refused a letter: a flood, or a site naming any client"
+// What the log says at Error the first time in its window the ceiling on everyone refuses a letter, which real mail
+// never meets
+const ceilingErrorLog = "the ceiling on letters from everyone refused a letter: a flood, or a site naming any client"
 
 // What the owner is told, by its key, the first time in its window the ceiling on everyone refuses a letter
 const (
 	ceilingKey     = "letters-ceiling"
-	ceilingSummary = "The ceiling on letters from everyone refused a letter: a flood, or a site naming any client."
+	ceilingSummary = "Letters to you are refused: more came from everyone in an hour than real mail ever brings."
 	ceilingAction  = "Look at the warnings of letters refused lately, and at the proxy the site trusts to name each client."
 )
+
+// happenings tells the owner of a happening, once.
+type happenings interface {
+	Once(ctx context.Context, told alert.Alert)
+}
 
 // How often Run drops the letters past their year
 const pruneInterval = 24 * time.Hour
@@ -68,15 +73,16 @@ type Inbox struct {
 	taking sync.Mutex
 	recent recentLetters
 	logger *slog.Logger
-	teller alert.Teller
+	teller happenings
 	outbox *outbox.Outbox[letter.Letter]
 	// names are the adapters' names in the order they were handed, which a letter kept waits for
 	names []string
 }
 
 // New is an inbox that keeps its letters in the file at a path, made where there is none, has each adapter deliver
-// them, and tells the owner of a letter lost or late. It delivers nothing until Run.
-func New(path string, logger *slog.Logger, teller alert.Teller, adapters ...outbox.Adapter[letter.Letter]) *Inbox {
+// them, and tells the owner of a letter lost or late, its outbox of a delivery refused or failing for long. It
+// delivers nothing until Run.
+func New(path string, logger *slog.Logger, teller outbox.Teller, adapters ...outbox.Adapter[letter.Letter]) *Inbox {
 	letters := newStore(path, logger, teller)
 	delivery := outbox.New(letters, logger, teller, adapters...)
 	return &Inbox{
@@ -107,7 +113,7 @@ func (inbox *Inbox) Receive(ctx context.Context, fields letter.Fields, offer let
 func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address netip.Addr) letter.Outcome {
 	encoded, err := json.Marshal(incoming)
 	if err != nil {
-		return inbox.notKept(ctx, slog.Any(keyError, err))
+		return inbox.notKept(ctx, err)
 	}
 	inbox.taking.Lock()
 	defer inbox.taking.Unlock()
@@ -127,7 +133,7 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 	}
 	kept := keptLetter{ID: rand.Text(), At: now, Letter: incoming, Pending: slices.Clone(inbox.names), DeliveredBy: nil}
 	if err := inbox.keepAndQueue(ctx, kept); err != nil {
-		return inbox.notKept(ctx, slog.String(keyID, kept.ID), slog.Any(keyError, err))
+		return inbox.notKept(ctx, err, slog.String(keyID, kept.ID))
 	}
 	inbox.recent.add(recent)
 	inbox.logger.InfoContext(ctx, "a letter was kept",
@@ -135,19 +141,20 @@ func (inbox *Inbox) take(ctx context.Context, incoming letter.Letter, address ne
 	return letter.Sent{Letter: incoming}
 }
 
-// notKept logs a letter the file did not keep, with what says why, tells the owner, and is what its writer is told.
-func (inbox *Inbox) notKept(ctx context.Context, why ...slog.Attr) letter.Outcome {
-	inbox.logger.LogAttrs(ctx, slog.LevelError, notKeptLog, why...)
-	inbox.teller.Once(ctx, alert.Alert{Key: notKeptKey, Summary: notKeptSummary, Action: notKeptAction})
+// notKept logs a letter the file did not keep, by the fault and what else names it, tells the owner, and is what its
+// writer is told.
+func (inbox *Inbox) notKept(ctx context.Context, err error, naming ...slog.Attr) letter.Outcome {
+	inbox.logger.LogAttrs(ctx, slog.LevelError, notKeptLog, append(naming, slog.Any(keyError, err))...)
+	inbox.teller.Once(ctx, alert.Alert{Key: notKeptKey, Summary: notKeptSummary, Action: notKeptAction, Fault: err})
 	return letter.NotSent{Reason: letter.NotKept}
 }
 
 // logRefusal logs a letter refused at a moment for passing a rule: a warning for each, and, the first time in its
-// window the ceiling on everyone refuses, an alert at Error, told the owner too.
+// window the ceiling on everyone refuses, an error, told the owner too.
 func (inbox *Inbox) logRefusal(ctx context.Context, passed limit, now time.Time) {
 	if passed == everyoneLimit && inbox.recent.isCeilingAlertDue(now) {
-		inbox.logger.ErrorContext(ctx, ceilingAlertLog)
-		inbox.teller.Once(ctx, alert.Alert{Key: ceilingKey, Summary: ceilingSummary, Action: ceilingAction})
+		inbox.logger.ErrorContext(ctx, ceilingErrorLog)
+		inbox.teller.Once(ctx, alert.Alert{Key: ceilingKey, Summary: ceilingSummary, Action: ceilingAction, Fault: nil})
 		return
 	}
 	inbox.logger.WarnContext(ctx, "a letter was refused: too many lately")

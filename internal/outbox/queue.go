@@ -8,11 +8,13 @@ import (
 )
 
 // waiting is an item to deliver, known by its id; the store owns the item. due is the earliest time of the next
-// attempt, any past time for an item not yet tried.
+// attempt, any past time for an item not yet tried; firstFailed is when its first attempt failed, zero for an item
+// that has not failed.
 type waiting struct {
-	id      string
-	attempt int
-	due     time.Time
+	id          string
+	attempt     int
+	due         time.Time
+	firstFailed time.Time
 }
 
 // queue holds the items one adapter has to deliver, the one due first at the head. One worker takes from it; any
@@ -47,13 +49,33 @@ func (queue *queue) add(item waiting) {
 	}
 }
 
-// laterOf is one item queued twice: the later of its due times and the higher of its attempts.
+// laterOf is one item queued twice: the later of its due times, the higher of its attempts, and its first failure.
 func laterOf(queued, added waiting) waiting {
 	if added.due.After(queued.due) {
 		queued.due = added.due
 	}
 	queued.attempt = max(queued.attempt, added.attempt)
+	queued.firstFailed = earlierFailure(queued.firstFailed, added.firstFailed)
 	return queued
+}
+
+// earlierFailure is the earlier of two failures, either zero where the item has not failed.
+func earlierFailure(first, second time.Time) time.Time {
+	if first.IsZero() || (!second.IsZero() && second.Before(first)) {
+		return second
+	}
+	return first
+}
+
+// firstFailure is the earliest first failure among the items queued, zero where none has failed.
+func (queue *queue) firstFailure() time.Time {
+	queue.mutex.Lock()
+	defer queue.mutex.Unlock()
+	earliest := time.Time{}
+	for _, item := range queue.waiting {
+		earliest = earlierFailure(earliest, item.firstFailed)
+	}
+	return earliest
 }
 
 // dueBeforeOrWith keeps items due together in the order they came.

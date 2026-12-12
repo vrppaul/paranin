@@ -964,7 +964,7 @@ func TestAReloadReachesTheNextRequest(test *testing.T) {
 			server, store := fixtureSite(test, folder, false, "")
 			serve(server, http.MethodGet, testCase.path, "", "")
 			fixtures.ReplaceIn(test, folder, testCase.file, testCase.original, testCase.replacement)
-			if err := store.Reload(); err != nil {
+			if err := store.Reload(test.Context()); err != nil {
 				test.Fatalf("Reload = %v, want no error", err)
 			}
 			if body := serve(server, http.MethodGet, testCase.path, "", "").Body.String(); !strings.Contains(body, testCase.want) {
@@ -1129,12 +1129,12 @@ func fixtureSite(test *testing.T, folder string, drafts bool, indexNowKey string
 // settings.
 func servedWith(test *testing.T, folder string, drafts bool, settings Settings) (*Server, *release.Store) {
 	drawn := fixtures.DrawnWith(test, comingPostPath, unlistedPostPath)
-	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Drawn: drawn}, drafts)
+	store := release.NewStore(release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Drawn: drawn}, drafts, fixtures.NewRecordedTeller())
 	server := New(store, settings)
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	go store.Run(test.Context(), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
+	go store.Run(test.Context(), slog.New(slog.DiscardHandler))
 	return server, store
 }
 

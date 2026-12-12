@@ -10,8 +10,9 @@ import (
 	"github.com/vrppaul/paranin/internal/alert"
 )
 
-// How long an adapter's attempts fail before the owner is told: longer than a brief outage of the service behind it,
-// which the retries ride out unseen
+// How long an adapter's deliveries fail before the owner is told: longer than a brief outage of the service behind
+// it, which the retries ride out unseen. The owner is told at the first failed attempt past it, which the waits that
+// double from FirstWait bring some 15 and a half minutes after the first failure.
 const failingThreshold = 10 * time.Minute
 
 // The keys the owner is told an adapter's deliveries by, each followed by the adapter's name: one refused for good,
@@ -36,23 +37,26 @@ type worker[Payload any] struct {
 	queue   *queue
 	store   Store[Payload]
 	logger  *slog.Logger
-	teller  alert.Teller
+	teller  Teller
 	// refused and failing are what the owner is told of the adapter's deliveries, worked out once for its name
 	refused alert.Alert
 	failing alert.Alert
-	// failingSince is the first failed attempt since the last that ended an item, delivered or refused; zero while none
-	// has failed since
-	failingSince time.Time
+	// isFailingTold is whether the owner was told the deliveries are failing, so he is told when they stop
+	isFailingTold bool
 }
 
 // newWorker is a worker of an adapter over the store, which has delivered nothing yet.
-func newWorker[Payload any](adapter Adapter[Payload], store Store[Payload], logger *slog.Logger, teller alert.Teller) *worker[Payload] {
+func newWorker[Payload any](adapter Adapter[Payload], store Store[Payload], logger *slog.Logger, teller Teller) *worker[Payload] {
 	name := adapter.Name()
 	return &worker[Payload]{
 		adapter: adapter, queue: newQueue(), store: store, logger: logger, teller: teller,
-		refused:      alert.Alert{Key: refusedKeyPrefix + name, Summary: fmt.Sprintf(refusedSummaryFormat, name), Action: refusedAction},
-		failing:      alert.Alert{Key: failingKeyPrefix + name, Summary: fmt.Sprintf(failingSummaryFormat, name), Action: failingAction},
-		failingSince: time.Time{},
+		refused: alert.Alert{
+			Key: refusedKeyPrefix + name, Summary: fmt.Sprintf(refusedSummaryFormat, name), Action: refusedAction, Fault: nil,
+		},
+		failing: alert.Alert{
+			Key: failingKeyPrefix + name, Summary: fmt.Sprintf(failingSummaryFormat, name), Action: failingAction, Fault: nil,
+		},
+		isFailingTold: false,
 	}
 }
 
@@ -64,6 +68,11 @@ func (worker *worker[Payload]) run(ctx context.Context) {
 			return
 		}
 		worker.attempt(ctx, *item)
+		if ctx.Err() != nil {
+			// The outbox is stopping: an item cut off stays pending, and no failing has ended.
+			return
+		}
+		worker.endFailingWhereNoneFails(ctx)
 	}
 }
 
@@ -78,7 +87,6 @@ func (worker *worker[Payload]) attempt(ctx context.Context, item waiting) {
 	switch {
 	case err == nil:
 		worker.markDelivered(ctx, item)
-		worker.endFailing(ctx)
 	case ctx.Err() != nil:
 		// The outbox is stopping: the item stays pending.
 	default:
@@ -87,36 +95,40 @@ func (worker *worker[Payload]) attempt(ctx context.Context, item waiting) {
 }
 
 // failed logs a failed attempt and queues the item again, unless the adapter refused it for good, which the owner is
-// told; a refusal is the adapter's answer, so it ends a stretch of failing attempts as a delivery does.
+// told.
 func (worker *worker[Payload]) failed(ctx context.Context, item waiting, err error) {
 	if _, isRefusal := errors.AsType[*Refusal](err); isRefusal {
 		worker.logger.ErrorContext(ctx, "an adapter refused a delivery for good",
 			slog.String(keyAdapter, worker.adapter.Name()), slog.String(keyID, item.id), slog.Any(keyError, err))
-		worker.teller.Once(ctx, worker.refused)
+		refused := worker.refused
+		refused.Fault = err
+		worker.teller.Once(ctx, refused)
 		worker.store.Refused(ctx, item.id, worker.adapter.Name())
-		worker.endFailing(ctx)
 		return
 	}
 	worker.retryLater(ctx, item, err)
-	worker.keepFailing(ctx)
+	worker.noteFailure(ctx, err)
 }
 
-// keepFailing marks a failed attempt, and tells the owner once the attempts have failed for longer than the threshold.
-func (worker *worker[Payload]) keepFailing(ctx context.Context) {
-	if worker.failingSince.IsZero() {
-		worker.failingSince = time.Now()
-	}
-	if time.Since(worker.failingSince) > failingThreshold {
-		worker.teller.Fire(ctx, worker.failing)
-	}
-}
-
-// endFailing ends a stretch of failing attempts, where there is one, and tells the owner it has ended.
-func (worker *worker[Payload]) endFailing(ctx context.Context) {
-	if worker.failingSince.IsZero() {
+// noteFailure tells the owner, with the fault of the attempt that failed, where the earliest failure among the items
+// queued is past the threshold.
+func (worker *worker[Payload]) noteFailure(ctx context.Context, err error) {
+	if time.Since(worker.queue.firstFailure()) <= failingThreshold {
 		return
 	}
-	worker.failingSince = time.Time{}
+	failing := worker.failing
+	failing.Fault = err
+	worker.teller.Fire(ctx, failing)
+	worker.isFailingTold = true
+}
+
+// endFailingWhereNoneFails tells the owner the deliveries' failing has ended where he was told of it and no item that
+// failed is queued any more, however the last one left: delivered, refused, or dropped by the store.
+func (worker *worker[Payload]) endFailingWhereNoneFails(ctx context.Context) {
+	if !worker.isFailingTold || !worker.queue.firstFailure().IsZero() {
+		return
+	}
+	worker.isFailingTold = false
 	worker.teller.Resolve(ctx, worker.failing.Key)
 }
 
@@ -133,10 +145,12 @@ func (worker *worker[Payload]) markDelivered(ctx context.Context, item waiting) 
 		slog.String(keyAdapter, worker.adapter.Name()), slog.String(keyID, item.id), slog.Int(keyAttempt, item.attempt))
 }
 
-// retryLater queues the item again after the wait its error calls for.
+// retryLater queues the item again after the wait its error calls for, keeping when it first failed.
 func (worker *worker[Payload]) retryLater(ctx context.Context, item waiting, err error) {
+	now := time.Now()
 	wait := waitAfter(item.attempt, err)
-	item.due = time.Now().Add(wait)
+	item.due = now.Add(wait)
+	item.firstFailed = earlierFailure(item.firstFailed, now)
 	worker.queue.add(item)
 	worker.logger.WarnContext(ctx, "an attempt to deliver failed",
 		slog.String(keyAdapter, worker.adapter.Name()), slog.String(keyID, item.id), slog.Int(keyAttempt, item.attempt),

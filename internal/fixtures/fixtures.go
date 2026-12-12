@@ -466,7 +466,7 @@ func (counter ErrorCounter) WithAttrs([]slog.Attr) slog.Handler { return counter
 
 func (counter ErrorCounter) WithGroup(string) slog.Handler { return counter }
 
-// Telling is one thing a part told its alert.Teller: how, and the key it told it by.
+// Telling is one thing a part told its teller: how, and the key it told it by.
 type Telling struct {
 	Way TellingWay
 	Key string
@@ -481,8 +481,8 @@ const (
 	Resolved TellingWay = "resolved"
 )
 
-// RecordedTeller is an alert.Teller that keeps what it is told, so a test reads what a part told by its keys, never by
-// its words.
+// RecordedTeller is a teller of every way a part tells the owner, which keeps what it is told, so a test reads what a
+// part told by its keys, never by its words.
 type RecordedTeller struct {
 	mutex    sync.Mutex
 	tellings []Telling

@@ -19,6 +19,7 @@ const (
 	firstAdapter  = "first"
 	secondAdapter = "second"
 	someItem      = "item"
+	otherItem     = "other item"
 )
 
 // askedWait is the wait an adapter asks for; pastTheCeiling is how long a test waits to show that nothing more is
@@ -81,6 +82,13 @@ func (store *memoryStore) Refused(_ context.Context, id, _ string) {
 	store.mutex.Lock()
 	defer store.mutex.Unlock()
 	store.refused = append(store.refused, id)
+}
+
+// put has an item wait for the adapters, as a store that took it would.
+func (store *memoryStore) put(id string, adapters ...string) {
+	store.mutex.Lock()
+	defer store.mutex.Unlock()
+	store.waiting[id] = adapters
 }
 
 // drop forgets an item, as a store that lost it would.
@@ -343,9 +351,9 @@ func failsPastTheThresholdThenRefuses(attempt int) error {
 	return fmt.Errorf("fails attempt %d", attempt)
 }
 
-// An adapter's deliveries failing for longer than the threshold fire a problem by the adapter's key, and the next
-// attempt that ends an item, a delivery or a refusal, resolves it; failing for less fires nothing.
-func TestDeliveriesFailingForLongFireUntilAnAttemptEndsAnItem(test *testing.T) {
+// An adapter's deliveries failing for longer than the threshold fire a problem by the adapter's key, and the attempt
+// that leaves no failed item queued, a delivery or a refusal, resolves it; failing for less tells nothing.
+func TestDeliveriesFailingForLongFireUntilNoItemFails(test *testing.T) {
 	cases := []struct {
 		name   string
 		answer func(attempt int) error
@@ -356,8 +364,7 @@ func TestDeliveriesFailingForLongFireUntilAnAttemptEndsAnItem(test *testing.T) {
 			told: []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}, {Way: fixtures.Resolved, Key: failingKey}},
 		},
 		{
-			name: "failing within the threshold, then delivered", answer: failsWithinTheThreshold,
-			told: []fixtures.Telling{{Way: fixtures.Resolved, Key: failingKey}},
+			name: "failing within the threshold, then delivered", answer: failsWithinTheThreshold, told: nil,
 		},
 		{
 			name: "failing past the threshold, then refused", answer: failsPastTheThresholdThenRefuses,
@@ -382,6 +389,39 @@ func TestDeliveriesFailingForLongFireUntilAnAttemptEndsAnItem(test *testing.T) {
 			})
 		})
 	}
+}
+
+// How long a test waits for the attempt past the threshold of failing for long, at 15 and a half minutes, and then for
+// the next, at 31 and a half; and how long it lets a new item fail, within the threshold
+const (
+	pastTheFiringAttempt = 16 * time.Minute
+	pastTheNextAttempt   = 16 * time.Minute
+	withinTheThreshold   = 5 * time.Minute
+)
+
+// An item failing for long that the store drops ends the failing, resolved at the attempt that finds it gone, and a
+// later item failing once is a failing of its own, which tells nothing yet.
+func TestADroppedItemEndsItsFailing(test *testing.T) {
+	synctest.Test(test, func(test *testing.T) {
+		store := storeOf(map[string][]string{someItem: {firstAdapter}})
+		teller := fixtures.NewRecordedTeller()
+		failing := adapterOf(firstAdapter, func(attempt int) error { return fmt.Errorf("fails attempt %d", attempt) })
+		outbox := New(store, slog.New(slog.DiscardHandler), teller, failing)
+		ctx, stop := context.WithCancel(context.Background())
+		ended := startRun(ctx, outbox)
+		time.Sleep(pastTheFiringAttempt)
+		store.drop(someItem)
+		time.Sleep(pastTheNextAttempt)
+		store.put(otherItem, firstAdapter)
+		outbox.Queue(otherItem)
+		time.Sleep(withinTheThreshold)
+		stop()
+		<-ended
+		told := []fixtures.Telling{{Way: fixtures.Fired, Key: failingKey}, {Way: fixtures.Resolved, Key: failingKey}}
+		if got := teller.Tellings(); !slices.Equal(got, told) {
+			test.Errorf("the owner was told %+v, want %+v", got, told)
+		}
+	})
 }
 
 // An item the store has dropped is never attempted again.

@@ -906,13 +906,13 @@ and web routes.
   asks, and on `routes`, through which it finds two pages at one address
   and reads a post's links inside the site back into targets; `alert`, the
   platform's alert contract, by which the inbox, the outbox and the release
-  tell the owner of a happening or a problem, on nothing of ours; `outbox`, on
-  the foot with `words`, on `alert` alone, which delivers what leaves the
-  process, retrying a failed attempt until it takes or is refused for good,
-  over a store its caller owns; `inbox`, which keeps a letter in its
+  tell the owner of a happening or a problem, on nothing of ours; `outbox`,
+  on `alert` alone, which delivers what leaves the process, retrying a
+  failed attempt until it takes or is refused for good, over a store its
+  caller owns; `inbox`, which keeps a letter in its
   journal, each delivery a mark appended to it and a compaction its one
   rewrite, the one owner of what is pending, and has the outbox deliver it, on
-  `letter` and `outbox`, beside `compose`, `routes` and the faces, which a
+  `letter`, `outbox` and `alert`, beside `compose`, `routes` and the faces, which a
   host hands a way to it typed in `letter`; `indexnow`, IndexNow's
   pinger, on the same `outbox` and on `routes`, which names the site's
   host and key file, with the addresses it holds in memory, which a
@@ -922,7 +922,7 @@ and web routes.
   refusals it answers by; the faces and `brain` side by side on
   those, no face on another; `release`, which loads the content, the build
   and what Typst drew as one snapshot, checks it, composes it and runs the hosts'
-  drawings over it, on `compose` and `routes`, beside the faces and the
+  drawings over it, on `compose`, `routes` and `alert`, beside the faces and the
   inbox, none of which it reads nor they it; `hosting` over everything but
   the composition root (owner, 2026-11-29). depguard holds each
   border once its package lands (`.golangci.yml`).

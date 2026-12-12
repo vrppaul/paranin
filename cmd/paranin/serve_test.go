@@ -21,7 +21,7 @@ import (
 
 // A reload, asked by SIGHUP or by a change in the folders, takes good content and refuses content with faults,
 // keeping what the site served; a stop then ends the site cleanly. The log tells a reload taken, with what its content
-// warns of, from one refused, by its level, and the owner is told of one refused.
+// warns of, from one refused, by its level.
 func TestTheSiteAnswersItsSignals(test *testing.T) {
 	cases := []struct {
 		name        string
@@ -29,20 +29,18 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 		ask         func(tested siteUnderTest)
 		wantName    string
 		wantLog     []slog.Level
-		wantTold    []fixtures.Telling
 	}{
 		{
 			name: "a reload of good content", replacement: "name: Mira Other", ask: askBySignal, wantName: "Mira Other",
-			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo}, wantTold: nil,
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 		{
 			name: "a reload of faulty content", replacement: `name: ""`, ask: askBySignal, wantName: "Mira Example",
-			wantLog:  []slog.Level{slog.LevelWarn, slog.LevelError, slog.LevelInfo},
-			wantTold: []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "release-refused"}},
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelError, slog.LevelInfo},
 		},
 		{
 			name: "a change in the folders", replacement: "name: Mira Other", ask: askByChange, wantName: "Mira Other",
-			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo}, wantTold: nil,
+			wantLog: []slog.Level{slog.LevelWarn, slog.LevelInfo, slog.LevelWarn, slog.LevelInfo},
 		},
 	}
 	for _, testCase := range cases {
@@ -55,11 +53,9 @@ func TestTheSiteAnswersItsSignals(test *testing.T) {
 				fixtures.ReplaceIn(test, folder, "profile.yaml", "name: Mira Example", testCase.replacement)
 				code, seen := answerUntilStopped(tested, testCase.ask)
 				name := tested.running.store.Current().Snapshot.Content.Profile.Person.Name
-				told := tested.teller.Tellings()
-				if code != succeeded || name != testCase.wantName || !slices.Equal(seen, testCase.wantLog) ||
-					!slices.Equal(told, testCase.wantTold) {
-					test.Errorf("exit %d with the name %q, logging %+v, telling %+v; want exit %d with %q, logging %+v, telling %+v",
-						code, name, seen, told, succeeded, testCase.wantName, testCase.wantLog, testCase.wantTold)
+				if code != succeeded || name != testCase.wantName || !slices.Equal(seen, testCase.wantLog) {
+					test.Errorf("exit %d with the name %q, logging %+v; want exit %d with %q, logging %+v",
+						code, name, seen, succeeded, testCase.wantName, testCase.wantLog)
 				}
 			})
 		})
@@ -367,26 +363,23 @@ func (stopping *stoppingServer) Shutdown(context.Context) error {
 	return stopping.fault
 }
 
-// siteUnderTest is the serving a test runs, beside the way a test tells it its folders changed and what it told the
-// owner.
+// siteUnderTest is the serving a test runs, beside the way a test tells it its folders changed.
 type siteUnderTest struct {
 	running serving
 	changes chan<- struct{}
-	teller  *fixtures.RecordedTeller
 }
 
 // testSite is a site on a folder of content and the build's and the cards' fixtures that listens nowhere, its reloads
 // and changes unbuffered so a test knows when one is taken.
 func testSite(test *testing.T, folder string) siteUnderTest {
-	store := release.NewStore(fixtureRelease(test, folder), false)
+	store := release.NewStore(fixtureRelease(test, folder), false, fixtures.NewRecordedTeller())
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
 	}
-	logger, teller := slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller()
+	logger := slog.New(slog.DiscardHandler)
 	changes := make(chan struct{})
 	running := serving{
 		logger:      logger,
-		teller:      teller,
 		store:       store,
 		servers:     []server{newServer(http.NotFoundHandler(), logger)},
 		reloads:     make(chan os.Signal),
@@ -394,7 +387,7 @@ func testSite(test *testing.T, folder string) siteUnderTest {
 		failures:    make(chan error, 1),
 		stopSignals: keepSignals,
 	}
-	return siteUnderTest{running: running, changes: changes, teller: teller}
+	return siteUnderTest{running: running, changes: changes}
 }
 
 // keepSignals gives no signal back: a test sends none.

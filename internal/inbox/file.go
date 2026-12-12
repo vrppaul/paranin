@@ -85,14 +85,14 @@ const lineEnd = '\n'
 // What the owner is told, by its key, of a start that finds lines of the journal that do not decode
 const (
 	undecodedKey     = "letters-journal-undecoded"
-	undecodedSummary = "Lines of the letters' journal do not decode: any letter on them is never delivered."
+	undecodedSummary = "The letters' journal holds broken lines: a letter cut short there never reaches you."
 	undecodedAction  = "The errors beside it name each line's letter where they can; read a letter cut short in the journal."
 )
 
 // What the owner is told, by its key, of a letter to deliver whose line was not read
 const (
 	unreadKey     = "letter-unread"
-	unreadSummary = "A letter to deliver was not read from the letters' journal: it waits for the next start."
+	unreadSummary = "A letter to you could not be read to deliver: it reaches you only after a restart."
 	unreadAction  = "The error beside it says why the journal was not read."
 )
 
@@ -152,12 +152,12 @@ type lineKind struct {
 type store struct {
 	path    string
 	logger  *slog.Logger
-	teller  alert.Teller
+	teller  happenings
 	writing sync.Mutex
 	index   journalIndex
 }
 
-func newStore(path string, logger *slog.Logger, teller alert.Teller) *store {
+func newStore(path string, logger *slog.Logger, teller happenings) *store {
 	return &store{path: path, logger: logger, teller: teller, writing: sync.Mutex{}, index: newJournalIndex()}
 }
 
@@ -468,7 +468,7 @@ func (store *store) load(ctx context.Context) ([]keptLetter, error) {
 	store.index = indexOfScan(scanned)
 	if undecoded > 0 {
 		store.logger.ErrorContext(ctx, "lines of the letters' journal do not decode", slog.Int(keyCount, undecoded))
-		store.teller.Once(ctx, alert.Alert{Key: undecodedKey, Summary: undecodedSummary, Action: undecodedAction})
+		store.teller.Once(ctx, alert.Alert{Key: undecodedKey, Summary: undecodedSummary, Action: undecodedAction, Fault: nil})
 	}
 	return pending, nil
 }
@@ -535,7 +535,7 @@ func (store *store) Find(ctx context.Context, id, adapter string) (letter.Letter
 	found, err := store.readLetter(held)
 	if err != nil {
 		store.logger.ErrorContext(ctx, "a letter to deliver was not read from the journal", slog.String(keyID, id), slog.Any(keyError, err))
-		store.teller.Once(ctx, alert.Alert{Key: unreadKey, Summary: unreadSummary, Action: unreadAction})
+		store.teller.Once(ctx, alert.Alert{Key: unreadKey, Summary: unreadSummary, Action: unreadAction, Fault: err})
 		return letter.Letter{}, false
 	}
 	return found, true

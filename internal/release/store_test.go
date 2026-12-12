@@ -15,10 +15,12 @@ import (
 	"github.com/vrppaul/paranin/internal/fixtures"
 )
 
-// The names the fixture profile's author takes: its own, and the one a reload brings
+// The names the fixture profile's author takes: its own, the one a reload brings, and an empty one the content's check
+// refuses
 const (
 	ownName   = "Mira Example"
 	otherName = "Mira Other"
+	nameless  = `name: ""`
 )
 
 // The slug of the fixture content's draft
@@ -52,7 +54,7 @@ const (
 // nothing, and the first read after a reload finds the new release drawn already.
 func TestAReleaseIsDrawnOnceWhenLoaded(test *testing.T) {
 	folders := fixtureCopies(test)
-	store := NewStore(folders, false)
+	store := NewStore(folders, false, fixtures.NewRecordedTeller())
 	counted := &countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsNever}
 	drawn := Register(store, counted.draw)
 	if err := store.Open(); err != nil {
@@ -60,7 +62,7 @@ func TestAReleaseIsDrawnOnceWhenLoaded(test *testing.T) {
 	}
 	opened := counted.runs.Load()
 	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
-	if err := store.Reload(); err != nil {
+	if err := store.Reload(context.Background()); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
 	reloaded := counted.runs.Load()
@@ -87,13 +89,13 @@ func TestTheStoreKeepsTheLastGoodRelease(test *testing.T) {
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
-			store := NewStore(folders, false)
+			store := NewStore(folders, false, fixtures.NewRecordedTeller())
 			drawn := Register(store, (&countedDrawing{runs: atomic.Int64{}, panicsThrough: testCase.panicsThrough}).draw)
 			if err := store.Open(); err != nil {
 				test.Fatalf("Open(fixtures) = %v, want no error", err)
 			}
 			testCase.change(test, folders)
-			err := store.Reload()
+			err := store.Reload(context.Background())
 			served, drew := store.Current().Snapshot.Content.Profile.Person.Name, drawn.Current().name
 			if err == nil || served != ownName || drew != ownName {
 				test.Errorf("Reload = %v, serving %q drawn as %q; want a fault, serving %q drawn as it was", err, served, drew, ownName)
@@ -115,9 +117,28 @@ func otherNameWritten(test *testing.T, folders Folders) {
 	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, "name: "+otherName)
 }
 
+// A reload refused tells the owner the site serves an older release, and the next reload that loads ends it.
+func TestARefusedReleaseIsToldUntilAReloadLoads(test *testing.T) {
+	folders := fixtureCopies(test)
+	teller := fixtures.NewRecordedTeller()
+	store := NewStore(folders, false, teller)
+	if err := store.Open(); err != nil {
+		test.Fatalf("Open(fixtures) = %v, want no error", err)
+	}
+	fixtures.ReplaceIn(test, folders.Content, profileFile, authorName, nameless)
+	refused := store.Reload(context.Background())
+	fixtures.ReplaceIn(test, folders.Content, profileFile, nameless, authorName)
+	loaded := store.Reload(context.Background())
+	told := []fixtures.Telling{{Way: fixtures.Fired, Key: "release-refused"}, {Way: fixtures.Resolved, Key: "release-refused"}}
+	if refused == nil || loaded != nil || !slices.Equal(teller.Tellings(), told) {
+		test.Errorf("a faulty reload = %v, a mended one = %v, telling %+v; want a fault, none, %+v", refused, loaded,
+			teller.Tellings(), told)
+	}
+}
+
 // A store reloads only once Open has loaded it first.
 func TestAStoreNotOpenIsNotReloaded(test *testing.T) {
-	if err := NewStore(fixtureCopies(test), false).Reload(); !errors.Is(err, errNotOpen) {
+	if err := NewStore(fixtureCopies(test), false, fixtures.NewRecordedTeller()).Reload(context.Background()); !errors.Is(err, errNotOpen) {
 		test.Errorf("Reload before Open = %v, want %v", err, errNotOpen)
 	}
 }
@@ -126,9 +147,9 @@ func TestAStoreNotOpenIsNotReloaded(test *testing.T) {
 // swaps it in, the post served, and wakes whoever waits on a swap.
 func TestAPostComingOutIsDrawnOnceAndSwappedIn(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		store, counted, drawn := comingPostStore(test, panicsNever)
+		store, counted, drawn := comingPostStore(test, panicsNever, fixtures.NewRecordedTeller())
 		swaps := store.Swaps()
-		go store.Run(test.Context(), slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
+		go store.Run(test.Context(), slog.New(slog.DiscardHandler))
 		synctest.Wait()
 		before, servedBefore := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
 		time.Sleep(comingIn)
@@ -145,9 +166,10 @@ func TestAPostComingOutIsDrawnOnceAndSwappedIn(test *testing.T) {
 // served stays until the next reload, and the store waits for it rather than spin.
 func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		store, counted, drawn := comingPostStore(test, panicsThroughTheFifth)
-		records, teller := make(chan slog.Record, readsEach), fixtures.NewRecordedTeller()
-		go store.Run(test.Context(), slog.New(fixtures.RecordedLog{Records: records}), teller)
+		teller := fixtures.NewRecordedTeller()
+		store, counted, drawn := comingPostStore(test, panicsThroughTheFifth, teller)
+		records := make(chan slog.Record, readsEach)
+		go store.Run(test.Context(), slog.New(fixtures.RecordedLog{Records: records}))
 		time.Sleep(comingIn)
 		synctest.Wait()
 		time.Sleep(comingIn)
@@ -157,7 +179,7 @@ func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 			levels = append(levels, (<-records).Level)
 		}
 		runs, served := counted.runs.Load(), servesPost(drawn.Current().composition, comingSlug)
-		told := []fixtures.Telling{{Way: fixtures.ToldOnce, Key: "release-refused"}}
+		told := []fixtures.Telling{{Way: fixtures.Fired, Key: "release-refused"}}
 		if runs != panicsOnTheSecond || served || !slices.Equal(levels, []slog.Level{slog.LevelError}) ||
 			!slices.Equal(teller.Tellings(), told) {
 			test.Errorf("drawn %d times, serving the post %t, logging %v, telling %+v; want twice, the post not served, "+
@@ -169,7 +191,7 @@ func TestARefusedComingOutIsLoggedOnceAndNotTriedAgain(test *testing.T) {
 // A store's run ends when its context does, with a post still to come out.
 func TestAStoresRunEndsWithItsContext(test *testing.T) {
 	synctest.Test(test, func(test *testing.T) {
-		store, _, _ := comingPostStore(test, panicsNever)
+		store, _, _ := comingPostStore(test, panicsNever, fixtures.NewRecordedTeller())
 		ctx, stop := context.WithCancel(context.Background())
 		ended := make(chan struct{})
 		go runThenClose(ctx, store, ended)
@@ -186,7 +208,7 @@ func TestAStoresRunEndsWithItsContext(test *testing.T) {
 
 // runThenClose runs the store until the context ends, then closes the channel.
 func runThenClose(ctx context.Context, store *Store, ended chan<- struct{}) {
-	store.Run(ctx, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
+	store.Run(ctx, slog.New(slog.DiscardHandler))
 	close(ended)
 }
 
@@ -201,7 +223,7 @@ func TestAnAuthorsStoreHoldsTheDraftsAndThePublicsDoesNot(test *testing.T) {
 	}
 	for _, testCase := range cases {
 		test.Run(testCase.name, func(test *testing.T) {
-			store := NewStore(fixtureCopies(test), testCase.drafts)
+			store := NewStore(fixtureCopies(test), testCase.drafts, fixtures.NewRecordedTeller())
 			if err := store.Open(); err != nil {
 				test.Fatalf("Open(fixtures) = %v, want no error", err)
 			}
@@ -213,14 +235,14 @@ func TestAnAuthorsStoreHoldsTheDraftsAndThePublicsDoesNot(test *testing.T) {
 }
 
 // comingPostStore is an open store of the fixture content with the post dated later beside its own, and its one
-// drawing, which panics on the runs up to the one given, from the second on.
-func comingPostStore(test *testing.T, panicsThrough int64) (*Store, *countedDrawing, *Drawing[drawnName]) {
+// drawing, which panics on the runs up to the one given, from the second on; it tells the owner through the teller.
+func comingPostStore(test *testing.T, panicsThrough int64, teller Teller) (*Store, *countedDrawing, *Drawing[drawnName]) {
 	folders := Folders{
 		Content: fixtures.Copy(test, fixtures.ContentFolder(test)), Build: fixtures.BuildFolder(test),
 		Drawn: fixtures.DrawnWith(test, comingPostPath),
 	}
 	fixtures.WriteIn(test, folders.Content, comingPostFile, comingPostText)
-	store := NewStore(folders, false)
+	store := NewStore(folders, false, teller)
 	counted := &countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsThrough}
 	drawn := Register(store, counted.draw)
 	if err := store.Open(); err != nil {
@@ -238,7 +260,7 @@ func servesPost(composition *Composition, slug string) bool {
 // composition it drew from, which -race holds to no read torn by the swap.
 func TestReadersRacingASwapReadAWholeRelease(test *testing.T) {
 	folders := fixtureCopies(test)
-	store := NewStore(folders, false)
+	store := NewStore(folders, false, fixtures.NewRecordedTeller())
 	drawn := Register(store, (&countedDrawing{runs: atomic.Int64{}, panicsThrough: panicsNever}).draw)
 	if err := store.Open(); err != nil {
 		test.Fatalf("Open(fixtures) = %v, want no error", err)
@@ -249,7 +271,7 @@ func TestReadersRacingASwapReadAWholeRelease(test *testing.T) {
 	for range racingReaders {
 		readers.Go(func() { readUntilReloaded(test, drawn, &reloaded) })
 	}
-	err := store.Reload()
+	err := store.Reload(context.Background())
 	reloaded.Store(true)
 	readers.Wait()
 	if got := drawn.Current().name; err != nil || got != otherName {

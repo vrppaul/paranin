@@ -26,6 +26,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/vrppaul/paranin/internal/alert"
 	"github.com/vrppaul/paranin/internal/atomicfile"
 	"github.com/vrppaul/paranin/internal/events"
 	"github.com/vrppaul/paranin/internal/fixturesite"
@@ -140,12 +141,13 @@ func drawPages(folder string, paths []string) (err error) {
 }
 
 // fixtureServer returns the site's server over a release of the fixture folders, as the public sees it; it draws
-// pages alone, and no letter is posted to it.
+// pages alone, no letter is posted to it, and it reloads nothing, so it tells no one of a release refused.
 func fixtureServer() (*web.Server, error) {
 	folders := release.Folders{Content: fixturesite.ContentFolder, Build: fixturesite.BuildFolder, Drawn: fixturesite.DrawnFolder}
-	store := release.NewStore(folders, false)
+	quiet := slog.New(slog.DiscardHandler)
+	store := release.NewStore(folders, false, alert.NewLines(quiet))
 	server := web.New(store, web.Settings{
-		IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: slog.New(slog.DiscardHandler), Recorder: noReaders{}, Visitors: noReaders{},
+		IndexNowKey: "", Letters: noLetters{}, TrustProxy: false, Logger: quiet, Recorder: noReaders{}, Visitors: noReaders{},
 	})
 	if err := store.Open(); err != nil {
 		return nil, fmt.Errorf("open the release: %w", err)

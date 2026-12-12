@@ -1,6 +1,7 @@
 // Package alert is paranin's side of the platform's alert contract (the infra repository's docs/contract.md, "Lines"):
-// an error line tells the owner nothing by itself, so a part that wants him told says so here, and the platform makes
-// the alert. A happening is told once; a problem fires, is told again while it lasts, and is resolved once it ends.
+// an error line tells the owner nothing by itself, so a part that wants him told writes an alert event, and the
+// platform makes the alert. A happening is told once; a problem fires, is told again while it lasts, and is resolved
+// once it ends. Each part declares the few ways of telling it uses, and Lines tells them all as lines of the log.
 package alert
 
 import (
@@ -15,30 +16,27 @@ import (
 
 // Alert is what a part tells the owner. Key names it, the same while it lasts: lowercase letters, digits, `-`, `:` and
 // `.`, at most 100 characters. Summary is one sentence, the same while it lasts, since a new summary is told as a new
-// alert; Action is what to look at, empty where the part does not know.
+// alert; Action is what to look at, empty where the part does not know. Fault is the error the part logged beside it,
+// nil where there is none, which joins the alert to its error line and changes nothing of what is told.
 type Alert struct {
 	Key     string
 	Summary string
 	Action  string
+	Fault   error
 }
 
-// Teller tells the owner of a happening or a problem. Delivery is a line of the log today; another is added code.
-type Teller interface {
-	// Once tells a happening with no end.
-	Once(ctx context.Context, told Alert)
-	// Fire tells a problem, unless it is open with the same summary and action already.
-	Fire(ctx context.Context, problem Alert)
-	// Resolve tells that the open problem of a key has ended; nothing where none is open.
-	Resolve(ctx context.Context, key string)
+// tellsAs is whether two alerts tell the owner the same: their key, summary and action, whatever their faults.
+func (told Alert) tellsAs(other Alert) bool {
+	return told.Key == other.Key && told.Summary == other.Summary && told.Action == other.Action
 }
 
-// state is where an alert stands, as the contract names it.
-type state string
+// alertState is where an alert stands, as the contract names it.
+type alertState string
 
 const (
-	stateFiring   state = "firing"
-	stateResolved state = "resolved"
-	stateOnce     state = "once"
+	stateFiring   alertState = "firing"
+	stateResolved alertState = "resolved"
+	stateOnce     alertState = "once"
 )
 
 // The fields of an alert line, and the value that makes the line an alert event
@@ -50,9 +48,11 @@ const (
 	stateKey   = "state"
 	summaryKey = "summary"
 	actionKey  = "action"
+	errorKey   = "error"
 )
 
-// The level of an alert line: a warning, since what it tells is no fault of the process's own
+// The level of an alert line: a warning, as the line is a message to the owner, and the fault is recorded by the error
+// line beside it
 const lineLevel = slog.LevelWarn
 
 // What the log says after each alert line: a count of the one event it is, as the contract asks of a service that
@@ -88,14 +88,16 @@ func (lines *Lines) Once(ctx context.Context, told Alert) {
 	lines.write(ctx, told, stateOnce)
 }
 
-// Fire tells a problem where it is new or tells otherwise than it did, and keeps it open.
+// Fire tells a problem where it is new or tells otherwise than it did, and keeps it open with its latest fault, which
+// Run tells again.
 func (lines *Lines) Fire(ctx context.Context, problem Alert) {
 	lines.telling.Lock()
 	defer lines.telling.Unlock()
-	if lines.open[problem.Key] == problem {
+	open, isOpen := lines.open[problem.Key]
+	lines.open[problem.Key] = problem
+	if isOpen && open.tellsAs(problem) {
 		return
 	}
-	lines.open[problem.Key] = problem
 	lines.write(ctx, problem, stateFiring)
 }
 
@@ -108,6 +110,7 @@ func (lines *Lines) Resolve(ctx context.Context, key string) {
 		return
 	}
 	delete(lines.open, key)
+	problem.Fault = nil
 	lines.write(ctx, problem, stateResolved)
 }
 
@@ -135,13 +138,16 @@ func (lines *Lines) repeat(ctx context.Context) {
 }
 
 // write writes an alert's line in a state, then its count. Its caller holds telling.
-func (lines *Lines) write(ctx context.Context, told Alert, standing state) {
+func (lines *Lines) write(ctx context.Context, told Alert, state alertState) {
 	attributes := []slog.Attr{
 		slog.String(eventKey, alertEvent), slog.String(idKey, rand.Text()), slog.String(alertKey, told.Key),
-		slog.String(stateKey, string(standing)), slog.String(summaryKey, told.Summary),
+		slog.String(stateKey, string(state)), slog.String(summaryKey, told.Summary),
 	}
 	if told.Action != "" {
 		attributes = append(attributes, slog.String(actionKey, told.Action))
+	}
+	if told.Fault != nil {
+		attributes = append(attributes, slog.Any(errorKey, told.Fault))
 	}
 	lines.logger.LogAttrs(ctx, lineLevel, told.Summary, attributes...)
 	lines.logger.InfoContext(ctx, countLog, slog.Int(emittedKey, eventsCounted))

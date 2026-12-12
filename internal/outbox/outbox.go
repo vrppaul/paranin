@@ -42,6 +42,14 @@ type Store[Payload any] interface {
 	Refused(ctx context.Context, id, adapter string)
 }
 
+// Teller tells the owner of an adapter's delivery refused for good, once, and of its deliveries failing for long, a
+// problem fired while it lasts and resolved at its end.
+type Teller interface {
+	Once(ctx context.Context, told alert.Alert)
+	Fire(ctx context.Context, problem alert.Alert)
+	Resolve(ctx context.Context, key string)
+}
+
 // Outbox has each adapter deliver what its store holds pending.
 type Outbox[Payload any] struct {
 	store   Store[Payload]
@@ -50,7 +58,7 @@ type Outbox[Payload any] struct {
 
 // New returns an outbox of the adapters over the store, which tells the owner of an adapter's deliveries refused or
 // failing for long. It delivers nothing until Run.
-func New[Payload any](store Store[Payload], logger *slog.Logger, teller alert.Teller, adapters ...Adapter[Payload]) *Outbox[Payload] {
+func New[Payload any](store Store[Payload], logger *slog.Logger, teller Teller, adapters ...Adapter[Payload]) *Outbox[Payload] {
 	outbox := &Outbox[Payload]{store: store, workers: make([]*worker[Payload], 0, len(adapters))}
 	for _, adapter := range adapters {
 		outbox.workers = append(outbox.workers, newWorker(adapter, store, logger, teller))
@@ -71,7 +79,7 @@ func (outbox *Outbox[Payload]) Names() []string {
 // not queued twice: a retry waiting keeps its wait and its count of attempts.
 func (outbox *Outbox[Payload]) Queue(id string) {
 	for _, worker := range outbox.workers {
-		worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}})
+		worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}, firstFailed: time.Time{}})
 	}
 }
 
@@ -81,7 +89,7 @@ func (outbox *Outbox[Payload]) Run(ctx context.Context) {
 	var running sync.WaitGroup
 	for _, worker := range outbox.workers {
 		for _, id := range outbox.store.Pending(worker.adapter.Name()) {
-			worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}})
+			worker.queue.add(waiting{id: id, attempt: 0, due: time.Time{}, firstFailed: time.Time{}})
 		}
 		running.Go(func() { worker.run(ctx) })
 	}

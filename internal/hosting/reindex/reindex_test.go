@@ -129,7 +129,7 @@ func (site notifiedSite) addPost(test *testing.T, file, text string) {
 
 // reload loads the content again.
 func (site notifiedSite) reload(test *testing.T) {
-	if err := site.store.Reload(); err != nil {
+	if err := site.store.Reload(context.Background()); err != nil {
 		test.Fatalf("Reload = %v, want no error", err)
 	}
 }
@@ -140,7 +140,7 @@ func notify(test *testing.T, handedTo recorder, start func(test *testing.T, fold
 	folder := fixtures.Copy(test, fixtures.ContentFolder(test))
 	start(test, folder)
 	folders := release.Folders{Content: folder, Build: fixtures.BuildFolder(test), Drawn: fixtures.DrawnWith(test, addedPostPaths()...)}
-	store := release.NewStore(folders, false)
+	store := release.NewStore(folders, false, fixtures.NewRecordedTeller())
 	notifier := New(store, slog.New(slog.DiscardHandler), handedTo)
 	site := notifiedSite{folder: folder, store: store}
 	if err := store.Open(); err != nil {
@@ -148,7 +148,7 @@ func notify(test *testing.T, handedTo recorder, start func(test *testing.T, fold
 	}
 	running, stop := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
-	go store.Run(running, slog.New(slog.DiscardHandler), fixtures.NewRecordedTeller())
+	go store.Run(running, slog.New(slog.DiscardHandler))
 	go runNotifier(running, notifier, stopped)
 	test.Cleanup(func() { stopNotifier(stop, stopped) })
 	return site

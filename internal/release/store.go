@@ -20,16 +20,18 @@ const faultsKey = "faults"
 // What a store refuses to reload before its first load, which Open alone makes
 var errNotOpen = errors.New("the store reloads only once it is open")
 
-// What the owner is told, by its key, of a new release refused, by a reload or by a post coming out
+// What the owner is told, by its key, while the site serves an older release than its folders hold, as a reload or a
+// post coming out was refused, until a reload loads them
 const (
 	refusedKey     = "release-refused"
-	refusedSummary = "A new release was refused, and the site serves the one before it."
+	refusedSummary = "Your site serves an older release: the newest was refused."
 	refusedAction  = "The error beside it holds the faults: mend the content, then reload."
 )
 
-// RefusedAlert is what the owner is told of a new release refused, which leaves the site serving the one before it.
-func RefusedAlert() alert.Alert {
-	return alert.Alert{Key: refusedKey, Summary: refusedSummary, Action: refusedAction}
+// Teller tells the owner of a problem with an end: fired while it lasts, resolved when it ends.
+type Teller interface {
+	Fire(ctx context.Context, problem alert.Alert)
+	Resolve(ctx context.Context, key string)
 }
 
 // Composition is a snapshot composed for the audience a store serves, at the moment it was composed: what every
@@ -52,11 +54,13 @@ type drawer func(*Composition) any
 
 // Store holds the release a running site serves. A load, or a post dated later coming out, composes the snapshot once
 // for the store's audience, runs every drawing a host registered over that composition, and only then swaps the whole
-// in, so a reader sees the old release or the new one, never a part of each; a step that fails leaves the old in place.
+// in, so a reader sees the old release or the new one, never a part of each; a step that fails leaves the old in place,
+// and the owner is told until a reload loads the folders.
 type Store struct {
 	folders Folders
 	// drafts is whether the site is composed for its author, who reads the drafts too
 	drafts bool
+	teller Teller
 	// drawers and swaps are what the hosts registered, each read at every swap
 	drawers []drawer
 	swaps   []chan<- struct{}
@@ -66,9 +70,13 @@ type Store struct {
 }
 
 // NewStore is a store of a release's folders that has loaded nothing yet, composing for the author where drafts says,
-// else for the public: each host registers its drawing on it before it opens.
-func NewStore(folders Folders, drafts bool) *Store {
-	return &Store{folders: folders, drafts: drafts, drawers: nil, swaps: nil, current: atomic.Pointer[served]{}, changing: sync.Mutex{}}
+// else for the public, and telling the owner of a release refused: each host registers its drawing on it before it
+// opens.
+func NewStore(folders Folders, drafts bool, teller Teller) *Store {
+	return &Store{
+		folders: folders, drafts: drafts, teller: teller, drawers: nil, swaps: nil, current: atomic.Pointer[served]{},
+		changing: sync.Mutex{},
+	}
 }
 
 // Drawing is what a host draws of each release the store serves, of a type the host's own.
@@ -120,15 +128,26 @@ func (store *Store) Current() *Composition {
 	return store.current.Load().composition
 }
 
-// Reload loads the folders again and swaps the new release in, once the store is open. On a fault it keeps the one it
-// has and hands back the faults, for whoever asked to log.
-func (store *Store) Reload() error {
+// Reload loads the folders again and swaps the new release in, once the store is open, and tells the owner the site
+// serves its folders again. On a fault it keeps the one it has, tells the owner, and hands back the faults, for
+// whoever asked to log.
+func (store *Store) Reload(ctx context.Context) error {
 	store.changing.Lock()
 	defer store.changing.Unlock()
 	if store.current.Load() == nil {
 		return errNotOpen
 	}
-	return store.load()
+	if err := store.load(); err != nil {
+		store.tellRefused(ctx, err)
+		return err
+	}
+	store.teller.Resolve(ctx, refusedKey)
+	return nil
+}
+
+// tellRefused tells the owner the site serves an older release, as a new one was refused for a fault.
+func (store *Store) tellRefused(ctx context.Context, err error) {
+	store.teller.Fire(ctx, alert.Alert{Key: refusedKey, Summary: refusedSummary, Action: refusedAction, Fault: err})
 }
 
 // load loads the folders and swaps the release in, its site the one the check composed where the public reads it. Its
@@ -150,7 +169,7 @@ func (store *Store) load() error {
 // Run swaps the release in again, composed and drawn anew, each time a post dated later comes out, until the context
 // ends. A post's coming out that fails is logged and told the owner, and the release served stays until the next
 // reload.
-func (store *Store) Run(ctx context.Context, logger *slog.Logger, teller alert.Teller) {
+func (store *Store) Run(ctx context.Context, logger *slog.Logger) {
 	swaps := store.Swaps()
 	refused := time.Time{}
 	for {
@@ -162,7 +181,7 @@ func (store *Store) Run(ctx context.Context, logger *slog.Logger, teller alert.T
 		case <-comingOut(comesOut, refused):
 			if err := store.comeOut(); err != nil {
 				logger.Error("the site is not drawn again as a post comes out", faultsKey, err.Error())
-				teller.Once(ctx, RefusedAlert())
+				store.tellRefused(ctx, err)
 				refused = comesOut
 			}
 		}

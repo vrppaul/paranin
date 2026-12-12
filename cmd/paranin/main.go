@@ -30,6 +30,7 @@ import (
 	"github.com/vrppaul/paranin/internal/inbox"
 	"github.com/vrppaul/paranin/internal/indexnow"
 	"github.com/vrppaul/paranin/internal/keepapi"
+	"github.com/vrppaul/paranin/internal/outbox"
 	"github.com/vrppaul/paranin/internal/release"
 	"github.com/vrppaul/paranin/internal/routes"
 	"github.com/vrppaul/paranin/internal/visitors"
@@ -451,8 +452,8 @@ func serve(asked servingAsked) int {
 		return failed
 	}
 	// every host registers its drawing before the store opens, so each release is composed once and drawn whole
-	store := release.NewStore(folders, asked.drafts)
 	teller := alert.NewLines(logger)
+	store := release.NewStore(folders, asked.drafts, teller)
 	keep, err := keepingOf(logger, teller, indexNowKey, store)
 	if err != nil {
 		logger.Error("where the letters go is refused", errorKey, err)
@@ -497,7 +498,6 @@ func serve(asked servingAsked) int {
 	servers := []server{webServer, sshServer}
 	running := serving{
 		logger:      logger,
-		teller:      teller,
 		store:       store,
 		servers:     servers,
 		reloads:     make(chan os.Signal, 1),
@@ -507,7 +507,7 @@ func serve(asked servingAsked) int {
 	}
 	signal.Notify(running.reloads, syscall.SIGHUP)
 	go teller.Run(stopping)
-	go store.Run(stopping, logger, teller)
+	go store.Run(stopping, logger)
 	go readers.Run(stopping)
 	// the record and the probes stop after the servers, so what a session, a request or a probe did as they stop is
 	// written too
@@ -574,7 +574,7 @@ func runUntilStopped(ctx context.Context, running runner, returned chan<- struct
 // where the environment names both a file of a bot's token and a chat; a fault where it names one alone, or a file
 // that holds no token. A letter is kept all the same where it names neither, and the log warns that nothing delivers
 // it. It tells the owner through the teller of a letter lost or late.
-func inboxOf(logger *slog.Logger, teller alert.Teller) (*inbox.Inbox, error) {
+func inboxOf(logger *slog.Logger, teller outbox.Teller) (*inbox.Inbox, error) {
 	tokenFile, chat := os.Getenv(telegramTokenFileVariable), os.Getenv(telegramChatVariable)
 	path := fromEnvironment(messagesPathVariable, defaultMessagesPath)
 	switch {
@@ -722,11 +722,9 @@ type server interface {
 	Shutdown(ctx context.Context) error
 }
 
-// serving is the site while it is served: the store it reads, its servers, the signals it answers, and the teller it
-// tells the owner of a release refused by.
+// serving is the site while it is served: the store it reads, its servers, and the signals it answers.
 type serving struct {
 	logger  *slog.Logger
-	teller  alert.Teller
 	store   *release.Store
 	servers []server
 	reloads chan os.Signal
@@ -757,12 +755,11 @@ func (running serving) answer(stopping context.Context) int {
 	}
 }
 
-// reload loads the release again; a release with faults in either folder is refused, told the owner, and the site
-// serves what it served.
+// reload loads the release again; a release with faults in either folder is refused, which the store tells the
+// owner, and the site serves what it served.
 func (running serving) reload(ctx context.Context) {
-	if err := running.store.Reload(); err != nil {
+	if err := running.store.Reload(ctx); err != nil {
 		running.logger.ErrorContext(ctx, "the new release is refused", faultsKey, err.Error())
-		running.teller.Once(ctx, release.RefusedAlert())
 		return
 	}
 	running.logger.Info("the release is loaded again")

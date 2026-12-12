@@ -56,7 +56,7 @@ func TestASiteCannotOpenOnAFaultyRelease(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			if err := NewStore(folders, false).Open(); err == nil || !strings.Contains(err.Error(), testCase.want) {
+			if err := NewStore(folders, false, fixtures.NewRecordedTeller()).Open(); err == nil || !strings.Contains(err.Error(), testCase.want) {
 				test.Errorf("Open = %v, want a fault naming %q", err, testCase.want)
 			}
 		})
@@ -158,7 +158,7 @@ func TestAContentFaultOfAReleaseIsNamedByItsPlaceAndKind(test *testing.T) {
 		test.Run(testCase.name, func(test *testing.T) {
 			folders := fixtureCopies(test)
 			testCase.change(test, folders)
-			err := NewStore(folders, false).Open()
+			err := NewStore(folders, false, fixtures.NewRecordedTeller()).Open()
 			var faults content.Faults
 			if !errors.As(err, &faults) {
 				test.Fatalf("Open = %v, want content faults", err)

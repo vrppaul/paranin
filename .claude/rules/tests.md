@@ -24,6 +24,7 @@ paths:
 - No test for a declaration, a library's own behaviour, internals or a test helper.
 - A rule about how code is written is a gate in pre-commit, never a test.
 - A test deleted leaves no debt: nothing is written in its place, neither a test nor a gate.
+- A change that breaks tests adds no rule to the product to keep their setup out of its reach: the rule stands on the reader's case it serves, probed at its threshold, and the tests are fixed to it.
 
 ## At which level
 

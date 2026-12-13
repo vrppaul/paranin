@@ -26,3 +26,11 @@ Every word that is not code: a comment, a document, a commit message, a report, 
   written as decided and never marked; a rule, a hook or a gate carries no such mark.
 - Every sentence of a commit message or a report is a claim: look before you write it, and read a count off a command's output.
 - A sentence a reader loses nothing without is cut.
+- No em dash, U+2014, in anything new: a colon, a comma or a period; where Russian wants a dash between subject and predicate, the short «–» with spaces («Обёртка – это код»).
+
+## His posts
+
+- A draft of his post follows his own messages, read in order in the transcript: his sequence and his words; an agent's text only where he asked for it, marked, and none he has not accepted.
+- A style, cut or proofreading pass changes only text an agent drafted; a finding on his words goes to him as a question, never as an edit.
+- No cadence that reads as model-written, in Russian or English: no «Это не X, это Y» (one clause: «не X, а Y»), no rhetorical question answered in the next sentence, no paragraph ending on a punchline fragment.
+- No triad for rhythm, no grand framing he did not write, no intensifier the verb already carries («ровно», «именно», "just", "actually"), no «Значит,» or «То есть» opening sentence after sentence.
